@@ -11,7 +11,9 @@ when the date is unknown too.
 
 A price the reader typed (a watch level, a stop, the price when a name was added) carries no such
 evidence, so it goes by date: divided by every split that took effect after it was set, never written
-back. With no date and a split in the past year, or with a history that cannot be read, it is left
+back. Both days, the one it was set on and today, are read on the symbol's own exchange session
+(`set_day`, `session_today`): a split dated the 10th takes effect when that exchange opens on the
+10th, whatever the reader's own date is. The reader's date is for display only. With no date and a split in the past year, or with a history that cannot be read, it is left
 unchecked: no alert, no trigger. The web app words these lines the same way.
 
 The same rules run in the web app: src/lib/holding-splits.ts.
@@ -23,7 +25,7 @@ import logging
 import math
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
@@ -93,8 +95,20 @@ def split_state(
     return ("after" if _near(ratio, 1.0, factor) else "unknown"), factor
 
 
-def set_day(set_at: str | None) -> str | None:
-    """The New York date of a stored stamp or date: a split takes effect on a New York day."""
+def _exchange(symbol: str) -> tuple[ZoneInfo, int]:
+    """(zone, minutes after local midnight the session opens) for the exchange a symbol trades on."""
+    if symbol.upper().endswith(".AX"):
+        return ZoneInfo("Australia/Sydney"), 10 * 60
+    return ZoneInfo("America/New_York"), 9 * 60 + 30
+
+
+def set_day(set_at: str | None, symbol: str = "") -> str | None:
+    """The exchange day whose session a stored stamp belongs to; a bare date is taken as that day.
+
+    A split dated the 11th takes effect when that exchange opens on the 11th: before the open the last
+    price is still the session before. The web app reads it the same way (sessionDay in
+    src/lib/saved-price-since.ts, setDay in src/lib/level-splits.ts). No symbol reads as New York.
+    """
     text = str(set_at or "").strip()
     try:
         if len(text) == 10:
@@ -102,12 +116,37 @@ def set_day(set_at: str | None) -> str | None:
         stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return None
-    return (stamp.astimezone(ZoneInfo("America/New_York")) if stamp.tzinfo else stamp).date().isoformat()
+    if not stamp.tzinfo:
+        return stamp.date().isoformat()
+    zone, opens = _exchange(symbol)
+    return (stamp - timedelta(minutes=opens)).astimezone(zone).date().isoformat()
 
 
-def level_factor(splits: list[tuple[str, float]], set_at: str | None, today: date) -> float | None:
-    """What to divide a typed price by; None when there is no date and a split in the past year."""
-    day = set_day(set_at)
+def session_today(symbol: str = "", now: datetime | None = None) -> date:
+    """The exchange day whose session is the latest one for this symbol at `now`.
+
+    The same rule as `set_day`: before the open it is still the session before. The web app's
+    `sessionToday` (src/lib/level-splits.ts) gives the same day for the same instant, which
+    tests/fixtures/level-split-parity.json holds both sides to. No symbol reads as New York.
+    """
+    zone, opens = _exchange(symbol)
+    moment = now or datetime.now(timezone.utc)
+    return (moment - timedelta(minutes=opens)).astimezone(zone).date()
+
+
+def as_of(when: date | datetime | None, symbol: str = "") -> date:
+    """The day splits count up to for this symbol. An instant (or nothing, meaning now) is read on the
+    symbol's exchange session. A bare date is a day already decided and is taken as it is."""
+    if when is None or isinstance(when, datetime):
+        return session_today(symbol, when)
+    return when
+
+
+def level_factor(splits: list[tuple[str, float]], set_at: str | None, today: date | datetime | None = None, symbol: str = "") -> float | None:
+    """What to divide a typed price by; None when there is no date and a split in the past year.
+    `today` is the instant of the run (read per symbol by `as_of`), or a day already decided."""
+    today = as_of(today, symbol)
+    day = set_day(set_at, symbol)
     if day is None:
         year_ago = (today - timedelta(days=365)).isoformat()
         return None if any(year_ago <= when <= today.isoformat() and ratio != 1 for when, ratio in splits) else 1.0
@@ -140,9 +179,10 @@ def _divided(price: float | None, factor: float | None) -> float | None:
     return price / factor if price and factor else (None if factor is None else price)
 
 
-def adjust_watchlist_for_splits(items: list[WatchlistItem], history, today: date, symbols=None) -> list[WatchlistItem]:
+def adjust_watchlist_for_splits(items: list[WatchlistItem], history, today: date | datetime | None = None, symbols=None) -> list[WatchlistItem]:
     """Watch levels and add-time prices in today's shares. `symbols` limits the history reads to names
-    that will be checked. A history that cannot be read leaves both unchecked."""
+    that will be checked. A history that cannot be read leaves both unchecked. `today` is the instant
+    of the run: each name reads it on its own exchange session, never on the reader's date."""
     adjusted: list[WatchlistItem] = []
     converted = unchecked = unread = 0
     for item in items:
@@ -159,8 +199,8 @@ def adjust_watchlist_for_splits(items: list[WatchlistItem], history, today: date
             continue
         # Migration 086's column dates the level. Without it, the later of the two row stamps: a level
         # changed in place moves updated_at and not created_at.
-        level_by = level_factor(splits, item.target_price_set_at or later_stamp(item.created_at, item.updated_at), today)
-        price_by = level_factor(splits, item.created_at, today)
+        level_by = level_factor(splits, item.target_price_set_at or later_stamp(item.created_at, item.updated_at), today, item.symbol)
+        price_by = level_factor(splits, item.created_at, today, item.symbol)
         note, lost = "", False
         if item.target_price and level_by is None:
             note, lost = unchecked_line(item.symbol, item.target_price), True
@@ -182,15 +222,16 @@ def adjust_watchlist_for_splits(items: list[WatchlistItem], history, today: date
     return adjusted
 
 
-def position_levels(position: PortfolioPosition, history, today: date) -> tuple[float | None, float | None, float] | None:
+def position_levels(position: PortfolioPosition, history, today: date | datetime | None = None) -> tuple[float | None, float | None, float] | None:
     """(stop, take-profit, factor) in today's shares, or None when they cannot be placed. A price paid
     with its date says which shares the record is written in; without both, the day the row was made."""
+    today = as_of(today, position.symbol)
     splits = history.splits(position.symbol)
     if position.average_buy_price and position.average_buy_price > 0 and position.purchase_date:
         state, ratio = split_state(position, splits, history.close_on, today, None)
         factor = None if state == "unknown" else (ratio if state == "before" else 1.0)
     else:
-        factor = level_factor(splits, position.created_at, today)
+        factor = level_factor(splits, position.created_at, today, position.symbol)
     if factor is None:
         return None
     return _divided(position.stop_loss_price, factor), _divided(position.take_profit_price, factor), factor
@@ -212,10 +253,11 @@ def adjust_positions_for_splits(
     positions: list[PortfolioPosition],
     current_prices: dict[str, float | None],
     history,
-    today: date,
+    today: date | datetime | None = None,
 ) -> list[PortfolioPosition]:
     """Positions counted in today's shares. A history that cannot be read leaves the count and cost as they
-    are, with no stop or take-profit to check."""
+    are, with no stop or take-profit to check. `today` is the instant of the run: each holding reads it
+    on its own exchange session."""
     adjusted: list[PortfolioPosition] = []
     converted = withheld = unread = 0
     for position in positions:
@@ -241,7 +283,7 @@ def adjust_positions_for_splits(
             continue
         try:
             with quiet_source():
-                state, factor = split_state(position, history.splits(position.symbol), history.close_on, today, current_prices[position.symbol])
+                state, factor = split_state(position, history.splits(position.symbol), history.close_on, as_of(today, position.symbol), current_prices[position.symbol])
         except Exception:  # noqa: BLE001 - counted below; no history is not a reason to drop a holding
             unread += 1
             adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))

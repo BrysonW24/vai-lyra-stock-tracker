@@ -85,13 +85,35 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
         )}
       </div>
 
-      {/* Scrolling track (items duplicated for a seamless loop) */}
-      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5">
+      {/* Audit V5B-028: from 1024px up the figures stand still, each once, so all of them can be read.
+          Phones keep the scrolling tape. */}
+      <ul className="hidden min-w-0 flex-1 flex-wrap items-center lg:flex" aria-label="Markets figures">
+        {items.map((item) => (
+          <li key={item.key} className="border-r border-line">
+            <a
+              href={item.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Open source for ${item.label}`}
+              className="inline-flex items-baseline gap-1.5 px-3 py-1.5 font-mono transition hover:bg-line/30"
+            >
+              <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
+              <span className="text-xs font-semibold text-ink-title">{item.value}</span>
+              <span className={`text-[11px] ${item.changeTone}`}>{item.change}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+
+      {/* Scrolling track (items duplicated for a seamless loop) - phones and tablets only */}
+      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5 lg:hidden">
         <div className="context-track flex w-max items-center">
           {[...items, ...items].map((item, i) => (
             <a
               key={`${item.key}-${i}`}
               href={item.href}
+              aria-hidden={i >= items.length || undefined}
+              tabIndex={i >= items.length ? -1 : undefined}
               target="_blank"
               rel="noopener noreferrer"
               title={`Open source for ${item.label}`}

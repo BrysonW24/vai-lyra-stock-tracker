@@ -70,6 +70,11 @@ export interface SignalRow {
   scoredOn?: 'daily' | 'hourly';
   /** True when the price is a finished session's close; false or absent while that session is still open. */
   priceFinal?: boolean;
+  /**
+   * Set only while the session is open: the exchange's session day (YYYY-MM-DD) of the last full day the
+   * score, status, volume and every other engine field were read from. The price and the day's change are live.
+   */
+  scoredThrough?: string | null;
   explanation: SignalExplanation;
   summary: {
     rsi: string;
@@ -93,6 +98,8 @@ export interface ScannerRun {
   portfolioOverlaysCreated: number;
   watchlistOverlaysCreated: number;
   alertsSent: number;
+  /** A newer scan has started and not finished: every figure above is from the last finished run. */
+  scanning?: boolean;
 }
 
 export interface AlertRow {
@@ -156,6 +163,8 @@ export interface PortfolioHolding {
    *  must render them as "not scanned" - never as a measured 0 (RSI 0.0 reads as an
    *  extreme oversold reading; 2026-08-11 audit). Absent = scanned. */
   scanned?: boolean;
+  /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
+  priceAsOf?: string | null;
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
@@ -178,6 +187,8 @@ export interface WatchlistRow {
   /** The level could not be checked: no trigger and no distance, and targetBuyZone is what was typed. */
   levelUnchecked?: boolean;
   currentPrice: number;
+  /** The day's change in percent, or null when there is no day change yet (one daily bar, or no quote). */
+  dayChangePct?: number | null;
   distanceToTarget: number;
   signalScore: number;
   scoreDelta: number;
@@ -189,6 +200,8 @@ export interface WatchlistRow {
    *  must render "not scanned" instead of measured-looking zeros (2026-08-14 audit).
    *  Absent = scanned. */
   scanned?: boolean;
+  /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
+  priceAsOf?: string | null;
   rsi: number;
   macdHistogram: number;
   volumeRatio: number;

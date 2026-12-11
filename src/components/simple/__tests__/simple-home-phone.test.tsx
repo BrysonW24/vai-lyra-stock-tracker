@@ -84,7 +84,7 @@ describe('Simple home leads with what Lyra is for', () => {
     expect(headings.slice(0, 2)).toEqual(['Setups turning up', 'Your book']);
     const setup = container.querySelector('details');
     expect(setup?.hasAttribute('open')).toBe(false);
-    expect(setup?.querySelector('summary')?.textContent).toContain('Finish setting up');
+    expect(setup?.querySelector('summary')?.textContent).toContain('Make Lyra yours');
     expect(setup?.querySelector('summary')?.textContent).toContain('0 of 3 done');
     expect(setup?.querySelector('summary')?.className).toContain('min-h-11');
     // The setups block sits above the book in the document, and the folded setup is one line above both.
@@ -183,7 +183,7 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(screen.getByText(/No holdings yet/)).toBeTruthy();
     const action = screen.getByRole('link', { name: 'Add what you own' });
     expect(action.className).toContain('min-h-11');
-    expect(action.getAttribute('href')).toBe('/onboarding?beat=holdings');
+    expect(action.getAttribute('href')).toBe('/onboarding?beat=holdings&only=1');
   });
 
   it('Solo: a saved holding shows a skeleton until its price read has ended, never $0.00 or "not priced"', () => {

@@ -1,0 +1,89 @@
+'use client';
+
+import { useState } from 'react';
+import { loadAi } from '@/lib/account';
+import { bumpAiUsage } from '@/lib/usage-store';
+
+interface Summary {
+  summary: string;
+  keyPoints: string[];
+  citations: string[];
+  confidence: string;
+}
+
+/** Read the research agent's reply defensively: the route returns whatever the schema-checked agent produced. */
+export function readSummary(result: unknown): Summary | null {
+  if (!result || typeof result !== 'object') return null;
+  const r = result as Record<string, unknown>;
+  if (typeof r.summary !== 'string' || !r.summary.trim()) return null;
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : []);
+  return { summary: r.summary, keyPoints: list(r.keyPoints), citations: list(r.citations), confidence: typeof r.confidence === 'string' ? r.confidence : '' };
+}
+
+const WHY: Record<string, string> = {
+  no_key: 'This needs an AI key or the free model. Add one in Settings, then try again.',
+  no_evidence: 'There is nothing in the evidence library about this name yet, so there is nothing to summarise.',
+  refused: 'That could not be answered.',
+};
+
+/**
+ * A research summary on the ticker page, from the cited-evidence agent behind /api/ai/agent. It runs only when the reader
+ * asks - never on page load - and shows the sources it used. Research only: the engine decides, the agent explains.
+ */
+export function ResearchSummary({ symbol }: { symbol: string }) {
+  const [phase, setPhase] = useState<'idle' | 'loading' | 'done' | 'failed'>('idle');
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [why, setWhy] = useState('');
+
+  const ask = () => {
+    setPhase('loading');
+    bumpAiUsage();
+    fetch('/api/ai/agent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ agent: 'research_analyst', symbol, ai: loadAi() }),
+    })
+      .then((res) => res.json())
+      .then((data: { ok?: boolean; result?: unknown; reason?: string; error?: string }) => {
+        const read = data?.ok ? readSummary(data.result) : null;
+        if (read) {
+          setSummary(read);
+          setPhase('done');
+        } else {
+          setWhy(WHY[data?.reason ?? data?.error ?? ''] ?? "Couldn't write a summary just now. Try again in a moment.");
+          setPhase('failed');
+        }
+      })
+      .catch(() => {
+        setWhy("Couldn't write a summary just now. Try again in a moment.");
+        setPhase('failed');
+      });
+  };
+
+  return (
+    <section aria-label={`Research summary for ${symbol}`} className="terminal-panel rounded-panel p-4">
+      <h2 className="text-sm font-semibold text-ink-title">Research summary</h2>
+      <p className="mt-1 text-xs leading-snug text-ink-3">A short, sourced read of the evidence Lyra holds on {symbol}. Research, not advice.</p>
+      {phase !== 'done' && (
+        <button type="button" onClick={ask} disabled={phase === 'loading'} className="mt-2 inline-flex min-h-[44px] items-center rounded-cell border border-pending/40 bg-blue-tint px-4 text-sm font-semibold text-pending disabled:opacity-50">
+          {phase === 'loading' ? 'Reading the evidence...' : 'Summarise the evidence'}
+        </button>
+      )}
+      {phase === 'failed' && <p role="status" className="mt-2 text-xs text-ink-3">{why}</p>}
+      {phase === 'done' && summary && (
+        <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-title">
+          <p>{summary.summary}</p>
+          {summary.keyPoints.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5 text-xs text-ink-2">
+              {summary.keyPoints.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          )}
+          {summary.citations.length > 0 && <p className="text-xs text-ink-3">Sources: {summary.citations.join(', ')}</p>}
+          {summary.confidence && <p className="text-xs text-ink-3">Confidence: {summary.confidence}</p>}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,68 @@
+"""Row 526: the nightly job turns stored rows into readings, the engine finds crossovers, the table is rewritten."""
+from datetime import date, timedelta
+
+from workers.crossover.engine import Weight
+from workers.crossover.main import record, to_row, window_reading
+from workers.crossover.engine import find_crossovers, Source
+
+TODAY = date(2026, 12, 11)
+SRC = [Source("Example", "https://example.org/a", "2026-12-10T00:00:00Z")]
+
+
+def days_with_burst(burst, quiet_every=9, span=70):
+    quiet = [TODAY - timedelta(days=20 + n) for n in range(0, span, quiet_every)]
+    return quiet + [TODAY - timedelta(days=n) for n in range(burst)]
+
+
+def test_a_burst_over_a_quiet_baseline_is_unusual_and_a_flat_name_is_not_measured():
+    assert window_reading("news", "NVDA", days_with_burst(9), SRC, TODAY).z >= 2
+    flat = [TODAY - timedelta(days=n) for n in range(80)]  # one item every day: no spread, nothing to compare against
+    assert window_reading("news", "FLAT", flat, SRC, TODAY) is None
+    assert window_reading("news", "NONE", [TODAY - timedelta(days=60)], SRC, TODAY) is None
+
+
+def test_two_families_unusual_on_one_name_make_a_row_that_lists_its_sources():
+    readings = [window_reading("news", "NVDA", days_with_burst(9), SRC, TODAY), window_reading("tape", "NVDA", days_with_burst(8), SRC, TODAY)]
+    found = find_crossovers([r for r in readings if r], {"NVDA": [Weight("government", "award", 1.25)]}, TODAY.isoformat())
+    assert len(found) == 1
+    row = to_row(found[0], TODAY)
+    assert row["id"] == "symbol:NVDA" and row["k"] == 2
+    assert all(f["sources"][0]["url"] == "https://example.org/a" for f in row["families"])
+    assert "unusually active" in row["description"] and "buy" not in row["description"].lower()
+
+
+class _Table:
+    def __init__(self, stored):
+        self.stored, self.upserted, self.deleted = stored, None, []
+
+    def select(self, *_):
+        return self
+
+    def execute(self):
+        return type("R", (), {"data": self.stored})()
+
+    def upsert(self, rows, on_conflict=None):
+        self.upserted = rows
+        return self
+
+    def delete(self):
+        return self
+
+    def in_(self, _col, vals):
+        self.deleted.extend(vals)
+        return self
+
+
+class _Client:
+    def __init__(self, stored):
+        self.t = _Table(stored)
+
+    def table(self, _name):
+        return self.t
+
+
+def test_the_table_is_rewritten_to_tonights_crossovers_and_departed_ones_deleted():
+    rows = [{"id": "symbol:NVDA"}]
+    client = _Client([{"id": "symbol:NVDA"}, {"id": "symbol:OLD"}])
+    assert record(client, rows) == 1
+    assert client.t.upserted == rows and client.t.deleted == ["symbol:OLD"]

@@ -120,6 +120,18 @@ export function rankTickers(list: UniverseTicker[], query: string, limit = 7): U
   return scored.slice(0, limit).map((x) => x.t);
 }
 
+/**
+ * The listings of ONE company that a bare typed symbol could mean: "bhp" matches BHP (New York, US dollars)
+ * and BHP.AX (Sydney, Australian dollars). Two or more means the reader must choose; Lyra never picks the
+ * New York one for an Australian book by default. A symbol typed with its suffix (BHP.AX) is never ambiguous.
+ */
+export function ambiguousListings(typed: string, suggestions: UniverseTicker[]): UniverseTicker[] {
+  const q = typed.trim().toUpperCase();
+  if (!q || /\.[A-Z]{1,3}$/.test(q)) return [];
+  const same = suggestions.filter((t) => t.symbol.toUpperCase().replace(/\.[A-Z]{1,3}$/, '') === q);
+  return new Set(same.map((t) => t.symbol.toUpperCase())).size > 1 ? same : [];
+}
+
 /** The bundled starter list only. Components use `useUniverseSearch`, which adds the reference list. */
 export function searchUniverse(query: string, limit = 7): UniverseTicker[] {
   return rankTickers([...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS], query, limit);

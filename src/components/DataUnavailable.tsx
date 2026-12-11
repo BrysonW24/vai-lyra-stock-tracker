@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import { CloudOff, Inbox } from 'lucide-react';
+import { relativeTime } from '@/lib/format';
 
 /**
  * The honest stand-in when a live read failed. It exists so a failure is never drawn as an empty
@@ -18,7 +20,17 @@ export function DataUnavailable({ what = 'your data' }: { what?: string }) {
 }
 
 /** A live feed with no rows: not an error, and not a reason to show examples. */
-export function NothingSyncedYet({ what }: { what: string }) {
+export function NothingSyncedYet({
+  what,
+  checkedAt = null,
+  next,
+}: {
+  what: string;
+  /** When the feed was last read. Left out when nothing records it, so no time is invented. */
+  checkedAt?: string | null;
+  /** Where to go instead, so the page is not a dead end. */
+  next?: { href: string; label: string };
+}) {
   return (
     <section className="terminal-panel mx-auto max-w-xl rounded-panel p-5 text-center">
       <Inbox size={22} className="mx-auto text-ink-3" />
@@ -26,6 +38,15 @@ export function NothingSyncedYet({ what }: { what: string }) {
       <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
         Nothing has synced for this page yet, and no examples are shown in its place.
       </p>
+      {checkedAt && <p className="mt-1 text-xs text-ink-3">Last checked {relativeTime(checkedAt)}.</p>}
+      {next && (
+        <Link
+          href={next.href}
+          className="mt-3 inline-flex min-h-11 items-center justify-center rounded-md border border-line-strong px-4 text-sm font-medium text-ink transition hover:border-accent"
+        >
+          {next.label}
+        </Link>
+      )}
     </section>
   );
 }

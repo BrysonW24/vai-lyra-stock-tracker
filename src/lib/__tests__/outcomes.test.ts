@@ -21,6 +21,17 @@ describe('outcomes honesty', () => {
     expect(summary.toLowerCase()).toContain('expectancy');
   });
 
+  it('gives no expectancy figure on illustrative rates, and the figure on measured ones', () => {
+    const dist = getOutcomeDistribution('momentum_recovery_v1', 'strong_setup');
+    if (!dist) throw new Error('no demo distribution');
+    const illustrative = formatOutcomeSummary(dist);
+    expect(illustrative).toContain('Expectancy: not enough history yet.');
+    expect(illustrative).not.toMatch(/Expectancy about -?[\d.]+% per trade/);
+    const measured = formatOutcomeSummary({ ...dist, provenance: 'measured' });
+    expect(measured).toMatch(/Expectancy about -?[\d.]+% per trade\./);
+    expect(measured).not.toContain('not enough history yet');
+  });
+
   it('derives expectancy inputs from the distribution as a documented proxy', () => {
     const dist = getOutcomeDistribution('momentum_recovery_v1', 'strong_setup');
     const exp = expectancyFromOutcome(dist);

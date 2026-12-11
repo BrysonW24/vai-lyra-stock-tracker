@@ -1,14 +1,18 @@
 """A price the reader typed before a share split: divided by it, or left unchecked. Never a false alert."""
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from workers.stock_scanner import morning_guide as mg
 from workers.stock_scanner import reader_guide as rg
 from workers.stock_scanner.alert_engine import reader_level_decisions, watchlist_alert_decisions
 from workers.stock_scanner.models import IndicatorSnapshot, PortfolioPosition, SignalResult, WatchlistItem
-from workers.stock_scanner.splits import adjust_positions_for_splits, adjust_watchlist_for_splits, level_factor
+from workers.stock_scanner.splits import adjust_positions_for_splits, adjust_watchlist_for_splits, level_factor, session_today, set_day
 from workers.stock_scanner.watchlist_engine import calculate_watchlist_overlays
 
 TODAY = date(2026, 12, 7)
@@ -81,11 +85,80 @@ def test_with_no_date_the_level_is_unchecked_no_alert_and_no_trigger() -> None:
     assert lost.level_note == LOST
 
 
-def test_the_set_day_is_the_new_york_day() -> None:
+def test_the_set_day_is_the_session_day_on_the_names_exchange() -> None:
     splits = [("2026-11-10", 10.0)]
     # 11am on the 10th in Sydney is still the 9th in New York: before the split.
-    assert level_factor(splits, "2026-11-10T00:00:00+00:00", TODAY) == 10.0
+    assert level_factor(splits, "2026-11-10T00:00:00+00:00", TODAY, "NVDA") == 10.0
+    # 9am in New York on the 10th: the split-day session has not opened yet.
+    assert level_factor(splits, "2026-11-10T14:00:00+00:00", TODAY, "NVDA") == 10.0
+    assert level_factor(splits, "2026-11-10T15:00:00+00:00", TODAY, "NVDA") == 1.0
+    # With no symbol it reads as New York, as it always did after the open.
     assert level_factor(splits, "2026-11-10T15:00:00+00:00", TODAY) == 1.0
+
+
+def test_an_asx_name_is_read_on_the_sydney_session() -> None:
+    splits = [("2026-11-10", 10.0)]
+    # 11:30am in Sydney on the 10th, after the ASX opened on the split day (the 9th in New York).
+    assert set_day("2026-11-10T00:30:00+00:00", "BHP.AX") == "2026-11-10"
+    assert level_factor(splits, "2026-11-10T00:30:00+00:00", TODAY, "BHP.AX") == 1.0
+    # 9am in Sydney on the 10th, before the open: still the session of the 9th.
+    assert set_day("2026-11-09T22:00:00+00:00", "BHP.AX") == "2026-11-09"
+    assert level_factor(splits, "2026-11-09T22:00:00+00:00", TODAY, "BHP.AX") == 10.0
+    assert set_day("2026-11-10", "BHP.AX") == "2026-11-10"
+
+
+# A 10-for-1 split dated 10 December 2026 in New York, and the instants around it.
+DEC_SPLIT = (("2026-12-10", 10.0),)
+SYDNEY_0030_ON_THE_10TH = datetime(2026, 12, 9, 13, 30, tzinfo=timezone.utc)  # 08:30 on the 9th in New York
+NEW_YORK_0900_ON_THE_10TH = datetime(2026, 12, 10, 14, 0, tzinfo=timezone.utc)
+NEW_YORK_1000_ON_THE_10TH = datetime(2026, 12, 10, 15, 0, tzinfo=timezone.utc)
+
+
+def test_today_is_the_exchange_session_not_the_readers_date() -> None:
+    # 00:30 on the 10th in Sydney: the reader's date is the split date, but New York has not opened
+    # on the 10th, so the split is not in effect. The scanner used to divide here, a day before the app.
+    assert session_today("NVDA", SYDNEY_0030_ON_THE_10TH).isoformat() == "2026-12-08"
+    assert level_factor(list(DEC_SPLIT), BEFORE, SYDNEY_0030_ON_THE_10TH, "NVDA") == 1.0
+    assert level_factor(list(DEC_SPLIT), BEFORE, NEW_YORK_0900_ON_THE_10TH, "NVDA") == 1.0
+    assert session_today("NVDA", NEW_YORK_1000_ON_THE_10TH).isoformat() == "2026-12-10"
+    assert level_factor(list(DEC_SPLIT), BEFORE, NEW_YORK_1000_ON_THE_10TH, "NVDA") == 10.0
+    # An ASX name opens its 10th while New York is still on the 9th.
+    asx_open = datetime(2026, 12, 9, 23, 30, tzinfo=timezone.utc)
+    assert (session_today("BHP.AX", asx_open).isoformat(), session_today("NVDA", asx_open).isoformat()) == ("2026-12-10", "2026-12-09")
+
+
+def test_the_scan_reads_a_watch_level_on_the_exchange_day_end_to_end() -> None:
+    # Through main.split_adjusted, as the hourly scan calls it, for a reader in Sydney.
+    from workers.stock_scanner import main
+
+    def scanned(now: datetime):
+        lot = PortfolioPosition(id="p", symbol="XYZ", quantity=1, average_buy_price=None, stop_loss_price=900.0, created_at=BEFORE)
+        positions, items = main.split_adjusted([lot], [item(reference_price=None)], {"XYZ": 110.0}, History(DEC_SPLIT), "sydney-reader", now=now)
+        return items[0].target_price, items[0].level_note, positions[0].stop_loss_price
+
+    assert scanned(SYDNEY_0030_ON_THE_10TH) == (1000.0, "", 900.0)
+    assert scanned(NEW_YORK_0900_ON_THE_10TH) == (1000.0, "", 900.0)
+    assert scanned(NEW_YORK_1000_ON_THE_10TH) == (100.0, SPLIT, 90.0)
+
+
+def test_the_morning_guide_reads_levels_on_the_exchange_day() -> None:
+    client = Client({"portfolio_positions": [position(average_buy_price=None, purchase_date=None, created_at=BEFORE, take_profit_price=None)], "watchlist_items": [WATCH]})
+    early = (mg.load_holdings(client, "u", History(DEC_SPLIT), SYDNEY_0030_ON_THE_10TH), mg.load_watchlist(client, "u", History(DEC_SPLIT), SYDNEY_0030_ON_THE_10TH))
+    assert (early[0][0].stop, early[1][0].target) == (900.0, 1000.0)
+    late = (mg.load_holdings(client, "u", History(DEC_SPLIT), NEW_YORK_1000_ON_THE_10TH), mg.load_watchlist(client, "u", History(DEC_SPLIT), NEW_YORK_1000_ON_THE_10TH))
+    assert (late[0][0].stop, late[1][0].target) == (90.0, 100.0)
+
+
+PARITY = json.loads((Path(__file__).parent / "fixtures" / "level-split-parity.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", PARITY, ids=[case["name"] for case in PARITY])
+def test_the_scanner_and_the_web_app_read_a_level_the_same(case) -> None:
+    # The web app reads the same table: src/lib/__tests__/level-splits-parity.test.ts.
+    now = datetime.fromisoformat(case["now"])
+    factor = level_factor([(day, float(ratio)) for day, ratio in case["splits"]], case["setAt"], now, case["symbol"])
+    read = None if factor is None else case["level"] / factor
+    assert read == (None if case["expected"] is None else pytest.approx(case["expected"]))
 
 
 class Down(History):

@@ -18,6 +18,12 @@ export function generateStaticParams(): { slug: string }[] {
   return getThemes().map((theme) => ({ slug: theme.slug }));
 }
 
+/** The tab is named for the theme: "Power Grid · Lyra". */
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  return { title: getTheme(slug)?.name ?? 'Theme' };
+}
+
 export default async function ThemeDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const theme = getTheme(slug);
@@ -42,14 +48,14 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
         <TwinCaptureBeacon eventType="theme_open" entityType="theme" entityId={slug} />
         <Link
           href="/themes"
-          className="inline-flex items-center gap-1 max-sm:min-h-11 font-mono text-xs text-ink-3 transition hover:text-ink"
+          className="inline-flex items-center gap-1 max-md:min-h-11 font-mono text-xs text-ink-3 transition hover:text-ink"
         >
           <ArrowLeft size={12} /> World Radar
         </Link>
 
         <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} investors={investors} />
 
-        <p className="text-[10px] text-ink-dim">
+        <p className="text-[10px] max-md:text-xs text-ink-dim">
           Research only - not financial advice. Scores are deterministic research rankings, not recommendations.
         </p>
       </div>

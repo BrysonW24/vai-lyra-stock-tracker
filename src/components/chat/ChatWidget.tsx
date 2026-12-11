@@ -1,5 +1,6 @@
 'use client';
 
+import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
@@ -15,6 +16,7 @@ import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
+import { usePathname } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   aiFailureMessage,
@@ -37,20 +39,35 @@ interface ProposedAction {
   typedDate?: string;
   estShares?: number;
   estPrice?: number;
+  /** ISO instant of that price. */
+  estPriceAsOf?: string;
+  /** Who the price came from, as the quote gave it. */
+  estPriceSource?: string;
 }
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
 
+/** The quote's time in the reader's own zone, from their browser. */
+function quoteTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'time unknown';
+  return new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(d);
+}
+
 /** What Confirm will write to the trade log, said before it is pressed. */
-function willRecord(action: ProposedAction): string {
+export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null): string {
   if (action.typedShares && action.typedPrice) {
     const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
-    const day = action.typedDate ? `dated ${action.typedDate}` : "with today's date";
-    return `${base}${action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee` : ''}, ${day}.`;
+    // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one (migration 093).
+    const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
+    const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
+    const fee = action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee${held ? ' (added to the fees on this holding)' : ''}` : '';
+    const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayInWords(held!.purchaseDate!)}, so that holding keeps its earlier date.` : '';
+    return `${base}${fee}, ${day}.${note}`;
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
   return action.estShares && action.estPrice
-    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}, priced again when you confirm.`
+    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}${action.estPriceAsOf ? ` (${action.estPriceSource ? `${action.estPriceSource} quote` : 'quote'}, ${quoteTime(action.estPriceAsOf)})` : ''}. The price is checked again when you confirm.`
     : `${amount}. The share count is worked out from the price when you confirm.`;
 }
 
@@ -217,6 +234,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  */
 export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const [ai, setAi] = useState<AiSettings | null>(null);
+  const pathname = usePathname();
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -289,6 +307,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // Still waiting for the /api/ai/status response (fetch in-flight). Without a key of their own
   // everyone waits for it now - no-account mode included - because it says whether the free pool is on.
   const soloMode = !isSupabaseConfigured();
+  // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
+  const visitor = !soloMode && runtime != null && runtime.authenticated === false;
   const checkingRuntime = ai != null && !ai.apiKey?.trim() && runtime == null;
   // Answers come from the free pool when the reader has no key of their own and no house key
   // answers them first. whoAnswers() mirrors the server's resolver case for case - including the
@@ -297,7 +317,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // A no-account reader decides whether their device-held book goes to the free model.
   const bookChoice = usingFree && soloMode;
   const bookWithheld = bookChoice && !shareBook;
-  const categories = bookWithheld ? BOOK_FREE_CATEGORIES : CATEGORIES;
+  const categories = bookWithheld || visitor ? BOOK_FREE_CATEGORIES : CATEGORIES;
   const chooseShareBook = (value: boolean) => {
     setShareBook(value);
     saveShareBook(value);
@@ -365,7 +385,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone()), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -418,7 +438,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ? { symbol }
           : type === 'add_portfolio'
             ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
-            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, source: 'chat' };
+            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
@@ -501,7 +521,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             </span>
             <div className="leading-tight">
               <p className="text-sm font-semibold text-ink">Ask Lyra</p>
-              <p className="text-[10px] text-ink-3">{bookWithheld ? "Answers from today's market scan" : bookChoice ? 'Answers from the scan and your book' : "Answers from today's scan and your dashboard"}</p>
+              <p className="text-xs text-ink-3">{bookWithheld ? "Answers from today's market scan" : bookChoice ? 'Answers from the scan and your book' : "Answers from today's scan and your dashboard"}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -510,7 +530,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                 type="button"
                 onClick={newChat}
                 aria-label="New chat"
-                className="inline-flex items-center gap-1 rounded-cell border border-line px-2 py-1 text-[10px] font-semibold text-pending transition hover:border-pending/40 hover:bg-blue-tint"
+                className="inline-flex items-center gap-1 rounded-cell border border-line px-2 py-1 text-xs font-semibold text-pending transition hover:border-pending/40 hover:bg-blue-tint"
               >
                 <SquarePen size={11} /> New
               </button>
@@ -551,12 +571,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {messages.length === 0 && (
                 <div className="space-y-3">
                   <p className="text-[12px] leading-relaxed text-ink-2">
-                    {bookWithheld
+                    {visitor
+                      ? "I can read the live signals, prime setups, catalysts and the macro picture. Sign in to ask about your own holdings and watchlist. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
+                      : bookWithheld
                       ? "I can read the live signals, prime setups, catalysts and the macro picture. Your own book stays on this device unless you switch on Include my book below. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
                       : "I can read your holdings, watchlist, live signals, prime setups and catalysts. Pick a topic below or ask your own - I'll only answer from what's on your dashboard."}
                   </p>
                   {usingFree && (
-                    <details className="rounded-cell border border-line px-3 py-2 text-[11px] leading-relaxed text-ink-3">
+                    <details className="rounded-cell border border-line px-3 py-2 text-xs leading-relaxed text-ink-3">
                       <summary className="cursor-pointer font-semibold text-ink-2">
                         A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ' How this works'}
                       </summary>
@@ -576,7 +598,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
                   {saved.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-dim">Saved</p>
+                      <p className="px-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-dim">Saved</p>
                       {saved.map((q) => (
                         <div key={q} className="flex items-stretch gap-1.5">
                           <button
@@ -606,7 +628,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                           key={c.label}
                           type="button"
                           onClick={() => setCategory(c.label)}
-                          className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-semibold transition ${
+                          className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold transition ${
                             category === c.label
                               ? 'border-pending bg-blue-tint text-pending'
                               : 'border-line bg-panel text-ink-2 hover:border-line-hair'
@@ -655,10 +677,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   >
                     {m.role === 'user' ? m.content : <RichText text={m.content} />}
                     {m.role === 'assistant' && m.figuresOnly && (
-                      <p className="mt-1.5 text-[10px] text-ink-dim">Figures only - no model wrote this reply.</p>
+                      <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>
                     )}
                     {m.role === 'assistant' && m.freeStandIn && (
-                      <p className="mt-1.5 text-[10px] text-ink-dim">
+                      <p className="mt-1.5 text-xs text-ink-dim">
                         The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by Cloudflare or Groq) wrote this reply.
                       </p>
                     )}
@@ -668,33 +690,33 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                           <>
                             <div className="flex items-center gap-1.5">
                               <Plus size={12} className="text-pending" />
-                              <span className="text-[11.5px] font-semibold text-ink-title">
+                              <span className="text-xs font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
                                 {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
-                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${m.action.typedDate}` : ''}`
+                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${dayInWords(m.action.typedDate)}` : ''}`
                                   : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>
                             {m.action.type === 'add_portfolio' && (
                               <div className="mt-1.5 flex items-center gap-1.5">
-                                <label className="text-[9px] uppercase tracking-wide text-ink-dim">Qty</label>
-                                <input type="number" min={1} defaultValue={m.qty ?? 10} onChange={(e) => { const v = Math.max(1, Number(e.target.value) || 1); setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, qty: v } : x))); }} className="min-h-[44px] w-16 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-[11px] text-ink-title outline-none" />
-                                <label className="text-[9px] uppercase tracking-wide text-ink-dim">Buy $</label>
-                                <input type="number" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-[11px] text-ink-title outline-none" />
+                                <label className="text-xs uppercase tracking-wide text-ink-dim">Qty</label>
+                                <input type="number" min={1} defaultValue={m.qty ?? 10} onChange={(e) => { const v = Math.max(1, Number(e.target.value) || 1); setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, qty: v } : x))); }} className="min-h-[44px] w-16 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                                <label className="text-xs uppercase tracking-wide text-ink-dim">Buy $</label>
+                                <input type="number" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
                               </div>
                             )}
-                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action)}</p>}
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null)}</p>}
                             <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
-                            {m.actionStatus === 'failed' && <span className="ml-2 text-[10px] text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
+                            {m.actionStatus === 'failed' && <span className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
                           </>
                         )}
                         {m.actionStatus === 'done' && (
                           <div className="flex items-center gap-1.5">
                             <Check size={12} className="text-positive" />
-                            <span className="text-[11.5px] text-positive">
+                            <span className="text-xs text-positive">
                               {m.action.type === 'log_trade'
                                 ? m.undoId?.startsWith(LOCAL_TRADE_ID_PREFIX)
                                   ? // Local rows track holdings but not a cash balance - do not claim cash moved.
@@ -703,15 +725,20 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 : `${m.action.symbol} added to your ${m.action.type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
                               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at $${figure(m.recorded.price)}.` : ''}
                             </span>
+                            {m.action.type === 'log_trade' && (
+                              <Link href="/trades" className="ml-auto inline-flex items-center justify-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2 transition hover:text-ink max-sm:min-h-[44px] max-sm:px-3">
+                                Open trade log <ArrowUpRight size={10} />
+                              </Link>
+                            )}
                             {m.undoId && (
-                              <button type="button" onClick={() => undoAction(i)} className="ml-auto inline-flex items-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-negative-soft transition hover:bg-negative/15">
+                              <button type="button" onClick={() => undoAction(i)} className="inline-flex items-center justify-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-xs uppercase tracking-wide text-negative-soft transition hover:bg-negative/15 max-sm:min-h-[44px] max-sm:px-3">
                                 <Undo2 size={9} /> Undo
                               </button>
                             )}
                           </div>
                         )}
                         {m.actionStatus === 'undone' && (
-                          <div className="flex items-center gap-1.5 text-[11px] text-ink-3">
+                          <div className="flex items-center gap-1.5 text-xs text-ink-3">
                             <RotateCcw size={11} /> Undone - {m.action.type === 'log_trade' ? `${m.action.symbol} trade reversed.` : `${m.action.symbol} removed.`}
                           </div>
                         )}
@@ -734,14 +761,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                 </div>
               )}
               {status === 'error' && (
-                <p className="text-center text-[11px] text-negative-soft">
+                <p className="text-center text-xs text-negative-soft">
                   {aiFailureMessage(errorReason ?? 'error')}
                 </p>
               )}
 
               {status === 'idle' && messages.length > 0 && suggestions.length > 0 && (
                 <div className="space-y-1.5 pt-1">
-                  <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-dim">Ask next</p>
+                  <p className="px-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-dim">Ask next</p>
                   {suggestions.map((s) => (
                     <button
                       key={s}
@@ -760,7 +787,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             {/* Composer */}
             <div className="border-t border-line px-3 py-2.5">
               {bookChoice && (
-                <label className="mb-1.5 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[11px] leading-snug text-ink-2">
+                <label className="mb-1.5 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs leading-snug text-ink-2">
                   <input
                     type="checkbox"
                     checked={shareBook}

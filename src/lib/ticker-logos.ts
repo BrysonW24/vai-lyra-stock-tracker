@@ -4,11 +4,19 @@
  *
  * Resolution order for a ticker (best first):
  *   1. a curated local override under /public/logos (most reliable, offline-safe)
- *   2. the live favicon for the mapped company domain
+ *   2. the self-hosted logo from the manifest (Finnhub profile, fetched once)
  *   3. (caller) a deterministic coloured letter badge
  *
  * Always render through the shared `TickerLogo` component so the fallback chain and
  * contrast-safe chip are applied consistently - never hand-roll a favicon <img>.
+ */
+import logoManifest from '@/lib/generated/ticker-logo-manifest.json';
+
+/**
+ * The favicon service answers HTTP 404 (with a plain globe) for a domain it has no icon for, and the
+ * browser logs "Failed to load resource: 404" for every one on the page (row 625: /radar). Checked live
+ * 11 Dec: these four need the exact host the service has an icon for. Re-check a new name with
+ * `curl -s -o /dev/null -w "%{http_code}" "https://www.google.com/s2/favicons?domain=<host>&sz=32"` - it must be 200.
  */
 const TICKER_DOMAINS: Record<string, string> = {
   // Mega-cap platforms
@@ -27,17 +35,17 @@ const TICKER_DOMAINS: Record<string, string> = {
   // Software
   CRM: 'salesforce.com', ADBE: 'adobe.com', NOW: 'servicenow.com', INTU: 'intuit.com',
   TEAM: 'atlassian.com', WDAY: 'workday.com', MDB: 'mongodb.com', SHOP: 'shopify.com',
-  CDNS: 'cadence.com', SNPS: 'synopsys.com', APP: 'applovin.com', IBM: 'ibm.com',
+  CDNS: 'cadence.com', SNPS: 'www.synopsys.com', APP: 'applovin.com', IBM: 'ibm.com',
   ADSK: 'autodesk.com', PTC: 'ptc.com', HUBS: 'hubspot.com',
   DOCU: 'docusign.com', GTLB: 'gitlab.com', PATH: 'uipath.com', AI: 'c3.ai',
-  TWLO: 'twilio.com', ZM: 'zoom.us', DBX: 'dropbox.com', CTSH: 'cognizant.com', ROP: 'ropertech.com',
+  TWLO: 'twilio.com', ZM: 'zoom.us', DBX: 'dropbox.com', CTSH: 'cognizant.com', ROP: 'www.ropertech.com',
   // Cloud & data
   SNOW: 'snowflake.com', DDOG: 'datadoghq.com', NET: 'cloudflare.com', ESTC: 'elastic.co',
   P: 'purestorage.com', NTAP: 'netapp.com', DOCN: 'digitalocean.com',
   ORCL: 'oracle.com', CSCO: 'cisco.com', WDC: 'westerndigital.com',
   // Cybersecurity
-  PANW: 'paloaltonetworks.com', CRWD: 'crowdstrike.com', FTNT: 'fortinet.com', ZS: 'zscaler.com',
-  S: 'sentinelone.com', OKTA: 'okta.com', QLYS: 'qualys.com',
+  PANW: 'www.paloaltonetworks.com', CRWD: 'crowdstrike.com', FTNT: 'fortinet.com', ZS: 'zscaler.com',
+  S: 'sentinelone.com', OKTA: 'okta.com', QLYS: 'blog.qualys.com',
   TENB: 'tenable.com', RPD: 'rapid7.com', VRNS: 'varonis.com', AKAM: 'akamai.com',
   // Consumer internet
   NFLX: 'netflix.com', UBER: 'uber.com', TSLA: 'tesla.com', DASH: 'doordash.com',
@@ -79,12 +87,17 @@ export function tickerDomain(symbol: string): string | null {
  * try each in order and fall back to a letter badge when the list is exhausted. Empty
  * when the ticker is unknown and has no override.
  */
-export function tickerLogoSources(symbol: string, size = 32): string[] {
+export function tickerLogoSources(symbol: string, _size = 32): string[] {
   const key = symbol.toUpperCase();
   const sources: string[] = [];
   if (LOGO_OVERRIDES[key]) sources.push(LOGO_OVERRIDES[key]);
-  const domain = TICKER_DOMAINS[key];
-  if (domain) sources.push(faviconUrl(domain, size));
+  // Self-hosted, fetched once from Finnhub's company profile (scripts/fetch-ticker-logos.mjs).
+  const hosted = (logoManifest as Record<string, string>)[key];
+  if (hosted) {
+    sources.push(hosted);
+    return sources; // a self-hosted mark needs no third-party call; the letter badge is the fallback
+  }
+  // No third-party call from the reader's browser: a ticker with no stored logo gets the letter badge.
   return sources;
 }
 

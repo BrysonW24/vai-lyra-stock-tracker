@@ -27,6 +27,8 @@ export function AlertStatusBadge() {
   // without a reload: signing in, coming back to the tab, or the network returning.
   const [state, setState] = useState<'checking' | 'signed-out' | 'failed' | 'ok'>(soloMode ? 'ok' : 'checking');
   const [reason, setReason] = useState(false);
+  // Solo: the tap says what Solo means. A phone never shows the hover title (audit V4-137).
+  const [soloNote, setSoloNote] = useState(false);
   const lastRead = useRef(0);
   // The account the badge last read. A different one, or none, drops whatever the last account showed.
   const userRef = useRef<string | null>(null);
@@ -96,21 +98,36 @@ export function AlertStatusBadge() {
   const whyText = signedOut ? 'Sign in to set up alerts' : 'Could not read your alert settings. Tap to retry.';
   const open = () => window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT));
   // A phone gets a full 44px tap target and a little more room; the pill keeps its size from 640px up.
-  const pill = 'flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 max-sm:px-2.5';
+  const pill = 'flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 max-sm:px-2.5 sm:max-xl:min-h-11';
   const quiet = 'border-line-strong bg-panel text-ink-2';
   const meta = unset || pending ? { dot: '#8b93a1', tone: quiet } : (ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0]);
 
   if (soloMode) {
     return (
-      <button
-        type="button"
-        onClick={open}
-        title="Solo: in-console signals only; no background notification delivery"
-        className={`${pill} ${quiet}`}
-      >
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
-        Solo
-      </button>
+      <span className="relative inline-flex">
+        <button
+          type="button"
+          onClick={() => setSoloNote((shown) => !shown)}
+          aria-expanded={soloNote}
+          title="Solo: in-console signals only; no background notification delivery"
+          className={`${pill} ${quiet}`}
+        >
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
+          Solo
+        </button>
+        {soloNote && (
+          <>
+            <span className="fixed inset-0 z-40" onClick={() => setSoloNote(false)} aria-hidden />
+            <span
+              role="status"
+              data-solo-note
+              className="absolute right-0 top-full z-50 mt-1 block w-56 max-w-[calc(100vw-1.5rem)] rounded-cell border border-line-strong bg-chrome p-2.5 text-left text-xs leading-snug text-ink-2 shadow-2xl"
+            >
+              Everything is saved on this device. Solo sends no alerts.
+            </span>
+          </>
+        )}
+      </span>
     );
   }
 

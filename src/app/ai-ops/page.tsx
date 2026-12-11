@@ -32,6 +32,8 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 // PanelCard (PATTERNS.md): soft glass panel for the grouped tables/lists.
+export const metadata = { title: 'AI Ops' };
+
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="terminal-panel-soft rounded-panel p-3">
@@ -177,6 +179,7 @@ export default async function AiOpsPage() {
                   <th className="text-right font-medium">answered</th>
                   <th className="text-right font-medium">could not</th>
                   <th className="text-right font-medium">over ceiling</th>
+                  <th className="text-right font-medium">house key used</th>
                 </tr>
               </thead>
               <tbody className="font-mono tabular-nums text-ink-title">
@@ -186,6 +189,7 @@ export default async function AiOpsPage() {
                     <td className="text-right">{d.answered}</td>
                     <td className={`text-right ${d.could_not_answer > 0 ? 'text-negative-soft' : ''}`}>{d.could_not_answer}</td>
                     <td className={`text-right ${d.over_daily_ceiling > 0 ? 'text-negative-soft' : ''}`}>{d.over_daily_ceiling}</td>
+                    <td className="text-right">{d.house_fallback}</td>
                   </tr>
                 ))}
               </tbody>

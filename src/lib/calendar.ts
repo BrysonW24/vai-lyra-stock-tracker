@@ -1,5 +1,8 @@
 import type { SignalRow } from '@/types/scanner';
 
+/** How far ahead the live calendar reads, in days (calendar-live.ts). Screens that say "nothing in the window" name this. */
+export const CALENDAR_AHEAD_DAYS = 35;
+
 export type EventType = 'earnings' | 'ipo' | 'product_launch' | 'investor_day' | 'conference' | 'macro' | 'options_expiry';
 export type EventImportance = 'high' | 'medium' | 'low';
 export type EventRisk = 'elevated' | 'moderate' | 'low';
@@ -15,6 +18,8 @@ export interface CalendarEvent {
    * silently dropped at mapEventRow until v0.45.0, which left macro events rendering
    * as four bare facts with no explanation. */
   description?: string | null;
+  /** Where the stored row was read from and when (migration 095); absent on rows kept before it. */
+  source?: { name: string; url: string | null; readAt: string | null };
 }
 
 /**

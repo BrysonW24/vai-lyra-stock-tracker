@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { EducationHub } from '@/components/education/EducationHub';
 import { LearningPath } from '@/components/education/LearningPath';
 import { getDashboardData } from '@/lib/data';
@@ -11,6 +12,7 @@ export default async function EducationPage() {
 
   return (
     <AppShell data={data}>
+      <PageHeading>Education</PageHeading>
       <div className="space-y-3 pb-28 xl:pb-6">
         <LearningPath />
         <Suspense fallback={<div className="font-mono text-xs text-[#8190a0]">Loading Academy...</div>}>

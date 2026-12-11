@@ -22,9 +22,11 @@ import type {
 } from '@/types/scanner';
 import { computeLyraScore } from '@/lib/score-model';
 import { isRetired } from '@/lib/retired-symbols';
+import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
-const ALERT_THRESHOLD = 75;
-const WATCHLIST_THRESHOLD = 60;
+// One source for the two lines: the wording on every screen is built from the same constants (board row 516, C5).
+const ALERT_THRESHOLD = STRONG_SCORE;
+const WATCHLIST_THRESHOLD = WATCH_SCORE;
 const CHANGE_THRESHOLD = 8;
 
 interface Ohlcv {
@@ -36,6 +38,8 @@ interface Ohlcv {
   time: number[];
   /** The regular trading session Yahoo calls current, in epoch seconds, or null when it did not say. */
   period: { start: number; end: number } | null;
+  /** The exchange's own time zone (Yahoo's exchangeTimezoneName), or null when it did not say. */
+  zone: string | null;
   /** When Yahoo answered, as ISO. A cached answer keeps its original time. */
   readAt: string;
 }
@@ -66,6 +70,14 @@ interface Snap {
 /** How long one symbol's price history may take. A healthy call is well under a second. */
 const YAHOO_TIMEOUT_MS = 8_000;
 
+/**
+ * The exchange's time zone from the symbol alone, for when Yahoo does not name one: .AX is the ASX
+ * (Sydney); every other name this app scans trades in New York.
+ */
+export function exchangeZoneFor(symbol: string): string {
+  return symbol.toUpperCase().endsWith('.AX') ? 'Australia/Sydney' : 'America/New_York';
+}
+
 async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
@@ -83,7 +95,7 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
       chart?: {
         result?: Array<{
           timestamp?: Array<number | null>;
-          meta?: { currentTradingPeriod?: { regular?: { start?: number; end?: number } } };
+          meta?: { exchangeTimezoneName?: string; currentTradingPeriod?: { regular?: { start?: number; end?: number } } };
           indicators?: { quote?: Array<Record<string, (number | null)[]>> };
         }>;
       };
@@ -117,9 +129,11 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
       typeof regular?.start === 'number' && typeof regular?.end === 'number' && regular.end > regular.start
         ? { start: regular.start, end: regular.end }
         : null;
+    const zoneName = result?.meta?.exchangeTimezoneName;
+    const zone = typeof zoneName === 'string' && validZone(zoneName) ? zoneName : exchangeZoneFor(symbol);
     const answered = Date.parse(res.headers?.get('date') ?? '');
     const readAt = new Date(Number.isFinite(answered) ? answered : Date.now()).toISOString();
-    return close.length >= 35 ? { close, high, low, volume, time, period, readAt } : null;
+    return close.length >= 35 ? { close, high, low, volume, time, period, zone, readAt } : null;
   } catch {
     return null;
   }
@@ -282,7 +296,7 @@ function explanationFor(s: Snap, action: ActionState): SignalExplanation {
   const riskNotes = ['Signal is technical only and does not include earnings, filings, or news context'];
 
   if (s.rsi14 < 50 && s.rsiD1 > 0) triggeredBecause.push('RSI is below 50 and rising');
-  else missingConfirmation.push('RSI is not yet below 50 and rising');
+  else missingConfirmation.push(s.rsi14 < 50 ? 'RSI is below 50 but not rising yet' : 'RSI is not yet below 50');
 
   if (s.hist < 0 && s.histD1 > 0) triggeredBecause.push('MACD histogram is negative but improving');
   else missingConfirmation.push('MACD histogram recovery is not confirmed');
@@ -329,7 +343,13 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
   const signal = ema(macdLine, 9);
   const hist = macdLine.map((_, i) => macdLine[i] - signal[i]);
 
-  const i = close.length - 1;
+  // The engine judges FINISHED sessions only, exactly like the hourly worker (which drops the bar still
+  // forming). While the session is open Yahoo's newest daily bar is a few minutes of trading: scored,
+  // its volume reads 0.05x and every status moves. So the engine reads the last full day; only the
+  // price and the day's change stay live.
+  const last = close.length - 1;
+  const sessionFinal = lastBarIsFinal(ohlcv, Date.now());
+  const i = sessionFinal ? last : last - 1;
   const snap = buildSnap(ohlcv, rsi, macdLine, signal, hist, i);
   const prevSnap = buildSnap(ohlcv, rsi, macdLine, signal, hist, i - 1);
   // Third snapshot (i-2) so the previous candle's score and STATUS are computed like-for-like
@@ -348,7 +368,7 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
   const prevStatus = prevScore ? statusFor(prevScore.final, prevPrevScore ? prevPrevScore.final : null) : null;
   const action = actionFor(status);
 
-  const prevClose = close[i - 1];
+  const prevClose = close[last - 1];
   const macdImproving = snap.histD1 >= 0;
 
   return {
@@ -364,12 +384,12 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
       trendScore: score.trendScore,
       volumeScore: score.volumeScore,
     },
-    close: snap.close,
+    close: close[last],
     // NaN, not 0: this daily feed cannot measure an hourly change, and a placeholder 0
     // rendered as a measured flat hour ("+0.0%"). NaN renders '-' via the signed
     // formatters; the supabase merge restores the DB's real hourly value (2026-08-14).
     priceChange1h: Number.NaN,
-    priceChange1d: prevClose ? ((snap.close - prevClose) / prevClose) * 100 : 0,
+    priceChange1d: prevClose ? ((close[last] - prevClose) / prevClose) * 100 : 0,
     rsi: snap.rsi14,
     previousRsi: rsi[i - 1],
     rsiDelta: snap.rsiD1,
@@ -391,7 +411,9 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
     lastUpdated: ohlcv.readAt,
     scoredOn: 'daily',
     // Whether the newest bar is a finished session: until the close (plus settling) the price is still moving.
-    priceFinal: lastBarIsFinal(ohlcv, Date.now()),
+    priceFinal: sessionFinal,
+    // While the session is open: the exchange's own day of the bar the engine read, so the screen can say so.
+    ...(sessionFinal ? {} : { scoredThrough: sessionDayOf(ohlcv, i) }),
     explanation: explanationFor(snap, action),
     summary: summaryFor(snap),
   };
@@ -437,6 +459,28 @@ export function lastBarIsFinal(ohlcv: Pick<Ohlcv, 'time' | 'period'>, nowMs: num
   if (period && newYorkDay(last) === newYorkDay(period.start)) return now >= period.end + SETTLE_SECONDS;
   // An older bar. A full session after its stamp is a safe upper bound for when its day ended.
   return now >= last + SESSION_SECONDS + SETTLE_SECONDS;
+}
+
+function validZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The EXCHANGE's calendar day (YYYY-MM-DD) of bar `index` - Sydney's own day for an .AX name, New York's
+ * for a US one. Yahoo stamps a bar at its session open, so that instant falls on the session's own day
+ * in the exchange's zone. Falls back to New York when Yahoo did not name a zone. Null when the bar has
+ * no timestamp.
+ */
+export function sessionDayOf(ohlcv: Pick<Ohlcv, 'time' | 'zone'>, index: number): string | null {
+  const stamp = ohlcv.time[index];
+  if (!Number.isFinite(stamp)) return null;
+  const zone = ohlcv.zone ?? 'America/New_York';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(stamp * 1000));
 }
 
 const NEW_YORK_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });

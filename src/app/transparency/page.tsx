@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { buildAiSystemCard, renderSystemCardMarkdown } from '@/lib/ai/system-card';
 
 export const metadata: Metadata = {
@@ -24,6 +25,9 @@ export default function TransparencyPage() {
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 text-ink-title">
       <header className="space-y-1">
+        <Link href="/" className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:underline">
+          Back to Lyra
+        </Link>
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">Transparency</p>
         <h1 className="text-xl font-semibold text-ink">{card.name} - System Card</h1>
         <p className="text-xs leading-relaxed text-ink-3">{card.generatedFrom}</p>

@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
 import { getDashboardData } from '@/lib/data';
 
@@ -13,6 +14,7 @@ export default async function SimulationPage() {
 
   return (
     <AppShell data={data}>
+      <PageHeading>Simulation Lab</PageHeading>
       <SimulationLab
         portfolio={data.portfolio}
         signals={data.signals}

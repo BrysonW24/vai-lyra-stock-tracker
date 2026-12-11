@@ -161,3 +161,19 @@ export function clockTime(isoDate: string, now: Date = new Date(), timeZone?: st
   if (day(read) === day(now)) return `at ${time}`;
   return `on ${read.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone })} at ${time}`;
 }
+
+/** A volume ratio as ONE figure everywhere: two decimals and an "x" ("0.05x"). Rounding it to one decimal on one screen and two on another made the same reading look like two. */
+export function formatVolumeRatio(value: number): string {
+  return Number.isFinite(value) ? `${formatNumber(value, 2)}x` : '-';
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** An exchange session day (YYYY-MM-DD, already the exchange's own date) as "Wed 9 Dec". No zone conversion: it is a calendar day, not an instant. */
+export function formatSessionDay(day: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  if (!match) return '';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}

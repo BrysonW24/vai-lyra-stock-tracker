@@ -20,6 +20,8 @@ vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, cre
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
 vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
+// A stored logo for NVDA, so the silent-logo check below renders a real image.
+vi.mock('@/lib/generated/ticker-logo-manifest.json', () => ({ default: { NVDA: '/logos/NVDA.png' } }));
 vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
 
 const data = { generatedFrom: 'sample', latestRun: { finishedAt: null, status: 'success', timeframe: '1h' } } as unknown as DashboardData;
@@ -183,6 +185,16 @@ describe('what a screen reader is told', () => {
     expect(navs.length).toBeGreaterThan(1);
     for (const nav of navs) expect(nav.getAttribute('aria-label')).toBeTruthy();
     expect(new Set(navs.map((nav) => nav.getAttribute('aria-label'))).size).toBe(navs.length);
+  });
+
+  it('keeps the letter badge silent too when no logo is stored', () => {
+    const { container } = render(
+      <p>
+        <TickerLogo symbol="ZZZZ" companyName="Zed" /> ZZZZ
+      </p>,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.querySelector('[title="Zed"]')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('keeps a company logo silent, since the ticker is printed beside it', () => {

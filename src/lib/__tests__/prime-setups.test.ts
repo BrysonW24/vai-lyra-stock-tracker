@@ -112,3 +112,10 @@ describe('derivePrimeSetups - fallback when nothing is officially strong', () =>
     expect(approaching).toHaveLength(0);
   });
 });
+
+describe('derivePrimeSetups - the volume reason is one figure', () => {
+  it('prints the ratio to two decimals, like every other screen', () => {
+    const result = derivePrimeSetups([PRIME]);
+    expect(result.prime[0].reasons).toContain('Vol 1.40x');
+  });
+});

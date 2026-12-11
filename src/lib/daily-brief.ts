@@ -77,11 +77,16 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const regimeTone = marketRead ? REGIME_TONE[market.regime] : ('neutral' as const);
   const nasdaq = market.nasdaqChangePct;
   const vix = market.vixPrice;
+  // Sample market figures are examples, not today's market: the sentence says so itself, so a
+  // brief read on its own never restates them as fact (row 454, V4-129).
+  const figures = marketRead ? `${nasdaq != null ? ` - Nasdaq ${formatSignedPercent(nasdaq)}` : ''}${vix != null ? `, VIX ${vix.toFixed(1)}` : ''}` : '';
   lines.push({
     label: 'Market',
-    text: marketRead
-      ? `${regimeLabel} backdrop${nasdaq !== null ? ` - Nasdaq ${formatSignedPercent(nasdaq)}` : ''}${vix !== null ? `, VIX ${vix.toFixed(1)}` : ''}.`
-      : 'Market data unavailable just now.',
+    text: !marketRead
+      ? 'Market data unavailable just now.'
+      : market.source === 'sample'
+        ? `Sample market figures, not today's${figures} - no live market read here.`
+        : `${regimeLabel} backdrop${figures}.`,
     tone: regimeTone,
   });
 
@@ -120,14 +125,24 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
     }
   }
 
-  // Closest watchlist trigger
-  const measured = data.watchlist.filter((item) => Number.isFinite(item.distanceToTarget));
-  if (measured.length > 0) {
+  // Watchlist: read from the same rule state the watchlist page and "Next best actions" use, so
+  // the brief never calls a name 11.5% away while the next card says it reached its level (row 454, V4-130).
+  const reached = data.watchlist.filter((item) => item.triggerState === 'triggered');
+  const measured = data.watchlist.filter((item) => item.triggerState !== 'triggered' && Number.isFinite(item.distanceToTarget));
+  if (reached.length > 0) {
+    const names = reached.map((item) => item.symbol);
+    lines.push({
+      label: 'Watchlist',
+      text: `${names.length === 1 ? `${names[0]} has` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} have`} reached the level you set.`,
+      tone: 'neutral',
+      symbol: names[0],
+    });
+  } else if (measured.length > 0) {
     const nearest = [...measured].sort((a, b) => Math.abs(a.distanceToTarget) - Math.abs(b.distanceToTarget))[0];
     if (nearest) {
       lines.push({
         label: 'Watchlist',
-        text: `${nearest.symbol} is closest to triggering - ~${formatPercent(Math.abs(nearest.distanceToTarget))} from target.`,
+        text: `${nearest.symbol} is closest to the level you set - ~${formatPercent(Math.abs(nearest.distanceToTarget))} away.`,
         tone: 'neutral',
         symbol: nearest.symbol,
       });

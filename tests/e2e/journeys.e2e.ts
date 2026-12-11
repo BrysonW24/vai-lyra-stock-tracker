@@ -19,18 +19,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   // leave that copy in the page for good (7 Dec 2026 walk, src/components/activation/SceneSlider.tsx).
   // The new step always comes first in the page, so take the first match and never wait for the copy.
 
-  // Splash, then the primer slides.
-  await page.mouse.click(100, 300);
-  await heading(/Choose your market/);
-  const setUp = button('Set up my console');
-  for (let slide = 0; slide < 8 && !(await setUp.isVisible()); slide += 1) {
-    await button(/^(Continue|Finish) →$/).click();
-    await page.waitForTimeout(700);
-  }
-  await setUp.click();
-
-  await heading(/command cent(re|er)\./);
-  await button('Continue').click();
+  // Rows 514, 523, 451: setup opens on the first question. No splash, tour or path picker.
   await button('Yes, I have traded before').click();
   // Nothing is pre-selected, so the step stays locked until each question is answered.
   for (const answer of ['Intermediate', 'Long-term investor', 'Grow my portfolio', 'Weekly', 'Balanced']) {
@@ -56,13 +45,10 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
 
   await heading(/Choose your trading strategy/);
   await button('Continue').click();
-  await heading(/trade snapshots/);
-  await button('Continue').click();
   await heading(/operating context/);
   await button('Continue').click();
+  // Alerts is the last question: answering it saves and goes home, with no summary or install lesson.
   await button('Continue without notifications').click();
-  await button('Open command centre').click();
-  await button(/open my console|do this later/i).click();
 
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   expect(await readLocal<Holding[]>(page, 'lyra.portfolio.holdings')).toEqual([
@@ -128,7 +114,7 @@ test.describe('someone already set up', () => {
     await page.getByTestId('ticker-more').locator('summary').click();
     await expect(page.getByText(/current metrics/i)).toBeVisible();
     await page.goto('/tickers/ZZZZQQ');
-    await expect(page.getByText('ZZZZQQ is not in the current scan')).toBeVisible();
+    await expect(page.getByRole('heading', { name: "We don't cover ZZZZQQ yet" })).toBeVisible();
     await expectNoCrash(page);
   });
 

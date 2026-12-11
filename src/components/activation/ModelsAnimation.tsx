@@ -73,7 +73,7 @@ export function ModelsAnimation({ onComplete }: ModelsAnimationProps) {
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-focus">
             Research queue
           </span>
-          <span className="rounded-full border border-blue-focus/30 bg-blue-tint px-2 py-0.5 font-mono text-[11px] text-blue-focus">
+          <span className="rounded-full border border-blue-focus/30 bg-blue-tint px-2 py-0.5 font-mono text-[11px] text-blue-info">
             Beta
           </span>
         </div>

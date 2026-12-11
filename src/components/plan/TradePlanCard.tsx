@@ -122,6 +122,25 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
   const notScanned = [...own].filter((name) => !listed.has(name)).sort();
   const [symbol, setSymbol] = useState(lead?.symbol ?? '');
   const ctx = useMemo(() => sorted.find((s) => s.symbol === symbol), [sorted, symbol]);
+  // Audit V4-039: any ticker can be planned, not only the scanned ones. A typed one Lyra does not
+  // score has no price, liquidity or history here, so its entry starts blank and the plan says so.
+  const [typed, setTyped] = useState('');
+  const [typedSymbol, setTypedSymbol] = useState<string | null>(null);
+  const planTyped = () => {
+    const next = typed.trim().toUpperCase();
+    if (!/^[A-Z0-9.\-]{1,12}$/.test(next)) return;
+    setTyped('');
+    if (listed.has(next)) {
+      setTypedSymbol(null);
+      onPickSymbol(sorted.find((s) => s.symbol.toUpperCase() === next)!.symbol);
+      return;
+    }
+    setTypedSymbol(next);
+    setSymbol(next);
+    setEntryPrice(0);
+    setStopPrice('');
+    setTargetPrice('');
+  };
 
   // The radar names are USD-quoted: for a reader whose base is not USD the entry starts blank, so a
   // US-dollar close is never sized as if it were their own currency.
@@ -269,7 +288,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       {!capitalOnFile && (
         <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 px-3 py-2 text-xs text-blue-info">
           No account capital is on file, so this starts from a {formatCurrency(defaultAccountSize, activeCurrency)} example.
-          Set your available cash in <Link href="/onboarding" className="underline">guided setup</Link> and the plan will size against your real balance.
+          Set your available cash in <Link href="/onboarding?replay=1" className="underline">guided setup</Link> and the plan will size against your real balance.
         </div>
       )}
 
@@ -281,6 +300,11 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             <div>
               <label className={labelCls} htmlFor="plan-symbol">Symbol</label>
               <select id="plan-symbol" className={inputCls} value={symbol} onChange={(e) => onPickSymbol(e.target.value)}>
+                {typedSymbol && (
+                  <optgroup label="Typed by you">
+                    <option value={typedSymbol}>{typedSymbol} - not scored by Lyra</option>
+                  </optgroup>
+                )}
                 {yours.length > 0 ? (
                   <>
                     <optgroup label="Your names">{yours.map(symbolOption)}</optgroup>
@@ -290,9 +314,38 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
                   sorted.map(symbolOption)
                 )}
               </select>
+              <div className="mt-2 flex gap-2">
+                <label className="sr-only" htmlFor="plan-typed">Any other ticker</label>
+                <input
+                  id="plan-typed"
+                  className={inputCls}
+                  placeholder="Or type any ticker, e.g. BHP.AX"
+                  autoCapitalize="characters"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      planTyped();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={planTyped}
+                  className="mt-1 min-h-[44px] shrink-0 rounded-cell border border-line-strong px-3 text-sm font-medium text-ink-2 hover:text-ink"
+                >
+                  Plan it
+                </button>
+              </div>
+              {typedSymbol && symbol === typedSymbol && (
+                <p className={glossCls} data-unscored>
+                  Lyra does not score {typedSymbol}, so there is no price, liquidity or history for it here. Type your own entry price; the size and cost math still works.
+                </p>
+              )}
               {notScanned.length > 0 && (
                 <p className={glossCls} data-not-scanned>
-                  {notScanned.join(', ')} {notScanned.length === 1 ? 'is' : 'are'} not in this list: Lyra does not scan {notScanned.length === 1 ? 'it' : 'them'}, and a plan here starts from a scanned price.
+                  {notScanned.join(', ')} {notScanned.length === 1 ? 'is' : 'are'} not in this list: Lyra does not scan {notScanned.length === 1 ? 'it' : 'them'}. Type {notScanned.length === 1 ? 'it' : 'one'} in the box above to plan from your own entry price.
                 </p>
               )}
             </div>
@@ -355,7 +408,11 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
         {/* Plan */}
         <div className="terminal-panel overflow-hidden rounded-panel">
           <div className="flex items-center justify-between border-b border-line px-3 py-3">
-            <span className="text-sm font-semibold text-ink">Plan for {plan.symbol}</span>
+            <span>
+              <span className="block text-sm font-semibold text-ink">Plan for {plan.symbol}</span>
+              {/* Audit V4-040: what this card is - an example from the reader's own numbers, not an order. */}
+              <span className="block text-xs text-ink-3">Example position size, from your numbers</span>
+            </span>
             <button type="button" onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] max-md:text-xs uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
               {copied ? 'Copied' : 'Copy these numbers'}
             </button>
@@ -364,8 +421,25 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             <div className="space-y-2 px-3 py-3 font-mono text-sm tabular-nums text-ink">
             <Row label="Size" value={plan.shares > 0 ? `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'} = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}% of account)` : 'below one whole share'} />
             <Row label="Risk budget" value={`${cur(plan.riskDollars)} (${plan.riskPercentPerTrade}%)`} />
+            <p className="font-sans text-xs leading-relaxed text-ink-3" data-worked-example>
+              With {cur(Number(accountSize) || 0)} and risk at {plan.riskPercentPerTrade}%, a stop being hit should cost no more than {cur(plan.riskDollars)}.
+            </p>
             <Row label="Worst case (stop hit)" value={plan.worstCaseLossDollars !== null ? cur(plan.worstCaseLossDollars) : 'Add a stop to see this'} tone={plan.worstCaseLossDollars !== null ? 'danger' : undefined} muted={plan.worstCaseLossDollars === null} />
             <Row label="Reward-to-risk" value={plan.rMultipleToTarget !== null ? `${plan.rMultipleToTarget}:1 (break-even win ${plan.breakEvenWinRatePct}%)` : 'Add a stop and a target to see this'} muted={plan.rMultipleToTarget === null} />
+            {plan.worstCaseLossDollars === null && (
+              // Audit V4-042: the missing stop is a visible prompt with a starting point, not a grey dash.
+              <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-3 py-2 font-sans" role="note">
+                <p className="text-sm font-semibold text-ink-title">Add a stop to see your worst case</p>
+                <p className="mt-0.5 text-xs text-ink-2">Without a stop, nothing here limits the loss. Type one above, or start from an example and change it.</p>
+                <button
+                  type="button"
+                  onClick={() => setStopPrice(Math.round(Number(entryPrice) * 0.9 * 100) / 100)}
+                  className="mt-2 inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink sm:min-h-0 sm:py-1.5"
+                >
+                  Use an example stop, 10% below entry
+                </button>
+              </div>
+            )}
             {plan.portfolioHeatPct !== null && (
               <Row
                 label="Portfolio heat (after)"

@@ -11,13 +11,14 @@ export interface CarouselSlide {
   color?: 'blue' | 'amber' | 'green' | 'violet';
 }
 
-// Each tab carries its colour at all times (muted when idle, saturated when active) so
-// Chart / Setup / Intel are instantly distinguishable. Colours are Lyra gradient stops.
+// Each tab carries its colour at all times so Chart / Setup / Intel are instantly distinguishable.
+// The idle label is the full colour, not a faded one (55% read 2.3 to 1 in light and 3.4 in dark):
+// the selected tab is marked by its fill and border. Colours are Lyra gradient stops.
 const ACCENT: Record<string, { active: string; idle: string }> = {
-  blue: { active: 'border-blue-deep bg-blue-tint text-pending', idle: 'border-line bg-panel text-pending/55 hover:text-pending' },
-  amber: { active: 'border-accent bg-accent-tint/80 text-accent', idle: 'border-line bg-panel text-accent/55 hover:text-accent' },
-  green: { active: 'border-positive bg-positive-tint text-positive', idle: 'border-line bg-panel text-positive/55 hover:text-positive' },
-  violet: { active: 'border-pending bg-pending/10 text-pending', idle: 'border-line bg-panel text-pending/55 hover:text-pending' },
+  blue: { active: 'border-blue-deep bg-blue-tint text-pending', idle: 'border-line bg-panel text-pending hover:border-pending/60' },
+  amber: { active: 'border-accent bg-accent-tint/80 text-accent', idle: 'border-line bg-panel text-accent hover:border-accent/60' },
+  green: { active: 'border-positive bg-positive-tint text-positive', idle: 'border-line bg-panel text-positive hover:border-positive/60' },
+  violet: { active: 'border-pending bg-pending/10 text-pending', idle: 'border-line bg-panel text-pending hover:border-pending/60' },
 };
 const DEFAULT_ACCENT = {
   active: 'border-accent bg-accent-tint/80 text-accent',
