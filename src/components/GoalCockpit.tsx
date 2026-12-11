@@ -1,3 +1,4 @@
+import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import { ArrowUpRight, Target, ShieldAlert, TrendingUp, TrendingDown, Sparkles, CheckCircle2, Wallet, type LucideIcon } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
@@ -238,7 +239,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
         {isEmptyState && (
           <p className="mt-2 text-[11px] leading-snug text-blue-info">
             Add your holdings and set your available cash in{' '}
-            <Link href="/onboarding?replay=1" className="underline">guided setup</Link>, and this cockpit tracks your goal and flags
+            <Link href="/onboarding?replay=1" className={`underline ${TAP_INLINE}`}>guided setup</Link>, and this cockpit tracks your goal and flags
             broken setups, risk changes and open setups across your book.
           </p>
         )}

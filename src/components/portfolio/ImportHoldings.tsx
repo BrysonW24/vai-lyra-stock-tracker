@@ -136,14 +136,16 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
           setDragging(false);
           void read(event.dataTransfer?.files?.[0]);
         }}
-        className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50 border-dashed data-[dragging=true]:border-accent data-[dragging=true]:bg-accent-tint"
+        className="relative flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50 border-dashed data-[dragging=true]:border-accent data-[dragging=true]:bg-accent-tint"
       >
         <Upload size={14} />
         Choose CSV file or drop it here
         <input
           type="file"
           accept=".csv,text/csv"
-          className="sr-only"
+          // Not a 1px sr-only box (row 597): the invisible input covers the whole 44px label, so a touch
+          // lands on a control the label's full size. A drop still reaches the label's handler.
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           onChange={(event) => {
             void read(event.target.files?.[0]);
             event.target.value = '';
