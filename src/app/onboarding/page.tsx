@@ -1045,6 +1045,7 @@ export default function OnboardingPage() {
             onChange={(portfolio) => setState({ ...state, portfolio })}
             onNext={handleNext}
             held={singleBeat && !bookOnDevice ? null : heldTickers}
+            showSavedHoldings={singleBeat === 'holdings' && bookOnDevice}
           />
         );
 
@@ -1123,9 +1124,6 @@ export default function OnboardingPage() {
       mobileVisual={currentStep === 3 /* Market Universe has headroom for a compact strip */}
     >
       <SceneSlider sceneIndex={stepIndex}>
-        {singleBeat === 'holdings' && !isSupabaseConfigured() && (
-          <p className="mb-3 text-sm leading-snug text-ink-2">Adding a ticker you already hold replaces its shares and price.</p>
-        )}
         {singleBeat && unreadSaved && (
           <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-sm leading-snug text-negative-soft">
             <span>{UNREAD_SAVED}</span>
@@ -1141,10 +1139,10 @@ export default function OnboardingPage() {
           </div>
         )}
         <Fragment key={readAttempt}>{renderStep()}</Fragment>
-        {!singleBeat && STEP_BEAT[currentStep] && (
+        {((!singleBeat && STEP_BEAT[currentStep]) || (singleBeat === 'holdings' && onlyThisBeat.current)) && (
           <button
             type="button"
-            onClick={handleSkip}
+            onClick={singleBeat ? handleBack : handleSkip}
             disabled={isSaving}
             className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-cell text-sm font-medium text-ink-2 underline underline-offset-2 transition hover:text-ink disabled:opacity-60"
           >
