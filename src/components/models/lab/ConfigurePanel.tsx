@@ -368,10 +368,10 @@ export function ConfigurePanel({
               return (
                 <div key={s.key} className="glass-well flex items-start justify-between gap-1.5 rounded-lg px-2 py-1.5">
                   <div className="min-w-0">
-                    <p className="sm:truncate text-[11px] font-medium text-ink-title" title={s.label}>
+                    <p className="break-words text-[11px] font-medium text-ink-title" title={s.label}>
                       {display.name}
                     </p>
-                    <p className="sm:truncate text-[10px] text-ink-3" title={display.blurb}>
+                    <p className="break-words text-[10px] text-ink-3" title={display.blurb}>
                       {display.blurb}
                     </p>
                   </div>
@@ -461,7 +461,7 @@ function Collapsible({
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
         {icon}
         <span className="text-[13px] font-medium text-ink-title">{title}</span>
-        {subtitle && !open ? <span className="min-w-0 flex-1 sm:truncate text-[11px] text-ink-3">{subtitle}</span> : <span className="flex-1" />}
+        {subtitle && !open ? <span className="min-w-0 flex-1 break-words text-[11px] text-ink-3">{subtitle}</span> : <span className="flex-1" />}
         <ChevronDown size={15} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open ? <div className="border-t border-ink/5 px-3 pb-3">{children}</div> : null}
