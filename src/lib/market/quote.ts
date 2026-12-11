@@ -1,6 +1,7 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { isRetired } from '@/lib/retired-symbols';
+import { localDayIso } from '@/lib/local-day';
 
 export interface MarketQuote {
   valid: boolean;
@@ -14,6 +15,8 @@ export interface MarketQuote {
   previousClose?: number | null;
   /** ISO instant the price is from, when the source gives one. */
   asOf?: string | null;
+  /** Exchange day of a dated chart close when the regular price is unavailable. */
+  sessionDate?: string;
   /** Who the price came from, as the reader is told (the trade card names it). */
   source?: string;
   /** Set when Lyra no longer covers the name: the source was not asked. */
@@ -34,22 +37,39 @@ interface YahooMeta {
   longName?: string;
 }
 
-async function lookupYahoo(symbol: string): Promise<YahooMeta | null> {
+interface YahooChart {
+  meta?: YahooMeta & { exchangeTimezoneName?: string };
+  timestamp?: number[];
+  indicators?: { quote?: Array<{ close?: Array<number | null> }> };
+}
+
+async function yahooChart(symbol: string, range: '1d' | '5d'): Promise<YahooChart | null> {
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`;
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       next: { revalidate: 300 },
-      // The dashboard prices unscanned holdings through here, so a hung source must not hang a page.
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as { chart?: { result?: Array<{ meta?: YahooMeta }> } };
-    const meta = json?.chart?.result?.[0]?.meta;
-    return meta && meta.regularMarketPrice != null ? meta : null;
+    const json = (await res.json()) as { chart?: { result?: YahooChart[] } };
+    return json.chart?.result?.[0] ?? null;
   } catch {
     return null;
   }
+}
+
+function latestDatedClose(chart: YahooChart, symbol: string): { price: number; sessionDate: string } | null {
+  const closes = chart.indicators?.quote?.[0]?.close ?? [];
+  const timestamps = chart.timestamp ?? [];
+  const zone = chart.meta?.exchangeTimezoneName ?? (symbol.endsWith('.AX') ? 'Australia/Sydney' : 'America/New_York');
+  for (let index = Math.min(closes.length, timestamps.length) - 1; index >= 0; index--) {
+    const price = closes[index];
+    const stamp = timestamps[index];
+    if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0 || !Number.isFinite(stamp)) continue;
+    return { price, sessionDate: localDayIso(new Date(stamp * 1000), zone) };
+  }
+  return null;
 }
 
 /** 60s bounds preview staleness. The trade-confirm leg (POST /api/trades) deliberately uses
@@ -88,34 +108,40 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
   }
   if (await isRetired(raw)) return notCovered(raw);
   let resolved = raw;
-  let meta = await lookupYahoo(raw);
-  if (!meta && !raw.includes('.')) {
-    const ax = `${raw}.AX`;
-    const axMeta = await lookupYahoo(ax);
-    if (axMeta) {
-      meta = axMeta;
-      resolved = ax;
-    }
+  let chart = await yahooChart(raw, '1d');
+  if (!chart && !raw.includes('.')) {
+    resolved = `${raw}.AX`;
+    chart = await yahooChart(resolved, '1d');
+  }
+  const regularPrice = chart?.meta?.regularMarketPrice;
+  const regularTime = chart?.meta?.regularMarketTime;
+  const hasDatedRegularPrice = typeof regularPrice === 'number' && Number.isFinite(regularPrice)
+    && regularPrice > 0 && typeof regularTime === 'number' && Number.isFinite(regularTime);
+  let close = hasDatedRegularPrice ? null : latestDatedClose(chart ?? {}, resolved);
+  if (!hasDatedRegularPrice && !close) {
+    chart = await yahooChart(resolved, '5d') ?? chart;
+    close = latestDatedClose(chart ?? {}, resolved);
+  }
+  if ((!hasDatedRegularPrice && !close) || !chart?.meta?.currency) {
+    return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: `No dated market price found for ${raw}.` };
   }
 
-  if (!meta) {
-    return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: `No market data found for ${raw}.` };
-  }
-
-  const price = meta.regularMarketPrice ?? null;
-  const prev = meta.chartPreviousClose ?? null;
-  const changePercent = price != null && prev != null && prev !== 0 ? ((price - prev) / prev) * 100 : null;
+  const meta = chart.meta;
+  const price = hasDatedRegularPrice ? regularPrice : close?.price ?? null;
+  const prev = meta?.chartPreviousClose ?? null;
+  const changePercent = hasDatedRegularPrice && price != null && prev !== null && prev !== 0 ? ((price - prev) / prev) * 100 : null;
 
   return {
     valid: true,
-    symbol: meta.symbol ?? resolved,
-    name: meta.longName ?? meta.shortName ?? null,
+    symbol: meta?.symbol ?? resolved,
+    name: meta?.longName ?? meta?.shortName ?? null,
     price,
-    currency: meta.currency ?? null,
-    exchange: meta.fullExchangeName ?? meta.exchangeName ?? null,
+    currency: meta?.currency ?? null,
+    exchange: meta?.fullExchangeName ?? meta?.exchangeName ?? null,
     changePercent,
     previousClose: prev,
-    asOf: typeof meta.regularMarketTime === 'number' ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
+    asOf: hasDatedRegularPrice ? new Date(regularTime * 1000).toISOString() : null,
+    ...(close ? { sessionDate: close.sessionDate } : {}),
     source: 'Yahoo Finance',
   };
 }

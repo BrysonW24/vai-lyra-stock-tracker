@@ -44,7 +44,9 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   if (!signal || retired) {
     // Any listed name opens with its price: read here, with its source and time, never a score.
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
-    const priceRead = quote?.valid && quote.price ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf ?? new Date().toISOString() } : null;
+    const priceRead = quote?.valid && quote.price
+      ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source }
+      : { valid: false };
     return (
       <AppShell data={data}>
         <TickerNotScanned
