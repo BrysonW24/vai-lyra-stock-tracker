@@ -8,8 +8,8 @@ import { asReturningVisitor, expect, test } from './support';
  */
 const RULES = [
   { symbol: 'NVDA', targetBuyPrice: 120, notes: 'Waiting for the reset after earnings; size small and add on a higher low if the histogram keeps turning up.' },
-  { symbol: 'AAPL', targetBuyPrice: 180 },
-  { symbol: 'MSFT', targetSignalScore: 60 },
+  { symbol: 'NVDA', targetBuyPrice: 180 },
+  { symbol: 'MSFT', targetBuyPrice: 400, targetSignalScore: 60 },
   { symbol: 'AVGO', targetBuyPrice: 150 },
 ];
 
