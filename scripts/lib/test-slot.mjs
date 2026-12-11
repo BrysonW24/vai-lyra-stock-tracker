@@ -28,6 +28,16 @@ export function pidAlive(pid) {
   }
 }
 
+export function groupAlive(groupPid) {
+  if (!Number.isInteger(groupPid) || groupPid <= 1) return false;
+  try {
+    process.kill(-groupPid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
 /** busy | dead-owner | stale, from the lock's info and last heartbeat time (null info = unreadable). */
 export function judge(info, beatAt, now, alive = pidAlive, staleMs = DEFAULT_STALE_MS) {
   if (!info || typeof info.pid !== 'number' || typeof info.startedAt !== 'number') return 'dead-owner';
@@ -49,6 +59,15 @@ function readBeat(lockDir) {
   } catch {
     return null;
   }
+}
+
+/** Publish the group ID before a contender can recover an orphaned slot. */
+export function recordGroup(lockDir, groupPid) {
+  const owner = readInfo(lockDir);
+  if (!groupPid || owner?.pid !== process.pid) return;
+  const pending = path.join(lockDir, `info.${process.pid}.tmp`);
+  fs.writeFileSync(pending, JSON.stringify({ ...owner, groupPid }));
+  fs.renameSync(pending, path.join(lockDir, 'info.json'));
 }
 
 /** Refresh the heartbeat (the owner calls this every HEARTBEAT_MS). */
@@ -144,7 +163,8 @@ function clearIfStill(lockDir, judged, opts) {
   }
   try {
     if (fs.readFileSync(ownerFile, 'utf8') !== mine) return false; // our gate was swapped under us: back off
-    return removeIfStill(lockDir, sameInfo(judged));
+    const matches = sameInfo(judged);
+    return matches(lockDir) && removeIfStill(lockDir, matches);
   } finally {
     try {
       if (fs.readFileSync(ownerFile, 'utf8') === mine) fs.rmSync(gate, { recursive: true, force: true });
@@ -152,6 +172,13 @@ function clearIfStill(lockDir, judged, opts) {
       /* not ours any more */
     }
   }
+}
+
+/** The watcher and contenders use the same takeover gate to clear an orphan. */
+export function releaseOrphan(lockDir, wrapper, group) {
+  const holder = readInfo(lockDir);
+  if (holder?.pid !== wrapper || holder.groupPid !== group || pidAlive(wrapper) || groupAlive(group)) return false;
+  return clearIfStill(lockDir, holder, { now: Date.now(), alive: pidAlive });
 }
 
 /** First sight of a silent (not dead) holder only notes it; it is cleared on a second look a few seconds later. */
@@ -192,7 +219,7 @@ export function tryAcquire(lockDir = DEFAULT_LOCK_DIR, meta = {}, opts = {}) {
     const holder = readInfo(lockDir);
     const beatAt = readBeat(lockDir);
     const verdict = judge(holder, beatAt, now, alive, staleMs);
-    if (verdict === 'busy') {
+    if (verdict === 'busy' || (verdict === 'dead-owner' && (opts.groupAlive ?? groupAlive)(holder?.groupPid))) {
       seen.delete(lockDir);
       return { acquired: false, holder, reason: 'busy' };
     }
