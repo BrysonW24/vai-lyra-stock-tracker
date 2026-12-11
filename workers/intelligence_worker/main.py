@@ -180,6 +180,25 @@ def _score_news_items(
     return scored
 
 
+# One upsert of thousands of rows runs past the database's statement timeout (57014) and writes none of
+# them (row 630: news_items had 5,583 rows a day, ticker_news_map had none, ever). A small chunk finishes
+# well inside it, and a chunk that fails costs only itself.
+NEWS_UPSERT_CHUNK = 200
+
+
+def _upsert_in_chunks(client: Any, table: str, rows: list[dict[str, Any]], conflict: str, size: int = NEWS_UPSERT_CHUNK) -> int:
+    """Upserts `rows` in chunks of `size` (on conflict do nothing); returns how many rows were sent in chunks that succeeded."""
+    sent = 0
+    for start in range(0, len(rows), size):
+        chunk = rows[start : start + size]
+        try:
+            client.table(table).upsert(chunk, on_conflict=conflict, ignore_duplicates=True).execute()
+            sent += len(chunk)
+        except Exception as error:  # noqa: BLE001 - one bad chunk must not lose the rest
+            logger.error(f"{table}: chunk of {len(chunk)} rows at {start} failed: {error}")
+    return sent
+
+
 def _persist_news_to_supabase(
     repo: SupabaseRepository,
     scored_items: list[dict[str, Any]],
@@ -218,8 +237,8 @@ def _persist_news_to_supabase(
         records = list(articles.values())
 
         if records:
-            result = client.table("news_items").upsert(records, on_conflict="headline,source").execute()
-            logger.info(f"Persisted {len(result.data)} news items to Supabase")
+            saved = _upsert_in_chunks(client, "news_items", records, "headline,source")
+            logger.info(f"Persisted {saved} news items to Supabase")
 
             # Build ticker_news_map
             ticker_news: dict[tuple, dict] = {}
@@ -237,11 +256,8 @@ def _persist_news_to_supabase(
 
             if ticker_news:
                 ticker_rows = list(ticker_news.values())
-                client.table("ticker_news_map").upsert(
-                    ticker_rows,
-                    on_conflict="ticker,headline,source",
-                ).execute()
-                logger.info(f"Persisted {len(ticker_news)} ticker_news_map entries")
+                tagged = _upsert_in_chunks(client, "ticker_news_map", ticker_rows, "ticker,headline,source")
+                logger.info(f"Persisted {tagged} of {len(ticker_rows)} ticker_news_map entries")
 
             return len(records)
         return 0

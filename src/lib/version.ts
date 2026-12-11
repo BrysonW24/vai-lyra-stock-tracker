@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.200.1',
+    date: '2026-12-10',
+    title: 'News reaches the screens again',
+    highlights: [
+      "The nightly news job now saves each news-to-ticker tag in small batches instead of one huge write that timed out, so a slow batch no longer loses the whole night's tags.",
+    ],
+  },
+  {
     version: '0.200.0',
     date: '2026-12-11',
     title: 'Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker',
