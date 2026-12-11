@@ -135,7 +135,10 @@ export function screenLine(path: string | null): string {
   if (!path) return '';
   const ticker = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(path);
   const label = ticker ? `the page for ${ticker[1]!.toUpperCase()}` : SCREENS.find(([re]) => re.test(path))?.[1];
+  const tradeLog = path === '/trades'
+    ? ' The Trade log is the reader’s own record of buys and sells they logged through Lyra, newest first, with the trade date, symbol, share count, cash out, fill price, status and Undo. An empty log says no trades have been logged yet. It is for tracking and research, not brokerage. Explain "fill price" as the price recorded for each share and "cash out" as the cash change including any fee when those labels matter. Do not claim to see their entries unless trade history is present in the context.'
+    : '';
   return label
-    ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market. Explain any term like regime, VIX or RSI in a few plain words, and keep to short paragraphs.`
+    ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market.${tradeLog} If the reader is new, first explain this page in plain words and what they can do here. Explain any term you use, including regime, VIX or RSI, in a few plain words; avoid those market terms when the question is only about this page. Keep to short paragraphs.`
     : '';
 }
