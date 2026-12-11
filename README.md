@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.213.522  2026-12-12  Ticker pages show a month of completed daily prices
+0.213.522  2026-12-12  Ticker price history and independent card recovery
 0.213.0  2026-12-12  Watchlist edits, holding validation and setup counts
 0.212.0  2026-12-12  Watchlist reads, reader days, book recovery and clearer setup
 0.211.0  2026-12-11  Saved Briefing choices and clearer Trade log answers

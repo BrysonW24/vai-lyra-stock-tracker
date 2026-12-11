@@ -1,3 +1,4 @@
+import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import Link from 'next/link';
 import { CALENDAR_AHEAD_DAYS } from '@/lib/calendar';
 import { Activity, CalendarClock, Newspaper } from 'lucide-react';
@@ -59,7 +60,7 @@ export interface TickerIntelProps {
   newsSource: 'live' | 'sample' | 'unavailable';
   /** Earnings events from the live tables, or the re-anchored sample seeds. */
   events: CalendarEvent[];
-  eventsSource: 'live' | 'sample';
+  eventsSource: 'live' | 'sample' | 'unavailable';
   /** The page's own data mode - sample content may only render on the demo tour. */
   pageMode: 'demo' | 'solo' | 'supabase';
 }
@@ -74,8 +75,8 @@ export interface TickerIntelProps {
  */
 export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSource, pageMode }: TickerIntelProps) {
   const showSample = pageMode === 'demo';
-  const showNews = newsSource === 'live' || showSample;
-  const showEvents = eventsSource === 'live' || showSample;
+  const showNews = newsSource === 'live' || (showSample && newsSource === 'sample');
+  const showEvents = eventsSource === 'live' || (showSample && eventsSource === 'sample');
 
   const tickerNews = news
     .filter((item) => item.tickers.includes(signal.symbol))
@@ -109,7 +110,7 @@ export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSo
           <CalendarClock size={12} /> Next catalyst
           {showEvents && eventsSource === 'sample' ? <SampleChip /> : null}
         </p>
-        {!showEvents ? (
+        {eventsSource === 'unavailable' ? <CardLoadFailure message="Earnings calendar did not load." /> : !showEvents ? (
           <p className="mt-1 text-[11px] leading-snug text-ink-3">
             Live earnings calendar not connected - no date is shown rather than a sample one.
           </p>
@@ -143,9 +144,9 @@ export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSo
           <Newspaper size={12} /> News & intelligence
           {showNews && newsSource === 'sample' ? <SampleChip /> : null}
         </p>
-        {!showNews ? (
+        {newsSource === 'unavailable' ? <CardLoadFailure message="News unavailable just now." /> : !showNews ? (
           <p className="mt-1.5 text-[11px] leading-snug text-ink-3">
-            {newsSource === 'unavailable' ? 'News unavailable just now.' : 'Live news feed not connected.'} Lyra
+            Live news feed not connected. Lyra
             shows nothing here rather than sample headlines dressed as market intelligence.
           </p>
         ) : tickerNews.length > 0 ? (

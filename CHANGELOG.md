@@ -8,10 +8,11 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.213.522] - 2026-12-12
 
-Ticker pages show a month of completed daily prices.
+Ticker price history and independent card recovery.
 
 ### Changed
 
+- A failed news or earnings read leaves the rest of the ticker page visible and offers a retry in the affected card.
 - The ticker price summary uses the daily closes Lyra already reads, with a table and the existing interactive chart below it.
 
 ## [0.213.0] - 2026-12-12

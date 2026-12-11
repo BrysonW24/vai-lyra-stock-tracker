@@ -25,8 +25,9 @@ export const RELEASES: Release[] = [
   {
     version: '0.213.522',
     date: '2026-12-12',
-    title: 'Ticker pages show a month of completed daily prices',
+    title: 'Ticker price history and independent card recovery',
     highlights: [
+      'A failed news or earnings read leaves the rest of the ticker page visible and offers a retry in the affected card.',
       'The ticker price summary uses the daily closes Lyra already reads, with a table and the existing interactive chart below it.',
     ],
   },
