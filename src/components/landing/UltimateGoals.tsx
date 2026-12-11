@@ -287,9 +287,9 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-lede { font-size: 13.2px; color: rgb(var(--lyra-ink-2-rgb)); margin-top: 6px; }
         .ug-num {
           display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
-          font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #3b5bdb, #43d18b);
+          font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #2f4fc7, #137a4a); /* Row 646: white on #43d18b was 2:1 */
         }
-        .ug-future .ug-num { background: linear-gradient(135deg, #43d18b, #f3a33a); }
+        .ug-future .ug-num { background: linear-gradient(135deg, #137a4a, #9a4a12); }
         .ug-body { padding: 12px 16px 0; }
         .ug-badge {
           margin: 12px 16px 0; align-self: flex-start; border-radius: 999px; border-width: 1px; border-style: solid;
@@ -338,10 +338,11 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-typing {
           max-width: 100%; border: 1px solid rgb(var(--lyra-line-rgb)); background: rgb(var(--lyra-panel-deep-rgb)); border-radius: 9px;
           padding: 5px 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
-          color: rgb(var(--lyra-ink-title-rgb)); white-space: nowrap; overflow: hidden;
+          color: rgb(var(--lyra-ink-title-rgb)); overflow-wrap: anywhere;
         }
-        .ug-typing i { font-style: normal; display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; max-width: 0; animation: ug-type 2.6s steps(33) forwards 1.1s; }
-        @keyframes ug-type { to { max-width: 100%; } }
+        /* Row 646: the quote wraps inside its box at every width; the typing reveal is a clip, not a width. */
+        .ug-typing i { font-style: normal; display: inline; clip-path: inset(0 100% 0 0); animation: ug-type 2.6s steps(33) forwards 1.1s; }
+        @keyframes ug-type { to { clip-path: inset(0 0 0 0); } }
         .ug-cap {
           font-size: 12px; letter-spacing: .08em; line-height: 1.4; color: rgb(var(--lyra-ink-3-rgb));
           font-family: ui-monospace, Menlo, monospace; text-align: center; margin-top: auto;
@@ -362,7 +363,7 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
           .ug-drawline, .ug-equity { stroke-dashoffset: 0; animation: none; }
           .ug-wbar { transform: none; animation: none; }
           .ug-tick, .ug-gate, .ug-prov, .ug-chips, .ug-notif { opacity: 1; animation: none; transform: none; }
-          .ug-typing i { max-width: 100%; animation: none; }
+          .ug-typing i { clip-path: none; animation: none; }
         }
       `}</style>
     </div>
