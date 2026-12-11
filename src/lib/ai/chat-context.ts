@@ -9,6 +9,7 @@ import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
+import { dataSourceWords } from '@/lib/data-source-words';
 import { strongSetups } from '@/lib/strong-setups';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
@@ -323,7 +324,7 @@ export function buildGrounding(
   now: Date,
   market?: MarketContextSnapshot,
   /** The reader's context card gives each holding's value and weight, so this block does not. */
-  { cardOwnsBook = false, screen = null }: { cardOwnsBook?: boolean; screen?: string | null } = {},
+  { cardOwnsBook = false, screen = null, soloMode = false }: { cardOwnsBook?: boolean; screen?: string | null; /** True on a deploy with no accounts backend: the same flag the header reads. */ soloMode?: boolean } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
   const lines: string[] = [];
@@ -348,6 +349,8 @@ export function buildGrounding(
     ].filter(Boolean);
     lines.push(`MACRO (live hourly snapshot): ${macroBits.join(', ')}.`);
   }
+  // Where the data comes from, said from the same words the header uses, so the two cannot disagree.
+  lines.push(dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).chatLine);
   lines.push(scanBasisLine(data.latestRun?.finishedAt, now));
   const where = screenLine(screen);
   if (where) lines.push(where);

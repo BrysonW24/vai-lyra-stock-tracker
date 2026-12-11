@@ -81,6 +81,7 @@ import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, 
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
 import { BRIEFING_NAV_LABEL } from '@/lib/nav-labels';
+import { dataSourceWords } from '@/lib/data-source-words';
 
 // The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
 // daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
@@ -538,12 +539,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-[11px] text-accent md:px-5">
             <span className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
             <span className="sm:hidden">
-              {soloMode ? 'Solo - saved on this device. Samples are labelled.' : 'Demo data - sample signals, not a live scan.'}
+              {dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).bannerShort}
             </span>
             <span className="hidden sm:inline">
-              {soloMode
-                ? 'Solo mode - your book, watchlist and trade log are saved on this device. Market scores refresh from public prices when available; seeded context panels are labelled Sample.'
-                : 'Demo data - signals shown are illustrative samples, not a live market scan. Connect a live data source to go live.'}
+              {dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).bannerLong}
             </span>
           </div>
         )}
