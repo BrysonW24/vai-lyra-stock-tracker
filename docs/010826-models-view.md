@@ -209,15 +209,10 @@ Output
 
 ### Running the classifier
 
-```text
-Model       LightGBM reference-v1
-Target      ≥100% within 12 months
-Features    146
-Calibration Isotonic
-Inference   Batch
-```
-
-This gives transparency without turning the whole page into documentation.
+Show the champion's identity, training provenance, and operating stage from the model registry.
+The Emerging Winner champion is calibrated logistic regression over the domain scores with a
+coverage feature. Its backtest uses real historical outcomes and excludes delisted companies.
+Use measured results only with their evaluation window and limitations.
 
 # 3. Results should become the hero
 
