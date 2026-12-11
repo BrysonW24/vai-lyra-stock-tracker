@@ -17,6 +17,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
+import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 
 interface Props {
   /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
@@ -73,7 +74,7 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Distance</th>
               <th className="px-3 py-2">
                 <TapTip label="Setup" overlay>
-                  Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). 60 or more is worth watching, 75 or more is a strong setup. A high score = a beaten-down name showing an early turn, not buying strength.
+                  Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). {SCORE_BANDS_SENTENCE} A high score = a beaten-down name showing an early turn, not buying strength.
                 </TapTip>
               </th>
               <th className="px-3 py-2">Status</th>

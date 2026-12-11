@@ -260,7 +260,7 @@ def send_digests(
                         lines.insert(max(len(lines) - 1, 0), aud_line)
                         body = "\n".join(lines)
                 body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
-            result = queued_send(queue, user_id, "digest", notification_type, today, now, lambda: dispatch_notification(
+            result = queued_send(queue, user_id, notification_type, "evening", today, now, lambda: dispatch_notification(
                 settings,
                 user_id=user_id,
                 symbol="MARKET",
