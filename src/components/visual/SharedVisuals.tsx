@@ -78,10 +78,10 @@ export function PriceLine({ points, currency, level }: { points: PricePoint[]; c
   const move = ((last.value - first.value) / first.value) * 100;
   return <div className="space-y-2">
     <svg viewBox="0 0 360 120" role="img" aria-label={`${move < 0 ? 'Down' : 'Up'} ${Math.abs(move).toFixed(1)}% from ${first.date} to ${last.date}; between ${formatCurrency(lo, currency)} and ${formatCurrency(hi, currency)}. Axis starts at ${formatCurrency(min, currency)}, not zero.`} className="w-full">
-      {[max, (min + max) / 2, min].map((value) => <g key={value}><text x="0" y={y(value) + 3} className="fill-ink-2 text-xs">{formatCurrency(value, currency)}</text><line x1="42" x2="340" y1={y(value)} y2={y(value)} className="stroke-line" /></g>)}
+      {[max, (min + max) / 2, min].map((value) => <g key={value}><text x="0" y={y(value) + 3} className="fill-ink-2 text-[13px]">{formatCurrency(value, currency)}</text><line x1="42" x2="340" y1={y(value)} y2={y(value)} className="stroke-line" /></g>)}
       {level != null && <line x1="42" x2="340" y1={y(level)} y2={y(level)} className="stroke-accent" strokeDasharray="4 3" />}
       <path d={path} fill="none" className={move < 0 ? 'stroke-negative' : 'stroke-positive'} strokeWidth="2" />
-      <text x="42" y="114" className="fill-ink-2 text-xs">{first.date}</text><text x="286" y="114" className="fill-ink-2 text-xs">{last.date}</text>
+      <text x="42" y="114" className="fill-ink-2 text-[13px]">{first.date}</text><text x="286" y="114" className="fill-ink-2 text-[13px]">{last.date}</text>
     </svg>
     <p className="text-xs text-ink-2">{move < 0 ? 'Down' : 'Up'} {Math.abs(move).toFixed(1)}% over this period, between {formatCurrency(lo, currency)} and {formatCurrency(hi, currency)}. The price axis starts at {formatCurrency(min, currency)}, not zero.</p>
     <details className="text-xs text-ink-2"><summary className="inline-flex min-h-11 cursor-pointer items-center text-blue-info">Show as table</summary><table className="w-full"><thead><tr><th className="text-left">Date</th><th className="text-right">Price ({currency})</th></tr></thead><tbody>{valid.map((point) => <tr key={point.date}><td>{point.date}</td><td className="text-right">{formatCurrency(point.value, currency)}</td></tr>)}</tbody></table></details>
@@ -109,7 +109,7 @@ export function ChangeList({ items }: { items: readonly { name: string; changePc
 }
 
 export function DateRow({ date, event, names, source, sourceHref }: { date: string; event: string; names: string[]; source: string; sourceHref: string }) {
-  return <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 text-sm"><time className="font-mono text-ink">{date}</time><span className="min-w-0 flex-1 text-ink">{event}</span><span className="text-ink-2">{names.length ? names.join(', ') : 'No names in your book'}</span><a href={sourceHref} target="_blank" rel="noopener noreferrer" className="text-blue-info underline-offset-2 hover:underline">{source}</a></div>;
+  return <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 text-sm"><time className="font-mono text-ink">{date}</time><span className="min-w-0 flex-1 text-ink">{event}</span><span className="text-ink-2">{names.length ? names.join(', ') : 'No names in your book'}</span><a href={sourceHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-blue-info underline-offset-2 hover:underline">{source}</a></div>;
 }
 
 export function EvidenceDrawer({ source, sourceHref, readAt, computation, children }: { source: string; sourceHref?: string; readAt: string; computation: string; children?: ReactNode }) {
