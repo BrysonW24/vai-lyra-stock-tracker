@@ -62,7 +62,7 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       }
     };
     const read = async () => {
-      const scanned = new Set(signals.filter((signal) => signal.close > 0).map((signal) => signal.symbol));
+      const scanned = new Map(signals.filter((signal) => signal.close > 0 && !signal.sample).map((signal) => [signal.symbol, signal.close]));
       const mine = [...loadLocalHoldings(), ...loadLocalWatchlist()].map((item) => item.symbol);
       const wanted = [...new Set(mine)].filter((symbol) => !scanned.has(symbol)).slice(0, MAX_QUOTES);
       const found = await Promise.all(wanted.map(async (symbol) => [symbol, await quoteFor(symbol)] as const));
@@ -76,7 +76,7 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
         const entry = next[holding.symbol] ?? { currency: known?.currency ?? null };
         next[holding.symbol] = { ...entry, splitsRead: known ? 'ok' : 'failed' };
         if (!known) continue;
-        const price = signals.find((signal) => signal.symbol === holding.symbol)?.close ?? next[holding.symbol]?.price;
+        const price = scanned.get(holding.symbol) ?? entry.price;
         const split = holdingSplit({ purchaseDate: holding.purchaseDate, averagePrice: holding.averageBuyPrice }, known, sessionDay(nowStamp, holding.symbol) ?? nowStamp.slice(0, 10), price);
         if (split && split.state !== 'after') next[holding.symbol] = { ...next[holding.symbol]!, split };
       }

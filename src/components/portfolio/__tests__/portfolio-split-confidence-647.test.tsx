@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PortfolioView } from '@/components/portfolio/PortfolioView';
+import { formatCurrency } from '@/lib/format';
+import { saveLocalHoldings } from '@/lib/local-portfolio';
+import type { DashboardData } from '@/types/scanner';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push() {}, refresh() {} }),
+  usePathname: () => '/portfolio',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('@/components/portfolio/AddHoldingForm', () => ({ AddHoldingForm: () => null }));
+
+const dashboard = {
+  mode: 'solo',
+  generatedFrom: 'demo',
+  portfolio: [],
+  signals: [],
+  latestRun: { timeframe: '1d' },
+} as unknown as DashboardData;
+
+const splitMarkets = [
+  { symbol: 'NVDA', currency: 'USD' },
+  { symbol: 'XYZ.AX', currency: 'AUD' },
+];
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-11T02:00:00Z') });
+  vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith('/api/ticker-lookup')) {
+      const { symbol } = JSON.parse(String(init?.body)) as { symbol: string };
+      return Response.json({ valid: true, price: 150, currency: symbol.endsWith('.AX') ? 'AUD' : 'USD' });
+    }
+    if (url === '/api/holdings/actions') {
+      return Response.json({
+        actions: Object.fromEntries(splitMarkets.map(({ symbol, currency }) => [symbol, {
+          currency,
+          readAt: '2026-12-11T01:00:00Z',
+          splits: [{ date: '2024-06-10', label: '10-for-1', factor: 10 }],
+          closes: {},
+          dividends: [],
+        }])),
+      });
+    }
+    return Response.json({ ok: false });
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe.each(splitMarkets)('Portfolio split confidence for $symbol', ({ symbol, currency }) => {
+  const record = { symbol, quantity: 3, averageBuyPrice: 120 };
+
+  it.each([
+    { purchaseDate: undefined, description: 'an undated record close to the current price' },
+    { purchaseDate: '2025-01-02', description: 'a record dated after the split' },
+  ])('keeps value and gain for $description, with no warning', async ({ purchaseDate }) => {
+    saveLocalHoldings([{ ...record, purchaseDate }]);
+    const { container } = render(<PortfolioView data={dashboard} firstView showDividends />);
+    const detail = screen.getByRole('region', { name: 'Dividends and splits' });
+    await within(detail).findByText('No dividend listed in the last 12 months.');
+    const headline = screen.getByRole('region', { name: 'Portfolio total' });
+    await waitFor(() => expect(headline.textContent).toContain(formatCurrency(90, currency)));
+    const desktopRow = screen.getByRole('row', { name: new RegExp(symbol, 'i') });
+    const phoneList = container.querySelector('[data-view="list"]')!;
+
+    expect(headline.textContent).toContain(formatCurrency(450, currency));
+    expect(desktopRow.textContent).toContain(formatCurrency(450, currency));
+    expect(desktopRow.textContent).toContain(formatCurrency(90, currency));
+    expect(phoneList.textContent).toContain(formatCurrency(450, currency));
+    expect(phoneList.textContent).toContain('25.0% on cost');
+    expect(screen.queryByText(/share count unclear/i)).toBeNull();
+    expect(within(detail).queryByText(/no value or gain is shown/i)).toBeNull();
+  });
+
+  it('omits an ambiguous undated record from the headline and both layouts, including after remount', async () => {
+    saveLocalHoldings([{ ...record, averageBuyPrice: 1200 }]);
+    for (let mount = 0; mount < 2; mount++) {
+      const { container, unmount } = render(<PortfolioView data={dashboard} firstView showDividends />);
+      const detail = screen.getByRole('region', { name: 'Dividends and splits' });
+      expect(await within(detail).findByText(/no value or gain is shown/i)).toBeTruthy();
+      expect(screen.getByText(/left out of value, cost and gain/i).textContent).toContain(symbol);
+      const headline = screen.getByRole('region', { name: 'Portfolio total' });
+      expect(headline.textContent).not.toContain(formatCurrency(450, currency));
+      expect(headline.textContent).not.toContain(formatCurrency(0, currency));
+      const desktopRow = screen.getByRole('row', { name: new RegExp(symbol, 'i') });
+      const phoneList = container.querySelector('[data-view="list"]')!;
+      for (const view of [desktopRow, phoneList]) {
+        expect(view.textContent).toContain('Share count unclear');
+        expect(view.textContent).not.toContain(formatCurrency(450, currency));
+      }
+      unmount();
+    }
+  });
+});
+
+it('keeps the dated holding in the total when the other currency has an unresolved share count', async () => {
+  saveLocalHoldings([
+    { symbol: 'NVDA', quantity: 3, averageBuyPrice: 120, purchaseDate: '2025-01-02' },
+    { symbol: 'XYZ.AX', quantity: 3, averageBuyPrice: 1200 },
+  ]);
+  render(<PortfolioView data={{ ...dashboard, fx: { asOf: '10 Dec', usdPer: { AUD: 0.65 } } }} firstView showDividends />);
+  const headline = screen.getByRole('region', { name: 'Portfolio total' });
+  await screen.findByText(/left out of value, cost and gain/i);
+  expect(headline.textContent).toContain(formatCurrency(450, 'USD'));
+  expect(headline.textContent).toContain(formatCurrency(90, 'USD'));
+  expect(headline.textContent).not.toContain(formatCurrency(450, 'AUD'));
+  expect(screen.queryByTestId('book-together')).toBeNull();
+});
