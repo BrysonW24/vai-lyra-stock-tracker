@@ -6,14 +6,28 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.195.140] - 2026-12-11
+## [0.196.140] - 2026-12-11
 
 Watchlist: plain column names, and counts only once there is something to count.
 
 ### Changed
 
-- The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.
+- The watchlist table says Your level, Away from your level, %, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Distance, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.
 - In an account the count tiles appear once you watch a name, and each one says what it counts with one tap.
+
+## [0.196.0] - 2026-12-11
+
+Train 40: prices say when they were read, a running scan is flagged, a shorter tour.
+
+### Changed
+
+- The watchlist says when each price is from: Each watchlist price now says what session it is from: a time in the exchange's own zone while the market is open (15:42 New York), the close and its day otherwise (close, Wed 9 Dec), and the word stale when it is more than one trading day old. No stamp, no mark.
+- A first holding is not an alarm, a running scan says so, and a ticker page knows your book: A book of one name no longer shows a red 1 urgent: one holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.
+- A phone shows when a row is the last hourly scan: On a phone, a Signal Radar row that is the last hourly scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.
+- Checks that generated release files and test fixtures stay true: Two of these checks deliberately compare generated files and test inputs with their sources, so they are listed as structural guards in tests/source-text-tests.json.
+- Export and delete appear only when there is an account to act on: A reader with no session is no longer offered Export my data or Delete my account data; signed in, both are 44px tall.
+- One total across currencies on Portfolio and Charts
+- Smart money runs live on the open models: Smart money can now be extracted live by the free open models, and an honest empty list is shown when no headline is a backing event.
 
 ## [0.195.0] - 2026-12-11
 
@@ -4272,8 +4286,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.140...HEAD
-[0.195.140]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.140
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.140...HEAD
+[0.196.140]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.196.140
+[0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
