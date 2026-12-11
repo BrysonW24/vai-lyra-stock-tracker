@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.210.1  2026-12-11  Watchlist price gaps read clearly
 0.210.0  2026-12-11  Today totals agree, workers read every page, and explanations are clearer
 0.209.0  2026-12-11  Prices with sources, tables that fit, and clearer account pages
 0.208.0  2026-12-11  Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more
@@ -823,7 +824,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(416 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(417 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

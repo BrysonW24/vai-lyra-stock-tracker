@@ -45,6 +45,17 @@ function useTriggerRows({ rows, signals, soloMode }: Props): WatchlistRow[] {
 
 const triggerWord = (item: WatchlistRow) => (item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
+function levelGapText(item: WatchlistRow): string {
+  if (item.targetBuyZone === null) return 'Score-only rule';
+  if (item.levelUnchecked) return 'Level not checked';
+  const gap = item.distanceToTarget;
+  if (!Number.isFinite(gap)) return 'Gap unavailable';
+  if (gap === 0) return '0.0% at level';
+  const direction = gap > 0 ? 'above' : 'below';
+  if (Math.abs(gap) < 0.05) return `<0.1% ${direction}`;
+  return `${gap > 0 ? '+' : '-'}${formatPercent(Math.abs(gap))} ${direction}`;
+}
+
 /** Below xl the cells sit 8px apart, so the table fits 721px at 768. */
 const cell = 'px-2 py-2 xl:px-3';
 
@@ -87,7 +98,7 @@ export function WatchTriggers(props: Props) {
               <th className={cell} title="The price or setup score you asked to be told about">Your level</th>
               <th className={cell}>Current</th>
               <th className={cell}>Day</th>
-              <th className={cell}>Distance</th>
+              <th className={cell} title="Percent above (+) or below (-) your price level; a score-only rule has no price gap">Gap, %</th>
               <th className={cell}>
                 <TapTip label="Setup" overlay>
                   Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). {SCORE_BANDS_SENTENCE} A high score = a beaten-down name showing an early turn, not buying strength.
@@ -124,7 +135,7 @@ export function WatchTriggers(props: Props) {
                       {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} source={item.priceSource} className="block" />}
                     </td>
                     <td className={cell}>{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
-                    <td className={cell}>{formatPercent(item.distanceToTarget)}</td>
+                    <td className={`${cell} whitespace-normal`} data-level-gap>{levelGapText(item)}</td>
                     <td className={cell}>
                       {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
                     </td>
@@ -191,8 +202,8 @@ export function WatchTriggers(props: Props) {
             </div>
             <p className="mt-2 font-mono text-xs text-ink-2">
               RSI {formatNumber(item.rsi)} | Hist {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
-              | {formatPercent(item.distanceToTarget)}
             </p>
+            <p className="mt-1 font-mono text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>
             {item.levelNote && <p className="mt-1 text-sm leading-5 text-accent">{item.levelNote}</p>}
           </Link>
         ))}

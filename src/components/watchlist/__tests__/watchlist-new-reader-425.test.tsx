@@ -5,7 +5,7 @@
  * empty list is a sentence and one action, and the alert fields say what they do.
  * (V4-023 column names and the KPI strip wait for #424, which holds those lines.)
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WatchlistEmpty, WatchlistIntro } from '@/components/watchlist/WatchlistIntro';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
@@ -41,6 +41,9 @@ describe('the alert fields (V4-024)', () => {
   it('say what they do', () => {
     render(<AddWatchRuleForm />);
     expect((screen.getByLabelText(/Alert me if the price falls to/) as HTMLInputElement).name).toBe('targetPrice');
+    expect(screen.getByLabelText('Alert me if the price falls to (USD)')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'BHP.AX' } });
+    expect(screen.getByLabelText('Alert me if the price falls to (AUD)')).toBeTruthy();
     expect((screen.getByLabelText('Alert me when the setup score reaches') as HTMLInputElement).name).toBe('targetSignalScore');
     expect(screen.queryByText('Buy under ($)')).toBeNull();
     expect(screen.queryByText('Signal score ≥')).toBeNull();
