@@ -6,6 +6,7 @@ import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
 import { BRAND_NAME } from '@/lib/brand';
 import { BRIEFING_NOT_YET, briefingIsOn } from '@/lib/briefing-schedule';
 import { subscribeAvailability } from '@/lib/subscribe-server';
+import { SUBSCRIBE_DARK_CSS } from './subscribe-theme';
 
 export const metadata: Metadata = {
   title: 'The evening AI briefing',
@@ -20,7 +21,7 @@ interface SubscribePageProps {
 
 /**
  * The front door for people who do not want the app: one URL, three questions, Telegram or email.
- * Public (middleware allows /subscribe), light brand surface like /welcome. The confirmation and
+ * Public (middleware allows /subscribe). A light brand surface that follows dark mode (row 619). The confirmation and
  * unsubscribe links land back here with a one-line result.
  */
 export default async function SubscribePage({ searchParams }: SubscribePageProps) {
@@ -39,7 +40,8 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
             : null;
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#F7F6F2] text-[#0E1E3A]">
+    <main className="subscribe-page relative min-h-screen overflow-hidden bg-[#F7F6F2] text-[#0E1E3A]">
+      <style>{SUBSCRIBE_DARK_CSS}</style>
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#1E63FF]/10 blur-3xl" />
         <div className="absolute right-[-10rem] top-40 h-[28rem] w-[28rem] rounded-full bg-[#5BC8FF]/15 blur-3xl" />
