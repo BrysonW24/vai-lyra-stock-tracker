@@ -1,5 +1,7 @@
 'use client';
 
+import { AsOfMark } from '@/components/tickers/AsOfMark';
+import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { missingLine } from '@/lib/reading-words';
 import { risingNote } from '@/lib/prime-setups';
 import Link from 'next/link';
@@ -211,9 +213,12 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
 
       <p className="font-mono text-[10px] max-md:text-xs text-ink-dim">
         {fresh
-          ? `Refreshed ${new Date(fresh.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - live engine numbers`
+          ? `Refreshed ${new Date(fresh.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${signal.priceFinal === false ? 'price live, score judged on the last full day' : 'live engine numbers'}`
           : 'As of last page load - refreshing live numbers…'}
       </p>
+
+      {/* The full sentence: while the session is open the score and every reading below are the last full day's, beside a live price. */}
+      <SessionOpenNote open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
 
       {/* Quick actions up top so a strong setup opens straight into the chart / ticker page. */}
       {actionLinks}
@@ -222,7 +227,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
           shared with the ticker page via buildScoreBreakdown so they never drift.
           NOT the raw indicator readings - those are in the section below. */}
       <div className="space-y-2 rounded-cell border border-line-strong bg-panel p-3">
-        <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">What makes the score</p>
+        <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">What makes the score <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /></p>
         <p className="-mt-1 text-[10px] max-md:text-xs leading-snug text-ink-dim">
           Points each factor added, out of its max - they sum to the {signal.score} score. Your live RSI / MACD / volume are below.
         </p>
@@ -240,7 +245,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
         ].map((m) => (
           <div key={m.k} className="rounded-cell border border-line-strong bg-panel p-2.5">
             <div className="flex items-center justify-between font-mono text-xs">
-              <span className="text-ink-3">{m.k}</span>
+              <span className="text-ink-3">{m.k}{signal.priceFinal === false && <> <AsOfMark open scoredThrough={signal.scoredThrough} /></>}</span>
               <span className="text-ink">{m.v}</span>
             </div>
             <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2">{m.help}</p>
@@ -250,7 +255,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
 
       {/* Plain-English read */}
       <div>
-        <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">The read</p>
+        <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">The read <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /></p>
         <div className="space-y-1.5 text-[11px] max-md:text-xs leading-snug text-ink-title">
           <p>{signal.summary.rsi}</p>
           <p>{signal.summary.macd}</p>

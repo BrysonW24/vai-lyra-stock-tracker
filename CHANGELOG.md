@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.204.1] - 2026-12-10
+
+Every score next to a live price says which day it is from.
+
+### Changed
+
+- While a session is open, Home, the watchlist and the signal drawer show a short mark - as of Wed 9 Dec - beside a score judged on the last full day, so it no longer sits unmarked next to a live price. The drawer carries the full sentence and marks the factor panel and each metric.
+
 ## [0.204.0] - 2026-12-11
 
 Train 48: one book total on every surface, 44px links, honest live-trading wording.
@@ -4387,7 +4395,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.1...HEAD
+[0.204.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.204.1
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0

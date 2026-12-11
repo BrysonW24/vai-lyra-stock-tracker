@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { ArrowUpRight, TrendingUp } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
@@ -228,7 +229,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                             {signal.symbol} <ArrowUpRight size={11} />
                           </Link>
                         </td>
-                        <td className="px-3 py-2">{signal.score} <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></td>
+                        <td className="px-3 py-2">{signal.score} <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span> <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" /></td>
                         <td className="px-3 py-2">{formatNumber(signal.rsi)}</td>
                         <td className="px-3 py-2">{formatNumber(signal.histDelta, 2)}</td>
                         <td className="px-3 py-2">{formatNumber(signal.volumeRatio, 2)}x</td>
@@ -258,7 +259,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                       <div>
                         <p className="font-mono text-lg font-semibold">{signal.symbol}</p>
                         <p className="font-mono text-xs text-ink-3">
-                          Score {signal.score} | RSI {formatNumber(signal.rsi)}
+                          Score {signal.score} <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /> | RSI {formatNumber(signal.rsi)}
                         </p>
                       </div>
                       <div className="text-right">

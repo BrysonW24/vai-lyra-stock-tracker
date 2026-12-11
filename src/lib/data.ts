@@ -498,6 +498,7 @@ function mapWatchlist(
           reading?.state === 'as_set' ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' ? distance : Number.NaN,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
         scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
+        ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
         // NULL target -> the stated default (60), matching the Solo builder. 0 means

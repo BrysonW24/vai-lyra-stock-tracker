@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.204.1',
+    date: '2026-12-10',
+    title: 'Every score next to a live price says which day it is from',
+    highlights: [
+      'While a session is open, Home, the watchlist and the signal drawer show a short mark - as of Wed 9 Dec - beside a score judged on the last full day, so it no longer sits unmarked next to a live price. The drawer carries the full sentence and marks the factor panel and each metric.',
+    ],
+  },
+  {
     version: '0.204.0',
     date: '2026-12-11',
     title: 'Train 48: one book total on every surface, 44px links, honest live-trading wording',
