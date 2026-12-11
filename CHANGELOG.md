@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.204.186] - 2026-12-11
+
+Text is at least 12px on a tablet and the desktop too.
+
+### Changed
+
+- The 12px reading floor now holds at every width. It used to stop at 760px, so on a tablet or a desktop the header ("Scanned", "Simple", "Full"), labels and copy on most pages painted at 11px.
+- On the Model Lab, the model picker now wraps a long name such as "Emerging Winner" onto a second line instead of cutting it short.
+
 ## [0.204.0] - 2026-12-11
 
 Train 48: one book total on every surface, 44px links, honest live-trading wording.
@@ -4387,7 +4396,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.186...HEAD
+[0.204.186]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.204.186
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0

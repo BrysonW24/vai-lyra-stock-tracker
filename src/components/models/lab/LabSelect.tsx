@@ -79,7 +79,9 @@ export function LabSelect({
           compact ? 'px-2.5 py-1.5' : 'px-3 py-2.5'
         }`}
       >
-        <span className={`min-w-0 flex-1 truncate font-medium text-ink-title ${compact ? 'text-[12px]' : 'text-[14px]'}`}>
+        {/* Row 618: the name wraps instead of being cut. At the 12px floor the badge beside it is wider,
+            and at 1024px "Emerging Winner" needed 121px of a 116px box. */}
+        <span className={`min-w-0 flex-1 break-words font-medium text-ink-title ${compact ? 'text-[12px]' : 'text-[14px]'}`}>
           {selected?.label}
         </span>
         {selected?.badge ? <Badge text={selected.badge.text} tone={selected.badge.tone} /> : null}
@@ -119,8 +121,8 @@ export function LabSelect({
                       {active ? <Check size={14} className="text-blue-info" /> : null}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-ink-title">{o.label}</span>
-                      {o.sub ? <span className="block truncate text-[11px] text-ink-3">{o.sub}</span> : null}
+                      <span className="block break-words text-[13px] text-ink-title">{o.label}</span>
+                      {o.sub ? <span className="block break-words text-[11px] text-ink-3">{o.sub}</span> : null}
                     </span>
                     {o.badge ? <Badge text={o.badge.text} tone={o.badge.tone} /> : null}
                   </button>

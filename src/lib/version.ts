@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.204.186',
+    date: '2026-12-11',
+    title: 'Text is at least 12px on a tablet and the desktop too',
+    highlights: [
+      'The 12px reading floor now holds at every width. It used to stop at 760px, so on a tablet or a desktop the header ("Scanned", "Simple", "Full"), labels and copy on most pages painted at 11px.',
+      'On the Model Lab, the model picker now wraps a long name such as "Emerging Winner" onto a second line instead of cutting it short.',
+    ],
+  },
+  {
     version: '0.204.0',
     date: '2026-12-11',
     title: 'Train 48: one book total on every surface, 44px links, honest live-trading wording',
