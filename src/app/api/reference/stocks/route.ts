@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
+import { sizeOf, type CompanySize, type UsdRates } from '@/lib/company-size';
 import { rankTickers, SEED_ASX_TICKERS, UNIVERSE_TICKERS, type UniverseTicker } from '@/lib/universe';
 
 export const runtime = 'nodejs';
@@ -30,19 +31,43 @@ function clean(raw: string): string {
 async function sizesFor(raw: string): Promise<NextResponse> {
   const symbols = [...new Set(raw.split(',').map((symbol) => clean(symbol).toUpperCase()).filter(Boolean))].slice(0, 40);
   const sizes: Record<string, number | null> = {};
-  for (const ticker of [...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS]) if (symbols.includes(ticker.symbol.toUpperCase())) sizes[ticker.symbol.toUpperCase()] = ticker.marketCapM ?? null;
+  const currencies: Record<string, string | null> = {};
+  for (const ticker of [...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS]) {
+    if (!symbols.includes(ticker.symbol.toUpperCase())) continue;
+    sizes[ticker.symbol.toUpperCase()] = ticker.marketCapM ?? null;
+    currencies[ticker.symbol.toUpperCase()] = ticker.currency ?? null;
+  }
+  let rates: UsdRates = {};
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (url && key && symbols.length > 0) {
     try {
       const supabase = createClient(url, key, { auth: { persistSession: false } });
-      const { data, error } = await supabase.from('reference_stocks').select('symbol,market_cap_m').in('symbol', symbols);
-      if (!error && data) for (const row of data as Array<{ symbol: string; market_cap_m: number | null }>) if (row.market_cap_m !== null) sizes[row.symbol.toUpperCase()] = row.market_cap_m;
+      const [caps, fx] = await Promise.all([
+        supabase.from('reference_stocks').select('symbol,market_cap_m,currency').in('symbol', symbols),
+        supabase.from('market_context_snapshots').select('payload').order('captured_at', { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      if (!caps.error && caps.data) {
+        for (const row of caps.data as Array<{ symbol: string; market_cap_m: number | null; currency: string | null }>) {
+          if (row.market_cap_m === null) continue;
+          sizes[row.symbol.toUpperCase()] = row.market_cap_m;
+          currencies[row.symbol.toUpperCase()] = row.currency;
+        }
+      }
+      const audusd = Number((fx.data?.payload as Record<string, unknown> | null)?.audusd_price);
+      if (Number.isFinite(audusd) && audusd > 0) rates = { AUD: audusd };
     } catch {
       /* the starter list already answered what it could */
     }
   }
-  return NextResponse.json({ sizes }, { headers: { 'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400' } });
+  // The size band per name: the cap is in the listing currency, so it is turned into US dollars first; a name with
+  // no cap or no rate for its currency has no band (absent, never guessed).
+  const tiers: Record<string, CompanySize> = {};
+  for (const [symbol, cap] of Object.entries(sizes)) {
+    const size = sizeOf(cap, currencies[symbol], rates);
+    if (size) tiers[symbol] = size;
+  }
+  return NextResponse.json({ sizes, tiers }, { headers: { 'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400' } });
 }
 
 export async function GET(request: NextRequest) {
