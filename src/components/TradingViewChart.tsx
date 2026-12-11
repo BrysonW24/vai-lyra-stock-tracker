@@ -131,6 +131,8 @@ export function TradingViewChart({
   indicators = DEFAULT_CHART_INDICATORS,
 }: TradingViewChartProps) {
   const [interval, setInterval] = useState<string>('D');
+  // The drawing toolbar is for a trader who wants it; a new reader meets the price first (row 426, V4-026).
+  const [drawing, setDrawing] = useState(false);
 
   const tvSymbol = `${exchange}:${symbol}`.toUpperCase();
 
@@ -153,7 +155,7 @@ export function TradingViewChart({
     style: '1', // candles
     locale: 'en',
     hide_top_toolbar: compact,
-    hide_side_toolbar: compact,
+    hide_side_toolbar: compact || !drawing,
     hide_legend: compact,
     allow_symbol_change: false,
     save_image: false,
@@ -209,7 +211,20 @@ export function TradingViewChart({
             {companyName ? `${companyName} · ` : ''}{tvSymbol} · {studyLabel} · delayed market data
           </p>
         </div>
-        {intervalButtons}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={drawing}
+            onClick={() => setDrawing((on) => !on)}
+            className={[
+              'rounded-cell border px-2.5 py-1 font-mono text-[11px] max-md:text-xs transition',
+              drawing ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
+            ].join(' ')}
+          >
+            Drawing tools
+          </button>
+          {intervalButtons}
+        </div>
       </div>
       <TvWidget config={config} height={frameHeight} />
       <div className="border-t border-line px-3 py-2">

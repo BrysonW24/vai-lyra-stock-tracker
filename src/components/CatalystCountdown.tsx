@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Banknote, CalendarClock, Cpu, Landmark, Rocket, Timer, type LucideIcon } from 'lucide-react';
-import { CATALYSTS, CATALYSTS_CURATED_AS_OF, scoreCatalyst, type CatalystCategory, type ScoredCatalyst } from '@/lib/catalysts';
+import { CATALYSTS, scoreCatalyst, type CatalystCategory, type ScoredCatalyst } from '@/lib/catalysts';
 import { macroEventMeta, type CalendarEvent } from '@/lib/calendar';
 
 /**
@@ -175,8 +175,8 @@ export function CatalystCountdown({
     .sort((a, b) => (b.heat !== a.heat ? b.heat - a.heat : a.targetMs - b.targetMs))
     .slice(0, 3);
 
-  // No upcoming moments left in the curated set. Say so honestly (with the curation date) instead of
-  // rendering nothing - a silent disappearance reads as "all quiet" when it means "list needs a refresh".
+  // No upcoming moments loaded. The card says so in the reader's words; how old the curated list is
+  // belongs to the maintainers, not on the home screen (row 454, V4-132).
   if (featured.length === 0) {
     return (
       <section className="terminal-panel overflow-hidden rounded-panel">
@@ -189,9 +189,7 @@ export function CatalystCountdown({
           </a>
         </div>
         <p className="px-3 pb-2.5 text-[11px] leading-snug text-ink-2">
-          No upcoming moments in the curated set - it was last refreshed on{' '}
-          <span className="font-mono text-accent">{CATALYSTS_CURATED_AS_OF}</span> and is due an update. An empty
-          countdown means the list needs curating, not that the calendar is clear.
+          No dates loaded yet. This is not a sign the calendar is clear.
         </p>
       </section>
     );

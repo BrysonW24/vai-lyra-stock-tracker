@@ -442,7 +442,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.200.110  2026-12-11  The IPO page marks blank SPAC shells, and no book reads as no book
+0.201.0  2026-12-11  Train 45: prices say when they were read, a plain radar first view, charts and Home fixes
 0.200.0  2026-12-11  Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker
 0.199.0  2026-12-11  Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers
 0.198.0  2026-12-11  Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names

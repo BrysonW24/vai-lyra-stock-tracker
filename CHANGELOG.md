@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.200.110] - 2026-12-11
+## [0.201.110] - 2026-12-11
 
 The IPO page marks blank SPAC shells, and no book reads as no book.
 
@@ -4356,8 +4356,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.110...HEAD
-[0.200.110]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.200.110
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.110...HEAD
+[0.201.110]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.110
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0

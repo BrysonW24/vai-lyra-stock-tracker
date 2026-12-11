@@ -112,6 +112,8 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
             <a
               key={`${item.key}-${i}`}
               href={item.href}
+              aria-hidden={i >= items.length || undefined}
+              tabIndex={i >= items.length ? -1 : undefined}
               target="_blank"
               rel="noopener noreferrer"
               title={`Open source for ${item.label}`}

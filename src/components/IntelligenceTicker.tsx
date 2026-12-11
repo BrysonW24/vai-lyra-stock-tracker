@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { type IntelligenceItem, type Sentiment } from '@/lib/intelligence';
 import { TickerLogo } from '@/components/TickerLogo';
-import { TapeNote } from '@/components/TapeNote';
 
 /**
  * Intelligence ticker-tape - a continuous right-to-left marquee of ticker-tagged
@@ -14,7 +13,7 @@ import { TapeNote } from '@/components/TapeNote';
  * props - it used to hardcode the bundled demo feed and stream fabricated Goldman/
  * Reuters headlines under a pulsing green dot on live pages. Live rows stream as
  * intelligence; sample rows stream only on the demo tour under a Sample chip; a
- * live/solo page with no feed renders an honest "not connected" strip.
+ * live/solo page with no feed renders nothing (an empty strip only said it was empty).
  */
 
 const SENTIMENT_DOT: Record<Sentiment, string> = {
@@ -23,10 +22,13 @@ const SENTIMENT_DOT: Record<Sentiment, string> = {
   negative: 'bg-negative',
 };
 
-function TapeItem({ item }: { item: IntelligenceItem }) {
+/** `copy` marks the loop's second pass: hidden from screen readers and the tab order, so each item is read once. */
+function TapeItem({ item, copy = false }: { item: IntelligenceItem; copy?: boolean }) {
   return (
     <Link
       href="/intelligence"
+      aria-hidden={copy || undefined}
+      tabIndex={copy ? -1 : undefined}
       className="inline-flex shrink-0 items-center gap-2 border-r border-line px-4 transition hover:bg-line/30"
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${SENTIMENT_DOT[item.sentiment]}`} />
@@ -52,15 +54,8 @@ export function IntelligenceTicker({
   const isLive = source === 'live';
   const items = feed && (isLive || pageMode === 'demo') ? feed : [];
 
-  if (items.length === 0) {
-    const why =
-      source === 'unavailable'
-        ? 'News unavailable - nothing streams here rather than sample headlines.'
-        : source === 'live'
-          ? 'No news synced yet.'
-          : 'Live news feed not connected - nothing streams here rather than sample headlines.';
-    return <TapeNote label="Intel" text={why} />;
-  }
+  // An empty strip takes a row of the home screen to say it is empty, so it is left out (row 454, V4-134).
+  if (items.length === 0) return null;
 
   return (
     <div className="intel-marquee terminal-panel relative flex items-center overflow-hidden rounded-panel">
@@ -79,7 +74,7 @@ export function IntelligenceTicker({
       <div className="relative min-w-0 flex-1 overflow-hidden py-1.5">
         <div className="intel-track flex w-max items-center">
           {[...items, ...items].map((item, i) => (
-            <TapeItem key={`${item.id}-${i}`} item={item} />
+            <TapeItem key={`${item.id}-${i}`} item={item} copy={i >= items.length} />
           ))}
         </div>
         {/* Right edge fade */}
