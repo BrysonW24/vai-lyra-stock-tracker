@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.203.240',
+    date: '2026-12-11',
+    title: 'The ticker search has room on a tablet',
+    highlights: [
+      'Header search on a tablet: At 640 to 1023px wide, the logo, scan status, view switch and icons left the ticker search 1px wide, so there was nowhere to tap or type. The search now keeps at least 8rem from 640px and 10rem from 768px, the compact logo and the scan time alone stand in until 1024px, and the What\'s new and Change my setup icons (both also in the menus) wait for 768px.',
+    ],
+  },
+  {
     version: '0.203.0',
     date: '2026-12-11',
     title: 'Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes',
