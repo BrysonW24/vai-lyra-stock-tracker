@@ -4,7 +4,7 @@ import { requestTickerLookup } from '@/lib/request-quote';
 import { useEffect, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
 import { SuggestionNote } from '@/components/SuggestionNote';
-import { requestScanNameSets, useUniverseSearch } from '@/lib/use-universe-search';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { ambiguousListings } from '@/lib/universe';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -64,8 +64,9 @@ export function TickerLookupInput({
   useEffect(() => {
     if (!account) return;
     let live = true;
-    requestScanNameSets()
-      .then((body) => live && body?.activeSymbols && setScanned(new Set(body.activeSymbols)))
+    fetch('/api/names-scored?active=1')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { activeSymbols?: string[] | null } | null) => live && body?.activeSymbols && setScanned(new Set(body.activeSymbols)))
       .catch(() => {});
     return () => {
       live = false;

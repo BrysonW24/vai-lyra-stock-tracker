@@ -4,16 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { searchUniverse, type UniverseTicker } from '@/lib/universe';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
-/** Share one in-flight read between the type-ahead ranking and its active-scan dot. A later mount
- * gets a fresh switch read, so a name disabled while the app stays open is not pinned forever. */
-export interface ScanNameSets { symbols?: string[] | null; activeSymbols?: string[] | null }
-let pendingNames: Promise<ScanNameSets | null> | null = null;
-export function requestScanNameSets(): Promise<ScanNameSets | null> {
-  pendingNames ??= fetch('/api/names-scored')
+/** Keep the existing cached count path for type-ahead ranking; the badge uses an explicit active lookup. */
+let scoredPromise: Promise<Set<string> | null> | null = null;
+function scoredNames(): Promise<Set<string> | null> {
+  scoredPromise ??= fetch('/api/names-scored')
     .then((res) => (res.ok ? res.json() : null))
-    .catch(() => null)
-    .finally(() => { pendingNames = null; });
-  return pendingNames;
+    .then((body: { symbols?: string[] | null } | null) => (body?.symbols ? new Set(body.symbols.map((symbol) => symbol.toUpperCase())) : null))
+    .catch(() => null);
+  return scoredPromise;
 }
 
 /** Scored names first, unscored after; keeps each group's own order. */
@@ -30,9 +28,7 @@ export function useUniverseSearch(query: string, limit = 7): UniverseTicker[] {
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
     let live = true;
-    requestScanNameSets().then((body) => {
-      if (live && body?.symbols) setScored(new Set(body.symbols.map((symbol) => symbol.toUpperCase())));
-    });
+    scoredNames().then((names) => live && setScored(names));
     return () => {
       live = false;
     };

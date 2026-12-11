@@ -32,15 +32,18 @@ async function activeScanSymbols(): Promise<string[] | null> {
   return data.map((row) => row.symbol);
 }
 
-export async function GET() {
-  const reply = (body: Record<string, unknown>) => NextResponse.json({ ok: true, ...body }, { headers: { 'Cache-Control': 'private, no-store' } });
-  const nothing = () => reply({ count: null, categories: null, symbols: null, activeSymbols: null });
+export async function GET(request?: Request) {
+  if (request && new URL(request.url).searchParams.get('active') === '1') {
+    const activeSymbols = await activeScanSymbols().catch(() => null);
+    return NextResponse.json({ ok: true, activeSymbols }, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
+  const nothing = () => NextResponse.json({ ok: true, count: null, categories: null, symbols: null });
   try {
-    const [kept, activeSymbols] = await Promise.all([cacheGet<Scored>(KEY), activeScanSymbols().catch(() => null)]);
-    if (kept) return reply({ ...kept, activeSymbols });
+    const kept = await cacheGet<Scored>(KEY);
+    if (kept) return NextResponse.json({ ok: true, ...kept });
     const data = await getDashboardData();
     if (data.mode !== 'supabase') return nothing();
-    if (data.signals.length === 0) return reply({ count: null, categories: null, symbols: null, activeSymbols });
+    if (data.signals.length === 0) return nothing();
     const categoryOf = new Map(data.tickers.map((ticker) => [ticker.symbol, ticker.category]));
     const categories: Record<string, number> = {};
     for (const { symbol } of data.signals) {
@@ -49,7 +52,7 @@ export async function GET() {
     }
     const scored: Scored = { count: data.signals.length, categories, symbols: data.signals.map((signal) => signal.symbol) };
     await cacheSet(KEY, scored, KEEP_SECONDS);
-    return reply({ ...scored, activeSymbols });
+    return NextResponse.json({ ok: true, ...scored });
   } catch {
     return nothing();
   }
