@@ -23,12 +23,36 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.197.84',
+    version: '0.198.101',
     date: '2026-12-11',
     title: 'A holding plan can hold a range, and the card says if the price is inside it',
     highlights: [
       'A plan can now carry an optional second price level. With both, the holding card says whether the price is inside, above or below your range.',
       'Plans with one level read exactly as before.',
+    ],
+  },
+  {
+    version: '0.198.0',
+    date: '2026-12-11',
+    title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',
+    highlights: [
+      'A reading that is missing no longer shows as zero: On the trade-snapshot explainer and in the small-cap technical score, a reading that was not measured now shows as a dash (or counts as neutral) instead of reading as 0, and a real zero still shows as 0.',
+      'Awards shows only live rows, or says plainly that there are none: The awards page no longer shows example awards that named real companies with made-up figures. It lists only live federal awards from USAspending.gov.',
+      'Notification and subscribe buttons say what they wait for: Enable push, Send test and Connect Telegram say in words why they cannot be used yet, and can still be reached with the keyboard.',
+      'Score band wording comes from one place: The 60 (worth watching) and 75 (strong setup) lines are now read from the same constants by the scoring engine, the notification settings text, the watchlist tooltip, the default alert floor and the next-best-action list, so the words and the engine cannot drift apart.',
+      'Trading checks and the trade log read clearly: On Trading, the reason a check failed is written in full red or amber, not faded.',
+      'Signal Radar: company sizes order the list and label each name: Each name on the Signal Radar now shows its size band (micro to mega) beside the company name, and the sort menu offers Company size, largest first, and My company sizes first (the sizes you ticked at setup). Sizes come from the weekly reference list, with Australian-dollar caps converted to US dollars first; a name with no cap or no rate has no band and is never guessed.',
+      'The graph reads in the light theme, and the radar filter chips are full-size on a tablet: The /graph page uses a darker colour set in the light theme: tickers in the rings and every ring and line read at 4.5:1 or better instead of 1.8:1.',
+    ],
+  },
+  {
+    version: '0.197.0',
+    date: '2026-12-11',
+    title: 'Train 41: the nightly digest runs again, a shorter tour, one Solo chip',
+    highlights: [
+      'The nightly digest sends again with the send queue on: The daily digest, the weekly report and the monthly, quarterly and yearly reviews were refused by the send queue, which only accepts a morning or evening slot, so none of them went out once the queue was switched on. They now queue as an evening slot, and the queue refuses a wrong slot in tests.',
+      'The quick tour is four short steps, opens once for every new visitor on Simple home, and comes back from the account menu: The quick tour never showed on Simple home and could not be reopened. It is now four short steps (Home, your book, setups worth a look, ask and learn) with nothing about features that are switched off, it opens once for every new visitor whether or not they finished setup, and Skip or Finish marks it seen.',
+      'One Solo chip in the top bar, and the Home and Set up tabs have names: The top bar showed two chips that both said Solo, an amber SOLO and a grey Solo. The amber one is gone; the grey Solo badge stays.',
     ],
   },
   {
