@@ -48,7 +48,7 @@ function chart(o: ChartOptions) {
       result: [
         {
           ...(o.noTimestamps ? {} : { timestamp }),
-          meta: { ...(o.zone ? { exchangeTimezoneName: o.zone } : {}), currentTradingPeriod: { regular: { start: periodStart, end: periodStart + o.sessionHours * 3600 } } },
+          meta: { currency: 'USD', ...(o.zone ? { exchangeTimezoneName: o.zone } : {}), currentTradingPeriod: { regular: { start: periodStart, end: periodStart + o.sessionHours * 3600 } } },
           indicators: { quote: [{ close: closes, high: closes.map((c) => c + 1), low: closes.map((c) => c - 1), volume }] },
         },
       ],
@@ -74,6 +74,19 @@ describe('buildLiveSignal while the session is open', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('passes a month of completed closes from the same request used by the signal', async () => {
+    vi.setSystemTime(new Date('2026-12-10T14:35:00Z'));
+    stub(chart({ ...US, lastDay: '2026-12-10', partialLast: true }));
+    const receive = vi.fn();
+    await buildLiveSignal('MSFT', receive);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(receive).toHaveBeenCalledTimes(1);
+    const series = receive.mock.calls[0][0];
+    expect(series.currency).toBe('USD');
+    expect(series.points.at(0).date).toBe('2026-11-09');
+    expect(series.points.at(-1).date).toBe('2026-12-09');
   });
 
   it('scores a series with an in-progress last bar IDENTICALLY to the same series without it', async () => {

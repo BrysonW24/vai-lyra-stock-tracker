@@ -29,7 +29,18 @@ const ALERT_THRESHOLD = STRONG_SCORE;
 const WATCHLIST_THRESHOLD = WATCH_SCORE;
 const CHANGE_THRESHOLD = 8;
 
+export interface DailyPriceSeries {
+  currency: string;
+  points: { date: string; value: number }[];
+}
+
+export interface DashboardPriceHistory {
+  symbol: string;
+  receive: (series: DailyPriceSeries) => void;
+}
+
 interface Ohlcv {
+  currency?: string;
   close: number[];
   high: number[];
   low: number[];
@@ -132,6 +143,7 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
           timestamp?: Array<number | null>;
           meta?: {
             exchangeTimezoneName?: string;
+            currency?: string;
             currentTradingPeriod?: { regular?: { start?: number; end?: number } };
             regularMarketPrice?: number;
             regularMarketTime?: number;
@@ -176,7 +188,7 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
     const readAt = new Date(Number.isFinite(answered) ? answered : Date.now()).toISOString();
     const newestStamp = result?.timestamp?.[n - 1];
     const unreadStamp = n > 0 && lastClose == null && typeof newestStamp === 'number' && Number.isFinite(newestStamp) ? newestStamp : null;
-    return close.length >= 35 ? { close, high, low, volume, time, period, zone, readAt, unreadStamp } : null;
+    return close.length >= 35 ? { close, high, low, volume, time, period, zone, readAt, unreadStamp, currency: result?.meta?.currency } : null;
   } catch {
     return null;
   }
@@ -373,7 +385,7 @@ function summaryFor(s: Snap): SignalRow['summary'] {
 
 // Exported for the per-symbol refresh route (/api/signals/[symbol]) so an open
 // drawer can pull current engine numbers instead of the page-load snapshot.
-export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow> | null> {
+export async function buildLiveSignal(symbol: string, receiveHistory?: DashboardPriceHistory['receive']): Promise<Partial<SignalRow> | null> {
   if (await isRetired(symbol)) return null;
   const ohlcv = await fetchOhlcv(symbol);
   if (!ohlcv) return null;
@@ -393,6 +405,20 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
   const last = close.length - 1;
   const sessionFinal = lastBarIsFinal(ohlcv, Date.now());
   const i = sessionFinal ? last : last - 1;
+  if (receiveHistory && ohlcv.currency && /^[A-Z]{3}$/.test(ohlcv.currency)) {
+    const end = sessionDayOf(ohlcv, i);
+    if (end) {
+      const cutoff = new Date(Date.parse(end) - 30 * 86_400_000).toISOString().slice(0, 10);
+      const points = new Map<string, number>();
+      for (let index = i; index >= 0; index--) {
+        const date = sessionDayOf(ohlcv, index);
+        if (date && date < cutoff) break;
+        const value = close[index];
+        if (date && Number.isFinite(value) && value > 0 && !points.has(date)) points.set(date, value);
+      }
+      receiveHistory({ currency: ohlcv.currency, points: [...points].reverse().map(([date, value]) => ({ date, value })) });
+    }
+  }
   // A finished session Yahoo sent without its close: what is read is the day before, and the screen says so.
   const behind = sessionBehind(ohlcv, Date.now());
   const snap = buildSnap(ohlcv, rsi, macdLine, signal, hist, i);
@@ -607,6 +633,7 @@ export async function applyLiveSignals(
    * instead (2026-08-14 audit).
    */
   base: 'db' | 'demo' = 'db',
+  history?: DashboardPriceHistory,
 ): Promise<SignalRow[]> {
   if (signals.length === 0) return signals;
 
@@ -619,7 +646,7 @@ export async function applyLiveSignals(
     while (cursor < signals.length) {
       const index = cursor++;
       const signal = signals[index];
-      const computed = await buildLiveSignal(signal.symbol);
+      const computed = await buildLiveSignal(signal.symbol, history?.symbol === signal.symbol.toUpperCase() ? history?.receive : undefined);
       out[index] = computed
         ? {
             ...signal,
