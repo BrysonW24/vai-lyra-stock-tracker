@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.208.1] - 2026-12-11
+
+Keep Solo brief probes market-only.
+
+### Changed
+
+- Without an account or your own AI key, opening the Daily Brief checks for an optional free explanation using market lines only. Changes to your device-held book do not repeat that check. Tapping to write the brief still follows your Include my book choice.
+
 ## [0.208.0] - 2026-12-11
 
 Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more.
@@ -4459,7 +4467,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.1...HEAD
+[0.208.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.1
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0
