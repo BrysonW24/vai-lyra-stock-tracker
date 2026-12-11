@@ -121,6 +121,23 @@ export function AddWatchRuleForm() {
       // watchlist instead of being silently dropped (the onboarding flow already did this;
       // this form was the surface that forgot - items entered here evaporated).
       if (!result.ok && result.demo) {
+        // The local store checks syntax only. Confirm the listing at submit time so a
+        // made-up name cannot receive a green saved message (or survive a reload).
+        // A valid listing outside Lyra's scan remains watchable without a score.
+        let lookup: { valid?: boolean; error?: string };
+        try {
+          const response = await requestTickerLookup(formData.symbol, false);
+          if (!response.ok) throw new Error('lookup unavailable');
+          lookup = (await response.json()) as typeof lookup;
+        } catch {
+          setStatus({ type: 'error', message: 'Could not check this ticker right now. Try again before saving.' });
+          return;
+        }
+        if (!lookup.valid) {
+          setErrors((current) => ({ ...current, symbol: lookup.error || 'No market listing found for this ticker.' }));
+          setStatus({ type: 'error', message: 'This ticker was not saved.' });
+          return;
+        }
         const saved = addLocalWatchItem({
           symbol: formData.symbol,
           targetBuyPrice: Number(formData.targetPrice) || undefined,

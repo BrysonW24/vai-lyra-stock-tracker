@@ -3,13 +3,48 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 
+const lookup = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/request-quote', () => ({ requestTickerLookup: lookup }));
+
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false }));
 vi.mock('@/lib/account-save', () => ({ accountSave: async () => ({ json: async () => ({ ok: false, demo: true }) }) }));
 
 beforeEach(() => {
+  lookup.mockReset();
+  lookup.mockResolvedValue({ ok: true, json: async () => ({ valid: true, symbol: 'NVDA', price: 100 }) });
   const store = new Map<string, string>();
   Object.defineProperty(window, 'localStorage', { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }, configurable: true });
+});
+
+describe('Solo ticker verification (row 449)', () => {
+  it('refuses a made-up ticker without a saved message or local row', async () => {
+    lookup.mockResolvedValue({ ok: true, json: async () => ({ valid: false, error: 'No dated market price found for ZZZNOTREAL.' }) });
+    const { container } = render(<AddWatchRuleForm />);
+    fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { value: 'ZZZNOTREAL' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText('This ticker was not saved.')).toBeTruthy();
+    expect(screen.getByText('No dated market price found for ZZZNOTREAL.')).toBeTruthy();
+    expect(window.localStorage.getItem('lyra.watchlist.items')).toBeNull();
+  });
+
+  it('keeps a valid unscored ASX ticker', async () => {
+    lookup.mockResolvedValue({ ok: true, json: async () => ({ valid: true, symbol: 'BHP.AX', price: 56.1 }) });
+    const { container } = render(<AddWatchRuleForm />);
+    fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { value: 'BHP.AX' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Watching BHP.AX - saved on this device/)).toBeTruthy();
+    expect(window.localStorage.getItem('lyra.watchlist.items')).toContain('BHP.AX');
+  });
+
+  it('does not call an unavailable lookup a bad ticker or save it', async () => {
+    lookup.mockRejectedValue(new Error('offline'));
+    const { container } = render(<AddWatchRuleForm />);
+    fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { value: 'BHP.AX' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText('Could not check this ticker right now. Try again before saving.')).toBeTruthy();
+    expect(window.localStorage.getItem('lyra.watchlist.items')).toBeNull();
+  });
 });
 afterEach(cleanup);
 
