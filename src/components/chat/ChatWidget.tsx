@@ -501,7 +501,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ground/70 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ground/70 p-3 backdrop-blur-sm sm:items-stretch sm:justify-end sm:p-0"
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       onClick={onClose}
     >
@@ -510,7 +510,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Lyra copilot chat"
-        className="flex h-[78vh] max-h-[680px] w-full max-w-md flex-col overflow-hidden rounded-panel border border-line-strong bg-panel-deep shadow-2xl sm:h-[70vh]"
+        className="flex h-[78vh] max-h-[680px] w-full max-w-md flex-col overflow-hidden rounded-panel border border-line-strong bg-panel-deep shadow-2xl sm:h-screen sm:max-h-screen sm:max-w-[440px] sm:rounded-none sm:ml-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -577,25 +577,6 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       ? "I can read the live signals, prime setups, catalysts and the macro picture. Your own book stays on this device unless you switch on Include my book below. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
                       : "I can read your holdings, watchlist, live signals, prime setups and catalysts. Pick a topic below or ask your own - I'll only answer from what's on your dashboard."}
                   </p>
-                  {usingFree && (
-                    <details className="rounded-cell border border-line px-3 py-2 text-xs leading-relaxed text-ink-3">
-                      <summary className="cursor-pointer font-semibold text-ink-2">
-                        A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ' How this works'}
-                      </summary>
-                      <p className="mt-1.5">
-                      Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
-                      {bookChoice
-                        ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on below; switching it off starts a new chat.'
-                        : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
-                      Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
-                      <Link href="/account/ai" onClick={onClose} className="font-semibold text-pending underline-offset-2 hover:underline">
-                        AI settings
-                      </Link>{' '}
-                      to use a model of your choice.
-                      </p>
-                    </details>
-                  )}
-
                   {saved.length > 0 && (
                     <div className="space-y-1.5">
                       <p className="px-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-dim">Saved</p>
@@ -663,6 +644,25 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       })}
                     </div>
                   </div>
+                  {usingFree && (
+                    <details className="rounded-cell border border-line px-3 py-2 text-xs leading-relaxed text-ink-3">
+                      <summary className="cursor-pointer font-semibold text-ink-2">
+                        A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ' How this works'}
+                      </summary>
+                      <p className="mt-1.5">
+                      Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
+                      {bookChoice
+                        ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on below; switching it off starts a new chat.'
+                        : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
+                      Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
+                      <Link href="/account/ai" onClick={onClose} className="font-semibold text-pending underline-offset-2 hover:underline">
+                        AI settings
+                      </Link>{' '}
+                      to use a model of your choice.
+                      </p>
+                    </details>
+                  )}
+
                 </div>
               )}
 
