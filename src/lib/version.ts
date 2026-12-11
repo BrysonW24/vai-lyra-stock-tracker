@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.509',
+    date: '2026-12-11',
+    title: 'Radar explains its Action labels',
+    highlights: [
+      'The Action column explains that its labels reflect your own rules and shows the facts behind each label.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',

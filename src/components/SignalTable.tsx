@@ -407,6 +407,11 @@ export function SignalTable({
         </div>
       )}
       {!compact && (
+        <p data-testid="radar-not-advice" className="border-b border-line px-3 py-2 text-xs text-ink-3">
+          The words in Action are a view on the rule you set, not personal advice. Each row shows the facts behind its word.
+        </p>
+      )}
+      {!compact && (
         <p data-filter-gloss className="border-b border-line px-3 py-2 text-xs text-ink-2 md:hidden">
           <span className="font-semibold text-ink">{filterLabels.find((item) => item.value === filter)?.label}:</span> {FILTER_GLOSS[filter]}
         </p>
