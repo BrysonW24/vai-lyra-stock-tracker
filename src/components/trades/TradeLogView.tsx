@@ -3,7 +3,7 @@
 import { dayLabel } from '@/lib/local-day';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatShares } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
@@ -40,15 +40,21 @@ interface TradeLog {
  * reversal path. This reads user_trade_logs (RLS-scoped) newest-first and offers a durable Undo
  * per applied row, calling DELETE /api/trades (undo is reverse-chronological per symbol).
  */
-export function TradeLogView() {
+export function TradeLogView({ solo = false }: { solo?: boolean }) {
   const [logs, setLogs] = useState<TradeLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [reversed, setReversed] = useState<Pick<TradeLog, 'id' | 'symbol'> | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
+    if (solo) {
+      setDemo(true);
+      setLogs(loadLocalTradeLogs());
+      return;
+    }
     try {
       const res = await fetch('/api/trades');
       const data = await res.json();
@@ -75,7 +81,7 @@ export function TradeLogView() {
       setError(e instanceof Error ? e.message : 'Could not load your trade log.');
       setLogs([]);
     }
-  }, []);
+  }, [solo]);
 
   useEffect(() => {
     load();
@@ -85,14 +91,16 @@ export function TradeLogView() {
   }, [load]);
 
   const undo = useCallback(
-    async (id: string) => {
+    async ({ id, symbol }: TradeLog) => {
       setBusyId(id);
+      setReversed(null);
       setError(null);
       try {
         // Local rows undo locally - there is no server row to soft-delete.
         if (id.startsWith(LOCAL_TRADE_ID_PREFIX)) {
           const result = undoLocalTradeLog(id);
-          if (!result.ok) setError(result.error || 'Undo failed.');
+          if (result.ok) setReversed({ id, symbol });
+          else setError(result.error || 'Undo failed.');
           setLogs(loadLocalTradeLogs());
           return;
         }
@@ -120,16 +128,37 @@ export function TradeLogView() {
   return (
     <div className="space-y-2">
       {error && (
-        <div className="rounded-cell border border-negative/40 bg-negative/10 px-2.5 py-1.5 text-[11px] max-md:text-xs text-negative-soft">{error}</div>
+        <div role="alert" className="rounded-cell border border-negative/40 bg-negative/10 px-2.5 py-1.5 text-[11px] max-md:text-xs text-negative-soft">{error}</div>
       )}
 
       {demo && (
         <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-2.5 py-1.5 text-[11px] max-md:text-xs text-accent">
-          Solo mode - your trade log is saved on this device; there is no account. {SOLO_TRADE_SENT}
+          <p>Your trade log stays on this device. What you type in chat goes to Lyra&apos;s server.</p>
+          <details className="mt-1" data-solo-more>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-2">More</summary>
+            <p className="mt-1 text-ink-2">{SOLO_TRADE_SENT}</p>
+          </details>
         </div>
       )}
 
-      {demo && <LogTradeForm onLogged={() => setLogs(loadLocalTradeLogs())} />}
+      {demo && (
+        <>
+          <LogTradeForm
+            onLogged={() => {
+              setLogs(loadLocalTradeLogs());
+              setReversed(null);
+            }}
+            isTradeUndone={(id) => logs.some((log) => log.id === id && log.status === 'undone')}
+          />
+          <div role="status">
+            {reversed && (
+              <p key={reversed.id} className="text-xs text-positive">
+                Trade undone for {reversed.symbol}. Your holdings and any saved cash balance have been restored.
+              </p>
+            )}
+          </div>
+        </>
+      )}
 
       {signedOut && (
         <div className="rounded-cell border border-line bg-panel px-3 py-2.5 text-[12px] leading-relaxed text-ink-2">
@@ -184,7 +213,7 @@ export function TradeLogView() {
                     <td className="px-2.5 py-1.5 align-top max-md:order-1 max-md:p-0">
                       <span className="font-mono font-semibold text-ink">{log.side.toUpperCase()} {log.symbol}</span>
                       <span className="ml-1 text-ink-dim">
-                        {Math.round(log.quantity_delta * 100) / 100} sh
+                        {formatShares(log.quantity_delta)} sh
                       </span>
                     </td>
                     <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(Math.abs(log.cash_delta), log.currency ?? 'USD')}</td>
@@ -196,7 +225,7 @@ export function TradeLogView() {
                       {applied ? (
                         <button
                           type="button"
-                          onClick={() => undo(log.id)}
+                          onClick={() => undo(log)}
                           disabled={busyId === log.id}
                           className="rounded-cell border border-line-strong px-2 py-0.5 text-[10px] max-md:text-xs text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40 max-md:min-h-[44px] max-md:min-w-[64px]"
                         >

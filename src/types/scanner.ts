@@ -172,6 +172,8 @@ export interface PortfolioHolding {
   scanned?: boolean;
   /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
   priceAsOf?: string | null;
+  priceSessionDate?: string;
+  priceSource?: string;
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
@@ -209,6 +211,8 @@ export interface WatchlistRow {
   scanned?: boolean;
   /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
   priceAsOf?: string | null;
+  priceSessionDate?: string;
+  priceSource?: string;
   rsi: number;
   macdHistogram: number;
   volumeRatio: number;

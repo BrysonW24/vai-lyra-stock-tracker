@@ -7,6 +7,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { ACTION_TONE, SIZE_LABEL } from '@/lib/world-radar';
 import type { ScoredCompany, SmallCapBucket } from '@/lib/world-radar';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import type { SmallCapResearchBackend, SmallCapResearchCandidate } from '@/lib/small-cap-research';
 
 const AVOID_BUCKET = 'Avoid - dilution/hype risk';
@@ -80,7 +81,11 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
         <span className="shrink-0 text-[10px] max-md:text-xs max-md:ml-auto" title={theme.name} aria-hidden>
           {theme.emoji}
         </span>
-        <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(s.total)}`}>{s.total}</span>
+        {/* The scale is read out beside the number, not inside its box, so the box still fits its digits on a phone. */}
+        <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(s.total)}`} aria-hidden>
+          {s.total}
+        </span>
+        <span className="sr-only">Score {s.total} out of 100</span>
         <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${ACTION_TONE[s.action]}`}>
           {s.action}
         </span>
@@ -89,6 +94,9 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
 
       {open && (
         <div className="space-y-2 border-t border-line px-2.5 py-2 text-[11px] max-md:text-xs leading-snug">
+          <p className="text-ink-2" data-testid="smallcap-score-scale">
+            Score {s.total} out of 100. Research written up to {RESEARCH_AS_OF}; only momentum is live from the scanner.
+          </p>
           <div>
             <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Why it matters</p>
             <p className="mt-0.5 text-ink-title">{company.whyItMatters}</p>
@@ -205,6 +213,7 @@ function ResearchCandidateRow({ candidate }: { candidate: SmallCapResearchCandid
 export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapDiscoveryProps) {
   const [activeTheme, setActiveTheme] = useState<string>('all');
   const [openSymbol, setOpenSymbol] = useState<string | null>(null);
+  const [backendOpen, setBackendOpen] = useState(false);
 
   const themeSlugs = useMemo(() => {
     const slugs: string[] = [];
@@ -246,26 +255,39 @@ export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapD
         <p className="mt-1 text-[10px] max-md:text-xs leading-snug text-ink-3">
           Official spend, filings, buyer-volume and technical markers are blended into a paper-only research queue.
         </p>
+        <button
+          type="button"
+          aria-expanded={backendOpen}
+          aria-controls="small-cap-research-backend"
+          onClick={() => setBackendOpen((open) => !open)}
+          className="mt-2 inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-3 text-xs text-ink-title hover:border-line-hair"
+        >
+          {backendOpen ? 'Hide research backend' : 'Show research backend'}
+        </button>
 
-        <div className="mt-2 grid gap-2 lg:grid-cols-3">
-          {research.candidates.slice(0, 6).map((candidate) => (
-            <ResearchCandidateRow key={candidate.symbol} candidate={candidate} />
-          ))}
-        </div>
+        {backendOpen && (
+          <div id="small-cap-research-backend">
+            <div className="mt-2 grid gap-2 lg:grid-cols-3">
+              {research.candidates.slice(0, 6).map((candidate) => (
+                <ResearchCandidateRow key={candidate.symbol} candidate={candidate} />
+              ))}
+            </div>
 
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {research.sources.slice(0, 5).map((source) => (
-            <a
-              key={source.id}
-              href={source.url}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded border border-line-strong bg-panel max-md:inline-flex max-md:min-h-11 max-md:items-center px-2 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3 transition hover:text-ink-title"
-            >
-              {source.name}
-            </a>
-          ))}
-        </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {research.sources.slice(0, 5).map((source) => (
+                <a
+                  key={source.id}
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded border border-line-strong bg-panel max-md:inline-flex max-md:min-h-11 max-md:items-center px-2 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3 transition hover:text-ink-title"
+                >
+                  {source.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="terminal-panel rounded-panel p-3">

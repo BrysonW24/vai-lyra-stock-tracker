@@ -4,6 +4,7 @@ import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
+import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { bookOf, bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -17,7 +18,7 @@ import { planStatus, type PlanRead } from '@/lib/holding-plans';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, toneClass, scanTimeframe } from '@/lib/format';
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
@@ -83,9 +84,7 @@ function formatShortDate(iso: string): string {
 }
 
 /** Fractional shares are valid; never round a real position down to the visually-false "0". */
-function formatQuantity(value: number): string {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 4 });
-}
+const formatQuantity = formatShares;
 
 /**
  * Client portfolio view. In demo mode it overlays the user's locally-saved holdings
@@ -96,7 +95,7 @@ function formatQuantity(value: number): string {
 export const UNDO_MS = 8000;
 const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
 
-export function PortfolioView({ data, firstView: startShort = false }: { data: DashboardData; firstView?: boolean }) {
+export function PortfolioView({ data, firstView: startShort = false, showDividends = false }: { data: DashboardData; firstView?: boolean; showDividends?: boolean }) {
   const router = useRouter();
   const demo = data.generatedFrom !== 'supabase';
   // Prefer the explicit mode (audit V2) over re-deriving Solo from isSupabaseConfigured(): 'solo'
@@ -237,13 +236,15 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
   // More than one currency and the day's rate: one combined figure in the account's currency, said with the rate and its day.
   const converted = totals.length > 1 && data.fx ? bookOf(data, holdings) : null;
   const together = converted;
+  const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && quotes[holding.symbol]?.split?.state === 'unknown';
+  const unresolvedNames = holdings.filter(splitUnresolved).map((holding) => holding.symbol);
   const money = (pick: (t: CurrencyTotal) => number) =>
-    totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
+    totals.length === 0 ? formatCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
   const reading = useSoloPricesReading();
   const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
   const pricesPending = holdings.some(waitingFor);
-  const notPriced = pricesPending ? null : unpricedNote(holdings);
+  const notPriced = pricesPending ? null : unpricedNote(holdings.filter((holding) => !splitUnresolved(holding)));
   // Strong, Risky and the scan timeframe describe scanned names; a book of price-only names has none.
   const anyScanned = holdings.some((h) => h.scanned !== false && !h.retired);
   const noCost = gainNotes(holdings);
@@ -346,6 +347,9 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
             </p>
           )}
         </section>
+        {!pricesPending && unresolvedNames.length > 0 && (
+          <p className="px-1 text-xs text-accent">Share count unclear after a split for {unresolvedNames.join(', ')}. Left out of value, cost and gain.</p>
+        )}
         {notPriced && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         {noCost && !pricesPending && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{noCost}</p>}
         {holdings.some((h) => h.splitNote) && !pricesPending && (
@@ -489,9 +493,9 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                         <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
                         <td className={cell('current')}>
                           {formatCurrency(holding.currentPrice, holding.currency)}
-                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} className="block" />}
+                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} source={holding.priceSource} className="block" />}
                         </td>
-                        <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
+                        <td className="px-3 py-2">{splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
                           {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
                         </td>
@@ -572,7 +576,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                       ) : (
                         <>
                       <p className="font-mono text-[11px] max-md:text-xs text-ink-3">
-                        Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
+                        Weight {weightText(holding)} | {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
                       </p>
                       <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px] max-md:text-xs">
                         <p className={gainTone(holding)}>{hasCost(holding) ? `${formatPercent(holding.unrealisedPnlPercent)} on cost${splitCaveat(holding)}` : NO_COST}</p>
@@ -661,6 +665,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
           )}
         </aside>
       </section>
+      {showDividends && <DividendsPanel data={{ mode: data.mode, portfolio: holdings }} />}
     </div>
   );
 }

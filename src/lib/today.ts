@@ -7,7 +7,7 @@ import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
-import { bookTotals, isPriced, unpricedNote } from '@/lib/portfolio-totals';
+import { bookTotals, isPriced, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
 import type { PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
 
@@ -35,6 +35,7 @@ export interface TodayInput {
   calendarUnavailable?: boolean;
   baseCurrency?: string;
   cash?: number;
+  fx?: FxRates | null;
   riskComfort?: string | null;
   maxPositionPct?: number | null;
   /** The overseas session in one sentence. No feed supplies it yet, so the line is not drawn. */
@@ -65,7 +66,7 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const { holdings } = input;
   if (holdings.length === 0) return { ...base, text: 'No holdings added yet.' };
 
-  const book = bookTotals(holdings, input.baseCurrency ?? 'USD', input.cash ?? 0);
+  const book = bookTotals(holdings, input.baseCurrency ?? 'USD', input.cash ?? 0, input.fx ?? null);
   const bySymbol = new Map(input.signals.map((s) => [s.symbol, s]));
   const moves = holdings.flatMap((h) => {
     const signal = bySymbol.get(h.symbol);
@@ -76,7 +77,7 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const largest = [...moves].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
   const up = moves.filter((m) => m.pct > 0).length;
   const down = moves.filter((m) => m.pct < 0).length;
-  const worth = book.holdings.length > 0 ? `${formatCurrency(book.value, book.currency)} in ${plural(book.holdings.length, 'holding')}.` : '';
+  const worth = book.valued.length > 0 ? `${formatCurrency(book.value, book.currency)} in ${plural(book.valued.length, 'holding')}.` : '';
   const move = largest
     ? `${up} up, ${down} down. Largest move: ${largest.symbol} ${formatSignedPercent(largest.pct)}.`
     : 'No day change is available for these names.';

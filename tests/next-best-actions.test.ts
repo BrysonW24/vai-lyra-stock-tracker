@@ -48,7 +48,7 @@ describe('computeNextBestActions', () => {
     });
     const tsla = out.find((a) => a.symbol === 'TSLA');
     expect(tsla?.kind).toBe('approaching_target');
-    expect(tsla?.title).toMatch(/at its target/);
+    expect(tsla?.title).toBe('TSLA is at your level');
   });
 
   it('renders watchlist distance in percentage points without multiplying it twice', () => {

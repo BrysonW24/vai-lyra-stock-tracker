@@ -127,54 +127,18 @@ is always on the card. The honest catalogue of every model (its stage and where 
 lives in-app at **/models**; the code lives in [`workers/emerging_winner/`](./workers/emerging_winner/)
 and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
 
-### The six-model deck
+### What the six parts do
 
-> **Design art, not a screenshot of what runs.** These cards were drawn before the build. Where a card
-> shows a data source, that source is live only if the in-app catalogue at **/models** says so; every
-> figure printed on a card is an example, not a result (the prediction ledger is empty). The trained
-> classifier today is a **logistic regression** over the 10 domain scores, with a hand-designed
-> calibrated-logistic stand-in when no trained artifact is present. CatBoost and LightGBM, named on the
-> Model 2 card, are the planned replacement and are not built.
+| Part | Implementation |
+| --- | --- |
+| Domain Score Engine | Deterministic rules score the domains with available data and mark gaps as unassessed. |
+| Emerging Winner Classifier | Calibrated logistic regression trained on real historical outcomes. Its backtest excludes delisted companies. |
+| Historical Analogue Model | Cosine similarity over an illustrative reference library while point-in-time comparison data is built. |
+| Archetype and Research Queue Ranker | Rules group companies by archetype and rank them for further research. |
+| Risk Gate Stack | Five deterministic gates assess whether a finding belongs in the research queue. |
+| Timing and Network Intelligence | Rules combine timing and relationship signals. |
 
-<p align="center">
-  <img src="lyra-modelling/architecture-today-and-next.svg" width="92%" alt="Lyra predictive modelling: what is built today and what comes next" />
-</p>
-
-<p align="center">
-  <img src="lyra-modelling/deck-1of7-emerging-winner-engine-overview.png" width="30%" alt="Emerging Winner Engine overview design card - data sources shown are not all live, figures are examples" />
-  <img src="lyra-modelling/deck-2of7-model-1-domain-score-engine.png" width="30%" alt="Model 1 - Domain Score Engine: 10 interpretable company scores from raw inputs" />
-  <img src="lyra-modelling/deck-3of7-model-2-emerging-winner-classifier.png" width="30%" alt="Model 2 design card - Emerging Winner Classifier: 4-stage conviction ladder (the card names CatBoost and LightGBM and SHAP; the trained model today is a logistic regression)" />
-</p>
-<p align="center">
-  <img src="lyra-modelling/deck-4of7-model-3-historical-analogue-model.png" width="30%" alt="Model 3 - Historical Analogue Model: closest past winners and failures with similarity scores" />
-  <img src="lyra-modelling/deck-5of7-model-4-archetype-research-queue-ranker.png" width="30%" alt="Model 4 - Archetype and Research Queue Ranker: classify the opportunity type, rank what deserves research first" />
-  <img src="lyra-modelling/deck-6of7-model-5-risk-gate-stack.png" width="30%" alt="Model 5 - Risk Gate Stack: five gates ending in PASS, REVIEW or BLOCK" />
-</p>
-<p align="center">
-  <img src="lyra-modelling/deck-7of7-model-6-timing-network-intelligence.png" width="30%" alt="Model 6 - Timing and Network Intelligence: temporal and graph challengers for when the market starts to recognise the thesis" />
-</p>
-
-### The event-model families (designed, none built)
-
-The candidate architectures for the fast-follow event model - "will this name move +20% within
-21 / 63 / 126 trading days?" Designed, not yet built; the in-app catalogue says so plainly.
-
-<p align="center">
-  <img src="lyra-modelling/families-1of5-gradient-boosted-trees.png" width="30%" alt="Gradient Boosted Trees - the first production champion candidate" />
-  <img src="lyra-modelling/families-2of5-temporal-fusion-transformer.png" width="30%" alt="Temporal Fusion Transformer - multi-horizon sequence intelligence" />
-  <img src="lyra-modelling/families-3of5-tcn-gru-lstm-sequence-models.png" width="30%" alt="TCN / GRU / LSTM - sequence models for pattern buildup" />
-</p>
-<p align="center">
-  <img src="lyra-modelling/families-4of5-dynamic-graph-neural-network.png" width="30%" alt="Dynamic Graph Neural Network - find the second-order winners through supply chains and themes" />
-  <img src="lyra-modelling/families-5of5-stacked-ensemble-uncertainty.png" width="30%" alt="Stacked Ensemble with Uncertainty - the final calibrated decision layer" />
-</p>
-
-### End-to-end architecture
-
-<p align="center">
-  <img src="lyra-modelling/architecture-predictive-modelling-graph-nn.png" width="47%" alt="Lyra predictive modelling architecture - ingestion, graph builder, training lifecycle, serving, app integration, feedback loop" />
-  <img src="lyra-modelling/architecture-model-hosting-inference.png" width="47%" alt="Lyra model hosting and inference architecture - champion/challenger selection, GPU training, hosted serving, monitoring" />
-</p>
+The [model catalogue](https://lyra.vivacityai.com.au/models) lists the data available to each part and its operating stage.
 
 ---
 
@@ -442,6 +406,8 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.210.0  2026-12-11  Today totals agree, workers read every page, and explanations are clearer
+0.209.0  2026-12-11  Prices with sources, tables that fit, and clearer account pages
 0.208.0  2026-12-11  Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more
 0.207.0  2026-12-11  Train 51: the price tile says which session, replay for Strategy and Markets, dividends read stored rows first, and more
 0.206.0  2026-12-11  Train 50: one data-source wording, honest scan cadence, a calmer Home, and small fixes
@@ -857,7 +823,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(414 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(416 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

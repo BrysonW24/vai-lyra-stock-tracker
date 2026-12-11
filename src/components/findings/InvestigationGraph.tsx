@@ -36,8 +36,8 @@ const TYPE_LABEL: Record<Entity['type'], string> = {
   filing: 'Filing',
 };
 
-/** The size, in screen pixels, a label on the drawing must paint at. */
-const LABEL_PX = 11;
+/** Aim a little above the 11px painted minimum: SVG layout can settle a fraction narrower. */
+const LABEL_PX = 11.25;
 
 /** A whole name on as many short lines as it needs; a name is never cut. */
 export function wrapLabel(name: string, max = 18): string[] {

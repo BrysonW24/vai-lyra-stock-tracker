@@ -6,17 +6,17 @@ import { FigureSource } from '../FigureSource';
 afterEach(cleanup);
 
 describe('FigureSource (row 521, D1)', () => {
-  it('opens on a tap with the source, how it is worked out, its age and when it was read, and closes on Escape', () => {
+  it('opens on a tap with the source, how it is worked out, its age and its data timestamp, and closes on Escape', () => {
     const read = new Date(Date.now() - 3 * 60_000).toISOString();
-    render(<FigureSource id="A01" label="the price" readAt={read} />);
+    render(<FigureSource id="A01" label="the price" asOf={read} />);
     const button = screen.getByRole('button', { name: 'Where the price comes from' });
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('note')).toBeNull();
     fireEvent.click(button);
     const note = screen.getByRole('note');
-    expect(note.textContent).toContain('Yahoo Finance daily prices');
-    expect(note.textContent).toContain('Up to 10 minutes old');
-    expect(note.textContent).toMatch(/Read\.\s*3m ago|Read\.\s*3 min/i);
+    expect(note.textContent).toContain('Yahoo Finance market prices');
+    expect(note.textContent).toContain('Timing depends on the available market data');
+    expect(note.textContent).toMatch(/Data time\.\s*3m ago|Data time\.\s*3 min/i);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('note')).toBeNull();
   });
@@ -25,6 +25,17 @@ describe('FigureSource (row 521, D1)', () => {
     render(<FigureSource id="A01" label="the price" sample />);
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByRole('note').textContent).toContain('not read from a market source');
+  });
+
+  it('explains the move source and uses the available data time without promising freshness', () => {
+    const read = new Date(Date.now() - 3 * 60_000).toISOString();
+    render(<FigureSource id="A03" label="the price movement" asOf={read} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where the price movement comes from' }));
+    const note = screen.getByRole('note');
+    expect(note.textContent).toContain('Yahoo Finance market prices');
+    expect(note.textContent).toContain('If an hourly change is shown');
+    expect(note.textContent).toMatch(/Data time\.\s*3m ago|Data time\.\s*3 min/i);
+    expect(note.textContent).not.toMatch(/fresh|live price/i);
   });
 
   it('shows nothing for a figure with no entry', () => {

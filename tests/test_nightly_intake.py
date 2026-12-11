@@ -127,11 +127,12 @@ class _Table:
         self.log, self.name = log, name
 
     def upsert(self, rows, **_):
+        self.rows = rows
         self.log.setdefault(self.name, []).extend(rows)
         return self
 
     def execute(self):
-        return type("R", (), {"data": []})()
+        return type("R", (), {"data": self.rows})()
 
 
 class _RecordingRepo(_Repo):

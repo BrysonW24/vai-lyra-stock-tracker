@@ -96,10 +96,12 @@ describe('the schedule in Solo (V4-073)', () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
   });
 
-  it('stays usable, with no sign-in notice', async () => {
+  it('states that Solo saves device preferences without sending messages', async () => {
     render(<SchedulePicker />);
     expect(await screen.findByLabelText('Morning')).toBeTruthy();
     expect(screen.queryByTestId('schedule-signed-out')).toBeNull();
+    expect(screen.getByText('Solo does not send messages. You can save these preferences on this device.')).toBeTruthy();
+    expect(screen.queryByText(/kept for an account/i)).toBeNull();
     expect((screen.getByLabelText('Morning') as HTMLSelectElement).matches(':disabled')).toBe(false);
     expect((screen.getByRole('button', { name: 'Save schedule' }) as HTMLButtonElement).matches(':disabled')).toBe(false);
   });

@@ -2,10 +2,14 @@ import { AppShell } from '@/components/AppShell';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Trade Log' };
+export const metadata = { title: 'Trade log' };
 
 export default async function TradesPage() {
   const data = await getDashboardData();
+  const solo = !(
+    (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
 
   return (
     <AppShell data={data}>
@@ -18,7 +22,7 @@ export default async function TradesPage() {
             </p>
           </div>
           <div className="p-3">
-            <TradeLogView />
+            <TradeLogView solo={solo} />
           </div>
         </div>
       </div>

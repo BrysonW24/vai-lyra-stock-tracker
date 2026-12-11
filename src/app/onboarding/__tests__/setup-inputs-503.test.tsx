@@ -81,7 +81,7 @@ describe('money boxes (V5-022)', () => {
     expect(latest.cashAvailable).toBe(12.34);
     type('12.345');
     // It used to become 12,345.
-    expect(cash().value).toBe('12.34');
+    expect(cash().value).toBe('12.345');
     expect(latest.cashAvailable).toBe(12.34);
     expect(screen.getByRole('alert').textContent).toBe('Amounts go to two decimal places.');
     expect(cash().getAttribute('aria-invalid')).toBe('true');
@@ -95,9 +95,10 @@ describe('money boxes (V5-022)', () => {
   ])('refuses %s, leaves the box as it was, and says why', (typed, why) => {
     open({ baseCurrency: 'AUD', cashAvailable: 500 });
     type(typed);
-    expect(cash().value).toBe('500');
+    expect(cash().value).toBe(typed);
     expect(latest.cashAvailable).toBe(500);
     expect(screen.getByRole('alert').textContent).toBe(why);
+    expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('takes a pasted grouped figure, and groups the figure once the box is left', () => {
@@ -105,6 +106,7 @@ describe('money boxes (V5-022)', () => {
     type('12,345');
     expect(latest.cashAvailable).toBe(12345);
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(false);
     fireEvent.blur(cash());
     expect(cash().value).toBe('12,345');
   });

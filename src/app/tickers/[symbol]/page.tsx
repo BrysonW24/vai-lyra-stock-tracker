@@ -9,7 +9,10 @@ import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
+import { getInsiderFilings } from '@/lib/emerging-winner/insider-filings';
+import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
 import { isRetired } from '@/lib/retired-symbols';
+import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
 import { listedCount } from '@/lib/scan-coverage';
 import { lookupMarketQuote } from '@/lib/market/quote';
 
@@ -42,14 +45,19 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // isRetired also knows the names retired by hand, which is all a copy with no database has.
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
-    // Any listed name opens with its price: read here, with its source and time, never a score.
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
-    const priceRead = quote?.valid && quote.price ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf ?? new Date().toISOString() } : null;
+    const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
+    const asxFundamentals = asxClose ? await readAsxFundamentals(asxClose.symbol) : null;
+    const priceRead = quote?.valid && quote.price != null && !asxClose
+      ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source }
+      : { valid: false };
     return (
       <AppShell data={data}>
         <TickerNotScanned
           symbol={symbol}
           retired={retired}
+          asxClose={asxClose}
+          asxFundamentals={asxFundamentals}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
           listedCount={listedCount()}
@@ -60,6 +68,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
     );
   }
 
+  const insiderFilings = await getInsiderFilings(signal.symbol);
   const ticker = data.tickers.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
   const exchange = ticker?.exchange === 'NYSE' ? 'NYSE' : 'NASDAQ';
 
@@ -95,6 +104,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         />
         {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
         <TickerFundamentals symbol={signal.symbol} />
+        <InsiderFilingsPanel read={insiderFilings} />
         <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>

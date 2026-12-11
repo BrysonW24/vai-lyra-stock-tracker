@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 
 from workers.scout.attach import attach
 from workers.scout.cluster import _entities, slugify
-from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
 logger = logging.getLogger(__name__)
 
@@ -41,15 +41,15 @@ def mine_content_gaps(repo: SupabaseRepository, stoplist: set[str] | None = None
     stoplist = stoplist or set()
     try:
         since = (datetime.now(tz=timezone.utc) - timedelta(days=GAP_WINDOW_DAYS)).isoformat()
-        result = (
-            repo.client.table("chat_turns")
+        turns = every_row(
+            lambda: repo.client.table("chat_turns")
             .select("user_id, content")
             .eq("role", "user")
             .gte("created_at", since)
-            .limit(TURNS_LIMIT)
-            .execute()
+            .order("created_at", desc=True)
+            .order("id"),
+            TURNS_LIMIT,
         )
-        turns = result.data or []
     except Exception as exc:  # noqa: BLE001 - mining must never take down the scout run
         logger.error("gap-miner: load chat turns failed: %s", exc)
         return 0

@@ -85,6 +85,9 @@ jobs:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # Type-check regenerates these files. Compare the committed copies first so drift cannot pass CI.
+      - name: Committed release files match their sources
+        run: npm test -- scripts/lib/__tests__/release-files.test.mjs
       - name: Type-check
         run: npm run type-check
       - name: Lint

@@ -73,6 +73,7 @@ jobs:
           fi
 
       - name: Live schema vs migrations
+        id: drift
         # --require-db so a missing secret FAILS instead of skipping quietly. A check that silently
         # skips is the same lie as a check that always passes.
         # `shell: bash` is explicit because it turns on pipefail - without it the tee below would
@@ -103,15 +104,30 @@ jobs:
         id: summary
         if: failure()
         shell: bash
+        env:
+          DRIFT_OUTCOME: ${{ steps.drift.outcome }}
         run: |
-          missing=$(grep -cE '^\s+- [a-z_]+\s*$' "$RUNNER_TEMP/schema-drift.log" 2>/dev/null || true)
+          drift="check unavailable"
+          if [[ "$DRIFT_OUTCOME" == success ]]; then
+            drift=0
+          elif [[ -s "$RUNNER_TEMP/schema-drift.log" ]]; then
+            drift=$(awk '
+              /^  (MISSING TABLES|MISSING COLUMNS|NULLABILITY DRIFT|TYPE DRIFT|RLS VIOLATIONS|MISSING AUTHORITY GUARDS) [(][0-9]+[)]/ {
+                count = $0
+                sub(/^[^(]*[(]/, "", count)
+                sub(/[)].*$/, "", count)
+                total += count
+              }
+              END { if (total > 0) print total; else print "check failed without findings" }
+            ' "$RUNNER_TEMP/schema-drift.log")
+          fi
           breaches=$(grep -cE '^\s+FAIL: ' "$RUNNER_TEMP/data-economics.log" 2>/dev/null || true)
           size=$(grep -oE 'database: [0-9.]+ MB of [0-9]+ MB' "$RUNNER_TEMP/data-economics.log" 2>/dev/null | head -1 || true)
           if [ "${{ steps.db.outcome }}" != "success" ]; then
             echo "text=database unreachable - SUPABASE_POOLER_URL stale or project paused" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "text=schema drift items: ${missing:-0}; budget breaches: ${breaches:-0}; ${size:-database size not measured}" >> "$GITHUB_OUTPUT"
+          echo "text=schema drift items: ${drift}; budget breaches: ${breaches:-0}; ${size:-database size not measured}" >> "$GITHUB_OUTPUT"
 
   maintain:
     runs-on: ubuntu-24.04

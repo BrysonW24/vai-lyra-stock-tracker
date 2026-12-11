@@ -53,7 +53,7 @@ import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
 
-export const metadata = { title: 'Home' };
+export const metadata = { title: { absolute: 'Home · Lyra' } };
 
 /**
  * SIMPLE VIEW - the calm front door (founder brief 2026-09-09: the dense desk is a wall,
@@ -91,6 +91,7 @@ async function SimpleCommandPage() {
         newsSource={intel?.source ?? 'sample'}
         awards={awards?.awards ?? []}
         awardsSource={awards?.source ?? 'none'}
+        awardsFetchedAt={awards?.fetchedAt}
         govBackedCaps={govBackedCaps}
         themes={themes}
         themeCount={allThemes.length}
@@ -394,7 +395,7 @@ export default async function OverviewPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         {/* The page's one main heading (audit V4-154). Read out, not drawn. */}
-        <h1 className="sr-only">Command</h1>
+        <h1 className="sr-only">Home</h1>
         <ProductTour />
 
         {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner />}

@@ -18,7 +18,7 @@ from workers.events_worker.event_risk_engine import event_risk_for_ticker
 from workers.events_worker.events_provider import create_events_provider
 from workers.finnhub_http import skip_without_key
 from workers.stock_scanner.config import Settings
-from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
 from workers.stock_scanner.provenance_columns import upsert_with_provenance
 
@@ -100,7 +100,10 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
             # Event risk is derived from the events; only meaningful (and only persisted) for real ones.
             # With no earnings calendar every ticker would be written as "no event risk".
             if events:
-                summary["event_risks_computed"] = _compute_and_persist_event_risks(repo, tickers, events)
+                ambiguous = ambiguous_earnings_symbols(events)
+                risk_events = [event for event in events if not (event.type == "earnings" and event.ticker and event.ticker.upper() in ambiguous)]
+                if risk_events:
+                    summary["event_risks_computed"] = _compute_and_persist_event_risks(repo, tickers, risk_events)
         elif repo.enabled:
             logger.info("demo events provider (no FINNHUB_API_KEY) - fetched for shape, NOT persisted to live tables")
 
@@ -125,6 +128,15 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
         }
 
 
+def ambiguous_earnings_symbols(events: list) -> set[str]:
+    """A single pull with different upcoming dates for one name cannot certify either date."""
+    dates_by_symbol: dict[str, set[str]] = {}
+    for event in events:
+        if event.type == "earnings" and event.ticker:
+            dates_by_symbol.setdefault(event.ticker.upper(), set()).add(event.date)
+    return {symbol for symbol, dates in dates_by_symbol.items() if len(dates) > 1}
+
+
 def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_days: int = 30) -> None:
     """
     Persist calendar events to Supabase table `company_events`.
@@ -142,8 +154,17 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_d
     # Let it raise: run_events_worker's handler marks the run failed, main() exits non-zero, and the
     # nightly records it. The per-worker guard in nightly-maintenance.yml means one bad source still
     # does not block outcome labeling or the digest.
+    # Finnhub can list two different upcoming dates for one ticker in a single pull.
+    # Neither is confirmed as the replacement, so publish neither until the source
+    # resolves the ambiguity. RTEZ had both 14 and 21 Dec in the 10 Dec pull.
+    ambiguous = ambiguous_earnings_symbols(events)
+    if ambiguous:
+        logger.warning("Skipping ambiguous earnings dates for %d ticker(s): %s", len(ambiguous), ", ".join(sorted(ambiguous)))
+
     records = []
     for event in events:
+        if event.type == "earnings" and event.ticker and event.ticker.upper() in ambiguous:
+            continue
         record = {
             "event_id": event.id,
             "event_date": event.date,
@@ -163,21 +184,27 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_d
     # row would sit on the calendar beside the new one. Within the window this pull covered, drop the
     # upcoming earnings rows the pull no longer lists. Only after a non-empty pull: an empty or failed
     # pull must never wipe the calendar.
-    if records:
-        removed = drop_moved_earnings(repo.client, {r["event_id"] for r in records if r["event_type"] == "earnings"}, window_days)
+    if records or ambiguous:
+        removed = drop_moved_earnings(
+            repo.client,
+            {r["event_id"] for r in records if r["event_type"] == "earnings"},
+            window_days,
+            ambiguous_symbols=ambiguous,
+        )
         if removed:
-            logger.info(f"Dropped {removed} upcoming earnings rows the latest pull no longer lists")
+            logger.info(f"Dropped {removed} superseded or ambiguous upcoming earnings rows")
 
 
-def drop_moved_earnings(client, kept_ids: set[str], window_days: int = 30, today: date | None = None) -> int:
-    """Delete upcoming earnings rows inside [today, today + window] whose id is not in `kept_ids`."""
-    if not kept_ids:
+def drop_moved_earnings(client, kept_ids: set[str], window_days: int = 30, today: date | None = None, ambiguous_symbols: set[str] | None = None) -> int:
+    """Delete superseded dates; when a pull conflicts internally, delete both uncertain dates."""
+    ambiguous_symbols = ambiguous_symbols or set()
+    if not kept_ids and not ambiguous_symbols:
         return 0
     start = today or datetime.now(timezone.utc).date()
     end = start + timedelta(days=window_days)
     stored = (
         client.table("company_events")
-        .select("event_id")
+        .select("event_id,ticker")
         .eq("event_type", "earnings")
         .gte("event_date", start.isoformat())
         .lte("event_date", end.isoformat())
@@ -185,7 +212,11 @@ def drop_moved_earnings(client, kept_ids: set[str], window_days: int = 30, today
         .data
         or []
     )
-    stale = sorted({row["event_id"] for row in stored} - kept_ids)
+    stale = sorted(
+        row["event_id"] for row in stored
+        if (kept_ids and row["event_id"] not in kept_ids)
+        or (row.get("ticker") or "").upper() in ambiguous_symbols
+    )
     for i in range(0, len(stale), 100):
         client.table("company_events").delete().in_("event_id", stale[i : i + 100]).execute()
     return len(stale)
@@ -314,14 +345,12 @@ def _load_latest_signals(repo: SupabaseRepository) -> list[dict]:
         return []
 
     try:
-        result = (
-            repo.client.table("stock_signals")
-            .select("symbol, signal_status, created_at")
+        rows = every_row(
+            lambda: repo.client.table("stock_signals")
+            .select("id, symbol, signal_status, created_at")
             .order("created_at", desc=True)
-            .limit(1000)
-            .execute()
+            .order("id")
         )
-        rows = result.data or []
     except Exception as e:
         logger.warning(f"Failed to load latest signals: {e}")
         return []

@@ -17,7 +17,7 @@ import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watch
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
-export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; asOf?: string | null; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
+export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -127,6 +127,7 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnlPercent,
       currency: currencyForSymbol(holding.symbol, quote?.currency),
       priceAsOf: scanned ? signal.lastUpdated : (quote?.asOf ?? null),
+      ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
       retired: quote?.retired === true,
       splitCheck,
       splitNote: holdingSplitNote(recorded.symbol, recorded.quantity, split) ?? undefined,
@@ -143,6 +144,8 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnlPercent,
       currency,
       priceAsOf,
+      priceSessionDate,
+      priceSource,
       retired,
       splitCheck,
       splitNote: note,
@@ -162,6 +165,7 @@ export function buildLocalPortfolioHoldings(
         unrealisedPnlPercent,
         currency,
         priceAsOf,
+        ...(priceSessionDate ? { priceSessionDate, priceSource } : {}),
         portfolioWeight: 0,
         signalScore: signal?.score ?? 0,
         scoreDelta: signal?.scoreDelta ?? 0,
@@ -256,6 +260,7 @@ export function buildLocalWatchlistRows(
         targetSignalScore,
         scanned,
         priceAsOf: scanned ? signal.lastUpdated : (quotes[item.symbol]?.asOf ?? null),
+        ...(!scanned && quotes[item.symbol]?.sessionDate ? { priceSessionDate: quotes[item.symbol].sessionDate, priceSource: quotes[item.symbol].source } : {}),
         rsi: signal?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? Number.NaN,

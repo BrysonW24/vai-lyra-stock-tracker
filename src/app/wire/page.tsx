@@ -6,14 +6,17 @@ import { getDashboardData } from '@/lib/data';
 import { buildLiveWire, type FeedKind } from '@/lib/feed';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
+import { MarketEvents } from './MarketEvents';
+import { readMarketEvents } from './market-events';
 
 export const metadata = { title: 'Live Wire' };
 
 export default async function WirePage() {
-  const [data, intel, calendar] = await Promise.all([
+  const [data, intel, calendar, marketEvents] = await Promise.all([
     getDashboardData(),
     getIntelligenceLive(),
     getCalendarEventsLive(),
+    readMarketEvents(),
   ]);
   // Sample rows render ONLY on the demo tour (standing honesty rule): a live/solo wire
   // whose news or calendar degraded to the bundled sample carries those streams empty
@@ -48,6 +51,7 @@ export default async function WirePage() {
       <div className="space-y-3 pb-28 xl:pb-6">
         {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
         <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />
+        <MarketEvents read={marketEvents} />
       </div>
     </AppShell>
   );

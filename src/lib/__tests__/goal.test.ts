@@ -38,7 +38,7 @@ describe('computeGoalProgress', () => {
     expect(up.subline.startsWith('Up 120.6% on the $1,200.00 you put in. ')).toBe(true);
     expect(up.subline).not.toContain('invested');
     const down = computeGoalProgress({ equity: 900, investedBasis: 1200 });
-    expect(down.subline.startsWith('Down 25% on the $1,200.00 you put in. ')).toBe(true);
+    expect(down.subline.startsWith('Down 25.0% on the $1,200.00 you put in. ')).toBe(true);
     const level = computeGoalProgress({ equity: 1200, investedBasis: 1200 });
     expect(level.subline.startsWith('Level with the $1,200.00 you put in. ')).toBe(true);
     expect(computeGoalProgress({ equity: 900, investedBasis: 1200, returnDoubted: true }).subline).toContain('you put in (split unchecked). ');

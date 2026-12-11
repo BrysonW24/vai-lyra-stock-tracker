@@ -14,6 +14,12 @@ export function formatNumber(value: number, digits = 1): string {
   });
 }
 
+/** Show fractional shares to four places across the book and trade log. */
+export function formatShares(value: number): string {
+  if (!Number.isFinite(value)) return '-';
+  return value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+}
+
 export function formatPercent(value: number, digits = 1): string {
   // '-' not '-%': unmeasured reads as missing, never as a unit with no number.
   if (!Number.isFinite(value)) return '-';

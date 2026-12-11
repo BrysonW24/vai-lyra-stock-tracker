@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
+import { asxFeedEnabled, canReadAsxFeed, readAsxDirectory } from '@/lib/market/eodhd-asx';
 import { sizeOf, type CompanySize, type UsdRates } from '@/lib/company-size';
 import { rankTickers, SEED_ASX_TICKERS, UNIVERSE_TICKERS, type UniverseTicker } from '@/lib/universe';
 
@@ -73,12 +74,26 @@ async function sizesFor(raw: string): Promise<NextResponse> {
 export async function GET(request: NextRequest) {
   const symbolsParam = request.nextUrl.searchParams.get('symbols');
   if (symbolsParam !== null) return sizesFor(symbolsParam);
-  const q = clean(request.nextUrl.searchParams.get('q') ?? '');
+  const typed = request.nextUrl.searchParams.get('q') ?? '';
+  const asxOnly = /^(ASX:)|\.(AX|ASX)$/i.test(typed.trim());
+  const q = clean(typed.trim().replace(/^ASX:/i, '').replace(/\.ASX$/i, '.AX'));
   if (!q) return NextResponse.json({ stocks: [], source: 'none' });
-  const seed = (): UniverseTicker[] => rankTickers([...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS], q, LIMIT);
+  const asx = q.length >= 2 && await canReadAsxFeed() ? await readAsxDirectory() : [];
+  const asxMatches = rankTickers(asx, q, LIMIT);
+  const merge = (other: UniverseTicker[]): UniverseTicker[] => {
+    const unique = new Map<string, UniverseTicker>();
+    for (const row of [...other, ...asxMatches]) {
+      if (asxOnly && !row.symbol.endsWith('.AX')) continue;
+      unique.set(row.symbol, { ...unique.get(row.symbol), ...row });
+    }
+    return rankTickers([...unique.values()], q, LIMIT);
+  };
+  const seed = () => NextResponse.json({
+    stocks: merge([...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS]), source: asxMatches.length ? 'eodhd-asx' : 'seed',
+  }, asxFeedEnabled() ? { headers: { 'cache-control': 'private, no-store' } } : undefined);
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return NextResponse.json({ stocks: seed(), source: 'seed' });
+  if (!url || !key) return seed();
   try {
     const supabase = createClient(url, key, { auth: { persistSession: false } });
     const { data, error } = await supabase
@@ -87,14 +102,14 @@ export async function GET(request: NextRequest) {
       .or(`symbol.ilike.${q}%,name.ilike.%${q}%`)
       .order('market_cap_m', { ascending: false, nullsFirst: false })
       .limit(40);
-    if (error || !data || data.length === 0) return NextResponse.json({ stocks: seed(), source: 'seed' });
+    if (error || !data || data.length === 0) return seed();
     const listed = (data as Row[]).map(
       (row): UniverseTicker => ({ symbol: row.symbol, name: row.name, exchange: row.exchange, currency: row.currency, marketCapM: row.market_cap_m, domain: row.domain }),
     );
     // The rank puts the obvious pick first; size breaks ties, because the list arrives biggest first.
-    const stocks = rankTickers(listed, q, LIMIT);
-    return NextResponse.json({ stocks, source: 'reference' }, { headers: { 'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400' } });
+    const stocks = merge([...SEED_ASX_TICKERS.filter((seed) => !listed.some((row) => row.symbol === seed.symbol)), ...listed]);
+    return NextResponse.json({ stocks, source: asxMatches.length ? 'reference+eodhd-asx' : 'reference' }, { headers: { 'cache-control': asxFeedEnabled() ? 'private, no-store' : 'public, s-maxage=3600, stale-while-revalidate=86400' } });
   } catch {
-    return NextResponse.json({ stocks: seed(), source: 'seed' });
+    return seed();
   }
 }

@@ -6,7 +6,7 @@
  * below, with whether it has been checked against a real export. A new hand-written header fails
  * this test until someone declares it, and the unverified list stays visible in one place.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Broker } from '../parse';
@@ -37,22 +37,26 @@ const FIXTURE_HEADERS: Record<string, Declared> = {
   },
 };
 
+const root = join(__dirname, '..', '..', '..', '..');
 const TEST_FILES = [
-  'src/lib/portfolio-import/__tests__/parse.test.ts',
-  'src/components/portfolio/__tests__/import-holdings.test.tsx',
+  ...readdirSync(join(root, 'src/lib/portfolio-import/__tests__'))
+    .filter((file) => /\.test\.tsx?$/.test(file) && file !== 'fixture-shapes.test.ts')
+    .map((file) => `src/lib/portfolio-import/__tests__/${file}`),
+  ...readdirSync(join(root, 'src/components/portfolio/__tests__'))
+    .filter((file) => /\.test\.tsx?$/.test(file))
+    .map((file) => `src/components/portfolio/__tests__/${file}`),
 ];
 
 /** The first line of every CSV a test file builds: a quoted string that starts a `[...]` of lines or a `read('...')`. */
 function headersIn(source: string): string[] {
   const found = new Set<string>();
-  for (const m of source.matchAll(/(?:\[\s*|\bread\(\s*)'((?:[^'\\]|\\.)*)'/g)) {
-    const first = m[1].split('\\n')[0];
+  for (const m of source.matchAll(/(?:\[\s*|\bread\(\s*)(['"])((?:\\.|(?!\1)[^\\])*)\1/g)) {
+    const first = m[2].split('\\n')[0];
     if ((first.match(/,/g) ?? []).length >= 3) found.add(first.replace(/\\uFEFF/g, '﻿'));
   }
   return [...found];
 }
 
-const root = join(__dirname, '..', '..', '..', '..');
 const used = TEST_FILES.flatMap((file) => headersIn(readFileSync(join(root, file), 'utf8')).map((header) => ({ file, header })));
 
 describe('broker import fixtures', () => {

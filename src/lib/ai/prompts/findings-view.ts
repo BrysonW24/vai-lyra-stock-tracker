@@ -24,7 +24,7 @@ export function parseJsonLoose(text: string): unknown {
 
 export const FINDINGS_VIEW: PromptSpec<FindingsViewInput, GenUIView> = {
   feature: 'findings_view',
-  promptVersion: 'findings-view-v1',
+  promptVersion: 'findings-view-v2',
   words: { finding: 'engine', framing: 'reader' },
   maxTokens: 500,
   budgetTokens: 800,

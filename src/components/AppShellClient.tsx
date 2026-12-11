@@ -93,7 +93,7 @@ type NavBucketId = 'desk' | 'discover' | 'research' | 'practice' | 'learn';
 
 const navItems: NavItem[] = [
   // YOUR DESK - what you own and act on
-  { href: '/', label: 'Command', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Setups turning up, and how your book is doing' },
+  { href: '/', label: 'Home', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Setups turning up, and how your book is doing' },
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name, from your own numbers' },
@@ -396,11 +396,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5">
-            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center md:flex ${TAP}`}>
+          {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
+                compact logo, a smaller gap and the time alone in the scan chip make room for it. */}
+          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5 md:max-lg:gap-2">
+            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center md:hidden">
+            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center lg:hidden">
               <BrandLogo size={24} />
             </Link>
             <TickerQuickSearch />
@@ -461,7 +463,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-positive" />
                   </span>
-                  Scanned {/* Held width: the time arrives after load and must not push the header along. */}
+                  <span className="sm:max-lg:hidden">Scanned</span>
+                  {/* Held width: the time arrives after load and must not push the header along. */}
                   <span className="inline-block min-w-[5.25rem] whitespace-nowrap">{ago(data.latestRun.finishedAt)}</span>
                 </span>
               );
@@ -484,7 +487,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href="/wire"
               title="Live Wire - the live signal feed"
               aria-label="Live Wire"
-              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9"
+              className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
               <span className="absolute right-1.5 top-1.5 flex h-1.5 w-1.5">
@@ -503,7 +506,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className="relative hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
+              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -514,7 +517,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {signedOut ? (
               <Link
                 href="/auth/login"
-                className="inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent sm:min-h-9"
+                className={`inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent sm:min-h-9 ${TAP}`}
               >
                 Sign in
               </Link>
@@ -526,7 +529,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={CHANGE_SETUP_HREF}
               title="Change my setup"
               aria-label="Change my setup"
-              className="hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
+              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
             >
               <Wand2 size={16} />
             </Link>
@@ -628,7 +631,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
             <div
-              className="flex items-center gap-2 border-b border-line px-4 py-3"
+              className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:flex-nowrap"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
               {customizing ? <Pin size={16} className="text-accent" /> : <LayoutGrid size={16} className="text-accent" />}
@@ -636,7 +639,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <span className="hidden text-[11px] text-ink-3 sm:inline">
                 {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
               </span>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-end max-sm:gap-0.5">
                 {/* Mobile home for the density switch - the header hides it under sm. */}
                 <span className="inline-flex sm:hidden">
                   <ViewModeToggle mode={viewMode} />
@@ -647,7 +650,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <button
                   type="button"
                   onClick={() => setCustomizing((c) => !c)}
-                  className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:px-3 max-sm:text-xs ${
+                  className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:text-xs ${
                     customizing
                       ? 'border-accent-border bg-accent-tint text-accent'
                       : 'border-line-strong bg-panel text-ink-2 hover:text-ink'

@@ -15,19 +15,19 @@ export interface FigureSourceText {
 
 export const FIGURE_SOURCES: Record<string, FigureSourceText> = {
   A01: {
-    source: 'Yahoo Finance daily prices for this ticker, fetched by our server.',
-    how: 'The latest daily close, or the latest price while the US session is still open. Lyra does not adjust it.',
-    age: 'Up to 10 minutes old when you see it.',
+    source: 'Yahoo Finance market prices used by Lyra.',
+    how: 'The latest price available to Lyra for this ticker. The price tile shows the session and marks older prices.',
+    age: 'Timing depends on the available market data and the exchange session.',
   },
   A03: {
-    source: 'Yahoo Finance daily prices for this ticker, fetched by our server.',
-    how: 'The latest price against the previous close, as a percent. While the US session is open it is the move so far today.',
-    age: 'Up to 10 minutes old when you see it.',
+    source: 'Yahoo Finance market prices used by Lyra.',
+    how: 'The daily change compares the available price with the previous close. If an hourly change is shown, it comes from the hourly price bars.',
+    age: 'Timing depends on the available market data and the exchange session.',
   },
   A04: {
-    source: 'Lyra\'s own score, worked out from Yahoo Finance daily prices and volume.',
+    source: 'Lyra\'s score, calculated from Yahoo Finance price and volume bars.',
     how: 'Five parts added to a score out of 100: the RSI reset, the MACD turn, the price near its recent low, the trend and the volume. It is research, not advice.',
-    age: 'Up to 10 minutes old when you see it; it uses finished daily bars.',
+    age: 'The score reflects the bars available for the calculation. It can remain unchanged until the next calculation.',
   },
 };
 

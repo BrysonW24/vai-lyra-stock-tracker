@@ -70,7 +70,7 @@ function BeatBlock({ beat, story }: { beat: Story['beats'][number]; story: Story
         {BEAT_TITLES[beat.beat]}
       </h3>
       {beat.facts.length === 0 ? (
-        <p className="py-2 text-sm text-ink-3">{EMPTY_BY_BEAT[beat.beat]}</p>
+        <p className="py-2 text-sm text-ink-3">{beat.beat === 'agree' ? beat.emptyNote : EMPTY_BY_BEAT[beat.beat]}</p>
       ) : (
         <ul>
           {beat.facts.map((fact) => (

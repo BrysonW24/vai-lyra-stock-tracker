@@ -243,6 +243,9 @@ export async function POST(request: NextRequest) {
       if (quote?.retired) {
         return NextResponse.json({ ok: true, text: `${explicitTrade.symbol}: ${quote.error} Nothing was logged.`, suggestions: ['Show my portfolio'] });
       }
+      if (quote?.sessionDate && !(explicitTrade.shares && explicitTrade.price)) {
+        return NextResponse.json({ ok: true, text: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.', suggestions: [] });
+      }
       const userConstraints = await getUserConstraints().catch(() => null);
       const cash = userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null;
       const baseCurrency = (
@@ -354,7 +357,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, soloMode: !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode: !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY) }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,

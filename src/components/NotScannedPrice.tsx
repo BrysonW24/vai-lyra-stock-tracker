@@ -5,6 +5,8 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { ownedLine, type OwnedLine } from '@/components/OwnedNotScored';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency } from '@/lib/format';
+import { dayInWords } from '@/lib/local-day';
+import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
 
 export interface Lookup {
@@ -14,6 +16,8 @@ export interface Lookup {
   name?: string | null;
   /** ISO instant the price is from (server read only). */
   asOf?: string | null;
+  sessionDate?: string;
+  source?: string;
 }
 
 /**
@@ -51,7 +55,8 @@ export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { 
   }, [symbol, held, initial]);
 
   if (held !== false) return null;
-  const price = quote?.valid && typeof quote.price === 'number' && quote.price > 0 ? quote.price : null;
+  const price = quote?.valid && typeof quote.price === 'number' && quote.price > 0
+    && typeof quote.currency === 'string' && quote.currency.length > 0 ? quote.price : null;
   return (
     <div className="mt-4 rounded-cell border border-line-strong bg-panel p-3 text-left" data-testid="not-scanned-price">
       <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">Price only</p>
@@ -60,21 +65,29 @@ export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { 
           `Reading the price of ${symbol}...`
         ) : price !== null ? (
           <>
-            {quote?.name ? `${quote.name} (${symbol})` : symbol} is {formatCurrency(price, quote?.currency ?? 'USD')}.
+            {quote?.name ? `${quote.name} (${symbol})` : symbol} is {formatCurrency(price, quote!.currency!)}.
           </>
         ) : (
           `${symbol}'s price could not be read just now.`
         )}
       </p>
       {price !== null && (
-        <SourceLink
-          name="Yahoo Finance"
-          href={`https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`}
-          readAt={quote?.asOf ?? null}
-        />
+        <>
+          <p className="mt-1 text-xs text-ink-2">
+            {quote?.sessionDate
+              ? `Exchange close, ${dayInWords(quote.sessionDate)}`
+              : quote?.asOf
+                ? <>Market price read, quote timestamp <LocalTime iso={quote.asOf} /></>
+                : 'Price date unavailable'}
+          </p>
+          <SourceLink
+            name={quote?.source ?? 'Yahoo Finance'}
+            href={quote?.source === 'EODHD' ? null : `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`}
+          />
+        </>
       )}
       <p className="mt-1 text-[12px] leading-5 text-ink-2">
-        Lyra does not score {symbol}, so there is no score, RSI or chart here. The price is the exchange&apos;s own quote, read in your browser.
+        Lyra does not score {symbol}, so there is no score, RSI or chart here.
       </p>
     </div>
   );

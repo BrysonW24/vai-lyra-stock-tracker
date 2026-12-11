@@ -48,6 +48,14 @@ describe('MarketStoryCard', () => {
     expect(container.textContent).toContain('Nothing dated in the next two weeks for your names.');
   });
 
+  it('does not call a failed crossover read an empty market', async () => {
+    serve({ ...base, crossoverStatus: 'unavailable' });
+    const { container } = render(<MarketStoryCard />);
+    await screen.findByText(/S&P 500/);
+    expect(container.textContent).toContain('Crossover signals could not be read just now.');
+    expect(container.textContent).not.toContain('No names or themes where several independent sources agree yet.');
+  });
+
   it('says it could not read the story, and shows no sentence, when the server fails', async () => {
     serve('fail');
     const { container } = render(<MarketStoryCard />);

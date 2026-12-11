@@ -88,10 +88,14 @@ describe('the plan editor, from the keyboard', () => {
   it('keeps a review date that was already saved, so an old plan can still be edited', async () => {
     window.localStorage.setItem('lyra.holding.plans', JSON.stringify([{ symbol: 'BHP.AX', reason: 'iron ore', level: 40, reviewDate: '2026-12-01' }]));
     render(<HoldingPlans holdings={held} solo todayIso={TODAY} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit plan for BHP.AX' }));
+    const opener = await screen.findByRole('button', { name: 'Edit plan for BHP.AX' });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(document.activeElement).toBe(screen.getByLabelText('Why you own it'));
     fireEvent.change(screen.getByLabelText('Why you own it'), { target: { value: 'iron ore and copper' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
     expect(await screen.findByText('iron ore and copper')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit plan for BHP.AX' }));
   });
 });
 

@@ -4,6 +4,7 @@ import { SampleNote } from '@/components/SampleNote';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import {
   ACTION_TONE,
   FILING_CAVEAT,
@@ -117,7 +118,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
   return (
     <div className="space-y-3">
       <SampleNote label="Written research, not a live feed">
-        This dossier was written up to June 2026. Only the momentum part of a company score comes from the scanner.
+        This dossier was written up to {RESEARCH_AS_OF}. Its scores run 0 to 100. Only the momentum part of a company score comes from the scanner.
       </SampleNote>
       {/* a) Header */}
       <section className="terminal-panel rounded-panel p-3">

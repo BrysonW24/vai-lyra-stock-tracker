@@ -67,7 +67,9 @@ export interface StoryCrossover {
   subject: { kind: 'symbol' | 'theme'; id: string };
   /** Exchange date, YYYY-MM-DD. */
   windowEnd: string;
-  windowTradingDays: number;
+  windowTradingDays?: number;
+  /** Writer migration 101 uses a 14-calendar-day window, not trading days. */
+  windowCalendarDays?: number;
   k: number;
   families: Array<{
     family: 'filings' | 'insider' | 'institutions' | 'awards' | 'tape' | 'market_events' | 'news';
@@ -105,6 +107,8 @@ export interface StoryInputs {
   headlines: StoryHeadline[];
   official: StoryOfficialItem[];
   crossovers: StoryCrossover[];
+  /** A known zero differs from an unavailable crossover read. */
+  crossoverStatus?: 'available' | 'unconfigured' | 'unavailable' | 'incomplete';
   /** What could not be read or was cut when the news was fetched; shown with the story, never hidden. */
   newsNotes?: NewsNote[];
   /**
@@ -328,15 +332,16 @@ export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>):
     const safe = (url: string): boolean => /^https:\/\//i.test(url);
     const listed = c.families.filter((f) => f.sources.some((s) => safe(s.url)));
     const links: FactSource[] = listed.flatMap((f) => f.sources).filter((s) => safe(s.url)).map((s) => ({ name: s.name, url: s.url }));
-    if (links.length === 0 || c.k < 1 || listed.length !== c.k) continue;
+    const windowDays = c.windowCalendarDays ?? c.windowTradingDays;
+    if (links.length === 0 || c.k < 1 || listed.length !== c.k || !windowDays) continue;
     const families = listed.map((f) => FAMILY_WORDS[f.family]);
     const readAt = listed.flatMap((f) => f.sources.filter((s) => safe(s.url)).map((s) => s.readAt)).sort().at(-1) ?? c.windowEnd;
     out.push({
       id: `crossover:${c.subject.kind}:${id}:${c.windowEnd}`,
       kind: 'crossover',
       beat: 'agree',
-      text: `${listed.length} ${listed.length === 1 ? 'source' : 'sources'} active on ${isName ? id : themeName(c.subject.id)} in the ${c.windowTradingDays} trading days to ${formatCalendarDate(c.windowEnd)}: ${families.join(', ')}.`,
-      values: { count: listed.length, window: c.windowTradingDays },
+      text: `${listed.length} ${listed.length === 1 ? 'source' : 'sources'} active on ${isName ? id : themeName(c.subject.id)} in the ${windowDays} ${c.windowCalendarDays ? 'calendar' : 'trading'} days to ${formatCalendarDate(c.windowEnd)}: ${families.join(', ')}.`,
+      values: { count: listed.length, window: windowDays },
       observedAt: readAt,
       source: links[0],
       moreSources: links.slice(1),

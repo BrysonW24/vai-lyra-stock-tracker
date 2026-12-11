@@ -10,8 +10,9 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { shouldAutoOpenProductTour } from '@/lib/product-tour';
+import { shouldAutoOpenProductTour, TOUR_SEEN_KEY } from '@/lib/product-tour';
 import { SOLO_SCORED } from '@/lib/onboarding';
+import { TAP } from '@/lib/tap';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { useModalDialog } from '@/components/useModalDialog';
 
@@ -21,7 +22,6 @@ import { useModalDialog } from '@/components/useModalDialog';
  * and never blocks the app. A "Take a tour" entry point can re-open it by clearing the
  * flag, but by default it self-dismisses after the first run.
  */
-const SEEN_KEY = 'lyra.tourSeen';
 
 type IconType = typeof Sparkles;
 
@@ -54,7 +54,7 @@ export function ProductTour() {
       setOpen(true);
     };
     try {
-      const seen = window.localStorage.getItem(SEEN_KEY) === 'true';
+      const seen = window.localStorage.getItem(TOUR_SEEN_KEY) === 'true';
       // "Take the tour" from another page leaves a note here, then comes Home.
       const replay = window.localStorage.getItem(TOUR_REPLAY_KEY) === 'true';
       if (replay) window.localStorage.removeItem(TOUR_REPLAY_KEY);
@@ -69,7 +69,7 @@ export function ProductTour() {
   function close() {
     setOpen(false);
     try {
-      window.localStorage.setItem(SEEN_KEY, 'true');
+      window.localStorage.setItem(TOUR_SEEN_KEY, 'true');
     } catch {
       /* ignore */
     }
@@ -104,7 +104,7 @@ export function ProductTour() {
           <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">
             <Sparkles size={13} className="text-accent" /> Quick tour
           </span>
-          <button type="button" onClick={close} aria-label="Skip tour" className="grid h-11 w-11 place-items-center rounded text-ink-3 transition hover:text-ink sm:h-7 sm:w-7">
+          <button type="button" onClick={close} aria-label="Skip tour" className={`grid h-11 w-11 place-items-center rounded text-ink-3 transition hover:text-ink sm:h-7 sm:w-7 ${TAP}`}>
             <X size={15} />
           </button>
         </div>
@@ -117,7 +117,7 @@ export function ProductTour() {
           <p className="mt-2 text-sm leading-relaxed text-ink-2">{step.body}</p>
 
           {step.href && (
-            <Link href={step.href} onClick={close} className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline">
+            <Link href={step.href} onClick={close} className={`mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline ${TAP}`}>
               {step.hrefLabel} <ArrowRight size={13} />
             </Link>
           )}
@@ -134,16 +134,16 @@ export function ProductTour() {
           </div>
           <div className="flex items-center gap-2">
             {index > 0 && (
-              <button type="button" onClick={() => setIndex((i) => i - 1)} className="rounded-cell border border-line-strong bg-panel px-3 py-1.5 text-xs text-ink-2 transition hover:text-ink">
+              <button type="button" onClick={() => setIndex((i) => i - 1)} className={`rounded-cell border border-line-strong bg-panel px-3 py-1.5 text-xs text-ink-2 transition hover:text-ink ${TAP}`}>
                 Back
               </button>
             )}
             {isLast ? (
-              <button ref={forwardRef} type="button" onClick={close} className="rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint">
+              <button ref={forwardRef} type="button" onClick={close} className={`rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint ${TAP}`}>
                 Finish
               </button>
             ) : (
-              <button ref={forwardRef} type="button" onClick={() => setIndex((i) => i + 1)} className="inline-flex items-center gap-1 rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint">
+              <button ref={forwardRef} type="button" onClick={() => setIndex((i) => i + 1)} className={`inline-flex items-center gap-1 rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint ${TAP}`}>
                 Next <ArrowRight size={13} />
               </button>
             )}

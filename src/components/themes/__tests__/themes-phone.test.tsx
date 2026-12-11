@@ -11,6 +11,7 @@ import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { demoDashboardData } from '@/lib/demo-data';
 import { getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => '/themes', useSearchParams: () => new URLSearchParams() }));
@@ -154,5 +155,17 @@ describe('labels and names that must fit on a phone', () => {
       expect(classesOf(name).some((cls) => /truncate|line-clamp/.test(cls))).toBe(false);
       expect(classesOf(name.parentElement as Element)).toContain('max-md:flex-wrap');
     }
+  });
+
+  it('every theme card says its scores run 0 to 100 and when they were written (V4-061)', () => {
+    const { container } = radar();
+    const lines = [...container.querySelectorAll('[data-testid="theme-score-scale"]')].map((el) => el.textContent);
+    expect(lines).toHaveLength(getThemes().length);
+    expect(new Set(lines)).toEqual(new Set([`Research scores, 0 to 100, written up to ${RESEARCH_AS_OF}`]));
+  });
+
+  it('the dossier note gives the same date and the scale', () => {
+    const { container } = dossier(slugs[0]);
+    expect(container.textContent).toContain(`This dossier was written up to ${RESEARCH_AS_OF}. Its scores run 0 to 100.`);
   });
 });

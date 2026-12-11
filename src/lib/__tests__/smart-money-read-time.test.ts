@@ -14,19 +14,17 @@ afterEach(() => {
 });
 
 describe('the Smart Money page says when the feed was read (row 624)', () => {
-  it('has no read time for the illustrative sample', async () => {
+  it('has no read time when the source is unavailable', async () => {
     vi.stubEnv('FINNHUB_API_KEY', '');
     const read = await fetchLiveSmartMoney();
-    expect(read.live).toBe(false);
-    expect(read.readAt).toBeNull();
+    expect(read).toEqual({ status: 'unavailable' });
   });
 
   it('gives the time of the read that was kept, not the time the page is drawn', async () => {
     vi.stubEnv('FINNHUB_API_KEY', 'k');
     pool.on = true;
-    store.value = { items: [{ id: 'x', company: 'Acme' }], readAt: '2026-12-10T21:00:00.000Z' };
+    store.value = { status: 'extracted', items: [], readAt: '2026-12-10T21:00:00.000Z' };
     const read = await fetchLiveSmartMoney();
-    expect(read.live).toBe(true);
-    expect(read.readAt).toBe('2026-12-10T21:00:00.000Z');
+    expect(read).toEqual({ status: 'extracted', items: [], readAt: '2026-12-10T21:00:00.000Z' });
   });
 });

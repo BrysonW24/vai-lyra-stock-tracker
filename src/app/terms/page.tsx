@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
 import { TAP_INLINE } from '@/lib/tap';
+import { LEGAL_UPDATED } from '@/app/privacy/policy-date';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -31,7 +32,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  * stated plainly somewhere durable, not only inside marketing copy.
  */
 export default function TermsPage() {
-  const updated = new Date().toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <main className="min-h-screen bg-ground text-ink">
@@ -44,7 +44,7 @@ export default function TermsPage() {
         </div>
 
         <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Terms of Service</h1>
-        <p className="mt-1 text-xs text-ink-dim">Last updated {updated}</p>
+        <p className="mt-1 text-xs text-ink-dim">Last updated {LEGAL_UPDATED}</p>
 
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
           These terms apply when you use {BRAND_NAME}. By using it, you agree to them.
