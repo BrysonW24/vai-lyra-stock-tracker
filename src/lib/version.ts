@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.203.14',
+    date: '2026-12-11',
+    title: 'AI settings never contradict themselves',
+    highlights: [
+      'The AI settings page waits for what Lyra answers with before saying anything, and on the free model says a key of your own is optional.',
+    ],
+  },
+  {
     version: '0.203.0',
     date: '2026-12-11',
     title: 'Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes',

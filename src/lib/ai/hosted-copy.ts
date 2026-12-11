@@ -32,7 +32,7 @@ export function aiHostingCopy(hostedAvailable: boolean, freeAnswers = false): Ai
   if (freeAnswers) {
     return {
       headerSubtitle:
-        'Lyra answers with a free open-source model - nothing to set up. Add your own key below to use a model of your choice instead.',
+        'Lyra answers with a free open-source model - nothing to set up. A key of your own is optional - add one below only to use a model of your choice.',
       panelSubtitle:
         'Free by default: an open-source model hosted by Cloudflare or Groq, with a daily allowance shared by everyone. Your own key, if you add one, stays in this browser and has no such limit.',
       openaiOptgroupLabel: 'Free by default',

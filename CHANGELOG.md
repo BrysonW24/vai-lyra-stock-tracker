@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.203.14] - 2026-12-11
+
+AI settings never contradict themselves.
+
+### Changed
+
+- The AI settings page waits for what Lyra answers with before saying anything, and on the free model says a key of your own is optional.
+
 ## [0.203.0] - 2026-12-11
 
 Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes.
@@ -4376,7 +4384,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.14...HEAD
+[0.203.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.203.14
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
