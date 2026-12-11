@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
-import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 const book = vi.hoisted(() => ({ data: null as unknown as DashboardData }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => book.data }));
