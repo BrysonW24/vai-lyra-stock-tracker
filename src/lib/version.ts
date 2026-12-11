@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.200.233',
+    date: '2026-12-11',
+    title: 'Fundamentals table is shorter on a tablet',
+    highlights: [
+      'On a tablet the company column of the fundamentals table is wide enough that each row stays short, so the page is about 40% shorter, with no sideways scroll.',
+    ],
+  },
+  {
     version: '0.199.0',
     date: '2026-12-11',
     title: 'Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers',

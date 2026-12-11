@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.200.233] - 2026-12-11
+
+Fundamentals table is shorter on a tablet.
+
+### Changed
+
+- On a tablet the company column of the fundamentals table is wide enough that each row stays short, so the page is about 40% shorter, with no sideways scroll.
+
 ## [0.199.0] - 2026-12-11
 
 Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers.
@@ -4320,7 +4328,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.233...HEAD
+[0.200.233]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.233
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
