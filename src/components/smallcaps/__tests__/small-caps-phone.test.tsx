@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmergenceShortlist } from '@/components/smallcaps/EmergenceShortlist';
 import { SignalIntelligenceBoard } from '@/components/smallcaps/SignalIntelligenceBoard';
 import { SmallCapDiscovery } from '@/components/smallcaps/SmallCapDiscovery';
+import { ChainExplorer } from '@/components/smallcaps/ChainExplorer';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildSignalIntelligence } from '@/lib/signal-intelligence';
 import { buildEmergenceShortlist, buildLifecycleCandidates, stageDistribution } from '@/lib/small-cap-lifecycle';
@@ -70,6 +71,37 @@ function openScreen() {
   for (const row of view.container.querySelectorAll('button[aria-expanded="false"]')) fireEvent.click(row);
   return view;
 }
+
+describe('small caps secondary detail on a tablet (row 644)', () => {
+  it('keeps the long chain and research backend available without opening both on first paint', () => {
+    const view = render(screenParts());
+    expect(view.container.querySelector('#small-cap-chain-map')).toBeNull();
+    expect(view.container.querySelector('#small-cap-research-backend')).toBeNull();
+
+    const chainButton = view.getByRole('button', { name: /Show .* value chain/ });
+    fireEvent.click(chainButton);
+    expect(view.container.querySelector('#small-cap-chain-map')).not.toBeNull();
+    expect(chainButton.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(chainButton);
+    expect(view.container.querySelector('#small-cap-chain-map')).toBeNull();
+
+    const backendButton = view.getByRole('button', { name: 'Show research backend' });
+    fireEvent.click(backendButton);
+    expect(view.container.querySelector('#small-cap-research-backend')).not.toBeNull();
+    expect(backendButton.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('reveals the chain after a later shortlist selection', () => {
+    const theme = getThemes()[0];
+    const chain = traceThemeChain(theme.slug)!;
+    const chains = { [theme.slug]: chain };
+    const verticals = [{ slug: theme.slug, name: theme.name, emoji: theme.emoji, smallCaps: 2 }];
+    const view = render(<ChainExplorer chains={chains} verticals={verticals} followTheme={theme.slug} focusSymbol="FIRST" />);
+    expect(view.container.querySelector('#small-cap-chain-map')).toBeNull();
+    view.rerender(<ChainExplorer chains={chains} verticals={verticals} followTheme={theme.slug} focusSymbol="SECOND" />);
+    expect(view.container.querySelector('#small-cap-chain-map')).not.toBeNull();
+  });
+});
 
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 /** Not drawn on a phone: `hidden`, with nothing that shows it again below 768px. */
