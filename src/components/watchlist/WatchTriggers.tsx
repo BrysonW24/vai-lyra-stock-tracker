@@ -71,6 +71,8 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 export function WatchTriggers(props: Props) {
   const watchlist = useTriggerRows(props);
   const [open, setOpen] = useState<string[]>([]);
+  const [readerZone, setReaderZone] = useState<string>();
+  useEffect(() => setReaderZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
 
   if (props.soloMode && watchlist.length === 0) {
     return (
@@ -132,7 +134,7 @@ export function WatchTriggers(props: Props) {
                     </td>
                     <td className={cell}>
                       {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
-                      {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} source={item.priceSource} className="block" />}
+                      {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} source={item.priceSource} readerZone={readerZone} className="block" />}
                     </td>
                     <td className={cell}>{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                     <td className={`${cell} whitespace-normal`} data-level-gap>{levelGapText(item)}</td>
@@ -189,7 +191,7 @@ export function WatchTriggers(props: Props) {
                       ? `score ≥${item.targetSignalScore}`
                       : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   </p>
-                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} source={item.priceSource} />}
+                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} source={item.priceSource} readerZone={readerZone} />}
                 </div>
               </div>
               <div className="text-right font-mono">
