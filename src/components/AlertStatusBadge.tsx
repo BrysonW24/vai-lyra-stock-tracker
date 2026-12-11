@@ -98,7 +98,7 @@ export function AlertStatusBadge() {
   const whyText = signedOut ? 'Sign in to set up alerts' : 'Could not read your alert settings. Tap to retry.';
   const open = () => window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT));
   // A phone gets a full 44px tap target and a little more room; the pill keeps its size from 640px up.
-  const pill = 'flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 max-sm:px-2.5';
+  const pill = 'flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 max-sm:px-2.5 sm:max-xl:min-h-11';
   const quiet = 'border-line-strong bg-panel text-ink-2';
   const meta = unset || pending ? { dot: '#8b93a1', tone: quiet } : (ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0]);
 

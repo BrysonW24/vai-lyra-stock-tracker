@@ -136,7 +136,9 @@
         "src/lib/watchlist-rule.ts",
         "src/lib/day-change.ts",
         "src/lib/twin/",
-        "src/lib/request-signal.ts"
+        "src/lib/request-signal.ts",
+        "src/lib/company-size.ts",
+        "src/lib/use-company-tiers.ts"
       ],
       "chains": [
         "signal-quality"
@@ -445,7 +447,8 @@
         "src/lib/watch-rule-reason.ts",
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
-        "src/lib/bar-basis.ts"
+        "src/lib/bar-basis.ts",
+        "src/lib/use-book-rate.ts"
       ],
       "chains": [
         "data-integrity"
@@ -765,6 +768,7 @@
       "paths": [
         "src/components/",
         "src/lib/brand.ts",
+        "src/lib/price-as-of.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",
@@ -791,7 +795,9 @@
         "src/lib/launcher-events.ts",
         "src/lib/solo-not-scored.ts",
         "src/lib/today.ts",
-        "src/lib/nav-labels.ts"
+        "src/lib/nav-labels.ts",
+        "src/lib/latest-run.ts",
+        "src/lib/not-available.ts"
       ],
       "chains": [
         "ux-surface"
