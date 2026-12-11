@@ -173,6 +173,8 @@ describe('nothing is stated before it is known (V4-127)', () => {
       </>,
     );
     expect(html).toContain('data-skeleton');
+    expect(html).toContain('Loading your book');
+    expect(html).toContain('role="status"');
     expect(html).not.toContain('No holdings yet');
     expect(html).not.toContain('of 3 done');
     expect(html).not.toContain('$0.00');
@@ -190,6 +192,7 @@ describe('nothing is stated before it is known (V4-127)', () => {
     store([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]);
     const { container, rerender } = render(<SimpleBook data={solo} />);
     expect(container.querySelector('[data-skeleton]')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Reading prices for your book');
     expect(container.textContent).not.toMatch(/\$0\.00|not priced|No holdings/i);
 
     quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' } };

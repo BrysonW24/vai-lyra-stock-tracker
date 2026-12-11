@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.506',
+    date: '2026-12-11',
+    title: 'Book loading and card recovery are clearer',
+    highlights: [
+      'Simple Home names the book loading and price reading states while the book is being read.',
+      'A failed Simple Home book card offers Try again while the rest of Home stays available.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',
