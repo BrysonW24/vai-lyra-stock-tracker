@@ -7,8 +7,8 @@ name: Model bake-off (chat and smart money)
 #
 # Weekly and manual. FREE KEYS ONLY: Groq and Cloudflare Workers AI. No
 # database address, no Telegram or email credentials, no house-model key: nothing here can write to a
-# reader table or send a message, and the provider's error body is never read or logged. With no
-# house key the summary says "house arm not run: no key" and the quality comparison is "not measured".
+# reader table or send a message, and the provider's error body is never read or logged. New catalog entries require a human
+# to verify free-tier eligibility and edit model-pool.json before the bake-off sends them prompts.
 on:
   schedule:
     - cron: '19 4 * * 1'
@@ -45,6 +45,7 @@ jobs:
       - name: Run the cases
         env:
           BAKEOFF_LIVE: '1'
+          BAKEOFF_SCHEDULED: ${{ github.event_name == 'schedule' && '1' || '0' }}
           BAKEOFF_TS_TARGETS: ${{ inputs.targets }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

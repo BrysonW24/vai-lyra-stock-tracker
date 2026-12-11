@@ -4,7 +4,7 @@
  * `SMART_MONEY_EXTRACTION.check` = the grounded-rows check). The Python half (workers/stock_scanner/
  * model_bakeoff.py) covers the market read and the briefing item.
  *
- * It does nothing unless BAKEOFF_LIVE=1 and a free provider key is set, so `npm test` never calls a
+ * It makes no provider call unless BAKEOFF_LIVE=1 and a free provider key is set, so `npm test` never calls a
  * model. It reads no database, writes none, and sends no message: the only things it touches are the
  * fixed demo dashboard and invented headlines in this file, the model provider, and a results file.
  * The provider's error body is never read (gateway.ts), and the log prints metrics only.
@@ -145,6 +145,11 @@ function summarise(rows: Row[]) {
 }
 
 describe('the cases are well formed (always runs, calls no model)', () => {
+  it('records a clear no-credential outcome for a scheduled run', () => {
+    if (process.env.BAKEOFF_LIVE === '1' && !LIVE) {
+      writeFileSync(RESULTS, JSON.stringify({ status: 'no_credentials', summary: {}, skipped: MODEL_POOL.candidates, cases: [] }, null, 1));
+    }
+  });
   it('has 12 chat and 8 smart-money cases, with distinct labels', () => {
     expect(CHAT_CASES).toHaveLength(12);
     expect(MONEY_CASES).toHaveLength(8);
@@ -183,9 +188,15 @@ describe('the cases are well formed (always runs, calls no model)', () => {
 describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)', () => {
   it('runs every case on each available free candidate and writes the results file', async () => {
     const requested = process.env.BAKEOFF_TS_TARGETS?.split(',').map((target) => target.trim()).filter(Boolean);
-    const targets = requested?.length ? requested : MODEL_POOL.candidates;
+    const candidates = MODEL_POOL.candidates;
+    const targets = requested?.length ? requested : candidates.filter((target) => {
+      if (process.env.BAKEOFF_SCHEDULED !== '1' || !target.startsWith('cloudflare:')) return true;
+      const cloudflare = candidates.filter((candidate) => candidate.startsWith('cloudflare:'));
+      const week = Math.floor(Date.now() / (7 * 86_400_000));
+      return target === cloudflare[week % cloudflare.length];
+    });
     const rows: Row[] = [];
-    const skipped: string[] = [];
+    const skipped: string[] = candidates.filter((candidate) => !targets.includes(candidate));
     for (const target of targets) {
       if (!MODEL_POOL.candidates.includes(target)) throw new Error(`Target is not a reviewed free candidate: ${target}`);
       const cut = target.indexOf(':');
@@ -197,7 +208,7 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
       rows.push(...(await runChat(provider as AiProvider, apiKey, model, target)));
       rows.push(...(await runMoney(provider as AiProvider, apiKey, model, target)));
     }
-    const summary = { summary: summarise(rows), skipped, cases: rows };
+    const summary = { status: 'measured', summary: summarise(rows), skipped, cases: rows };
     writeFileSync(RESULTS, JSON.stringify(summary, null, 1));
     console.log(JSON.stringify({ summary: summary.summary, skipped }));
     expect(rows.length).toBeGreaterThan(0);
