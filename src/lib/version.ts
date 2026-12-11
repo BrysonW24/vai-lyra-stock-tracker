@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.116',
+    date: '2026-12-11',
+    title: 'Skip past the chart with the keyboard',
+    highlights: [
+      'On a stock page, a "Skip chart" link comes before the price chart, so a keyboard user no longer presses Tab about eight times with no focus mark inside the chart frame. The keyboard checks for the skip link, the focus ring, the Explore menu and the Quick tour now also run in a real browser.',
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',

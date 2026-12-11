@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.198.116] - 2026-12-11
+
+Skip past the chart with the keyboard.
+
+### Changed
+
+- On a stock page, a "Skip chart" link comes before the price chart, so a keyboard user no longer presses Tab about eight times with no focus mark inside the chart frame. The keyboard checks for the skip link, the focus ring, the Explore menu and the Quick tour now also run in a real browser.
+
 ## [0.198.0] - 2026-12-11
 
 Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names.
@@ -4301,7 +4309,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.116...HEAD
+[0.198.116]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.198.116
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
