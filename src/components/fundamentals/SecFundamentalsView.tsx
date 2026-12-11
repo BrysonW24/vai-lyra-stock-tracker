@@ -108,7 +108,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                 <tr>
                   <th scope="col" className="px-3 py-2">Company</th>
                   {COLUMNS.map((column, index) => (
-                    <th key={column.label} scope="col" className="px-2 py-2 text-right" aria-sort={sort.column === index ? (sort.down ? 'descending' : 'ascending') : 'none'}>
+                    <th key={column.label} scope="col" className="px-1 py-2 text-right lg:px-2" aria-sort={sort.column === index ? (sort.down ? 'descending' : 'ascending') : 'none'}>
                       <button type="button" onClick={() => pick(index)} className="uppercase hover:text-ink">
                         {column.label}
                         {sort.column === index ? (sort.down ? ' ↓' : ' ↑') : ''}
@@ -120,7 +120,8 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
               <tbody className="divide-y divide-line">
                 {sorted.map((row) => (
                   <tr key={row.symbol}>
-                    <th scope="row" className="px-3 py-2 font-normal">
+                    {/* Row 644: at 768 the company cell was 136px and wrapped each row to 192px (page 12,400px). */}
+                    <th scope="row" className="min-w-[11rem] px-3 py-2 font-normal">
                       <span className="flex items-center gap-1.5 font-semibold text-ink">
                         <TickerLogo symbol={row.symbol} companyName={row.name} size={16} />
                         {row.symbol}
@@ -129,7 +130,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                       {sourceOf(row)}
                     </th>
                     {COLUMNS.map((column) => (
-                      <td key={column.label} className="px-2 py-2 text-right tabular-nums text-ink-2">
+                      <td key={column.label} className="px-1 py-2 text-right tabular-nums text-ink-2 lg:px-2">
                         {column.text(row)}
                       </td>
                     ))}

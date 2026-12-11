@@ -799,7 +799,8 @@
         "src/lib/latest-run.ts",
         "src/lib/not-available.ts",
         "src/lib/figures/",
-        "src/lib/tap.ts"
+        "src/lib/tap.ts",
+        "src/lib/scan-coverage.ts"
       ],
       "chains": [
         "ux-surface"
