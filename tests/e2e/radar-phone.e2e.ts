@@ -1,24 +1,31 @@
 import { asReturningVisitor, expect, test } from './support';
 
 /**
- * The radar at 320px, measured in a browser: the ten filter chips scroll sideways inside their own
- * row while the page itself never slides, and each phone row shows the price whole beside the name.
+ * The radar at 320px, measured in a browser: filters open behind one disclosure, fit the page,
+ * and each phone row shows the price whole beside the name.
  */
-test('/radar filter chips scroll in their row at 320px and the page does not slide', async ({ page }) => {
+test('/radar phone filters open without making the page slide at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await asReturningVisitor(page);
   await page.goto('/radar');
-  const chips = page.getByRole('group', { name: 'Filter the radar' });
+  const disclosure = page.locator('[data-mobile-filters]');
+  await expect(disclosure).toBeVisible();
+  await expect(disclosure).not.toHaveAttribute('open');
+  const chips = disclosure.getByRole('group', { name: 'Filter the radar on a phone' });
+  await expect(chips).toBeHidden();
+  await disclosure.locator('summary').click();
   await expect(chips).toBeVisible();
   await expect(chips.getByRole('button')).toHaveCount(10);
 
-  const row = await chips.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth, overflow: getComputedStyle(el).overflowX }));
-  expect(row.overflow).toBe('auto');
-  expect(row.scroll, 'the chips are wider than the row, so the row must scroll').toBeGreaterThan(row.client);
-
-  const last = chips.getByRole('button').last();
-  await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeInViewport();
+  const fits = await chips.getByRole('button').evaluateAll((els) => els.map((el) => {
+    const box = el.getBoundingClientRect();
+    const pageWidth = document.documentElement.clientWidth;
+    return { label: el.textContent, left: box.left, right: box.right, pageWidth };
+  }));
+  for (const control of fits) {
+    expect(control.left, `${control.label} starts outside the page`).toBeGreaterThanOrEqual(0);
+    expect(control.right, `${control.label} ends outside the page`).toBeLessThanOrEqual(control.pageWidth);
+  }
   const after = await page.evaluate(() => ({ x: window.scrollX, scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   expect(after.x, 'the page slid sideways').toBe(0);
   expect(after.scroll, `page is ${after.scroll}px wide in a ${after.client}px window`).toBeLessThanOrEqual(after.client);
