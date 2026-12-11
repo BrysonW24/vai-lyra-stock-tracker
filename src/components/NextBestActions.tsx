@@ -8,6 +8,7 @@ import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { addLocalWatchItem, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { reportNextActions } from '@/lib/today';
 import { computeNextBestActions, type NextAction, type NbaProfile, type NbaSignal, type NbaHolding, type NbaWatch } from '@/lib/next-best-actions';
+import { TAP, TAP_INLINE } from '@/lib/tap';
 
 interface Props {
   signals: NbaSignal[];
@@ -137,7 +138,7 @@ export function NextBestActions({ signals, portfolio, watchlist, report = false 
                       <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-3"><RotateCcw size={11} /> Undone</span>
                     ) : st === 'demo' ? (
                       <span className="text-[10.5px] text-accent">
-                        <Link href="/auth/login" className="underline">Sign in</Link> to save {a.symbol} to your watchlist.
+                        <Link href="/auth/login" className={`underline ${TAP_INLINE}`}>Sign in</Link> to save {a.symbol} to your watchlist.
                       </span>
                     ) : (
                       <button type="button" onClick={() => addWatch(a)} disabled={st === 'running'} className="inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/30 disabled:opacity-50">
@@ -146,7 +147,7 @@ export function NextBestActions({ signals, portfolio, watchlist, report = false 
                       </button>
                     )
                   ) : a.cta?.href ? (
-                    <Link prefetch={false} href={a.cta.href} className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-2.5 py-1 text-[11px] font-semibold text-ink-2 transition hover:text-ink">
+                    <Link prefetch={false} href={a.cta.href} className={`inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-2.5 py-1 text-[11px] font-semibold text-ink-2 transition hover:text-ink ${TAP}`}>
                       {a.cta.label} <ArrowUpRight size={12} />
                     </Link>
                   ) : null}
