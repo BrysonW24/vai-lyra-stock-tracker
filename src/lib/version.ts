@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.214.0',
+    date: '2026-12-12',
+    title: 'Clearer watch alerts and ticker bar units',
+    highlights: [
+      'Watchlist cards explain when a price is at or below your level, say whether the alert rule was met, and label the change in setup score.',
+      'Ticker setup readings show whether the 200-bar average and 60-bar low come from hourly or daily bars.',
+    ],
+  },
+  {
     version: '0.213.0',
     date: '2026-12-12',
     title: 'Watchlist edits, holding validation and setup counts',
