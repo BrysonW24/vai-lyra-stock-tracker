@@ -21,8 +21,12 @@ export function SceneSlider({ sceneIndex, children, durationMs = 430 }: SceneSli
 
   useEffect(() => {
     if (sceneIndex !== prevIndexRef.current) {
-      const dir: 1 | -1 = sceneIndex > prevIndexRef.current ? 1 : -1;
-      setTransition({ node: prevChildrenRef.current, key: prevIndexRef.current, dir });
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        setTransition(null);
+      } else {
+        const dir: 1 | -1 = sceneIndex > prevIndexRef.current ? 1 : -1;
+        setTransition({ node: prevChildrenRef.current, key: prevIndexRef.current, dir });
+      }
       prevIndexRef.current = sceneIndex;
     }
     prevChildrenRef.current = children;
