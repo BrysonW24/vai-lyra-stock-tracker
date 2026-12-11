@@ -4,6 +4,7 @@ import { SignalTable } from '@/components/SignalTable';
 import { getDashboardData } from '@/lib/data';
 import { formatNumber } from '@/lib/format';
 import { pageTitleClass } from '@/lib/ui';
+import { SourceLink } from '@/components/SourceLink';
 import { SoloWatchCount } from '@/components/radar/SoloWatchCount';
 
 export const metadata = { title: 'Signal Radar' };
@@ -25,7 +26,7 @@ export default async function RadarPage() {
             <div>
               <h1 className={pageTitleClass}>Signal Radar</h1>
               <p className="mt-1 font-mono text-xs text-ink-3">
-                {formatNumber(data.signals.length, 0)} symbols | {strong} strong | {weakening} risk | scored on daily bars
+                {formatNumber(data.signals.length, 0)} names scored | {strong} strong | {weakening} risk | scored on daily bars
               </p>
               {!soloMode && (
                 // Audit V1 timeframe disclosure: in full mode the worker stores/alerts on hourly bars
@@ -46,6 +47,10 @@ export default async function RadarPage() {
             </div>
           </div>
         </section>
+
+        {data.latestRun?.finishedAt && data.signals.some((signal) => !signal.sample) && (
+          <SourceLink name="Yahoo Finance daily bars" href="https://finance.yahoo.com/" readAt={data.latestRun.finishedAt} />
+        )}
 
         <Suspense fallback={<div className="terminal-panel rounded-panel p-4 text-sm text-ink-3">Loading signal radar...</div>}>
           <SignalTable

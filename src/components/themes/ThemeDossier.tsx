@@ -58,7 +58,7 @@ function MiniBar({ label, value, color }: { label: string; value: number; color:
   return (
     <div className="rounded border border-line bg-panel p-1.5">
       <div className="flex items-center justify-between gap-1">
-        <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
+        <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
         <p className="font-mono text-[10px] max-md:text-xs font-semibold" style={{ color }}>
           {value}
         </p>
@@ -141,8 +141,8 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
       <section className="grid grid-cols-2 gap-1.5 md:grid-cols-6">
         {scoreTiles.map((tile) => (
           <div className="terminal-panel rounded-panel p-2" key={tile.label}>
-            <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{tile.label}</p>
-            <p className={`mt-0.5 md:truncate font-mono text-sm font-semibold md:text-base ${tile.tone}`}>{tile.value}</p>
+            <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{tile.label}</p>
+            <p className={`mt-0.5 font-mono text-sm font-semibold md:text-base ${tile.tone}`}>{tile.value}</p>
           </div>
         ))}
       </section>
@@ -192,14 +192,14 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                     </span>
                     <div className="min-w-0">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <p className="md:truncate text-[12px] font-semibold text-ink">{node.name}</p>
+                        <p className="text-[12px] font-semibold text-ink">{node.name}</p>
                         {node.bottleneck >= 70 && (
                           <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.08em] text-accent">
                             Bottleneck
                           </span>
                         )}
                       </div>
-                      {!open && <p className="md:truncate text-[10px] max-md:text-xs text-ink-3">{node.description}</p>}
+                      {!open && <p className="text-[10px] max-md:text-xs text-ink-3">{node.description}</p>}
                     </div>
                   </div>
                   <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -257,7 +257,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   <div className="flex min-w-0 items-center gap-1.5 max-md:flex-wrap">
                     <TickerLogo symbol={company.symbol} companyName={company.name} size={13} />
                     <span className="shrink-0 font-mono text-[11px] max-md:text-xs font-semibold text-ink">{company.symbol}</span>
-                    <span className="min-w-0 md:truncate text-[10px] max-md:text-xs text-ink-3 max-md:basis-full">{company.name}</span>
+                    <span className="min-w-0 text-[10px] max-md:text-xs text-ink-3 max-md:basis-full">{company.name}</span>
                     <span className="hidden shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2 sm:inline">
                       {SIZE_LABEL[company.sizeBucket]}
                     </span>
@@ -299,7 +299,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                         ] as const
                       ).map(([label, value, tone]) => (
                         <div key={label} className="rounded border border-line bg-panel p-1.5">
-                          <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
+                          <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
                           <p className={`mt-0.5 font-mono text-[11px] max-md:text-xs font-semibold ${tone}`}>{value}</p>
                         </div>
                       ))}
@@ -332,7 +332,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   <span className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.08em] text-blue-info">
                     {event.type}
                   </span>
-                  <span className="min-w-0 md:truncate font-mono text-[10px] max-md:text-xs text-ink-title">
+                  <span className="min-w-0 font-mono text-[10px] max-md:text-xs text-ink-title">
                     {event.actor}
                     {event.beneficiary ? ` -> ${event.beneficiary}` : ''}
                   </span>
@@ -358,7 +358,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   <div key={investor.id} className="rounded-cell border border-line bg-panel-deep p-2">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <p className="text-[11px] max-md:text-xs font-semibold text-ink">{investor.firm}</p>
-                      <p className="min-w-0 md:truncate text-[10px] max-md:text-xs text-ink-3">{investor.name}</p>
+                      <p className="min-w-0 text-[10px] max-md:text-xs text-ink-3">{investor.name}</p>
                       <p className="ml-auto shrink-0 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">
                         {investor.filingType} · {investor.filingDate}
                       </p>

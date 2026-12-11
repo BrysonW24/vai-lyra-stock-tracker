@@ -3,7 +3,7 @@
  * centre can personalise itself instead of nagging "New here?" forever. Browser-local;
  * demo-mode only (Supabase users get the server-backed SetupChecklist).
  */
-import type { CapitalContext, OperatorProfile } from '@/lib/onboarding';
+import type { CapitalContext, OperatorProfile, StrategySelection } from '@/lib/onboarding';
 import type { Beat } from '@/lib/onboarding-beat';
 
 export interface OnboardingSummary {
@@ -18,6 +18,8 @@ export interface OnboardingSummary {
   profile?: OperatorProfile;
   /** Solo-only operating constraints sent transiently with BYOK requests; never server-persisted. */
   capital?: CapitalContext;
+  /** The strategy chosen, so the strategy question can re-open on it (row 424). */
+  strategy?: StrategySelection;
   /**
    * The setup questions passed with "Skip for now" and not answered since (rows 514, 523, 451).
    * Home lists them under "Make Lyra yours". Absent on a setup finished before skipping existed.

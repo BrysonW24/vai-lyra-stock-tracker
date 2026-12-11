@@ -49,4 +49,11 @@ describe('row 579 - the stored source and read time are on the row', () => {
       expect(a.textContent).toContain('read');
     }
   });
+
+  it('keeps the company cell at least 11rem so rows do not wrap tall at 768 (row 644)', () => {
+    const { container } = render(<SecFundamentalsView rows={ROWS} />);
+    const company = container.querySelector('tbody th[scope="row"]')!;
+    expect(company.className.split(' ')).toContain('min-w-[11rem]');
+    for (const cell of container.querySelectorAll('tbody td, thead th[aria-sort]')) expect(cell.className.split(' ')).toEqual(expect.arrayContaining(['px-1', 'lg:px-2']));
+  });
 });

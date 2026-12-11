@@ -1,6 +1,7 @@
 import { AppShell } from '@/components/AppShell';
 import { SmartMoneyCard } from '@/components/SmartMoneyCard';
 import { getDashboardData } from '@/lib/data';
+import { SourceLink } from '@/components/SourceLink';
 import { fetchLiveSmartMoney } from '@/lib/smart-money-live';
 import { pageTitleClass } from '@/lib/ui';
 
@@ -8,7 +9,7 @@ export const metadata = { title: 'Smart Money' };
 
 export default async function SmartMoneyPage() {
   const data = await getDashboardData();
-  const { items, live } = await fetchLiveSmartMoney();
+  const { items, live, readAt } = await fetchLiveSmartMoney();
   const gov = items.filter((s) => s.backer === 'government').length;
   const bigTech = items.filter((s) => s.backer === 'big-tech').length;
   const bigAi = items.filter((s) => s.backer === 'big-ai').length;
@@ -35,6 +36,8 @@ export default async function SmartMoneyPage() {
             ))}
           </div>
         </section>
+
+        {live && readAt && <SourceLink name="Finnhub market news" href="https://finnhub.io/docs/api/market-news" readAt={readAt} />}
 
         <SmartMoneyCard items={items} live={live} />
       </div>

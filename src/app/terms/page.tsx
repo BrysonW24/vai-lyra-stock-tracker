@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { ArrowLeft } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
+import { TAP_INLINE } from '@/lib/tap';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -103,15 +104,15 @@ export default function TermsPage() {
         <Section title="Contact">
           <p>
             Questions about these terms:{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               {SUPPORT_EMAIL}
             </a>
           </p>
           <p className="flex gap-4 pt-1">
-            <Link href="/privacy" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/privacy" className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               Privacy Policy
             </Link>
-            <Link href="/support" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/support" className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               Support
             </Link>
           </p>

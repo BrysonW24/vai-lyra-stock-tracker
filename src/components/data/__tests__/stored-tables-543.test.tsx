@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+/** Row 543: the four stored tables have a read-only screen with their source and read time. */
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { StoredTables } from '@/components/data/StoredTables';
+import { STORED_TABLES, newestRead, type StoredTableData } from '@/lib/stored-tables';
+
+afterEach(cleanup);
+
+describe('row 543', () => {
+  it('covers exactly the four tables', () => {
+    expect(STORED_TABLES.map((t) => t.table)).toEqual(['market_events', 'event_risks', 'fundamental_snapshots', 'valuation_metrics']);
+  });
+
+  it('names the newest read time', () => {
+    expect(newestRead([{ a: '2026-12-01T00:00:00Z' }, { a: '2026-12-03T00:00:00Z' }, { a: null }], 'a')).toBe('2026-12-03T00:00:00Z');
+    expect(newestRead([], 'a')).toBeNull();
+  });
+
+  it('shows rows, an empty state and an unavailable state, each with its source', () => {
+    const [events, risks, fundamentals, valuation] = STORED_TABLES;
+    const tables: StoredTableData[] = [
+      { spec: events, rows: [{ session_date: '2026-12-10', subject: 'Nasdaq 100', region: 'us', direction: 'down', move_pct: -1.8, detected_at: '2026-12-11T01:00:00Z' }], readAt: '2026-12-11T01:00:00Z', unavailable: false },
+      { spec: risks, rows: [], readAt: null, unavailable: false },
+      { spec: fundamentals, rows: [], readAt: null, unavailable: true },
+      { spec: valuation, rows: [], readAt: null, unavailable: false },
+    ];
+    const { container } = render(<StoredTables tables={tables} />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('Nasdaq 100');
+    expect(text).toContain('Nothing stored here yet');
+    expect(text).toContain('cannot be read just now');
+    expect(text.match(/Source:/g)?.length).toBe(4);
+    expect(text).toMatch(/Newest row read .* time\./);
+  });
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import { dayLabel } from '@/lib/local-day';
 import { useCallback, useEffect, useId, useState } from 'react';
 import {
   OUTCOME_DAYS,
@@ -21,6 +22,8 @@ interface Trade {
   id: string;
   symbol: string;
   created_at: string;
+  /** The day the reader said they bought (YYYY-MM-DD): the day the journal names and counts from. */
+  traded_on?: string;
 }
 
 interface ReasonsResponse {
@@ -31,6 +34,9 @@ interface ReasonsResponse {
   saved?: TradeReason;
   error?: string;
 }
+
+/** When the trade counts from: the day the reader said, else the moment it was logged. */
+const tradeAt = (trade: Trade) => (trade.traded_on ? `${trade.traded_on}T00:00:00Z` : trade.created_at);
 
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -52,7 +58,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
   const whyId = useId();
   const [busy, setBusy] = useState(false);
   const [series, setSeries] = useState<PriceSeries | null | undefined>(undefined);
-  const due = !!saved && OUTCOME_DAYS.some((days) => outcomeAfter(null, trade.created_at, days).state !== 'not-yet');
+  const due = !!saved && OUTCOME_DAYS.some((days) => outcomeAfter(null, tradeAt(trade), days).state !== 'not-yet');
 
   useEffect(() => {
     if (!due) return;
@@ -77,7 +83,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
 
   const title = (
     <p className="font-mono text-[11px] font-semibold text-ink">
-      {trade.symbol} <span className="font-normal text-ink-3">· {shortDay(trade.created_at)}</span>
+      {trade.symbol} <span className="font-normal text-ink-3">· {trade.traded_on ? dayLabel(trade.traded_on) : shortDay(trade.created_at)}</span>
     </p>
   );
 
@@ -116,7 +122,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
     );
   }
 
-  const late = daysAfterTrade(trade.created_at, saved.createdAt);
+  const late = daysAfterTrade(tradeAt(trade), saved.createdAt);
   return (
     <li className="border-t border-line/70 py-2">
       {title}
@@ -129,7 +135,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
       </p>
       <p className="text-[11px] leading-4 text-ink-2">
         {OUTCOME_DAYS.map((days) => {
-          const outcome = outcomeAfter(series ?? null, trade.created_at, days);
+          const outcome = outcomeAfter(series ?? null, tradeAt(trade), days);
           const value =
             outcome.state === 'measured'
               ? formatSignedPercent(outcome.changePct, 1)
@@ -186,7 +192,7 @@ export function TradeJournal({ trades }: { trades: Trade[] }) {
       if (!data.ok) return setError(data.error ?? 'Could not save your reason. Try again.');
       if (data.saved) return setReasons((list) => [...(list ?? []), data.saved as TradeReason]);
     }
-    const reading = readingStillApplies(trade.created_at) ? await readingNow(trade.symbol) : { score: null, status: null };
+    const reading = readingStillApplies(tradeAt(trade)) ? await readingNow(trade.symbol) : { score: null, status: null };
     const entry = { tradeLogId: trade.id, reason: text, engineScore: reading.score, engineStatus: reading.status, createdAt: new Date().toISOString() };
     if (!saveDeviceReason(owner, trade.id, entry)) return setError('This browser would not store your reason.');
     setReasons((list) => [...(list ?? []), entry]);

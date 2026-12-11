@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from workers.intelligence_worker import main as intelligence_main
 from workers.intelligence_worker.main import run_intelligence_worker
+from workers.stock_scanner.models import Ticker
 
 
 def test_save_in_chunks_sends_chunks_and_counts_a_failed_one() -> None:
@@ -57,6 +58,9 @@ class _Repo:
 
     def __init__(self, client):
         self.client = client
+
+    def load_active_tickers(self):
+        return [Ticker(symbol="NVDA")]
 
 
 class _News:

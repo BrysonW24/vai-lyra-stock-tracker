@@ -325,6 +325,8 @@ function formatFieldLabel(field: keyof SignalRow): string {
     scoredOn: 'Scored on',
     priceFinal: 'Price is a finished close',
     scoredThrough: 'Scored through (last full session)',
+    priceBehind: 'Latest close not in yet',
+    scoredDay: 'Session read',
     explanation: 'Explanation',
     summary: 'Summary',
   };

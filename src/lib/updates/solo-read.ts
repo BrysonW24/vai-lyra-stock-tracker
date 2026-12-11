@@ -10,6 +10,7 @@
 import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { computeSessionFacts, currentSession, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
+import { pricesOfListed } from '@/lib/scan-coverage';
 import { describeMove, formatMove, moveSide } from '@/lib/updates/flat-band';
 import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
 
@@ -44,7 +45,7 @@ export function soloFigures(facts: SessionFacts): FigureBlock[] {
     {
       title: 'The session',
       lines: [
-        `${facts.rows.length} of ${facts.listed} listed names read.`,
+        pricesOfListed(facts.rows.length, facts.listed),
         `${up.length} closed higher, ${down.length} lower, ${moves.length - up.length - down.length} flat.`,
         `Middle move ${formatMove(median(moves.map((item) => item.move)))}.`,
       ],

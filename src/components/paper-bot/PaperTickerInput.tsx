@@ -193,6 +193,7 @@ export function PaperTickerInput({
         <div className="flex flex-col items-center gap-0.5 shrink-0">
           <input
             type="number"
+            inputMode="decimal"
             value={quantity}
             min={1}
             onChange={(e) => onQuantityChange(Math.max(1, Number(e.target.value) || 1))}

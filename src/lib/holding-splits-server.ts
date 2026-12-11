@@ -1,5 +1,5 @@
 /** The account book, read across share splits before any screen or answer uses it. */
-import { holdingSplit, inNewShares, splitNote } from '@/lib/holding-splits';
+import { holdingSplit, holdingSplitNote, inNewShares, splitNote } from '@/lib/holding-splits';
 import { readActions, readHoldingActions, type CorporateActions } from '@/lib/market/corporate-actions';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
@@ -40,6 +40,11 @@ export async function withSplits(
       }
       const split = known ? holdingSplit(holding, known, sessionDay(nowStamp, holding.symbol) ?? nowStamp.slice(0, 10), holding.currentPrice) : null;
       const note = splitNote(holding.symbol, holding.quantity, split);
+      if (split?.state === 'after') {
+        // Nothing is converted: the record is already in today's shares. Say so on the holding.
+        changed = true;
+        return { ...holding, splitNote: holdingSplitNote(holding.symbol, holding.quantity, split) ?? undefined };
+      }
       if (!split || !note) return holding;
       changed = true;
       if (split.state === 'unknown') {
