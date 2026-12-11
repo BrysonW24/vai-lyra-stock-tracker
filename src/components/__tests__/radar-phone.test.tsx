@@ -73,13 +73,15 @@ describe('a radar row on a phone', () => {
 });
 
 describe('the radar filters on a phone', () => {
-  it('are 44px tap targets that say which one is on', () => {
+  it('open behind one filter control, with 44px choices and no sideways strip', () => {
     render(<SignalTable signals={signals} />);
-    const chips = within(screen.getByRole('group', { name: 'Filter the radar' })).getAllByRole('button');
+    const disclosure = document.querySelector('[data-mobile-filters]') as HTMLDetailsElement;
+    expect(disclosure.querySelector('summary')?.textContent).toContain('Filter: All');
+    expect(classesOf(disclosure.querySelector('div[role="group"]') as Element)).toContain('grid-cols-2');
+    const chips = within(screen.getByRole('group', { name: 'Filter the radar on a phone' })).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Watchlist', 'Portfolio', 'Weakening', 'RSI < 50', 'Hist Rising', 'Near 60D Low', 'Above 200MA', 'Delta > 8']);
     for (const chip of chips) {
-      expect(classesOf(chip)).toContain('max-md:min-h-11');
-      expect(classesOf(chip)).toContain('max-md:min-w-11');
+      expect(classesOf(chip)).toContain('min-h-11');
     }
     expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true').map((chip) => chip.textContent)).toEqual(['All']);
   });
@@ -89,15 +91,15 @@ describe('the radar filters on a phone', () => {
     const gloss = () => container.querySelector('[data-filter-gloss]')?.textContent;
     expect(gloss()).toBe('All: Every name Lyra scans.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Near 60D Low' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filter the radar on a phone' })).getByRole('button', { name: 'Near 60D Low' }));
     expect(gloss()).toBe('Near 60D Low: Names priced within 10% of their 60-period low.');
     expect(phoneRows(container).length).toBe(Math.min(12, signals.filter((signal) => signal.distanceFromLow <= 10).length));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delta > 8' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filter the radar on a phone' })).getByRole('button', { name: 'Delta > 8' }));
     expect(gloss()).toBe('Delta > 8: Names whose score rose by more than 8 points since the last scan.');
     expect(phoneRows(container).length).toBe(Math.min(12, signals.filter((signal) => signal.scoreDelta > 8).length));
 
-    for (const chip of within(screen.getByRole('group', { name: 'Filter the radar' })).getAllByRole('button')) {
+    for (const chip of within(screen.getByRole('group', { name: 'Filter the radar on a phone' })).getAllByRole('button')) {
       fireEvent.click(chip);
       expect(gloss()?.startsWith(`${chip.textContent}: `)).toBe(true);
       expect((gloss() ?? '').length).toBeGreaterThan(`${chip.textContent}: `.length + 10);
