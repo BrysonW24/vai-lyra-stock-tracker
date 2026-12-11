@@ -4,12 +4,12 @@
  * `SMART_MONEY_EXTRACTION.check` = the grounded-rows check). The Python half (workers/stock_scanner/
  * model_bakeoff.py) covers the market read and the briefing item.
  *
- * It does nothing unless BAKEOFF_LIVE=1 and a free GROQ_API_KEY is set, so `npm test` never calls a
+ * It does nothing unless BAKEOFF_LIVE=1 and a free provider key is set, so `npm test` never calls a
  * model. It reads no database, writes none, and sends no message: the only things it touches are the
  * fixed demo dashboard and invented headlines in this file, the model provider, and a results file.
  * The provider's error body is never read (gateway.ts), and the log prints metrics only.
  *
- *   BAKEOFF_LIVE=1 GROQ_API_KEY=... BAKEOFF_TS_TARGETS=openai/gpt-oss-120b,openai/gpt-oss-20b \
+ *   BAKEOFF_LIVE=1 GROQ_API_KEY=... BAKEOFF_TS_TARGETS=groq:openai/gpt-oss-120b \
  *     npx vitest run tests/bakeoff-live
  *
  * "House arm": the same cases through the model Lyra pays for, only when ANTHROPIC_API_KEY is set. With
@@ -23,8 +23,9 @@ import { buildGrounding } from '@/lib/ai/chat-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { SMART_MONEY_EXTRACTION } from '@/lib/ai/prompts/smart-money';
 import { demoDashboardData } from '@/lib/demo-data';
+import MODEL_POOL from '@/lib/ai/model-pool.json';
 
-const LIVE = process.env.BAKEOFF_LIVE === '1' && Boolean(process.env.GROQ_API_KEY);
+const LIVE = process.env.BAKEOFF_LIVE === '1' && Boolean(process.env.GROQ_API_KEY || (process.env.CLOUDFLARE_AI_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID));
 const NOW = new Date('2026-12-11T01:00:00Z');
 const PAUSE_MS = Number(process.env.BAKEOFF_PAUSE_MS ?? 6000);
 const RESULTS = process.env.BAKEOFF_TS_RESULTS ?? 'bakeoff-ts-results.json';
@@ -179,27 +180,26 @@ describe('the cases are well formed (always runs, calls no model)', () => {
   });
 });
 
-describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free Groq key only)', () => {
-  it('runs every case on every target and writes the results file', async () => {
-    const targets = (process.env.BAKEOFF_TS_TARGETS ?? 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',').map((t) => t.trim()).filter(Boolean);
+describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)', () => {
+  it('runs every case on each available free candidate and writes the results file', async () => {
+    const requested = process.env.BAKEOFF_TS_TARGETS?.split(',').map((target) => target.trim()).filter(Boolean);
+    const targets = requested?.length ? requested : MODEL_POOL.candidates;
     const rows: Row[] = [];
-    for (const model of targets) {
-      const target = `groq:${model}`;
-      rows.push(...(await runChat('groq', process.env.GROQ_API_KEY!, model, target)));
-      rows.push(...(await runMoney('groq', process.env.GROQ_API_KEY!, model, target)));
+    const skipped: string[] = [];
+    for (const target of targets) {
+      if (!MODEL_POOL.candidates.includes(target)) throw new Error(`Target is not a reviewed free candidate: ${target}`);
+      const cut = target.indexOf(':');
+      const provider = target.slice(0, cut);
+      const model = target.slice(cut + 1);
+      const apiKey = provider === 'cloudflare' && process.env.CLOUDFLARE_ACCOUNT_ID
+        ? process.env.CLOUDFLARE_AI_TOKEN : provider === 'groq' ? process.env.GROQ_API_KEY : undefined;
+      if (!apiKey) { skipped.push(target); continue; }
+      rows.push(...(await runChat(provider as AiProvider, apiKey, model, target)));
+      rows.push(...(await runMoney(provider as AiProvider, apiKey, model, target)));
     }
-    const house = process.env.ANTHROPIC_API_KEY
-      ? [...(await runChat('anthropic', process.env.ANTHROPIC_API_KEY, undefined, 'house:anthropic')), ...(await runMoney('anthropic', process.env.ANTHROPIC_API_KEY, undefined, 'house:anthropic'))]
-      : null;
-    const all = house ? [...rows, ...house] : rows;
-    const summary = {
-      summary: summarise(all),
-      house_arm: house ? 'run' : 'house arm not run: no key',
-      quality_vs_house: house ? 'see summary' : 'not measured',
-      cases: all,
-    };
+    const summary = { summary: summarise(rows), skipped, cases: rows };
     writeFileSync(RESULTS, JSON.stringify(summary, null, 1));
-    console.log(JSON.stringify({ summary: summary.summary, house_arm: summary.house_arm, quality_vs_house: summary.quality_vs_house }));
-    expect(all.length).toBeGreaterThan(0);
+    console.log(JSON.stringify({ summary: summary.summary, skipped }));
+    expect(rows.length).toBeGreaterThan(0);
   }, 3_600_000);
 });

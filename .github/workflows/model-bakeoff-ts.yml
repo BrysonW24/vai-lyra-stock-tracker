@@ -5,17 +5,19 @@ name: Model bake-off (chat and smart money)
 # checks. See tests/bakeoff-live/chat-and-smart-money.test.ts. The Python half (market read and
 # briefing item) is model-bakeoff.yml.
 #
-# MANUAL ONLY, and ask before dispatching. FREE KEY ONLY: the sole secret passed is GROQ_API_KEY. No
+# Weekly and manual. FREE KEYS ONLY: Groq and Cloudflare Workers AI. No
 # database address, no Telegram or email credentials, no house-model key: nothing here can write to a
 # reader table or send a message, and the provider's error body is never read or logged. With no
 # house key the summary says "house arm not run: no key" and the quality comparison is "not measured".
 on:
+  schedule:
+    - cron: '19 4 * * 1'
   workflow_dispatch:
     inputs:
       targets:
-        description: Groq models, comma separated
+        description: Reviewed provider:model targets, comma separated. Empty runs all available candidates.
         type: string
-        default: openai/gpt-oss-120b,openai/gpt-oss-20b
+        default: ""
 
 permissions:
   contents: read
@@ -26,7 +28,7 @@ concurrency:
 
 jobs:
   bakeoff:
-    name: chat and smart money, free Groq models
+    name: chat and smart money, free hosted models
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -37,16 +39,23 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
+      - name: Discover new Cloudflare models
+        continue-on-error: true
+        run: node scripts/discover-open-models.mjs
       - name: Run the cases
         env:
           BAKEOFF_LIVE: '1'
           BAKEOFF_TS_TARGETS: ${{ inputs.targets }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
         run: npx vitest run tests/bakeoff-live
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: bakeoff-ts
-          path: bakeoff-ts-results.json
+          path: |
+            bakeoff-ts-results.json
+            bakeoff-discovery.json
           if-no-files-found: warn
