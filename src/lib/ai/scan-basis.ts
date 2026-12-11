@@ -5,6 +5,8 @@
  * for data that is an hourly scan scored on daily bars.
  */
 
+import { validTimezone } from '@/lib/timezone';
+
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 /** "28 minutes ago", "3 hours ago", "2 days ago"; null for a time that cannot be read or is in the future by more than a minute. */
@@ -21,10 +23,20 @@ export function ageWords(iso: string | null | undefined, now: Date): string | nu
 }
 
 /** The scan's age and basis, as one grounding line. */
-export function scanBasisLine(finishedAt: string | null | undefined, now: Date): string {
+export function scanBasisLine(finishedAt: string | null | undefined, now: Date, timeZone?: string): string {
   const age = ageWords(finishedAt, now);
+  const zone = validTimezone(timeZone);
+  const at = age && finishedAt && zone
+    ? new Intl.DateTimeFormat('en-AU', {
+        timeZone: zone, year: 'numeric', month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true,
+      }).format(new Date(finishedAt))
+    : null;
+  const date = at && zone
+    ? ` Prices and scores were last read at ${at} (${zone}). When asked when those figures were read, use this timestamp.`
+    : '';
   return age
-    ? `LAST SCAN: ${age}. Scores are worked out on daily bars; every price and score here is as of that scan - it is not real-time and not live.`
+    ? `LAST SCAN: ${age}.${date} Scores are worked out on daily bars; every price and score here is as of that scan - it is not real-time and not live.`
     : 'LAST SCAN: time not known. Scores are worked out on daily bars; every price and score here is as of the last scan - it is not real-time and not live. Never give a time for it.';
 }
 

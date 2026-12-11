@@ -15,6 +15,16 @@ describe('the scan age and basis are facts in the grounding', () => {
     expect(text).toMatch(/daily bars/);
     expect(text).toMatch(/not real-time and not live/);
   });
+  it('gives Ask Lyra the Home scan instant in the reader’s zone', () => {
+    const finishedAt = '2026-12-11T00:32:00Z';
+    const data = { ...demoDashboardData, latestRun: { ...demoDashboardData.latestRun, finishedAt } };
+    expect(buildGrounding(data, NOW, undefined, { timeZone: 'Australia/Sydney' }))
+      .toMatch(/11 Dec 2026.*11:32 am \(Australia\/Sydney\)/);
+    expect(scanBasisLine(finishedAt, NOW, 'America/New_York'))
+      .toMatch(/10 Dec 2026.*7:32 pm \(America\/New_York\)/);
+    expect(scanBasisLine(finishedAt, NOW, 'bad/zone')).not.toContain('Prices and scores were last read');
+    expect(scanBasisLine('2026-12-11T05:00:00Z', NOW, 'Australia/Sydney')).toContain('time not known');
+  });
   it('never invents a time when it is not known', () => {
     expect(scanBasisLine('nonsense', NOW)).toContain('time not known');
     expect(scanBasisLine(null, NOW)).toContain('Never give a time for it');
