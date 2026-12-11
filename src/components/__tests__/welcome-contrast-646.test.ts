@@ -29,4 +29,13 @@ describe('welcome page colours read at 4.5:1 (row 646)', () => {
     expect(ratio(c!, 'F7F6F2')).toBeGreaterThanOrEqual(4.5);
     expect(ratio(c!, 'E5F2EB')).toBeGreaterThanOrEqual(4.5);
   });
+  it.each([
+    ["#b45a1d", 'dark', '0D1117'], ["#8A6420", 'dark', '0D1117'],
+    ["#189a66", 'light', 'e7f6ef'], ["#b45a1d", 'light', 'fdf3e4'], ["#8A6420", 'light', 'F5E9D2'], ["#1E63FF", 'light', 'DDE6F7'],
+  ])('gives %s 4.5:1 in %s on its own ground', (literal, theme, ground) => {
+    const scope = theme === 'dark' ? ":root:not([data-theme='light'])" : ":root[data-theme='light']";
+    const c = colourFor(scope, literal);
+    expect(c).toBeDefined();
+    expect(ratio(c!, ground)).toBeGreaterThanOrEqual(4.5);
+  });
 });

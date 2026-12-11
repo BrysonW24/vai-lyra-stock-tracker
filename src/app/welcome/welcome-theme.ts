@@ -15,13 +15,15 @@ export const WELCOME_DARK_CSS = `
 :root:not([data-theme='light']) .welcome-page .bg-white,
 :root:not([data-theme='light']) .welcome-page .bg-white\\/90,
 :root:not([data-theme='light']) .welcome-page .bg-white\\/85,
+:root:not([data-theme='light']) .welcome-page .bg-white\\/75,
 :root:not([data-theme='light']) .welcome-page .bg-white\\/70,
 :root:not([data-theme='light']) .welcome-page .bg-white\\/65,
 :root:not([data-theme='light']) .welcome-page .bg-white\\/60,
 :root:not([data-theme='light']) .welcome-page .bg-white\\/55,
 :root:not([data-theme='light']) .welcome-page .bg-\\[\\#eaf1ff\\],
 :root:not([data-theme='light']) .welcome-page .bg-\\[\\#e7f6ef\\],
-:root:not([data-theme='light']) .welcome-page .bg-\\[\\#fdf3e4\\] { background-color: rgb(var(--lyra-panel-deep-rgb) / 0.85); }
+:root:not([data-theme='light']) .welcome-page .bg-\\[\\#fdf3e4\\],
+:root:not([data-theme='light']) .welcome-page .bg-\\[\\#F5E9D2\\]\\/80 { background-color: rgb(var(--lyra-panel-deep-rgb) / 0.85); }
 :root:not([data-theme='light']) .welcome-page .border-white\\/80,
 :root:not([data-theme='light']) .welcome-page .border-white\\/70,
 :root:not([data-theme='light']) .welcome-page .border-black\\/5,
@@ -34,4 +36,12 @@ export const WELCOME_DARK_CSS = `
 /* Row 646: in light the example figures were 2.8:1 (green) and 3.6:1 (red) at 12-13px; these are 4.6:1 or better on cream and their tints. */
 :root[data-theme='light'] .welcome-page .text-\\[\\#1FA971\\] { color: #137A4A; }
 :root[data-theme='light'] .welcome-page .text-\\[\\#E5484D\\] { color: #C62828; }
+/* Row 646: the rest of the 4.5:1 sweep (status badges, the Illustrative chip). */
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#b45a1d\\] { color: #F0A066; }
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#8A6420\\] { color: #E0B86A; }
+:root[data-theme='light'] .welcome-page .text-\\[\\#189a66\\] { color: #137A4A; }
+:root[data-theme='light'] .welcome-page .text-\\[\\#b45a1d\\] { color: #9A4A12; }
+:root[data-theme='light'] .welcome-page .text-\\[\\#8A6420\\] { color: #6E4F14; }
+/* Brand blue reads 4.1:1 on the light tinted panels; this shade is 5.5:1 or better on all of them. */
+:root[data-theme='light'] .welcome-page .text-\\[\\#1E63FF\\] { color: #1650D0; }
 `;
