@@ -10,7 +10,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { shouldAutoOpenProductTour } from '@/lib/product-tour';
+import { shouldAutoOpenProductTour, TOUR_SEEN_KEY } from '@/lib/product-tour';
 import { SOLO_SCORED } from '@/lib/onboarding';
 import { TAP } from '@/lib/tap';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -22,7 +22,6 @@ import { useModalDialog } from '@/components/useModalDialog';
  * and never blocks the app. A "Take a tour" entry point can re-open it by clearing the
  * flag, but by default it self-dismisses after the first run.
  */
-const SEEN_KEY = 'lyra.tourSeen';
 
 type IconType = typeof Sparkles;
 
@@ -55,7 +54,7 @@ export function ProductTour() {
       setOpen(true);
     };
     try {
-      const seen = window.localStorage.getItem(SEEN_KEY) === 'true';
+      const seen = window.localStorage.getItem(TOUR_SEEN_KEY) === 'true';
       // "Take the tour" from another page leaves a note here, then comes Home.
       const replay = window.localStorage.getItem(TOUR_REPLAY_KEY) === 'true';
       if (replay) window.localStorage.removeItem(TOUR_REPLAY_KEY);
@@ -70,7 +69,7 @@ export function ProductTour() {
   function close() {
     setOpen(false);
     try {
-      window.localStorage.setItem(SEEN_KEY, 'true');
+      window.localStorage.setItem(TOUR_SEEN_KEY, 'true');
     } catch {
       /* ignore */
     }
