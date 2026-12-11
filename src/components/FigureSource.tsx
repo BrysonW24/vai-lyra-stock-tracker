@@ -1,0 +1,70 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Info } from 'lucide-react';
+import { relativeTime } from '@/lib/format';
+import { figureSourceText } from '@/lib/figures/sources';
+
+interface FigureSourceProps {
+  /** An id in the figure register that has an entry in FIGURE_SOURCES. */
+  id: string;
+  /** When the figure was read (ISO). Shown as "Read 3 minutes ago". */
+  readAt?: string | null;
+  /** True when the figure is sample data, not read from a market source. */
+  sample?: boolean;
+  /** What the figure is called, for the button's label. */
+  label: string;
+}
+
+/**
+ * Tap a figure's "i" to see where it comes from, how it is worked out and when it was read (row 521, D1).
+ * The words come from the figure register's plain-language entries; the frontend explains, it never recomputes.
+ */
+export function FigureSource({ id, readAt, sample = false, label }: FigureSourceProps) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const text = figureSourceText(id);
+  if (!text) return null;
+  return (
+    <span className="relative inline-flex">
+      <button
+        ref={trigger}
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-label={`Where ${label} comes from`}
+        aria-expanded={open}
+        className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+      >
+        <Info size={10} />
+      </button>
+      {open && (
+        <>
+          <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden />
+          <span role="note" className="absolute right-0 top-5 z-50 block w-64 rounded-cell border border-line-strong bg-chrome p-2.5 text-left font-sans normal-case tracking-normal shadow-2xl">
+            {sample ? (
+              <span className="block text-[11px] leading-snug text-ink-2">Sample figure: not read from a market source.</span>
+            ) : (
+              <>
+                <span className="block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Source.</span> {text.source}</span>
+                <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">How.</span> {text.how}</span>
+                <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Age.</span> {text.age}</span>
+                {readAt ? <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Read.</span> {relativeTime(readAt)}</span> : null}
+              </>
+            )}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}

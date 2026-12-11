@@ -95,6 +95,8 @@ jobs:
         run: npm run check:onboarding-contract
       - name: Migration integrity (unique versions, no silent table-shape collisions)
         run: npm run check:migrations
+      - name: No merge-conflict markers committed
+        run: npm run check:conflicts
       - name: Skill-chain coverage (every code section has an owning chain)
         run: npm run check:chains
       - name: Client boundary (server files never call values imported from a 'use client' module)
