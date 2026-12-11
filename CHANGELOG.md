@@ -6,13 +6,36 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.208.245] - 2026-12-11
+## [0.209.0] - 2026-12-11
 
-Holdings setup shows the book saved on this device.
+Prices with sources, tables that fit, and clearer account pages.
 
 ### Changed
 
+- A company outside the scan shows its dated exchange close when the live quote is unavailable. The page names the source and exchange day, and says plainly when a price cannot be read.
+- Signed-in accounts can use EODHD for ASX ticker search and dated AUD closing prices when the feed is configured. Company fundamentals and extended corporate actions can be enabled with eligible plans.
+- Portfolio totals and holding details agree about splits. When the share count is unclear, the holding stays out of value, cost and gain, and Portfolio explains why.
+- Company pages show the open-market Form 4 trades read for the latest Emerging Winner scan, with filing dates and SEC source links. Investor Radar names its last tracked filing plainly.
+- The nightly news job now saves each news-to-ticker tag in small batches instead of one huge write that timed out. A batch that still fails no longer hides: the night is marked failed with a count of what did not save.
+- Smart Money shows linked Finnhub headlines when free AI cannot verify a backing event. Findings uses the free model pool for optional layouts and keeps its engine view on failure.
+- Live Wire shows recorded market moves and scheduled events with their dates and sources. It says when the source or its read time is missing.
+- Signal intelligence dates the written research, labels scanner momentum separately and keeps the calculation time in its own detail. Sample scanner scores stay out of the ranking.
+- Each theme card now says its six scores run 0 to 100 and were written up to June 2026, so they are not read as live figures beside prices. The theme dossier says the same, and the date comes from one place.
+- Opening a small-cap card now starts with its score out of 100, when its research was written and that only momentum is live from the scanner. Screen readers hear the score as out of 100 on the closed card too. The research date comes from one place, so the page note and the cards cannot disagree.
+- Government awards show their source, currency, announcement age and latest USAspending check. Older small-cap backing is described as research context.
+- Ticker pages keep one action verdict beside the company name, explain signal state in the plain read, and show a daily move when the score uses daily bars.
+- The Action column explains that its labels reflect your own rules and shows the facts behind each label.
+- The what-is-new page no longer shows build notes, row numbers or check names. Each release reads in plain words about what changed for you, and the technical notes stay in the changelog.
+- Small app text stays at least 12px on tablets and desktops, and Model Lab names wrap within their controls.
+- The header makes room for ticker search at tablet widths while retaining touch targets.
+- The Watchlist keeps alert information in the table and puts technical readings and notes in an expandable row.
+- Page headings match their tabs, and Privacy, Terms and Support show the same policy date.
 - When you revisit What you own on this device, the page lists the holdings you already saved and links to Portfolio to edit them. Continuing or skipping keeps those holdings.
+- Trade Plan explains why the ticker list is empty and how to enter your own ticker and price.
+- The Solo trade log opens from this device immediately and puts the privacy details behind More.
+- When Undo succeeds, the Trade log confirms the reversal and removes the old Logged message for that trade.
+- A fractional share shown in the Trade log now uses the same four-place rounding as Portfolio and its editor.
+- The Themes label has room beside topic choices on desktop, while phone labels keep their own row.
 
 ## [0.208.0] - 2026-12-11
 
@@ -4467,8 +4490,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.245...HEAD
-[0.208.245]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.245
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...HEAD
+[0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0
