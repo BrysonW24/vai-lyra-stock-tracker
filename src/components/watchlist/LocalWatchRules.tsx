@@ -3,16 +3,18 @@
 import { RuleTile } from '@/components/TapTip';
 import { APPROACHING_RULE } from '@/lib/watchlist-rule';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowUpRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   loadLocalWatchlist,
   removeLocalWatchItem,
   WATCHLIST_CHANGED_EVENT,
+  WATCHLIST_EDIT_EVENT,
   type LocalWatchItem,
 } from '@/lib/local-watchlist';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
+import { NO_DAY_CHANGE } from '@/lib/day-change';
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { TickerLogo } from '@/components/TickerLogo';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { currencyForSymbol } from '@/lib/symbols';
@@ -32,7 +34,7 @@ import type { SignalRow } from '@/types/scanner';
  */
 const NO_SIGNALS: SignalRow[] = [];
 
-export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) {
+export function LocalWatchRules({ showEmpty = false, signals = NO_SIGNALS }: { showEmpty?: boolean; signals?: SignalRow[] }) {
   const [items, setItems] = useState<LocalWatchItem[]>([]);
   // What each name costs now, from the same price read the rest of the page uses (V4-106).
   const prices = useSoloQuotes(NO_SIGNALS, !isSupabaseConfigured());
@@ -48,6 +50,11 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
   const splitHistory = useSplitHistory(items.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
   const levelNote = (item: LocalWatchItem) =>
     item.targetBuyPrice ? readLevel(item.symbol, item.targetBuyPrice, item.levelSetAt, splitHistory(item.symbol)).note : null;
+  const names = new Map(signals.map((signal) => [signal.symbol, signal.companyName]));
+  const edit = (item: LocalWatchItem) => {
+    window.dispatchEvent(new CustomEvent(WATCHLIST_EDIT_EVENT, { detail: item }));
+    document.getElementById('watch-rule')?.scrollIntoView({ block: 'nearest' });
+  };
 
   if (items.length === 0 && !showEmpty) return null;
 
@@ -63,21 +70,33 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
         </p>
       ) : (
       <ul className="mt-2 divide-y divide-line">
-        {items.map((item) => (
+        {items.map((item) => {
+          const quote = prices[item.symbol];
+          const signal = signals.find((row) => row.symbol === item.symbol && row.close > 0 && !row.sample);
+          const price = signal?.close ?? quote?.price;
+          const dayChange = signal?.priceChange1d ?? quote?.changePercent;
+          const stamp = signal?.lastUpdated ?? quote?.asOf;
+          return (
           <li className="flex flex-wrap items-center gap-2 py-1.5" key={item.symbol}>
-            <Link prefetch={false} href={`/tickers/${item.symbol}`} className="flex min-w-0 flex-1 items-center gap-2">
+            <button type="button" onClick={() => edit(item)} aria-label={`Edit watch rule for ${item.symbol}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left">
               <TickerLogo symbol={item.symbol} size={18} />
               <span className="font-mono text-xs font-semibold text-ink">{item.symbol}</span>
-              {prices[item.symbol]?.price != null && (
-                <span data-row-price className="font-mono text-[11px] text-ink-2">{formatCurrency(prices[item.symbol]!.price!, prices[item.symbol]!.currency ?? currencyForSymbol(item.symbol))} now</span>
+              {names.get(item.symbol) && <span className="text-xs text-ink-3">{names.get(item.symbol)}</span>}
+              {price != null && (
+                <span data-row-price className="font-mono text-[11px] text-ink-2">{formatCurrency(price, quote?.currency ?? currencyForSymbol(item.symbol))} now</span>
               )}
+              {price == null && <span className="text-xs text-ink-3">Price unavailable</span>}
+              <span className={`font-mono text-[11px] ${dayChange == null ? 'text-ink-3' : toneClass(dayChange)}`}>
+                {dayChange == null ? NO_DAY_CHANGE : `${formatSignedPercent(dayChange)} today`}
+              </span>
+              {price != null && (stamp || quote?.sessionDate ? <PriceAsOf stamp={stamp} symbol={item.symbol} sessionDate={quote?.sessionDate} source={quote?.source} /> : <span className="text-xs text-ink-3">Price time unavailable</span>)}
               {item.targetBuyPrice !== undefined && (
                 <span className="font-mono text-[10px] text-accent">target {formatCurrency(item.targetBuyPrice, currencyForSymbol(item.symbol))}</span>
               )}
               {item.notes && <span className="truncate text-[10px] text-ink-3">{item.notes}</span>}
               {outsideScan(item.symbol) && <span className="text-xs text-ink-3">priced, not scored</span>}
-              <ArrowUpRight size={10} className="shrink-0 text-ink-dim" />
-            </Link>
+              <span className="text-xs text-accent">Edit level</span>
+            </button>
             <button
               type="button"
               aria-label={`Stop watching ${item.symbol}`}
@@ -88,7 +107,8 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
             </button>
             {levelNote(item) && <p className="w-full text-sm leading-5 text-accent">{levelNote(item)}</p>}
           </li>
-        ))}
+          );
+        })}
       </ul>
       )}
       {items.some((item) => outsideScan(item.symbol)) && <p className="mt-2 text-xs leading-relaxed text-ink-3">{SOLO_NOT_SCORED_NOTE}</p>}

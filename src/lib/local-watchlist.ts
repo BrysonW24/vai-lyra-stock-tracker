@@ -24,6 +24,7 @@ const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 
 /** Fire after any local-watchlist mutation so mounted views re-read without a reload. */
 export const WATCHLIST_CHANGED_EVENT = 'lyra:watchlist-changed';
+export const WATCHLIST_EDIT_EVENT = 'lyra:watchlist-edit';
 
 export function loadLocalWatchlist(): LocalWatchItem[] {
   if (typeof window === 'undefined') return [];
