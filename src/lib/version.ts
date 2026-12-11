@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.214.1',
+    date: '2026-12-12',
+    title: 'Paper Bot validates share quantities before proposing',
+    highlights: [
+      'Paper Bot keeps the share quantity you type and explains when a positive whole share count is required before proposing a paper trade.',
+    ],
+  },
+  {
     version: '0.214.0',
     date: '2026-12-12',
     title: 'Clearer watch alerts and ticker bar units',
