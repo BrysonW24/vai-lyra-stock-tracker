@@ -59,6 +59,7 @@ export default async function RadarPage() {
             watchlistSymbols={data.watchlist.map((item) => item.symbol)}
             soloPersonalize={soloMode}
             firstView
+            title="Every name"
           />
         </Suspense>
       </div>
