@@ -6,6 +6,7 @@
  * No stamp, no mark: nothing is guessed.
  */
 import { sessionDay } from '@/lib/saved-price-since';
+import { localDayIso } from '@/lib/local-day';
 
 export interface PriceAsOf {
   /** "close, Wed 9 Dec" or "15:42 New York". */
@@ -17,7 +18,7 @@ const isSydney = (symbol: string) => symbol.toUpperCase().endsWith('.AX');
 const zoneOf = (symbol: string) => (isSydney(symbol) ? 'Australia/Sydney' : 'America/New_York');
 const placeOf = (symbol: string) => (isSydney(symbol) ? 'Sydney' : 'New York');
 
-const dayIn = (at: Date, zone: string): string => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+const dayIn = (at: Date, zone: string): string => localDayIso(at, zone);
 
 /** Whole weekdays from `from` to `to` (YYYY-MM-DD), not counting `from` itself. */
 function weekdaysBetween(from: string, to: string): number {

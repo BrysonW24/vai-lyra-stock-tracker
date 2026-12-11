@@ -1,6 +1,6 @@
 {
   "name": "vai-lyra-stock-tracker",
-  "version": "0.211.0",
+  "version": "0.211.1",
   "private": true,
   "license": "MIT",
   "description": "Hourly tech stock momentum scanner dashboard and Python worker.",
@@ -70,6 +70,7 @@
     "next": "^15.5.21",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "server-only": "^0.0.1",
     "web-push": "^3.6.7",
     "zod": "^3.24.2"
   },
