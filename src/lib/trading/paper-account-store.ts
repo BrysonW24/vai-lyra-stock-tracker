@@ -121,13 +121,13 @@ export interface TradeAnalytics {
 export function computeTradeAnalytics(realisedPnls: number[]): TradeAnalytics {
   const closedTrades = realisedPnls.length;
   const wins = realisedPnls.filter((p) => p > 0);
-  const losses = realisedPnls.filter((p) => p <= 0);
+  const losses = realisedPnls.filter((p) => p < 0);
   const realisedPnl = round2(realisedPnls.reduce((a, b) => a + b, 0));
   const avgWin = wins.length ? round2(wins.reduce((a, b) => a + b, 0) / wins.length) : 0;
   const avgLoss = losses.length ? round2(Math.abs(losses.reduce((a, b) => a + b, 0)) / losses.length) : 0;
   const winRate = closedTrades ? round2((wins.length / closedTrades) * 100) : 0;
-  // Per-trade expected value: p(win)*avgWin - p(loss)*avgLoss.
-  const expectancy = closedTrades ? round2((winRate / 100) * avgWin - (1 - winRate / 100) * avgLoss) : 0;
+  // Per closed trade, including scratches as zero. Rounded win rate and averages are display values.
+  const expectancy = closedTrades ? round2(realisedPnls.reduce((a, b) => a + b, 0) / closedTrades) : 0;
   return { realisedPnl, closedTrades, wins: wins.length, losses: losses.length, winRate, avgWin, avgLoss, expectancy };
 }
 
