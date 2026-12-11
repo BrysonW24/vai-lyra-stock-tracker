@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.208.525] - 2026-12-11
+
+Today uses the shared state and evidence frame.
+
+### Changed
+
+- Today keeps its three report lines inside the shared state frame, labels sample data before the figures, and opens a source, read time and deterministic-method disclosure.
+
 ## [0.208.524] - 2026-12-11
 
 One allocation view for the book.
@@ -4483,7 +4491,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.524...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.525...HEAD
+[0.208.525]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.524...v0.208.525
 [0.208.524]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.523...v0.208.524
 [0.208.523]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.522...v0.208.523
 [0.208.522]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.522

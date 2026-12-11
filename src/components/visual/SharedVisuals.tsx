@@ -21,12 +21,18 @@ export function StateMark({ state }: { state: VisualState }) {
   return <DataMark kind={state.kind} />;
 }
 
-export function StateFrame({ title, state, children }: { title: string; state: VisualState; children: ReactNode }) {
+export function StateFrame({ title, state, children, headingLevel = 2, className = '', headerClassName = '', loadingMessage }: {
+  title: string; state: VisualState; children: ReactNode; headingLevel?: 1 | 2;
+  className?: string; headerClassName?: string; loadingMessage?: string;
+}) {
+  const heading = headingLevel === 1
+    ? <h1 className="text-lg font-semibold text-ink">{title}</h1>
+    : <h2 className="text-sm font-semibold text-ink">{title}</h2>;
   return (
-    <section className="terminal-panel min-w-0 rounded-panel p-3" aria-busy={state.kind === 'loading' || undefined}>
-      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold text-ink">{title}</h2><StateMark state={state} /></div>
+    <section className={`terminal-panel min-w-0 rounded-panel p-3 ${className}`} aria-busy={state.kind === 'loading' || undefined}>
+      <div className={`flex items-center justify-between gap-2 ${headerClassName || 'mb-2'}`}>{heading}<StateMark state={state} /></div>
       {state.kind === 'empty' ? <EmptyState icon={Inbox} message={state.message} action={state.action} /> :
-        state.kind === 'loading' ? <p role="status" className="animate-pulse text-sm text-ink-2">Loading {title.toLowerCase()}…</p> :
+        state.kind === 'loading' ? <p role="status" className="animate-pulse text-sm text-ink-2">{loadingMessage ?? `Loading ${title.toLowerCase()}…`}</p> :
         <div className={state.kind === 'stale' ? 'opacity-70' : undefined}>{children}</div>}
       {state.kind === 'stale' && <p className="mt-2 text-xs text-ink-2">Last read {state.updatedAt ? new Date(state.updatedAt).toLocaleString('en-AU') : 'date unavailable'}</p>}
     </section>
