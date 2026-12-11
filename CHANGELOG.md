@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.189] - 2026-12-11
+
+Chart labels on Models and the paper account are 12px or larger.
+
+### Changed
+
+- The evidence charts under Models and methods keep their labels at 12px or more. On a phone a chart wider than its card now scrolls sideways inside the card, instead of shrinking its text to as small as 4px.
+- The paper account donut is drawn a little larger, so the labels in its centre are about 12-13px instead of 7.5-9px.
+
 ## [0.197.0] - 2026-12-11
 
 Train 41: the nightly digest runs again, a shorter tour, one Solo chip.
@@ -4287,7 +4296,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.189...HEAD
+[0.196.189]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.196.189
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0

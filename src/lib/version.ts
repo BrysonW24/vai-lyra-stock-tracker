@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.189',
+    date: '2026-12-11',
+    title: 'Chart labels on Models and the paper account are 12px or larger',
+    highlights: [
+      'The evidence charts under Models and methods keep their labels at 12px or more. On a phone a chart wider than its card now scrolls sideways inside the card, instead of shrinking its text to as small as 4px.',
+      'The paper account donut is drawn a little larger, so the labels in its centre are about 12-13px instead of 7.5-9px.',
+    ],
+  },
+  {
     version: '0.197.0',
     date: '2026-12-11',
     title: 'Train 41: the nightly digest runs again, a shorter tour, one Solo chip',
