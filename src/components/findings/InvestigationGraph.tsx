@@ -195,9 +195,9 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
                   y1={a.y}
                   x2={b.x}
                   y2={b.y}
-                  className={act ? 'stroke-blue-focus' : 'stroke-line'}
+                  className={act ? 'stroke-blue-focus' : 'stroke-ink-3'}
                   strokeWidth={act ? 1.8 : 1}
-                  strokeOpacity={active && !act ? 0.25 : 1}
+                  strokeOpacity={active && !act ? 0.25 : act ? 1 : 0.75}
                 />
                 {act && (
                   <text x={mx} y={my - 3} textAnchor="middle" className="fill-ink-3" style={{ fontSize: labelSize }}>
