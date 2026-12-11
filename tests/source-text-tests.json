@@ -43,6 +43,9 @@
     "sees the routes that reach a model, so the checks above are not passing on nothing",
     "the free-text prose guard runs the full guardrails engine"
   ],
+  "src/lib/ai/eval/__tests__/feature-sets.test.ts": [
+    "matches the hosted targets the bake-off workflow runs"
+  ],
   "src/lib/circle/__tests__/circle-policy.test.ts": [
     "cannot place an order or touch settings",
     "charges the conversation to the chat, not to an IP address",
