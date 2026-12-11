@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.204.628',
+    date: '2026-12-11',
+    title: 'Small Caps shows the age and sources of its research',
+    highlights: [
+      'Signal intelligence dates the written research, labels scanner momentum separately and keeps the calculation time in its own detail. Sample scanner scores stay out of the ranking.',
+    ],
+  },
+  {
     version: '0.204.0',
     date: '2026-12-11',
     title: 'Train 48: one book total on every surface, 44px links, honest live-trading wording',

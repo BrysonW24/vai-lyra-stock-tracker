@@ -22,7 +22,12 @@ export default async function SmallCapsPage() {
   // shortlist name is focused client-side).
   const shortlist = buildEmergenceShortlist(momentumBySymbol, 8);
   const distribution = stageDistribution(buildLifecycleCandidates(momentumBySymbol));
-  const intel = buildSignalIntelligence(momentumBySymbol);
+  // Solo can retain authored scanner rows when a market read fails. Those scores must
+  // never enter the board as market momentum.
+  const marketMomentumBySymbol = Object.fromEntries(
+    data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.score]),
+  );
+  const intel = buildSignalIntelligence(marketMomentumBySymbol);
   const chainsByTheme: Record<string, ValueChain> = {};
   for (const theme of getThemes()) {
     const chain = traceThemeChain(theme.slug);
@@ -80,7 +85,7 @@ export default async function SmallCapsPage() {
           </div>
         </section>
 
-        {/* Signal intelligence: where independent signals converge right now (reasoning over the multitude). */}
+        {/* Signal intelligence: convergence across written research and available market momentum. */}
         <SignalIntelligenceBoard convergence={intel.convergence} stats={intel.stats} generatedAt={intel.generatedAt} />
 
         {/* Flagship: the narrow select/watch/invest shortlist + end-to-end value-chain trace. */}
