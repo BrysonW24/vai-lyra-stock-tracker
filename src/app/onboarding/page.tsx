@@ -45,7 +45,8 @@ import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
 import { InterestChecklist } from '@/components/preferences/InterestChecklist';
-import { saveDeviceProfile } from '@/lib/preferences/device';
+import { loadDeviceProfile, saveDeviceProfile } from '@/lib/preferences/device';
+import type { CapTier } from '@/lib/preferences/profile';
 import { WatchlistBuilder } from '@/components/onboarding/WatchlistBuilder';
 import { PortfolioBuilderTable } from '@/components/onboarding/PortfolioBuilderTable';
 import { CapitalContextForm } from '@/components/onboarding/CapitalContextForm';
@@ -133,6 +134,20 @@ async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current:
     const have = new Set(base.watchlist.map((w) => w.symbol.toUpperCase()));
     return { ...base, watchlist: [...base.watchlist, ...kept.filter((w) => !have.has(w.symbol.toUpperCase()))] };
   }
+  if (beat === 'markets') {
+    // Company sizes open on what was saved: this device's record, or the account's when signed in.
+    let sizes: CapTier[] = loadDeviceProfile().capTiers;
+    if (isSupabaseConfigured() && !onDemoTour()) {
+      try {
+        const res = await fetch('/api/preferences', { cache: 'no-store' });
+        const body = await res.json();
+        if (res.ok && body?.ok && Array.isArray(body.profile?.capTiers)) sizes = body.profile.capTiers as CapTier[];
+      } catch {
+        /* the device copy stays */
+      }
+    }
+    return sizes.length ? { ...base, capTiers: sizes } : base;
+  }
   if (beat !== 'capital' && beat !== 'alerts' && beat !== 'strategy') return base;
   const saved = await loadSavedSetup(onDemoTour());
   // The strategy question opens on the one chosen, never on the blank starting choice.
@@ -162,6 +177,11 @@ async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current:
     ...(savedPush ? { savedPush: true } : {}),
   };
   return { ...base, alerts };
+}
+
+/** The answers a replayed question can change, as one string to compare. */
+function answersOf(s: OnboardingState): string {
+  return JSON.stringify([s.profile, s.marketUniverse, s.capTiers, s.strategy, s.capital, s.alerts, s.watchlist, s.portfolio]);
 }
 
 function logActivation(event: string, detail: { step?: number; path?: string } = {}): void {
@@ -210,6 +230,8 @@ export default function OnboardingPage() {
   const [changing, setChanging] = useState(false);
   /** Opened from "Change my setup": the visit ends after this one question instead of moving on to the next. */
   const onlyThisBeat = useRef(false);
+  // What the question opened on, so leaving with changes not yet saved asks once (row 424).
+  const openedAnswers = useRef<string | null>(null);
   const opened = useRef<OpenedAnswer | null>(null);
   /** The saved Money or Alerts answer could not be read, so this visit can save nothing until it is. */
   const [unreadSaved, setUnreadSaved] = useState(false);
@@ -233,6 +255,20 @@ export default function OnboardingPage() {
   const pushChanged = useRef(false);
 
   // Read once which tickers the account already holds, so the holdings step can say so beside one.
+  // Leaving a replayed question with a change not yet saved asks once whether to keep it.
+  useEffect(() => {
+    if (!singleBeat || !state) return;
+    const dirty = openedAnswers.current !== null && openedAnswers.current !== answersOf(state);
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (openedAnswers.current === null) return; // saved: nothing to keep
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [singleBeat, state]);
+
   useEffect(() => {
     const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
     if (!isSupabaseConfigured() || demoTour) {
@@ -287,6 +323,7 @@ export default function OnboardingPage() {
       const base = resumed?.state ?? createInitialOnboardingState('full_setup');
       const show = (loaded: OnboardingState) => {
         setState(loaded);
+        openedAnswers.current = answersOf(loaded);
         setCurrentStep(beatStep);
         setPhase('questionnaire');
         setSingleBeat(beat as Beat);
@@ -557,6 +594,7 @@ export default function OnboardingPage() {
     if (!(await markOnboarded(demoTour))) return;
     if (localMode) stampDeviceOnboarded();
     clearOnboardingProgress();
+    openedAnswers.current = null;
     markSetupAnswered(beat);
     logActivation('beat_completed', { step: currentStep });
     const next = onlyThisBeat.current ? undefined : NEXT_BEAT[beat];
