@@ -23,6 +23,9 @@
 
   /* Grounds and surfaces */
   --lyra-ground: #07090c;        --lyra-ground-rgb: 7 9 12;
+  /* Graph node colours (row 576): bright on the dark ground */
+  --lyra-node-company: #5bc8ff; --lyra-node-theme: #a78bfa; --lyra-node-chain: #43d18b; --lyra-node-commodity: #f3a33a;
+  --lyra-node-agency: #f0758a; --lyra-node-investor: #60a5fa; --lyra-node-other: #8190a0;
   --lyra-chrome: #0b1016;        --lyra-chrome-rgb: 11 16 22;
   --lyra-panel: #0d141c;         --lyra-panel-rgb: 13 20 28;
   --lyra-panel-deep: #0d1117;    --lyra-panel-deep-rgb: 13 17 23;
@@ -83,6 +86,9 @@
 
   /* Grounds and surfaces - pearl, frosted white panels */
   --lyra-ground: #f4f7fa;        --lyra-ground-rgb: 244 247 250;
+  /* Graph node colours (row 576): each at least 4.5:1 on the light chrome, so a ticker inside a ring is readable */
+  --lyra-node-company: #0a6a96; --lyra-node-theme: #6d4fd1; --lyra-node-chain: #1a7a4c; --lyra-node-commodity: #9a5b00;
+  --lyra-node-agency: #b0304a; --lyra-node-investor: #1d5fc4; --lyra-node-other: #4f5e66;
   --lyra-chrome: #eef2f7;        --lyra-chrome-rgb: 238 242 247;
   --lyra-panel: #ffffff;         --lyra-panel-rgb: 255 255 255;
   --lyra-panel-deep: #f2f5f9;    --lyra-panel-deep-rgb: 242 245 249;
