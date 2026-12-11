@@ -26,7 +26,7 @@ export default async function RadarPage() {
             <div>
               <h1 className={pageTitleClass}>Signal Radar</h1>
               <p className="mt-1 font-mono text-xs text-ink-3">
-                {formatNumber(data.signals.length, 0)} symbols | {strong} strong | {weakening} risk | scored on daily bars
+                {formatNumber(data.signals.length, 0)} names scored | {strong} strong | {weakening} risk | scored on daily bars
               </p>
               {!soloMode && (
                 // Audit V1 timeframe disclosure: in full mode the worker stores/alerts on hourly bars

@@ -126,7 +126,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const scanStale = data.generatedFrom !== 'demo' && (runFailed || hoursAgo > STALE_AFTER_HOURS);
   const scanTone = scanStale ? (runFailed ? 'text-negative' : 'text-accent') : 'text-ink-2';
   const scanDetail = runFailed
-    ? `Scan ${runStatus} · ${formatNumber(data.latestRun.tickersScanned, 0)} tickers`
+    ? `Scan ${runStatus} · ${formatNumber(data.latestRun.tickersScanned, 0)} names scored`
     : scanStale
       ? `Stale · expected about twice an hour`
       : `${formatNumber(data.latestRun.tickersScanned, 0)} names · ${scanTimeframe(data) === '1H' ? 'hourly' : scanTimeframe(data) === '1D' ? 'daily' : scanTimeframe(data)}`;
