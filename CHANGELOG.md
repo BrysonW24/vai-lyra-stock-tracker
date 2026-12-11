@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.202.201] - 2026-12-11
+
+Diagnose Finnhub access before refreshing reference stocks.
+
+### Changed
+
+- Reference Stocks checks whether Finnhub accepts the key on a separate endpoint before ruling out every exchange. A manual check can test listings and profiles without writing to the database.
+
 ## [0.202.0] - 2026-12-11
 
 Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes.
@@ -4362,7 +4370,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.201...HEAD
+[0.202.201]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.202.201
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0

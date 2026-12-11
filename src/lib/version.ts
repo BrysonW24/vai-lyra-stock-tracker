@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.202.201',
+    date: '2026-12-11',
+    title: 'Diagnose Finnhub access before refreshing reference stocks',
+    highlights: [
+      'Reference Stocks checks whether Finnhub accepts the key on a separate endpoint before ruling out every exchange. A manual check can test listings and profiles without writing to the database.',
+    ],
+  },
+  {
     version: '0.202.0',
     date: '2026-12-11',
     title: 'Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes',

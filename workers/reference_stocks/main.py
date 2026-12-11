@@ -94,13 +94,33 @@ def listed(
     file. It raises only when no exchange answered at all.
     """
     found: dict[str, str] = {}
+    key_verified = False
     refused = refused if refused is not None else {}
     asx_fallback = ASX_FALLBACK_ON if asx_fallback is None else asx_fallback
     for exchange, suffix in EXCHANGES.items():
         try:
             rows = get("stock/symbol", {"exchange": exchange}, api_key, timeout=60) or []
-        except FinnhubKeyRefused:
-            raise  # the key itself is refused: every exchange will be, and nothing may be written
+        except FinnhubKeyRefused as exc:
+            if not key_verified:
+                # A symbol-list 401 can be specific to the endpoint or exchange. General news
+                # is a separate, known-working endpoint for the same repository secret.
+                try:
+                    get("news", {"category": "general"}, api_key)
+                except FinnhubKeyRefused:
+                    raise FinnhubKeyRefused(
+                        "Finnhub returned HTTP 401 on stock/symbol and general news; "
+                        "check the active FINNHUB_API_KEY in GitHub Actions"
+                    ) from None
+                except FinnhubError as probe_error:
+                    raise FinnhubError(
+                        f"{exchange} stock/symbol returned HTTP 401; "
+                        f"general news could not verify the key ({probe_error})"
+                    ) from None
+                key_verified = True
+                LOGGER.info("Finnhub accepted the key on general news")
+            refused[exchange] = f"{exc}; key accepted on general news"
+            LOGGER.warning("Finnhub refused the %s symbol list (HTTP 401)", exchange)
+            continue
         except FinnhubError as exc:
             refused[exchange] = str(exc)
             LOGGER.warning("Finnhub refused the %s symbol list (%s)", exchange, exc)
@@ -226,7 +246,35 @@ def known_symbols() -> set[str]:
 
 
 def main() -> None:
-    api_key = os.environ.get("FINNHUB_API_KEY", "")
+    api_key = os.environ.get("FINNHUB_API_KEY", "").strip()
+    if os.environ.get("REFERENCE_STOCKS_CHECK_ONLY") == "true":
+        if not api_key:
+            raise SystemExit("Finnhub check failed: FINNHUB_API_KEY is unset")
+        refused: dict[str, str] = {}
+        try:
+            symbols = listed(api_key, refused=refused, asx_fallback=False)
+            for exchange, suffix in EXCHANGES.items():
+                if exchange in refused:
+                    continue
+                symbol = next((name for name in symbols if name.endswith(".AX") == bool(suffix)), None)
+                if symbol is None:
+                    refused[exchange] = "no common stocks returned"
+                    continue
+                try:
+                    profile = finnhub_get("stock/profile2", {"symbol": symbol}, api_key)
+                except FinnhubError as exc:
+                    refused[exchange] = str(exc)
+                    continue
+                if not isinstance(profile, dict) or not profile.get("name"):
+                    refused[exchange] = "sample company profile was empty"
+        except FinnhubError as exc:
+            raise SystemExit(f"Finnhub check failed: {exc}") from None
+        LOGGER.info("Finnhub check: listed=%s, database writes=0", len(symbols))
+        if refused:
+            raise SystemExit("Finnhub check found incomplete access: " + "; ".join(
+                f"{exchange}: {reason}" for exchange, reason in refused.items()
+            ))
+        return
     repo = SupabaseRepository(load_settings())
     if not api_key or not repo.enabled:
         print("::notice::reference stocks skipped: FINNHUB_API_KEY or the database is not set, so there is nothing real to fetch or store.")

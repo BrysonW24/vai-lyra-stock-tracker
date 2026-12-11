@@ -183,3 +183,22 @@ def test_a_refused_key_stops_the_run_and_writes_nothing():
     with pytest.raises(FinnhubKeyRefused):
         run(client, "k", set(), get=get, batch=5, now=NOW)
     assert client.t.written == []
+
+
+def test_a_401_on_one_exchange_does_not_discard_data_from_the_other():
+    from workers.finnhub_http import FinnhubKeyRefused
+
+    calls = []
+
+    def get(path, params, key, **kwargs):
+        calls.append(path)
+        if path == "news":
+            return []
+        if params["exchange"] == "US":
+            raise FinnhubKeyRefused("stock/symbol: HTTP 401")
+        return [{"symbol": "CBA.AX", "description": "Commonwealth Bank", "type": "Common Stock"}]
+
+    refused = {}
+    assert listed("k", get, refused, asx_fallback=False) == {"CBA.AX": "Commonwealth Bank"}
+    assert calls == ["stock/symbol", "news", "stock/symbol"]
+    assert "key accepted on general news" in refused["US"]
