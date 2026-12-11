@@ -69,7 +69,7 @@ export function LogTradeForm({
     onLogged?.();
   }
 
-  const field = 'min-h-[44px] rounded-cell border bg-panel px-2 py-1.5 text-[13px] text-ink placeholder:text-ink-3 placeholder:opacity-60 outline-none focus:border-accent-border xl:min-h-0 xl:text-[12px]';
+  const field = 'min-h-[44px] rounded-cell border bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent-border xl:min-h-0 xl:text-[12px]';
   const border = (n: FieldName) => (errors[n] ? 'border-negative' : 'border-line');
   const bind = (n: FieldName) => ({
     'aria-invalid': errors[n] ? true : undefined,
