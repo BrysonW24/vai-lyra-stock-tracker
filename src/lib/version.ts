@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.530',
+    date: '2026-12-11',
+    title: 'Price-only ticker pages use dated market closes',
+    highlights: [
+      'A company outside the scan shows its dated exchange close when the live quote is unavailable. The page names the source and exchange day, and says plainly when a price cannot be read.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',
