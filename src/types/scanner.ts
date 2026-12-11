@@ -200,6 +200,10 @@ export interface WatchlistRow {
   dayChangePct?: number | null;
   distanceToTarget: number;
   signalScore: number;
+  /** The worker's stored score used by an account watch alert when it differs from the name-page score. */
+  alertScanScore?: number;
+  /** A hand-added account name can have only its personal scan overlay, with no shared name-page score. */
+  scanScoreOnly?: boolean;
   scoreDelta: number;
   signalStatus: SignalStatus;
   triggerState: 'not_ready' | 'approaching' | 'triggered' | 'missed' | 'invalidated';

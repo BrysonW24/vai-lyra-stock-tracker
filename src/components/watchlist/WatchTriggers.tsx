@@ -90,10 +90,10 @@ export function WatchTriggers(props: Props) {
               <th className={cell}>Distance</th>
               <th className={cell}>
                 <TapTip label="Setup" overlay>
-                  Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). {SCORE_BANDS_SENTENCE} A high score = a beaten-down name showing an early turn, not buying strength.
+                  Setup score 0-100 shown on the name page (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). An account alert uses its stored scan score, named separately when it differs. {SCORE_BANDS_SENTENCE} A high score = a beaten-down name showing an early turn, not buying strength.
                 </TapTip>
               </th>
-              <th className={cell}>Status</th>
+              <th className={cell} title="On an account this is the stored alert scan status; on Solo it is the setup status.">Status</th>
               <th className={cell} title="Whether your level has been reached">Alert</th>
               <th className={cell}>
                 <span className="sr-only">Details</span>
@@ -126,7 +126,7 @@ export function WatchTriggers(props: Props) {
                     <td className={cell}>{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                     <td className={cell}>{formatPercent(item.distanceToTarget)}</td>
                     <td className={cell}>
-                      {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
+                      {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
                     </td>
                     <td className={cell}>
                       {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
@@ -184,7 +184,7 @@ export function WatchTriggers(props: Props) {
               <div className="text-right font-mono">
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
-                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
                 </p>
                 <p className="text-xs text-accent">{triggerWord(item)}</p>
               </div>

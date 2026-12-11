@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.212.0',
+    date: '2026-12-11',
+    title: 'Watchlist setup and alert scores name their sources',
+    highlights: [
+      'An account Watchlist uses the same setup score as the company page. When its personal alert ran on a different stored scan score, Watchlist names that score beside the setup value and keeps the saved alert rule intact.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',
