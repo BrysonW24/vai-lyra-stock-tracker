@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.2',
+    date: '2026-12-10',
+    title: 'Any company opens with its price; the scan counts say what they count',
+    highlights: [
+      "A name Lyra does not score now opens with its name and the exchange's own price, read in your browser, and says plainly there is no score or chart. The not-scanned page says how many names Lyra scores of the names it lists, and the Updates page counts the same list, so the two numbers no longer look like a disagreement.",
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',

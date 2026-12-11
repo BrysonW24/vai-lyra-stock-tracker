@@ -9,6 +9,7 @@ import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { isRetired } from '@/lib/retired-symbols';
+import { listedCount } from '@/lib/scan-coverage';
 
 interface TickerPageProps {
   params: Promise<{
@@ -46,6 +47,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           retired={retired}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
+          listedCount={listedCount()}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
       </AppShell>

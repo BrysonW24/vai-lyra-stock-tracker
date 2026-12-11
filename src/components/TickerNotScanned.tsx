@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { Radar, SearchX } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
+import { NotScannedPrice } from '@/components/NotScannedPrice';
+import { scoredOfListed } from '@/lib/scan-coverage';
 
 /**
  * Honest destination for a ticker Lyra has not scanned - shown instead of a bare 404 when a
@@ -14,12 +16,15 @@ import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 export function TickerNotScanned({
   symbol,
   scannedCount,
+  listedCount,
   examples,
   retired = false,
   accountLots = [],
 }: {
   symbol: string;
   scannedCount: number;
+  /** How many names Lyra lists (it can price each); with it the page says scored-of-listed, not a bare count. */
+  listedCount?: number;
   examples: { symbol: string; companyName: string }[];
   /** Lyra used to cover this symbol and switched it off - say that, with no name or price. */
   retired?: boolean;
@@ -44,13 +49,13 @@ export function TickerNotScanned({
             </>
           ) : (
             <>
-              We don&apos;t cover {clean} yet. Lyra only shows a score for the {scannedCount} name{scannedCount === 1 ? '' : 's'} it
-              follows, and it will not make one up for a name it has not measured. Search for another name below.
+              We don&apos;t cover {clean} yet. {listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured. Search for another name below.
             </>
           )}
         </p>
 
         {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
+        {!retired && <NotScannedPrice symbol={clean} accountLots={accountLots} />}
         {!retired && (
           <div className="mx-auto mt-5 max-w-sm">
             <TickerQuickSearch />
