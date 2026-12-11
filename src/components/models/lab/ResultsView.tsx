@@ -28,6 +28,9 @@ import { LabSelect, type LabOption } from '@/components/models/lab/LabSelect';
 import { CAP_BANDS, type RunResult, type LabResult, type ResultTone } from '@/lib/models/lab';
 import { isSaved, toggleSave, QUEUE_EVENT } from '@/lib/research-queue';
 import type { SignalRow } from '@/types/scanner';
+import { isStoredRead } from '@/lib/bar-basis';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import type { EmergingWinnerResult, EWDomain } from '@/lib/emerging-winner/types';
 import { DomainRadar } from '@/components/models/lab/viz/DomainRadar';
 import { fmtCap } from '@/components/models/lab/viz/scale';
@@ -559,7 +562,7 @@ function Bar({ label, value, cap, tone = 'sky' }: { label: string; value: number
   );
 }
 
-function RadarDetail({ s }: { s: SignalRow }) {
+export function RadarDetail({ s }: { s: SignalRow }) {
   const b = s.scoreBreakdown;
   return (
     <>
@@ -580,6 +583,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
 
       <Section title="Evidence">
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-2">
+          {isStoredRead(s, !isSupabaseConfigured()) && <HourlyBarsMark />}
           <span>RSI {s.rsi.toFixed(1)}</span>
           <span>{s.distanceFromLow.toFixed(1)}% off 60-low</span>
           <span>vol {s.volumeRatio.toFixed(2)}x</span>
@@ -632,7 +636,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
 }
 
 /** Notable sub-signals to surface as "fundamentals inspected" - real values the engine actually read. */
-function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null; text?: string }[] {
+export function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null; text?: string }[] {
   const out: { label: string; value: string; score: number | null; text?: string }[] = [];
   for (const d of domains) {
     if (d.coverage === 'unavailable') continue;
@@ -652,7 +656,10 @@ function inspectedSubsignals(domains: EWDomain[]): { label: string; value: strin
       out.push({ label: s.name.replace(/_/g, ' '), value, score: s.score, ...(text ? { text } : {}) });
     }
   }
-  return out.slice(0, 10);
+  // Ten rows are shown. A row that carries its own sentence (the 13F figure with its basis) goes first: the
+  // sponsorship domain is the ninth of ten, so in domain order it was always cut and the sentence never
+  // showed (board row 579).
+  return [...out.filter((row) => row.text), ...out.filter((row) => !row.text)].slice(0, 10);
 }
 
 function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
