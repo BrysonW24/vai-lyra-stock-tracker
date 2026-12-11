@@ -73,8 +73,23 @@ export default async function PlanPage() {
   const defaultMaxPositionPct =
     typeof constraints?.maxPositionSizePct === 'number' && constraints.maxPositionSizePct > 0 ? constraints.maxPositionSizePct : 20;
 
+  // Row 539 (V6-015): with no scored name the picker is empty. Say why, above it, instead of leaving
+  // a blank list: every name on screen is a sample (no price to size from), or none is scored yet.
+  const onlySamples = symbols.length === 0 && data.signals.length > 0 && data.signals.every((s) => s.sample);
+  const emptyWhy =
+    symbols.length > 0
+      ? null
+      : onlySamples
+        ? 'The list is empty because the available prices are samples. You can type a ticker and enter your own price.'
+        : 'The list has no scored names with a price yet. You can type a ticker and enter your own price.';
+
   return (
     <AppShell data={data}>
+      {emptyWhy && (
+        <p role="status" data-plan-empty className="mb-3 rounded-panel border border-line bg-panel px-3 py-2 text-sm leading-snug text-ink-2">
+          {emptyWhy}
+        </p>
+      )}
       <TradePlanCard
         mine={[...data.portfolio, ...data.watchlist].map((item) => item.symbol)}
         symbols={symbols}
