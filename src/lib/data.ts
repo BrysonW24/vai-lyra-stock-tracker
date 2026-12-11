@@ -28,6 +28,8 @@ import type {
   TickerSetting,
   WatchlistRow,
 } from '@/types/scanner';
+import { getFxRatesLive } from '@/lib/market-context-live';
+import { getUserConstraints } from '@/lib/ai/user-context';
 
 export type SignalRecord = {
   symbol: string;
@@ -810,9 +812,14 @@ export async function getDashboardData(): Promise<DashboardData> {
       histories,
     );
 
+    // What every surface needs to draw the same book total: the day's rate and the account's own currency and cash.
+    const [fx, constraints] = await Promise.all([getFxRatesLive().catch(() => null), getUserConstraints().catch(() => null)]);
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
+      fx,
+      baseCurrency: constraints?.baseCurrency ?? undefined,
+      cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,
       latestRun,
       signals: liveSignals,
       alerts,

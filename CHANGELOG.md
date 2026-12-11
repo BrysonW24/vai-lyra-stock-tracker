@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.203.202] - 2026-12-11
+## [0.205.202] - 2026-12-11
 
 Add an optional Australian listings and closing-price feed.
 
@@ -14,6 +14,27 @@ Add an optional Australian listings and closing-price feed.
 
 - Signed-in accounts can use EODHD for ASX ticker search and dated AUD closing prices when the feed is configured. Company fundamentals and extended corporate actions can be enabled with eligible plans.
 - The ASX feed shares cached reads and starts with a limit of 20 weighted calls per GMT day. Closing prices are identified as such and never become a trade fill.
+
+## [0.205.0] - 2026-12-11
+
+Train 49: source lines on the radar pages, 12px chart labels, dark-mode subscribe page.
+
+### Changed
+
+- Radar, IPO and Smart Money say when they were read: Signal Radar, IPO Radar and Smart Money now carry the same source line as the other pages: who it came from and when Lyra read it, in your own time zone. The time is the real read time (the last scan, the calendar sync, the news read), never the moment you opened the page; sample data shows none.
+- Chart labels on Models and the paper account are 12px or larger: The evidence charts under Models and methods keep their labels at 12px or more. On a phone a chart wider than its card now scrolls sideways inside the card, instead of shrinking its text to as small as 4px.
+- The subscribe page follows dark mode: The subscribe page used to stay one light panel on a device set to dark. Its page, text, panels and borders now take the dark theme colours, and it looks as before in light.
+
+## [0.204.0] - 2026-12-11
+
+Train 48: one book total on every surface, 44px links, honest live-trading wording.
+
+### Changed
+
+- Replaying the Watchlist question opens on the names you already keep: Changing your setup now reopens Watchlist with the names already on your list, on this device or in your account, and the count shows.
+- Ticker and release links are easy to tap on a tablet: On a tablet-width screen the ticker links in the Signal Radar table and the "ABS release" links on the economy page are now 44px high, so they are easy to tap. Desktop rows keep their size.
+- Live trading is named for what it is, and its demo order uses a made-up ticker: The /trading page, its tab and its menu entry read Live trading (switched off) in place of Live Bot.
+- Every screen shows the same book total
 
 ## [0.203.0] - 2026-12-11
 
@@ -4385,8 +4406,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.202...HEAD
-[0.203.202]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.203.202
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.202...HEAD
+[0.205.202]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.205.202
+[0.205.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.205.0
+[0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
