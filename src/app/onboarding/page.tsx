@@ -1005,6 +1005,7 @@ export default function OnboardingPage() {
             onChange={(profile) => setState({ ...state, profile })}
             onNext={handleNext}
             nextLabel={singleBeat ? 'Save answers' : undefined}
+            revisiting={singleBeat === 'profile'}
           />
         );
 
@@ -1026,6 +1027,7 @@ export default function OnboardingPage() {
             value={state.strategy! as StrategyValue}
             onChange={(strategy) => setState({ ...state, strategy })}
             onNext={handleNext}
+            beginner={state.profile?.tradedBefore === 'no' || state.profile?.experienceLevel === 'beginner'}
           />
         );
 
