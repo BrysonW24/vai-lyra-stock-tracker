@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { LayoutGrid } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { ShortNavToggle } from '@/components/simple/ShortNavToggle';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
@@ -18,6 +19,7 @@ export default async function SettingsPage() {
   return (
     <AppShell data={data}>
       <div className="pb-28 xl:pb-6">
+        <PageHeading>Strategy Rules</PageHeading>
         <SettingsPanel
           data={data}
           navigation={
