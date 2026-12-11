@@ -28,6 +28,9 @@ Watchlist reads, reader days, book recovery and clearer setup.
 - Best setup shows a dash when none of the watched names has a measured score, while a real score of zero stays visible.
 - Setup and Strategy Lab now refuse fractional RSI values in whole-number rules, explain why, and keep the previous rule instead of silently truncating the entry.
 - Ticker search marks a name only when its scan is currently enabled. A recently disabled name can keep its last score without being shown as actively scheduled.
+- Tablet setup answer buttons meet the 44px touch size, and Solo explains its scan coverage once during setup.
+- The New here banner waits until the Quick tour closes and uses the full tablet width.
+- The Solo introduction describes the market and book without promising alerts it cannot send.
 
 ## [0.211.0] - 2026-12-11
 
