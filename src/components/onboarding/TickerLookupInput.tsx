@@ -107,6 +107,7 @@ export function TickerLookupInput({
       }
       if (existing.includes(data.symbol)) {
         setError(`${data.symbol} is already added.`);
+        setInput('');
         return;
       }
       onAdd(data);
@@ -124,6 +125,7 @@ export function TickerLookupInput({
         <div className="relative flex-1">
           <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-dim" />
           <input
+            aria-label="Ticker or company name"
             value={input}
             onChange={(e) => {
               setInput(e.target.value.toUpperCase());
@@ -191,7 +193,7 @@ export function TickerLookupInput({
       </div>
 
       {error ? (
-        <p className="flex items-center gap-1 text-[11px] text-negative">
+        <p role="status" className="flex items-center gap-1 text-[11px] text-negative">
           <X size={12} className="shrink-0" /> {error}
         </p>
       ) : showFetchHint ? (
