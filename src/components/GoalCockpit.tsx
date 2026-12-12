@@ -1,3 +1,4 @@
+import { DataMark } from '@/components/phone/DataLabel';
 import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import { ArrowUpRight, Target, ShieldAlert, TrendingUp, TrendingDown, Sparkles, CheckCircle2, Wallet, type LucideIcon } from 'lucide-react';
@@ -203,9 +204,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               Across your names - <span className="text-positive">{orientation.opportunities.length} good</span>,{' '}
               <span className="text-negative-soft">{orientation.risks.length} bad</span>
               {orientationSample ? (
-                <span className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 text-[9px] font-medium tracking-[0.1em] text-accent">
-                  Sample
-                </span>
+                <DataMark kind="sample" />
               ) : null}
             </p>
             <div className="grid gap-2 sm:grid-cols-2">

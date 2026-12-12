@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.222.0] - 2026-12-13
+
+Consistent sample marks and clearer navigation.
+
+### Changed
+
+- Example, Sample and Stale readings use the same visible mark across Home, market, ticker, chart and trading screens.
+- The Commodities card keeps its explicit illustrative-commentary note above the rows, with the shared Sample mark.
+- Explore and the page both call Settings by one name, while the phone header removes an unexplained Live Wire dot.
+
 ## [0.221.0] - 2026-12-13
 
 Clearer controls and valid calculation inputs.
@@ -4708,7 +4718,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...HEAD
+[0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0
 [0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0

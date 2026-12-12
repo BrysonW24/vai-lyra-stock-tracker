@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.222.0',
+    date: '2026-12-13',
+    title: 'Consistent sample marks and clearer navigation',
+    highlights: [
+      'Example, Sample and Stale readings use the same visible mark across Home, market, ticker, chart and trading screens.',
+      'The Commodities card keeps its explicit illustrative-commentary note above the rows, with the shared Sample mark.',
+      'Explore and the page both call Settings by one name, while the phone header removes an unexplained Live Wire dot.',
+    ],
+  },
+  {
     version: '0.221.0',
     date: '2026-12-13',
     title: 'Clearer controls and valid calculation inputs',

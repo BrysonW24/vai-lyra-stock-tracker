@@ -1,5 +1,7 @@
 'use client';
 
+import { DataMark } from '@/components/phone/DataLabel';
+
 import { useMemo } from 'react';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatNumber } from '@/lib/format';
@@ -79,9 +81,7 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
           {data.regime.replace('_', ' ')}
         </span>
         {data.source === 'sample' && (
-          <span className="rounded border border-accent-border bg-accent-tint px-1 py-px font-mono text-[8px] uppercase tracking-[0.12em] text-accent">
-            Sample
-          </span>
+          <DataMark kind="sample" />
         )}
       </div>
 
