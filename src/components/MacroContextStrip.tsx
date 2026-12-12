@@ -83,7 +83,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
           <li key={item.key} className="inline-flex items-baseline gap-1.5 border-r border-line px-3 py-1.5 font-mono">
             <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
             {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
-            {item.sample && <span className="text-[11px] uppercase tracking-[0.1em] text-accent">sample</span>}
+            {item.sample && <DataMark kind="sample" />}
             {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
             {item.implication && <span className="text-[11px] text-ink-2">- {item.implication}</span>}
             {item.href && (
@@ -112,7 +112,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
               >
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
                 {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
-                {item.sample && <span className="text-[9px] uppercase tracking-[0.1em] text-accent">sample</span>}
+                {item.sample && <DataMark kind="sample" />}
                 {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
                 {item.implication && <span className="text-[11px] text-ink-dim">- {item.implication}</span>}
                 {!item.value && !item.implication && <ArrowUpRight size={11} className="self-center text-ink-3" />}
@@ -125,7 +125,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
               >
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
                 {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
-                {item.sample && <span className="text-[9px] uppercase tracking-[0.1em] text-accent">sample</span>}
+                {item.sample && <DataMark kind="sample" />}
                 {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
                 {item.implication && <span className="text-[11px] text-ink-dim">- {item.implication}</span>}
               </span>
