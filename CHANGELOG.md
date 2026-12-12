@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.231.0] - 2026-12-13
+
+Price chart first and clearer Radar action words.
+
+### Changed
+
+- Each scanned name shows its price chart and any holding or watch rule you have before the longer research detail. A checked watch level appears on the chart in the same currency.
+- Radar names the scanner state, score and change beside each Action word and in its detail drawer. The taking-profit lesson labels its trimming example and explains that it has not assessed the reader's holdings.
+
 ## [0.230.0] - 2026-12-13
 
 Steadier setup questions on desktop.
@@ -4798,7 +4807,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...HEAD
+[0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0
 [0.230.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...v0.230.0
 [0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0
 [0.228.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...v0.228.0

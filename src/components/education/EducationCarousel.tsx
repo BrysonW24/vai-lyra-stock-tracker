@@ -111,9 +111,11 @@ const LESSONS: Lesson[] = [
 
 const TOTAL = LESSONS.length;
 
-/** The one lesson line that is a step to take, shown only where a direct call is allowed. */
+/** A conditional lesson example for direct wording; it assesses no reader position. */
 const forReader = (point: string, direct: boolean): string =>
-  direct && point.startsWith('Selling part of a position') ? 'Trimming into strength locks in real profit instead of hoping for more.' : point;
+  direct && point.startsWith('Selling part of a position')
+    ? 'Example rule - Trimming a position after a gain reaches a level chosen in advance turns that portion of the gain into cash. This lesson does not assess your holdings.'
+    : point;
 
 function LessonSlide({ lesson, index }: { lesson: Lesson; index: number }) {
   const direct = useDirectCalls();
