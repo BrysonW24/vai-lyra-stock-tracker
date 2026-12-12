@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.233.0] - 2026-12-13
+
+Solo setup skips unavailable alerts and phone forms read clearly.
+
+### Changed
+
+- Solo setup ends after Capital, resumes an old Alerts checkpoint at Capital, and keeps any alert mode already saved on the device without sending a preference request.
+- Setup labels ticker entry, announces duplicates, shows each watch currency, and keeps four position-size choices in two phone rows with full tap targets.
+- An IPO table with example rows marks its heading as Example, while empty, live, stale and unavailable headings keep their own source state.
+- Signed-in notification settings keep readable labels and previews, 44px input and action targets, and visible keyboard focus.
+
 ## [0.232.0] - 2026-12-13
 
 Your names first, sourced RSI, and clearer Watchlist and Today.
@@ -4818,7 +4829,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...HEAD
+[0.233.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.233.0
 [0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0
 [0.230.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...v0.230.0

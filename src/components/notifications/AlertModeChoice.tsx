@@ -55,7 +55,7 @@ export function AlertModeChoice({
             aria-pressed={selected === choice.mode}
             disabled={busy}
             onClick={() => onChoose(choice.mode)}
-            className={`min-h-11 rounded-cell border px-3 py-2 text-left disabled:opacity-40 ${
+            className={`min-h-11 rounded-cell border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40 ${
               selected === choice.mode ? 'border-accent-border bg-accent-tint' : 'border-line hover:border-line-strong'
             }`}
           >

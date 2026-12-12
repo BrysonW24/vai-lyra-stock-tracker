@@ -22,6 +22,7 @@ describe('setup summary coverage', () => {
     vi.stubGlobal('fetch', read);
     const { container } = show();
     expect(container.textContent).toContain('a few US tech names from daily prices');
+    expect(container.textContent).toContain('Solo does not send alerts. Open Lyra to see changes.');
     expect(container.textContent).not.toMatch(/hourly/i);
     expect(read).not.toHaveBeenCalled();
   });

@@ -15,6 +15,7 @@ describe('IPO page sample marking', () => {
     const ipos = getIpos();
     const { container } = render(<IpoExplorer ipos={ipos} source="sample" updatedAt={null} />);
     expect(container.querySelector('[role="note"]')?.textContent).toContain('example figures, not real listings');
+    expect(container.querySelector('h1')?.parentElement?.querySelector('[data-example-mark]')?.textContent).toContain('made-up figures');
     const marks = container.querySelectorAll('[data-example-mark]').length;
     // each row is drawn twice (table and phone card) and every tile is marked
     expect(marks).toBeGreaterThanOrEqual(ipos.length * 2);
@@ -24,6 +25,7 @@ describe('IPO page sample marking', () => {
   it('draws no sample marks on live data', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt="2026-12-09T00:00:00Z" />);
     expect(container.querySelector('[role="note"]')).toBeNull();
+    expect(container.querySelector('h1')?.parentElement?.querySelector('[data-example-mark]')).toBeNull();
     expect(container.querySelectorAll('[data-example-mark]')).toHaveLength(0);
   });
 });

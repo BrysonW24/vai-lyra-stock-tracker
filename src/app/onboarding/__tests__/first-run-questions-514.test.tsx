@@ -10,7 +10,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialOnboardingState } from '@/lib/onboarding';
-import { saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { buildConstraintsBlock, missingAnswers } from '@/lib/ai/user-context';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -137,6 +137,44 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     render(<OnboardingPage />);
     await screen.findByRole('button', { name: 'Skip for now' });
     expect(counter()).toBe('Setup · 1');
+  });
+});
+
+describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
+  it('counts six applicable questions and goes home after Capital without writing alert choices', async () => {
+    configured = false;
+    const existingAlerts = JSON.stringify({ mode: 'quiet', modeChosen: true });
+    window.localStorage.setItem('lyra.alertPrefs', existingAlerts);
+    render(<OnboardingPage />);
+    const seen = await skipEverything();
+    expect(seen).toEqual(['Setup · 1', 'Setup · 2/6', 'Setup · 3/6', 'Setup · 4/6', 'Setup · 5/6', 'Setup · 6/6']);
+    expect(screen.queryByText('Review your notification options.')).toBeNull();
+    expect(loadOnboardingSummary()?.skipped).toEqual(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital']);
+    expect(sent('/api/onboarding').every((call) => call.body.alerts === undefined)).toBe(true);
+    expect(window.localStorage.getItem('lyra.alertPrefs')).toBe(existingAlerts);
+  });
+
+  it('resumes an old Alerts cursor on Capital with the saved answers intact', async () => {
+    configured = false;
+    const state = createInitialOnboardingState('full_setup');
+    state.profile = { ...state.profile, tradedBefore: 'yes' };
+    state.alerts = { ...state.alerts!, dailyDigest: true };
+    saveOnboardingProgress({ state, currentStep: 8, phase: 'questionnaire', savedAt: '2026-12-10T00:00:00Z' });
+    render(<OnboardingPage />);
+    await waitFor(() => expect(counter()).toBe('Setup · 6/6'));
+    expect(screen.getByRole('heading', { name: 'Set your operating context.' })).toBeTruthy();
+    expect(loadOnboardingProgress()?.state.profile?.tradedBefore).toBe('yes');
+    expect(loadOnboardingProgress()?.state.alerts?.dailyDigest).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(counter()).toBe('Setup · 5/6'));
+  });
+
+  it('sends an old Solo Alerts deep link to notification information', async () => {
+    configured = false;
+    window.history.replaceState(null, '', '/onboarding?beat=alerts&only=1');
+    render(<OnboardingPage />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/account/notifications'));
+    expect(screen.queryByRole('heading', { name: 'Review your notification options.' })).toBeNull();
   });
 });
 

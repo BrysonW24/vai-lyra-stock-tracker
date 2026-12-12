@@ -154,12 +154,25 @@ describe('answering one setup question later', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it.each(['profile', 'capital', 'alerts', 'holdings', 'watchlist'])('Solo %s: keeps the book on this device', async (beat) => {
+  it.each(['profile', 'capital', 'holdings', 'watchlist'])('Solo %s: keeps the book on this device', async (beat) => {
     configured = false;
     saveLocalHoldings([{ symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 }]);
     saveLocalWatchlist([{ symbol: 'AMD' }]);
     await answer(beat);
     await saved(beat);
+    expect(loadLocalHoldings().map((h) => h.symbol)).toEqual(['CBA.AX']);
+    expect(loadLocalWatchlist().map((w) => w.symbol)).toEqual(['AMD']);
+  });
+
+  it('an old Solo Alerts link exits to the no-delivery information without changing the book', async () => {
+    configured = false;
+    saveLocalHoldings([{ symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 }]);
+    saveLocalWatchlist([{ symbol: 'AMD' }]);
+    window.history.replaceState(null, '', '/onboarding?beat=alerts');
+    render(<OnboardingPage />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/account/notifications'));
+    expect(screen.queryByText(/Continue without notifications/i)).toBeNull();
+    expect(writes()).toEqual([]);
     expect(loadLocalHoldings().map((h) => h.symbol)).toEqual(['CBA.AX']);
     expect(loadLocalWatchlist().map((w) => w.symbol)).toEqual(['AMD']);
   });

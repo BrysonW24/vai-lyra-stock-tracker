@@ -68,9 +68,8 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
     await fits(page, name);
     await button('Continue').click();
   }
-  await fits(page, 'notifications');
-  // The last question saves and goes home.
-  await button('Continue without notifications').click();
+  // Capital is Solo's last question. The flow saves and goes home without Alerts.
   await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await expect(page.getByRole('heading', { name: /Review your notification options/ })).toHaveCount(0);
   await fits(page, 'home after setup');
 });
