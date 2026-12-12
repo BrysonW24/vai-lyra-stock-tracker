@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.232.0',
+    date: '2026-12-13',
+    title: 'Measure same-run scan coverage',
+    highlights: [
+      'Each completed scan records how many listed names received a score and how many had a usable price without enough history to score. Missing prices and provider failures stay out of the price-only count.',
+    ],
+  },
+  {
     version: '0.231.0',
     date: '2026-12-13',
     title: 'Price chart first and clearer Radar action words',
