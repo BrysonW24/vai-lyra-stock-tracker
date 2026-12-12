@@ -32,17 +32,20 @@ export async function GET() {
       // fetched a UTC day at a time so a busy table cannot crowd the session day out.
       const since = newsSince(now);
       const fetched = await fetchNewsByDay(async (from, to, limit) => {
-        const { data: found } = await supabase
+        const { data: found, error } = await supabase
           .from('news_items')
           .select('title, source, url, published_at')
           .gte('published_at', from)
           .lt('published_at', to)
           .order('published_at', { ascending: false })
           .limit(limit);
+        if (error) throw new Error('stored news read failed');
         return (found ?? []) as NewsRow[];
       }, since, now);
       news = headlinesForStory(fetched.rows);
       newsNotes = fetched.notes;
+    } else {
+      newsNotes = [{ kind: 'all' }];
     }
   } catch {
     news = [];
