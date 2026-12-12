@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.216.0] - 2026-12-13
+
+Clearer ticker sessions and Wire earnings.
+
+### Changed
+
+- Ticker prices name the exchange day of the price bar. Home reserves current setups for measured scores.
+- Ticker headings focus on the company and its score, and Wire uses the company name for earnings when Lyra has it.
+
 ## [0.215.0] - 2026-12-12
 
 Ticker price history and card recovery.
@@ -4617,7 +4626,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...HEAD
+[0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...v0.214.0
 [0.213.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...v0.213.0

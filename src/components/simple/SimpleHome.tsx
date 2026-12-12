@@ -43,7 +43,7 @@ import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 function topSetups(data: DashboardData) {
   const rank = (status: string) => (status === 'strong_setup' ? 0 : 1);
   return data.signals
-    .filter((signal) => (signal.status === 'strong_setup' || signal.status === 'watchlist_setup') && Number.isFinite(signal.score))
+    .filter((signal) => !signal.sample && (signal.status === 'strong_setup' || signal.status === 'watchlist_setup') && Number.isFinite(signal.score))
     .sort((a, b) => rank(a.status) - rank(b.status) || b.score - a.score)
     .slice(0, 3);
 }

@@ -24,7 +24,13 @@ export default async function WirePage() {
   // stays as the second line of defence for the demo tour itself.
   const isDemoTour = data.mode === 'demo';
   const wireNews = intel.source === 'live' || isDemoTour ? intel.feed : [];
-  const wireEvents = calendar.source === 'live' || isDemoTour ? calendar.events : [];
+  const companies = new Map((data.tickers ?? []).map((ticker) => [ticker.symbol.toUpperCase(), ticker.companyName]));
+  const wireEvents = (calendar.source === 'live' || isDemoTour ? calendar.events : []).map((event) => {
+    const symbol = event.ticker?.toUpperCase();
+    if (!symbol || event.title.toUpperCase() !== `${symbol} EARNINGS`) return event;
+    const company = companies.get(symbol)?.trim();
+    return company && company.toUpperCase() !== symbol ? { ...event, title: `Earnings for ${company}` } : event;
+  });
   const items = buildLiveWire(
     data.signalChanges,
     wireNews,

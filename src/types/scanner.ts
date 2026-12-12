@@ -82,6 +82,8 @@ export interface SignalRow {
   priceBehind?: boolean;
   /** The exchange's session day (YYYY-MM-DD) of the bar the score was read from, where the read knows it. Row 639. */
   scoredDay?: string | null;
+  /** Exchange day of the latest price bar, which can be newer than the scored bar. */
+  priceDay?: string | null;
   explanation: SignalExplanation;
   summary: {
     rsi: string;

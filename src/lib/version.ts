@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.216.0',
+    date: '2026-12-13',
+    title: 'Clearer ticker sessions and Wire earnings',
+    highlights: [
+      'Ticker prices name the exchange day of the price bar. Home reserves current setups for measured scores.',
+      'Ticker headings focus on the company and its score, and Wire uses the company name for earnings when Lyra has it.',
+    ],
+  },
+  {
     version: '0.215.0',
     date: '2026-12-12',
     title: 'Ticker price history and card recovery',
