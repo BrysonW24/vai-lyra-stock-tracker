@@ -113,7 +113,9 @@ const TOTAL = LESSONS.length;
 
 /** The one lesson line that is a step to take, shown only where a direct call is allowed. */
 const forReader = (point: string, direct: boolean): string =>
-  direct && point.startsWith('Selling part of a position') ? 'Trimming into strength locks in real profit instead of hoping for more.' : point;
+  direct && point.startsWith('Selling part of a position')
+    ? 'Example rule - Trimming into strength means selling part after a gain reaches a level you chose, turning that part of the gain into cash. This lesson does not assess your holdings.'
+    : point;
 
 function LessonSlide({ lesson, index }: { lesson: Lesson; index: number }) {
   const direct = useDirectCalls();

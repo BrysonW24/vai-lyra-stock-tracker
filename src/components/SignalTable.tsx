@@ -25,6 +25,7 @@ import {
   WATCHLIST_CHANGED_EVENT,
 } from '@/lib/local-watchlist';
 import { stateLabel } from '@/lib/portfolio-actions';
+import { actionStateFacts } from '@/lib/action-state-facts';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
 import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
@@ -429,7 +430,7 @@ export function SignalTable({
       )}
       {!compact && (
         <p data-testid="radar-not-advice" className="border-b border-line px-3 py-2 text-xs text-ink-3">
-          The words in Action are a view on the rule you set, not personal advice. Each row shows the facts behind its word.
+          Action words follow scanner states. Your direct-wording choice changes the words, not the scan. Use each reading with your own rules; this is research, not personal advice.
         </p>
       )}
       {!compact && (
@@ -524,7 +525,12 @@ export function SignalTable({
                     <Info size={13} />
                   </button>
                 </td>
-                <td className={`${rowPadding} ${cell('action')} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
+                <td className={`${rowPadding} ${cell('action')} text-accent`}>
+                  <span>{stateLabel(signal.actionState, direct)}</span>
+                  <span className="mt-1 block whitespace-normal text-[10px] leading-snug text-ink-3">
+                    Scanner: {actionStateFacts(signal).status} · {actionStateFacts(signal).score} · {actionStateFacts(signal).change}
+                  </span>
+                </td>
                 <td className={`${rowPadding} ${cell('rsi')}`}>{formatNumber(signal.rsi)}</td>
                 <td className={`${rowPadding} ${cell('rsiDelta')} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
                 <td className={`${rowPadding} ${cell('hist')}`}>{formatNumber(signal.macdHistogram, 2)}</td>

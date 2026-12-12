@@ -79,7 +79,10 @@ describe('the profit-taking lesson', () => {
     expect(plain).toContain('Selling part of a position turns the gain');
     expect(plain).not.toContain('Trimming into strength');
     cleanup();
-    expect(lesson(true)).toContain('Trimming into strength');
+    const direct = lesson(true);
+    expect(direct).toContain('Example rule - Trimming into strength');
+    expect(direct).toContain('a gain reaches a level you chose');
+    expect(direct).toContain('This lesson does not assess your holdings.');
   });
 });
 
