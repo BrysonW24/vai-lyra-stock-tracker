@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.217.1] - 2026-12-13
+## [0.219.1] - 2026-12-13
 
 Ask Lyra checks watchlist claims and Market Story reports unread news.
 
@@ -14,6 +14,25 @@ Ask Lyra checks watchlist claims and Market Story reports unread news.
 
 - Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader actually shared.
 - Market Story marks a failed or unavailable stored news read instead of treating it as a quiet news day.
+
+## [0.219.0] - 2026-12-13
+
+Keep the latest news and its ticker tags together.
+
+### Changed
+
+- News uses a bounded feed that keeps each article with its ticker tags.
+
+## [0.218.0] - 2026-12-13
+
+Reliable numeric drafts and clearer source coverage.
+
+### Changed
+
+- Goal editing keeps invalid drafts visible, saves supported decimal amounts, and clears a target only through Clear.
+- Trade Plan preserves decimal entry and waits to calculate or copy until unfinished numbers are corrected.
+- Calendar shows the latest recorded source read for its events.
+- Solo tells you beside the quote when Lyra does not score a name, before you save the watch rule.
 
 ## [0.217.0] - 2026-12-13
 
@@ -4673,8 +4692,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.1...HEAD
-[0.217.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.217.1
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.1...HEAD
+[0.219.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.219.1
+[0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0
+[0.218.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0

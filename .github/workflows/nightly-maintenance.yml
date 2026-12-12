@@ -178,6 +178,8 @@ jobs:
       - name: Fundamentals worker
         run: python -m workers.fundamentals_worker.main || echo "fundamentals" >> "$RUNNER_TEMP/worker-failures"
       - name: Intelligence worker
+        env:
+          ENABLE_NEWS_TAG_SNAPSHOT: ${{ vars.ENABLE_NEWS_TAG_SNAPSHOT }}
         run: python -m workers.intelligence_worker.main || echo "intelligence" >> "$RUNNER_TEMP/worker-failures"
       - name: Dividends worker (ex-dividend history -> dividends)
         run: python -m workers.dividends.main || echo "dividends" >> "$RUNNER_TEMP/worker-failures"

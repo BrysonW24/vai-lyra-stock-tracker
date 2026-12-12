@@ -1,6 +1,6 @@
 /**
- * Server-side intelligence reads: the Supabase `news_items` + `ticker_news_map` +
- * `hype_scores` tables, filled nightly by workers/intelligence_worker from LIVE providers
+ * Server-side intelligence reads the published news tag snapshot and hype scores.
+ * The legacy news and map tables supply the feed before the first snapshot. Both paths use live providers
  * only. Same contract as calendar-live.ts and kept out of intelligence.ts so that module
  * stays importable from client components.
  *
@@ -8,6 +8,7 @@
  * configured it never stands in - a failed read is 'unavailable', and empty tables are a
  * live feed with nothing in it. Never a throw to the page.
  */
+import { fetchAllRows } from '@/lib/supabase/paging';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
   demoIntelligenceFeed,
@@ -99,6 +100,8 @@ interface NewsRow {
   updated_at?: string | null;
 }
 
+type SnapshotArticle = NewsRow & { id: string; tickers: string[] };
+
 interface TickerMapRow {
   ticker?: string | null;
   headline?: string | null;
@@ -123,25 +126,45 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
   if (!supabase) return SAMPLE();
 
   try {
-    const [news, map, hype] = await Promise.all([
-      supabase.from('news_items').select('*').order('published_at', { ascending: false }).limit(120),
-      supabase.from('ticker_news_map').select('ticker, headline, source').limit(600),
+    const [snapshot, hype] = await Promise.all([
+      supabase.from('news_tag_snapshot').select('articles').maybeSingle(),
       supabase.from('hype_scores').select('ticker, hype_score, recent_count, trend, computed_at').order('hype_score', { ascending: false }).limit(50),
     ]);
-    if (news.error || map.error) return noRows('unavailable');
-
-    const newsRows = (news.data ?? []) as NewsRow[];
-    if (newsRows.length === 0) return noRows('live');
-
-    // headline+source -> tickers
-    const tickersByKey = new Map<string, string[]>();
-    for (const row of (map.data ?? []) as TickerMapRow[]) {
-      if (!row.ticker || !row.headline || !row.source) continue;
-      const key = `${row.headline}::${row.source}`;
-      const list = tickersByKey.get(key) ?? [];
-      if (!list.includes(row.ticker)) list.push(row.ticker);
-      tickersByKey.set(key, list);
+    const articles = snapshot.data?.articles as SnapshotArticle[] | undefined;
+    const tickersByKey = new Map<string, Set<string>>();
+    const keyFor = (headline: string, source: string) => JSON.stringify([headline, source]);
+    let newsRows: NewsRow[];
+    if (Array.isArray(articles)) {
+      newsRows = articles;
+      for (const row of articles) {
+        if (row.headline && row.source) tickersByKey.set(keyFor(row.headline, row.source), new Set(row.tickers));
+      }
+    } else {
+      // An absent table or row is expected during rollout. Other failures must stay visible.
+      if (snapshot.error && !['42P01', 'PGRST205'].includes(snapshot.error.code)) return noRows('unavailable');
+      const news = await supabase.from('news_items').select('*').order('published_at', { ascending: false }).order('id').limit(120);
+      if (news.error) return noRows('unavailable');
+      newsRows = (news.data ?? []) as NewsRow[];
+      const keys = new Set(newsRows.flatMap((row) => row.headline && row.source ? [keyFor(row.headline, row.source)] : []));
+      // Avoid one long URL and page every matching association in a stable order.
+      const headlines = [...new Set(newsRows.flatMap((row) => row.headline ? [row.headline] : []))];
+      for (let offset = 0; offset < headlines.length; offset += 10) {
+        const { rows, complete } = await fetchAllRows<TickerMapRow>((from, to) =>
+          supabase.from('ticker_news_map').select('ticker, headline, source')
+            .in('headline', headlines.slice(offset, offset + 10)).order('id').range(from, to),
+        );
+        if (!complete) return noRows('unavailable');
+        for (const row of rows) {
+          if (!row.ticker || !row.headline || !row.source) continue;
+          const key = keyFor(row.headline, row.source);
+          if (!keys.has(key)) continue;
+          const tickers = tickersByKey.get(key) ?? new Set<string>();
+          tickers.add(row.ticker);
+          tickersByKey.set(key, tickers);
+        }
+      }
     }
+    if (!newsRows.length) return noRows('live');
 
     const hypeMap: Record<string, TickerHype> = {};
     if (!hype.error) {
@@ -159,7 +182,7 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
     const feed: IntelligenceItem[] = [];
     for (const row of newsRows) {
       if (!row.headline || !row.source || !row.published_at) continue;
-      const tickers = tickersByKey.get(`${row.headline}::${row.source}`) ?? [];
+      const tickers = [...(tickersByKey.get(keyFor(row.headline, row.source)) ?? [])].sort();
       if (tickers.length === 0) continue; // ticker-tagged feed: skip unmapped rows
       const category = asCategory(row.category);
       feed.push({

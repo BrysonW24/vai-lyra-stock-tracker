@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+const isSupabaseConfigured = vi.hoisted(() => vi.fn(() => false));
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured, createSupabaseBrowserClient: () => null }));
 const lookup = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/request-quote', async (orig) => ({ ...(await orig<typeof import('@/lib/request-quote')>()), requestTickerLookup: lookup }));
 
@@ -13,6 +14,7 @@ import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 afterEach(() => {
   cleanup();
   lookup.mockReset();
+  isSupabaseConfigured.mockReturnValue(false);
   vi.useRealTimers();
 });
 
@@ -38,6 +40,22 @@ describe('price beside the level field', () => {
     expect(note()).toMatch(/already under 150/);
     await type(container, 'targetPrice', '100');
     expect(note()).not.toMatch(/already under/);
+  });
+
+  it.each([
+    { symbol: 'COST', configured: false, notScored: true },
+    { symbol: 'NVDA', configured: false, notScored: false },
+    { symbol: 'COST', configured: true, notScored: false },
+  ])('shows the Solo scoring limit in the quote only when it applies ($symbol, configured=$configured)', async ({ symbol, configured, notScored }) => {
+    vi.useFakeTimers();
+    isSupabaseConfigured.mockReturnValue(configured);
+    lookup.mockResolvedValue({ json: async () => ({ valid: true, price: 100, currency: 'USD' }) });
+    const { container } = render(<AddWatchRuleForm />);
+    await type(container, 'symbol', symbol);
+    await settle();
+    const note = container.querySelector('[data-price-note]')!.textContent!;
+    expect(note).toContain(`${symbol} is`);
+    expect(note.includes('Not scored on Solo.')).toBe(notScored);
   });
 
   it('says plainly when no price is available', async () => {

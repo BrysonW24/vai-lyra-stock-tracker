@@ -81,6 +81,11 @@ const glossCls = 'mt-1.5 text-xs leading-relaxed text-ink-3';
 const NO_NAMES: readonly string[] = [];
 const inputCls = 'mt-1 min-h-[44px] w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink focus:border-blue-focus focus:outline-none sm:min-h-0';
 
+function planNumber(value: number | string): number {
+  if (typeof value === 'number') return value;
+  return /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) ? Number(value) : Number.NaN;
+}
+
 export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, openPositionsValue, soloMode = false, mine = NO_NAMES }: Props) {
   const sorted = useMemo(() => [...symbols].sort((a, b) => a.symbol.localeCompare(b.symbol)), [symbols]);
   // The reader's own names lead the list. Solo keeps them in this browser, so they are read after mount.
@@ -145,12 +150,12 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
 
   // The radar names are USD-quoted: for a reader whose base is not USD the entry starts blank, so a
   // US-dollar close is never sized as if it were their own currency.
-  const [entryPrice, setEntryPrice] = useState<number>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (lead?.close ?? 0));
-  const [stopPrice, setStopPrice] = useState<number | ''>('');
-  const [targetPrice, setTargetPrice] = useState<number | ''>('');
-  const [accountSize, setAccountSize] = useState<number>(defaultAccountSize);
-  const [riskPct, setRiskPct] = useState<number>(1);
-  const [maxPositionPct, setMaxPositionPct] = useState<number>(defaultMaxPositionPct);
+  const [entryPrice, setEntryPrice] = useState<number | string>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (lead?.close ?? 0));
+  const [stopPrice, setStopPrice] = useState<number | string>('');
+  const [targetPrice, setTargetPrice] = useState<number | string>('');
+  const [accountSize, setAccountSize] = useState<number | string>(defaultAccountSize);
+  const [riskPct, setRiskPct] = useState<number | string>(1);
+  const [maxPositionPct, setMaxPositionPct] = useState<number | string>(defaultMaxPositionPct);
   const [wholeShares, setWholeShares] = useState(true);
   const [crossCurrency, setCrossCurrency] = useState(crossCurrencyDefault);
   const [copied, setCopied] = useState(false);
@@ -229,12 +234,12 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
     () =>
       buildTradePlan({
         symbol: symbol || 'SYMBOL',
-        entryPrice: Number(entryPrice) || 0,
-        stopPrice: stopPrice === '' ? undefined : Number(stopPrice),
-        targetPrice: targetPrice === '' ? undefined : Number(targetPrice),
-        accountSize: Number(accountSize) || 0,
-        riskPercentPerTrade: Number(riskPct) || 0,
-        maxPositionPct: Number(maxPositionPct) || 20,
+        entryPrice: planNumber(entryPrice) || 0,
+        stopPrice: stopPrice === '' ? undefined : planNumber(stopPrice),
+        targetPrice: targetPrice === '' ? undefined : planNumber(targetPrice),
+        accountSize: planNumber(accountSize) || 0,
+        riskPercentPerTrade: planNumber(riskPct) || 0,
+        maxPositionPct: planNumber(maxPositionPct) || 20,
         wholeSharesOnly: wholeShares,
         crossCurrency,
         liquidity: ctx?.liquidity,
@@ -250,9 +255,9 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
 
   const cur = (n: number | null) => (n === null ? '-' : formatCurrency(n, activeCurrency));
   // What is wrong with each box, said under it. No figure is worked out from a box that is wrong.
-  const problems = planProblems({ entry: Number(entryPrice), stop: stopPrice, target: targetPrice, account: Number(accountSize), riskPct: Number(riskPct), maxPositionPct: Number(maxPositionPct) });
+  const problems = planProblems({ entry: planNumber(entryPrice), stop: stopPrice === '' ? '' : planNumber(stopPrice), target: targetPrice === '' ? '' : planNumber(targetPrice), account: planNumber(accountSize), riskPct: planNumber(riskPct), maxPositionPct: planNumber(maxPositionPct) });
   // An entry box that is still empty is a box to fill, not a mistake: it gets the prompt, not the red line.
-  const entryEmpty = Number(entryPrice) === 0;
+  const entryEmpty = entryPrice === '' || entryPrice === 0;
   if (entryEmpty) delete problems.entry;
   const problemCount = Object.keys(problems).length;
   const planReady = problemCount === 0 && !entryEmpty;
@@ -357,15 +362,15 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
                   <label className={labelCls} htmlFor="plan-entry">
                     Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
                   </label>
-                  <input id="plan-entry" type="number" inputMode="decimal" min="0" className={fieldCls(problems.entry)} value={entryEmpty && activeCurrency.toUpperCase() !== 'USD' ? '' : entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} {...fieldErrorProps('plan-entry-error', problems.entry)} />
+                  <input id="plan-entry" type="text" inputMode="decimal" className={fieldCls(problems.entry)} value={entryEmpty && activeCurrency.toUpperCase() !== 'USD' ? '' : entryPrice} onChange={(e) => setEntryPrice(e.target.value)} {...fieldErrorProps('plan-entry-error', problems.entry)} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="plan-stop">Stop</label>
-                  <input id="plan-stop" type="number" inputMode="decimal" min="0" className={fieldCls(problems.stop)} placeholder="none" value={stopPrice} onChange={(e) => setStopPrice(e.target.value === '' ? '' : Number(e.target.value))} {...fieldErrorProps('plan-stop-error', problems.stop)} />
+                  <input id="plan-stop" type="text" inputMode="decimal" className={fieldCls(problems.stop)} placeholder="none" value={stopPrice} onChange={(e) => setStopPrice(e.target.value)} {...fieldErrorProps('plan-stop-error', problems.stop)} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="plan-target">Target</label>
-                  <input id="plan-target" type="number" inputMode="decimal" min="0" className={fieldCls(problems.target)} placeholder="none" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value === '' ? '' : Number(e.target.value))} {...fieldErrorProps('plan-target-error', problems.target)} />
+                  <input id="plan-target" type="text" inputMode="decimal" className={fieldCls(problems.target)} placeholder="none" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value)} {...fieldErrorProps('plan-target-error', problems.target)} />
                 </div>
               </div>
               <FieldError id="plan-entry-error" message={problems.entry} />
@@ -377,15 +382,15 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className={labelCls} htmlFor="plan-account">Account</label>
-                  <input id="plan-account" type="number" inputMode="decimal" min="0" className={fieldCls(problems.account)} value={accountSize} onChange={(e) => setAccountSize(Number(e.target.value))} {...fieldErrorProps('plan-account-error', problems.account)} />
+                  <input id="plan-account" type="text" inputMode="decimal" className={fieldCls(problems.account)} value={accountSize} onChange={(e) => setAccountSize(e.target.value)} {...fieldErrorProps('plan-account-error', problems.account)} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="plan-risk">Risk %</label>
-                  <input id="plan-risk" type="number" inputMode="decimal" min="0.1" max="5" step="0.25" className={fieldCls(problems.riskPct)} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value))} {...fieldErrorProps('plan-risk-error', problems.riskPct)} />
+                  <input id="plan-risk" type="text" inputMode="decimal" className={fieldCls(problems.riskPct)} value={riskPct} onChange={(e) => setRiskPct(e.target.value)} {...fieldErrorProps('plan-risk-error', problems.riskPct)} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="plan-maxpos">Max pos %</label>
-                  <input id="plan-maxpos" type="number" inputMode="decimal" min="1" max="100" className={fieldCls(problems.maxPositionPct)} value={maxPositionPct} onChange={(e) => setMaxPositionPct(Number(e.target.value))} {...fieldErrorProps('plan-maxpos-error', problems.maxPositionPct)} />
+                  <input id="plan-maxpos" type="text" inputMode="decimal" className={fieldCls(problems.maxPositionPct)} value={maxPositionPct} onChange={(e) => setMaxPositionPct(e.target.value)} {...fieldErrorProps('plan-maxpos-error', problems.maxPositionPct)} />
                 </div>
               </div>
               <FieldError id="plan-account-error" message={problems.account} />
@@ -414,7 +419,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
               {/* Audit V4-040: what this card is - an example from the reader's own numbers, not an order. */}
               <span className="block text-xs text-ink-3">Example position size, from your numbers</span>
             </span>
-            <button type="button" onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] max-md:text-xs uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
+            <button type="button" onClick={copyTicket} disabled={!planReady} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] max-md:text-xs uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
               {copied ? 'Copied' : 'Copy these numbers'}
             </button>
           </div>
@@ -423,7 +428,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             <Row label="Size" value={plan.shares > 0 ? `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'} = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}% of account)` : 'below one whole share'} />
             <Row label="Risk budget" value={`${cur(plan.riskDollars)} (${plan.riskPercentPerTrade}%)`} />
             <p className="font-sans text-xs leading-relaxed text-ink-3" data-worked-example>
-              With {cur(Number(accountSize) || 0)} and risk at {plan.riskPercentPerTrade}%, a stop being hit should cost no more than {cur(plan.riskDollars)}.
+              With {cur(planNumber(accountSize) || 0)} and risk at {plan.riskPercentPerTrade}%, a stop being hit should cost no more than {cur(plan.riskDollars)}.
             </p>
             <Row label="Worst case (stop hit)" value={plan.worstCaseLossDollars !== null ? cur(plan.worstCaseLossDollars) : 'Add a stop to see this'} tone={plan.worstCaseLossDollars !== null ? 'danger' : undefined} muted={plan.worstCaseLossDollars === null} />
             <Row label="Reward-to-risk" value={plan.rMultipleToTarget !== null ? `${plan.rMultipleToTarget}:1 (break-even win ${plan.breakEvenWinRatePct}%)` : 'Add a stop and a target to see this'} muted={plan.rMultipleToTarget === null} />
@@ -434,7 +439,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
                 <p className="mt-0.5 text-xs text-ink-2">Without a stop, nothing here limits the loss. Type one above, or start from an example and change it.</p>
                 <button
                   type="button"
-                  onClick={() => setStopPrice(Math.round(Number(entryPrice) * 0.9 * 100) / 100)}
+                  onClick={() => setStopPrice(Math.round(planNumber(entryPrice) * 0.9 * 100) / 100)}
                   className="mt-2 inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink sm:min-h-0 sm:py-1.5"
                 >
                   Use an example stop, 10% below entry

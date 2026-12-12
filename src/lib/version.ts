@@ -23,12 +23,31 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.217.1',
+    version: '0.219.1',
     date: '2026-12-13',
     title: 'Ask Lyra checks watchlist claims and Market Story reports unread news',
     highlights: [
       'Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader actually shared.',
       'Market Story marks a failed or unavailable stored news read instead of treating it as a quiet news day.',
+    ],
+  },
+  {
+    version: '0.219.0',
+    date: '2026-12-13',
+    title: 'Keep the latest news and its ticker tags together',
+    highlights: [
+      'News uses a bounded feed that keeps each article with its ticker tags.',
+    ],
+  },
+  {
+    version: '0.218.0',
+    date: '2026-12-13',
+    title: 'Reliable numeric drafts and clearer source coverage',
+    highlights: [
+      'Goal editing keeps invalid drafts visible, saves supported decimal amounts, and clears a target only through Clear.',
+      'Trade Plan preserves decimal entry and waits to calculate or copy until unfinished numbers are corrected.',
+      'Calendar shows the latest recorded source read for its events.',
+      'Solo tells you beside the quote when Lyra does not score a name, before you save the watch rule.',
     ],
   },
   {
