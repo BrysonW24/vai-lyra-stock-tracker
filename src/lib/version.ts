@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.224.0',
+    date: '2026-12-13',
+    title: 'Your watched names first on Simple Home',
+    highlights: [
+      'Simple Home shows names you watch before general setups and leaves an empty news feed off the first screen.',
+    ],
+  },
+  {
     version: '0.223.0',
     date: '2026-12-13',
     title: 'Honest alert switches and a useful first Charts view',
