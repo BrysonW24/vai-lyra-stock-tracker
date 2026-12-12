@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.225.0] - 2026-12-13
+
+Your names first on Simple Home.
+
+### Changed
+
+- Simple Home opens with your book and watched names, then up to three headlines and the next dated event for a saved name.
+- Broader market and research sections sit under Explore more, while Solo never presents an example calendar event as a live one.
+
 ## [0.224.0] - 2026-12-13
 
 Clearer Radar filters and personal activity.
@@ -4740,7 +4749,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...HEAD
+[0.225.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...v0.225.0
 [0.224.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.223.0...v0.224.0
 [0.223.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.223.0
 [0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0

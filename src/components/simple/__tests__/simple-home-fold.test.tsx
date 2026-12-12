@@ -49,7 +49,7 @@ describe('the lower modules are folded away on the first home (V5-027, V5-045)',
       failures.story = true;
       const { container } = view();
       const watch = within(container).getByText('Names you watch').closest('section') as HTMLElement;
-      const market = container.querySelector('details[data-fold="market-today"]') as HTMLElement;
+      const market = container.querySelector('details[data-fold="more-on-home"]') as HTMLElement;
       expect(within(watch).getByText('This part did not load.')).toBeTruthy();
       expect(within(market).getByText('This part did not load.')).toBeTruthy();
       expect(within(container).getByText('Your book')).toBeTruthy();
@@ -62,34 +62,32 @@ describe('the lower modules are folded away on the first home (V5-027, V5-045)',
     }
   });
 
-  it('puts the market backdrop, government money and themes in folds that start closed', () => {
+  it('puts broader discovery in one fold that starts closed', () => {
     const { container } = view();
-    for (const id of ['market-today', 'government-and-themes']) {
-      const fold = container.querySelector(`details[data-fold="${id}"]`) as HTMLDetailsElement;
-      expect(fold).toBeTruthy();
-      expect(fold.open).toBe(false);
-      expect(fold.querySelector('summary')?.className).toContain('min-h-11');
-    }
-    const market = container.querySelector('details[data-fold="market-today"]') as HTMLElement;
+    const market = container.querySelector('details[data-fold="more-on-home"]') as HTMLDetailsElement;
+    expect(market).toBeTruthy();
+    expect(market.open).toBe(false);
+    expect(market.querySelector('summary')?.className).toContain('min-h-11');
     expect(within(market).getByTestId('economy')).toBeTruthy();
     expect(within(market).getByTestId('story')).toBeTruthy();
-    const gov = container.querySelector('details[data-fold="government-and-themes"]') as HTMLElement;
-    expect(within(gov).getByText('Where government money went')).toBeTruthy();
-    expect(within(gov).getByText('What is running right now')).toBeTruthy();
+    expect(within(market).getByText('Where government money went')).toBeTruthy();
+    expect(within(market).getByText('What is running right now')).toBeTruthy();
   });
 
-  it('keeps the names, the book and what moved outside the folds', () => {
+  it('keeps the reader’s names, what moved and coming up outside the fold', () => {
     const { container } = view();
     const outside = (text: string) => {
       const heading = within(container).getByText(text);
       expect(heading.closest('details')).toBeNull();
     };
-    for (const text of ['Setups turning up', 'Your book', 'Names you watch', 'What moved']) outside(text);
+    for (const text of ['Your book', 'Names you watch', 'What moved', 'Coming up']) outside(text);
+    expect(within(container).getByText('Setups turning up').closest('details')).toBeTruthy();
   });
 
-  it('shows no What moved box at all when the news feed is not connected', () => {
+  it('shows an honest What moved empty state when the news feed is not connected', () => {
     const { container } = view({ newsSource: 'sample' });
-    expect(container.textContent).not.toContain('What moved');
-    expect(container.textContent).not.toMatch(/not connected|plumbing/i);
+    expect(container.textContent).toContain('What moved');
+    expect(container.textContent).toContain('The live news feed is not connected here');
+    expect(container.textContent).not.toContain('Example headlines');
   });
 });

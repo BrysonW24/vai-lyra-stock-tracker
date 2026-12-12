@@ -78,20 +78,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('Simple home leads with what Lyra is for', () => {
-  it('puts the setups first, then the book, with setup folded to one line', () => {
+describe('Simple home leads with the reader’s names', () => {
+  it('orders book, watchlist, what moved and coming up before broader discovery', () => {
     const { container } = render(<SimpleHome {...props} />);
     const headings = [...container.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings.slice(0, 2)).toEqual(['Setups turning up', 'Your book']);
-    const setup = container.querySelector('details');
-    expect(setup?.hasAttribute('open')).toBe(false);
-    expect(setup?.querySelector('summary')?.textContent).toContain('Make Lyra yours');
-    expect(setup?.querySelector('summary')?.textContent).toContain('0 of 3 done');
-    expect(setup?.querySelector('summary')?.className).toContain('min-h-11');
-    // The setups block sits above the book in the document, and the folded setup is one line above both.
-    const first = screen.getByRole('heading', { name: 'Setups turning up' });
-    const book = screen.getByRole('heading', { name: 'Your book' });
-    expect(first.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(headings.slice(0, 4)).toEqual(['Your book', 'Names you watch', 'What moved', 'Coming up']);
+    const more = container.querySelector('details[data-fold="more-on-home"]') as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(more.querySelector('summary')?.textContent).toContain('Explore more');
+    expect(more.querySelector('summary')?.className).toContain('min-h-11');
+    expect(within(more).getByRole('heading', { name: 'Setups turning up' })).toBeTruthy();
   });
 
   it('shows up to three names that are setting up, with the facts behind the status, a signed change, and no prefetch', () => {

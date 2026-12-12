@@ -18,7 +18,6 @@ import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/sim
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
-import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
@@ -35,8 +34,8 @@ import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
  * as data, sample rows only on the demo tour under a label, and a live surface with no
  * feed says so instead of inventing one.
  *
- * Order (audit V4-013): what Lyra is for comes first - the names turning up - then the reader's own
- * book and the names they watch (audit V5-027). Setup is one line until opened. Type and tap targets follow the phone standard.
+ * Order: the reader's own names, what moved, then a dated event for a saved name.
+ * Broader discovery is available under Explore more.
  */
 
 /** The names setting up now, strong setups first, then by score. A name with no signal is not one. */
@@ -97,6 +96,7 @@ export interface SimpleHomeProps {
    * wrapped in Suspense so a slow ABS/RBA answer streams in without holding up the rest.
    */
   economySlot?: ReactNode;
+  comingUpSlot?: ReactNode;
 }
 
 export function SimpleHome({
@@ -111,6 +111,7 @@ export function SimpleHome({
   themeCount,
   setupStatus,
   economySlot,
+  comingUpSlot,
 }: SimpleHomeProps) {
   const isDemo = data.mode === 'demo';
   // Sample rows may only render on the demo tour (standing honesty rule).
@@ -130,43 +131,9 @@ export function SimpleHome({
       {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
       <h1 className="sr-only">Home</h1>
       <AlertsMutedNotice alerts={setupStatus.alerts} />
-      <SimpleSetup status={setupStatus} />
-
-      {/* Two columns from 1100px (audit V4-151): the book and the economy on the left, news and the rest on the right. */}
+      {/* Two columns from 1100px: own names on the left, news and the next event on the right. */}
       <div className="space-y-3 min-[1100px]:grid min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-3 min-[1100px]:space-y-0">
       <div data-column="book" className="min-w-0 space-y-3">
-      <SimpleSection
-        title="Setups turning up"
-        hint="Beaten-down names showing an early turn, strongest first."
-        href="/radar"
-        linkLabel="Open radar"
-        label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
-      >
-        {data.unavailable ? (
-          <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>
-        ) : setups.length === 0 ? (
-          <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
-        ) : (
-          <ul className="-mx-3 divide-y divide-line/70">
-            {setups.map((signal) => (
-              <ListRow
-                key={signal.symbol}
-                href={`/tickers/${signal.symbol}`}
-                leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
-                title={
-                  <>
-                    <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
-                  </>
-                }
-                supportWraps
-                support={`${statusLabel(signal.status)} - score ${formatNumber(signal.score, 0)}, RSI ${formatNumber(signal.rsi, 0)}`}
-                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
-              />
-            ))}
-          </ul>
-        )}
-      </SimpleSection>
-
       <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
         <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
       </SimpleSection>
@@ -175,14 +142,9 @@ export function SimpleHome({
         <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
       </SimpleSection>
 
-      <AroundTheMarket id="market-today" title="The market today">
-        <CardErrorBoundary><MarketStoryCard /></CardErrorBoundary>
-        {economySlot}
-      </AroundTheMarket>
       </div>
       <div data-column="news" className="min-w-0 space-y-3">
 
-      {(showNews || newsSource !== 'sample') && (
       <SimpleSection
         title="What moved"
         hint="Headlines on the names and themes Lyra tracks."
@@ -224,9 +186,47 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
-      )}
 
-      <AroundTheMarket id="government-and-themes" title="Government money and themes">
+      <SimpleSection title="Coming up" hint="The next dated event for a name in your book or watchlist." href="/calendar" linkLabel="Open calendar">
+        {comingUpSlot ?? <p className="text-sm text-ink-2">Checking upcoming events…</p>}
+      </SimpleSection>
+
+      <AroundTheMarket id="more-on-home" title="Explore more">
+      <SimpleSection
+        title="Setups turning up"
+        hint="Beaten-down names showing an early turn, strongest first."
+        href="/radar"
+        linkLabel="Open radar"
+        label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
+      >
+        {data.unavailable ? (
+          <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>
+        ) : setups.length === 0 ? (
+          <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
+        ) : (
+          <ul className="-mx-3 divide-y divide-line/70">
+            {setups.map((signal) => (
+              <ListRow
+                key={signal.symbol}
+                href={`/tickers/${signal.symbol}`}
+                leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
+                title={
+                  <>
+                    <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
+                  </>
+                }
+                supportWraps
+                support={`${statusLabel(signal.status)} - score ${formatNumber(signal.score, 0)}, RSI ${formatNumber(signal.rsi, 0)}`}
+                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
+              />
+            ))}
+          </ul>
+        )}
+      </SimpleSection>
+
+      <CardErrorBoundary><MarketStoryCard /></CardErrorBoundary>
+      {economySlot}
+
       <SimpleSection
         title="Where government money went"
         hint="Recent records for the companies Lyra tracks. K means thousand, M million and B billion."

@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.225.0',
+    date: '2026-12-13',
+    title: 'Your names first on Simple Home',
+    highlights: [
+      'Simple Home opens with your book and watched names, then up to three headlines and the next dated event for a saved name.',
+      'Broader market and research sections sit under Explore more, while Solo never presents an example calendar event as a live one.',
+    ],
+  },
+  {
     version: '0.224.0',
     date: '2026-12-13',
     title: 'Clearer Radar filters and personal activity',
