@@ -1,7 +1,7 @@
 'use client';
 
 import { requestTickerLookup } from '@/lib/request-quote';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Search, Loader2, TrendingUp, TrendingDown, Minus, AlertCircle, Zap } from 'lucide-react';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
@@ -20,9 +20,11 @@ export interface MarketQuote {
 
 interface PaperTickerInputProps {
   symbol: string;
-  quantity: number;
+  quantity: number | null;
+  quantityInput: string;
+  quantityError?: string;
   onSymbolChange: (symbol: string) => void;
-  onQuantityChange: (qty: number) => void;
+  onQuantityChange: (qty: string) => void;
   onQuoteResolved: (quote: MarketQuote | null) => void;
 }
 
@@ -33,10 +35,13 @@ interface PaperTickerInputProps {
 export function PaperTickerInput({
   symbol,
   quantity,
+  quantityInput,
+  quantityError,
   onSymbolChange,
   onQuantityChange,
   onQuoteResolved,
 }: PaperTickerInputProps) {
+  const quantityErrorId = useId();
   const [input, setInput] = useState(symbol);
   const [focused, setFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -100,7 +105,7 @@ export function PaperTickerInput({
     setActiveIdx(-1);
   }
 
-  const estimatedValue = quote?.price != null ? quote.price * quantity : null;
+  const estimatedValue = quote?.price != null && quantity !== null ? quote.price * quantity : null;
   const changeUp = (quote?.changePercent ?? 0) > 0;
   const changeFlat = quote?.changePercent === 0 || quote?.changePercent === null;
   const changePct = quote?.changePercent ?? 0;
@@ -192,16 +197,20 @@ export function PaperTickerInput({
         {/* Quantity pill */}
         <div className="flex flex-col items-center gap-0.5 shrink-0">
           <input
-            type="number"
-            inputMode="decimal"
-            value={quantity}
-            min={1}
-            onChange={(e) => onQuantityChange(Math.max(1, Number(e.target.value) || 1))}
+            type="text"
+            inputMode="numeric"
+            value={quantityInput}
+            aria-label="Shares"
+            aria-invalid={Boolean(quantityError)}
+            aria-describedby={quantityError ? quantityErrorId : undefined}
+            onChange={(e) => onQuantityChange(e.target.value)}
             className="h-12 w-20 rounded-cell border border-line-strong bg-well px-2 text-center font-mono text-[15px] font-bold tabular-nums text-ink-title outline-none focus:border-blue-focus/50 focus:ring-2 focus:ring-blue-focus/10 transition-all"
           />
           <span className="text-[9px] text-ink-dim/80">shares</span>
         </div>
       </div>
+
+      {quantityError && <p id={quantityErrorId} role="alert" className="text-xs text-negative">{quantityError}</p>}
 
       {/* Live price card */}
       {(quoteLoading || quoteError || quote) && (
@@ -313,7 +322,7 @@ export function PaperTickerInput({
                 </div>
 
                 {/* Order value summary */}
-                <div className="flex items-center justify-between rounded-cell border border-line/70 bg-ground px-3 py-2.5">
+                {estimatedValue !== null && <div className="flex items-center justify-between rounded-cell border border-line/70 bg-ground px-3 py-2.5">
                   <div className="flex items-center gap-2">
                     <div className="grid h-7 w-7 place-items-center rounded-cell border border-pending/20 bg-blue-tint">
                       <Zap size={13} className="text-pending" />
@@ -331,7 +340,7 @@ export function PaperTickerInput({
                       {quote.currency === 'AUD' ? 'A$' : '$'}{quote.price?.toFixed(2)} × {quantity}
                     </p>
                   </div>
-                </div>
+                </div>}
               </>
             )}
           </div>
