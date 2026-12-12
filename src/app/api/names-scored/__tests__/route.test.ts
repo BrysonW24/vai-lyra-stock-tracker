@@ -33,6 +33,16 @@ describe('how many names are scored', () => {
     expect(await count()).toBe(3);
   });
 
+  it('returns the completed-run counts separately from latest visible signals', async () => {
+    getDashboardData.mockResolvedValue({
+      mode: 'supabase', tickers: [], signals: [{ symbol: 'AAA' }],
+      latestRun: { coverage: { listed: 5, scored: 2, priceOnly: 1 } },
+    });
+    const body = await (await GET(ordinaryRequest())).json();
+    expect(body.count).toBe(1);
+    expect(body.coverage).toEqual({ listed: 5, scored: 2, priceOnly: 1 });
+  });
+
   it('reads once and then serves the kept count', async () => {
     getDashboardData.mockResolvedValue({ mode: 'supabase', tickers: [], signals: [{}, {}] });
     expect(await count()).toBe(2);
