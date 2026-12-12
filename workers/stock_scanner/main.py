@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
+from math import isfinite
 
 from workers.stock_scanner.added_names import after_baseline, read_added_names, with_readings
 from workers.stock_scanner.alert_engine import (
@@ -80,9 +81,11 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
         LOGGER.warning("No candles returned for %s", ticker.symbol)
         return _TickerScan(not_scored="the provider returned no data")
 
+    priced_candles = [c for c in candles if c.close is not None and isfinite(c.close) and c.close > 0]
     listings = getattr(provider, "listings", None)
     listing = listings.get(provider_symbol) if isinstance(listings, dict) else None
-    reason = unhealthy_reason(ticker, candles, listing, datetime.now(timezone.utc))
+    # A recent row with no close cannot make an old price look current.
+    reason = unhealthy_reason(ticker, priced_candles or candles, listing, datetime.now(timezone.utc))
     if reason:
         # Nothing is stored: for a reused symbol these are another security's bars.
         LOGGER.warning("Not scoring %s: %s", ticker.symbol, reason)
@@ -92,7 +95,9 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     if len(indicators) < 3:
         # Too little history to score yet - still store what exists so the baseline accrues.
         LOGGER.warning("Not enough indicators for %s", ticker.symbol)
-        return _TickerScan(candles_saved=repository.save_candles(candles), has_history=True)
+        # A dated bar with no finite positive close is not a usable price. Keep it out of both
+        # coverage and the public "prices only" count even if the provider returned rows.
+        return _TickerScan(candles_saved=repository.save_candles(candles), has_history=bool(priced_candles))
 
     latest, previous, two_periods_ago = indicators[-1], indicators[-2], indicators[-3]
 
@@ -331,6 +336,7 @@ def main() -> None:
         tickers_with_history = 0
         failed_symbols: list[str] = []
         stale_symbols: list[str] = []
+        price_only_symbols: list[str] = []
         alert_errors = 0
 
         for ticker in tickers:
@@ -349,6 +355,8 @@ def main() -> None:
                 stale_symbols.append(ticker.symbol)
             signal = scan.signal
             if signal is None:
+                if scan.has_history:
+                    price_only_symbols.append(ticker.symbol)
                 continue
 
             latest_by_symbol[ticker.symbol] = scan.latest
@@ -596,7 +604,22 @@ def main() -> None:
             error_message="; ".join(problems) or None,
             # Universe symbols only. This table is readable with the browser's anon key, so what
             # anyone holds or watches must never be written to it.
-            payload={"symbols_scanned": sorted(signal_by_symbol.keys()), "symbols_not_scored": stale_symbols, "symbols_failed": sorted(failed_symbols)},
+            payload={
+                "symbols_scanned": sorted(signal_by_symbol.keys()),
+                "symbols_not_scored": stale_symbols,
+                "symbols_failed": sorted(failed_symbols),
+                # Versioned, same-run public-universe coverage. Readers must leave older run
+                # records without this object unknown; listed minus scored includes failed and
+                # unpriced names. finished_at on this row is the snapshot's completion time.
+                "scan_coverage": {
+                    "version": 1,
+                    "universe": "active_scan_tickers",
+                    "listed_count": len(tickers),
+                    "scored_count": len(signal_by_symbol),
+                    "price_only_count": len(price_only_symbols),
+                    "price_only_symbols": sorted(price_only_symbols),
+                },
+            },
         )
         LOGGER.info(
             "Scanner finished: tickers=%s candles=%s indicators=%s signals=%s portfolio_overlays=%s watchlist_overlays=%s alerts=%s failed_tickers=%s",
