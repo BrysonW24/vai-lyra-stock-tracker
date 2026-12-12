@@ -25,7 +25,8 @@ export type AiFeature =
   | 'findings_view'
   | 'research_analyst'
   | 'trade_readiness'
-  | 'smart_money';
+  | 'smart_money'
+  | 'market_story';
 
 export interface RenderedPrompt {
   system: string;

@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.228.0] - 2026-12-13
+
+Readable trade log, sourced Market Story and honest first views.
+
+### Changed
+
+- The Trade log table uses readable desktop text and a named caption with clear column headers.
+- The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.
+- If no free model or checked answer is available, the sourced story remains in its original wording.
+- Notification switches stay visibly off until your settings load, so signed-out defaults do not look active.
+- Charts opens on public context when your book is empty and keeps the add-holding guidance in Portfolio.
+
 ## [0.227.0] - 2026-12-13
 
 Price session dates follow the price bar.
@@ -4768,7 +4780,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...HEAD
+[0.228.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...v0.228.0
 [0.227.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...v0.227.0
 [0.226.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...v0.226.0
 [0.225.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...v0.225.0
