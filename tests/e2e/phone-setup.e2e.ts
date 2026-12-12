@@ -62,7 +62,7 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
 
   for (const [name, title] of [
     ['strategy', /Choose your trading strategy/],
-    ['context', /operating context/],
+    ['context', /Your money \(optional\)/],
   ] as const) {
     await heading(title);
     await fits(page, name);

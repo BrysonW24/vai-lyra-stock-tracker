@@ -30,7 +30,7 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
   }
   await checkTargets(main.locator('button[aria-pressed]:visible'), 10);
   await skip.click();
-  await expect(main.getByRole('heading', { name: /operating context/i }).first()).toBeVisible();
+  await expect(main.getByRole('heading', { name: /Your money \(optional\)/i }).first()).toBeVisible();
   const simulations = main.getByRole('switch', { name: 'Enable portfolio simulations' });
   if (await simulations.getAttribute('aria-checked') === 'false') await simulations.click();
   await expect(main.getByRole('textbox', { name: 'Default trade amount' })).toBeVisible();

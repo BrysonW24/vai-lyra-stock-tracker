@@ -340,7 +340,7 @@ export const ONBOARDING_STEPS = [
   {
     id: 7,
     name: 'Capital Context',
-    title: 'Set your operating context.',
+    title: 'Your money (optional)',
     skipAvailable: true,
   },
   {

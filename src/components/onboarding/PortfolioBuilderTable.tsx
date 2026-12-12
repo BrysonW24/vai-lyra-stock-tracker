@@ -50,7 +50,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
   };
 
   return (
-    <div className="space-y-3">
+    <div data-setup-form className="space-y-3">
       <p className="text-[11px] leading-snug text-ink-2">
         Add what you own - type any ticker (US or ASX) and we&apos;ll pull it live. Quantity and average price are
         required for portfolio value{isSupabaseConfigured() ? ' and performance alerts' : ' and profit or loss'}.
@@ -161,9 +161,10 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
 
       {!hideContinue && (
         <button
+          data-setup-primary
           onClick={onNext}
           disabled={!portfolio.every(h => isHeld(h.symbol) || (h.quantity != null && h.quantity > 0 && h.averageBuyPrice != null && h.averageBuyPrice > 0))}
-          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Continue
         </button>
