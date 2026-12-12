@@ -8,11 +8,13 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.228.0] - 2026-12-13
 
-Trade log table is easier to read.
+Readable trade log and optional sourced Market Story explanation.
 
 ### Changed
 
 - The Trade log table uses readable desktop text and a named caption with clear column headers.
+- The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.
+- If no free model or checked answer is available, the sourced story remains in its original wording.
 
 ## [0.227.0] - 2026-12-13
 
