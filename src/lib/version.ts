@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.219.515',
+    date: '2026-12-13',
+    title: 'Refuse fractional DCA months',
+    highlights: [
+      'Dollar-cost averaging keeps a fractional month visible and asks for a whole number before calculating purchases.',
+    ],
+  },
+  {
     version: '0.219.0',
     date: '2026-12-13',
     title: 'Keep the latest news and its ticker tags together',
