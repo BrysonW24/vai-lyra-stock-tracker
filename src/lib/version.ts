@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.227.238',
+    date: '2026-12-13',
+    title: 'RSI source notes on Home and Radar',
+    highlights: [
+      'Home and Radar show where each RSI came from beside the figure, with an available price-data read time or an honest saved-calculation and sample explanation.',
+    ],
+  },
+  {
     version: '0.227.0',
     date: '2026-12-13',
     title: 'Price session dates follow the price bar',

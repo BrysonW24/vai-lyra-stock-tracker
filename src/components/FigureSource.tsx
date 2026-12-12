@@ -15,13 +15,15 @@ interface FigureSourceProps {
   /** What the figure is called, for the button's label. */
   label: string;
   sourceText?: FigureSourceText;
+  /** Use a viewport note inside clipped cards and scrollable tables. */
+  fixed?: boolean;
 }
 
 /**
  * Tap a figure's "i" to see where it comes from, how it is worked out and when it was read (row 521, D1).
  * The words come from the figure register's plain-language entries; the frontend explains, it never recomputes.
  */
-export function FigureSource({ id, asOf, sample = false, label, sourceText }: FigureSourceProps) {
+export function FigureSource({ id, asOf, sample = false, label, sourceText, fixed = false }: FigureSourceProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -52,7 +54,7 @@ export function FigureSource({ id, asOf, sample = false, label, sourceText }: Fi
       {open && (
         <>
           <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden />
-          <span role="note" className="absolute right-0 top-5 z-50 block w-64 rounded-cell border border-line-strong bg-chrome p-2.5 text-left font-sans normal-case tracking-normal shadow-2xl">
+          <span role="note" className={`${fixed ? 'fixed left-1/2 top-1/2 max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2' : 'absolute right-0 top-5'} z-50 block w-64 rounded-cell border border-line-strong bg-chrome p-2.5 text-left font-sans normal-case tracking-normal shadow-2xl`}>
             {sample ? (
               <span className="block text-[11px] leading-snug text-ink-2">Sample figure: not read from a market source.</span>
             ) : (
