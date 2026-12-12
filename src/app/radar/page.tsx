@@ -6,6 +6,7 @@ import { formatNumber } from '@/lib/format';
 import { pageTitleClass } from '@/lib/ui';
 import { SourceLink } from '@/components/SourceLink';
 import { SoloWatchCount } from '@/components/radar/SoloWatchCount';
+import { ScanCoverageLine } from '@/components/ScanCoverageLine';
 
 export const metadata = { title: 'Signal Radar' };
 
@@ -28,6 +29,7 @@ export default async function RadarPage() {
               <p className="mt-1 font-mono text-xs text-ink-3">
                 {formatNumber(data.signals.length, 0)} names scored | {strong} strong | {weakening} risk | scored on daily bars
               </p>
+              <ScanCoverageLine data={data} className="mt-1" />
               {!soloMode && (
                 // Audit V1 timeframe disclosure: in full mode the worker stores/alerts on hourly bars
                 // while this radar recomputes the score on daily bars, so the two can legitimately differ.

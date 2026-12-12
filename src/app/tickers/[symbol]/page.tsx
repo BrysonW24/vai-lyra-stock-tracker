@@ -1,4 +1,5 @@
 import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
+import { ScanCoverageLine } from '@/components/ScanCoverageLine';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
@@ -15,7 +16,6 @@ import { getInsiderFilings } from '@/lib/emerging-winner/insider-filings';
 import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
-import { listedCount } from '@/lib/scan-coverage';
 import { lookupMarketQuote } from '@/lib/market/quote';
 
 interface TickerPageProps {
@@ -56,14 +56,15 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
       : { valid: false };
     return (
       <AppShell data={data}>
+        <ScanCoverageLine data={data} className="mx-auto max-w-2xl px-3 pt-3" />
         <TickerNotScanned
           symbol={symbol}
           retired={retired}
           asxClose={asxClose}
           asxFundamentals={asxFundamentals}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
-          scannedCount={data.signals.length}
-          listedCount={listedCount()}
+          scannedCount={data.latestRun.coverage?.scored ?? data.signals.length}
+          listedCount={data.latestRun.coverage?.listed}
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
@@ -79,6 +80,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        <ScanCoverageLine data={data} />
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
         <TickerDetail
           signal={signal}

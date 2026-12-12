@@ -3,6 +3,7 @@ import { AppShell } from '@/components/AppShell';
 import { LatestBriefing } from '@/components/briefing/LatestBriefing';
 import { CheckInCard } from '@/components/preferences/CheckInCard';
 import { MarketReadView } from '@/components/updates/MarketReadView';
+import { ScanCoverageLine } from '@/components/ScanCoverageLine';
 import { SoloMarketRead, SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 import { getBriefings } from '@/lib/briefing-live';
@@ -37,6 +38,7 @@ export default async function UpdatesPage() {
   return (
     <AppShell data={data} publicPage>
       <div className="space-y-6 pb-28 xl:pb-6">
+        <ScanCoverageLine data={data} />
         {solo ? (
           <Suspense fallback={<SoloMarketReadView read={undefined} />}>
             <SoloMarketRead />

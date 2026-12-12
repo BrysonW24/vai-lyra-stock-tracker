@@ -1,4 +1,27 @@
 import { demoDashboardData } from '@/lib/demo-data';
+import type { ScannerRun, ScannerRunStatus } from '@/types/scanner';
+
+/** The worker's v1 public-universe counts are one indivisible completed-run record. */
+export function readScanCoverage(
+  status: ScannerRunStatus,
+  payload: Record<string, unknown> | null | undefined,
+): NonNullable<ScannerRun['coverage']> | null {
+  if (status !== 'success') return null;
+  const raw = payload?.scan_coverage;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  if (record.version !== 1 || record.universe !== 'active_scan_tickers') return null;
+  const [listed, scored, priceOnly] = [record.listed_count, record.scored_count, record.price_only_count];
+  if (![listed, scored, priceOnly].every((count) => Number.isSafeInteger(count) && (count as number) >= 0)) return null;
+  if ((scored as number) + (priceOnly as number) > (listed as number)) return null;
+  return { listed: listed as number, scored: scored as number, priceOnly: priceOnly as number };
+}
+
+export function scanCoverageText(coverage: ScannerRun['coverage'] | null | undefined): string {
+  return coverage
+    ? `Scored on the last completed scan: ${coverage.scored} of ${coverage.listed} listed names. Prices only: ${coverage.priceOnly}.`
+    : 'Coverage counts are unavailable for the last completed scan.';
+}
 
 /**
  * Two numbers people mistake for each other: how many names Lyra LISTS (it can read a price for each), and how

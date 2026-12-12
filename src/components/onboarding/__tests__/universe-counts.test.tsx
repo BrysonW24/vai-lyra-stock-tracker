@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The setup screen states one total: the sector tiles are the same names, so they add up to it. */
+/** Setup keeps completed-run coverage separate from today's visible score categories. */
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketUniverseSelector } from '../MarketUniverseSelector';
@@ -20,10 +20,10 @@ afterEach(() => {
 });
 
 describe('the sector tiles', () => {
-  it('add up to the total stated above them', async () => {
+  it('keeps sector tile counts separate from same-run scan coverage', async () => {
     const categories = { semiconductor: 40, software: 30, ai_infrastructure: 12, something_new: 10, unknown: 7 };
-    const { container } = show({ count: 99, categories });
-    await waitFor(() => expect(screen.getByText(/continuously scans 99 US/)).toBeTruthy());
+    const { container } = show({ count: 99, categories, coverage: { listed: 110, scored: 95, priceOnly: 8 } });
+    await waitFor(() => expect(screen.getByText(/Scored on the last completed scan: 95 of 110 listed names\. Prices only: 8\./)).toBeTruthy());
     expect(tileFigures(container).reduce((sum, n) => sum + n, 0)).toBe(99);
     expect(screen.getByTitle('Other · 17 names')).toBeTruthy();
     // Other is a tile, not a sector.
@@ -32,7 +32,8 @@ describe('the sector tiles', () => {
 
   it('are what the step says is scanned, not one sector word', async () => {
     const { container } = show({ count: 9, categories: { semiconductor: 4, consumer_internet: 3, small_cap_emergence: 2 } });
-    await waitFor(() => expect(screen.getByText(/9 US \(NASDAQ\/NYSE\) names across 3 sectors - about twice an hour/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Lyra scans US \(NASDAQ\/NYSE\) names about twice an hour/)).toBeTruthy());
+    expect(container.textContent).toContain('current scored names span 3 sectors');
     expect(container.textContent).not.toMatch(/\btech\b/i);
   });
 
@@ -54,7 +55,7 @@ describe('the sector tiles', () => {
 
   it('are not drawn, and no sector is named as scanned, when the list cannot be read', async () => {
     const { container } = show({ count: null, categories: null });
-    await waitFor(() => expect(screen.getByText(/The list of what is scanned could not be read/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Coverage counts are unavailable/)).toBeTruthy());
     expect(container.textContent).not.toMatch(/sectors|Semiconductors|Emerging small caps/i);
   });
 

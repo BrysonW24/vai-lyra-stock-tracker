@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.232.1',
+    date: '2026-12-13',
+    title: 'Show completed scan coverage consistently',
+    highlights: [
+      'Radar, name pages, setup, Updates and Settings read listed, scored and price-only counts from one completed public scan. Older or failed scans show that coverage is unavailable, and Solo keeps its separate daily-session truth.',
+    ],
+  },
+  {
     version: '0.232.0',
     date: '2026-12-13',
     title: 'Measure same-run scan coverage',
