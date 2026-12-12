@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.217.1] - 2026-12-13
+
+Ask Lyra checks watchlist claims against the reader list.
+
+### Changed
+
+- Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader actually shared.
+
 ## [0.216.0] - 2026-12-13
 
 Alert and trade input validation and scan schedule guidance.
@@ -4648,7 +4656,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.1...HEAD
+[0.217.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.1
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...v0.214.0

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGrounding } from '@/lib/ai/chat-context';
+import { buildGrounding, buildSoloDeviceGrounding } from '@/lib/ai/chat-context';
 import { demoDashboardData } from '@/lib/demo-data';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { guardWatchlistClaims, plainChips, watchlistFromGrounding } from '@/lib/ai/watchlist-claims';
@@ -28,6 +28,24 @@ describe('row 511: an empty watchlist is said plainly and no scan name is called
     expect(out.wrong).toContain(top);
     expect(out.text).toContain('Your watchlist is empty.');
     expect(out.text).not.toContain('only watchlist entry');
+  });
+
+  it('does not let an invented ticker become a watchlist entry', () => {
+    const g = buildGrounding(emptyList, NOW);
+    const out = guardWatchlistClaims('ZZZZ is the only watchlist entry.', g);
+    expect(out).toEqual({ text: 'Your watchlist is empty.', wrong: ['ZZZZ'] });
+  });
+
+  it('uses the reader device list after sample data, including comma-delimited entries', () => {
+    const g = `${buildGrounding(demoDashboardData, NOW)}\n${buildSoloDeviceGrounding({ holdings: [], watchlist: [{ symbol: 'BHP.AX', targetBuyPrice: 38 }] }, demoDashboardData)}`;
+    expect(watchlistFromGrounding(g).symbols).toEqual(new Set(['BHP.AX']));
+    expect(guardWatchlistClaims('NVDA is on your watchlist.', g).wrong).toContain('NVDA');
+    expect(guardWatchlistClaims('BHP.AX is on your watchlist.', g).wrong).toEqual([]);
+  });
+
+  it('does not describe a private Solo watchlist as empty', () => {
+    const g = `${buildGrounding(demoDashboardData, NOW)}\n${buildSoloDeviceGrounding({ withheld: true, holdings: [], watchlist: [] }, demoDashboardData)}`;
+    expect(guardWatchlistClaims('NVDA is on your watchlist.', g).text).toContain("I can't see your watchlist");
   });
 
   it('leaves a true sentence, a denial and the scan status alone', () => {
