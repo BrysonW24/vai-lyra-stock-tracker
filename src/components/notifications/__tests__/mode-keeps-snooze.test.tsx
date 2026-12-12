@@ -100,3 +100,30 @@ describe('choosing an alert mode on the notification screen', () => {
     expect(loadAlertPrefs().mutedUntil).toBeNull();
   });
 });
+
+describe('minimum notification score (row 515)', () => {
+  it('keeps malformed drafts and sends only an accepted number', async () => {
+    const patches = account(false, null);
+    render(<PushNotificationSetup />);
+
+    const score = screen.getByRole('textbox', { name: 'Minimum signal score' }) as HTMLInputElement;
+    await waitFor(() => expect(score.matches(':disabled')).toBe(false));
+    expect(score.getAttribute('inputmode')).toBe('numeric');
+    const accepted = score.value;
+    const saveButtons = () => screen.getAllByRole('button', { name: 'Save preferences' }) as HTMLButtonElement[];
+
+    for (const value of ['', '-1', '100.5', '101', '1e2']) {
+      fireEvent.change(score, { target: { value } });
+      expect(score.value).toBe(value);
+      expect(screen.getByText(`Enter a whole number from 0 to 100. Still using ${accepted}.`)).toBeTruthy();
+      expect(saveButtons().every((button) => button.disabled)).toBe(true);
+    }
+    expect(patches).toEqual([]);
+
+    fireEvent.change(score, { target: { value: '0' } });
+    expect(score.getAttribute('aria-invalid')).toBeNull();
+    fireEvent.click(saveButtons()[0]);
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]?.minRelevanceScore).toBe(0);
+  });
+});
