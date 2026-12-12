@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.215.2',
+    date: '2026-12-13',
+    title: 'Keep the latest news and its ticker tags together',
+    highlights: ['News uses a bounded feed that keeps each article with its ticker tags.'],
+  },
+  {
     version: '0.215.0',
     date: '2026-12-12',
     title: 'Ticker price history and card recovery',
