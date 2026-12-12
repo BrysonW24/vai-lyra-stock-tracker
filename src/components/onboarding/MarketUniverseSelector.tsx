@@ -5,6 +5,8 @@ import { MarketUniverseSelection } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { SOLO_SCORED } from '@/lib/onboarding';
+import { scanCoverageText } from '@/lib/scan-coverage';
+import type { ScannerRun } from '@/types/scanner';
 
 /** The stored categories of the scanned names (stock_tickers.category), as a reader sees them. */
 const CATEGORY_LABELS: Record<string, string> = {
@@ -69,22 +71,23 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   // The count the ticker page states. No figure is shown until it arrives; null means it cannot be read.
   const [count, setCount] = useState<number | null | undefined>(undefined);
   const [byCategory, setByCategory] = useState<Record<string, number> | null>(null);
+  const [coverage, setCoverage] = useState<ScannerRun['coverage'] | null>(null);
   useEffect(() => {
     if (solo) return;
     let live = true;
     fetch('/api/names-scored')
       .then((res) => res.json())
-      .then((body: { count?: number | null; categories?: Record<string, number> | null }) => {
+      .then((body: { count?: number | null; categories?: Record<string, number> | null; coverage?: ScannerRun['coverage'] | null }) => {
         if (!live) return;
         setCount(body.count ?? null);
         setByCategory(body.categories ?? null);
+        setCoverage(body.coverage ?? null);
       })
       .catch(() => live && setCount(null));
     return () => {
       live = false;
     };
   }, [solo]);
-  const unread = count === null ? ' The list of what is scanned could not be read.' : '';
   // Read with the total, so the tiles add up to it. A category with no label is counted under Other.
   // No sector is named until the read returns it. Solo has no read, so it names none.
   const counted = new Map<string, number>();
@@ -102,7 +105,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         {PILOT_OPENING}{' '}
         {solo
           ? `Without an account, Lyra scores ${SOLO_SCORED}; others show price only. The account scan covers more US names across sectors.`
-          : `Lyra continuously scans ${count ? `${count} ` : ''}US (NASDAQ/NYSE) names${sectors && byCategory ? ` across ${sectors} sector${sectors === 1 ? '' : 's'}` : ''} - about twice an hour.${unread}`}{' '}
+          : `Lyra scans US (NASDAQ/NYSE) names about twice an hour. ${scanCoverageText(coverage)}${sectors && byCategory ? ` The current scored names span ${sectors} sector${sectors === 1 ? '' : 's'}.` : ''}`}{' '}
         Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
 
