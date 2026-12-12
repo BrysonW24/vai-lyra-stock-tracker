@@ -95,7 +95,7 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
         # honesty fix was built to propagate, set status="success" anyway, and the tables sat
         # empty under a green step. A persist failure must reach the outer handler and exit non-zero.
         if repo.enabled and provider.is_live:
-            _persist_events_to_supabase(repo, events)
+            event_sources = _persist_events_to_supabase(repo, events)
             _persist_ipos_to_supabase(repo, ipos)
             # Event risk is derived from the events; only meaningful (and only persisted) for real ones.
             # With no earnings calendar every ticker would be written as "no event risk".
@@ -103,7 +103,7 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
                 ambiguous = ambiguous_earnings_symbols(events)
                 risk_events = [event for event in events if not (event.type == "earnings" and event.ticker and event.ticker.upper() in ambiguous)]
                 if risk_events:
-                    summary["event_risks_computed"] = _compute_and_persist_event_risks(repo, tickers, risk_events)
+                    summary["event_risks_computed"] = _compute_and_persist_event_risks(repo, tickers, risk_events, event_sources)
         elif repo.enabled:
             logger.info("demo events provider (no FINNHUB_API_KEY) - fetched for shape, NOT persisted to live tables")
 
@@ -137,14 +137,14 @@ def ambiguous_earnings_symbols(events: list) -> set[str]:
     return {symbol for symbol, dates in dates_by_symbol.items() if len(dates) > 1}
 
 
-def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_days: int = 30) -> None:
+def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_days: int = 30) -> dict[str, dict[str, str]]:
     """
     Persist calendar events to Supabase table `company_events`.
     Guarded: if client is None, return silently.
     """
     if not repo.client:
         logger.debug("Supabase not enabled; skipping event persistence")
-        return
+        return {}
 
     # NOTE: this used to wrap the upsert in `except Exception: logger.error(...)` and return normally.
     # That made a write failure INVISIBLE: run_events_worker went on to set status="success", the
@@ -162,6 +162,7 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_d
         logger.warning("Skipping ambiguous earnings dates for %d ticker(s): %s", len(ambiguous), ", ".join(sorted(ambiguous)))
 
     records = []
+    sources: dict[str, dict[str, str]] = {}
     for event in events:
         if event.type == "earnings" and event.ticker and event.ticker.upper() in ambiguous:
             continue
@@ -176,6 +177,7 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_d
             **provenance("Finnhub earnings and economic calendar", EVENTS_SOURCE_URL),
         }
         records.append(record)
+        sources[event.id] = {key: record[key] for key in ("source_name", "source_url", "read_at")}
 
     if records:
         upsert_with_provenance(repo.client, "company_events", records, "event_id")
@@ -193,6 +195,7 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_d
         )
         if removed:
             logger.info(f"Dropped {removed} superseded or ambiguous upcoming earnings rows")
+    return sources
 
 
 def drop_moved_earnings(client, kept_ids: set[str], window_days: int = 30, today: date | None = None, ambiguous_symbols: set[str] | None = None) -> int:
@@ -269,7 +272,8 @@ def _persist_ipos_to_supabase(repo: SupabaseRepository, ipos: list) -> None:
 
 
 def _compute_and_persist_event_risks(
-    repo: SupabaseRepository, tickers: list, events: list
+    repo: SupabaseRepository, tickers: list, events: list,
+    event_sources: dict[str, dict[str, str]] | None = None,
 ) -> int:
     """
     Compute event risk for each active ticker and persist to Supabase.
@@ -308,18 +312,32 @@ def _compute_and_persist_event_risks(
         risk = event_risk_for_ticker(ticker.symbol, signal_status, event_dicts, today)
         count += 1
 
+        contributors = [
+            event for event in event_dicts
+            if event.get("ticker") and event["ticker"].upper() == ticker.symbol.upper()
+            and 0 <= (date.fromisoformat(event["date"]) - date.fromisoformat(today)).days <= 7
+            and (
+                (risk == "elevated" and event["importance"] == "high")
+                or (risk == "moderate" and event["importance"] == "medium")
+            )
+        ]
+        source = next((event_sources[event["id"]] for event in contributors if event_sources and event["id"] in event_sources), None)
         risk_records.append(
             {
                 "symbol": ticker.symbol,
                 "event_risk": risk,
                 "risk_date": today,
                 "computed_at": datetime.now(timezone.utc).isoformat(),
+                "source_event_ids": [event["id"] for event in contributors] or None,
+                "source_name": source["source_name"] if source else None,
+                "source_url": source["source_url"] if source else None,
+                "read_at": source["read_at"] if source else None,
             }
         )
 
     # Persist to Supabase if enabled
     if repo.client and risk_records:
-        repo.client.table("event_risks").upsert(risk_records, on_conflict="symbol,risk_date").execute()
+        upsert_with_provenance(repo.client, "event_risks", risk_records, "symbol,risk_date")
         logger.info(f"Persisted event risk for {len(risk_records)} tickers")
 
     return count
