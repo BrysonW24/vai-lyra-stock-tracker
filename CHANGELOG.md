@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.228.1] - 2026-12-13
+
+Solo setup skips unavailable alerts.
+
+### Changed
+
+- Solo setup goes straight from the money question to the app, with step counts and saved progress matching the questions it can answer.
+
 ## [0.228.0] - 2026-12-13
 
 Readable trade log, sourced Market Story and honest first views.
@@ -4780,7 +4788,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.1...HEAD
+[0.228.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.228.1
 [0.228.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...v0.228.0
 [0.227.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...v0.227.0
 [0.226.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...v0.226.0
