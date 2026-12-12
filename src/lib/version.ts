@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.216.1',
+    date: '2026-12-13',
+    title: 'Clearer first visits and briefing signup',
+    highlights: [
+      'Welcome explains the US tech scanner in plain words, separates account signup from the read-only demo, and marks example figures. While the evening briefing is paused, readers can sign up with just email. Research pages withhold invented filings, flows and Emerging Winners candidates.',
+    ],
+  },
+  {
     version: '0.216.0',
     date: '2026-12-13',
     title: 'Alert and trade input validation and scan schedule guidance',
