@@ -95,6 +95,14 @@ first in every session.
 
 ## Layer 3 - The test harness
 
+- **Fixture provenance (row 559):** For a test that claims compatibility with an external
+  producer, use a sanitised real export, an official example, or output captured from the
+  real producer. Record the source beside the fixture and preserve the shape when redacting.
+  Label hand-written inputs as synthetic and use them to exercise parser cases without
+  claiming producer compatibility. The broker import inventory in
+  `src/lib/portfolio-import/__tests__/fixture-shapes.test.ts` tracks which CSV headers
+  have been checked against a real export.
+
 - **Frontend/unit:** Vitest - `npm run test` (`tests/*.test.ts` + colocated
   `src/**/__tests__/`). Route handlers get direct-invocation tests; Supabase is faked
   with thenable query fakes (see `dispatch-sweep.test.ts` for the pattern).
