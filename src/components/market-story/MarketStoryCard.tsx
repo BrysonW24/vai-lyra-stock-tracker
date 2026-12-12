@@ -162,7 +162,7 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
               <button type="button" onClick={explain} disabled={explaining} className="min-h-[44px] rounded-cell border border-line px-3 text-sm font-semibold text-accent disabled:opacity-60">
                 {explaining ? 'Checking the explanation...' : 'Explain these facts with a free model'}
               </button>
-              {loaded.state === 'ready' && loaded.payload.mode === 'solo' && <p className="text-xs text-ink-3">This explanation uses public facts only. Your device book stays on this device.</p>}
+              <p className="text-xs text-ink-3">This explanation uses public market facts only. Your holdings and watchlist are not sent to the model.</p>
               {explainFailed && <p className="text-xs text-ink-3">A checked model explanation is unavailable. The sourced story below is still here.</p>}
               {explained && (
                 <section aria-label="Checked model explanation" className="rounded-cell border border-line p-3">

@@ -85,6 +85,7 @@ describe('MarketStoryCard', () => {
     vi.stubGlobal('fetch', fetchMock);
     const { container } = render(<MarketStoryCard full />);
     const button = await screen.findByRole('button', { name: /Explain these facts with a free model/ });
+    expect(screen.getByText(/holdings and watchlist are not sent to the model/)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fireEvent.click(button);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));

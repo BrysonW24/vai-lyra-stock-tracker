@@ -28,8 +28,8 @@ export async function POST(request: NextRequest) {
     if (creds.source !== 'free_pool') return NextResponse.json({ ok: false, reason: 'no_key' });
 
     const payload = await loadStoryPayload();
-    // Solo device book is never submitted or read here; only server-owned public facts enter the prompt.
-    const story = composeStory({ ...payload, now: new Date(payload.now), timeZone: readerZone(guard.body.timeZone), solo: payload.mode === 'solo', held: payload.mode === 'solo' ? [] : payload.held, watched: payload.mode === 'solo' ? [] : payload.watched });
+    // Public facts only in every mode: neither account nor device book may select a model fact.
+    const story = composeStory({ ...payload, now: new Date(payload.now), timeZone: readerZone(guard.body.timeZone), solo: payload.mode === 'solo', held: [], watched: [] });
     if (!story.enough) return NextResponse.json({ ok: false, reason: 'not_enough' });
     const facts = story.beats.flatMap((beat) => beat.facts)
       .filter((fact) => !detectInjectionAttempt(fact.text) && !detectInjectionAttempt(fact.quote ?? ''))
