@@ -73,13 +73,28 @@ describe('a radar row on a phone', () => {
 });
 
 describe('the radar filters on a phone', () => {
+  it('keeps forming engine setups separate from names the reader saved', () => {
+    const forming = signals.find((signal) => signal.status === 'watchlist_setup')!;
+    const saved = signals.find((signal) => signal.status === 'strong_setup')!;
+    const { container } = render(<SignalTable signals={[forming, saved]} watchlistSymbols={[saved.symbol]} />);
+    const filters = within(screen.getByRole('group', { name: 'Filter the radar on a phone' }));
+
+    fireEvent.click(filters.getByRole('button', { name: 'Forming' }));
+    expect(phoneRows(container).map((row) => row.textContent)).toEqual([expect.stringContaining(forming.symbol)]);
+    expect(container.querySelector('[data-filter-gloss]')?.textContent).toContain('not names you saved');
+
+    fireEvent.click(filters.getByRole('button', { name: 'Your list' }));
+    expect(phoneRows(container).map((row) => row.textContent)).toEqual([expect.stringContaining(saved.symbol)]);
+    expect(within(screen.getByRole('group', { name: 'Filter the radar' })).getByRole('button', { name: 'Your list' }).getAttribute('title')).toContain('Only the names you saved');
+  });
+
   it('open behind one filter control, with 44px choices and no sideways strip', () => {
     render(<SignalTable signals={signals} />);
     const disclosure = document.querySelector('[data-mobile-filters]') as HTMLDetailsElement;
     expect(disclosure.querySelector('summary')?.textContent).toContain('Filter: All');
     expect(classesOf(disclosure.querySelector('div[role="group"]') as Element)).toContain('grid-cols-2');
     const chips = within(screen.getByRole('group', { name: 'Filter the radar on a phone' })).getAllByRole('button');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Watchlist', 'Portfolio', 'Weakening', 'RSI < 50', 'Hist Rising', 'Near 60D Low', 'Above 200MA', 'Delta > 8']);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Forming', 'Your list', 'Portfolio', 'Weakening', 'RSI < 50', 'Hist Rising', 'Near 60D Low', 'Above 200MA', 'Delta > 8']);
     for (const chip of chips) {
       expect(classesOf(chip)).toContain('min-h-11');
     }
