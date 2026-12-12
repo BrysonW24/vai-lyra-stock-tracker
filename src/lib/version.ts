@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.227.1',
+    date: '2026-12-13',
+    title: 'Today dates the facts it can verify',
+    highlights: [
+      'Today labels Lyra scan coverage, uses dated moves and saved price levels from your own names, and dates the next relevant calendar event. Solo levels wait for the share-split check before comparison.',
+    ],
+  },
+  {
     version: '0.227.0',
     date: '2026-12-13',
     title: 'Price session dates follow the price bar',

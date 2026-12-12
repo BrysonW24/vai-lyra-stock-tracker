@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTodayLines, reportNextActions, reportPortfolioActions, type TodayInput } from '@/lib/today';
+import { buildTodayLines, reachedFacts, reportNextActions, reportPortfolioActions, type TodayInput } from '@/lib/today';
 import { computeNextBestActions } from '@/lib/next-best-actions';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { buildLocalPortfolioHoldings, buildLocalWatchlistRows } from '@/lib/local-dashboard';
@@ -63,15 +63,60 @@ describe('Today', () => {
   it('does not claim "nothing" on old prices', () => {
     const needs = line(input({ at: '2026-06-02T20:00:00Z' }), 'needs');
     expect(needs.text).toBe('Nothing reached in the figures Lyra has.');
-    expect(needs.note).toContain('not current');
+    expect(needs.note).toContain('older than');
   });
 
   it('reports a level the reader set and a loss line, without advising', () => {
-    const needs = line(input({ bought: 120, level: 120 }), 'needs');
+    const checked = input({ bought: 120, level: 120 });
+    checked.watchlist[0].levelUnchecked = false;
+    const needs = line(checked, 'needs');
     const said = [needs.text, ...(needs.more ?? [])].join(' ');
     expect(said).toContain('level you set');
     expect(said).toContain('loss line');
     expect(said).not.toMatch(ADVICE);
+  });
+
+  it('does not compare an unchecked Solo level or count it as a reached alert', () => {
+    const unchecked = input({ level: 1000 });
+    expect(unchecked.watchlist[0].levelUnchecked).toBe(true);
+    expect(reachedFacts(unchecked)).toEqual([]);
+    expect(line(unchecked, 'levels').text).toBe('No dated, split-checked price level can be compared.');
+    expect(line(unchecked, 'needs').text).toBe('Nothing reached in the figures Lyra has.');
+    expect(line(unchecked, 'needs').note).toContain('share splits');
+  });
+
+  it('uses a dated Solo quote for a held name outside the scan and does not count old moves', () => {
+    const quote = { NVDA: { price: 102, currency: 'USD', changePercent: 1.7, asOf: '2026-12-06T20:00:00Z' } };
+    const own = { ...input(), signals: [], quotes: quote };
+    own.holdings = buildLocalPortfolioHoldings([{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }] as never, [], quote);
+    expect(line(own, 'changed').text).toContain('NVDA +1.7%');
+    expect(line(own, 'changed').note).toContain('Prices to 7 Dec');
+    expect(line(own, 'market').text).toBe('No market scan is available right now.');
+    own.quotes = { NVDA: { ...quote.NVDA, asOf: '2026-11-01T20:00:00Z' } };
+    expect(line(own, 'changed').text).toContain('No day change is available');
+  });
+
+  it('names the next relevant event with its date and bounds scan coverage', () => {
+    const own = input();
+    own.calendarSource = 'live';
+    own.events = [
+      { id: 'x', ticker: 'NVDA', title: 'Earnings', date: '2026-12-07', type: 'earnings', importance: 'high' },
+      { id: 'y', ticker: 'OTHER', title: 'Other earnings', date: '2026-12-07', type: 'earnings', importance: 'high' },
+    ];
+    expect(line(own, 'ahead').text).toBe('7 Dec: NVDA: Earnings');
+    expect(line(own, 'market').text).toContain('2 names');
+    expect(line(own, 'market').note).toContain('not the whole market');
+  });
+
+  it('reports the closest dated comparable gap, and never treats an old price as reached', () => {
+    const own = input({ level: 95 });
+    own.watchlist[0].levelUnchecked = false;
+    expect(line(own, 'levels').text).toContain('5.3% above your $95.00 level');
+    expect(line(own, 'levels').note).toContain('Price session');
+    own.watchlist[0].currentPrice = 90;
+    own.watchlist[0].priceAsOf = '2026-11-01T05:00:00Z';
+    expect(line(own, 'levels').text).toBe('No dated, split-checked price level can be compared.');
+    expect(reachedFacts(own)).toEqual([]);
   });
 
   it('never shows the sample calendar against a real book', () => {
@@ -79,7 +124,7 @@ describe('Today', () => {
   });
 
   it('draws the overseas line only when there is something to say', () => {
-    expect(buildTodayLines(input()).map((l) => l.id)).toEqual(['changed', 'ahead', 'needs']);
+    expect(buildTodayLines(input()).map((l) => l.id)).toEqual(['market', 'changed', 'levels', 'ahead', 'needs']);
     expect(line({ ...input(), overseas: 'Europe closed higher.' }, 'overseas').text).toBe('Europe closed higher.');
   });
 
