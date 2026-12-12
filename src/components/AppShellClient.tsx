@@ -480,8 +480,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <>
             <AlertStatusBadge />
 
-            {/* Live Wire shortcut - signals first; the live feed is one tap from anywhere.
-                Green pulse = signals are live. Sits to the right of the Live alert control. */}
+            {/* Live Wire shortcut - the feed is one tap from anywhere. The icon has no
+                status dot: a green dot looked like another unread notice on a phone. */}
             <Link
               href="/wire"
               title="Live Wire - the live signal feed"
@@ -489,10 +489,6 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
-              <span className="absolute right-1.5 top-1.5 flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
-              </span>
             </Link>
               </>
             )}
