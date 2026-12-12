@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.231.520] - 2026-12-13
+
+A glossary for reading Lyra.
+
+### Changed
+
+- Education explains score, band, level and reading in one place. The basics walkthrough links directly to those definitions.
+
 ## [0.230.0] - 2026-12-13
 
 Steadier setup questions on desktop.
@@ -4798,7 +4806,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.520...HEAD
+[0.231.520]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.520
 [0.230.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...v0.230.0
 [0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0
 [0.228.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...v0.228.0
