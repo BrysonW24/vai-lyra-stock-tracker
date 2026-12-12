@@ -34,6 +34,7 @@ export const RELEASES: Release[] = [
       'Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader shared.',
       'Market Story marks a failed or unavailable stored news read instead of treating it as a quiet news day.',
       'Welcome explains the US tech scanner in plain words, separates account signup from the read-only demo, and marks example figures. While the evening briefing is paused, readers can sign up with just email. Research pages withhold invented filings, flows and Emerging Winners candidates.',
+      'AI Settings on the account site offers sign-in before showing controls. Solo still keeps its own AI preferences on the device.',
     ],
   },
   {
