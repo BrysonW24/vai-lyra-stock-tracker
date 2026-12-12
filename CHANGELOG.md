@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.217.437] - 2026-12-13
+
+AI settings sign-in state.
+
+### Changed
+
+- AI Settings on the account site offers sign-in before showing controls. Solo still keeps its own AI preferences on the device.
+
 ## [0.217.0] - 2026-12-13
 
 Clearer saved figures, sessions and source context.
@@ -4664,7 +4672,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.437...HEAD
+[0.217.437]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.217.437
 [0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0

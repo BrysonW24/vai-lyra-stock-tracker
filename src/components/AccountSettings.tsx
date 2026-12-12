@@ -164,12 +164,21 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const [clearOpen, setClearOpen] = useState(false);
   const closeClear = useCallback(() => setClearOpen(false), []);
   // Export and delete act on an account; a reader with no session has none to export or delete.
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const canChangeAiSettings = soloMode || signedIn === true;
   useEffect(() => {
-    const supabase = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
-    if (!supabase) return;
+    if (!isSupabaseConfigured()) return;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setSignedIn(false);
+      return;
+    }
     let live = true;
-    supabase.auth.getSession().then(({ data }) => live && setSignedIn(Boolean(data.session))).catch(() => undefined);
+    supabase.auth.getSession().then(({ data }) => {
+      if (live) setSignedIn(Boolean(data.session));
+    }).catch(() => {
+      if (live) setSignedIn(false);
+    });
     return () => {
       live = false;
     };
@@ -380,7 +389,9 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
     <div className="space-y-2.5">
       <div className="terminal-panel rounded-panel px-3 py-2.5">
         <h1 className={pageTitleClass}>{sectionHeader.title}</h1>
-        {section === 'ai' && !statusSettled ? null : <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{sectionHeader.subtitle}</p>}
+        {(section !== 'ai' || (statusSettled && canChangeAiSettings)) && (
+          <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{sectionHeader.subtitle}</p>
+        )}
       </div>
 
       <div className={section === 'account' ? 'grid gap-2.5 lg:grid-cols-2' : 'space-y-2.5'}>
@@ -537,7 +548,20 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         </Panel>
         )}
 
-        {section === 'ai' && (
+        {section === 'ai' && !canChangeAiSettings && (
+          <Panel icon={BrainCircuit} title="AI assistance" subtitle="">
+            {signedIn === null ? (
+              <p role="status" className="text-sm text-ink-2">Checking your sign-in…</p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-ink-2">Sign in to change AI settings on this site.</p>
+                <a href="/auth/login" className={`${buttonPrimary} min-h-11`}>Sign in</a>
+              </div>
+            )}
+          </Panel>
+        )}
+
+        {section === 'ai' && canChangeAiSettings && (
         <div id="ai-settings" className="scroll-mt-4">
           <Panel
             icon={BrainCircuit}

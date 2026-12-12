@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.217.437',
+    date: '2026-12-13',
+    title: 'AI settings sign-in state',
+    highlights: [
+      'AI Settings on the account site offers sign-in before showing controls. Solo still keeps its own AI preferences on the device.',
+    ],
+  },
+  {
     version: '0.217.0',
     date: '2026-12-13',
     title: 'Clearer saved figures, sessions and source context',
