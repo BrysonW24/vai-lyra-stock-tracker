@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.220.0  2026-12-13  Plainer guidance, reliable news and deliberate account deletion
+0.220.0  2026-12-13  Clearer first visits, guidance and account controls
 0.219.0  2026-12-13  Keep the latest news and its ticker tags together
 0.218.0  2026-12-13  Reliable numeric drafts and clearer source coverage
 0.217.0  2026-12-13  Clearer saved figures, sessions and source context

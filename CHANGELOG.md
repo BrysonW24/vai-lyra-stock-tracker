@@ -8,7 +8,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.220.0] - 2026-12-13
 
-Plainer guidance, reliable news and deliberate account deletion.
+Clearer first visits, guidance and account controls.
 
 ### Changed
 
@@ -18,6 +18,7 @@ Plainer guidance, reliable news and deliberate account deletion.
 - Holding setup slides pair a direct action label with measured indicators and explain that it is a view on your rule, not personal advice.
 - Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader shared.
 - Market Story marks a failed or unavailable stored news read instead of treating it as a quiet news day.
+- Welcome explains the US tech scanner in plain words, separates account signup from the read-only demo, and marks example figures. While the evening briefing is paused, readers can sign up with just email. Research pages withhold invented filings, flows and Emerging Winners candidates.
 
 ## [0.219.0] - 2026-12-13
 
