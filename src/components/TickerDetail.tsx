@@ -14,7 +14,6 @@ import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
 import { FigureSource } from '@/components/FigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
-import { ActionStateChip } from '@/components/ActionStateChip';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
 interface TickerDetailProps {
@@ -86,7 +85,6 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
-              <ActionStateChip actionState={signal.actionState} className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent" />
               <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
               <ShareButton
                 title={`${signal.symbol} on Lyra`}
@@ -100,7 +98,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </p>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
-            <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} sample={signal.sample === true} />
+            <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} priceDay={signal.priceDay ?? signal.scoredDay} daily={signal.scoredOn === 'daily'} final={signal.priceFinal !== false} sample={signal.sample === true} />
             <div className="rounded-cell border border-line-strong bg-panel p-2">
               <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{hasHourlyMove ? '1H / 1D' : '1D'}</p><FigureSource id="A03" label="the price movement" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className={`truncate text-sm font-semibold md:text-base ${toneClass(hasHourlyMove ? signal.priceChange1h : signal.priceChange1d)}`}>{hasHourlyMove ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}{formatSignedPercent(signal.priceChange1d)}</p>
