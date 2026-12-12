@@ -18,7 +18,7 @@ describe('CommoditiesCard', () => {
 
   it('labels its notes as samples and shows no price or daily move', () => {
     const { container } = render(<CommoditiesCard />);
-    expect(screen.getByText('Sample notes')).toBeTruthy();
+    expect(screen.getByText('Illustrative commentary.')).toBeTruthy();
     expect(screen.getByText(/notes are illustrative/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/\$\s?\d|[+-]\d+(\.\d+)?%/);
   });

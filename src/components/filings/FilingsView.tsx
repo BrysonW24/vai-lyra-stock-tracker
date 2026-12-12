@@ -106,12 +106,11 @@ export function FilingsView() {
     <div className="space-y-3">
       {(FILINGS_SAMPLE || TRANSCRIPTS_SAMPLE) && (
         <SampleNote>
-          The filings and call quotes below are examples dated May and June 2026, written for this screen. They are not
-          live EDGAR or transcript data - do not rely on any quote.
+          Example data is withheld until verified filings or earnings transcripts are available.
         </SampleNote>
       )}
-      <FilingsSection />
-      <TranscriptSection />
+      {!FILINGS_SAMPLE && <FilingsSection />}
+      {!TRANSCRIPTS_SAMPLE && <TranscriptSection />}
     </div>
   );
 }

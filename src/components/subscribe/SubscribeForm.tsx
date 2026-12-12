@@ -48,7 +48,10 @@ const ctaClass =
  * deep link (the bot learns the chat itself when they tap Start) or "check your inbox".
  */
 export function SubscribeForm({ telegram, email, live = false }: SubscribeFormProps) {
+  const [launchOnly, setLaunchOnly] = useState(false);
+  const launchEmail = !live && email && launchOnly;
   const [channel, setChannel] = useState<SubscribeChannel>(telegram ? 'telegram' : 'email');
+  const delivery = launchEmail ? 'email' : channel;
   const [holdingsText, setHoldingsText] = useState('');
   const [topics, setTopics] = useState<SubscribeTopic[]>([]);
   const [address, setAddress] = useState('');
@@ -73,7 +76,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
     event.preventDefault();
     if (!available) return;
     setError(null);
-    if (topics.includes('holdings') && holdings.length === 0) {
+    if (!launchEmail && topics.includes('holdings') && holdings.length === 0) {
       setError('"Just my holdings" needs at least one holding - add a ticker or pick a topic.');
       return;
     }
@@ -82,7 +85,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
       const response = await fetch('/api/subscribe', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ channel, email: address.trim(), topics, holdings, source: 'subscribe-page' }),
+        body: JSON.stringify({ channel: delivery, email: address.trim(), topics: launchEmail ? [] : topics, holdings: launchEmail ? [] : holdings, source: 'subscribe-page' }),
       });
       const data = (await response.json()) as SubscribeResponse;
       if (!response.ok || !data.ok) {
@@ -169,7 +172,12 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
 
   return (
     <form onSubmit={submit} className="space-y-6" aria-describedby="subscribe-note">
-      <div className="space-y-2">
+      {!live && email && (
+        <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => setLaunchOnly(!launchOnly)}>
+          {launchEmail ? 'Choose topics and delivery' : 'Tell me when it starts'}
+        </button>
+      )}
+      <div hidden={launchEmail} className="space-y-2">
         <label htmlFor="holdings" className={labelClass}>
           1 · What do you hold? <span className="font-normal normal-case tracking-normal text-[#5A6B82]">(optional)</span>
         </label>
@@ -188,7 +196,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         </p>
       </div>
 
-      <div className="space-y-2">
+      <div hidden={launchEmail} className="space-y-2">
         <p className={labelClass}>2 · What do you want to hear about?</p>
         {/* The briefing's own spine: its themes (each a page in the app) and its four standing desks. */}
         <div className="space-y-2" role="group" aria-label="Topics">
@@ -218,8 +226,8 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
       </div>
 
       <div className="space-y-2">
-        <p className={labelClass}>3 · Where should it go?</p>
-        <div className="flex gap-2" role="radiogroup" aria-label="Channel">
+        <p className={labelClass}>{launchEmail ? 'Email me when the briefing starts' : '3 · Where should it go?'}</p>
+        <div hidden={launchEmail} className={launchEmail ? 'hidden' : 'flex gap-2'} role="radiogroup" aria-label="Channel">
           {telegram && (
             <button type="button" role="radio" aria-checked={channel === 'telegram'} onClick={() => setChannel('telegram')} className={channel === 'telegram' ? channelOn : channelOff}>
               <Send size={15} /> Telegram
@@ -231,7 +239,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
             </button>
           )}
         </div>
-        {channel === 'email' && email && (
+        {delivery === 'email' && email && (
           <input
             id="email"
             type="email"
@@ -244,8 +252,10 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
             aria-label="Email address"
           />
         )}
-        {channel === 'telegram' && telegram && <p className="text-xs text-[#5A6B82]">Next you&apos;ll tap one button to open Lyra&apos;s bot - no chat ID, no code.</p>}
+        {delivery === 'telegram' && telegram && <p className="text-xs text-[#5A6B82]">Next you&apos;ll tap one button to open Lyra&apos;s bot - no chat ID, no code.</p>}
       </div>
+
+      {launchEmail && <p className="text-xs text-[#5A6B82]">All themes and desks are included. Confirm your address by email.</p>}
 
       {error && (
         <p className="rounded-xl border border-[#f3a33a]/50 bg-[#f3a33a]/10 px-4 py-3 text-sm text-[#8a5a10]" role="alert">
@@ -260,7 +270,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         aria-disabled={!available}
         aria-describedby={!available ? 'subscribe-off-why' : undefined}
       >
-        {busy ? 'One moment...' : channel === 'telegram' ? 'Continue to Telegram' : 'Send me the briefing'} <ArrowRight size={16} />
+        {busy ? 'One moment...' : launchEmail ? 'Confirm by email' : delivery === 'telegram' ? 'Continue to Telegram' : 'Send me the briefing'} <ArrowRight size={16} />
       </button>
       {!available && <p id="subscribe-off-why" className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
       <p id="subscribe-note" className="text-xs leading-relaxed text-[#5A6B82]">

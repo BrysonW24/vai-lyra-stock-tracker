@@ -188,6 +188,7 @@ function rampColor(index: number): string {
 }
 
 export interface AppShellProps {
+  showBriefingInExplore?: boolean;
   data: DashboardData;
   children: ReactNode;
   /**
@@ -205,7 +206,7 @@ export interface AppShellProps {
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -253,9 +254,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
   // Simple view folds the menu; the page you are on is never hidden behind the fold. The short
   // bar's "Research" promises every other page one tap away, so it is not folded.
   const foldMenu = isSimple && !short;
-  const activeInMore = navItems.some((item) => item.bucket !== 'desk' && isActive(item.href));
+  const exploreItems = showBriefingInExplore ? navItems : navItems.filter(({ href }) => href !== '/briefing');
+  const activeInMore = exploreItems.some((item) => item.bucket !== 'desk' && isActive(item.href));
   const moreShown = moreTools || activeInMore;
-  const moreCount = navItems.filter((item) => item.bucket !== 'desk').length;
+  const moreCount = exploreItems.filter((item) => item.bucket !== 'desk').length;
   const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
 
   const phoneHrefs = short ? primaryHrefs : !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
@@ -671,7 +673,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
               {customizing ? (
                 <NavCustomizer
-                  items={navItems}
+                  items={exploreItems}
                   buckets={NAV_BUCKETS}
                   value={primaryHrefs}
                   min={MIN_PRIMARIES}
@@ -704,7 +706,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                       </div>
                       {/* Simple view's six: one row each, with a line on what the page is for. */}
                       <div className={foldMenu && bucket.id === 'desk' ? 'grid gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
-                        {navItems
+                        {exploreItems
                           .filter((item) => item.bucket === bucket.id)
                           .map((item) => {
                             const active = isActive(item.href);

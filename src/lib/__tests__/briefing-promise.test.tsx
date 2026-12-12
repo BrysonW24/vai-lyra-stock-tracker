@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
@@ -8,6 +8,7 @@ import { confirmSubscriptionEmail } from '@/lib/email/subscribe-templates';
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 const email = () => confirmSubscriptionEmail({ confirmUrl: 'https://lyra.example/c', summary: 'everything' });
@@ -32,5 +33,19 @@ describe('what is promised about the free evening briefing', () => {
     render(<SubscribeForm telegram email live />);
     expect(document.body.textContent).toContain(BRIEFING_WHEN);
     expect(document.body.textContent).not.toContain('not being sent yet');
+  });
+});
+
+it('uses the existing email confirmation with all topics for launch signup', async () => {
+  const fetchStub = vi.fn(async (..._args: [string, RequestInit]) => Response.json({ ok: true, channel: 'email' }));
+  vi.stubGlobal('fetch', fetchStub);
+  render(<SubscribeForm telegram email />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tell me when it starts' }));
+  expect(screen.queryByRole('group', { name: 'Topics' })).toBeNull();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'reader@example.test' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm by email' }));
+  await waitFor(() => expect(fetchStub).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(String(fetchStub.mock.calls[0]?.[1].body))).toMatchObject({
+    channel: 'email', email: 'reader@example.test', topics: [], holdings: [],
   });
 });
