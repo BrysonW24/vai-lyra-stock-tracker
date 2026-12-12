@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.231.238] - 2026-12-13
+
+MACD source note on the ticker.
+
+### Changed
+
+- The ticker MACD histogram now explains its price-bar source and available read time, and says when a saved calculation has no original provider read time.
+
 ## [0.231.0] - 2026-12-13
 
 Price chart first and clearer Radar action words.
@@ -4807,7 +4815,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.238...HEAD
+[0.231.238]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.231.238
 [0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0
 [0.230.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...v0.230.0
 [0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0

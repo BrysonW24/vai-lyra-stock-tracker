@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.231.238',
+    date: '2026-12-13',
+    title: 'MACD source note on the ticker',
+    highlights: [
+      'The ticker MACD histogram now explains its price-bar source and available read time, and says when a saved calculation has no original provider read time.',
+    ],
+  },
+  {
     version: '0.231.0',
     date: '2026-12-13',
     title: 'Price chart first and clearer Radar action words',
