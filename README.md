@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.223.0  2026-12-13  Briefing explains an unavailable checked edition
+0.223.0  2026-12-13  Clearer briefing, sample marks and navigation
 0.222.0  2026-12-13  Clearer research, setup and calculation readings
 0.221.0  2026-12-13  Clearer controls and valid calculation inputs
 0.220.0  2026-12-13  Clearer first visits, guidance and account controls
