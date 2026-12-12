@@ -17,7 +17,7 @@ export function InterestChecklist({ value, onChange }: { value: readonly CapTier
             key={tier.id}
             className={`flex min-h-[44px] cursor-pointer items-start gap-2 rounded-cell border px-2.5 py-2 ${value.includes(tier.id) ? 'border-accent' : 'border-line'}`}
           >
-            <input type="checkbox" className="mt-0.5" checked={value.includes(tier.id)} onChange={() => toggle(tier.id)} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={value.includes(tier.id)} onChange={() => toggle(tier.id)} />
             <span>
               <span className="block text-[12px] font-medium text-ink">{tier.label}</span>
               <span className="block text-[11px] leading-snug text-ink-3">{tier.plain}</span>
