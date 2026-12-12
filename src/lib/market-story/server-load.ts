@@ -1,3 +1,4 @@
+import 'server-only';
 import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
