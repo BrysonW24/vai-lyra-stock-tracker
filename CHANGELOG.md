@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.222.0] - 2026-12-13
+
+Clearer research, setup and calculation readings.
+
+### Changed
+
+- New signal records keep the readings used by the app while avoiding repeated indicator fields.
+- Ticker pages say Save for research and Saved for research so the button names the research queue it changes.
+- Dividend, CAGR and dollar-cost averaging results show percentages to the same one decimal place as other results.
+- Setup shows the applicable question total after the first experience answer determines the path, so its progress count does not change while that answer is edited.
+- A failed watchlist or market story card has its own retry, while the rest of Simple Home stays visible.
+
 ## [0.221.0] - 2026-12-13
 
 Clearer controls and valid calculation inputs.
@@ -4708,7 +4720,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...HEAD
+[0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0
 [0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0
