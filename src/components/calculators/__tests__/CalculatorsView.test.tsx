@@ -48,6 +48,16 @@ describe('CalculatorsView', () => {
     }
   });
 
+  it('shows calculator percentages to the same one decimal place as the other screens', () => {
+    render(<CalculatorsView />);
+    open('Dividends');
+    expect(answer('Yield on Cost')).toMatch(/^-?\d+\.\d%$/);
+    open('CAGR / Rule 72');
+    expect(answer('CAGR')).toBe('14.9%');
+    open('Dollar-Cost Avg');
+    expect(answer('Gain/Loss')).toMatch(/[-+]\d+\.\d%$/);
+  });
+
   it('shows no position size while a price box is empty', () => {
     render(<CalculatorsView />);
     open('Position Size');

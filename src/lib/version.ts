@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.219.516',
+    date: '2026-12-13',
+    title: 'Use one-place percentages in calculators',
+    highlights: [
+      'Dividend, CAGR and dollar-cost averaging results show percentages to the same one decimal place as other results.',
+    ],
+  },
+  {
     version: '0.219.0',
     date: '2026-12-13',
     title: 'Keep the latest news and its ticker tags together',

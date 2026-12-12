@@ -343,7 +343,7 @@ export function CalculatorsView() {
                 </div>
                 <div>
                   <p className="text-xs text-ink-3">Yield on Cost</p>
-                  <p className="mt-1 text-lg font-semibold text-positive">{formatPercent(divResult.yieldOnCost, 2)}</p>
+                  <p className="mt-1 text-lg font-semibold text-positive">{formatPercent(divResult.yieldOnCost)}</p>
                 </div>
               </div>
               <div>
@@ -471,7 +471,7 @@ export function CalculatorsView() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <p className="text-xs text-ink-3">CAGR</p>
-                  <p className="mt-1 text-lg font-semibold text-ink">{formatPercent(cagrResult.cagr, 2)}</p>
+                  <p className="mt-1 text-lg font-semibold text-ink">{formatPercent(cagrResult.cagr)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-ink-3">Doubling Time</p>
@@ -538,7 +538,7 @@ export function CalculatorsView() {
               <div>
                 <p className="text-xs text-ink-3">Gain/Loss</p>
                 <p className={`mt-1 text-lg font-semibold ${dcaResult.gainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
-                  {formatCurrency(dcaResult.gainLoss)} {formatSignedPercent(dcaResult.gainLossPercent, 2)}
+                  {formatCurrency(dcaResult.gainLoss)} {formatSignedPercent(dcaResult.gainLossPercent)}
                 </p>
               </div>
             </div>
