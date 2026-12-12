@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react';
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SimpleHome } from '@/components/simple/SimpleHome';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -8,9 +8,21 @@ import { demoDashboardData } from '@/lib/demo-data';
 vi.mock('next/link', () => ({ default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
-vi.mock('@/components/market-story/MarketStoryCard', () => ({ MarketStoryCard: () => <section data-testid="story">story</section> }));
+const failures = vi.hoisted(() => ({ watch: false, story: false }));
+vi.mock('@/components/simple/SimpleWatching', () => ({ SimpleWatching: () => {
+  if (failures.watch) throw new Error('watch card failed');
+  return <section data-testid="watch">watch</section>;
+} }));
+vi.mock('@/components/market-story/MarketStoryCard', () => ({ MarketStoryCard: () => {
+  if (failures.story) throw new Error('story card failed');
+  return <section data-testid="story">story</section>;
+} }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  failures.watch = false;
+  failures.story = false;
+});
 
 const view = (over: Partial<Parameters<typeof SimpleHome>[0]> = {}) =>
   render(
@@ -30,6 +42,26 @@ const view = (over: Partial<Parameters<typeof SimpleHome>[0]> = {}) =>
   );
 
 describe('the lower modules are folded away on the first home (V5-027, V5-045)', () => {
+  it('isolates a failed watch or market story card and retries only that card (V5-064)', () => {
+    const silence = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      failures.watch = true;
+      failures.story = true;
+      const { container } = view();
+      const watch = within(container).getByText('Names you watch').closest('section') as HTMLElement;
+      const market = container.querySelector('details[data-fold="market-today"]') as HTMLElement;
+      expect(within(watch).getByText('This part did not load.')).toBeTruthy();
+      expect(within(market).getByText('This part did not load.')).toBeTruthy();
+      expect(within(container).getByText('Your book')).toBeTruthy();
+      failures.watch = false;
+      fireEvent.click(within(watch).getByRole('button', { name: 'Try again' }));
+      expect(within(watch).getByTestId('watch')).toBeTruthy();
+      expect(within(market).getByText('This part did not load.')).toBeTruthy();
+    } finally {
+      silence.mockRestore();
+    }
+  });
+
   it('puts the market backdrop, government money and themes in folds that start closed', () => {
     const { container } = view();
     for (const id of ['market-today', 'government-and-themes']) {
