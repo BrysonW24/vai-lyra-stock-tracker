@@ -19,7 +19,7 @@ import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
-import { saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
+import { hasStoredAlertPrefs, saveAlertPrefsOnDevice, saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
 import {
   alertsAnswered,
   alreadyHeldNotice,
@@ -873,6 +873,11 @@ export default function OnboardingPage() {
         // server digest prefs separately; the alert mode is what the dispatch router reads.
         const alertPrefsSaved = saveAlertPrefsWithStatus({ mode });
         if (localMode && !alertPrefsSaved) realFailures.push('your alert preferences on this device');
+      }
+      // Solo cannot deliver background alerts. Seed a truthful device mode once, while leaving a
+      // mode the reader already chose on this device exactly as it was.
+      if (!isSupabaseConfigured() && !hasStoredAlertPrefs() && !saveAlertPrefsOnDevice({ mode: 'muted' })) {
+        realFailures.push('your alert preferences on this device');
       }
 
       // Company sizes, last and never blocking: optional, kept on this device, and with the account
