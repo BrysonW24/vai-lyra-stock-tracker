@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.221.238',
+    date: '2026-12-13',
+    title: 'Explain the ticker RSI from its actual bars',
+    highlights: [
+      'The ticker RSI source note distinguishes live daily prices, a stored hourly scanner read, and sample figures, with a read time only when one is available.',
+    ],
+  },
+  {
     version: '0.221.0',
     date: '2026-12-13',
     title: 'Clearer controls and valid calculation inputs',
