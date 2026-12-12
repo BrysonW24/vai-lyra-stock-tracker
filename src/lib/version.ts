@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.215.515',
+    date: '2026-12-13',
+    title: 'Trade Plan keeps the numbers you type',
+    highlights: [
+      'Trade Plan preserves decimal entry and holds the calculation and copy action until unfinished numbers are corrected.',
+    ],
+  },
+  {
     version: '0.215.0',
     date: '2026-12-12',
     title: 'Ticker price history and card recovery',
