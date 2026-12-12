@@ -236,7 +236,8 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">IPO Radar</h1>
-              {/* A sample set is marked Example on its tiles and rows (row 496), so the heading adds only Stale. */}
+              {/* Mark the table heading too: a crop of its columns must not look like confirmed listings. */}
+              {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
               {source === 'stale' ? <DataMark kind="stale" /> : null}
             </div>
             <p className="mt-1 font-mono text-xs text-ink-3">
