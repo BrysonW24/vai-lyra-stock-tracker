@@ -43,6 +43,23 @@ describe('a typed plan level', () => {
     expect(window.localStorage.getItem('lyra.holding.plans')).toBeNull();
   });
 
+  it('refuses a half-typed optional range end instead of silently saving a single level', async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText(/Your level/), { target: { value: '100' } });
+    const end = screen.getByLabelText(/Other end of your range/) as HTMLInputElement;
+    Object.defineProperty(end, 'validity', { value: { badInput: true }, configurable: true });
+    fireEvent.change(end, { target: { value: '5' } });
+    fireEvent.change(end, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(await screen.findByText('Finish the other end of your range, or clear the box to leave it empty.')).toBeTruthy();
+    expect(window.localStorage.getItem('lyra.holding.plans')).toBeNull();
+
+    Object.defineProperty(end, 'validity', { value: { badInput: false }, configurable: true });
+    fireEvent.change(end, { target: { value: '120' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(window.localStorage.getItem('lyra.holding.plans')).toContain('"levelTo":120');
+  });
+
   it('keeps Save plan and Cancel at 44px on a phone', async () => {
     await open();
     expect(screen.getByRole('button', { name: 'Save plan' }).className).toContain('min-h-11');
