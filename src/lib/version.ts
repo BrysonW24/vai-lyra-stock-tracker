@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.232.0',
+    date: '2026-12-13',
+    title: 'Your names first, sourced RSI, and clearer Watchlist and Today',
+    highlights: [
+      'Simple Home leads with watched names and your book, shows What moved only when it has headlines, dates the next saved-name event, and folds broader discovery under Explore more.',
+      'Home and Radar explain the source of each visible RSI. Home keeps the ticker link separate, large enough to tap and free of background prefetch.',
+      'Simple Watchlist shows Watching and Near your level, counting a nearby name only when its checked price level and latest price support the gap.',
+      'Today dates the market read and your own holding moves, compares checked saved levels, and waits for split history before showing a holding gain.',
+    ],
+  },
+  {
     version: '0.231.0',
     date: '2026-12-13',
     title: 'Price chart first and clearer Radar action words',

@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.232.0] - 2026-12-13
+
+Your names first, sourced RSI, and clearer Watchlist and Today.
+
+### Changed
+
+- Simple Home leads with watched names and your book, shows What moved only when it has headlines, dates the next saved-name event, and folds broader discovery under Explore more.
+- Home and Radar explain the source of each visible RSI. Home keeps the ticker link separate, large enough to tap and free of background prefetch.
+- Simple Watchlist shows Watching and Near your level, counting a nearby name only when its checked price level and latest price support the gap.
+- Today dates the market read and your own holding moves, compares checked saved levels, and waits for split history before showing a holding gain.
+
 ## [0.231.0] - 2026-12-13
 
 Price chart first and clearer Radar action words.
@@ -4807,7 +4818,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...HEAD
+[0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0
 [0.230.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...v0.230.0
 [0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0
