@@ -45,6 +45,7 @@ export const UNIVERSE_TICKERS: UniverseTicker[] = [
   { symbol: 'ASML', name: 'ASML Holding' },
   { symbol: 'AVGO', name: 'Broadcom' },
   { symbol: 'AXP', name: 'American Express' },
+  { symbol: 'BHP', name: 'BHP Group', exchange: 'NYSE', currency: 'USD' },
   { symbol: 'BILL', name: 'BILL Holdings' },
   { symbol: 'CHKP', name: 'Check Point Software' },
   { symbol: 'CLSK', name: 'CleanSpark' },

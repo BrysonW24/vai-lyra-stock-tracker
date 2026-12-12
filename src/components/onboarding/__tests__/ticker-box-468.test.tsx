@@ -57,6 +57,15 @@ describe('the setup ticker box (V5B-013)', () => {
     expect(screen.queryByText(/Not in our list/)).toBeNull();
   });
 
+  it('asks which BHP listing to add even before the reference search answers', () => {
+    render(<Holdings />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: 'BHP' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText(/BHP is listed in more than one place/).textContent).toMatch(/BHP \(NYSE, USD\).*BHP\.AX \(ASX, AUD\)/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('says what Add will do for a ticker it has no match for, not that it is missing', () => {
     render(<Watchlist />);
     fireEvent.focus(box());
