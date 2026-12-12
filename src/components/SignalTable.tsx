@@ -123,7 +123,8 @@ export const FIRST_VIEW_COLUMNS: readonly ColumnName[] = ['ticker', 'company', '
 type FilterMode =
   | 'all'
   | 'strong'
-  | 'watchlist'
+  | 'forming'
+  | 'your_list'
   | 'portfolio'
   | 'weakening'
   | 'rsi_lt_50'
@@ -151,7 +152,8 @@ interface SignalTableProps {
 const filterLabels: Array<{ value: FilterMode; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'strong', label: 'Strong' },
-  { value: 'watchlist', label: 'Watchlist' },
+  { value: 'forming', label: 'Forming' },
+  { value: 'your_list', label: 'Your list' },
   { value: 'portfolio', label: 'Portfolio' },
   { value: 'weakening', label: 'Weakening' },
   { value: 'rsi_lt_50', label: 'RSI < 50' },
@@ -165,7 +167,8 @@ const filterLabels: Array<{ value: FilterMode; label: string }> = [
 const FILTER_GLOSS: Record<FilterMode, string> = {
   all: 'Every name Lyra scans.',
   strong: 'Names the engine tags Strong Setup.',
-  watchlist: 'Names the engine tags Watchlist Setup, plus the names on your own list.',
+  forming: 'Names the engine tags Watchlist Setup. These are not names you saved.',
+  your_list: 'Only the names you saved to your watchlist, whatever their setup status.',
   portfolio: 'Names you hold.',
   weakening: 'Names tagged Weakening, Invalidated or Overextended.',
   rsi_lt_50: 'Names with an RSI under 50. RSI runs from 0 to 100.',
@@ -299,7 +302,8 @@ export function SignalTable({
         }
 
         if (filter === 'strong') return signal.status === 'strong_setup';
-        if (filter === 'watchlist') return signal.status === 'watchlist_setup' || watchlistSet.has(signal.symbol);
+        if (filter === 'forming') return signal.status === 'watchlist_setup';
+        if (filter === 'your_list') return watchlistSet.has(signal.symbol);
         if (filter === 'portfolio') return portfolioSet.has(signal.symbol);
         if (filter === 'weakening') return signal.status === 'weakening' || signal.status === 'invalidated' || signal.status === 'overextended';
         if (filter === 'rsi_lt_50') return signal.rsi < 50;
@@ -393,6 +397,7 @@ export function SignalTable({
             <button
               type="button"
               aria-pressed={filter === item.value}
+              title={FILTER_GLOSS[item.value]}
               className={[
                 'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs md:max-xl:min-h-11 md:max-xl:min-w-11 md:max-xl:px-3',
                 filter === item.value

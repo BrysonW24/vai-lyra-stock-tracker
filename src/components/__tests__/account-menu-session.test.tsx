@@ -33,6 +33,7 @@ describe('account menu', () => {
     expect(screen.queryByText('Signed in')).toBeNull();
     expect(screen.queryByText('Sign out')).toBeNull();
     expect(screen.getByText('Create a free account')).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Your Activity' }).getAttribute('href')).toBe('/usage');
   });
 
   it('with a session says so and offers Sign out', async () => {

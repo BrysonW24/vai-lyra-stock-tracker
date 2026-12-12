@@ -34,6 +34,11 @@ export function WhatsNewClient() {
     { id: 'scout', label: 'Scout', icon: Radar },
   ];
   const activeIndex = tabs.findIndex((t) => t.id === tab);
+  const tabHelp: Record<Tab, string> = {
+    updates: 'What changed in Lyra.',
+    ideas: 'Features readers want Lyra to build.',
+    scout: 'New directions Lyra spotted in public sources.',
+  };
 
   return (
     <div className="space-y-3">
@@ -80,6 +85,7 @@ export function WhatsNewClient() {
               );
             })}
           </div>
+          <p className="mt-2 px-1 text-xs text-ink-2" role="note">{tabHelp[tab]}</p>
         </div>
       </section>
 
