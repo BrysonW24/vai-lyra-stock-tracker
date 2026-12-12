@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.227.1',
+    date: '2026-12-13',
+    title: 'Explain Radar action words and example rules',
+    highlights: [
+      'Radar names the scanner state, score and change beside each Action word and in its detail drawer. The taking-profit lesson labels its trimming example and explains that it has not assessed the reader’s holdings.',
+    ],
+  },
+  {
     version: '0.227.0',
     date: '2026-12-13',
     title: 'Price session dates follow the price bar',
