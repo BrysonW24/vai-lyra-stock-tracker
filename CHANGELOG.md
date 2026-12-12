@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.226.0] - 2026-12-13
+
+Clearer source notes and tables that keep actions visible.
+
+### Changed
+
+- The ticker RSI source note shows an available price-data read time and says when a saved calculation has no provider read time.
+- The visual library includes a long money figure so the phone layout can be checked at 320px.
+- The holding setup slide names the scanner state, score and change behind direct review wording beside its own-rule note.
+- Strategy Lab and Portfolio keep each ticker and final action visible when their full tables scroll sideways.
+
 ## [0.225.0] - 2026-12-13
 
 Keep provenance on derived research figures.
@@ -4749,7 +4760,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...HEAD
+[0.226.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...v0.226.0
 [0.225.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...v0.225.0
 [0.224.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.223.0...v0.224.0
 [0.223.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.223.0
