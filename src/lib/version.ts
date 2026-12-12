@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.233.509',
+    date: '2026-12-13',
+    title: 'Clearer Trade Plan inputs on a phone',
+    highlights: [
+      'Trade Plan gives each input its own phone row, names the prices and cash in plain words, and leads the worked result with one sizing sentence.',
+    ],
+  },
+  {
     version: '0.233.0',
     date: '2026-12-13',
     title: 'Solo setup skips unavailable alerts and phone forms read clearly',

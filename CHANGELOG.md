@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.233.509] - 2026-12-13
+
+Clearer Trade Plan inputs on a phone.
+
+### Changed
+
+- Trade Plan gives each input its own phone row, names the prices and cash in plain words, and leads the worked result with one sizing sentence.
+
 ## [0.233.0] - 2026-12-13
 
 Solo setup skips unavailable alerts and phone forms read clearly.
@@ -4829,7 +4837,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.509...HEAD
+[0.233.509]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...v0.233.509
 [0.233.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.233.0
 [0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0
