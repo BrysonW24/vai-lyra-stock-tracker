@@ -114,7 +114,8 @@ export function SimpleHome({
 }: SimpleHomeProps) {
   const isDemo = data.mode === 'demo';
   // Sample rows may only render on the demo tour (standing honesty rule).
-  const showNews = newsSource === 'live' || isDemo;
+  // A first visit should not spend a whole card explaining an empty feed.
+  const showNews = news.length > 0 && (newsSource === 'live' || isDemo);
   const shownNews = showNews ? news.slice(0, 3) : [];
 
   const setups = topSetups(data);
@@ -135,6 +136,14 @@ export function SimpleHome({
       {/* Two columns from 1100px (audit V4-151): the book and the economy on the left, news and the rest on the right. */}
       <div className="space-y-3 min-[1100px]:grid min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-3 min-[1100px]:space-y-0">
       <div data-column="book" className="min-w-0 space-y-3">
+      <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
+        <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
+      </SimpleSection>
+
+      <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
+        <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
+      </SimpleSection>
+
       <SimpleSection
         title="Setups turning up"
         hint="Beaten-down names showing an early turn, strongest first."
@@ -167,14 +176,6 @@ export function SimpleHome({
         )}
       </SimpleSection>
 
-      <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
-        <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
-      </SimpleSection>
-
-      <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
-        <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
-      </SimpleSection>
-
       <AroundTheMarket id="market-today" title="The market today">
         <CardErrorBoundary><MarketStoryCard /></CardErrorBoundary>
         {economySlot}
@@ -182,7 +183,7 @@ export function SimpleHome({
       </div>
       <div data-column="news" className="min-w-0 space-y-3">
 
-      {(showNews || newsSource !== 'sample') && (
+      {showNews && (
       <SimpleSection
         title="What moved"
         hint="Headlines on the names and themes Lyra tracks."

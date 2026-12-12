@@ -3,7 +3,7 @@
 import { cleanup, render, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SimpleHome } from '@/components/simple/SimpleHome';
+import { SimpleHome, type SimpleHomeProps } from '@/components/simple/SimpleHome';
 import { demoDashboardData } from '@/lib/demo-data';
 
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
@@ -13,11 +13,11 @@ vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
 
 afterEach(cleanup);
 
-const view = () =>
+const view = (news: SimpleHomeProps['news'] = []) =>
   render(
     <SimpleHome
       data={{ ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] }}
-      news={[]}
+      news={news}
       newsSource="live"
       awards={[]}
       awardsSource="mixed"
@@ -31,7 +31,11 @@ const view = () =>
 
 describe('Simple home columns', () => {
   it('puts the book, watchlist and economy on the left and what moved, awards and themes on the right', () => {
-    const { container } = view();
+    const { container } = view([{
+      id: 'read-1', tickers: ['NVDA'], sourceType: 'news', sourceName: 'Source', sourceDomain: 'example.com',
+      category: 'Earnings', headline: 'A real headline', summary: 'A summary', publishedAt: '2026-12-12T00:00:00Z',
+      sentiment: 'neutral', relevance: 'medium', hypeImpact: 'steady',
+    }]);
     const left = container.querySelector('[data-column="book"]') as HTMLElement;
     const right = container.querySelector('[data-column="news"]') as HTMLElement;
     expect(left && right).toBeTruthy();

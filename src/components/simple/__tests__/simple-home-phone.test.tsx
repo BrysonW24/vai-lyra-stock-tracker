@@ -79,19 +79,21 @@ afterEach(() => {
 });
 
 describe('Simple home leads with what Lyra is for', () => {
-  it('puts the setups first, then the book, with setup folded to one line', () => {
+  it('puts watched names first, then the book and public setups, with setup folded to one line', () => {
     const { container } = render(<SimpleHome {...props} />);
     const headings = [...container.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings.slice(0, 2)).toEqual(['Setups turning up', 'Your book']);
+    expect(headings.slice(0, 3)).toEqual(['Names you watch', 'Your book', 'Setups turning up']);
     const setup = container.querySelector('details');
     expect(setup?.hasAttribute('open')).toBe(false);
     expect(setup?.querySelector('summary')?.textContent).toContain('Make Lyra yours');
     expect(setup?.querySelector('summary')?.textContent).toContain('0 of 3 done');
     expect(setup?.querySelector('summary')?.className).toContain('min-h-11');
-    // The setups block sits above the book in the document, and the folded setup is one line above both.
+    // The reader's names and book precede general setups, below the folded setup line.
     const first = screen.getByRole('heading', { name: 'Setups turning up' });
     const book = screen.getByRole('heading', { name: 'Your book' });
-    expect(first.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const watched = screen.getByRole('heading', { name: 'Names you watch' });
+    expect(watched.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(book.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows up to three names that are setting up, with the facts behind the status, a signed change, and no prefetch', () => {
@@ -119,7 +121,7 @@ describe('Simple home leads with what Lyra is for', () => {
     const classes = [...container.querySelectorAll('[class]')].map((el) => el.getAttribute('class') ?? '').join(' ');
     expect(classes.match(/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/g) ?? []).toEqual([]);
     for (const figure of container.querySelectorAll('[data-figure]')) expect(figure.className).not.toMatch(/truncate|overflow-hidden/);
-    for (const name of [/Open radar/, /Open portfolio/, /All news/, /All awards/, /Explore everything/]) {
+    for (const name of [/Open radar/, /Open portfolio/, /All awards/, /Explore everything/]) {
       expect(screen.getByRole('link', { name }).className).toContain('min-h-11');
     }
   });
@@ -155,13 +157,11 @@ describe('awards read as sentences, with a date and whose dollars', () => {
   });
 });
 
-describe('an empty news block says what happens next', () => {
-  it('links to Live Wire as a 44px target', () => {
+describe('an empty news feed on the first Home', () => {
+  it('draws no empty What moved card', () => {
     render(<SimpleHome {...props} />);
-    const link = screen.getByRole('link', { name: /Open Live Wire/ });
-    expect(link.getAttribute('href')).toBe('/wire');
-    expect(link.className).toContain('min-h-11');
-    expect(screen.queryByText('No news synced yet.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'What moved' })).toBeNull();
+    expect(screen.queryByText(/No headlines yet/)).toBeNull();
   });
 });
 

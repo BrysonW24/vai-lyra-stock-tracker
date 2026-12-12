@@ -181,7 +181,7 @@ describe('Names you watch, on an account and on the demo tour', () => {
 });
 
 describe('Simple home', () => {
-  it('lists the names you watch straight after your book', () => {
+  it('lists the names you watch before the book and public setups', () => {
     const props: SimpleHomeProps = {
       data: solo,
       news: [],
@@ -196,7 +196,7 @@ describe('Simple home', () => {
     store([{ symbol: 'NVDA' }]);
     render(<SimpleHome {...props} />);
     const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(titles.slice(0, 3)).toEqual(['Setups turning up', 'Your book', 'Names you watch']);
+    expect(titles.slice(0, 3)).toEqual(['Names you watch', 'Your book', 'Setups turning up']);
     const section = screen.getByRole('heading', { name: 'Names you watch' }).closest('section') as HTMLElement;
     expect(within(section).getByRole('link', { name: /Open watchlist/ }).getAttribute('href')).toBe('/watchlist');
     expect(within(section).getByText('NVDA')).toBeTruthy();

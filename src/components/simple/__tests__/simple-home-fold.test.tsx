@@ -78,13 +78,14 @@ describe('the lower modules are folded away on the first home (V5-027, V5-045)',
     expect(within(gov).getByText('What is running right now')).toBeTruthy();
   });
 
-  it('keeps the names, the book and what moved outside the folds', () => {
+  it('keeps the names and the book outside the folds', () => {
     const { container } = view();
     const outside = (text: string) => {
       const heading = within(container).getByText(text);
       expect(heading.closest('details')).toBeNull();
     };
-    for (const text of ['Setups turning up', 'Your book', 'Names you watch', 'What moved']) outside(text);
+    for (const text of ['Setups turning up', 'Your book', 'Names you watch']) outside(text);
+    expect(container.textContent).not.toContain('What moved');
   });
 
   it('shows no What moved box at all when the news feed is not connected', () => {
