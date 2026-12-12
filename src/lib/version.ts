@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.229.0',
+    date: '2026-12-13',
+    title: 'Clearer Radar filters and safer holding plan ranges',
+    highlights: [
+      'Radar separates forming setups from the names you saved, with a plain explanation on desktop and phone.',
+      'Your Activity moves into the account menu, and Product updates explains the Updates, Ideas and Scout tabs.',
+      'A half-typed optional range end in a holding plan shows an error instead of silently saving a single level.',
+    ],
+  },
+  {
     version: '0.228.0',
     date: '2026-12-13',
     title: 'Readable trade log, sourced Market Story and honest first views',
