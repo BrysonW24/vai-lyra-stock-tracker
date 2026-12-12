@@ -426,6 +426,9 @@ def main(
         len(written),
         clock() - started,
     )
+    if not written:
+        LOGGER.error("no source page produced a checked briefing item - no briefing was published")
+        return 1
 
     body = compose_briefing(today, written, tally, rehearsal=rehearsal, replace=replace)
     try:
@@ -443,6 +446,9 @@ def main(
         answer.get("stored"),
         clock() - started,
     )
+    if answer.get("stored") is not True and answer.get("already") is not True:
+        LOGGER.error("the app kept no checked briefing items - no briefing was stored")
+        return 1
     return 0
 
 
