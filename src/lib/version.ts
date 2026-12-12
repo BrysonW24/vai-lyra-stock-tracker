@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.219.0',
+    date: '2026-12-13',
+    title: 'One clear name for Settings',
+    highlights: [
+      'The Explore menu, page heading, browser title and activity label all call Settings by the same name; the menu explains its view, navigation and scan controls.',
+    ],
+  },
+  {
     version: '0.218.0',
     date: '2026-12-13',
     title: 'Consistent marks on illustrative and stale readings',

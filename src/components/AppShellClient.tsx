@@ -136,7 +136,7 @@ const navItems: NavItem[] = [
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
   { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn' },
   { href: '/education', label: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Strategy Rules', short: 'Rules', icon: SlidersHorizontal, bucket: 'learn' },
+  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'Your view, navigation and the names Lyra scans' },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
   { href: '/usage', label: 'Your Activity', short: 'Activity', icon: Activity, bucket: 'learn' },
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn' },

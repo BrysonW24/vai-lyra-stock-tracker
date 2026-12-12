@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.219.0] - 2026-12-13
+
+One clear name for Settings.
+
+### Changed
+
+- The Explore menu, page heading, browser title and activity label all call Settings by the same name; the menu explains its view, navigation and scan controls.
+
 ## [0.218.0] - 2026-12-13
 
 Consistent marks on illustrative and stale readings.
@@ -4656,7 +4664,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...HEAD
+[0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.218.0
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0
