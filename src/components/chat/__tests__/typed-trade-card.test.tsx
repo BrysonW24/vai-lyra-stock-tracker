@@ -48,29 +48,61 @@ describe('ChatWidget trade card', () => {
     expect(saved[0]).toMatchObject({ symbol: 'NVDA', notional: 123.5, shares: 1000, price: 0.1235 });
   });
 
-  it('says what an amount will record when the preview quote failed, then what it did', async () => {
-    await toCard({ notional: 500 }, { id: 'log-2', quantity: 2.5, fillPrice: 200 });
-    expect(screen.getByText("Records $500 with today's date. The share count is worked out from the price when you confirm.")).toBeTruthy();
+  it('requires the actual count and price when quote proof is absent, and posts those entries', async () => {
+    const saved = await toCard({ notional: 500 }, { id: 'log-2', quantity: 2.5, fillPrice: 200 });
+    expect(screen.getByText(/Enter the shares and actual fill price you paid before confirming/)).toBeTruthy();
+    confirm();
+    expect(saved).toHaveLength(0);
+    expect(screen.getByText('Enter the shares and actual fill price you paid before confirming.', { selector: '[role="alert"]' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Trade shares'), { target: { value: '2.5' } });
+    fireEvent.change(screen.getByLabelText('Trade fill price'), { target: { value: '200' } });
+    expect(screen.getByText("Records 2.5 shares at $200, with today's date.")).toBeTruthy();
     confirm();
     await screen.findByText(/Recorded 2\.5 shares at \$200\./);
+    expect(saved[0]).toMatchObject({ shares: 2.5, price: 200 });
   });
 
-  it('says about how many shares when there is a preview', async () => {
-    await toCard({ notional: 500, estShares: 2.5, estPrice: 200 }, {});
-    expect(screen.getByText("Records $500 with today's date: about 2.5 shares at $200. The price is checked again when you confirm.")).toBeTruthy();
+  it('does not treat a preview without source and time as a fill', async () => {
+    const saved = await toCard({ notional: 500, estShares: 2.5, estPrice: 200 }, {});
+    expect(document.body.textContent).not.toContain('Quote reference:');
+    confirm();
+    expect(saved).toHaveLength(0);
   });
 
-  it('names the quote source the server gave, and says only "quote" when it gave none', async () => {
-    await toCard({ notional: 500, estShares: 2.5, estPrice: 200, estPriceAsOf: '2026-12-10T21:00:00Z', estPriceSource: 'Some Feed' }, {});
-    expect(screen.getByText(/about 2\.5 shares at \$200 \(Some Feed quote, /)).toBeTruthy();
+  it('shows only a sourced, dated quote as a reference, never as the recorded fill', async () => {
+    const saved = await toCard({ notional: 500, estShares: 2.5, estPrice: 200, estPriceAsOf: '2026-12-10T21:00:00Z', estPriceSource: 'Some Feed' }, { id: 'log-quoted', quantity: 2, fillPrice: 250 });
+    expect(screen.getByText(/Quote reference: about 2\.5 shares at \$200 \(Some Feed, /)).toBeTruthy();
+    expect(document.body.textContent).toContain('This is not the recorded fill.');
+    fireEvent.change(screen.getByLabelText('Trade shares'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Trade fill price'), { target: { value: '250' } });
+    expect(screen.getByText("Records 2 shares at $250, with today's date.")).toBeTruthy();
+    confirm();
+    await screen.findByText(/Recorded 2 shares at \$250\./);
+    expect(saved[0]).toMatchObject({ shares: 2, price: 250 });
     cleanup();
     await toCard({ notional: 500, estShares: 2.5, estPrice: 200, estPriceAsOf: '2026-12-10T21:00:00Z' }, {});
-    expect(screen.getByText(/about 2\.5 shares at \$200 \(quote, /)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Quote reference:');
     expect(document.body.textContent).not.toContain('Yahoo');
+  });
+
+  it('keeps invalid amount-only drafts visible and does not post them', async () => {
+    const saved = await toCard({ notional: 500 }, {});
+    const shares = screen.getByLabelText<HTMLInputElement>('Trade shares');
+    const price = screen.getByLabelText<HTMLInputElement>('Trade fill price');
+    for (const [count, fill] of [['', '200'], ['2', ''], ['0', '200'], ['2', '-'], ['1000000001', '200']]) {
+      fireEvent.change(shares, { target: { value: count } });
+      fireEvent.change(price, { target: { value: fill } });
+      confirm();
+      expect(saved).toHaveLength(0);
+      expect(shares.value).toBe(count);
+      expect(price.value).toBe(fill);
+    }
   });
 
   it('gives the Open trade log link and Undo a 44px hit area on a phone', async () => {
     await toCard({ notional: 500, estShares: 2.5, estPrice: 200 }, { id: 'log-3', quantity: 2.5, fillPrice: 200 });
+    fireEvent.change(screen.getByLabelText('Trade shares'), { target: { value: '2.5' } });
+    fireEvent.change(screen.getByLabelText('Trade fill price'), { target: { value: '200' } });
     confirm();
     const link = await screen.findByText(/Open trade log/);
     expect(link.closest('a')?.className).toMatch(/max-sm:min-h-\[44px\]/);
