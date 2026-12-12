@@ -4,7 +4,7 @@ import { TAP } from '@/lib/tap';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BellRing, BrainCircuit, Compass, LogIn, LogOut, Settings, Wand2 } from 'lucide-react';
+import { Activity, BellRing, BrainCircuit, Compass, LogIn, LogOut, Settings, Wand2 } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
 import { ALERT_MODES, readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
@@ -236,6 +236,14 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
           >
             <BrainCircuit size={15} className="text-ink-3" /> AI Settings
+          </Link>
+          <Link
+            href="/usage"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
+          >
+            <Activity size={15} className="text-ink-3" /> Your Activity
           </Link>
           <button
             type="button"

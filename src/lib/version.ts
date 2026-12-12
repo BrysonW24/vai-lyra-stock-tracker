@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.224.0',
+    date: '2026-12-13',
+    title: 'Clearer Radar filters and personal activity',
+    highlights: [
+      'Radar separates forming setups from the names you saved, and explains every filter on desktop and phone.',
+      'Your Activity moves into the account menu, and Product updates explains what Updates, Ideas and Scout contain.',
+    ],
+  },
+  {
     version: '0.223.0',
     date: '2026-12-13',
     title: 'Clearer briefing, sample marks and navigation',
