@@ -19,15 +19,14 @@ const plan = (baseCurrency: string) =>
 
 describe('trade plan for a signed-in reader', () => {
   it('does not size a US-dollar close as Australian dollars', () => {
-    const { container } = plan('AUD');
-    const entry = container.querySelector('input[type="number"]') as HTMLInputElement;
-    expect(Number(entry.value)).toBe(0);
+    plan('AUD');
+    expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('');
     expect(screen.getByText(/Enter an AUD-converted/)).toBeTruthy();
   });
 
   it('still starts a USD reader on the close', () => {
-    const { container } = plan('USD');
-    expect(Number((container.querySelector('input[type="number"]') as HTMLInputElement).value)).toBe(132.82);
+    plan('USD');
+    expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('132.82');
   });
 });
 

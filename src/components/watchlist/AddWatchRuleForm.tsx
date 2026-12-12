@@ -84,7 +84,8 @@ export function AddWatchRuleForm() {
     if (quote.price === null) return `No price available for ${query} right now.`;
     const level = Number(formData.targetPrice);
     const now = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now (read ${when} Sydney time)`;
-    return Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+    const price = Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+    return !isSupabaseConfigured() && outsideScan(query) ? `${price} ${SOLO_NOT_SCORED_SHORT}` : price;
   })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 

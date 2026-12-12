@@ -634,6 +634,7 @@
         "src/lib/account.ts",
         "src/lib/account-delete-prompt.ts",
         "src/lib/account-save.ts",
+        "src/lib/goal-target-amount.ts",
         "src/lib/sentry-scrub.ts",
         "src/app/api/account/",
         "SECURITY.md",

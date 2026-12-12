@@ -165,3 +165,17 @@ describe('trade plan text on a phone', () => {
   });
 });
 
+
+it('keeps the typed decimal and refuses unfinished optional numbers before copying a plan', () => {
+  card();
+  const stop = screen.getByLabelText('Stop') as HTMLInputElement;
+  const copy = screen.getByRole('button', { name: 'Copy these numbers' }) as HTMLButtonElement;
+  fireEvent.change(stop, { target: { value: '400.' } });
+  expect(stop.value).toBe('400.');
+  expect(stop.getAttribute('aria-invalid')).toBe('true');
+  expect(copy.disabled).toBe(true);
+  fireEvent.change(stop, { target: { value: '400.250' } });
+  expect(stop.value).toBe('400.250');
+  expect(stop.getAttribute('aria-invalid')).toBeNull();
+  expect(copy.disabled).toBe(false);
+});
