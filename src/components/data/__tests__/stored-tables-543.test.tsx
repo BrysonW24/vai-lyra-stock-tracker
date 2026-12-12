@@ -34,4 +34,21 @@ describe('row 543', () => {
     expect(text.match(/Source:/g)?.length).toBe(5);
     expect(text).toMatch(/Newest row read .* time\./);
   });
+
+  it('shows derived feed provenance and keeps historical rows visible without a source', () => {
+    const [, risks, , valuation] = STORED_TABLES;
+    const tables: StoredTableData[] = [
+      { spec: risks, rows: [
+        { symbol: 'NVDA', risk_date: '2026-12-13', event_risk: 'elevated', computed_at: '2026-12-13T01:00:00Z', source_name: 'Finnhub calendar documentation', source_url: 'https://finnhub.io/docs/api/earnings-calendar', read_at: '2026-12-13T00:00:00Z', source_event_ids: ['earnings-NVDA'] },
+        { symbol: 'AMD', risk_date: '2026-12-12', event_risk: 'low', computed_at: '2026-12-12T01:00:00Z', source_name: null, source_url: null, read_at: null, source_event_ids: null },
+      ], readAt: '2026-12-13T01:00:00Z', unavailable: false },
+      { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 20, price_to_sales: 5, valuation_flag: 'fair', rule_of_40: 30, computed_at: '2026-12-13T01:00:00Z', source_name: 'Finnhub documentation', source_url: 'https://finnhub.io/docs/api/company-basic-financials', read_at: '2026-12-13T00:00:00Z' }], readAt: '2026-12-13T01:00:00Z', unavailable: false },
+    ];
+    const { container } = render(<StoredTables tables={tables} />);
+    expect(screen.getAllByRole('columnheader', { name: 'Source feed' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /Finnhub calendar documentation/ }).getAttribute('href')).toBe('https://finnhub.io/docs/api/earnings-calendar');
+    expect(container.textContent).toContain('Events earnings-NVDA');
+    expect(container.textContent).toContain('AMD');
+    expect(container.textContent).toContain('Source unspecified');
+  });
 });

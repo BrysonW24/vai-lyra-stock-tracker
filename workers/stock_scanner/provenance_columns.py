@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 LOGGER = logging.getLogger(__name__)
-PROVENANCE_COLUMNS = ("source_name", "source_url", "read_at")
+PROVENANCE_COLUMNS = ("source_name", "source_url", "read_at", "source_event_ids")
 _warned = False
 
 

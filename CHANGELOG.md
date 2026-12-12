@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.219.239] - 2026-12-13
+
+Keep source provenance on derived research figures.
+
+### Changed
+
+- Stored event risks show the calendar feed and contributing events when known, while valuation figures retain the source and read time of their input snapshot.
+
 ## [0.219.0] - 2026-12-13
 
 Keep the latest news and its ticker tags together.
@@ -4683,7 +4691,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.239...HEAD
+[0.219.239]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.219.239
 [0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0

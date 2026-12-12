@@ -25,14 +25,14 @@ export function StoredTables({ tables }: { tables: StoredTableData[] }) {
                     {spec.columns.map((c) => (
                       <th key={c.key} scope="col" className="px-2 py-1 font-medium">{c.label}</th>
                     ))}
-                    {spec.rowProvenance && <th scope="col" className="px-2 py-1 font-medium">Original source</th>}
+                    {spec.rowProvenance && <th scope="col" className="px-2 py-1 font-medium">{spec.sourceLabel ?? 'Original source'}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/70">
                   {rows.map((row, i) => (
                     <tr key={i}>
                       {spec.columns.map((c) => (
-                        <td key={c.key} className="px-2 py-1.5 tabular-nums text-ink-2">{row[c.key] ?? '-'}</td>
+                        <td key={c.key} className="px-2 py-1.5 tabular-nums text-ink-2">{Array.isArray(row[c.key]) ? (row[c.key] as string[]).join(', ') : row[c.key] ?? '-'}</td>
                       ))}
                       {spec.rowProvenance && (
                         <td className="px-2 py-1.5">
@@ -41,6 +41,9 @@ export function StoredTables({ tables }: { tables: StoredTableData[] }) {
                             href={typeof row.source_url === 'string' ? row.source_url : null}
                             readAt={typeof row.read_at === 'string' ? row.read_at : null}
                           />
+                          {spec.table === 'event_risks' && Array.isArray(row.source_event_ids) && row.source_event_ids.length > 0 && (
+                            <span className="block text-[10px] text-ink-3">Events {row.source_event_ids.join(', ')}</span>
+                          )}
                         </td>
                       )}
                     </tr>
