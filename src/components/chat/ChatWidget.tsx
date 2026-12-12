@@ -81,8 +81,8 @@ interface ChatMessage {
   undoId?: string;
   /** The share count and price the log took, once a trade is confirmed. */
   recorded?: { shares: number; price: number };
-  qty?: number;
-  price?: number;
+  qty?: string;
+  price?: string;
   /** No model wrote this reply: it is the engine's own figures, printed when the free pool could not answer. */
   figuresOnly?: boolean;
   /** The hosted model could not answer, so Lyra's free model did - said under the reply, since the sheet promised otherwise. */
@@ -430,6 +430,20 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     const msg = messages[i];
     if (!msg.action || msg.actionStatus === 'running' || msg.actionStatus === 'done') return;
     const { type, symbol } = msg.action;
+    const quantity = Number(msg.qty);
+    const averageBuyPrice = Number(msg.price);
+    if (type === 'add_portfolio' && (
+      !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(msg.qty?.trim() ?? '') ||
+      !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(msg.price?.trim() ?? '') ||
+      !Number.isFinite(quantity) || quantity <= 0 ||
+      !Number.isFinite(averageBuyPrice) || averageBuyPrice <= 0
+    )) {
+      setMessages((m) => m.map((x, j) => j === i
+        ? { ...x, actionStatus: 'failed', actionError: 'Enter a quantity and buy price greater than zero.' }
+        : x));
+      return;
+    }
+
     setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'running' } : x)));
     try {
       const endpoint = type === 'add_watchlist' ? '/api/watchlist' : type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
@@ -437,7 +451,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         type === 'add_watchlist'
           ? { symbol }
           : type === 'add_portfolio'
-            ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
+            ? { symbol, quantity, averageBuyPrice }
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
@@ -454,7 +468,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
         } else if (type === 'add_portfolio') {
-          outcome = addLocalHolding({ symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 })
+          outcome = addLocalHolding({ symbol, quantity, averageBuyPrice })
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
         } else {
@@ -700,9 +714,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                             {m.action.type === 'add_portfolio' && (
                               <div className="mt-1.5 flex items-center gap-1.5">
                                 <label className="text-xs uppercase tracking-wide text-ink-dim">Qty</label>
-                                <input type="number" inputMode="decimal" min={1} defaultValue={m.qty ?? 10} onChange={(e) => { const v = Math.max(1, Number(e.target.value) || 1); setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, qty: v } : x))); }} className="min-h-[44px] w-16 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                                <input aria-label="Quantity" type="text" inputMode="decimal" value={m.qty ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, qty: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-16 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
                                 <label className="text-xs uppercase tracking-wide text-ink-dim">Buy $</label>
-                                <input type="number" inputMode="decimal" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                                <input aria-label="Buy price" type="text" inputMode="decimal" value={m.price ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, price: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
                               </div>
                             )}
                             {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null)}</p>}
@@ -710,7 +724,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
-                            {m.actionStatus === 'failed' && <span className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
+                            {m.actionStatus === 'failed' && <span role="alert" className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
                           </>
                         )}
                         {m.actionStatus === 'done' && (

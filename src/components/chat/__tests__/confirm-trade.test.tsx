@@ -28,6 +28,7 @@ vi.mock('@/lib/local-trades', async (importOriginal) => ({
 import { ChatWidget } from '@/components/chat/ChatWidget';
 
 const asked: string[] = [];
+let portfolioPayload: unknown;
 const reply = (body: unknown) => ({ status: 200, json: async () => body });
 
 let offered: Record<string, unknown> = {};
@@ -37,17 +38,24 @@ async function confirmATrade() {
   const box = screen.getByPlaceholderText(/Ask about your book/);
   fireEvent.change(box, { target: { value: 'I bought $5,000 of NVDA' } });
   fireEvent.click(screen.getByLabelText('Send'));
-  fireEvent.click(await screen.findByText('Confirm', { selector: 'button' }));
+  const confirm = await screen.findByText('Confirm', { selector: 'button' });
+  if (offered.type === 'add_portfolio') {
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '.25' } });
+    fireEvent.change(screen.getByLabelText('Buy price'), { target: { value: '120.50' } });
+  }
+  fireEvent.click(confirm);
 }
 
 describe('confirming a trade in the chat', () => {
   beforeEach(() => {
     asked.length = 0;
+    portfolioPayload = undefined;
     hoisted.saved.mockClear();
     offered = { type: 'log_trade', symbol: 'NVDA', side: 'buy', notional: 5000 };
     Element.prototype.scrollTo = () => {};
-    vi.stubGlobal('fetch', async (url: string) => {
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       asked.push(url);
+      if (url === '/api/portfolio') portfolioPayload = JSON.parse(String(init?.body));
       if (url === '/api/ai/status') return reply({ hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false });
       if (url === '/api/ai/chat') return reply({ ok: true, text: 'I can log that.', action: offered });
       return reply({ ok: true, data: { id: 't1' } });
@@ -73,6 +81,28 @@ describe('confirming a trade in the chat', () => {
     expect(hoisted.saved).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('preserves invalid drafts and blocks holding confirmation (account=%s)', async (account) => {
+    hoisted.account = account;
+    hoisted.holding.mockClear();
+    offered = { type: 'add_portfolio', symbol: 'NVDA' };
+    render(<ChatWidget open onClose={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText(/Ask about your book/), { target: { value: 'Add NVDA to my portfolio' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    const confirm = await screen.findByText('Confirm', { selector: 'button' });
+    const qty = screen.getByLabelText<HTMLInputElement>('Quantity');
+    const price = screen.getByLabelText<HTMLInputElement>('Buy price');
+    for (const [quantity, buyPrice] of [['', '120'], ['0', '120'], ['.25', ''], ['.25', '0'], ['.25', '-']]) {
+      fireEvent.change(qty, { target: { value: quantity } });
+      fireEvent.change(price, { target: { value: buyPrice } });
+      fireEvent.click(confirm);
+      expect(screen.getByText('Enter a quantity and buy price greater than zero.').textContent).toContain('greater than zero');
+      expect(qty.value).toBe(quantity);
+      expect(price.value).toBe(buyPrice);
+      expect(asked).not.toContain('/api/portfolio');
+      expect(hoisted.holding).not.toHaveBeenCalled();
+    }
+  });
+
   it.each([
     ['add_portfolio', '/api/portfolio', hoisted.holding],
     ['add_watchlist', '/api/watchlist', hoisted.watched],
@@ -87,5 +117,10 @@ describe('confirming a trade in the chat', () => {
     hoisted.account = true;
     await confirmATrade();
     await waitFor(() => expect(asked).toContain(route));
+    if (type === 'add_portfolio') {
+      const expected = { symbol: 'NVDA', quantity: 0.25, averageBuyPrice: 120.5 };
+      expect(hoisted.holding).toHaveBeenCalledWith(expected);
+      expect(portfolioPayload).toEqual(expected);
+    }
   });
 });

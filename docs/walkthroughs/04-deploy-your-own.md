@@ -13,7 +13,7 @@ Before starting you should have:
 - The repo pushed to a GitHub account you control (a fork is fine).
 - Your OWN Supabase project if you want live mode - the founder's project is not shared. Setting that up is covered in the earlier walkthroughs; see the [index](README.md). Without Supabase keys the deployed app still works, it just serves built-in demo data.
 
-One fact that applies to BOTH paths: **the web deploy is only the dashboard + API routes. The Python scanner is not part of it.** The scanner (`workers/stock_scanner/`) runs hourly on GitHub Actions (`.github/workflows/hourly-stock-scanner.yml`, cron `5 * * * *` UTC) and writes to Supabase. Deploying the website does not deploy, move, or duplicate the scanner - it keeps running from your GitHub repo either way.
+One fact that applies to BOTH paths: **the web deploy is only the dashboard + API routes. The Python scanner is not part of it.** The scanner (`workers/stock_scanner/`) is scheduled at 17 and 47 minutes past the hour in GitHub Actions (`.github/workflows/hourly-stock-scanner.yml`) and writes to Supabase. Deploying the website does not deploy, move, or duplicate the scanner - it keeps running from your GitHub repo either way.
 
 ## Which path should I pick?
 
@@ -180,7 +180,7 @@ For the full founder-grade version with screenshots-level detail (server prep, d
 
 ## Don't forget the scanner
 
-Whichever path you chose, the hourly scanner still lives in GitHub Actions. For a live deploy, go to your GitHub repo -> **Settings -> Environments -> Production** and make sure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_BASE_URL` (your new deployed URL), and `NOTIFICATION_DISPATCH_SECRET` (matching the web deploy's value) are set there. With no secrets set, the workflow no-ops safely and your dashboard stays on demo data.
+Whichever path you chose, the scheduled scanner still lives in GitHub Actions. For a live deploy, go to your GitHub repo -> **Settings -> Environments -> Production** and make sure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_BASE_URL` (your new deployed URL), and `NOTIFICATION_DISPATCH_SECRET` (matching the web deploy's value) are set there. With no secrets set, the workflow no-ops safely and your dashboard stays on demo data.
 
 You know it worked when the **Hourly Stock Scanner** workflow run (trigger one manually via **Actions -> Hourly Stock Scanner -> Run workflow**) goes green and fresh rows appear on the dashboard.
 
