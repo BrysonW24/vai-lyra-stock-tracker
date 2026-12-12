@@ -16,6 +16,7 @@ import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { bookTotals } from '@/lib/portfolio-totals';
 import { buildTodayLines, reportPortfolioActions } from '@/lib/today';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useSplitHistory } from '@/lib/use-split-history';
 import type { DashboardData } from '@/types/scanner';
 
 export interface TodayProfile {
@@ -49,6 +50,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
   const solo = data.mode === 'solo';
   const [local, setLocal] = useState<LocalBook | null>(null);
   const quotes = useSoloQuotes(data.signals);
+  const splitHistory = useSplitHistory(solo ? (local?.watchlist ?? []).filter((item) => item.targetBuyPrice).map((item) => item.symbol) : []);
 
   useEffect(() => {
     if (!solo) return;
@@ -63,12 +65,12 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
   }, [solo]);
 
   const holdings = useMemo(
-    () => (solo ? buildLocalPortfolioHoldings(local?.holdings ?? [], data.signals, quotes) : data.portfolio),
+    () => (solo ? buildLocalPortfolioHoldings(local?.holdings ?? [], data.signals, quotes, { awaitSplits: true }) : data.portfolio),
     [solo, local, data, quotes],
   );
   const watchlist = useMemo(
-    () => (solo ? buildLocalWatchlistRows(local?.watchlist ?? [], data.signals, quotes) : data.watchlist),
-    [solo, local, data, quotes],
+    () => (solo ? buildLocalWatchlistRows(local?.watchlist ?? [], data.signals, quotes, splitHistory) : data.watchlist),
+    [solo, local, data, quotes, splitHistory],
   );
   const watchedSymbols = (solo ? (local?.watchlist ?? []) : data.watchlist).map((w) => w.symbol);
 
@@ -95,6 +97,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
     watchlist,
     watchedSymbols,
     signals: data.signals,
+    quotes: solo ? quotes : undefined,
     events,
     calendarSource,
     calendarUnavailable,
