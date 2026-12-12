@@ -1,3 +1,4 @@
+import { SourceLink } from '@/components/SourceLink';
 import { LocalTime } from '@/components/LocalTime';
 import type { StoredTableData } from '@/lib/stored-tables';
 
@@ -24,6 +25,7 @@ export function StoredTables({ tables }: { tables: StoredTableData[] }) {
                     {spec.columns.map((c) => (
                       <th key={c.key} scope="col" className="px-2 py-1 font-medium">{c.label}</th>
                     ))}
+                    {spec.rowProvenance && <th scope="col" className="px-2 py-1 font-medium">Original source</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/70">
@@ -32,6 +34,15 @@ export function StoredTables({ tables }: { tables: StoredTableData[] }) {
                       {spec.columns.map((c) => (
                         <td key={c.key} className="px-2 py-1.5 tabular-nums text-ink-2">{row[c.key] ?? '-'}</td>
                       ))}
+                      {spec.rowProvenance && (
+                        <td className="px-2 py-1.5">
+                          <SourceLink
+                            name={typeof row.source_name === 'string' && row.source_name ? row.source_name : 'Source unspecified'}
+                            href={typeof row.source_url === 'string' ? row.source_url : null}
+                            readAt={typeof row.read_at === 'string' ? row.read_at : null}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
