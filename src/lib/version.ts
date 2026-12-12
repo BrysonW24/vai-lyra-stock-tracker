@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.227.515',
+    date: '2026-12-13',
+    title: 'Refuse unfinished holding plan ranges',
+    highlights: [
+      'A half-typed optional range end in a holding plan shows an error instead of silently saving a single level.',
+    ],
+  },
+  {
     version: '0.227.0',
     date: '2026-12-13',
     title: 'Price session dates follow the price bar',

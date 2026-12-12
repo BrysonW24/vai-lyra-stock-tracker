@@ -28,14 +28,15 @@ const fieldError = 'mt-1 text-xs text-negative';
 type FieldErrors = Partial<Record<'reason' | 'level' | 'levelTo' | 'reviewDate', string>>;
 
 /** What is wrong with the draft, in the reader's words, or nothing. */
-function check(draft: Draft, stored: HoldingPlan | undefined, todayIso: string, levelHalfTyped = false): FieldErrors {
+function check(draft: Draft, stored: HoldingPlan | undefined, todayIso: string, levelHalfTyped = false, levelToHalfTyped = false): FieldErrors {
   const errors: FieldErrors = {};
   const level = draft.level.trim();
   // A number box holds '' for a half-typed value such as "1e": that is not a blank level.
   if (levelHalfTyped && level === '') errors.level = 'Your level must be a price above 0. Finish the number, or clear the box for no level.';
   else if (level !== '' && !(Number(level) > 0)) errors.level = 'Your level must be a price above 0.';
   const levelTo = draft.levelTo.trim();
-  if (levelTo !== '') {
+  if (levelToHalfTyped && levelTo === '') errors.levelTo = 'Finish the other end of your range, or clear the box to leave it empty.';
+  else if (levelTo !== '') {
     if (!(Number(levelTo) > 0)) errors.levelTo = 'The other end of your range must be a price above 0.';
     else if (level === '') errors.levelTo = 'Add your level first, then the other end of the range.';
   }
@@ -81,6 +82,7 @@ export function HoldingPlans({
   const returnTo = useRef<string | null>(null);
   const editingSymbol = draft?.symbol ?? null;
   const levelHalfTyped = useRef(false);
+  const levelToHalfTyped = useRef(false);
 
   function open(symbol: string) {
     const plan = plans.get(symbol);
@@ -88,6 +90,7 @@ export function HoldingPlans({
     setFieldErrors({});
     setSaved(null);
     levelHalfTyped.current = false;
+    levelToHalfTyped.current = false;
     setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', levelTo: plan?.levelTo?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
   }
 
@@ -149,7 +152,7 @@ export function HoldingPlans({
   async function save(next: Draft) {
     const plan = normalisePlan(next);
     if (!plan) return;
-    const wrong = check(next, plans.get(next.symbol), todayIso, levelHalfTyped.current);
+    const wrong = check(next, plans.get(next.symbol), todayIso, levelHalfTyped.current, levelToHalfTyped.current);
     setFieldErrors(wrong);
     if (Object.keys(wrong).length > 0) return;
     setSaving(true);
@@ -326,7 +329,10 @@ export function HoldingPlans({
                         step="any"
                         aria-invalid={fieldErrors.levelTo ? true : undefined}
                         value={draft.levelTo}
-                        onChange={(e) => setDraft({ ...draft, levelTo: e.target.value })}
+                        onChange={(e) => {
+                          levelToHalfTyped.current = e.target.validity?.badInput === true;
+                          setDraft({ ...draft, levelTo: e.target.value });
+                        }}
                       />
                       {fieldErrors.levelTo ? (
                         <p role="alert" className={fieldError}>
