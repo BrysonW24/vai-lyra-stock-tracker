@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.232.0] - 2026-12-13
+
+Clearer ticker entry in setup.
+
+### Changed
+
+- Setup names the ticker search box, announces duplicate names and clears that draft; watchlist prices identify US dollars alongside Australian dollars. Money choices fit two per row on narrow phones.
+
 ## [0.231.0] - 2026-12-13
 
 Price chart first and clearer Radar action words.
@@ -4807,7 +4815,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...HEAD
+[0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0
 [0.230.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...v0.230.0
 [0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0

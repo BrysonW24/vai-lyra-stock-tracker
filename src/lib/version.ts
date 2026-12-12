@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.232.0',
+    date: '2026-12-13',
+    title: 'Clearer ticker entry in setup',
+    highlights: [
+      'Setup names the ticker search box, announces duplicate names and clears that draft; watchlist prices identify US dollars alongside Australian dollars. Money choices fit two per row on narrow phones.',
+    ],
+  },
+  {
     version: '0.231.0',
     date: '2026-12-13',
     title: 'Price chart first and clearer Radar action words',
