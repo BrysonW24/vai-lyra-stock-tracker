@@ -1,9 +1,8 @@
 'use client';
 
 import { DataMark } from '@/components/phone/DataLabel';
-
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { MiniSparkline } from '@/components/ChartPrimitives';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { CHART_PACK_SAMPLE, COMMODITIES_EXTRA, ECONOMY, MARKETS, type MacroIndicator } from '@/lib/chart-pack';
@@ -11,7 +10,7 @@ import { COMMODITIES_BOARD, EXCHANGES_BOARD, MARKET_BOARD_SAMPLE, RATES_BOARD, t
 import { formatSignedPercent, toneClass } from '@/lib/format';
 
 const TABS = ['Portfolio', 'Economy', 'Markets', 'Commodities'] as const;
-type Tab = (typeof TABS)[number];
+export type Tab = (typeof TABS)[number];
 
 /** Per-tile provenance chip - these boards are authored sample sets (demo tour only). */
 function SampleChip() {
@@ -114,8 +113,14 @@ function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities'
  * server) plus macro tabs: Economy (growth/inflation/labour), Markets (curves, credit,
  * volatility, indices, policy rates), and Commodities. Mobile-first: swipe the tab row.
  */
-export function ChartsTabs({ portfolio, pageMode = 'demo' }: { portfolio: ReactNode; pageMode?: 'demo' | 'solo' | 'supabase' }) {
-  const [tab, setTab] = useState<Tab>('Portfolio');
+export function ChartsTabs({ portfolio, pageMode = 'demo', defaultTab = 'Portfolio' }: { portfolio: ReactNode; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(defaultTab);
+  const [chosenTab, setChosenTab] = useState(false);
+  // Solo's device book arrives after the first render. Follow its real empty/full
+  // state until the reader has chosen a tab, then respect that choice.
+  useEffect(() => {
+    if (!chosenTab) setTab(defaultTab);
+  }, [chosenTab, defaultTab]);
   // The macro tabs are authored sample boards - they render only on the demo tour,
   // chipped per tile; live/solo pages state the missing feeds honestly (2026-08-14).
   const showSampleBoards = pageMode === 'demo';
@@ -127,7 +132,8 @@ export function ChartsTabs({ portfolio, pageMode = 'demo' }: { portfolio: ReactN
           <button
             key={t}
             type="button"
-            onClick={() => setTab(t)}
+            onClick={() => { setChosenTab(true); setTab(t); }}
+            aria-pressed={tab === t}
             className={`shrink-0 rounded-cell border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] transition ${
               tab === t ? 'border-accent bg-accent-tint text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
             }`}
