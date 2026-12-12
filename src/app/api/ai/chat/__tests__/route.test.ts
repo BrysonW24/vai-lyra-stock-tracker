@@ -252,6 +252,14 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(reply.text).not.toContain('live quote');
   });
 
+  it('asks for actual shares and fill price when only a dollar amount was supplied', async () => {
+    mocks.quote = null;
+    const reply = await ask('I bought $500 of NVDA');
+    expect(reply.action).toMatchObject({ type: 'log_trade', symbol: 'NVDA' });
+    expect(reply.text).toContain('Enter the shares and actual fill price you paid');
+    expect(reply.text).not.toContain('checked again when you confirm');
+  });
+
   it('offers no trade card for a retired name, and says why', async () => {
     mocks.quote = { valid: false, retired: true, error: 'Lyra no longer covers this name.' };
     const reply = await ask('buy $500 of ANSS');

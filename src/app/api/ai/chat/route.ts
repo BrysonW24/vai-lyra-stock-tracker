@@ -264,9 +264,9 @@ export async function POST(request: NextRequest) {
 
     if (explicitTrade) {
       if (authenticated) recordQuestionSignal(last.content);
-      // Preview the live quote + remaining cash so the confirm card shows exactly what is being
-      // approved (shares, fill price, cash left), not a blind dollar amount. Best-effort: the server
-      // re-prices on confirm regardless, so a failed preview just falls back to the plain proposal.
+      // A quote is reference context for an amount-only request. The reader must enter the shares
+      // and actual fill price before confirmation; neither save path may turn a later quote into
+      // an undisclosed fill.
       const quote = await lookupMarketQuote(explicitTrade.symbol).catch(() => null);
       // No confirm card for a retired name: there is no price it could be logged at.
       if (quote?.retired) {
@@ -310,14 +310,11 @@ export async function POST(request: NextRequest) {
       const proposal = typed
         ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
         : null;
-      const detail = price
-        ? ` That is about ${estShares} shares at ${money(price, tradeCurrency)}${estCashAfter !== undefined ? `, leaving ${money(estCashAfter, baseCurrency)} cash` : ''}.`
-        : '';
       return NextResponse.json({
         ok: true,
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
-          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} The price is checked again when you confirm, and the card shows the price and time it used.`,
+          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}. Enter the shares and actual fill price you paid on the card before confirming. A quote, when available with its source and time, is reference only.`,
         // With the book kept on the device the model cannot see it, so no chip may lead to a question about it.
         suggestions: soloContext?.withheld
           ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]
