@@ -66,6 +66,7 @@ import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
+import { DataMark } from '@/components/phone/DataLabel';
 import { BrandLogo } from '@/components/BrandLogo';
 import { DataUnavailable, needsLiveData } from '@/components/DataUnavailable';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
@@ -135,7 +136,7 @@ const navItems: NavItem[] = [
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
   { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn' },
   { href: '/education', label: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Strategy Rules', short: 'Rules', icon: SlidersHorizontal, bucket: 'learn' },
+  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'Your view, navigation and the names Lyra scans' },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
   { href: '/usage', label: 'Your Activity', short: 'Activity', icon: Activity, bucket: 'learn' },
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn' },
@@ -419,7 +420,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
-                DEMO
+                DEMO <DataMark kind="sample" />
               </span>
             ) : data.unavailable ? (
               <span
@@ -448,11 +449,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     }`}
                   >
                     <span className={`inline-flex h-2 w-2 rounded-full ${failed ? 'bg-negative' : 'bg-accent'}`} />
+                    {!failed && data.latestRun.finishedAt ? <DataMark kind="stale" /> : null}
                     {!data.latestRun.finishedAt
                       ? 'No scan yet'
                       : failed
                       ? `Scan ${data.latestRun.status.toUpperCase()}`
-                      : `Stale · ${hoursAgo >= 24 ? `${Math.round(hoursAgo / 24)}d` : `${Math.round(hoursAgo)}h`} ago`}
+                      : `${hoursAgo >= 24 ? `${Math.round(hoursAgo / 24)}d` : `${Math.round(hoursAgo)}h`} ago`}
                   </span>
                 );
               }
@@ -480,8 +482,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <>
             <AlertStatusBadge />
 
-            {/* Live Wire shortcut - signals first; the live feed is one tap from anywhere.
-                Green pulse = signals are live. Sits to the right of the Live alert control. */}
+            {/* Live Wire shortcut - the feed is one tap from anywhere. The icon has no
+                status dot: a green dot looked like another unread notice on a phone. */}
             <Link
               href="/wire"
               title="Live Wire - the live signal feed"
@@ -489,10 +491,6 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
-              <span className="absolute right-1.5 top-1.5 flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
-              </span>
             </Link>
               </>
             )}

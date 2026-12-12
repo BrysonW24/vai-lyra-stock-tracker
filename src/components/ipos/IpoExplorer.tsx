@@ -65,8 +65,8 @@ interface IpoExplorerProps {
 /** The visible mark on every sample row and tile: no invented figure sits unmarked beside a real company name. */
 function ExampleChip() {
   return (
-    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs font-medium uppercase tracking-[0.08em] text-accent">
-      Example, made-up figures
+    <span data-example-mark className="inline-flex items-center gap-1 text-xs text-ink-2">
+      <DataMark kind="example" />, made-up figures
     </span>
   );
 }
