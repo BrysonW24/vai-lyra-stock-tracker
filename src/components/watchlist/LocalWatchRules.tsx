@@ -1,7 +1,7 @@
 'use client';
 
 import { RuleTile } from '@/components/TapTip';
-import { APPROACHING_RULE } from '@/lib/watchlist-rule';
+import { APPROACHING_RULE, nearPriceLevel } from '@/lib/watchlist-rule';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
@@ -124,7 +124,7 @@ export function LocalWatchRules({ showEmpty = false, signals = NO_SIGNALS }: { s
   );
 }
 
-export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
+export function SoloWatchlistMetrics({ signals, simple = false }: { signals: SignalRow[]; simple?: boolean }) {
   const [items, setItems] = useState<LocalWatchItem[]>([]);
   const quotes = useSoloQuotes(signals);
 
@@ -137,6 +137,14 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
 
   const splitHistory = useSplitHistory(items.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
   const rows = buildLocalWatchlistRows(items, signals, quotes, splitHistory);
+  if (simple) {
+    return (
+      <section className="grid grid-cols-2 gap-1.5" aria-label="Your watchlist in numbers">
+        <RuleTile label="Watching" value={String(items.length)} tone="text-ink" rule="Names saved on this device." />
+        <RuleTile label="Near your level" value={String(rows.filter(nearPriceLevel).length)} tone="text-accent" rule={APPROACHING_RULE} />
+      </section>
+    );
+  }
   const approaching = rows.filter(
     (row) => row.triggerState === 'approaching',
   ).length;

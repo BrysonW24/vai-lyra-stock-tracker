@@ -36,6 +36,27 @@ describe('the column names (V4-023)', () => {
 });
 
 describe('the count tiles (V4-021)', () => {
+  it('counts only eligible price gaps in Simple view', () => {
+    const sample = demoDashboardData.watchlist[0];
+    render(<WatchlistCounts simple rows={[
+      { ...sample, targetBuyZone: 100, currentPrice: 103, distanceToTarget: 3, levelUnchecked: false },
+      { ...sample, targetBuyZone: null, currentPrice: 103, distanceToTarget: 3, levelUnchecked: false },
+      { ...sample, targetBuyZone: 100, currentPrice: 103, distanceToTarget: 3, levelUnchecked: true },
+      { ...sample, targetBuyZone: 100, currentPrice: 112, distanceToTarget: 12, levelUnchecked: false },
+    ]} />);
+    const tiles = within(screen.getByRole('region', { name: 'Your watchlist in numbers' })).getAllByRole('button');
+    expect(tiles.map((tile) => tile.querySelector('[data-tile-label]')?.textContent)).toEqual(['Watching', 'Near your level']);
+    expect(tiles[0].textContent).toContain('4');
+    expect(tiles[1].textContent).toContain('1');
+  });
+
+  it('leads each Simple row with the price gap before Setup', () => {
+    const item = { ...demoDashboardData.watchlist[0], targetBuyZone: 100, distanceToTarget: 3 };
+    const { container } = render(<WatchTriggers rows={[item]} signals={demoDashboardData.signals} soloMode={false} simple />);
+    const row = container.querySelector('[data-watch-list] a')!;
+    expect(row.querySelector('[data-level-gap]')?.textContent).toContain('above');
+    expect(row.textContent!.indexOf('Level gap')).toBeLessThan(row.textContent!.indexOf('Setup'));
+  });
   it('are not shown for an empty watchlist', () => {
     const { container } = render(<WatchlistCounts rows={[]} />);
     expect(container.innerHTML).toBe('');

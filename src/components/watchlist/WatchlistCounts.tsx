@@ -1,20 +1,33 @@
 'use client';
 
 import { RuleTile } from '@/components/TapTip';
-import { APPROACHING_RULE } from '@/lib/watchlist-rule';
+import { APPROACHING_RULE, nearPriceLevel } from '@/lib/watchlist-rule';
 
 interface Row {
   triggerState?: string | null;
   scanned?: boolean;
   signalScore: number;
+  targetBuyZone?: number | null;
+  currentPrice?: number | null;
+  distanceToTarget?: number | null;
+  levelUnchecked?: boolean;
 }
 
 /**
  * The watchlist's count tiles in an account (row 425, audit V4-021): shown only once there is
  * something to count, and every tile says what it counts with one tap.
  */
-export function WatchlistCounts({ rows }: { rows: readonly Row[] }) {
+export function WatchlistCounts({ rows, simple = false }: { rows: readonly Row[]; simple?: boolean }) {
   if (rows.length === 0) return null;
+  if (simple) {
+    const near = rows.filter(nearPriceLevel).length;
+    return (
+      <section className="grid grid-cols-2 gap-1.5" aria-label="Your watchlist in numbers">
+        <RuleTile label="Watching" value={String(rows.length)} tone="text-ink" rule="Every name on your watchlist." />
+        <RuleTile label="Near your level" value={String(near)} tone="text-accent" rule={APPROACHING_RULE} />
+      </section>
+    );
+  }
   const approaching = rows.filter((row) => row.triggerState === 'approaching').length;
   const triggered = rows.filter((row) => row.triggerState === 'triggered').length;
   const scoredRows = rows.filter((row) => row.scanned !== false && Number.isFinite(row.signalScore));

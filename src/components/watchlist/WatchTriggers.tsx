@@ -24,6 +24,7 @@ interface Props {
   rows: WatchlistRow[];
   signals: SignalRow[];
   soloMode: boolean;
+  simple?: boolean;
 }
 
 /** The server's rows, or Solo's rules from this device with the same gates applied. */
@@ -101,7 +102,7 @@ export function WatchTriggers(props: Props) {
           sideways scroll. The columns that judge a trigger stay; Category, the three technicals, the level
           note and the note fold into a detail row each name opens, where nothing is cut. Cells are 8px
           apart below xl. */}
-      <div className="hidden overflow-x-auto md:block">
+      <div className={props.simple ? 'hidden' : 'hidden overflow-x-auto md:block'}>
         <table className="w-full text-left text-xs" data-watch-table>
           <thead className="bg-chrome font-mono uppercase text-ink-3">
             <tr>
@@ -186,7 +187,7 @@ export function WatchTriggers(props: Props) {
         </table>
       </div>
 
-      <div className="divide-y divide-line md:hidden">
+      <div data-watch-list className={`divide-y divide-line ${props.simple ? '' : 'md:hidden'}`}>
         {watchlist.map((item) => (
           <Link prefetch={false} href={`/tickers/${item.symbol}`} className="block px-3 py-3" key={item.symbol}>
             <div className="flex items-start justify-between gap-3">
@@ -204,6 +205,7 @@ export function WatchTriggers(props: Props) {
                 </div>
               </div>
               <div className="text-right font-mono">
+                {props.simple && <p className="text-xs font-semibold text-accent" data-level-gap>Level gap: {levelGapText(item)}</p>}
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
                   {item.scanned === false ? '-' : <>{item.signalScore}<span className={`block text-xs ${toneClass(item.scoreDelta)}`}>Score change {formatSignedNumber(item.scoreDelta, 0)}</span>{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
@@ -214,7 +216,7 @@ export function WatchTriggers(props: Props) {
             <p className="mt-2 font-mono text-xs text-ink-2">
               RSI {formatNumber(item.rsi)} | Hist {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
             </p>
-            <p className="mt-1 font-mono text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>
+            {!props.simple && <p className="mt-1 font-mono text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
             {item.levelNote && <p className="mt-1 text-sm leading-5 text-accent">{item.levelNote}</p>}
           </Link>
         ))}
