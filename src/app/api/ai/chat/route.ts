@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
   try {
     const guard = await guardAiRoute<ChatRequest>(request);
     if (!guard.ok) return guard.response;
-    const { body, authenticated, aiIncluded } = guard;
+    const { body, authenticated } = guard;
     const { messages, ai, profile, agentActions } = body;
     const soloContext = sanitiseSoloContext(body.soloContext);
     const readerZone = validZone(body.timezone) ?? DEFAULT_ZONE;
