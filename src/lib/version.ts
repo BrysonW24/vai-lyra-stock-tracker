@@ -23,6 +23,21 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.220.0',
+    date: '2026-12-13',
+    title: 'Clearer first visits, guidance and account controls',
+    highlights: [
+      'Ask Lyra rephrases promotional stock wording in beginner answers opened from a page, keeping the reply focused on research.',
+      'The setup Universe picture groups example company names by sector, keeping every name readable on phone and desktop.',
+      'Account deletion has its own section and asks you to type DELETE before erasing your account.',
+      'Holding setup slides pair a direct action label with measured indicators and explain that it is a view on your rule, not personal advice.',
+      'Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader shared.',
+      'Market Story marks a failed or unavailable stored news read instead of treating it as a quiet news day.',
+      'Welcome explains the US tech scanner in plain words, separates account signup from the read-only demo, and marks example figures. While the evening briefing is paused, readers can sign up with just email. Research pages withhold invented filings, flows and Emerging Winners candidates.',
+      'AI Settings on the account site offers sign-in before showing controls. Solo still keeps its own AI preferences on the device.',
+    ],
+  },
+  {
     version: '0.219.0',
     date: '2026-12-13',
     title: 'Keep the latest news and its ticker tags together',

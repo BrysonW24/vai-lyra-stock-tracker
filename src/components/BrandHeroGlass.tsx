@@ -82,7 +82,7 @@ export function BrandHeroGlass() {
             </span>
           </div>
           <p className="mt-3 text-[13px] font-semibold text-[#0E1E3A]">Momentum Engine</p>
-          <p className="mt-0.5 text-xs leading-snug text-[#5A6B82]">Deterministic signal, scored about every 30 minutes</p>
+          <p className="mt-0.5 text-xs leading-snug text-[#5A6B82]">Example score based on momentum</p>
           <div className="mt-3 space-y-1.5">
             {CHECKS.map((c) => (
               <div key={c} className="flex items-start gap-1.5">
@@ -112,7 +112,7 @@ export function BrandHeroGlass() {
           style={{ transform: 'translateZ(55px)' }}
         >
           <p className="font-mono text-xs text-[#5A6B82]">Near trigger</p>
-          <p className="font-mono text-sm font-semibold text-[#1E63FF]">+6 today</p>
+          <p className="font-mono text-sm font-semibold text-[#1E63FF]">+6 points</p>
         </div>
       </div>
     </div>

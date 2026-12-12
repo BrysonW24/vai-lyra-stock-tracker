@@ -133,12 +133,11 @@ export function CapitalFlowsView() {
       </div>
       {(INSIDER_FLOW_SAMPLE || CAPEX_SAMPLE) && (
         <SampleNote>
-          The insider trades and expansion plans below are examples dated May and June 2026, not a live filing feed. Do
-          not rely on any name, amount or date.
+          Example data is withheld until verified insider or expansion records are available.
         </SampleNote>
       )}
-      <InsiderSection />
-      <CapexSection />
+      {!INSIDER_FLOW_SAMPLE && <InsiderSection />}
+      {!CAPEX_SAMPLE && <CapexSection />}
     </div>
   );
 }
