@@ -29,7 +29,14 @@ describe('the holding slide', () => {
   });
 
   it('says what to do only where allowed', () => {
-    expect(slide('do_not_add', true)).toContain('Do not add');
+    const direct = slide('do_not_add', true);
+    expect(direct).toContain('Do not add');
+    expect(direct).toContain('RSI');
+    expect(direct).toContain('This is a view on your own rule, not personal advice.');
+    cleanup();
+    expect(slide('hold', true)).toContain('This is a view on your own rule, not personal advice.');
+    cleanup();
+    expect(slide('do_not_add', false)).not.toContain('This is a view on your own rule, not personal advice.');
   });
 
   it('is facts with no provider at all', () => {
