@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.225.0',
+    date: '2026-12-13',
+    title: 'Keep provenance on derived research figures',
+    highlights: [
+      'Stored event risks show the calendar feed and contributing events when known, while valuation figures retain the source and read time of their input snapshot.',
+    ],
+  },
+  {
     version: '0.224.0',
     date: '2026-12-13',
     title: 'Confirmed trade fills and clearer currency amounts',
