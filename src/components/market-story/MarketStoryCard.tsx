@@ -47,12 +47,13 @@ function SourceLink({ source }: { source: FactSource }) {
   );
 }
 
-function FactLine({ fact, timeZone }: { fact: Fact; timeZone: string }) {
+function FactLine({ fact, timeZone }: { fact: Fact & { authored?: boolean }; timeZone: string }) {
   const sources = [fact.source, ...(fact.moreSources ?? [])];
   return (
     <li className="border-t border-line py-2 first:border-t-0">
       <p className="text-sm leading-relaxed text-ink">{fact.text}</p>
       <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-ink-3">
+        {fact.authored && <span>Checked model wording.</span>}
         <span>Source:</span>
         {sources.map((s) => (
           <SourceLink key={`${s.name}|${s.url ?? ''}`} source={s} />
@@ -83,6 +84,7 @@ function BeatBlock({ beat, story }: { beat: Story['beats'][number]; story: Story
 }
 
 type Loaded = { state: 'loading' } | { state: 'error' } | { state: 'ready'; payload: StoryPayload; timeZone: string; held: string[]; watched: string[] };
+type Explained = { lines: Array<Fact & { authored: boolean }>; timeZone: string };
 
 /**
  * The market story, drawn from stored facts only (row 527): no model, no secret. Each line names its
@@ -91,6 +93,9 @@ type Loaded = { state: 'loading' } | { state: 'error' } | { state: 'ready'; payl
  */
 export function MarketStoryCard({ full = false }: { full?: boolean }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [explained, setExplained] = useState<Explained | null>(null);
+  const [explaining, setExplaining] = useState(false);
+  const [explainFailed, setExplainFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -120,18 +125,54 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
     return composeStory({ ...payload, solo: payload.mode === 'solo', now: new Date(payload.now), timeZone, held, watched });
   }, [loaded]);
 
+  const explain = async () => {
+    if (loaded.state !== 'ready' || explaining) return;
+    setExplaining(true);
+    setExplainFailed(false);
+    try {
+      const response = await fetch('/api/ai/market-story', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ asked: true, timeZone: loaded.timeZone }),
+      });
+      const result = await response.json() as { ok?: boolean; lines?: Array<Fact & { authored: boolean }>; timeZone?: string };
+      if (!result.ok || !Array.isArray(result.lines) || !result.timeZone) throw new Error('unavailable');
+      setExplained({ lines: result.lines, timeZone: result.timeZone });
+    } catch {
+      setExplainFailed(true);
+    } finally {
+      setExplaining(false);
+    }
+  };
+
   return (
     <section aria-labelledby="market-story-title" className="rounded-cell border border-line bg-panel px-3 py-3">
       <h2 id="market-story-title" className="text-sm font-semibold text-ink">
         Today in the market
       </h2>
-      <p className="mt-0.5 text-xs text-ink-3">Every line is a stored fact with its source. Nothing here is written by a model.</p>
+      <p className="mt-0.5 text-xs text-ink-3">Every default line is a stored fact with its source. The optional explanation uses only checked facts.</p>
 
       {loaded.state === 'loading' && <p className="py-3 text-sm text-ink-3">Reading what Lyra has stored...</p>}
       {loaded.state === 'error' && <p className="py-3 text-sm text-ink-3">The story could not be read just now. Nothing is shown rather than a guess.</p>}
 
       {story && (
         <div className="mt-2 space-y-2">
+          {full && story.enough && (
+            <div className="space-y-2">
+              <button type="button" onClick={explain} disabled={explaining} className="min-h-[44px] rounded-cell border border-line px-3 text-sm font-semibold text-accent disabled:opacity-60">
+                {explaining ? 'Checking the explanation...' : 'Explain these facts with a free model'}
+              </button>
+              <p className="text-xs text-ink-3">This explanation uses public market facts only. Your holdings and watchlist are not sent to the model.</p>
+              {explainFailed && <p className="text-xs text-ink-3">A checked model explanation is unavailable. The sourced story below is still here.</p>}
+              {explained && (
+                <section aria-label="Checked model explanation" className="rounded-cell border border-line p-3">
+                  <h3 className="text-sm font-semibold text-ink">Checked explanation</h3>
+                  <p className="text-xs text-ink-3">Model phrasing is kept only when it passes the fact check. Other lines use the stored wording.</p>
+                  <ul>{explained.lines.map((fact) => <FactLine key={fact.id} fact={fact} timeZone={explained.timeZone} />)}</ul>
+                </section>
+              )}
+            </div>
+          )}
           {!story.enough && <p className="text-sm text-ink-2">Not enough is stored yet to tell the day as a story. What is there, and what is missing:</p>}
           {story.beats.map((beat) => (
             <BeatBlock key={beat.beat} beat={beat} story={story} />
