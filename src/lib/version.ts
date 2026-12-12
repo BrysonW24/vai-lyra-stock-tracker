@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.233.0',
+    date: '2026-12-13',
+    title: 'Solo setup skips unavailable alerts and phone forms read clearly',
+    highlights: [
+      'Solo setup ends after Capital, resumes an old Alerts checkpoint at Capital, and keeps any alert mode already saved on the device without sending a preference request.',
+      'Setup labels ticker entry, announces duplicates, shows each watch currency, and keeps four position-size choices in two phone rows with full tap targets.',
+      'An IPO table with example rows marks its heading as Example, while empty, live, stale and unavailable headings keep their own source state.',
+      'Signed-in notification settings keep readable labels and previews, 44px input and action targets, and visible keyboard focus.',
+    ],
+  },
+  {
     version: '0.232.0',
     date: '2026-12-13',
     title: 'Your names first, sourced RSI, and clearer Watchlist and Today',
