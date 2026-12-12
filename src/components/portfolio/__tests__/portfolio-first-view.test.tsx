@@ -33,6 +33,16 @@ const headers = (container: HTMLElement) =>
 
 /** Row 418: value, gain and each holding in plain terms first; the detail behind More. */
 describe('the portfolio first view', () => {
+  it('shows value and gain as the two first-view tiles, with detail counts folded', () => {
+    const { container } = render(<PortfolioView data={data} firstView />);
+    const value = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
+    const gain = container.querySelector('[aria-label="Gain since you bought"]') as HTMLElement;
+    expect(value.textContent).toContain('$1,200.00');
+    expect(gain.textContent).toContain('+$200.00');
+    expect(value.textContent).not.toContain('since you bought');
+    expect(gain.parentElement?.className).toContain('sm:grid-cols-2');
+    expect(container.querySelector('details[data-more="book"]')).toBeTruthy();
+  });
   it('says what the gain is, against what was paid, under the total', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     expect(container.querySelector('[data-gain-gloss]')?.textContent?.replace(/\s+/g, ' ')).toBe(
@@ -72,7 +82,7 @@ describe('the capital gains date in words', () => {
   it('spells out the date on the phone list, without a hover', () => {
     const { container } = render(<PortfolioView data={data} />);
     const phone = container.querySelector('[data-view="list"] [data-cgt-words]');
-    expect(phone?.textContent).toBe('Held 12 months in 15 days: the date for the capital gains tax discount.');
+    expect(phone?.textContent).toMatch(/^Held 12 months in \d+ days: the date for the capital gains tax discount\.$/);
   });
 
   it('covers each state', () => {

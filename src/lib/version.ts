@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.232.0',
+    date: '2026-12-13',
+    title: 'Your names and next event first',
+    highlights: [
+      'Simple Home opens with watched names and your book, shows up to three headlines when present, then the next dated event for a name you saved.',
+      'Empty live news stays off the first screen, while Solo and account never present a bundled calendar example as a live event.',
+      'The portfolio first view separates total value and gain into two tiles, with detailed counts folded below.',
+    ],
+  },
+  {
     version: '0.231.0',
     date: '2026-12-13',
     title: 'Price chart first and clearer Radar action words',
