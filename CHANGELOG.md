@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.224.0] - 2026-12-13
+## [0.226.0] - 2026-12-13
 
 Optional sourced Market Story explanation.
 
@@ -14,6 +14,24 @@ Optional sourced Market Story explanation.
 
 - The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.
 - If no free model or checked answer is available, the sourced story remains in its original wording.
+
+## [0.225.0] - 2026-12-13
+
+Keep provenance on derived research figures.
+
+### Changed
+
+- Stored event risks show the calendar feed and contributing events when known, while valuation figures retain the source and read time of their input snapshot.
+
+## [0.224.0] - 2026-12-13
+
+Confirmed trade fills and clearer currency amounts.
+
+### Changed
+
+- Ask Lyra asks for the actual share count and fill price before logging an amount-only trade, shows a sourced quote only as reference, and records the entered fill on confirmation.
+- Setup money fields show the selected currency code beside the amount, including currencies that share the dollar sign.
+- Trade Plan fills a US share close in Australian dollars using a dated Yahoo Finance rate, lets the reader edit it, and leaves the field blank when the rate is unavailable.
 
 ## [0.223.0] - 2026-12-13
 
@@ -4740,7 +4758,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...HEAD
+[0.226.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...v0.226.0
+[0.225.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...v0.225.0
 [0.224.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.223.0...v0.224.0
 [0.223.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.223.0
 [0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0

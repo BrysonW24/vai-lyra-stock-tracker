@@ -111,6 +111,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       const first = sorted.find((s) => held.has(s.symbol.toUpperCase()));
       if (!first) return;
       setSymbol(first.symbol);
+      entryEdited.current = false;
       setEntryPrice(baseCurrency.toUpperCase() !== 'USD' ? 0 : first.close);
     };
     read();
@@ -143,6 +144,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
     }
     setTypedSymbol(next);
     setSymbol(next);
+    entryEdited.current = false;
     setEntryPrice(0);
     setStopPrice('');
     setTargetPrice('');
@@ -160,6 +162,31 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
   const [crossCurrency, setCrossCurrency] = useState(crossCurrencyDefault);
   const [copied, setCopied] = useState(false);
   const [activeCurrency, setActiveCurrency] = useState(baseCurrency);
+  const [audRate, setAudRate] = useState<{ rate: number; session: string } | null>(null);
+  const entryEdited = useRef(false);
+  useEffect(() => {
+    if (activeCurrency.toUpperCase() !== 'AUD') return;
+    const controller = new AbortController();
+    fetch('/api/portfolio/fx', { signal: controller.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((body) => {
+        if (!body || controller.signal.aborted) return;
+        if (!(body.audPerUsd > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(body.rateSession)) return;
+        const ageDays = (Date.now() - Date.parse(`${body.rateSession}T00:00:00Z`)) / 86_400_000;
+        if (ageDays < 0 || ageDays > 7) return;
+        setAudRate({ rate: body.audPerUsd, session: body.rateSession });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [activeCurrency]);
+  useEffect(() => {
+    if (entryEdited.current || !ctx?.close) return;
+    const pricedInAud = ctx.symbol.toUpperCase().endsWith('.AX');
+    if (pricedInAud && activeCurrency.toUpperCase() === 'AUD') setEntryPrice(ctx.close);
+    else if (!ctx.symbol.includes('.') && activeCurrency.toUpperCase() === 'AUD' && audRate) {
+      setEntryPrice(Math.round(ctx.close * audRate.rate * 10_000) / 10_000);
+    }
+  }, [activeCurrency, audRate, ctx]);
   const [capitalOnFile, setCapitalOnFile] = useState(hasCapitalOnFile);
   const [activeOpenPositionsValue, setActiveOpenPositionsValue] = useState(openPositionsValue);
 
@@ -220,11 +247,12 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
 
   const onPickSymbol = (next: string) => {
     setSymbol(next);
+    entryEdited.current = false;
     const nextCtx = sorted.find((s) => s.symbol === next);
     if (nextCtx?.close) {
-      setEntryPrice(
-        activeCurrency.toUpperCase() !== 'USD' ? 0 : nextCtx.close,
-      );
+      const local = next.endsWith('.AX') && activeCurrency.toUpperCase() === 'AUD';
+      const converted = !next.includes('.') && activeCurrency.toUpperCase() === 'AUD' && audRate;
+      setEntryPrice(local ? nextCtx.close : converted ? Math.round(nextCtx.close * audRate.rate * 10_000) / 10_000 : activeCurrency.toUpperCase() === 'USD' ? nextCtx.close : 0);
       setStopPrice('');
       setTargetPrice('');
     }
@@ -285,9 +313,9 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
 
       {activeCurrency.toUpperCase() !== 'USD' && (
         <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 px-3 py-2 text-xs text-blue-info">
-          These radar names are USD-quoted. Enter an {activeCurrency}-converted
-          entry price before sizing. Lyra includes estimated FX friction but
-          does not fetch or assume an exchange rate.
+          {audRate && activeCurrency.toUpperCase() === 'AUD'
+            ? `USD closes use ${audRate.rate} AUD per USD (Yahoo Finance, ${audRate.session}). The converted entry is editable.`
+            : `Enter an entry price in ${activeCurrency}. No current exchange rate was available, so Lyra has not converted the close.`}
         </div>
       )}
 
@@ -362,7 +390,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
                   <label className={labelCls} htmlFor="plan-entry">
                     Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
                   </label>
-                  <input id="plan-entry" type="text" inputMode="decimal" className={fieldCls(problems.entry)} value={entryEmpty && activeCurrency.toUpperCase() !== 'USD' ? '' : entryPrice} onChange={(e) => setEntryPrice(e.target.value)} {...fieldErrorProps('plan-entry-error', problems.entry)} />
+                  <input id="plan-entry" type="text" inputMode="decimal" className={fieldCls(problems.entry)} value={entryEmpty && activeCurrency.toUpperCase() !== 'USD' ? '' : entryPrice} onChange={(e) => { entryEdited.current = true; setEntryPrice(e.target.value); }} {...fieldErrorProps('plan-entry-error', problems.entry)} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="plan-stop">Stop</label>

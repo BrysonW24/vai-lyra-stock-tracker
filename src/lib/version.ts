@@ -23,12 +23,30 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.224.0',
+    version: '0.226.0',
     date: '2026-12-13',
     title: 'Optional sourced Market Story explanation',
     highlights: [
       'The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.',
       'If no free model or checked answer is available, the sourced story remains in its original wording.',
+    ],
+  },
+  {
+    version: '0.225.0',
+    date: '2026-12-13',
+    title: 'Keep provenance on derived research figures',
+    highlights: [
+      'Stored event risks show the calendar feed and contributing events when known, while valuation figures retain the source and read time of their input snapshot.',
+    ],
+  },
+  {
+    version: '0.224.0',
+    date: '2026-12-13',
+    title: 'Confirmed trade fills and clearer currency amounts',
+    highlights: [
+      'Ask Lyra asks for the actual share count and fill price before logging an amount-only trade, shows a sourced quote only as reference, and records the entered fill on confirmation.',
+      'Setup money fields show the selected currency code beside the amount, including currencies that share the dollar sign.',
+      'Trade Plan fills a US share close in Australian dollars using a dated Yahoo Finance rate, lets the reader edit it, and leaves the field blank when the rate is unavailable.',
     ],
   },
   {

@@ -27,6 +27,7 @@ import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
 import { whoAnswers } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
+import { isTypedPair } from '@/lib/trading/trade-intent';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
@@ -55,9 +56,11 @@ function quoteTime(iso: string): string {
 }
 
 /** What Confirm will write to the trade log, said before it is pressed. */
-export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null): string {
-  if (action.typedShares && action.typedPrice) {
-    const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
+export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null, entered?: { shares: number; price: number } | null): string {
+  const shares = action.typedShares ?? entered?.shares;
+  const price = action.typedPrice ?? entered?.price;
+  if (shares && price && isTypedPair(shares, price)) {
+    const base = `Records ${figure(shares, 4)} shares at $${figure(price)}`;
     // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one (migration 093).
     const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
     const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
@@ -65,11 +68,17 @@ export function willRecord(action: ProposedAction, held?: { purchaseDate?: strin
     const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayInWords(held!.purchaseDate!)}, so that holding keeps its earlier date.` : '';
     return `${base}${fee}, ${day}.${note}`;
   }
-  const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
-  return action.estShares && action.estPrice
-    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}${action.estPriceAsOf ? ` (${action.estPriceSource ? `${action.estPriceSource} quote` : 'quote'}, ${quoteTime(action.estPriceAsOf)})` : ''}. The price is checked again when you confirm.`
-    : `${amount}. The share count is worked out from the price when you confirm.`;
+  const reference = action.estShares && action.estPrice && action.estPriceSource && action.estPriceAsOf && !Number.isNaN(Date.parse(action.estPriceAsOf))
+    ? ` Quote reference: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)} (${action.estPriceSource}, ${quoteTime(action.estPriceAsOf)}). This is not the recorded fill.`
+    : '';
+  return `Enter the shares and actual fill price you paid before confirming. The record will use those entries with today's date.${reference}`;
 }
+
+const positiveDraft = (value?: string): number | null => {
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value?.trim() ?? '')) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -415,6 +424,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     const { type, symbol } = msg.action;
     const quantity = Number(msg.qty);
     const averageBuyPrice = Number(msg.price);
+    const tradeShares = msg.action.typedShares ?? positiveDraft(msg.qty);
+    const tradePrice = msg.action.typedPrice ?? positiveDraft(msg.price);
+    if (type === 'log_trade' && (!tradeShares || !tradePrice || !isTypedPair(tradeShares, tradePrice))) {
+      setMessages((m) => m.map((x, j) => j === i
+        ? { ...x, actionStatus: 'failed', actionError: 'Enter the shares and actual fill price you paid before confirming.' }
+        : x));
+      return;
+    }
     if (type === 'add_portfolio' && (
       !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(msg.qty?.trim() ?? '') ||
       !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(msg.price?.trim() ?? '') ||
@@ -435,7 +452,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ? { symbol }
           : type === 'add_portfolio'
             ? { symbol, quantity, averageBuyPrice }
-            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
+            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares, price: tradePrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
@@ -456,7 +473,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { actionStatus: 'failed' };
         } else {
           let refused: string | undefined;
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares ?? undefined, price: tradePrice ?? undefined, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
           outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price } } : { actionStatus: 'failed', actionError: refused };
         }
@@ -702,7 +719,15 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 <input aria-label="Buy price" type="text" inputMode="decimal" value={m.price ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, price: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
                               </div>
                             )}
-                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null)}</p>}
+                            {m.action.type === 'log_trade' && !m.action.typedShares && !m.action.typedPrice && (
+                              <div className="mt-1.5 flex items-center gap-1.5">
+                                <label className="text-xs uppercase tracking-wide text-ink-dim">Shares</label>
+                                <input aria-label="Trade shares" type="text" inputMode="decimal" value={m.qty ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, qty: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                                <label className="text-xs uppercase tracking-wide text-ink-dim">Fill $</label>
+                                <input aria-label="Trade fill price" type="text" inputMode="decimal" value={m.price ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, price: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-24 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                              </div>
+                            )}
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null, positiveDraft(m.qty) && positiveDraft(m.price) ? { shares: positiveDraft(m.qty)!, price: positiveDraft(m.price)! } : null)}</p>}
                             <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm

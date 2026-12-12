@@ -5,7 +5,7 @@
  * reader's own numbers and works one through; a missing stop is a visible prompt with a starting
  * point. (V4-041, the unmeasured expected return, is "Not enough history yet": plan-phone.test.tsx.)
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -74,9 +74,23 @@ describe('the result explains itself (V4-040, V4-042)', () => {
   });
 });
 
-it('starts an AUD plan with a visibly blank entry and manual conversion instructions', () => {
+it('starts an AUD plan with a blank entry until a dated rate arrives', () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
   render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
   expect(entryBox().value).toBe('');
-  expect(screen.getByText(/Enter an AUD-converted entry price before sizing/).textContent)
-    .toMatch(/does not fetch or assume an exchange rate/);
+  expect(screen.getByText(/No current exchange rate was available/).textContent)
+    .toMatch(/has not converted the close/);
+});
+
+it('prefills an editable AUD entry from the dated USD close and leaves a manual edit alone', async () => {
+  let answer!: (response: Response) => void;
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; })));
+  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} crossCurrencyDefault hasCapitalOnFile />);
+  const session = new Date().toISOString().slice(0, 10);
+  answer(new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: session })));
+  await waitFor(() => expect(entryBox().value).toBe('240'));
+  expect(screen.getByText(/USD closes use 1.5 AUD per USD/).textContent).toContain(`Yahoo Finance, ${session}`);
+  fireEvent.change(entryBox(), { target: { value: '250' } });
+  fireEvent.change(symbolBox(), { target: { value: 'NVDA' } });
+  expect(entryBox().value).toBe('300');
 });
