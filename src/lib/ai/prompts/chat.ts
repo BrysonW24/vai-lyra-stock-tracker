@@ -57,6 +57,18 @@ export interface ChatAnswer {
   action: ProposedAction | null;
 }
 
+/** Keep promotional stock language out of beginner answers opened from a page. */
+function plainBeginnerPageAnswer(text: string, input: ChatInput): { text: string; changed: boolean } {
+  if (!/\bSCREEN: the reader opened Ask Lyra from\b/.test(input.dashboard) || !/\bTONE:.*(?:plain|beginner|prior knowledge)/i.test(input.tone)) {
+    return { text, changed: false };
+  }
+  const revised = text
+    .replace(/\b(?:the most |most )?compelling stock ideas\b/gi, 'the names Lyra tracks')
+    .replace(/\bstock ideas\b/gi, 'tracked names')
+    .replace(/\bcompelling\b/gi, 'notable');
+  return { text: revised, changed: revised !== text };
+}
+
 const ACTION_VERBS: Record<string, ProposedAction['type']> = {
   add_watchlist: 'add_watchlist',
   add_portfolio: 'add_portfolio',
@@ -207,6 +219,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     const guarded = guardProse(answer, [rendered.system, rendered.prompt]);
     const listed = guarded.ok ? guardWatchlistClaims(guarded.text, rendered.system) : null;
     const strong = listed ? guardStrongSetupClaims(listed.text, rendered.system, input.conversation.at(-1)?.content ?? '') : null;
+    const plain = plainBeginnerPageAnswer(strong?.text ?? listed?.text ?? guarded.text, input);
     if (!guarded.ok) {
       return {
         status: 'refused',
@@ -218,12 +231,13 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     }
     return {
       status: 'ok',
-      value: { text: strong?.text ?? listed?.text ?? guarded.text, suggestions: plainChips(suggestions), action },
-      audited: strong?.text ?? listed?.text ?? guarded.text,
+      value: { text: plain.text, suggestions: plainChips(suggestions), action },
+      audited: plain.text,
       flags: [
         ...guarded.verdict.warnings,
         ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
         ...(strong?.corrected ? ['strong_setup_count'] : []),
+        ...(plain.changed ? ['beginner_page_hype'] : []),
         ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],
