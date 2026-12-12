@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.222.1',
+    date: '2026-12-13',
+    title: 'Explain retained holding action labels',
+    highlights: [
+      'The holding setup slide names the scanner state, score and change behind direct review wording beside its own-rule note.',
+    ],
+  },
+  {
     version: '0.222.0',
     date: '2026-12-13',
     title: 'Clearer research, setup and calculation readings',

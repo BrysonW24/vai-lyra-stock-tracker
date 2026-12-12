@@ -79,7 +79,14 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
       </div>
 
       {showsRuleView && (
-        <p className="text-xs text-ink-3">This is a view on your own rule, not personal advice.</p>
+        <div className="space-y-0.5 text-xs text-ink-3">
+          <p>This is a view on your own rule, not personal advice.</p>
+          <p>
+            Why this label: the scanner marked this {signal.status.replaceAll('_', ' ')} at {signal.score}/100,
+            with a {formatSignedNumber(signal.scoreDelta, 0)} point change since the previous read.
+            The action wording follows that scanner state.
+          </p>
+        </div>
       )}
 
       {ticker ? (
