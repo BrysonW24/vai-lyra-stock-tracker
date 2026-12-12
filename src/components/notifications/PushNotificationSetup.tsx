@@ -216,6 +216,9 @@ export function PushNotificationSetup() {
   const [slackVerified, setSlackVerified] = useState(false);
   const [firstName, setFirstName] = useState<string | undefined>(undefined);
   const [channelNotice, setChannelNotice] = useState<{ channel: Channel; verified: boolean; message: string } | null>(null);
+  // Defaults describe a new account, not this reader's saved settings. Until an account
+  // response (or Solo's demo response) arrives, every preference switch must look off.
+  const showPreferences = ready && !signedOut && !loadFailed;
 
   const pushEnabled = prefs.pushEnabled && activePushCount > 0;
   // Device-aware push state: the badge must reflect THIS device, not just that some subscription
@@ -544,7 +547,7 @@ export function PushNotificationSetup() {
         </div>
       )}
       {/* Dimmed only when the settings cannot be used at all; a load in progress is not dimmed, so the page does not flash. */}
-      <fieldset disabled={!ready} aria-label="Notification settings" className={`m-0 min-w-0 space-y-4 border-0 p-0 ${signedOut || loadFailed ? 'opacity-60' : ''}`}>
+      <fieldset disabled={!showPreferences} aria-label="Notification settings" className={`m-0 min-w-0 space-y-4 border-0 p-0 ${signedOut || loadFailed ? 'opacity-60' : ''}`}>
       {/* The pills are the reader's own state, so they show only once it has been read. */}
       {ready && (
       <div data-pills className="flex flex-wrap gap-1.5">
@@ -884,7 +887,7 @@ export function PushNotificationSetup() {
               Triggers for risk events, price movements, and news updates related to stocks in your active portfolio.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Portfolio movement alerts" checked={prefs.portfolioMovementAlerts} onChange={(checked) => updatePrefs({ portfolioMovementAlerts: checked })} />
+              <ToggleRow label="Portfolio movement alerts" checked={showPreferences && prefs.portfolioMovementAlerts} onChange={(checked) => updatePrefs({ portfolioMovementAlerts: checked })} />
             </div>
           </div>
 
@@ -897,8 +900,8 @@ export function PushNotificationSetup() {
               Triggers when watched stocks touch key support levels, breach RSI thresholds, or experience significant price swings.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Watchlist trigger alerts" checked={prefs.watchlistMovementAlerts} onChange={(checked) => updatePrefs({ watchlistMovementAlerts: checked })} />
-              <ToggleRow label="Your level alerts (when a price crosses a level you set)" checked={prefs.levelAlerts} onChange={(checked) => updatePrefs({ levelAlerts: checked })} />
+              <ToggleRow label="Watchlist trigger alerts" checked={showPreferences && prefs.watchlistMovementAlerts} onChange={(checked) => updatePrefs({ watchlistMovementAlerts: checked })} />
+              <ToggleRow label="Your level alerts (when a price crosses a level you set)" checked={showPreferences && prefs.levelAlerts} onChange={(checked) => updatePrefs({ levelAlerts: checked })} />
             </div>
           </div>
 
@@ -911,8 +914,8 @@ export function PushNotificationSetup() {
               Real-time notifications for filled simulated orders, stop-loss executions, and trade proposals requiring approval.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Paper bot trade alerts" checked={prefs.paperTradeAlerts} onChange={(checked) => updatePrefs({ paperTradeAlerts: checked })} />
-              <ToggleRow label="Order approval alerts" checked={prefs.orderApprovalAlerts} onChange={(checked) => updatePrefs({ orderApprovalAlerts: checked })} />
+              <ToggleRow label="Paper bot trade alerts" checked={showPreferences && prefs.paperTradeAlerts} onChange={(checked) => updatePrefs({ paperTradeAlerts: checked })} />
+              <ToggleRow label="Order approval alerts" checked={showPreferences && prefs.orderApprovalAlerts} onChange={(checked) => updatePrefs({ orderApprovalAlerts: checked })} />
             </div>
           </div>
 
@@ -925,12 +928,12 @@ export function PushNotificationSetup() {
               Configure delivery windows, digests, quiet hours, and global alert settings.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Instant alerts" checked={prefs.instantAlerts} onChange={(checked) => updatePrefs({ instantAlerts: checked })} />
-              <ToggleRow label="Quiet hours" checked={prefs.quietHoursEnabled} onChange={(checked) => updatePrefs({ quietHoursEnabled: checked })} />
-              <ToggleRow label="Theme alerts" checked={prefs.themeAlerts} onChange={(checked) => updatePrefs({ themeAlerts: checked })} />
-              <ToggleRow label="Macro alerts" checked={prefs.macroAlerts} onChange={(checked) => updatePrefs({ macroAlerts: checked })} />
-              <ToggleRow label="Daily digest" checked={prefs.dailyDigest} onChange={(checked) => updatePrefs({ dailyDigest: checked })} />
-              <ToggleRow label="Weekly report" checked={prefs.weeklyDigest} onChange={(checked) => updatePrefs({ weeklyDigest: checked })} />
+              <ToggleRow label="Instant alerts" checked={showPreferences && prefs.instantAlerts} onChange={(checked) => updatePrefs({ instantAlerts: checked })} />
+              <ToggleRow label="Quiet hours" checked={showPreferences && prefs.quietHoursEnabled} onChange={(checked) => updatePrefs({ quietHoursEnabled: checked })} />
+              <ToggleRow label="Theme alerts" checked={showPreferences && prefs.themeAlerts} onChange={(checked) => updatePrefs({ themeAlerts: checked })} />
+              <ToggleRow label="Macro alerts" checked={showPreferences && prefs.macroAlerts} onChange={(checked) => updatePrefs({ macroAlerts: checked })} />
+              <ToggleRow label="Daily digest" checked={showPreferences && prefs.dailyDigest} onChange={(checked) => updatePrefs({ dailyDigest: checked })} />
+              <ToggleRow label="Weekly report" checked={showPreferences && prefs.weeklyDigest} onChange={(checked) => updatePrefs({ weeklyDigest: checked })} />
             </div>
           </div>
         </div>
