@@ -44,6 +44,11 @@ describe('watchPriceAsOf (row 643)', () => {
 });
 
 describe('PriceAsOf', () => {
+  it('uses the price bar day when the source was read on the following day', () => {
+    const html = renderToStaticMarkup(<PriceAsOf stamp="2026-12-11T20:45:00Z" symbol="NVDA" priceDay="2026-12-10" priceFinal now={new Date('2026-12-11T20:46:00Z')} />);
+    expect(html).toContain('as of close, Thu 10 Dec');
+    expect(html).not.toContain('Fri 11 Dec');
+  });
   it('shows "as of close, Wed 9 Dec" and flags a stale figure', () => {
     expect(renderToStaticMarkup(<PriceAsOf stamp="2026-12-09T21:00:00Z" symbol="NVDA" now={NOW} />)).toContain('as of close, Wed 9 Dec');
     const stale = renderToStaticMarkup(<PriceAsOf stamp="2026-12-03T21:00:00Z" symbol="NVDA" now={NOW} />);

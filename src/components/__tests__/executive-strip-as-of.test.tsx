@@ -13,6 +13,10 @@ describe('the tile strip says what its figures are as of (row 596)', () => {
     expect(text).toBe('As of close, Wed 9 Dec');
     expect(text).not.toMatch(/scan/i);
   });
+  it('uses the price bar day when the feed was fetched on the next day', () => {
+    const signal = { ...at('AAA', '2026-12-11T14:00:00Z'), priceDay: '2026-12-10', priceFinal: true };
+    expect(stripAsOf([signal], new Date('2026-12-11T14:01:00Z'))).toBe('As of close, Thu 10 Dec');
+  });
   it('is dropped when no tile has a readable time', () => {
     expect(stripAsOf([at('AAA', '')], NOW)).toBeNull();
     const html = renderToStaticMarkup(<ExecutiveStrip panels={[{ label: 'Your book', signals: [at('AAA', '')] }]} />);

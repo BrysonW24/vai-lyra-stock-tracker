@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FigureSource } from '../FigureSource';
+import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 
 afterEach(cleanup);
 
@@ -41,5 +42,24 @@ describe('FigureSource (row 521, D1)', () => {
   it('shows nothing for a figure with no entry', () => {
     const { container } = render(<FigureSource id="Z99" label="x" />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it('distinguishes daily RSI read time, stored hourly bars, and a sample', () => {
+    const read = new Date(Date.now() - 3 * 60_000).toISOString();
+    const daily = render(<FigureSource id="A08" label="RSI" asOf={read} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where RSI comes from' }));
+    expect(screen.getByRole('note').textContent).toContain('Yahoo Finance daily price bars');
+    expect(screen.getByRole('note').textContent).toContain('Data time');
+    daily.unmount();
+
+    const hourly = render(<FigureSource id="A08" label="RSI" sourceText={STORED_HOURLY_RSI_SOURCE} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where RSI comes from' }));
+    expect(screen.getByRole('note').textContent).toContain('provider and read time were not stored');
+    expect(screen.getByRole('note').textContent).not.toContain('Data time');
+    hourly.unmount();
+
+    render(<FigureSource id="A08" label="RSI" sample />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where RSI comes from' }));
+    expect(screen.getByRole('note').textContent).toContain('Sample figure');
   });
 });

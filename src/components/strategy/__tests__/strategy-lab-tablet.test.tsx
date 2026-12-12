@@ -17,6 +17,19 @@ afterEach(cleanup);
 const classesOf = (el: Element | null | undefined) => (el?.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 
 describe('Strategy Lab on a tablet', () => {
+  it('keeps the ticker and action visible inside the wide matches table', () => {
+    const { container } = render(<StrategyLab signals={demoDashboardData.signals} />);
+    const table = container.querySelector('table')!;
+    const headings = table.querySelectorAll('thead th');
+    expect(headings[0].textContent).toBe('Ticker');
+    expect(headings[headings.length - 1].textContent).toBe('Action');
+    expect(classesOf(headings[0])).toContain('left-0');
+    expect(classesOf(headings[headings.length - 1])).toContain('right-0');
+    const firstRow = table.querySelector('tbody tr')!;
+    const cells = firstRow.querySelectorAll('td');
+    expect(classesOf(cells[0])).toContain('left-0');
+    expect(classesOf(cells[cells.length - 1])).toContain('right-0');
+  });
   it('keeps the wide matches table inside its own scroll box, so the page cannot be wider than the screen', () => {
     const { container } = render(<StrategyLab signals={demoDashboardData.signals} />);
     const table = container.querySelector('table');

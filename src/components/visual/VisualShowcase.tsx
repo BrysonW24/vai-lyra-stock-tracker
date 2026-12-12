@@ -37,7 +37,7 @@ export function VisualShowcase() {
     <div className="flex flex-wrap gap-3"><fieldset className="flex flex-wrap gap-1"><legend className="text-xs text-ink-2">Theme</legend>{(['dark', 'light'] as const).map((value) => <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)} className="min-h-11 rounded border border-line px-3 text-sm aria-pressed:bg-blue-tint">{value}</button>)}</fieldset><fieldset className="flex flex-wrap gap-1"><legend className="text-xs text-ink-2">State on every component</legend>{states.map((value) => <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className="min-h-11 rounded border border-line px-3 text-sm aria-pressed:bg-blue-tint">{value}</button>)}</fieldset></div>
     <div className="grid gap-3 md:grid-cols-2">
       {frame('Status line', <StatusLine name="NVDA" status="Worth watching" fact="score 68/100" asOf="11 Dec, 4 pm Sydney" />)}
-      {frame('Figure tile', <FigureTile label="Book value" figure={{ kind: 'currency', value: 12500, currency: 'USD' }} missing="Not priced" asOf={now} source="Example prices" />)}
+      {frame('Figure tile', <FigureTile label="Book value" figure={{ kind: 'currency', value: 1234567.89, currency: 'USD' }} missing="Not priced" asOf={now} source="Example prices" />)}
       {frame('Level bar', <LevelBar current={104} level={100} currency="USD" asOf={now} />)}
       {frame('Price line', <PriceLine currency="USD" level={100} points={[{ date: '1 Nov', value: 94 }, { date: '11 Nov', value: 98 }, { date: '21 Nov', value: 102 }, { date: '11 Dec', value: 104 }]} />)}
       {frame('Score bar', <ScoreBar score={70} parts={parts} />)}

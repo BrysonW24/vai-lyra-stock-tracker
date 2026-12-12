@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.227.0] - 2026-12-13
+## [0.229.0] - 2026-12-13
 
 Your names and next event first.
 
@@ -16,7 +16,7 @@ Your names and next event first.
 - Empty live news stays off the first screen, while Solo and account never present a bundled calendar example as a live event.
 - The portfolio first view separates total value and gain into two tiles, with detailed counts folded below.
 
-## [0.226.0] - 2026-12-13
+## [0.228.0] - 2026-12-13
 
 Clearer Radar filters and personal activity.
 
@@ -24,6 +24,25 @@ Clearer Radar filters and personal activity.
 
 - Radar separates forming setups from the names you saved, with a plain explanation on desktop and phone.
 - Your Activity moves into the account menu, and Product updates explains the Updates, Ideas and Scout tabs.
+
+## [0.227.0] - 2026-12-13
+
+Price session dates follow the price bar.
+
+### Changed
+
+- Radar names the session beside every price. Watchlist, Portfolio and the executive strip use the price bar day or the stored overlay candle time, keeping a later source read from masquerading as the price session.
+
+## [0.226.0] - 2026-12-13
+
+Clearer source notes and tables that keep actions visible.
+
+### Changed
+
+- The ticker RSI source note shows an available price-data read time and says when a saved calculation has no provider read time.
+- The visual library includes a long money figure so the phone layout can be checked at 320px.
+- The holding setup slide names the scanner state, score and change behind direct review wording beside its own-rule note.
+- Strategy Lab and Portfolio keep each ticker and final action visible when their full tables scroll sideways.
 
 ## [0.225.0] - 2026-12-13
 
@@ -4768,7 +4787,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...HEAD
+[0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0
+[0.228.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...v0.228.0
 [0.227.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...v0.227.0
 [0.226.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...v0.226.0
 [0.225.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...v0.225.0

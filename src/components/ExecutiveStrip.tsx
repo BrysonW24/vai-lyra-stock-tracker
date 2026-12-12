@@ -6,6 +6,7 @@ import { SignalDrawer } from '@/components/SignalDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import { priceAsOf } from '@/lib/price-as-of';
+import { dayInWords } from '@/lib/local-day';
 import type { SignalRow } from '@/types/scanner';
 
 /**
@@ -42,6 +43,11 @@ export function stripAsOf(signals: SignalRow[], now: Date = new Date()): string 
   for (const signal of signals) {
     const at = Date.parse(signal.lastUpdated ?? '');
     if (Number.isFinite(at) && (newest === null || at > Date.parse(newest.lastUpdated))) newest = signal;
+  }
+  if (newest?.priceDay) {
+    const read = priceAsOf(`${newest.priceDay}T12:00:00Z`, newest.symbol, now);
+    const session = newest.priceFinal === false ? 'open session' : 'close';
+    return `As of ${session}, ${dayInWords(newest.priceDay)}${read?.stale ? ' - stale' : ''}`;
   }
   const read = newest ? priceAsOf(newest.lastUpdated, newest.symbol, now) : null;
   return read ? `As of ${read.label}${read.stale ? ' - stale' : ''}` : null;
