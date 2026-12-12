@@ -30,6 +30,7 @@ import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showF
 import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 import { bySizeChoice, TIER_LABEL } from '@/lib/company-size';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
+import { RsiFigureSource } from '@/components/RsiFigureSource';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { CapTier } from '@/lib/preferences/profile';
 
@@ -525,7 +526,12 @@ export function SignalTable({
                   </button>
                 </td>
                 <td className={`${rowPadding} ${cell('action')} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
-                <td className={`${rowPadding} ${cell('rsi')}`}>{formatNumber(signal.rsi)}</td>
+                <td className={`${dense ? 'py-2' : 'py-3'} px-1 ${cell('rsi')}`}>
+                  <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+                    {formatNumber(signal.rsi)}
+                    <RsiFigureSource signal={signal} solo={soloPersonalize || !isSupabaseConfigured()} />
+                  </span>
+                </td>
                 <td className={`${rowPadding} ${cell('rsiDelta')} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
                 <td className={`${rowPadding} ${cell('hist')}`}>{formatNumber(signal.macdHistogram, 2)}</td>
                 <td className={`${rowPadding} ${cell('histDelta')} ${toneClass(signal.histDelta)}`}>{trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</td>
@@ -603,7 +609,7 @@ export function SignalTable({
       </div>
       </div>
 
-      <SignalDrawer signal={selected} onClose={closeSignal} />
+      <SignalDrawer signal={selected} onClose={closeSignal} solo={soloPersonalize || !isSupabaseConfigured()} />
     </section>
   );
 }

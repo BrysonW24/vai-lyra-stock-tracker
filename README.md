@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.228.238  2026-12-13  RSI source notes on Home and Radar
 0.228.0  2026-12-13  Readable trade log, sourced Market Story and honest first views
 0.227.0  2026-12-13  Price session dates follow the price bar
 0.226.0  2026-12-13  Clearer source notes and tables that keep actions visible
@@ -841,7 +842,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(434 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(435 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
