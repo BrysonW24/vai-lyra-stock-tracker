@@ -6,6 +6,7 @@ import { ArrowUpRight, Info, ListFilter, Pin, Rows3, Search } from 'lucide-react
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SignalRow } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -507,7 +508,7 @@ export function SignalTable({
                   {signal.companyName}
                   {tiers.get(signal.symbol) && <span className="ml-1.5 text-[9px] text-ink-dim">{TIER_LABEL[tiers.get(signal.symbol)!.tier]}</span>}
                 </td>
-                <td className={rowPadding}>{formatCurrency(signal.close)}</td>
+                <td className={rowPadding}>{formatCurrency(signal.close)}<PriceAsOf stamp={signal.lastUpdated} symbol={signal.symbol} priceDay={signal.priceDay} priceFinal={signal.priceFinal} className="block" /></td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
                 <td className={`${rowPadding} ${cell('delta')} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
@@ -574,6 +575,7 @@ export function SignalTable({
                 <span data-price className="shrink-0 font-mono tabular-nums text-ink-2">
                   <span className="sr-only">Price </span>
                   {formatCurrency(signal.close)}
+                  <PriceAsOf stamp={signal.lastUpdated} symbol={signal.symbol} priceDay={signal.priceDay} priceFinal={signal.priceFinal} className="block text-right" />
                 </span>
               </span>
             </span>
