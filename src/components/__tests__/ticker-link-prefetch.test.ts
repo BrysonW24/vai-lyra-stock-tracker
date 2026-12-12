@@ -47,8 +47,8 @@ const PUBLIC: Record<string, number> = {
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
-  // The small caps list and the setups list.
-  'components/simple/SimpleHome.tsx': 2,
+  // The small caps list, setup ticker link, and other public ticker link.
+  'components/simple/SimpleHome.tsx': 3,
   'components/smallcaps/StoryDrawer.tsx': 1,
   'components/strategy/StrategyLab.tsx': 2,
 };

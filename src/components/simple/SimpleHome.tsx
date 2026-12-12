@@ -22,6 +22,7 @@ import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
+import { RsiFigureSource } from '@/components/RsiFigureSource';
 
 /**
  * SIMPLE VIEW - the calm front door.
@@ -213,15 +214,17 @@ export function SimpleHome({
             {setups.map((signal) => (
               <ListRow
                 key={signal.symbol}
-                href={`/tickers/${signal.symbol}`}
                 leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
                 title={
-                  <>
+                  <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="inline-flex min-h-11 items-center">
                     <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
-                  </>
+                  </Link>
                 }
                 supportWraps
-                support={`${statusLabel(signal.status)} - score ${formatNumber(signal.score, 0)}, RSI ${formatNumber(signal.rsi, 0)}`}
+                support={<span className="inline-flex flex-wrap items-center gap-1">
+                  <span>{statusLabel(signal.status)} - score {formatNumber(signal.score, 0)}, RSI {formatNumber(signal.rsi, 0)}</span>
+                  <RsiFigureSource signal={signal} solo={data.mode !== 'supabase'} />
+                </span>}
                 figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
               />
             ))}
