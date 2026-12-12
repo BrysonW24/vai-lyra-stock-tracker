@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.215.539',
+    date: '2026-12-13',
+    title: 'Average price in Portfolio’s first view',
+    highlights: [
+      'Portfolio shows average price where the table has room and says how many columns the disclosure will reveal.',
+    ],
+  },
+  {
     version: '0.215.0',
     date: '2026-12-12',
     title: 'Ticker price history and card recovery',
