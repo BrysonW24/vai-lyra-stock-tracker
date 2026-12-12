@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EducationHub } from '@/components/education/EducationHub';
+import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { LearningPath } from '@/components/education/LearningPath';
+import { LyraGlossary } from '@/components/education/LyraGlossary';
 import { demoDashboardData } from '@/lib/demo-data';
 import { EDUCATION_MODULES, getModule } from '@/lib/education';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
@@ -36,6 +38,16 @@ describe('LearningPath', () => {
     expect(screen.queryByText('How Lyra uses it')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Market regimes/ }));
     expect(screen.getByText('How Lyra uses it')).toBeTruthy();
+  });
+
+  it('links the walkthrough to the shared definitions and existing score thresholds', () => {
+    render(<><EducationCarousel /><LyraGlossary /></>);
+    const finalSlide = screen.getAllByRole('button', { name: /^Go to slide / }).at(-1)!;
+    fireEvent.click(finalSlide);
+    expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('#glossary');
+    const glossary = screen.getByRole('region', { name: 'Lyra glossary' });
+    expect(Array.from(glossary.querySelectorAll('dt'), (term) => term.textContent)).toEqual(['Score', 'Band', 'Level', 'Reading']);
+    expect(glossary.textContent).toContain('60 or more is worth watching, 75 or more is a strong setup.');
   });
 });
 
