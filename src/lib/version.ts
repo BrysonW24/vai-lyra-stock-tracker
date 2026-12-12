@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.219.484',
+    date: '2026-12-13',
+    title: 'Trade Plan uses a dated currency rate',
+    highlights: [
+      'Trade Plan fills a US share close in Australian dollars using a dated Yahoo Finance rate, lets the reader edit it, and leaves the field blank when the rate is unavailable.',
+    ],
+  },
+  {
     version: '0.219.0',
     date: '2026-12-13',
     title: 'Keep the latest news and its ticker tags together',

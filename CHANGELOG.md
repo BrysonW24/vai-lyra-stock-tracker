@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.219.484] - 2026-12-13
+
+Trade Plan uses a dated currency rate.
+
+### Changed
+
+- Trade Plan fills a US share close in Australian dollars using a dated Yahoo Finance rate, lets the reader edit it, and leaves the field blank when the rate is unavailable.
+
 ## [0.219.0] - 2026-12-13
 
 Keep the latest news and its ticker tags together.
@@ -4683,7 +4691,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.484...HEAD
+[0.219.484]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.219.484
 [0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0
