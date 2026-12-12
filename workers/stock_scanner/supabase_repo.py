@@ -283,11 +283,28 @@ class SupabaseRepository:
             return str(result.data[0].get("id"))
         return None
 
+    # Persist only metrics consumed by the dashboard, daily read and signal messages.
+    # The full IndicatorSnapshot is already stored in stock_indicators for the same bar.
+    _STORED_SIGNAL_METRICS = frozenset({
+        "close", "price_change_1h", "price_change_1d",
+        "rsi_14", "previous_rsi_14", "rsi_delta", "rsi_score",
+        "macd_histogram", "previous_macd_histogram", "hist_delta",
+        "macd_histogram_slope", "macd_state", "macd_score",
+        "volume_ratio", "volume_score", "distance_from_60_period_low",
+        "price_vs_sma_20", "price_vs_sma_50", "price_vs_sma_200",
+        "price_location_score", "trend_score",
+    })
+
     def save_signal(self, signal: SignalResult) -> str | None:
         if not self.client:
             return None
+        record = signal.to_record()
+        record["raw_payload"] = {
+            key: value for key, value in record["raw_payload"].items()
+            if key in self._STORED_SIGNAL_METRICS
+        }
         result = self.client.table("stock_signals").upsert(
-            signal.to_record(),
+            record,
             on_conflict="symbol,timeframe,candle_time,signal_type",
         ).select("id").execute()
         if result.data:
