@@ -149,14 +149,17 @@ describe('getDashboardData in live mode', () => {
     const data = await getDashboardData();
     expect(data.signals[0].score).toBe(73);
     expect(data.watchlist[0]).toMatchObject({ signalScore: 73, alertScanScore: 88, targetSignalScore: 75, triggerState: 'triggered' });
+    expect(data.watchlist[0].priceAsOf).toBe(now);
+    expect(data.watchlist[0].priceBarDay).toBeUndefined();
   });
 
   it('values each lot of one name from its own overlay, not the first lot\'s', async () => {
+    const stamp = new Date().toISOString();
     const lotA = { ...position, id: 'lot-a', quantity: 10, average_buy_price: 100 };
     const lotB = { ...position, id: 'lot-b', quantity: 2, average_buy_price: 150 };
     tables.portfolio_positions = { data: [lotA, lotB], error: null };
     const overlay = (position_id: string, market_value: number, unrealised_pl: number, portfolio_weight_pct: number) => ({
-      ...scoredOverlay(new Date().toISOString()),
+      ...scoredOverlay(stamp),
       position_id,
       market_value,
       unrealised_pl,
@@ -169,6 +172,7 @@ describe('getDashboardData in live mode', () => {
       ['lot-a', 1300, 300, 83.3],
       ['lot-b', 260, -40, 16.7],
     ]);
+    expect(lots.every((lot) => lot.priceAsOf === stamp)).toBe(true);
   });
 
   it('a lot whose own overlay is old is valued from the price, not from that overlay', async () => {

@@ -23,12 +23,31 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.226.0',
+    version: '0.228.0',
     date: '2026-12-13',
     title: 'Clearer Radar filters and personal activity',
     highlights: [
       'Radar separates forming setups from the names you saved, with a plain explanation on desktop and phone.',
       'Your Activity moves into the account menu, and Product updates explains the Updates, Ideas and Scout tabs.',
+    ],
+  },
+  {
+    version: '0.227.0',
+    date: '2026-12-13',
+    title: 'Price session dates follow the price bar',
+    highlights: [
+      'Radar names the session beside every price. Watchlist, Portfolio and the executive strip use the price bar day or the stored overlay candle time, keeping a later source read from masquerading as the price session.',
+    ],
+  },
+  {
+    version: '0.226.0',
+    date: '2026-12-13',
+    title: 'Clearer source notes and tables that keep actions visible',
+    highlights: [
+      'The ticker RSI source note shows an available price-data read time and says when a saved calculation has no provider read time.',
+      'The visual library includes a long money figure so the phone layout can be checked at 320px.',
+      'The holding setup slide names the scanner state, score and change behind direct review wording beside its own-rule note.',
+      'Strategy Lab and Portfolio keep each ticker and final action visible when their full tables scroll sideways.',
     ],
   },
   {
