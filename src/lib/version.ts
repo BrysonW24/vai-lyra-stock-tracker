@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.216.332',
+    date: '2026-12-13',
+    title: 'Solo watch rule scan coverage',
+    highlights: [
+      'Solo tells you beside the quote when Lyra does not score a name, before you save the watch rule.',
+    ],
+  },
+  {
     version: '0.216.0',
     date: '2026-12-13',
     title: 'Alert and trade input validation and scan schedule guidance',
