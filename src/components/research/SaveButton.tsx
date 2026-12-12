@@ -45,7 +45,7 @@ export function SaveButton({ symbol, kind = 'ticker', label, score, price }: Sav
           : 'border-line-strong bg-panel text-ink-3 hover:border-line-hair hover:text-ink'
       }`}
     >
-      {saved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />} {saved ? 'Saved' : 'Save'}
+      {saved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />} {kind === 'ticker' ? (saved ? 'Saved for research' : 'Save for research') : (saved ? 'Saved' : 'Save')}
     </button>
   );
 }
