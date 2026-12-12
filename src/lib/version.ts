@@ -25,7 +25,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.219.0',
     date: '2026-12-13',
-    title: 'One clear name for Settings',
+    title: 'Clear Settings and phone status',
     highlights: [
       'The Explore menu, page heading, browser title and activity label all call Settings by the same name; the menu explains its view, navigation and scan controls.',
       'On a phone, the Live Wire shortcut no longer carries an unexplained green dot, and the account menu describes its new-release dot for assistive technology.',

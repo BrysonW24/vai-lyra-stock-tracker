@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.219.0  2026-12-13  One clear name for Settings
+0.219.0  2026-12-13  Clear Settings and phone status
 0.218.0  2026-12-13  Consistent marks on illustrative and stale readings
 0.216.0  2026-12-13  Alert and trade input validation and scan schedule guidance
 0.215.0  2026-12-12  Ticker price history and card recovery
