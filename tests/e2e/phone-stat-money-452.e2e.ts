@@ -1,8 +1,9 @@
-import { expect, test } from './support';
+import { asReturningVisitor, expect, test } from './support';
 
 test.use({ viewport: { width: 320, height: 812 }, hasTouch: true });
 
 test('a long shared stat tile keeps every money digit at 320px', async ({ page }) => {
+  await asReturningVisitor(page);
   await page.goto('/visual-library');
 
   const figure = page.locator('[data-figure="value"]').filter({ hasText: '$1,234,567.89' }).first();
