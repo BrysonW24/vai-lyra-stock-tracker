@@ -15,6 +15,7 @@ describe('Simulation lab honesty', () => {
     expect(screen.getByRole('note').textContent).toMatch(new RegExp(`55% is your assumption.*near ${MEASURED_WIN_RATE_PCT}%`));
     const input = screen.getByDisplayValue('55') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '45' } });
+    fireEvent.blur(input);
     expect(screen.queryByRole('note')).toBeNull();
   });
 });
