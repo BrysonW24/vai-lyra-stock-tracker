@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.232.1',
+    date: '2026-12-13',
+    title: 'Make the Briefing fact source easier to tap',
+    highlights: [
+      'The source beside the evening Briefing fun fact has a 44px touch target on phones, matching other links inside sentences.',
+    ],
+  },
+  {
     version: '0.232.0',
     date: '2026-12-13',
     title: 'Your names first, sourced RSI, and clearer Watchlist and Today',
