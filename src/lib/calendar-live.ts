@@ -28,8 +28,6 @@ interface EventRow {
   title?: string;
   description?: string | null;
   importance?: string;
-  updated_at?: string | null;
-  created_at?: string | null;
   source_name?: string | null;
   source_url?: string | null;
   read_at?: string | null;
@@ -78,8 +76,6 @@ interface IpoEventRow {
   ipo_date?: string;
   category?: string | null;
   valuation_usd_m?: number | string | null;
-  updated_at?: string | null;
-  created_at?: string | null;
   source_name?: string | null;
   source_url?: string | null;
   read_at?: string | null;
@@ -126,7 +122,7 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
       // No writer fills this table yet (the worker upserts only company_events) - kept
       // because the schema ships it and a future macro provider lands here for free.
       supabase.from('market_calendar_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(500),
-      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, created_at, updated_at, category, source_name, source_url, read_at').gte('ipo_date', from).lte('ipo_date', to).limit(200),
+      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, category, source_name, source_url, read_at').gte('ipo_date', from).lte('ipo_date', to).limit(200),
     ]);
     if (company.error || market.error) return unavailable;
 
@@ -137,13 +133,11 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
       ? []
       : ((ipos.data ?? []) as IpoEventRow[]).filter((row) => !isDemoIpoRow(row)).map(mapIpoEventRow).filter((e): e is CalendarEvent => e !== null);
     const deduped = [...new Map([...mapped, ...ipoEvents].map((e) => [e.id, e])).values()];
-    const updatedAt =
-      [...rows, ...(ipos.error ? [] : ((ipos.data ?? []) as IpoEventRow[]))]
-        // The worker rewrites created_at on every sync and leaves updated_at at first insert.
-        .flatMap((r) => [r.created_at ?? '', r.updated_at ?? ''])
-        .filter(Boolean)
-        .sort()
-        .at(-1) ?? null;
+    const latestRead = deduped.reduce((latest, event) => {
+      const readAt = Date.parse(event.source?.readAt ?? '');
+      return Number.isFinite(readAt) ? Math.max(latest, readAt) : latest;
+    }, -Infinity);
+    const updatedAt = Number.isFinite(latestRead) ? new Date(latestRead).toISOString() : null;
 
     return {
       events: deduped.sort((a, b) => a.date.localeCompare(b.date)),

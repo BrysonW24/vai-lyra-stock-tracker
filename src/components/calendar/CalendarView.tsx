@@ -28,7 +28,7 @@ interface CalendarViewProps {
   /** Server-fetched set: the synced tables when configured, re-anchored sample otherwise. */
   events: CalendarEvent[];
   source: 'live' | 'sample';
-  /** When the newest row in view was written (ISO). Not a sync time: rows that are rewritten keep their first date. */
+  /** Latest stored source read for an event on the board (ISO). */
   updatedAt?: string | null;
   /** Server-computed ISO day so SSR and hydration agree on what "today" is. */
   todayIso: string;
@@ -179,7 +179,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
           <div className="text-right text-xs text-ink-3">
             {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} upcoming
             <span className="block font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-dim">
-              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Newest event added ${updatedAt.slice(0, 10)}` : 'Sync date not recorded'}
+              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Latest event source read ${updatedAt.slice(0, 10)}` : 'Event source read time not recorded'}
             </span>
           </div>
         </div>
