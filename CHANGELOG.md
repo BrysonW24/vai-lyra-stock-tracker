@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.222.238] - 2026-12-13
+
+Explain the ticker RSI source.
+
+### Changed
+
+- The ticker RSI source note shows an available price-data read time and says when a saved calculation has no provider read time.
+
 ## [0.222.0] - 2026-12-13
 
 Clearer research, setup and calculation readings.
@@ -4720,7 +4728,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.238...HEAD
+[0.222.238]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.222.238
 [0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0

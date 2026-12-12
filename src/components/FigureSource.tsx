@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { relativeTime } from '@/lib/format';
-import { figureSourceText } from '@/lib/figures/sources';
+import { figureSourceText, type FigureSourceText } from '@/lib/figures/sources';
 
 interface FigureSourceProps {
   /** An id in the figure register that has an entry in FIGURE_SOURCES. */
@@ -14,13 +14,14 @@ interface FigureSourceProps {
   sample?: boolean;
   /** What the figure is called, for the button's label. */
   label: string;
+  sourceText?: FigureSourceText;
 }
 
 /**
  * Tap a figure's "i" to see where it comes from, how it is worked out and when it was read (row 521, D1).
  * The words come from the figure register's plain-language entries; the frontend explains, it never recomputes.
  */
-export function FigureSource({ id, asOf, sample = false, label }: FigureSourceProps) {
+export function FigureSource({ id, asOf, sample = false, label, sourceText }: FigureSourceProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -34,7 +35,7 @@ export function FigureSource({ id, asOf, sample = false, label }: FigureSourcePr
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const text = figureSourceText(id);
+  const text = sourceText ?? figureSourceText(id);
   if (!text) return null;
   return (
     <span className="relative inline-flex">
