@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.216.1] - 2026-12-13
+
+Readable market names in setup.
+
+### Changed
+
+- The setup Universe picture groups example company names by sector, keeping every name readable on phone and desktop.
+
 ## [0.216.0] - 2026-12-13
 
 Alert and trade input validation and scan schedule guidance.
@@ -4648,7 +4656,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.1...HEAD
+[0.216.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.216.1
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...v0.214.0
