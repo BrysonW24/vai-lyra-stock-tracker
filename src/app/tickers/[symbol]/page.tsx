@@ -74,6 +74,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const insiderFilings = await getInsiderFilings(signal.symbol);
   const ticker = data.tickers.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
   const exchange = ticker?.exchange === 'NYSE' ? 'NYSE' : 'NASDAQ';
+  const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
 
   return (
     <AppShell data={data}>
@@ -86,12 +87,18 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               symbol={signal.symbol}
               mode={data.mode}
               heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
-              watching={data.watchlist.some((w) => w.symbol.toUpperCase() === signal.symbol.toUpperCase())}
+              watching={Boolean(watch)}
             />
           }
           chart={
             <>
-              <TickerMonthPrice series={history.series} />
+              <TickerMonthPrice
+                symbol={signal.symbol}
+                series={history.series}
+                solo={data.mode === 'solo'}
+                accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
+                accountLevelNote={data.mode === 'supabase' ? watch?.levelNote : undefined}
+              />
               <TickerChartView
                 symbol={signal.symbol}
                 exchange={exchange}

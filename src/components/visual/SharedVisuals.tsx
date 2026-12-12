@@ -70,26 +70,31 @@ export interface PricePoint { date: string; value: number }
 export function PriceLine({ points, currency, level }: { points: PricePoint[]; currency: string; level?: number }) {
   const valid = points.filter((point) => Number.isFinite(point.value));
   if (valid.length < 2) return <p className="text-sm text-ink-2">No price history available yet.</p>;
-  const values = [...valid.map((point) => point.value), ...(level == null ? [] : [level])];
+  const values = valid.map((point) => point.value);
   const lo = Math.min(...values);
   const hi = Math.max(...values);
-  const pad = Math.max((hi - lo) * 0.08, hi * 0.01, 0.01);
-  const min = lo - pad;
-  const max = hi + pad;
+  const watchLevel = level != null && Number.isFinite(level) && level > 0 ? level : null;
+  const axisLow = watchLevel == null ? lo : Math.min(lo, watchLevel);
+  const axisHigh = watchLevel == null ? hi : Math.max(hi, watchLevel);
+  const pad = Math.max((axisHigh - axisLow) * 0.08, axisHigh * 0.01, 0.01);
+  const min = axisLow - pad;
+  const max = axisHigh + pad;
   const y = (value: number) => 92 - ((value - min) / (max - min)) * 76;
   const x = (index: number) => 42 + (index / (valid.length - 1)) * 298;
   const path = valid.map((point, index) => `${index ? 'L' : 'M'} ${x(index).toFixed(1)} ${y(point.value).toFixed(1)}`).join(' ');
   const first = valid[0]!;
   const last = valid[valid.length - 1]!;
   const move = ((last.value - first.value) / first.value) * 100;
+  const levelLabel = watchLevel == null ? '' : `Watch level ${formatCurrency(watchLevel, currency)}.`;
   return <div className="space-y-2">
-    <svg viewBox="0 0 360 120" role="img" aria-label={`${move < 0 ? 'Down' : 'Up'} ${Math.abs(move).toFixed(1)}% from ${first.date} to ${last.date}; between ${formatCurrency(lo, currency)} and ${formatCurrency(hi, currency)}. Axis starts at ${formatCurrency(min, currency)}, not zero.`} className="w-full">
+    <svg viewBox="0 0 360 120" role="img" aria-label={`${move < 0 ? 'Down' : 'Up'} ${Math.abs(move).toFixed(1)}% from ${first.date} to ${last.date}; between ${formatCurrency(lo, currency)} and ${formatCurrency(hi, currency)}. Axis starts at ${formatCurrency(min, currency)}, not zero.${levelLabel ? ` ${levelLabel}` : ''}`} className="w-full">
       {[max, (min + max) / 2, min].map((value) => <g key={value}><text x="0" y={y(value) + 3} className="fill-ink-2 text-[13px]">{formatCurrency(value, currency)}</text><line x1="42" x2="340" y1={y(value)} y2={y(value)} className="stroke-line" /></g>)}
-      {level != null && <line x1="42" x2="340" y1={y(level)} y2={y(level)} className="stroke-accent" strokeDasharray="4 3" />}
+      {watchLevel != null && <line x1="42" x2="340" y1={y(watchLevel)} y2={y(watchLevel)} className="stroke-accent" strokeDasharray="4 3" />}
       <path d={path} fill="none" className={move < 0 ? 'stroke-negative' : 'stroke-positive'} strokeWidth="2" />
       <text x="42" y="114" className="fill-ink-2 text-[13px]">{first.date}</text><text x="286" y="114" className="fill-ink-2 text-[13px]">{last.date}</text>
     </svg>
     <p className="text-xs text-ink-2">{move < 0 ? 'Down' : 'Up'} {Math.abs(move).toFixed(1)}% over this period, between {formatCurrency(lo, currency)} and {formatCurrency(hi, currency)}. The price axis starts at {formatCurrency(min, currency)}, not zero.</p>
+    {levelLabel && <p className="text-xs font-semibold text-ink-2">{levelLabel} Shown as a dashed line.</p>}
     <details className="text-xs text-ink-2"><summary className="inline-flex min-h-11 cursor-pointer items-center text-blue-info">Show as table</summary><table className="w-full"><thead><tr><th className="text-left">Date</th><th className="text-right">Price ({currency})</th></tr></thead><tbody>{valid.map((point) => <tr key={point.date}><td>{point.date}</td><td className="text-right">{formatCurrency(point.value, currency)}</td></tr>)}</tbody></table></details>
   </div>;
 }

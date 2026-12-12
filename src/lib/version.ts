@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-13',
     title: 'The price chart comes earlier on each name page',
     highlights: [
-      'Each scanned name shows its price chart and any holding or watch rule you have before the longer research detail.',
+      'Each scanned name shows its price chart and any holding or watch rule you have before the longer research detail. A checked watch level appears on the chart in the same currency.',
     ],
   },
   {

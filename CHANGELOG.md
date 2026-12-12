@@ -12,7 +12,7 @@ The price chart comes earlier on each name page.
 
 ### Changed
 
-- Each scanned name shows its price chart and any holding or watch rule you have before the longer research detail.
+- Each scanned name shows its price chart and any holding or watch rule you have before the longer research detail. A checked watch level appears on the chart in the same currency.
 
 ## [0.227.0] - 2026-12-13
 
