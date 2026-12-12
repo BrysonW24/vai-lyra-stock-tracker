@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.217.1] - 2026-12-13
+
+Clearer notification switches in dark mode.
+
+### Changed
+
+- Off notification switches are easier to distinguish from dark cards while keeping their full touch target.
+
 ## [0.217.0] - 2026-12-13
 
 Clearer saved figures, sessions and source context.
@@ -4664,7 +4672,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.1...HEAD
+[0.217.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.217.1
 [0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0

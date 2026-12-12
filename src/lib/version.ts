@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.217.1',
+    date: '2026-12-13',
+    title: 'Clearer notification switches in dark mode',
+    highlights: [
+      'Off notification switches are easier to distinguish from dark cards while keeping their full touch target.',
+    ],
+  },
+  {
     version: '0.217.0',
     date: '2026-12-13',
     title: 'Clearer saved figures, sessions and source context',
