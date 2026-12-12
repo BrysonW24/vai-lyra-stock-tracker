@@ -31,6 +31,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.231.0',
+    date: '2026-12-13',
+    title: 'Price chart first and clearer Radar action words',
+    highlights: [
+      'Each scanned name shows its price chart and any holding or watch rule you have before the longer research detail. A checked watch level appears on the chart in the same currency.',
+      'Radar names the scanner state, score and change beside each Action word and in its detail drawer. The taking-profit lesson labels its trimming example and explains that it has not assessed the reader\'s holdings.',
+    ],
+  },
+  {
     version: '0.230.0',
     date: '2026-12-13',
     title: 'Steadier setup questions on desktop',

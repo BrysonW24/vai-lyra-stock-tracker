@@ -21,6 +21,8 @@ interface TickerDetailProps {
   signal: SignalRow;
   /** The price chart. Rendered after the plain read, so price, score and meaning come first. */
   chart?: ReactNode;
+  /** The reader's holding or watch rule, when there is one. */
+  book?: ReactNode;
   /** Live-or-sample news + calendar context, resolved server-side by the page. */
   intel: Omit<TickerIntelProps, 'signal'>;
 }
@@ -76,7 +78,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) {
   const solo = intel.pageMode === 'solo';
   const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
   return (
@@ -114,6 +116,9 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
         </div>
       </div>
 
+      {chart}
+      {book}
+
       <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
         <TickerInsightsPanel signal={signal} {...intel} />
         <SetupScorecard signal={signal} solo={solo} />
@@ -128,8 +133,6 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
       </section>
 
       <OutcomeHistoryPanel signalType={signal.signalType} signalStatus={signal.status} />
-
-      {chart}
 
       <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-0 [&::-webkit-details-marker]:hidden">
