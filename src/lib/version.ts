@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.229.0',
+    date: '2026-12-13',
+    title: 'Watchlist leads with names near your price level',
+    highlights: [
+      'Simple Watchlist shows Watching and Near your level, counting only checked price gaps with a usable price, and puts the level gap before the setup score for each name.',
+    ],
+  },
+  {
     version: '0.228.0',
     date: '2026-12-13',
     title: 'Readable trade log, sourced Market Story and honest first views',
