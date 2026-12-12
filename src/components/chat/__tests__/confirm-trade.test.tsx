@@ -43,6 +43,10 @@ async function confirmATrade() {
     fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '.25' } });
     fireEvent.change(screen.getByLabelText('Buy price'), { target: { value: '120.50' } });
   }
+  if (offered.type === 'log_trade') {
+    fireEvent.change(screen.getByLabelText('Trade shares'), { target: { value: '25' } });
+    fireEvent.change(screen.getByLabelText('Trade fill price'), { target: { value: '200' } });
+  }
   fireEvent.click(confirm);
 }
 
@@ -69,7 +73,7 @@ describe('confirming a trade in the chat', () => {
   it('in Solo saves it in the browser without a request to /api/trades', async () => {
     hoisted.account = false;
     await confirmATrade();
-    await waitFor(() => expect(hoisted.saved).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'NVDA', side: 'buy', notional: 5000 })));
+    await waitFor(() => expect(hoisted.saved).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'NVDA', side: 'buy', notional: 5000, shares: 25, price: 200 })));
     expect(asked).not.toContain('/api/trades');
     expect(await screen.findByText(/trade logged on this device/)).toBeTruthy();
   });

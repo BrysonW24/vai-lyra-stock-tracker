@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.220.1',
+    date: '2026-12-13',
+    title: 'Trade log proposals require an actual fill before confirmation',
+    highlights: [
+      'Ask Lyra asks for the actual share count and fill price before logging an amount-only trade, shows a sourced quote only as reference, and records the entered fill on confirmation.',
+    ],
+  },
+  {
     version: '0.220.0',
     date: '2026-12-13',
     title: 'Clearer first visits, guidance and account controls',
