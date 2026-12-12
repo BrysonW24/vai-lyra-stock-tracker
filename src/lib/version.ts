@@ -25,10 +25,11 @@ export const RELEASES: Release[] = [
   {
     version: '0.221.0',
     date: '2026-12-13',
-    title: 'Clearer notification controls and score validation',
+    title: 'Clearer controls and valid calculation inputs',
     highlights: [
       'Off notification switches are easier to distinguish from dark cards while keeping their full touch target.',
       'Notification settings keep the score you typed in view and explain invalid values before you save.',
+      'Dollar-cost averaging keeps a fractional month visible and asks for a whole number before calculating purchases.',
     ],
   },
   {
