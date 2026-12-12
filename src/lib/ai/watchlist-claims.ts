@@ -14,8 +14,10 @@ export function watchlistFromGrounding(system: string): { present: boolean; symb
     const header = /^WATCHLIST(?: \(device-local\))?:(.*)$/.exec(lines[i].trim());
     if (!header) continue;
     present = true;
+    // The last block is authoritative. Solo appends the reader's device list after sample data.
+    symbols.clear();
     for (let j = i + 1; j < lines.length; j++) {
-      const item = /^- ([A-Z0-9.\-^=]{1,12}):/.exec(lines[j].trim());
+      const item = /^- ([A-Z0-9.\-^=]{1,12})[:,]/.exec(lines[j].trim());
       if (!item) break;
       symbols.add(item[1].toUpperCase());
     }
@@ -40,19 +42,23 @@ export function guardWatchlistClaims(text: string, system: string): { text: stri
   const { present, symbols } = watchlistFromGrounding(system);
   if (!present) return { text, wrong: [] };
   const known = namedInGrounding(system);
+  const withheld = /SOLO DEVICE DATA:.*NOT shared/.test(system);
+  if (withheld) symbols.clear();
   const wrong: string[] = [];
   let replaced = false;
-  const pieces = text.match(/[^.!?\n]+(?:[.!?]+|$)|\n+/g) ?? [text];
+  const pieces = text.match(/(?:[A-Z]{1,5}\.[A-Z]{1,2}|[^.!?\n])+[.!?]*|\n+/g) ?? [text];
   const out = pieces.map((sentence) => {
     const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ');
     if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
-    const named = [...claim.matchAll(/\b([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)\b/g)].map((m) => m[1]).filter((s) => known.has(s) && !symbols.has(s));
+    const named = [...claim.matchAll(/(?<![A-Z0-9.])([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)(?![A-Z0-9.])/g)]
+      .map((m) => m[1])
+      .filter((s) => (known.has(s) || (/^[A-Z]{2,5}(?:\.[A-Z]{1,2})?$/.test(s) && !['THE', 'ONLY', 'YOUR', 'RSI', 'USD', 'AUD'].includes(s))) && !symbols.has(s));
     if (named.length === 0) return sentence;
     wrong.push(...named);
     if (replaced) return '';
     replaced = true;
     const lead = /^\s*/.exec(sentence)?.[0] ?? '';
-    return `${lead}${symbols.size === 0 ? 'Your watchlist is empty' : `${named[0]} is not on your watchlist`}.`;
+    return `${lead}${withheld ? "I can't see your watchlist unless you share your book" : symbols.size === 0 ? 'Your watchlist is empty' : `${named[0]} is not on your watchlist`}.`;
   });
   return { text: out.join(''), wrong: [...new Set(wrong)] };
 }
