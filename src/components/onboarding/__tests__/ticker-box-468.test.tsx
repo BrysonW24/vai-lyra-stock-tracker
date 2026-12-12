@@ -134,4 +134,11 @@ describe('the money step on a phone or tablet (V5B-063)', () => {
     expect(note.textContent).toBe('Run what-if scenarios with trade amounts.');
     expect(note.className).not.toMatch(/\btruncate\b/);
   });
+
+  it('lays out max position choices two per row on a narrow phone', () => {
+    render(<Money />);
+    const choices = screen.getByRole('button', { name: '5%' }).parentElement;
+    expect(choices?.className).toContain('grid-cols-2');
+    expect(choices?.className).toContain('sm:grid-cols-4');
+  });
 });

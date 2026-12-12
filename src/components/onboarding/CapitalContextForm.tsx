@@ -157,7 +157,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
           <span className={labelClass}>
             Max position size <span className="font-normal lowercase tracking-normal text-ink-dim">· most per stock</span>
           </span>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {[5, 10, 15, 20].map((pct) => (
               <button
                 key={pct}
