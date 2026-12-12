@@ -214,8 +214,9 @@ export function BriefingNotRunning({ lastDate, instead }: { lastDate?: string; i
     <div className={`${panelClass} space-y-1 p-4 text-sm text-ink-muted`}>
       <p>The evening briefing is a short round-up of AI news for investors, each item linked to the page it came from.</p>
       <p className="font-semibold text-ink">
-        {lastDate ? `It is not running at the moment - the last one is from ${briefingDayLabel(lastDate)}.` : 'It is not running yet - none has been published.'}
+        {lastDate ? `No newer checked briefing is available - the last one is from ${briefingDayLabel(lastDate)}.` : 'No checked briefing has been published yet.'}
       </p>
+      <p>An edition appears only when at least one source-backed item passes Lyra&apos;s checks.</p>
       <p>{instead}</p>
     </div>
   );

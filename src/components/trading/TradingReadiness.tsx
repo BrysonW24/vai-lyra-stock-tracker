@@ -12,6 +12,7 @@
 
 import { AlertTriangle, Check, X } from 'lucide-react';
 import { LocalTime } from '@/components/LocalTime';
+import { DataMark } from '@/components/phone/DataLabel';
 import type { PreTradeCheck, PreTradeReport } from '@/lib/trading/types';
 
 export interface KillSwitchInfo {
@@ -217,7 +218,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
 
       {/* (d) Pre-trade engine, live demo */}
       <section className="terminal-panel rounded-panel p-3">
-        <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Example order - a made-up ticker, not a real company</p>
+        <p className="flex flex-wrap items-center gap-1 text-xs text-ink-3"><DataMark kind="example" /> order - a made-up ticker, not a real company</p>
         <h2 className="mt-1 text-[13px] font-semibold text-negative-soft">
           This example order was BLOCKED by {blockedCount} checks
         </h2>

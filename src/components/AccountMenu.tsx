@@ -112,6 +112,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
+        aria-description={unseenRelease ? 'New release notes are available in What’s new.' : undefined}
         className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${TAP}`}
       >
         <span aria-hidden>{avatar}</span>
