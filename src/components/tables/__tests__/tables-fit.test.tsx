@@ -226,6 +226,20 @@ describe('the radar table', () => {
 });
 
 describe('the holdings table', () => {
+  it('keeps the ticker and Remove control visible when every column is opened', () => {
+    measureBoxAs(1161);
+    render(<PortfolioView data={bookData} />);
+    const table = screen.getByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: /Show \d+ more columns/ }));
+    const headings = headers(table);
+    expect(headings[0].textContent).toBe('Ticker');
+    expect(headings[headings.length - 1].textContent).toBe('Remove');
+    expect(classesOf(headings[0])).toContain('left-0');
+    expect(classesOf(headings[headings.length - 1])).toContain('right-0');
+    const cells = table.querySelectorAll('tbody tr:first-child td');
+    expect(classesOf(cells[0])).toContain('left-0');
+    expect(classesOf(cells[cells.length - 1])).toContain('right-0');
+  });
   it.each([
     [768, BOX_PX_AT_768, 9, false],
     [830, BOX_PX_AT_768 + 62, 9, false],

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.222.497] - 2026-12-13
+
+Key names and actions stay visible in wide tables.
+
+### Changed
+
+- Strategy Lab and Portfolio keep each ticker and final action visible when their full tables scroll sideways.
+
 ## [0.222.0] - 2026-12-13
 
 Clearer research, setup and calculation readings.
@@ -4720,7 +4728,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.497...HEAD
+[0.222.497]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.222.497
 [0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0

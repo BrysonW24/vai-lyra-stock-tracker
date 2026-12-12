@@ -18,6 +18,12 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
  */
 export const FIT_BOX = '[container-type:inline-size]';
 
+/** Keep the identifying name and final action visible when a reader opens a wide table. */
+export const FIXED_KEY_HEAD = 'sticky left-0 z-20 bg-chrome';
+export const FIXED_KEY_CELL = 'sticky left-0 z-10 bg-panel-deep';
+export const FIXED_ACTION_HEAD = 'sticky right-0 z-20 bg-chrome';
+export const FIXED_ACTION_CELL = 'sticky right-0 z-10 bg-panel-deep';
+
 /**
  * Box width, in rem, from which the table replaces the short list: 40rem (a 600px box, the page font
  * being 15px) is the narrowest the always-on columns of either table fit without scrolling sideways.

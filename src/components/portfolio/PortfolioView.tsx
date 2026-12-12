@@ -28,7 +28,7 @@ import { EmptyState } from '@/components/phone/EmptyState';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
+import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL, type ShowFrom } from '@/components/tables/fit';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
 // (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
@@ -468,7 +468,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 <table className={`w-full table-fixed text-left text-xs ${showAll ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
-                      <th className={head('ticker')}>Ticker</th>
+                      <th className={`${head('ticker')} ${FIXED_KEY_HEAD}`}>Ticker</th>
                       <th className={head('plan')}>Your plan</th>
                       <th className={head('weight')}>Weight</th>
                       <th className={head('qty')}>Qty</th>
@@ -483,13 +483,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       <th className={head('macd')}>MACD</th>
                       <th className={head('risk')}>Risk</th>
                       <th className={head('action')}>Action</th>
-                      <th className={`${head('remove')} text-right`}><span className="sr-only">Remove</span></th>
+                      <th className={`${head('remove')} text-right ${FIXED_ACTION_HEAD}`}><span className="sr-only">Remove</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {holdings.map((holding) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
-                        <td className="px-3 py-2 font-semibold text-ink">
+                        <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
                           <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
                             <TickerLogo symbol={holding.symbol} size={16} />
                             {holding.symbol} <ArrowUpRight size={11} />
@@ -561,7 +561,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                         <td className={cell('macd')}>{holding.macdState}</td>
                         <td className={cell('risk')}>{holding.riskState.replaceAll('_', ' ')}</td>
                         <td className={`${cell('action')} text-accent`}>{holding.scanned === false ? '-' : holding.suggestedAction}</td>
-                        <td className="px-2 py-2 text-right">
+                        <td className={`px-2 py-2 text-right ${FIXED_ACTION_CELL}`}>
                           <button
                             type="button"
                             onClick={() => handleRemove(holding)}

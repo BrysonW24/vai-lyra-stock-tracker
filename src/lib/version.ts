@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.222.497',
+    date: '2026-12-13',
+    title: 'Key names and actions stay visible in wide tables',
+    highlights: [
+      'Strategy Lab and Portfolio keep each ticker and final action visible when their full tables scroll sideways.',
+    ],
+  },
+  {
     version: '0.222.0',
     date: '2026-12-13',
     title: 'Clearer research, setup and calculation readings',
