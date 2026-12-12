@@ -6,6 +6,22 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.217.0] - 2026-12-13
+
+Clearer saved figures, sessions and source context.
+
+### Changed
+
+- Simulation Lab explains valid numeric ranges and keeps the last accepted result visible while a draft is being edited.
+- Portfolio shows average price in its first view when space permits and counts columns available in the full table.
+- Setup offers both BHP listings before reference search returns so you can choose the exchange and currency.
+- Ask Lyra makes the confirmation and undo note on trade cards easier to read.
+- Ticker prices name their exchange session; Home reserves current setups for measured scores, and Wire names companies in earnings.
+- The test harness labels synthetic inputs and records when fixture provenance supports a compatibility claim.
+- Calendar starts with your holdings and watchlist plus market-wide events, with a switch for the full calendar.
+- Ask Lyra shows scan figures without a configured model and limits free mode to the free pool or scan data.
+- Stored market events and fundamentals show original source links and read times when recorded.
+
 ## [0.216.0] - 2026-12-13
 
 Alert and trade input validation and scan schedule guidance.
@@ -4648,7 +4664,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...HEAD
+[0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...v0.214.0

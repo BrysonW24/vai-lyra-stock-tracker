@@ -58,10 +58,10 @@ type ColumnName = keyof typeof COLUMNS;
 
 /**
  * The portfolio's first view (row 418): each holding by name, your plan, what it is worth, the gain
- * or loss, its share of the book and how long it has been held. What was paid, quantity, price, the
+ * or loss, its share of the book, what was paid and how long it has been held. Quantity, current price, the
  * signal, RSI, MACD, risk and action wait behind More columns.
  */
-export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'value', 'pnl', 'held', 'remove'];
+export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'avg', 'value', 'pnl', 'held', 'remove'];
 
 /**
  * The capital gains tax date in words a reader sees without hovering (row 419): the discount date
@@ -119,9 +119,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // The detail is one choice away and remembered on this device; the portfolio page opens on the first view.
   const [moreColumns, setMoreColumns] = useAllColumns('holdingsMore');
   const firstView = startShort && !moreColumns;
+  const showAll = startShort ? moreColumns : allColumns;
   const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
+  const firstViewColumns = FIRST_VIEW_HOLDING_COLUMNS.map((name) => COLUMNS[name][1]);
+  const shortHidden = COLUMN_FROMS.length - firstViewColumns.length + (hiddenColumns(firstViewColumns, tableBoxRem) ?? 0);
   const shown = (name: ColumnName) =>
-    firstView && !FIRST_VIEW_HOLDING_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], allColumns && !firstView);
+    firstView && !FIRST_VIEW_HOLDING_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], showAll);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
   const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${shown(name)}`;
   const cell = (name: ColumnName) => `px-3 py-2 ${shown(name)}`;
@@ -430,10 +433,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   onClick={() => setMoreColumns(!moreColumns)}
                   className={`hidden h-8 shrink-0 items-center gap-2 rounded-cell border px-2 text-[11px] transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
                 >
-                  {moreColumns ? 'Fewer columns' : 'More columns'}
+                  {moreColumns ? 'Show fewer columns' : `Show ${shortHidden} more columns`}
                 </button>
               )}
-              {holdings.length > 0 && !firstView && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
+              {holdings.length > 0 && !startShort && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
               {/* From a tablet up the form is below the whole table; on a phone it already follows the list. */}
               <a
                 href="#add-holding"
@@ -462,7 +465,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
               <div ref={tableBox} className={FIT_BOX}>
               <div data-view="table" className={`relative ${TABLE_FROM} overflow-x-auto`}>
-                <table className={`w-full table-fixed text-left text-xs ${allColumns && !firstView ? 'min-w-[108rem]' : ''}`}>
+                <table className={`w-full table-fixed text-left text-xs ${showAll ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
                       <th className={head('ticker')}>Ticker</th>

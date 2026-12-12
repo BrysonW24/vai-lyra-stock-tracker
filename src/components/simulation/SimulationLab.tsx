@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useId, useState, useMemo } from 'react';
 import type { PortfolioHolding, SignalRow } from '@/types/scanner';
 import {
   calculateScenarioOutcomes,
@@ -29,6 +29,56 @@ interface SimulationLabProps {
 
 /** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
 export const MEASURED_WIN_RATE_PCT = 50;
+
+function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
+  labelId: string;
+  value: number;
+  onAccept: (value: number) => void;
+  min?: number;
+  max?: number;
+  whole?: boolean;
+}) {
+  const hintId = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? String(value);
+  const number = Number(text);
+  const range = max !== undefined ? `from ${min} to ${max}` : min !== undefined ? `of ${min} or more` : '';
+  const hint = `Enter a ${whole ? 'whole number' : 'number (decimals allowed)'}${range ? ` ${range}` : ''}.`;
+  const valid = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)
+    && Number.isFinite(number)
+    && (!whole || (/^-?\d+$/.test(text) && Number.isSafeInteger(number)))
+    && (min === undefined || number >= min)
+    && (max === undefined || number <= max);
+  const invalid = draft !== null && !valid;
+
+  return (
+    <>
+      <input
+        type="text"
+        inputMode={whole ? 'numeric' : 'decimal'}
+        value={text}
+        aria-labelledby={labelId}
+        aria-describedby={hintId}
+        aria-invalid={invalid}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          if (draft !== null && valid) {
+            onAccept(number);
+            setDraft(null);
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+          if (event.key === 'Escape') setDraft(null);
+        }}
+        className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
+      />
+      <span id={hintId} className={invalid ? 'text-xs text-negative' : 'text-xs text-ink-3'}>
+        {hint}{draft !== null && ` Results still use ${value}.`}
+      </span>
+    </>
+  );
+}
 
 export function SimulationLab({ portfolio, signals, soloMode = false }: SimulationLabProps) {
   const [activePortfolio, setActivePortfolio] = useState(portfolio);
@@ -191,14 +241,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             <p className="mt-1 text-xs leading-snug text-ink-3">The numbers below start as an example, not a plan for you. Change them to your own.</p>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Available cash</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={availableCash}
-                  onChange={(e) => setAvailableCash(Math.max(0, parseFloat(e.target.value) || 0))}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-available-cash" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Available cash</span>
+                <ScenarioNumber labelId="simulation-available-cash" value={availableCash} onAccept={setAvailableCash} min={0} />
               </label>
               <label className="grid gap-1">
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Ticker</span>
@@ -210,57 +254,24 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Trade amount ({activeCurrency})</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={tradeAmount}
-                  onChange={(e) => setTradeAmount(Math.max(0, parseFloat(e.target.value) || 0))}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-trade-amount" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Trade amount ({activeCurrency})</span>
+                <ScenarioNumber labelId="simulation-trade-amount" value={tradeAmount} onAccept={setTradeAmount} min={0} />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Entry price ({activeCurrency})</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={entryPrice}
-                  onChange={(e) => setEntryPrice(Math.max(0, parseFloat(e.target.value) || 0))}
-                  step={0.01}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-entry-price" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Entry price ({activeCurrency})</span>
+                <ScenarioNumber labelId="simulation-entry-price" value={entryPrice} onAccept={setEntryPrice} min={0} />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Stop loss (%)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={stopPercent}
-                  onChange={(e) => setStopPercent(Math.max(0, parseFloat(e.target.value) || 0))}
-                  step={0.5}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-stop-loss" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Stop loss (%)</span>
+                <ScenarioNumber labelId="simulation-stop-loss" value={stopPercent} onAccept={setStopPercent} min={0} />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Target profit (%)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={targetPercent}
-                  onChange={(e) => setTargetPercent(Math.max(0, parseFloat(e.target.value) || 0))}
-                  step={0.5}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-target-profit" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Target profit (%)</span>
+                <ScenarioNumber labelId="simulation-target-profit" value={targetPercent} onAccept={setTargetPercent} min={0} />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Holding period (days)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={holdingPeriodDays}
-                  onChange={(e) => setHoldingPeriodDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-holding-period" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Holding period (days)</span>
+                <ScenarioNumber labelId="simulation-holding-period" value={holdingPeriodDays} onAccept={setHoldingPeriodDays} whole min={1} />
               </label>
             </div>
           </div>
@@ -270,26 +281,12 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Scenario moves</h2>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Bull move (%)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={bullMovePercent}
-                  onChange={(e) => setBullMovePercent(parseFloat(e.target.value) || 0)}
-                  step={1}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-bull-move" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Bull move (%)</span>
+                <ScenarioNumber labelId="simulation-bull-move" value={bullMovePercent} onAccept={setBullMovePercent} />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Bear move (%)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={bearMovePercent}
-                  onChange={(e) => setBearMovePercent(parseFloat(e.target.value) || 0)}
-                  step={1}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-bear-move" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Bear move (%)</span>
+                <ScenarioNumber labelId="simulation-bear-move" value={bearMovePercent} onAccept={setBearMovePercent} />
               </label>
             </div>
           </div>
@@ -299,38 +296,16 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Projection</h2>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Monthly target (%)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={monthlyTargetPercent}
-                  onChange={(e) => setMonthlyTargetPercent(Math.max(0, parseFloat(e.target.value) || 0))}
-                  step={0.1}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-monthly-target" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Monthly target (%)</span>
+                <ScenarioNumber labelId="simulation-monthly-target" value={monthlyTargetPercent} onAccept={setMonthlyTargetPercent} min={0} />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Number of months</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={numberOfTrades}
-                  onChange={(e) => setNumberOfTrades(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-number-of-months" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Number of months</span>
+                <ScenarioNumber labelId="simulation-number-of-months" value={numberOfTrades} onAccept={setNumberOfTrades} whole min={1} />
               </label>
               <label className="grid gap-1">
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Assumed win rate (%)</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={winRateAssumption}
-                  onChange={(e) => setWinRateAssumption(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
-                  step={1}
-                  min={0}
-                  max={100}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
-                />
+                <span id="simulation-assumed-win-rate" className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Assumed win rate (%)</span>
+                <ScenarioNumber labelId="simulation-assumed-win-rate" value={winRateAssumption} onAccept={setWinRateAssumption} min={0} max={100} />
               </label>
             </div>
             {winRateAssumption > MEASURED_WIN_RATE_PCT && (

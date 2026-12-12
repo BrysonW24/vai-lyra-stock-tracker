@@ -52,10 +52,10 @@ describe('the portfolio first view', () => {
   it('shows name, plan, share of the book, value, gain and time held, and keeps the rest behind More columns', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const visible = headers(container).filter((h) => !h.hidden).map((h) => h.name);
-    expect(visible).toEqual(['Ticker', 'Your plan', 'Weight', 'Market Value', 'Unrealised P/L', 'Held', 'Remove']);
-    expect(FIRST_VIEW_HOLDING_COLUMNS).toHaveLength(7);
-    fireEvent.click(screen.getByRole('button', { name: 'More columns' }));
-    expect(headers(container).find((h) => h.name === 'Avg Price')?.hidden).toBe(false);
+    expect(visible).toEqual(['Ticker', 'Your plan', 'Weight', 'Avg Price', 'Market Value', 'Unrealised P/L', 'Held', 'Remove']);
+    expect(FIRST_VIEW_HOLDING_COLUMNS).toHaveLength(8);
+    fireEvent.click(screen.getByRole('button', { name: /show \d+ more columns/i }));
+    expect(headers(container).find((h) => h.name === 'RSI')?.hidden).toBe(false);
     expect(window.localStorage.getItem('lyra.table.holdingsMore.allColumns')).toBe('1');
   });
 
@@ -63,7 +63,7 @@ describe('the portfolio first view', () => {
     const { container } = render(<PortfolioView data={data} />);
     expect(container.querySelector('details[data-more="book"]')).toBeNull();
     expect(container.querySelector('[data-gain-gloss]')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'More columns' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /show \d+ more columns/i })).toBeNull();
   });
 });
 

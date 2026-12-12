@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The calendar on a phone: every control is a 44px target with a name. "My Events" used to be a
+ * The calendar on a phone: every control is a 44px target with a name. "My names" used to be a
  * bare eye icon under 640px, with nothing for a reader or a screen reader to go by.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -57,23 +57,25 @@ const busyDay: CalendarEvent[] = [
 ];
 
 describe('calendar controls on a phone', () => {
-  it('names "My Events" at every width and reports whether it is on', () => {
-    view();
-    const mine = screen.getByRole('button', { name: 'My Events' });
+  it('names "My names" at every width and reports whether it is on', () => {
+    render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-10" ownSymbols={['NVDA']} />);
+    const mine = screen.getByRole('button', { name: 'My names' });
     // The words are not hidden under any width.
     for (const node of mine.querySelectorAll('*')) expect(classesOf(node)).not.toContain('hidden');
-    expect(mine.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(mine);
-    expect(screen.getByRole('button', { name: 'My Events' }).getAttribute('aria-pressed')).toBe('true');
-    // It keeps the names Lyra scans and the market-wide events, and drops the rest.
+    expect(mine.getAttribute('aria-pressed')).toBe('true');
+    // The default keeps the reader's names and market-wide events.
+
     expect(screen.queryByText('ZZZZ Earnings')).toBeNull();
     expect(screen.getByText('NVDA Earnings')).toBeTruthy();
     expect(screen.getByText('FOMC Interest Rate Decision')).toBeTruthy();
+    fireEvent.click(mine);
+    expect(mine.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText('ZZZZ Earnings')).toBeTruthy();
   });
 
-  it('gives the view switch, the type filter and My Events a 44px target', () => {
+  it('gives the view switch, the type filter and My names a 44px target', () => {
     view();
-    const controls = [screen.getByRole('button', { name: 'Month View' }), screen.getByRole('combobox', { name: 'Show event type' }), screen.getByRole('button', { name: 'My Events' })];
+    const controls = [screen.getByRole('button', { name: 'Month View' }), screen.getByRole('combobox', { name: 'Show event type' }), screen.getByRole('button', { name: 'My names' })];
     for (const control of controls) expect(classesOf(control)).toContain('max-md:min-h-11');
     // 16px while typing or choosing, so iOS does not zoom the page.
     expect(classesOf(controls[1])).toContain('max-md:text-base');

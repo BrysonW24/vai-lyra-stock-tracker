@@ -488,6 +488,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
     ...(behind ? { priceBehind: true, scoredThrough: sessionDayOf(ohlcv, i) } : {}),
     // The exchange's own day of the bar every engine field was read from, for every path to name (row 639).
     scoredDay: sessionDayOf(ohlcv, i),
+    priceDay: sessionDayOf(ohlcv, last),
     explanation: explanationFor(snap, action),
     summary: summaryFor(snap),
   };

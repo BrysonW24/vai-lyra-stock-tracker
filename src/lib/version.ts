@@ -23,6 +23,22 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.217.0',
+    date: '2026-12-13',
+    title: 'Clearer saved figures, sessions and source context',
+    highlights: [
+      'Simulation Lab explains valid numeric ranges and keeps the last accepted result visible while a draft is being edited.',
+      'Portfolio shows average price in its first view when space permits and counts columns available in the full table.',
+      'Setup offers both BHP listings before reference search returns so you can choose the exchange and currency.',
+      'Ask Lyra makes the confirmation and undo note on trade cards easier to read.',
+      'Ticker prices name their exchange session; Home reserves current setups for measured scores, and Wire names companies in earnings.',
+      'The test harness labels synthetic inputs and records when fixture provenance supports a compatibility claim.',
+      'Calendar starts with your holdings and watchlist plus market-wide events, with a switch for the full calendar.',
+      'Ask Lyra shows scan figures without a configured model and limits free mode to the free pool or scan data.',
+      'Stored market events and fundamentals show original source links and read times when recorded.',
+    ],
+  },
+  {
     version: '0.216.0',
     date: '2026-12-13',
     title: 'Alert and trade input validation and scan schedule guidance',
