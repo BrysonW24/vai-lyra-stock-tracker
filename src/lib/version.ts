@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.215.1',
+    date: '2026-12-13',
+    title: 'Calendar reports when its event sources were read',
+    highlights: ['Calendar shows the latest recorded source read for its events.'],
+  },
+  {
     version: '0.215.0',
     date: '2026-12-12',
     title: 'Ticker price history and card recovery',
