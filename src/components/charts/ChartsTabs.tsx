@@ -1,5 +1,6 @@
 'use client';
 
+import { DataMark } from '@/components/phone/DataLabel';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { MiniSparkline } from '@/components/ChartPrimitives';
@@ -13,11 +14,7 @@ export type Tab = (typeof TABS)[number];
 
 /** Per-tile provenance chip - these boards are authored sample sets (demo tour only). */
 function SampleChip() {
-  return (
-    <span className="shrink-0 rounded-full border border-accent-border bg-accent-tint px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-accent">
-      Sample
-    </span>
-  );
+  return <DataMark kind="sample" />;
 }
 
 function MacroTile({ ind }: { ind: MacroIndicator }) {
