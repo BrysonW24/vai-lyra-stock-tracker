@@ -44,7 +44,9 @@ describe('a radar row on a phone', () => {
     const rows = phoneRows(container);
     const sorted = [...signals].sort((a, b) => b.score - a.score);
     rows.slice(0, 3).forEach((row, at) => {
-      const price = within(row).getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === `Price ${formatCurrency(sorted[at].close)}` && !el.querySelector('span:not(.sr-only)'));
+      const price = row.querySelector('[data-price]') as HTMLElement;
+      expect(price.textContent).toContain(`Price ${formatCurrency(sorted[at].close)}`);
+      expect(within(price).getByTestId('price-as-of').textContent).toMatch(/as of/);
       expect(price.hasAttribute('data-price')).toBe(true);
       expect(classesOf(price)).toContain('shrink-0');
       expect(classesOf(price)).not.toContain('truncate');

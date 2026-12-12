@@ -174,6 +174,8 @@ export interface PortfolioHolding {
   scanned?: boolean;
   /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
   priceAsOf?: string | null;
+  priceBarDay?: string | null;
+  priceFinal?: boolean;
   priceSessionDate?: string;
   priceSource?: string;
   /** Lyra no longer covers the name, so the row has no price and no value. */
@@ -217,6 +219,8 @@ export interface WatchlistRow {
   scanned?: boolean;
   /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
   priceAsOf?: string | null;
+  priceBarDay?: string | null;
+  priceFinal?: boolean;
   priceSessionDate?: string;
   priceSource?: string;
   rsi: number;
