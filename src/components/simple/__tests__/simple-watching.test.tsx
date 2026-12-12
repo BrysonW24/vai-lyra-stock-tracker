@@ -196,7 +196,7 @@ describe('Simple home', () => {
     store([{ symbol: 'NVDA' }]);
     render(<SimpleHome {...props} />);
     const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(titles.slice(0, 3)).toEqual(['Your book', 'Names you watch', 'What moved']);
+    expect(titles.slice(0, 3)).toEqual(['Names you watch', 'Your book', 'Coming up']);
     const section = screen.getByRole('heading', { name: 'Names you watch' }).closest('section') as HTMLElement;
     expect(within(section).getByRole('link', { name: /Open watchlist/ }).getAttribute('href')).toBe('/watchlist');
     expect(within(section).getByText('NVDA')).toBeTruthy();

@@ -27,7 +27,8 @@ export const RELEASES: Release[] = [
     date: '2026-12-13',
     title: 'Your names first on Simple Home',
     highlights: [
-      'Simple Home opens with your book and watched names, then up to three headlines and the next dated event for a saved name.',
+      'Simple Home opens with watched names and your book, then up to three headlines when present and the next dated event for a saved name.',
+      'The portfolio first view separates total value and gain into two clear tiles, with the detailed counts folded below.',
       'Broader market and research sections sit under Explore more, while Solo never presents an example calendar event as a live one.',
     ],
   },

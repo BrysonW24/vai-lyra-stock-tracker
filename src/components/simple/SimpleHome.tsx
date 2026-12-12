@@ -18,6 +18,7 @@ import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/sim
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
+import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
@@ -115,7 +116,8 @@ export function SimpleHome({
 }: SimpleHomeProps) {
   const isDemo = data.mode === 'demo';
   // Sample rows may only render on the demo tour (standing honesty rule).
-  const showNews = newsSource === 'live' || isDemo;
+  // An empty live feed has no event to report on the first screen.
+  const showNews = news.length > 0 && (newsSource === 'live' || isDemo);
   const shownNews = showNews ? news.slice(0, 3) : [];
 
   const setups = topSetups(data);
@@ -134,17 +136,18 @@ export function SimpleHome({
       {/* Two columns from 1100px: own names on the left, news and the next event on the right. */}
       <div className="space-y-3 min-[1100px]:grid min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-3 min-[1100px]:space-y-0">
       <div data-column="book" className="min-w-0 space-y-3">
-      <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
-        <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
-      </SimpleSection>
-
       <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
         <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
+      </SimpleSection>
+
+      <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
+        <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
       </SimpleSection>
 
       </div>
       <div data-column="news" className="min-w-0 space-y-3">
 
+      {showNews && (
       <SimpleSection
         title="What moved"
         hint="Headlines on the names and themes Lyra tracks."
@@ -186,12 +189,14 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
+      )}
 
       <SimpleSection title="Coming up" hint="The next dated event for a name in your book or watchlist." href="/calendar" linkLabel="Open calendar">
         {comingUpSlot ?? <p className="text-sm text-ink-2">Checking upcoming events…</p>}
       </SimpleSection>
 
       <AroundTheMarket id="more-on-home" title="Explore more">
+        <SimpleSetup status={setupStatus} />
       <SimpleSection
         title="Setups turning up"
         hint="Beaten-down names showing an early turn, strongest first."
@@ -224,9 +229,12 @@ export function SimpleHome({
         )}
       </SimpleSection>
 
-      <CardErrorBoundary><MarketStoryCard /></CardErrorBoundary>
-      {economySlot}
+      <AroundTheMarket id="market-today" title="The market today">
+        <CardErrorBoundary><MarketStoryCard /></CardErrorBoundary>
+        {economySlot}
+      </AroundTheMarket>
 
+      <AroundTheMarket id="government-and-themes" title="Government money and themes">
       <SimpleSection
         title="Where government money went"
         hint="Recent records for the companies Lyra tracks. K means thousand, M million and B billion."
@@ -370,6 +378,7 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
+      </AroundTheMarket>
       </AroundTheMarket>
       </div>
       </div>
