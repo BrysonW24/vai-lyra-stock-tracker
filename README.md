@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.228.0  2026-12-13  Readable trade log and optional sourced Market Story explanation
+0.228.0  2026-12-13  Readable trade log, sourced Market Story and honest first views
 0.227.0  2026-12-13  Price session dates follow the price bar
 0.226.0  2026-12-13  Clearer source notes and tables that keep actions visible
 0.225.0  2026-12-13  Keep provenance on derived research figures

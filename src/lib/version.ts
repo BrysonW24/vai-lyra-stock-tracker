@@ -25,11 +25,13 @@ export const RELEASES: Release[] = [
   {
     version: '0.228.0',
     date: '2026-12-13',
-    title: 'Readable trade log and optional sourced Market Story explanation',
+    title: 'Readable trade log, sourced Market Story and honest first views',
     highlights: [
       'The Trade log table uses readable desktop text and a named caption with clear column headers.',
       'The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.',
       'If no free model or checked answer is available, the sourced story remains in its original wording.',
+      'Notification switches stay visibly off until your settings load, so signed-out defaults do not look active.',
+      'Charts opens on public context when your book is empty and keeps the add-holding guidance in Portfolio.',
     ],
   },
   {
