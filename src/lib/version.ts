@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.215.238',
+    date: '2026-12-13',
+    title: 'Fixture provenance for compatibility tests',
+    highlights: [
+      'The test harness documents when a fixture can support a compatibility claim and how to label synthetic inputs.',
+    ],
+  },
+  {
     version: '0.215.0',
     date: '2026-12-12',
     title: 'Ticker price history and card recovery',
