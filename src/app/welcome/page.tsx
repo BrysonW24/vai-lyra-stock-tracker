@@ -69,7 +69,7 @@ export default async function WelcomePage() {
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)',
         }}
       >
-        {/* Top bar - classic Vivacity.ai mark + Lyra product lockup, version badge on the right */}
+        {/* Top bar - classic Vivacity.ai mark + Lyra product lockup */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BrandLogo size={34} />
@@ -124,7 +124,7 @@ export default async function WelcomePage() {
                   Simple view's checklist carries them (founder brief, 2026-09-09). */}
               {supabaseConfigured ? (
                 <a href="/api/demo" className="inline-flex min-h-11 items-center rounded-md border border-[#0E1E3A]/10 px-4 text-sm font-medium">
-                  Try it without an account
+                  Try the read-only demo
                 </a>
               ) : <ExploreFirstLink />}
               {supabaseConfigured && (
@@ -133,6 +133,9 @@ export default async function WelcomePage() {
                 </Link>
               )}
             </div>
+            {supabaseConfigured && (
+              <p className="mt-2 text-xs text-[#5A6B82]">Demo access is read-only; example figures are labelled where shown. An account saves your own setup.</p>
+            )}
             {supabaseConfigured && (
               // The lightest way in: the evening AI briefing on Telegram or by email, no account at all.
               <p className="mt-3 text-sm text-[#5A6B82]">
