@@ -31,7 +31,13 @@ const STATUS_COPY: Record<string, { label: string; tone: string }> = {
  */
 export function PaperBotView({ isTour }: { isTour?: boolean }) {
   const [symbol, setSymbol] = useState('NVDA');
-  const [quantity, setQuantity] = useState(10);
+  const [quantityInput, setQuantityInput] = useState('10');
+  // The paper intent builder executes whole shares.
+  const parsedQuantity = Number(quantityInput);
+  const quantity = /^\d+$/.test(quantityInput.trim()) && Number.isSafeInteger(parsedQuantity) && parsedQuantity > 0
+    ? parsedQuantity
+    : null;
+  const quantityError = quantity === null ? 'Enter a whole number of shares greater than zero.' : undefined;
   const [liveQuote, setLiveQuote] = useState<MarketQuote | null>(null);
   const [alertsOn, setAlertsOn] = useState(true);
   const [tourStep, setTourStep] = useState<number>(() => {
@@ -94,7 +100,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
   useEffect(() => {
     if (tourStep === 0) {
       setSymbol('AAPL');
-      setQuantity(10);
+      setQuantityInput('10');
     }
   }, [tourStep]);
 
@@ -157,6 +163,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
   }
 
   async function propose() {
+    if (quantity === null) return;
     if (tourStep === 0) setTourStep(1);
     const ai = loadAi();
     const r = await call('propose', { symbol: symbol.trim().toUpperCase(), quantity, ai: { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } });
@@ -286,13 +293,15 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
         <PaperTickerInput
           symbol={symbol}
           quantity={quantity}
+          quantityInput={quantityInput}
+          quantityError={quantityError}
           onSymbolChange={setSymbol}
-          onQuantityChange={setQuantity}
+          onQuantityChange={setQuantityInput}
           onQuoteResolved={setLiveQuote}
         />
 
         {/* Cash after estimate (uses live price × qty) */}
-        {account && liveQuote?.price && (
+        {account && liveQuote?.price && quantity !== null && (
           <div className="mt-3 flex items-center justify-between rounded-cell border border-blue-focus/40 bg-well px-3 py-2">
             <div>
               <p className="text-[9px] uppercase tracking-[0.1em] text-ink-dim">Cash remaining after order</p>
@@ -324,7 +333,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
           <button
             type="button"
             onClick={propose}
-            disabled={busy !== null}
+            disabled={busy !== null || quantity === null}
             className="w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded-cell border border-pending/40 bg-blue-tint px-4 py-2.5 text-[13px] font-semibold text-pending transition hover:border-pending/70 hover:bg-blue-deep/30 disabled:opacity-50 sm:min-h-0"
           >
             {busy === 'propose' ? <Loader2 size={14} className="animate-spin" /> : <Bot size={14} />}
