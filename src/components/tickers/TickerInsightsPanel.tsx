@@ -1,3 +1,4 @@
+import { DataMark } from '@/components/phone/DataLabel';
 import { CardLoadFailure } from '@/components/CardErrorBoundary';
 import Link from 'next/link';
 import { CALENDAR_AHEAD_DAYS } from '@/lib/calendar';
@@ -46,11 +47,7 @@ function daysFromToday(isoDate: string): number {
 }
 
 function SampleChip() {
-  return (
-    <span className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.1em] text-accent">
-      Sample
-    </span>
-  );
+  return <DataMark kind="sample" />;
 }
 
 export interface TickerIntelProps {

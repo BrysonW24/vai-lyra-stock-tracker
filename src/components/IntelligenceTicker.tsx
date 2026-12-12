@@ -1,5 +1,7 @@
 'use client';
 
+import { DataMark } from '@/components/phone/DataLabel';
+
 import Link from 'next/link';
 import { type IntelligenceItem, type Sentiment } from '@/lib/intelligence';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -64,9 +66,7 @@ export function IntelligenceTicker({
         <span className={`h-1.5 w-1.5 rounded-full ${isLive ? 'animate-pulse bg-positive' : 'bg-accent'}`} />
         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-pending">Intel</span>
         {!isLive && (
-          <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent">
-            Sample
-          </span>
+          <DataMark kind="sample" />
         )}
       </div>
 
