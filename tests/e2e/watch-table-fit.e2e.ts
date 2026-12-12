@@ -17,6 +17,7 @@ for (const width of [1280, 768]) {
   test(`the watchlist triggers table fits its box at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await asReturningVisitor(page);
+    await page.context().addCookies([{ name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' }]);
     await page.addInitScript((rules) => window.localStorage.setItem('lyra.watchlist.items', JSON.stringify(rules)), RULES);
     await page.goto('/watchlist');
     await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
@@ -38,5 +39,24 @@ for (const width of [1280, 768]) {
     await expect(table.locator('[data-watch-detail]:not([hidden])')).toHaveCount(RULES.length);
     const opened = await fit();
     expect(opened.scroll, `open: table ${opened.table}px in a ${opened.client}px box`).toBeLessThanOrEqual(opened.client);
+  });
+
+  test(`the Simple watchlist keeps its rows usable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await asReturningVisitor(page);
+    await page.context().addCookies([{ name: 'lyra_view', value: 'simple', domain: 'localhost', path: '/' }]);
+    await page.addInitScript((rules) => window.localStorage.setItem('lyra.watchlist.items', JSON.stringify(rules)), RULES);
+    await page.goto('/watchlist');
+    const table = page.locator('[data-watch-table]');
+    await expect(table).toBeHidden();
+    const list = page.locator('[data-watch-list]');
+    await expect(list).toBeVisible();
+    const rows = list.locator('a[href^="/tickers/"]');
+    await expect(rows).toHaveCount(RULES.length);
+    const fit = await list.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }));
+    expect(fit.scroll, `Simple rows in a ${fit.client}px box`).toBeLessThanOrEqual(fit.client);
+    for (const row of await rows.all()) {
+      expect(await row.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    }
   });
 }

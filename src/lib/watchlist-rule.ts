@@ -15,6 +15,14 @@ export const DEFAULT_TARGET_SIGNAL_SCORE = 60;
 export const APPROACHING_WITHIN_PCT = 5;
 export const APPROACHING_RULE = `Price above the level you set and within ${APPROACHING_WITHIN_PCT}% of it.`;
 
+/** A score threshold or an unchecked split cannot be near a price level. */
+export function nearPriceLevel(row: { targetBuyZone?: number | null; currentPrice?: number | null; distanceToTarget?: number | null; levelUnchecked?: boolean }): boolean {
+  return row.targetBuyZone != null && row.targetBuyZone > 0 &&
+    row.currentPrice != null && Number.isFinite(row.currentPrice) && row.currentPrice > 0 && !row.levelUnchecked &&
+    row.distanceToTarget != null && Number.isFinite(row.distanceToTarget) &&
+    row.distanceToTarget > 0 && row.distanceToTarget <= APPROACHING_WITHIN_PCT;
+}
+
 export function resolveTargetSignalScore(raw: unknown): { value: number } | { error: string } {
   const hasExplicit = raw !== undefined && raw !== null && String(raw).trim() !== '';
   const explicit = hasExplicit ? parseFloat(String(raw)) : NaN;

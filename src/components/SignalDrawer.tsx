@@ -20,6 +20,8 @@ import { postSymbol } from '@/lib/request-signal';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { actionStateFacts } from '@/lib/action-state-facts';
 import { useDirectCalls } from '@/components/DirectCalls';
+import { RsiFigureSource } from '@/components/RsiFigureSource';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 // Plain-English "what is this" for the metrics that drive the score.
 const HELP = {
@@ -144,7 +146,7 @@ function SignalAiNarration({ symbol }: { symbol: string }) {
  * minutes after page load shows current engine numbers, plus how similar past setups
  * actually resolved - falling back silently to the page-load snapshot.
  */
-export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow | null; onClose: () => void }) {
+export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConfigured() }: { signal: SignalRow | null; onClose: () => void; solo?: boolean }) {
   const direct = useDirectCalls();
   const symbol = snapshot?.symbol ?? null;
   const [fresh, setFresh] = useState<FreshSignal | null>(null);
@@ -242,7 +244,10 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
           <div key={m.k} className="rounded-cell border border-line-strong bg-panel p-2.5">
             <div className="flex items-center justify-between font-mono text-xs">
               <span className="text-ink-3">{m.k}</span>
-              <span className="text-ink">{m.v}</span>
+              <span className="inline-flex items-center gap-1 text-ink">
+                {m.v}
+                {m.k === 'RSI' && <RsiFigureSource signal={signal} solo={solo} />}
+              </span>
             </div>
             <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2">{m.help}</p>
           </div>

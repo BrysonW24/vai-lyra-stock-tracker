@@ -1,4 +1,6 @@
 import { scoreBandsText } from '@/lib/score-bands';
+import { cookies } from 'next/headers';
+import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 import { BellPlus } from 'lucide-react';
 import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
 import { AppShell } from '@/components/AppShell';
@@ -15,6 +17,7 @@ import { WatchlistEmpty, WatchlistIntro } from '@/components/watchlist/Watchlist
 export const metadata = { title: 'Watchlist triggers' };
 
 export default async function WatchlistPage() {
+  const simple = parseViewMode((await cookies()).get(VIEW_MODE_COOKIE)?.value) === 'simple';
   const data = await getDashboardData();
   const soloMode = !(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -27,9 +30,9 @@ export default async function WatchlistPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         {soloMode ? (
-          <SoloWatchlistMetrics signals={data.signals} />
+          <SoloWatchlistMetrics signals={data.signals} simple={simple} />
         ) : (
-          <WatchlistCounts rows={watchlist} />
+          <WatchlistCounts rows={watchlist} simple={simple} />
         )}
 
         {soloMode && <LocalWatchRules showEmpty signals={data.signals} />}
@@ -40,7 +43,7 @@ export default async function WatchlistPage() {
             {!soloMode && watchlist.length === 0 ? (
               <WatchlistEmpty />
             ) : (
-              <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} />
+              <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} />
             )}
           </div>
 

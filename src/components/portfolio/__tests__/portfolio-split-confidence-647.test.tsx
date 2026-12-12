@@ -69,7 +69,8 @@ describe.each(splitMarkets)('Portfolio split confidence for $symbol', ({ symbol,
     const detail = screen.getByRole('region', { name: 'Dividends and splits' });
     await within(detail).findByText('No dividend listed in the last 12 months.');
     const headline = screen.getByRole('region', { name: 'Portfolio total' });
-    await waitFor(() => expect(headline.textContent).toContain(formatCurrency(90, currency)));
+    const gain = screen.getByRole('region', { name: 'Gain since you bought' });
+    await waitFor(() => expect(gain.textContent).toContain(formatCurrency(90, currency)));
     const desktopRow = screen.getByRole('row', { name: new RegExp(symbol, 'i') });
     const phoneList = container.querySelector('[data-view="list"]')!;
 
@@ -110,9 +111,10 @@ it('keeps the dated holding in the total when the other currency has an unresolv
   ]);
   render(<PortfolioView data={{ ...dashboard, fx: { asOf: '10 Dec', usdPer: { AUD: 0.65 } } }} firstView showDividends />);
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
+  const gain = screen.getByRole('region', { name: 'Gain since you bought' });
   await screen.findByText(/left out of value, cost and gain/i);
   expect(headline.textContent).toContain(formatCurrency(450, 'USD'));
-  expect(headline.textContent).toContain(formatCurrency(90, 'USD'));
+  expect(gain.textContent).toContain(formatCurrency(90, 'USD'));
   expect(headline.textContent).not.toContain(formatCurrency(450, 'AUD'));
   expect(screen.queryByTestId('book-together')).toBeNull();
 });

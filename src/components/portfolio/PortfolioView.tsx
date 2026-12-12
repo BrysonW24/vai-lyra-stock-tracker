@@ -332,6 +332,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {bookRead && !empty && (
       <div className="space-y-2">
+        <div className={startShort ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : ''}>
         <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
           <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
           <div className="numeric mt-0.5 min-h-8 break-words font-mono text-2xl font-semibold text-ink">{pricesPending ? readingPrices : money((t) => t.value)}</div>
@@ -355,19 +356,30 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               {together.note ? ` - ${together.note}` : ''}
             </p>
           )}
-          {!pricesPending && sinceBought.map((line) => (
+          {!startShort && !pricesPending && sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
               <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span>{line.known ? ' since you bought' : ''}
               {sinceBought.length > 1 ? ` (${line.currency})` : ''}
             </p>
           ))}
-          {startShort && !pricesPending && sinceBought.some((line) => line.known) && (
+        </section>
+        {startShort && (
+        <section className="terminal-panel rounded-cell p-3" aria-label="Gain since you bought">
+          <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Gain since you bought</p>
+          {pricesPending ? readingPrices : sinceBought.length > 0 ? sinceBought.map((line) => (
+            <p key={line.currency} className={`numeric mt-0.5 break-words font-mono text-2xl font-semibold ${line.tone}`}>
+              {line.text}{sinceBought.length > 1 ? ` (${line.currency})` : ''}
+            </p>
+          )) : <p className="mt-0.5 text-sm text-ink-2">{noGainWords(holdings)}</p>}
+          {!pricesPending && sinceBought.some((line) => line.known) && (
             <p data-gain-gloss className="mt-1 text-xs text-ink-3">
               That is the gain or loss on the {costBasisText(totals.filter((t) => Number.isFinite(t.pnl)), formatCurrency)} you paid, if you
               sold today, before tax. Prices only, no dividends.
             </p>
           )}
         </section>
+        )}
+        </div>
         {!pricesPending && unresolvedNames.length > 0 && (
           <p className="px-1 text-xs text-accent">Share count unclear after a split for {unresolvedNames.join(', ')}. Left out of value, cost and gain.</p>
         )}
