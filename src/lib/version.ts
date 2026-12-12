@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.227.519',
+    date: '2026-12-13',
+    title: 'The price chart comes earlier on each name page',
+    highlights: [
+      'Each scanned name shows its price chart and any holding or watch rule you have before the longer research detail.',
+    ],
+  },
+  {
     version: '0.227.0',
     date: '2026-12-13',
     title: 'Price session dates follow the price bar',
