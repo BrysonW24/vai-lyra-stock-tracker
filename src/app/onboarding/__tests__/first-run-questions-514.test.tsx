@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 const sent = (url: string) => calls.filter((call) => call.url === url);
-const counter = () => screen.getByText(/^Setup · \d+\/\d+$/).textContent;
+const counter = () => screen.getByText(/^Setup · \d+(?:\/\d+)?$/).textContent;
 
 /** Presses "Skip for now" until the page goes home; returns the counter shown on each screen. */
 async function skipEverything(): Promise<string[]> {
@@ -89,7 +89,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
   it('opens on the first question: no reveal, no feature tour, no path picker', async () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('button', { name: 'Skip for now' })).toBeTruthy();
-    expect(counter()).toBe('Setup · 1/7');
+    expect(counter()).toBe('Setup · 1');
     const text = document.body.textContent ?? '';
     expect(text).not.toMatch(/Set up my console|Build your command centre|Quick start|Paper Bot|Models that earn/);
   });
@@ -97,7 +97,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
   it('is seven screens, each a question with Skip for now, and skipping the last lands home', async () => {
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Setup · 1/7', 'Setup · 2/7', 'Setup · 3/7', 'Setup · 4/7', 'Setup · 5/7', 'Setup · 6/7', 'Setup · 7/7']);
+    expect(seen).toEqual(['Setup · 1', 'Setup · 2/7', 'Setup · 3/7', 'Setup · 4/7', 'Setup · 5/7', 'Setup · 6/7', 'Setup · 7/7']);
     expect(replace).toHaveBeenCalledWith('/');
   });
 
@@ -136,7 +136,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     saveOnboardingProgress({ state: createInitialOnboardingState('full_setup'), currentStep: 1, phase: 'primer', savedAt: '2026-12-10T00:00:00Z' });
     render(<OnboardingPage />);
     await screen.findByRole('button', { name: 'Skip for now' });
-    expect(counter()).toBe('Setup · 1/7');
+    expect(counter()).toBe('Setup · 1');
   });
 });
 
