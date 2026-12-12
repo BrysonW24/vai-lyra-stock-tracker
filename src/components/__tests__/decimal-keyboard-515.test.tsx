@@ -31,11 +31,9 @@ describe('decimal keyboard on number boxes', () => {
   });
 
   it('goal target editor', () => {
-    const { container } = render(<GoalTargetEditor currentTarget={null} />);
+    render(<GoalTargetEditor currentTarget={null} />);
     fireEvent.click(screen.getByRole('button', { name: /set your target/i }));
-    const boxes = numberBoxes(container);
-    expect(boxes).toHaveLength(1);
-    expect(boxes[0].getAttribute('inputmode')).toBe('decimal');
+    expect(screen.getByRole('textbox', { name: 'Goal target amount' }).getAttribute('inputmode')).toBe('decimal');
   });
 
   it('simulation lab', () => {
