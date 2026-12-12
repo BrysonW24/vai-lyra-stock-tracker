@@ -15,6 +15,17 @@ Optional sourced Market Story explanation.
 - The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.
 - If no free model or checked answer is available, the sourced story remains in its original wording.
 
+## [0.223.0] - 2026-12-13
+
+Clearer briefing, sample marks and navigation.
+
+### Changed
+
+- The free evening Briefing reports a failed run when no source-backed item passes its checks, and the page explains why no edition appears.
+- Example, Sample and Stale readings use the same visible mark across Home, market, ticker, chart and trading screens.
+- The Commodities card keeps its explicit illustrative-commentary note above the rows, with the shared Sample mark.
+- Explore and the page both call Settings by one name, while the phone header removes an unexplained Live Wire dot.
+
 ## [0.222.0] - 2026-12-13
 
 Clearer research, setup and calculation readings.
@@ -4730,7 +4741,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...HEAD
-[0.224.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.224.0
+[0.224.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.223.0...v0.224.0
+[0.223.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.223.0
 [0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0

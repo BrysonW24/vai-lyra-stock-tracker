@@ -32,6 +32,17 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.223.0',
+    date: '2026-12-13',
+    title: 'Clearer briefing, sample marks and navigation',
+    highlights: [
+      'The free evening Briefing reports a failed run when no source-backed item passes its checks, and the page explains why no edition appears.',
+      'Example, Sample and Stale readings use the same visible mark across Home, market, ticker, chart and trading screens.',
+      'The Commodities card keeps its explicit illustrative-commentary note above the rows, with the shared Sample mark.',
+      'Explore and the page both call Settings by one name, while the phone header removes an unexplained Live Wire dot.',
+    ],
+  },
+  {
     version: '0.222.0',
     date: '2026-12-13',
     title: 'Clearer research, setup and calculation readings',

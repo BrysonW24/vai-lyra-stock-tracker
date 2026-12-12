@@ -12,7 +12,8 @@ describe('a briefing that has never been published', () => {
       renderToStaticMarkup(<BriefingView briefings={[]} source="none" book={book} />),
     ]) {
       expect(html).toContain('round-up of AI news');
-      expect(html).toContain('not running yet');
+      expect(html).toContain('No checked briefing has been published yet');
+      expect(html).toContain('at least one source-backed item passes');
       expect(html).toContain('Instead,');
       expect(html).not.toContain('goes out at 8pm');
     }
