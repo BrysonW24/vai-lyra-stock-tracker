@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.229.0] - 2026-12-13
+
+Readable notification settings.
+
+### Changed
+
+- Notification settings use readable labels and helper text, with full-size touch controls and visible keyboard focus.
+
 ## [0.228.0] - 2026-12-13
 
 Readable trade log, sourced Market Story and honest first views.
@@ -4780,7 +4788,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...HEAD
+[0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0
 [0.228.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...v0.228.0
 [0.227.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...v0.227.0
 [0.226.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...v0.226.0
