@@ -1,5 +1,7 @@
 'use client';
 
+import { DataMark } from '@/components/phone/DataLabel';
+
 import { ArrowUpRight } from 'lucide-react';
 import type { DeltaDirection, MacroSnapshot, MacroStance } from '@/lib/macro-context';
 import { TapeNote } from '@/components/TapeNote';
@@ -68,11 +70,8 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
             a frozen cash rate read as live. 'Partly live' once the hourly snapshot overlays
             AUD/USD + ASX 200 (getMacroContextLive); fully seeded rows stay 'Sample'. */}
         {data.isDemo && !data.liveOverlay?.length && (
-          <span
-            className="rounded border border-accent-border bg-accent-tint px-1 py-px font-mono text-[8px] uppercase tracking-[0.12em] text-accent"
-            title={`Seeded reference values as of ${data.asOf} - live RBA/ABS wiring lands next.`}
-          >
-            Sample
+          <span title={`Seeded reference values as of ${data.asOf} - live RBA/ABS wiring lands next.`}>
+            <DataMark kind="sample" />
           </span>
         )}
       </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { DataMark } from '@/components/phone/DataLabel';
+
 import { useEffect, useState } from 'react';
 import { Banknote, CalendarClock, Cpu, Landmark, Rocket, Timer, type LucideIcon } from 'lucide-react';
 import { CATALYSTS, scoreCatalyst, type CatalystCategory, type ScoredCatalyst } from '@/lib/catalysts';
@@ -206,9 +208,7 @@ export function CatalystCountdown({
           </span>
           <span className="font-mono text-[8px] tracking-[0.14em] text-accent">counting down</span>
           {calendarIsSample ? (
-            <span className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 text-[8px] font-medium tracking-[0.1em] text-accent">
-              Sample dates
-            </span>
+            <><DataMark kind="sample" /> dates</>
           ) : null}
         </p>
         <a href="#catalyst-radar" className="inline-flex min-h-[44px] shrink-0 items-center font-mono text-xs text-ink-3 sm:min-h-0 transition hover:text-ink-title">

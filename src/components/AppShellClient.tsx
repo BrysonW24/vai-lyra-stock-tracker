@@ -66,6 +66,7 @@ import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
+import { DataMark } from '@/components/phone/DataLabel';
 import { BrandLogo } from '@/components/BrandLogo';
 import { DataUnavailable, needsLiveData } from '@/components/DataUnavailable';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
@@ -417,7 +418,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
-                DEMO
+                DEMO <DataMark kind="sample" />
               </span>
             ) : data.unavailable ? (
               <span
@@ -446,11 +447,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     }`}
                   >
                     <span className={`inline-flex h-2 w-2 rounded-full ${failed ? 'bg-negative' : 'bg-accent'}`} />
+                    {!failed && data.latestRun.finishedAt ? <DataMark kind="stale" /> : null}
                     {!data.latestRun.finishedAt
                       ? 'No scan yet'
                       : failed
                       ? `Scan ${data.latestRun.status.toUpperCase()}`
-                      : `Stale · ${hoursAgo >= 24 ? `${Math.round(hoursAgo / 24)}d` : `${Math.round(hoursAgo)}h`} ago`}
+                      : `${hoursAgo >= 24 ? `${Math.round(hoursAgo / 24)}d` : `${Math.round(hoursAgo)}h`} ago`}
                   </span>
                 );
               }

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.218.0',
+    date: '2026-12-13',
+    title: 'Consistent marks on illustrative and stale readings',
+    highlights: [
+      'Illustrative and stale figures use the same Example, Sample and Stale marks across the remaining Home, market, chart, ticker and trading surfaces.',
+    ],
+  },
+  {
     version: '0.216.0',
     date: '2026-12-13',
     title: 'Alert and trade input validation and scan schedule guidance',
