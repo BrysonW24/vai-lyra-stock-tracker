@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The market story card: sourced lines, links back, the reader's own time, honest gaps (row 527). */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import type { StoryPayload } from '@/lib/market-story/load';
@@ -75,5 +75,36 @@ describe('MarketStoryCard', () => {
     for (const a of container.querySelectorAll('a')) expect(a.className).toContain('min-h-[44px]');
     expect(container.innerHTML).not.toMatch(/text-\[(8|9|10|11)px\]/);
     expect(container.textContent).not.toContain('Open the full story');
+  });
+
+  it('asks for free explanation only on a tap and keeps sourced facts on model failure', async () => {
+    const payload = { ...base, headlines: [{ headline: 'Fed held rates', source: 'Reuters', url: 'https://example.com/fed', at: '2026-12-10T20:00:00Z' }] };
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => url === '/api/market-story'
+      ? Response.json(payload)
+      : Response.json({ ok: false, reason: 'free_pool_exhausted' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<MarketStoryCard full />);
+    const button = await screen.findByRole('button', { name: /Explain these facts with a free model/ });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(button);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/ai/market-story');
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({ asked: true });
+    expect(await screen.findByText(/sourced story below is still here/)).toBeTruthy();
+    expect(container.textContent).toContain('S&P 500');
+    expect(screen.getAllByRole('link', { name: /Lyra market snapshot/ }).length).toBeGreaterThan(0);
+  });
+
+  it('shows checked model wording beside the server source link after a tap', async () => {
+    const payload = { ...base, headlines: [{ headline: 'Fed held rates', source: 'Reuters', url: 'https://example.com/fed', at: '2026-12-10T20:00:00Z' }] };
+    const fetchMock = vi.fn(async (url: string) => url === '/api/market-story'
+      ? Response.json(payload)
+      : Response.json({ ok: true, timeZone: 'Australia/Sydney', lines: [{ id: 'market', text: 'The S&P 500 rose 1.2%.', authored: true, observedAt: '2026-12-10T21:05:00Z', source: { name: 'Lyra market snapshot', url: '/economy' } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketStoryCard full />);
+    fireEvent.click(await screen.findByRole('button', { name: /Explain these facts with a free model/ }));
+    expect(await screen.findByText('Checked model wording.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Checked model explanation' }).querySelector('a')?.getAttribute('href')).toBe('/economy');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

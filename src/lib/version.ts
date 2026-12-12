@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.224.0',
+    date: '2026-12-13',
+    title: 'Optional sourced Market Story explanation',
+    highlights: [
+      'The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.',
+      'If no free model or checked answer is available, the sourced story remains in its original wording.',
+    ],
+  },
+  {
     version: '0.222.0',
     date: '2026-12-13',
     title: 'Clearer research, setup and calculation readings',

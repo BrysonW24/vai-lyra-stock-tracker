@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.224.0] - 2026-12-13
+
+Optional sourced Market Story explanation.
+
+### Changed
+
+- The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.
+- If no free model or checked answer is available, the sourced story remains in its original wording.
+
 ## [0.222.0] - 2026-12-13
 
 Clearer research, setup and calculation readings.
@@ -4720,7 +4729,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...HEAD
+[0.224.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.222.0...v0.224.0
 [0.222.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.222.0
 [0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0
