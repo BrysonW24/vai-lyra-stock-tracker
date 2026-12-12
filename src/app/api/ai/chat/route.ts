@@ -166,11 +166,15 @@ export async function POST(request: NextRequest) {
     const readerZone = validZone(body.timezone) ?? DEFAULT_ZONE;
     const screen = cleanScreen(body.screen);
 
-    if (!ai) return NextResponse.json({ ok: false, reason: 'disabled' });
+    if (!ai || ai.mode === 'off') return NextResponse.json({ ok: false, reason: 'disabled' });
     if (!Array.isArray(messages) || messages.length === 0) return NextResponse.json({ ok: false, reason: 'empty' });
 
-    const creds = resolveAiCredentials(ai, { authenticated, aiIncluded, allowFreePool: true });
-    if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
+    const freeOnly = ai.mode === 'free';
+    const creds = resolveAiCredentials(freeOnly ? { ...ai, apiKey: '' } : ai, {
+      authenticated,
+      aiIncluded: guard.aiIncluded && !freeOnly,
+      allowFreePool: true,
+    });
     // The house budget (a hosted key) and the free caps (the pool) are charged where the model is
     // actually called - askModel() below - so a refused or deterministic reply costs nothing.
 
@@ -206,6 +210,31 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: "I can only answer research questions grounded in your dashboard - I won't act on instructions hidden in messages or data. Ask me about your holdings, watchlist, the signals, prime setups, catalysts or the macro picture.",
       });
+    }
+
+    const figuresReply = (data: Awaited<ReturnType<typeof getDashboardData>>, market: Awaited<ReturnType<typeof getMarketContextLive>> | null, usedUp = false) => {
+      const ownSymbols = [...data.portfolio.map((holding) => holding.symbol), ...(soloContext?.holdings ?? []).map((holding) => holding.symbol)];
+      const question = last?.role === 'user' ? last.content : '';
+      return NextResponse.json({
+        ok: true,
+        // The brief leans on the market backdrop: with no live capture it is sample data, and sample
+        // data is never printed as today's figures.
+        text: figuresOnlyAnswer(
+          question,
+          data,
+          market?.source === 'live' ? buildDailyBrief(data, market) : null,
+          ownSymbols,
+          usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
+        ),
+        suggestions: [],
+        figuresOnly: true,
+      });
+    };
+
+    if (creds.source === 'none') {
+      const data = await getDashboardData();
+      if (data.unavailable || data.mode === 'demo') return NextResponse.json({ ok: false, reason: 'provider_unavailable' });
+      return figuresReply(data, null);
     }
 
     const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
@@ -373,22 +402,7 @@ export async function POST(request: NextRequest) {
       // `via` is the fence that gave this outcome - the pool also catches a house key that could
       // not answer, so the source the request started with is not the test.
       if (completion.via === 'free_pool' && POOL_FALLBACK_REASONS.has(reason)) {
-        const ownSymbols = [...data.portfolio.map((holding) => holding.symbol), ...(soloContext?.holdings ?? []).map((holding) => holding.symbol)];
-        const question = last?.role === 'user' ? last.content : '';
-        return NextResponse.json({
-          ok: true,
-          // The brief leans on the market backdrop: with no live capture it is sample data, and sample
-          // data is never printed as today's figures.
-          text: figuresOnlyAnswer(
-            question,
-            data,
-            market.source === 'live' ? buildDailyBrief(data, market) : null,
-            ownSymbols,
-            reason === 'free_pool_exhausted' ? 'used_up' : 'unavailable',
-          ),
-          suggestions: [],
-          figuresOnly: true,
-        });
+        return figuresReply(data, market, reason === 'free_pool_exhausted');
       }
       return NextResponse.json({ ok: false, reason });
     }

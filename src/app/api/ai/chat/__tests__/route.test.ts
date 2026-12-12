@@ -16,17 +16,19 @@ const mocks = vi.hoisted(() => ({
   answerWith: vi.fn(),
   recordAiRun: vi.fn(),
   authenticated: false,
+  aiIncluded: false,
+  poolAvailable: true,
   loadReaderCard: vi.fn(),
   quote: null as unknown,
 }));
 
 vi.mock('@/lib/api/ai-guard', () => ({
-  guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: mocks.authenticated, aiIncluded: false, identity: 'ip:203.0.113.7' }),
+  guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: mocks.authenticated, aiIncluded: mocks.aiIncluded, identity: 'ip:203.0.113.7' }),
 }));
 vi.mock('@/lib/ai/card-grounding', async (original) => ({ ...(await original<object>()), loadReaderCard: mocks.loadReaderCard }));
 vi.mock('@/lib/ai/question-signals', async (original) => ({ ...(await original<object>()), recordQuestionSignal: () => {} }));
 vi.mock('@/lib/ai/free-pool', () => ({
-  freePoolAvailable: () => true,
+  freePoolAvailable: () => mocks.poolAvailable,
   poolTargets: () => [{ provider: 'groq', model: 'openai/gpt-oss-120b' }],
 }));
 vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
@@ -80,6 +82,46 @@ describe('POST /api/ai/chat with the free pool', () => {
     const reply = await ask('What does the scan look like?');
     expect(reply).toMatchObject({ ok: true, text: 'The scan is mixed today.', answeredBy: 'free_pool' });
     expect(mocks.answerWith.mock.calls[0][0]).toMatchObject({ source: 'free_pool', apiKey: '' });
+  });
+
+  it('uses grounded figures with no eligible credentials and omits sample rows and withheld holdings', async () => {
+    mocks.poolAvailable = false;
+    mocks.data = { ...(mocks.data as DashboardData), signals: [live, { ...other, sample: true }] };
+    try {
+      const reply = await ask('What does the scan show?', { soloContext: { withheld: true, holdings: [{ symbol: live.symbol, quantity: 1, averageBuyPrice: 10 }] } });
+      expect(reply).toMatchObject({ ok: true, figuresOnly: true, suggestions: [] });
+      expect(reply.text).toContain(FIGURES_ONLY_LEADS.not_configured);
+      expect(reply.text).toContain('On the scan now: 1 name');
+      expect(reply.text).not.toContain(other.symbol);
+      expect(reply.text).not.toContain(live.symbol);
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+    } finally {
+      mocks.poolAvailable = true;
+    }
+  });
+
+  it('keeps explicit free mode isolated from entitled house and client keys', async () => {
+    mocks.authenticated = true;
+    mocks.aiIncluded = true;
+    vi.stubEnv('OPENAI_API_KEY', 'test-house-key');
+    try {
+      const ai = { ...AI, mode: 'free', apiKey: 'test-client-key' };
+      await ask('What does the scan show?', { ai });
+      const credentials = mocks.answerWith.mock.calls.at(-1)?.[0];
+      expect(credentials).toMatchObject({ source: 'free_pool', apiKey: '' });
+      expect(credentials).not.toHaveProperty('houseFallback');
+      mocks.answerWith.mockClear();
+      mocks.poolAvailable = false;
+      expect((await ask('What does the scan show?', { ai })).figuresOnly).toBe(true);
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+      await ask('What does the scan show?');
+      expect(mocks.answerWith.mock.calls.at(-1)?.[0]).toMatchObject({ source: 'hosted_openai' });
+    } finally {
+      vi.unstubAllEnvs();
+      mocks.authenticated = false;
+      mocks.aiIncluded = false;
+      mocks.poolAvailable = true;
+    }
   });
 
   it("gives the engine's figures, not an error, when the pool is used up", async () => {

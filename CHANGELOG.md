@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.216.0] - 2026-12-13
+
+Ask Lyra shows scan figures without a model.
+
+### Changed
+
+- Ask Lyra can show scan figures when no model is configured. Free mode uses only the free pool or scan figures.
+
 ## [0.215.0] - 2026-12-12
 
 Ticker price history and card recovery.
@@ -4617,7 +4625,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...HEAD
+[0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...v0.214.0
 [0.213.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...v0.213.0
