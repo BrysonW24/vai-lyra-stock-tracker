@@ -71,7 +71,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
     },
     {
       label: soloMode ? 'Signals' : 'Alerts',
-      value: soloMode ? 'in-console only' : `${alertsOn} of 3 on`,
+      value: soloMode ? 'Solo does not send alerts. Open Lyra to see changes.' : `${alertsOn} of 3 on`,
     },
   ];
 

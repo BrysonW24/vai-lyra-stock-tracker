@@ -36,8 +36,10 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
   await expect(main.getByRole('textbox', { name: 'Default trade amount' })).toBeVisible();
   await checkTargets(main.locator('input:visible, select:visible').or(main.getByRole('button', { name: /^\d+%$/ })), 9);
   await expect(caveat).toHaveCount(0);
+  await expect(page.getByText('Setup · 6/6').first()).toBeVisible();
   await skip.click();
-  await expect(main.getByRole('button', { name: 'Continue without notifications' })).toBeVisible();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await expect(main.getByRole('heading', { name: /Review your notification options/ })).toHaveCount(0);
   await expect(main.getByText(/how you want to be alerted|receive setup alerts/i)).toHaveCount(0);
   await expect(caveat).toHaveCount(0);
 });

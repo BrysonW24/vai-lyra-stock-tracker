@@ -393,6 +393,24 @@ export function effectiveStepsFor(path: SetupPath, neverTraded: boolean): number
   return neverTraded ? steps.filter((s) => s !== 5 && s !== 6 && s !== 10) : [...steps];
 }
 
+/** The questions in the current first-run flow. Solo has no notification delivery to configure. */
+const SETUP_QUESTION_STEPS = [2, 3, 4, 5, 10, 7, 8];
+
+export function setupQuestionStepsFor(path: SetupPath, neverTraded: boolean, solo: boolean): number[] {
+  return effectiveStepsFor(path, neverTraded).filter((step) =>
+    SETUP_QUESTION_STEPS.includes(step) && (!solo || step !== 8),
+  );
+}
+
+/** Keep an old checkpoint's answers while moving a retired question cursor to a reachable one. */
+export function resumeSetupQuestionStep(savedStep: number, steps: number[]): number {
+  if (steps.includes(savedStep)) return savedStep;
+  if (savedStep === 6) return steps.find((step) => step === 7) ?? steps[steps.length - 1];
+  const oldPosition = SETUP_QUESTION_STEPS.indexOf(savedStep);
+  if (oldPosition < 0) return steps[0];
+  return steps.find((step) => SETUP_QUESTION_STEPS.indexOf(step) > oldPosition) ?? steps[steps.length - 1];
+}
+
 /**
  * Get the next step in the path.
  */

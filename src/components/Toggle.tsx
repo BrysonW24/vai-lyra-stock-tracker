@@ -6,6 +6,8 @@ interface ToggleProps {
   /** Accessible label for the switch. */
   label?: string;
   disabled?: boolean;
+  /** Keep the 28px visual track inside a 44px button on dense settings pages. */
+  largeTarget?: boolean;
 }
 
 /**
@@ -14,9 +16,10 @@ interface ToggleProps {
  *
  * Touch floor: the switch DRAWS at 28x46 (28px is the phone control floor) but its tap target is
  * expanded to >=44px in both axes via an invisible ::after overlay, so a thumb on mobile
- * hits it reliably without inflating the visual. Same pattern as the 44px-floor repair.
+ * hits it reliably without inflating the visual. `largeTarget` uses an actual 44px
+ * button with the same 28px track for settings pages measured by element bounds.
  */
-export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
+export function Toggle({ checked, onChange, label, disabled, largeTarget = false }: ToggleProps) {
   return (
     <button
       type="button"
@@ -25,15 +28,17 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-[28px] w-[46px] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50 after:absolute after:-inset-x-[2px] after:-inset-y-[8px] after:content-[''] ${
-        checked ? 'bg-positive' : 'bg-[var(--lyra-switch-off)]'
+      className={`relative inline-flex w-[46px] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus ${largeTarget ? 'h-11' : 'h-[28px] after:absolute after:-inset-x-[2px] after:-inset-y-[8px] after:content-[\'\']'} ${
+        largeTarget ? '' : checked ? 'bg-positive' : 'bg-[var(--lyra-switch-off)]'
       }`}
     >
-      <span
-        className={`inline-block h-[24px] w-[24px] transform rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${
-          checked ? 'translate-x-[20px]' : 'translate-x-[2px]'
-        }`}
-      />
+      {largeTarget ? (
+        <span className={`relative h-[28px] w-[46px] rounded-full ${checked ? 'bg-positive' : 'bg-[var(--lyra-switch-off)]'}`}>
+          <span className={`absolute top-[2px] h-[24px] w-[24px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />
+        </span>
+      ) : (
+        <span className={`inline-block h-[24px] w-[24px] transform rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />
+      )}
     </button>
   );
 }
