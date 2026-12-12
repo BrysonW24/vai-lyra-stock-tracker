@@ -46,11 +46,11 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await heading(/Choose your trading strategy/);
   await button('Continue').click();
   await heading(/operating context/);
+  await expect(page.getByText('Setup · 6/6').first()).toBeVisible();
   await button('Continue').click();
-  // Alerts is the last question: answering it saves and goes home, with no summary or install lesson.
-  await button('Continue without notifications').click();
-
+  // Capital is Solo's last question: there is no unavailable Alerts step.
   await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await expect(page.getByRole('heading', { name: /Review your notification options/ })).toHaveCount(0);
   expect(await readLocal<Holding[]>(page, 'lyra.portfolio.holdings')).toEqual([
     expect.objectContaining({ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }),
   ]);

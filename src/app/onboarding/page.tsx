@@ -10,7 +10,8 @@ import {
   type CapitalContext,
   WatchlistItem,
   calculateSetupCompleteness,
-  effectiveStepsFor,
+  setupQuestionStepsFor,
+  resumeSetupQuestionStep,
 } from '@/lib/onboarding';
 import { accountSave, onDemoTour } from '@/lib/account-save';
 import { loadSavedProfile, loadSavedSetup } from '@/lib/saved-profile';
@@ -18,7 +19,7 @@ import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
-import { saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
+import { hasStoredAlertPrefs, saveAlertPrefsOnDevice, saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
 import {
   alertsAnswered,
   alreadyHeldNotice,
@@ -83,7 +84,7 @@ const BEAT_STEPS: Record<Beat, number> = {
  * reveal, no feature tour, no path picker, no explainer, no summary, no install lesson. Every real
  * question is asked up front, in this order, each with "Skip for now", and the last one lands home.
  */
-const QUESTION_STEPS = [2, 3, 4, 5, 10, 7, 8];
+const FIRST_QUESTION = 2;
 const STEP_BEAT: Record<number, Beat> = { 2: 'profile', 3: 'markets', 4: 'watchlist', 5: 'holdings', 10: 'strategy', 7: 'capital', 8: 'alerts' };
 /** The summary step, kept only so a checkpoint saved on it before this change can still finish. */
 const OLD_SUMMARY_STEP = 9;
@@ -213,7 +214,7 @@ function NotSignedInNotice() {
 export default function OnboardingPage() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState | null>(null);
-  const [currentStep, setCurrentStep] = useState<number>(QUESTION_STEPS[0]);
+  const [currentStep, setCurrentStep] = useState<number>(FIRST_QUESTION);
   const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover'>('questionnaire');
   const [isSaving, setIsSaving] = useState(false);
   /** Read once on mount, where the effect runs a single time. */
@@ -321,6 +322,11 @@ export default function OnboardingPage() {
     const beat = params?.get('beat');
     const beatStep = beat ? BEAT_STEPS[beat as Beat] : undefined;
     if (beatStep !== undefined) {
+      // Old Solo links can still name Alerts, but there is no delivery question to answer here.
+      if (beat === 'alerts' && !isSupabaseConfigured()) {
+        router.replace('/account/notifications');
+        return;
+      }
       const resumed = loadOnboardingProgress();
       const base = resumed?.state ?? createInitialOnboardingState('full_setup');
       const show = (loaded: OnboardingState) => {
@@ -359,7 +365,8 @@ export default function OnboardingPage() {
         return;
       }
       if (finishedPhase) clearOnboardingProgress();
-      const step = finishedPhase ? QUESTION_STEPS[0] : saved.currentStep === 6 ? 7 : QUESTION_STEPS.includes(saved.currentStep) || saved.currentStep === OLD_SUMMARY_STEP ? saved.currentStep : QUESTION_STEPS[0];
+      const steps = setupQuestionStepsFor(saved.state.path, saved.state.profile?.tradedBefore === 'no', !isSupabaseConfigured());
+      const step = finishedPhase ? steps[0] : saved.currentStep === OLD_SUMMARY_STEP ? OLD_SUMMARY_STEP : resumeSetupQuestionStep(saved.currentStep, steps);
       setState(saved.state);
       setCurrentStep(step);
       setPhase('questionnaire');
@@ -438,7 +445,7 @@ export default function OnboardingPage() {
   // trade-snapshot (6) steps, since they have no holdings to enter.
   const neverTraded = state.profile?.tradedBefore === 'no';
   const effectiveSteps = [
-    ...effectiveStepsFor(state.path, neverTraded).filter((step) => QUESTION_STEPS.includes(step)),
+    ...setupQuestionStepsFor(state.path, neverTraded, !isSupabaseConfigured()),
     ...(currentStep === OLD_SUMMARY_STEP ? [OLD_SUMMARY_STEP] : []),
   ];
 
@@ -503,7 +510,7 @@ export default function OnboardingPage() {
     setState(skippedState);
     logActivation('step_skipped', { step: currentStep, path: state.path });
     // Skipping the experience question leaves "never traded" unknown, so every later question stays.
-    const steps = effectiveStepsFor(skippedState.path, skippedState.profile?.tradedBefore === 'no').filter((step) => QUESTION_STEPS.includes(step));
+    const steps = setupQuestionStepsFor(skippedState.path, skippedState.profile?.tradedBefore === 'no', !isSupabaseConfigured());
     const next = steps[steps.indexOf(currentStep) + 1];
     if (next !== undefined) {
       setCurrentStep(next);
@@ -699,7 +706,8 @@ export default function OnboardingPage() {
       const keepProfile = (returning && !profileAnswered(state.profile)) || skipped.has('profile');
       const keepCapital = (returning && !capitalAnswered(state.capital)) || skipped.has('capital');
       const pushGranted = pushIsGranted();
-      const keepAlerts = (returning && !alertsAnswered(state.alerts, { granted: pushGranted, changed: pushChanged.current })) || skipped.has('alerts');
+      // Solo never asked the Alerts question. Keep any earlier device preference untouched.
+      const keepAlerts = !isSupabaseConfigured() || (returning && !alertsAnswered(state.alerts, { granted: pushGranted, changed: pushChanged.current })) || skipped.has('alerts');
       const profileToSave = keepProfile ? undefined : returning ? answeredProfile(state.profile) : state.profile;
       const capitalToSave = keepCapital ? undefined : state.capital;
       // On a browser that has not granted Push the step shows it off by itself. A second run sends the
@@ -866,6 +874,11 @@ export default function OnboardingPage() {
         const alertPrefsSaved = saveAlertPrefsWithStatus({ mode });
         if (localMode && !alertPrefsSaved) realFailures.push('your alert preferences on this device');
       }
+      // Solo cannot deliver background alerts. Seed a truthful device mode once, while leaving a
+      // mode the reader already chose on this device exactly as it was.
+      if (!isSupabaseConfigured() && !hasStoredAlertPrefs() && !saveAlertPrefsOnDevice({ mode: 'muted' })) {
+        realFailures.push('your alert preferences on this device');
+      }
 
       // Company sizes, last and never blocking: optional, kept on this device, and with the account
       // once there is somewhere to put them.
@@ -991,7 +1004,7 @@ export default function OnboardingPage() {
         error={saveError}
         onSave={() => void handleFinish()}
         onReview={() => {
-          setCurrentStep(QUESTION_STEPS[0]);
+          setCurrentStep(FIRST_QUESTION);
           setPhase('questionnaire');
         }}
       />
@@ -1120,7 +1133,7 @@ export default function OnboardingPage() {
       currentStep={currentStep}
       stepNumber={stepIndex + 1}
       totalSteps={totalStepsInPath}
-      totalKnown={currentStep !== QUESTION_STEPS[0]}
+      totalKnown={currentStep !== FIRST_QUESTION}
       canGoBack={true}
       onBack={handleBack}
       single={singleBeat !== null}

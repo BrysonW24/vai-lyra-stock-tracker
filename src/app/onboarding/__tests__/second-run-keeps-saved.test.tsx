@@ -226,8 +226,9 @@ describe('a first run on a device', () => {
     await finishedOnDevice();
     expect(loadLocalHoldings().map((holding) => holding.symbol)).toEqual(['NVDA']);
     expect(loadOnboardingSummary()).toMatchObject({ onboarded: true, portfolioCount: 1, riskComfort: 'balanced', capital: { baseCurrency: 'AUD' } });
-    // Solo delivers nothing in the background, and a first run says so.
+    // Solo delivers nothing in the background, and a first run with no preference seeds Muted.
     expect(loadAlertPrefs().mode).toBe('muted');
+    expect(to('/api/notifications')).toEqual([]);
   });
 });
 
