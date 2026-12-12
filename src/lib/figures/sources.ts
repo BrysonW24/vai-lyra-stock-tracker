@@ -29,6 +29,17 @@ export const FIGURE_SOURCES: Record<string, FigureSourceText> = {
     how: 'Five parts added to a score out of 100: the RSI reset, the MACD turn, the price near its recent low, the trend and the volume. It is research, not advice.',
     age: 'The score reflects the bars available for the calculation. It can remain unchanged until the next calculation.',
   },
+  A08: {
+    source: 'Yahoo Finance daily price bars read by Lyra.',
+    how: 'Wilder RSI uses the daily closing prices. The change compares this RSI with the previous daily bar.',
+    age: 'The data time is when Lyra read the available daily bars, which can remain unchanged between sessions.',
+  },
+};
+
+export const STORED_HOURLY_RSI_SOURCE: FigureSourceText = {
+  source: 'Lyra’s stored hourly market bars. The provider and read time were not stored with this RSI.',
+  how: 'Wilder RSI uses the hourly closing prices from the last scanner run. The change compares adjacent hourly bars.',
+  age: 'The candle time is the bar opening time, so it is not a source read time.',
 };
 
 export function figureSourceText(id: string): FigureSourceText | null {
