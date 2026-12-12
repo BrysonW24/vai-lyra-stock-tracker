@@ -232,5 +232,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
     </div>
   );
 
-  return <ChartsTabs portfolio={portfolio} pageMode={data.mode} />;
+  // An empty book should open on public context. The demo has a clearly marked
+  // sample Markets board; live and Solo have live ABS/RBA figures via Economy.
+  return <ChartsTabs portfolio={portfolio} pageMode={data.mode} defaultTab={noBook ? (data.mode === 'demo' ? 'Markets' : 'Economy') : 'Portfolio'} />;
 }

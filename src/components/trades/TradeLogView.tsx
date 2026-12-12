@@ -190,15 +190,16 @@ export function TradeLogView({ solo = false }: { solo?: boolean }) {
       {logs.length > 0 && (
         <div className="overflow-hidden rounded-cell border border-line">
           {/* Under 768px each trade is a card: same cells, no second copy. */}
-          <table className="w-full border-collapse text-[11px] max-md:text-xs tabular-nums max-md:block">
+          <table className="w-full border-collapse text-xs tabular-nums max-md:block">
+            <caption className="sr-only">Trade log, newest trade first</caption>
             <thead className="max-md:hidden">
-              <tr className="bg-line/30 text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">
-                <th className="px-2.5 py-1.5 text-left font-medium">When</th>
-                <th className="px-2.5 py-1.5 text-left font-medium">Trade</th>
-                <th className="px-2.5 py-1.5 text-right font-medium">Cash out</th>
-                <th className="px-2.5 py-1.5 text-right font-medium">Fill</th>
-                <th className="px-2.5 py-1.5 text-right font-medium">Status</th>
-                <th className="px-2.5 py-1.5 text-right font-medium">Undo</th>
+              <tr className="bg-line/30 text-xs uppercase tracking-[0.12em] text-ink-3">
+                <th scope="col" className="px-2.5 py-1.5 text-left font-medium">When</th>
+                <th scope="col" className="px-2.5 py-1.5 text-left font-medium">Trade</th>
+                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Cash out</th>
+                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Fill</th>
+                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Status</th>
+                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Undo</th>
               </tr>
             </thead>
             <tbody className="max-md:block">

@@ -3,6 +3,7 @@
   "daily_brief": { "version": "daily-brief-v1", "sha": "4c013b22f953932b" },
   "explain_signal": { "version": "explain-signal-v1", "sha": "f39ded2da28b0913" },
   "findings_view": { "version": "findings-view-v2", "sha": "c255576c6071165f" },
+  "market_story": { "version": "market-story-v1", "sha": "ab25cb76e1130135" },
   "research_analyst": { "version": "research-analyst-v1", "sha": "c7263a9cd50a26d4" },
   "scout_brief": { "version": "scout-brief-v1", "sha": "d088fd2b718fe6a2" },
   "smart_money": { "version": "smart-money-v3", "sha": "2bbf308312f900df" },

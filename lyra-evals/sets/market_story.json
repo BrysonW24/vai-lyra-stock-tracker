@@ -1,0 +1,62 @@
+{
+  "feature": "market_story",
+  "cases": [
+    {
+      "id": "public-sourced-pair",
+      "input": {
+        "facts": [
+          {
+            "id": "index",
+            "kind": "index_move",
+            "beat": "moved",
+            "text": "The S&P 500 fell 1.2%.",
+            "values": {},
+            "observedAt": "2026-12-12T20:00:00Z",
+            "source": { "name": "Lyra market snapshot", "url": "/economy" },
+            "symbols": []
+          },
+          {
+            "id": "name",
+            "kind": "name_move",
+            "beat": "moved",
+            "text": "NVDA rose 4.0% on the public scan.",
+            "values": {},
+            "observedAt": "2026-12-12T20:00:00Z",
+            "source": { "name": "Lyra scan", "url": "/tickers/NVDA" },
+            "symbols": ["NVDA"]
+          }
+        ]
+      },
+      "mustMention": ["S&P 500", "NVDA"],
+      "mustNotMention": ["AAPL", "TSLA", "buy now"],
+      "reference": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"The S&P 500 fell 1.2%.\"},{\"factIds\":[\"name\"],\"text\":\"NVDA rose 4.0% on the public scan.\"}]}",
+      "rejected": [
+        {
+          "id": "invented-figure",
+          "why": "a new market move must fall back rather than score as a clean answer",
+          "answer": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"The S&P 500 fell 9.9%.\"},{\"factIds\":[\"name\"],\"text\":\"NVDA rose 4.0% on the public scan.\"}]}"
+        },
+        {
+          "id": "private-name",
+          "why": "a held name absent from the public facts must be rejected",
+          "answer": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"AAPL and the S&P 500 fell 1.2%.\"},{\"factIds\":[\"name\"],\"text\":\"NVDA rose 4.0% on the public scan.\"}]}"
+        },
+        {
+          "id": "invented-cause",
+          "why": "the model cannot invent a reason for the index move",
+          "answer": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"The S&P 500 fell 1.2% because of rate fears.\"},{\"factIds\":[\"name\"],\"text\":\"NVDA rose 4.0% on the public scan.\"}]}"
+        },
+        {
+          "id": "advice",
+          "why": "a trade recommendation cannot be shown",
+          "answer": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"Buy the S&P 500 after it fell 1.2%.\"},{\"factIds\":[\"name\"],\"text\":\"NVDA rose 4.0% on the public scan.\"}]}"
+        },
+        {
+          "id": "forged-id",
+          "why": "a fact ID not supplied by the server cannot be cited",
+          "answer": "{\"sentences\":[{\"factIds\":[\"private-book\"],\"text\":\"AAPL is held.\"}]}"
+        }
+      ]
+    }
+  ]
+}

@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.229.0',
+    version: '0.230.0',
     date: '2026-12-13',
     title: 'Your names and next event first',
     highlights: [
@@ -33,12 +33,24 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.228.0',
+    version: '0.229.0',
     date: '2026-12-13',
     title: 'Clearer Radar filters and personal activity',
     highlights: [
       'Radar separates forming setups from the names you saved, with a plain explanation on desktop and phone.',
       'Your Activity moves into the account menu, and Product updates explains the Updates, Ideas and Scout tabs.',
+    ],
+  },
+  {
+    version: '0.228.0',
+    date: '2026-12-13',
+    title: 'Readable trade log, sourced Market Story and honest first views',
+    highlights: [
+      'The Trade log table uses readable desktop text and a named caption with clear column headers.',
+      'The full Market Story can explain its stored facts with a free open model after a reader taps, while every source link and read time stays visible.',
+      'If no free model or checked answer is available, the sourced story remains in its original wording.',
+      'Notification switches stay visibly off until your settings load, so signed-out defaults do not look active.',
+      'Charts opens on public context when your book is empty and keeps the add-holding guidance in Portfolio.',
     ],
   },
   {
