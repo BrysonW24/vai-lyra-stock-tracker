@@ -74,23 +74,31 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const insiderFilings = await getInsiderFilings(signal.symbol);
   const ticker = data.tickers.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
   const exchange = ticker?.exchange === 'NYSE' ? 'NYSE' : 'NASDAQ';
+  const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
 
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
-        {/* What the reader already has on this name, with the way to each (board row 574). */}
-        <YourBookOnName
-          symbol={signal.symbol}
-          mode={data.mode}
-          heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
-          watching={data.watchlist.some((w) => w.symbol.toUpperCase() === signal.symbol.toUpperCase())}
-        />
         <TickerDetail
           signal={signal}
+          book={
+            <YourBookOnName
+              symbol={signal.symbol}
+              mode={data.mode}
+              heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
+              watching={Boolean(watch)}
+            />
+          }
           chart={
             <>
-              <TickerMonthPrice series={history.series} />
+              <TickerMonthPrice
+                symbol={signal.symbol}
+                series={history.series}
+                solo={data.mode === 'solo'}
+                accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
+                accountLevelNote={data.mode === 'supabase' ? watch?.levelNote : undefined}
+              />
               <TickerChartView
                 symbol={signal.symbol}
                 exchange={exchange}
