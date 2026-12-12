@@ -142,16 +142,10 @@ export function OnboardingShell({
         )}
       </header>
 
-      {/* Main content - auto-adapts: two columns when a side visual exists,
-          otherwise one comfortably wide centred column (no wasted half on desktop). */}
+      {/* Keep the question's left edge and width stable across every desktop step.
+          A visual uses the second track; steps without one keep that track empty. */}
       <main className="px-3 py-3 md:px-6 md:py-10">
-        <div
-          className={
-            visual
-              ? 'mx-auto grid max-w-6xl items-start gap-8 lg:grid-cols-[1.05fr_0.95fr]'
-              : 'mx-auto w-full max-w-4xl'
-          }
-        >
+        <div className="mx-auto grid max-w-6xl items-start gap-8 lg:grid-cols-[1.05fr_0.95fr]">
           {/* Left column: form / content */}
           <div className="min-w-0 space-y-2.5 md:space-y-4">
             {/* Step dots */}
