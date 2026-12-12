@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.221.0',
+    date: '2026-12-13',
+    title: 'Clearer controls and valid calculation inputs',
+    highlights: [
+      'Off notification switches are easier to distinguish from dark cards while keeping their full touch target.',
+      'Notification settings keep the score you typed in view and explain invalid values before you save.',
+      'Dollar-cost averaging keeps a fractional month visible and asks for a whole number before calculating purchases.',
+    ],
+  },
+  {
     version: '0.220.0',
     date: '2026-12-13',
     title: 'Clearer first visits, guidance and account controls',

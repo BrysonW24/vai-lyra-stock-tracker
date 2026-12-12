@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.221.0] - 2026-12-13
+
+Clearer controls and valid calculation inputs.
+
+### Changed
+
+- Off notification switches are easier to distinguish from dark cards while keeping their full touch target.
+- Notification settings keep the score you typed in view and explain invalid values before you save.
+- Dollar-cost averaging keeps a fractional month visible and asks for a whole number before calculating purchases.
+
 ## [0.220.0] - 2026-12-13
 
 Clearer first visits, guidance and account controls.
@@ -4698,7 +4708,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...HEAD
+[0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0
 [0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.218.0

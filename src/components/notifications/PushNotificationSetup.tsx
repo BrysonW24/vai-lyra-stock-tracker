@@ -183,6 +183,8 @@ function channelVerified(channels: NotificationApiState['channels'], channel: Ch
 export function PushNotificationSetup() {
   const nativeShell = useIsNativeShell();
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  const [scoreDraft, setScoreDraft] = useState<string | null>(null);
+  const invalidScore = scoreDraft !== null && (!/^\d+$/.test(scoreDraft) || Number(scoreDraft) > 100);
   const [support, setSupport] = useState<PushSupportStatus>({ supported: false, permission: 'unsupported', standalone: false });
   const [activePushCount, setActivePushCount] = useState(0);
   const [vapidPublicKey, setVapidPublicKey] = useState('');
@@ -815,7 +817,10 @@ export function PushNotificationSetup() {
               max="100"
               step="5"
               value={prefs.minRelevanceScore}
-              onChange={(event) => updatePrefs({ minRelevanceScore: Number(event.target.value) })}
+              onChange={(event) => {
+                setScoreDraft(null);
+                updatePrefs({ minRelevanceScore: Number(event.target.value) });
+              }}
               className="w-full accent-blue-focus"
               aria-describedby="score-floor-help"
             />
@@ -823,16 +828,29 @@ export function PushNotificationSetup() {
               What the score means: {WATCH_SCORE} and above is a setup that is forming, {STRONG_SCORE} and above is a strong one. Lower this to hear about more, raise it to hear about fewer.
             </p>
           </div>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="100"
-            value={prefs.minRelevanceScore}
-            onChange={(event) => updatePrefs({ minRelevanceScore: Number(event.target.value) })}
-            className={inputClass}
-            aria-label="Minimum signal score"
-          />
+          <div>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={scoreDraft ?? String(prefs.minRelevanceScore)}
+              onChange={(event) => {
+                const draft = event.target.value;
+                setScoreDraft(draft);
+                if (/^\d+$/.test(draft) && Number(draft) <= 100) {
+                  updatePrefs({ minRelevanceScore: Number(draft) });
+                }
+              }}
+              className={inputClass}
+              aria-label="Minimum signal score"
+              aria-invalid={invalidScore || undefined}
+              aria-describedby={invalidScore ? 'score-floor-error' : 'score-floor-help'}
+            />
+            {invalidScore && (
+              <p id="score-floor-error" role="alert" className="mt-1 text-xs leading-snug text-negative">
+                Enter a whole number from 0 to 100. Still using {prefs.minRelevanceScore}.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="grid gap-2 md:grid-cols-2">
@@ -851,7 +869,7 @@ export function PushNotificationSetup() {
         </div>
         
         <div className="flex">
-          <button type="button" onClick={() => savePrefs()} disabled={busy !== null} className={secondaryButton}>
+          <button type="button" onClick={() => savePrefs()} disabled={busy !== null || invalidScore} className={secondaryButton}>
             <Save size={13} /> {busy === 'prefs' ? 'Saving...' : 'Save preferences'}
           </button>
         </div>
@@ -917,7 +935,7 @@ export function PushNotificationSetup() {
           </div>
         </div>
 
-        <button type="button" onClick={() => savePrefs()} disabled={busy !== null} className={successButton}>
+        <button type="button" onClick={() => savePrefs()} disabled={busy !== null || invalidScore} className={successButton}>
           <Save size={13} /> {busy === 'prefs' ? 'Saving...' : 'Save preferences'}
         </button>
       </section>

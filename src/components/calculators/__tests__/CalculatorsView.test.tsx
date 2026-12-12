@@ -175,4 +175,19 @@ describe('CalculatorsView, what a wrong figure gets', () => {
     expect(screen.getByText('Fix the marked box to see the answer')).toBeTruthy();
     expect(screen.queryByText('Final Balance')).toBeNull();
   });
+
+  it('keeps a fractional month visible and refuses to round it into DCA purchases', () => {
+    render(<CalculatorsView />);
+    open('Dollar-Cost Avg');
+    const months = type('Periods (months)', '2.5');
+    expect(months.value).toBe('2.5');
+    expect(months.getAttribute('inputmode')).toBe('numeric');
+    expect(errorOf(months)).toBe('Enter a whole number.');
+    expect(screen.getByText('Fix the marked box to see the answer')).toBeTruthy();
+    expect(screen.queryByText('DCA Summary')).toBeNull();
+
+    fireEvent.change(months, { target: { value: '3' } });
+    expect(errorOf(months)).toBeNull();
+    expect(answer('Total Invested')).toContain('3,000');
+  });
 });

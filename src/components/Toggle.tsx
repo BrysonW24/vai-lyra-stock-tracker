@@ -26,7 +26,7 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-[28px] w-[46px] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50 after:absolute after:-inset-x-[2px] after:-inset-y-[8px] after:content-[''] ${
-        checked ? 'bg-positive' : 'bg-line-hair'
+        checked ? 'bg-positive' : 'bg-[var(--lyra-switch-off)]'
       }`}
     >
       <span

@@ -35,6 +35,7 @@
   --lyra-line: #1b2530;          --lyra-line-rgb: 27 37 48;
   --lyra-line-strong: #263241;   --lyra-line-strong-rgb: 38 50 65;
   --lyra-hairline: #3a4754;      --lyra-hairline-rgb: 58 71 84;
+  --lyra-switch-off: #70869a;
 
   /* Ink */
   --lyra-ink: #eef3f8;           --lyra-ink-rgb: 238 243 248;
@@ -98,6 +99,7 @@
   --lyra-line: #e2e8f0;          --lyra-line-rgb: 226 232 240;
   --lyra-line-strong: #cdd7e3;   --lyra-line-strong-rgb: 205 215 227;
   --lyra-hairline: #94a3b8;      --lyra-hairline-rgb: 148 163 184;
+  --lyra-switch-off: #94a3b8;
 
   /* Ink - deep slate on pearl (inverted) */
   --lyra-ink: #12222a;           --lyra-ink-rgb: 18 34 42;
