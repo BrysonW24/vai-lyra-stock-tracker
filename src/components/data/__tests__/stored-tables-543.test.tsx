@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Row 543: the four stored tables have a read-only screen with their source and read time. */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { StoredTables } from '@/components/data/StoredTables';
 import { STORED_TABLES, newestRead, type StoredTableData } from '@/lib/stored-tables';
@@ -20,7 +20,7 @@ describe('row 543', () => {
   it('shows rows, an empty state and an unavailable state, each with its source', () => {
     const [events, risks, fundamentals, valuation] = STORED_TABLES;
     const tables: StoredTableData[] = [
-      { spec: events, rows: [{ session_date: '2026-12-10', subject: 'Nasdaq 100', region: 'us', direction: 'down', move_pct: -1.8, detected_at: '2026-12-11T01:00:00Z' }], readAt: '2026-12-11T01:00:00Z', unavailable: false },
+      { spec: events, rows: [{ session_date: '2026-12-10', subject: 'Nasdaq 100', region: 'us', direction: 'down', move_pct: -1.8, source_name: 'Exchange fixture', source_url: 'https://example.com/original', detected_at: '2026-12-11T01:00:00Z' }], readAt: '2026-12-11T01:00:00Z', unavailable: false },
       { spec: risks, rows: [], readAt: null, unavailable: false },
       { spec: fundamentals, rows: [], readAt: null, unavailable: true },
       { spec: valuation, rows: [], readAt: null, unavailable: false },
@@ -28,9 +28,10 @@ describe('row 543', () => {
     const { container } = render(<StoredTables tables={tables} />);
     const text = container.textContent ?? '';
     expect(text).toContain('Nasdaq 100');
+    expect(screen.getByRole('link', { name: /Exchange fixture/ }).getAttribute('href')).toBe('https://example.com/original');
     expect(text).toContain('Nothing stored here yet');
     expect(text).toContain('cannot be read just now');
-    expect(text.match(/Source:/g)?.length).toBe(4);
+    expect(text.match(/Source:/g)?.length).toBe(5);
     expect(text).toMatch(/Newest row read .* time\./);
   });
 });
