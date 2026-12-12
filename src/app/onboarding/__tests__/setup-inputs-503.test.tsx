@@ -120,12 +120,14 @@ describe('money boxes (V5-022)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('the hint reads as a hint, and the sign in front follows the account currency', () => {
+  it('the hint reads as a hint, and every amount names the account currency', () => {
     const { container } = render(<Money start={{ baseCurrency: 'GBP' }} />);
     expect(cash().placeholder).toBe('e.g. 5000');
-    expect(container.textContent).toContain('£');
+    expect(container.textContent).toContain('GBP £');
     expect(container.textContent).not.toContain('$');
     expect(container.innerHTML).not.toContain('50,000');
+    fireEvent.change(screen.getByLabelText(/Account currency/), { target: { value: 'CAD' } });
+    expect(container.textContent).toContain('CAD $');
   });
 
   it('reads an edit the same way wherever it is used', () => {

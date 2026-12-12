@@ -40,11 +40,11 @@ const CURRENCY_SIGN: Record<string, string> = { GBP: '£', EUR: '€' };
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const moneyInputClass =
-  'h-11 lg:h-8 w-full rounded-cell border border-line-strong bg-panel pl-6 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
+  'h-11 lg:h-8 w-full rounded-cell border border-line-strong bg-panel pl-16 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
 
 /**
  * Money input. While it has focus it shows what was typed; on leaving it the figure is grouped in
- * thousands. The sign in front follows the account currency.
+ * thousands. The code and sign in front follow the account currency.
  */
 function MoneyInput({ value, onChange, onValidityChange, currency }: { value?: number; onChange: (v?: number) => void; onValidityChange: (invalid: boolean) => void; currency?: string }) {
   const noteId = useId();
@@ -62,7 +62,7 @@ function MoneyInput({ value, onChange, onValidityChange, currency }: { value?: n
     <div>
       <div className="relative">
         <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-ink-dim">
-          {CURRENCY_SIGN[currency ?? ''] ?? '$'}
+          {currency ?? 'AUD'} {CURRENCY_SIGN[currency ?? ''] ?? '$'}
         </span>
         <input
           type="text"

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.221.1] - 2026-12-13
+
+Setup shows currency codes with money amounts.
+
+### Changed
+
+- The setup money fields show the selected currency code beside the amount, including currencies that share the dollar sign.
+
 ## [0.221.0] - 2026-12-13
 
 Clearer controls and valid calculation inputs.
@@ -4708,7 +4716,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.1...HEAD
+[0.221.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.221.0...v0.221.1
 [0.221.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.220.0...v0.221.0
 [0.220.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.220.0
 [0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0

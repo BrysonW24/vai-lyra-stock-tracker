@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.221.1',
+    date: '2026-12-13',
+    title: 'Setup shows currency codes with money amounts',
+    highlights: [
+      'The setup money fields show the selected currency code beside the amount, including currencies that share the dollar sign.',
+    ],
+  },
+  {
     version: '0.221.0',
     date: '2026-12-13',
     title: 'Clearer controls and valid calculation inputs',
