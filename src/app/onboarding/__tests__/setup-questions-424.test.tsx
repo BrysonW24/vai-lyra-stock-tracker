@@ -75,6 +75,31 @@ describe('one question opened on its own', () => {
 });
 
 describe('the whole setup still shows where you are', () => {
+  it('waits for the experience choice before showing the applicable total', () => {
+    const { rerender } = render(
+      <OnboardingShell currentStep={2} stepNumber={1} totalSteps={7} totalKnown={false} canGoBack onBack={() => {}}>
+        <p>step</p>
+      </OnboardingShell>,
+    );
+    const stepLabel = screen.getByText('Setup · 1');
+    expect(stepLabel.className).not.toContain('hidden');
+    expect(document.body.textContent).not.toContain('Setup · 1/7');
+    expect(screen.queryByTestId('setup-dots')).toBeNull();
+    rerender(
+      <OnboardingShell currentStep={2} stepNumber={1} totalSteps={5} totalKnown={false} canGoBack onBack={() => {}}>
+        <p>step</p>
+      </OnboardingShell>,
+    );
+    expect(document.body.textContent).not.toContain('Setup · 1/5');
+    rerender(
+      <OnboardingShell currentStep={3} stepNumber={2} totalSteps={5} canGoBack onBack={() => {}}>
+        <p>step</p>
+      </OnboardingShell>,
+    );
+    expect(document.body.textContent).toContain('Setup · 2/5');
+    expect(screen.getByTestId('setup-dots').children).toHaveLength(5);
+  });
+
   it('keeps the bar, the dots and both back controls', () => {
     render(
       <OnboardingShell currentStep={2} stepNumber={2} totalSteps={9} canGoBack onBack={() => {}}>
