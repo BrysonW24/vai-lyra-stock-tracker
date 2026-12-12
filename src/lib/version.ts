@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.223.0',
+    date: '2026-12-13',
+    title: 'Honest alert switches and a useful first Charts view',
+    highlights: [
+      'Notification switches stay visibly off until your settings load, so signed-out defaults do not look active.',
+      'Charts opens on public context when your book is empty and keeps the add-holding guidance in Portfolio.',
+    ],
+  },
+  {
     version: '0.222.0',
     date: '2026-12-13',
     title: 'Clearer research, setup and calculation readings',
