@@ -56,7 +56,7 @@ function FactLine({ fact, timeZone }: { fact: Fact & { authored?: boolean }; tim
         {fact.authored && <span>Checked model wording.</span>}
         <span>Source:</span>
         {sources.map((s) => (
-          <span key={`${s.name}|${s.url ?? ''}`} className="inline-flex items-center gap-1">
+          <span key={`${s.name}|${s.url ?? ''}`} className="inline-flex max-w-full flex-wrap items-center gap-x-1">
             <SourceLink source={s} />
             {s.publishedAt && <span>Published {formatInZone(s.publishedAt, timeZone)}</span>}
             {s.readAt && <span>Read {formatInZone(s.readAt, timeZone)}</span>}
