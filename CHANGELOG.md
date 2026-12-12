@@ -8,13 +8,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.220.0] - 2026-12-13
 
-Plainer guidance and deliberate account deletion.
+Plainer guidance, reliable news and deliberate account deletion.
 
 ### Changed
 
 - Ask Lyra rephrases promotional stock wording in beginner answers opened from a page, keeping the reply focused on research.
 - The setup Universe picture groups example company names by sector, keeping every name readable on phone and desktop.
 - Account deletion has its own section and asks you to type DELETE before erasing your account.
+- Holding setup slides pair a direct action label with measured indicators and explain that it is a view on your rule, not personal advice.
+- Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader shared.
+- Market Story marks a failed or unavailable stored news read instead of treating it as a quiet news day.
 
 ## [0.219.0] - 2026-12-13
 
