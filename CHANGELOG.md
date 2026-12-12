@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.230.0] - 2026-12-13
+
+Mark example IPO data at the heading.
+
+### Changed
+
+- The IPO table heading visibly marks example figures so a cropped sample list does not look like confirmed listings.
+
 ## [0.229.0] - 2026-12-13
 
 Clearer Radar filters and safer holding plan ranges.
@@ -4790,7 +4798,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...HEAD
+[0.230.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.229.0...v0.230.0
 [0.229.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.228.0...v0.229.0
 [0.228.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...v0.228.0
 [0.227.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...v0.227.0
