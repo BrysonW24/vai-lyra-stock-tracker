@@ -706,7 +706,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               </div>
                             )}
                             {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null)}</p>}
-                            <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
+                            <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
