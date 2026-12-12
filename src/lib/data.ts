@@ -1,5 +1,5 @@
 import { demoDashboardData } from '@/lib/demo-data';
-import { applyLiveSignals } from '@/lib/live-signals';
+import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -688,7 +688,7 @@ function unavailableDashboard(): DashboardData {
   };
 }
 
-export async function getDashboardData(): Promise<DashboardData> {
+export async function getDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
   const supabase = await createSupabaseServerClient();
@@ -696,7 +696,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     // Solo mode still uses the public market snapshot, but it must never inherit the
     // sample user's private-looking portfolio, watchlist, alert history, or overlay
     // counts. Client surfaces layer this device's real local data over these signals.
-    const signals = await applyLiveSignals(demoDashboardData.signals, 'demo');
+    const signals = await applyLiveSignals(demoDashboardData.signals, 'demo', history);
     return buildSoloMarketDashboard(demoDashboardData, signals);
   }
 
@@ -745,7 +745,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     // (fresh deploy, pre-first-scan, retention wipe) used to render fully-authored demo
     // rows under the green LIVE badge and feed the wire "live" change rows derived from
     // them (2026-08-14 audit). Empty is the truth; surfaces carry the empty state.
-    const liveSignals = await applyLiveSignals(signals);
+    const liveSignals = await applyLiveSignals(signals, 'db', history);
     const signalsBySymbol = new Map(liveSignals.map((signal) => [signal.symbol, signal]));
 
     // Live path: signal changes are derived from live signals or honestly EMPTY. The old

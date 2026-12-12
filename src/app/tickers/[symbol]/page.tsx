@@ -1,3 +1,5 @@
+import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
+import type { DailyPriceSeries } from '@/lib/live-signals';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
@@ -32,10 +34,11 @@ export async function generateMetadata({ params }: TickerPageProps) {
 export default async function TickerPage({ params, searchParams }: TickerPageProps) {
   const { symbol } = await params;
   const { view } = await searchParams;
+  const history: { series?: DailyPriceSeries } = {};
   const [data, intel, calendar] = await Promise.all([
-    getDashboardData(),
-    getIntelligenceLive(),
-    getCalendarEventsLive(),
+    getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
+    getIntelligenceLive().catch(() => null),
+    getCalendarEventsLive().catch(() => null),
   ]);
   const signal = data.signals.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
 
@@ -86,19 +89,22 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TickerDetail
           signal={signal}
           chart={
-            <TickerChartView
-            symbol={signal.symbol}
-            exchange={exchange}
-            companyName={signal.companyName}
-            fullSetup={view === 'setup'}
-        />
+            <>
+              <TickerMonthPrice series={history.series} />
+              <TickerChartView
+                symbol={signal.symbol}
+                exchange={exchange}
+                companyName={signal.companyName}
+                fullSetup={view === 'setup'}
+              />
+            </>
           }
           intel={{
-            news: intel.feed,
-            newsSource: intel.source,
-            events: calendar.events,
+            news: intel?.feed ?? [],
+            newsSource: intel?.source ?? 'unavailable',
+            events: calendar?.events ?? [],
             // Hidden, not drawn as "no events", when the calendar could not be read.
-            eventsSource: calendar.unavailable ? 'sample' : calendar.source,
+            eventsSource: !calendar || calendar.unavailable ? 'unavailable' : calendar.source,
             pageMode: data.mode,
           }}
         />
