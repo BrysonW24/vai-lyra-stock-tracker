@@ -28,6 +28,8 @@ export default async function CalendarPage() {
       ) : (
         <CalendarView
           signals={data.signals}
+          ownSymbols={data.mode === 'demo' ? undefined : [...data.portfolio, ...data.watchlist].map((item) => item.symbol)}
+          solo={data.mode === 'solo'}
           events={calendar.events}
           source={calendar.source}
           updatedAt={calendar.updatedAt}
