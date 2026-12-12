@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.219.1] - 2026-12-13
+
+Setup progress follows the chosen path.
+
+### Changed
+
+- Setup shows the applicable question total after the first experience answer determines the path, so its progress count does not change while that answer is being edited.
+
 ## [0.219.0] - 2026-12-13
 
 Keep the latest news and its ticker tags together.
@@ -4683,7 +4691,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.1...HEAD
+[0.219.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.219.0...v0.219.1
 [0.219.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...v0.219.0
 [0.218.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0

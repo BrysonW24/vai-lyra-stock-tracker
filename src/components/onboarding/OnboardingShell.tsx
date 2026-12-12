@@ -9,6 +9,8 @@ interface OnboardingShellProps {
   currentStep: number; // step ID (for title lookup)
   stepNumber: number; // 1-based position within the chosen path (for progress/labels)
   totalSteps: number;
+  /** The first answer chooses which later steps apply. Hide the total until that answer is complete. */
+  totalKnown?: boolean;
   canGoBack: boolean;
   onBack: () => void;
   children: ReactNode;
@@ -31,6 +33,7 @@ export function OnboardingShell({
   currentStep,
   stepNumber,
   totalSteps,
+  totalKnown = true,
   canGoBack,
   onBack,
   children,
@@ -120,8 +123,8 @@ export function OnboardingShell({
             )}
             <BrandLogo size={24} showWordmark />
             {!single && (
-              <span className="ml-1 hidden font-mono text-[11px] uppercase tracking-[0.16em] text-ink-3 sm:inline">
-                Setup · {safeNumber}/{totalSteps}
+              <span className="ml-1 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-3">
+                Setup · {safeNumber}{totalKnown ? `/${totalSteps}` : ''}
               </span>
             )}
           </div>
@@ -129,7 +132,7 @@ export function OnboardingShell({
         </div>
 
         {/* Progress bar */}
-        {!single && (
+        {!single && totalKnown && (
           <div className="h-0.5 bg-panel" data-testid="setup-progress">
             <div
               className="h-full bg-gradient-to-r from-blue-deep via-positive to-accent transition-all duration-500"
@@ -152,7 +155,7 @@ export function OnboardingShell({
           {/* Left column: form / content */}
           <div className="min-w-0 space-y-2.5 md:space-y-4">
             {/* Step dots */}
-            {!single && (
+            {!single && totalKnown && (
             <div className="flex items-center gap-1.5" data-testid="setup-dots">
               {Array.from({ length: totalSteps }).map((_, i) => (
                 <span

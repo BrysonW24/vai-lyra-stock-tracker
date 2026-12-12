@@ -1120,6 +1120,7 @@ export default function OnboardingPage() {
       currentStep={currentStep}
       stepNumber={stepIndex + 1}
       totalSteps={totalStepsInPath}
+      totalKnown={currentStep !== QUESTION_STEPS[0]}
       canGoBack={true}
       onBack={handleBack}
       single={singleBeat !== null}
