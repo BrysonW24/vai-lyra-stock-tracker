@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { GOAL_TARGET_ERROR, parseGoalTarget } from '@/lib/goal-target-amount';
 import { Pencil } from 'lucide-react';
 
 /**
@@ -17,13 +18,18 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (clear: boolean) => {
+    const targetAmount = clear ? null : parseGoalTarget(value);
+    if (targetAmount === undefined) {
+      setError(GOAL_TARGET_ERROR);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
       const res = await fetch('/api/account/goal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetAmount: clear ? null : Number(value) }),
+        body: JSON.stringify({ targetAmount }),
       });
       const json = await res.json();
       if (!json.ok) {
@@ -32,6 +38,7 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
         return;
       }
       setSaving(false);
+      setValue(targetAmount === null ? '' : String(targetAmount));
       setOpen(false);
       router.refresh();
     } catch {
@@ -55,18 +62,23 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <input
-        type="number"
+        type="text"
+        aria-label="Goal target amount"
+        aria-invalid={Boolean(error)}
         inputMode="decimal"
         autoFocus
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setError(null);
+        }}
         placeholder="e.g. 50000"
         className="w-28 rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
       />
       <button
         type="button"
         onClick={() => submit(false)}
-        disabled={saving || !value}
+        disabled={saving}
         className="rounded border border-positive/40 bg-positive-tint px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-positive transition hover:brightness-125 disabled:opacity-50"
       >
         {saving ? 'Saving' : 'Save'}
@@ -79,7 +91,7 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
       <button type="button" onClick={() => setOpen(false)} disabled={saving} className="font-mono text-[10px] text-ink-dim transition hover:text-ink-3">
         Cancel
       </button>
-      {error && <span className="w-full font-mono text-[9px] text-negative-soft">{error}</span>}
+      {error && <span role="alert" className="w-full font-mono text-[9px] text-negative-soft">{error}</span>}
     </div>
   );
 }

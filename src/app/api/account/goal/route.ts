@@ -1,3 +1,4 @@
+import { GOAL_TARGET_ERROR, parseGoalTarget } from '@/lib/goal-target-amount';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -17,16 +18,13 @@ export async function POST(request: NextRequest) {
     const user = userData.user;
     if (!user) return NextResponse.json({ ok: false, error: 'Sign in to set your goal target.' }, { status: 401 });
 
-    const body = (await request.json().catch(() => ({}))) as { targetAmount?: number | null };
-
-    let target: number | null = null;
-    if (body.targetAmount !== null && body.targetAmount !== undefined) {
-      const n = Number(body.targetAmount);
-      if (!Number.isFinite(n) || n <= 0) {
-        return NextResponse.json({ ok: false, error: 'Target must be a positive number, or null to clear it.' }, { status: 400 });
-      }
-      if (n > 1e12) return NextResponse.json({ ok: false, error: 'That target is unrealistically large.' }, { status: 400 });
-      target = Math.round(n);
+    const body: unknown = await request.json().catch(() => undefined);
+    const amount = body && typeof body === 'object' && Object.hasOwn(body, 'targetAmount')
+      ? (body as { targetAmount: unknown }).targetAmount
+      : undefined;
+    const target = amount === null ? null : typeof amount === 'number' ? parseGoalTarget(String(amount)) : undefined;
+    if (target === undefined) {
+      return NextResponse.json({ ok: false, error: GOAL_TARGET_ERROR }, { status: 400 });
     }
 
     const { error } = await supabase
