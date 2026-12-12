@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.227.0] - 2026-12-13
+
+Price session dates follow the price bar.
+
+### Changed
+
+- Radar names the session beside every price. Watchlist, Portfolio and the executive strip use the price bar day or the stored overlay candle time, keeping a later source read from masquerading as the price session.
+
 ## [0.226.0] - 2026-12-13
 
 Clearer source notes and tables that keep actions visible.
@@ -4760,7 +4768,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.227.0...HEAD
+[0.227.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.226.0...v0.227.0
 [0.226.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.225.0...v0.226.0
 [0.225.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.224.0...v0.225.0
 [0.224.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.223.0...v0.224.0

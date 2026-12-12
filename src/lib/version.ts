@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.227.0',
+    date: '2026-12-13',
+    title: 'Price session dates follow the price bar',
+    highlights: [
+      'Radar names the session beside every price. Watchlist, Portfolio and the executive strip use the price bar day or the stored overlay candle time, keeping a later source read from masquerading as the price session.',
+    ],
+  },
+  {
     version: '0.226.0',
     date: '2026-12-13',
     title: 'Clearer source notes and tables that keep actions visible',
