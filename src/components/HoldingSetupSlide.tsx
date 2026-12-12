@@ -47,7 +47,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
   const action = ACTION_META[signal.actionState] ?? ACTION_META.watch;
   // The step-to-take words only where a direct call is allowed (row 609, check 8); a measured reading otherwise.
   const label = direct ? ({ buy_review: 'Buy · review', do_not_add: 'Do not add', hold: 'Hold' }[signal.actionState as 'hold'] ?? action.label) : action.label;
-  const showsRuleView = direct && ['buy_review', 'do_not_add', 'hold'].includes(signal.actionState);
+  const showsRuleView = direct && label !== action.label;
   const breakdown = signal.scoreBreakdown;
   const triggered = signal.explanation?.triggeredBecause?.slice(0, 3) ?? [];
 
