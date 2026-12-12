@@ -113,3 +113,33 @@ def test_tag_rows_never_carry_the_other_unique_key(monkeypatch) -> None:
     run_intelligence_worker(None, _Repo(_SpyClient()))
 
     assert seen and all("news_id" not in row and "symbol" not in row for row in seen)
+
+
+def test_snapshot_mode_sends_one_atomic_publish_without_map_append() -> None:
+    calls = []
+
+    class Client:
+        def rpc(self, name, args):
+            calls.append((name, args))
+            return SimpleNamespace(execute=lambda: SimpleNamespace(data=0))
+
+    base = {
+        "headline": "Shared headline", "summary": "Summary", "source_domain": "example.test",
+        "category": "Earnings", "published_at": "2026-12-12T00:00:00Z", "sentiment": "neutral",
+        "relevance": "high", "url": None,
+    }
+    items = [
+        {**base, "source": "First", "ticker": "NVDA"},
+        {**base, "source": "First", "ticker": "AMD"},
+        {**base, "source": "First", "ticker": "NVDA"},
+        {**base, "source": "Second", "ticker": "BHP.AX"},
+    ]
+    failures = []
+    assert intelligence_main._persist_news_to_supabase(_Repo(Client()), items, failures, snapshot=True) == 0
+    assert not failures
+    assert len(calls) == 1
+    name, args = calls[0]
+    assert name == "publish_news_tag_snapshot"
+    assert [(row["source"], row["tickers"]) for row in args["batch"]] == [
+        ("First", ["AMD", "NVDA"]), ("Second", ["BHP.AX"])
+    ]
