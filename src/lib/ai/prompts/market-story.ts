@@ -50,6 +50,6 @@ export const MARKET_STORY: PromptSpec<MarketStoryInput, MarketStoryLine[]> = {
     }
     const lines = facts.map((fact) => ({ id: fact.id, text: accepted.get(fact.id) ?? fact.text, authored: accepted.has(fact.id) }));
     if (!accepted.size) return { status: 'refused', reason: 'no_checked_sentence', audited: '', errors: ['no_checked_sentence'] };
-    return { status: 'ok', value: lines, audited: JSON.stringify(lines), flags: rejected ? [`fallback:${rejected}`] : [], citations: facts.length };
+    return { status: 'ok', value: lines, audited: JSON.stringify(lines), flags: rejected ? [`stripped:story_sentence:${rejected}`] : [], citations: facts.length };
   },
 };
