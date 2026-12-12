@@ -46,6 +46,20 @@ async function converse() {
 }
 
 describe('ChatWidget trade turns', () => {
+  it('lets a reader ask for figures with no model configured and keeps the book withheld', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/ai/status') return Response.json({ freeAvailable: false, authenticated: false });
+      posted.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true, text: 'One name on the scan.', figuresOnly: true });
+    }));
+    render(<ChatWidget open onClose={() => {}} />);
+    await screen.findByText('Lyra can answer with figures from the scan.');
+    await say('What is on the scan?', 'One name on the scan.');
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ soloContext: { withheld: true, holdings: [], watchlist: [] } });
+    expect(screen.getByText(/Figures only/)).toBeTruthy();
+  });
+
   it('sends a later question without the trade while the book is withheld', async () => {
     expect(await converse()).toEqual(['What is the market doing?']);
     await waitFor(() => expect(screen.getByText('I bought $731 of ZZZQ')).toBeTruthy());

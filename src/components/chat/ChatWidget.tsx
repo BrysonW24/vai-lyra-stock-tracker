@@ -309,13 +309,13 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const soloMode = !isSupabaseConfigured();
   // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
   const visitor = !soloMode && runtime != null && runtime.authenticated === false;
-  const checkingRuntime = ai != null && !ai.apiKey?.trim() && runtime == null;
-  // Answers come from the free pool when the reader has no key of their own and no house key
-  // answers them first. whoAnswers() mirrors the server's resolver case for case - including the
-  // one where the house holds a key for the OTHER provider and the free pool answers instead.
-  const usingFree = ai != null && !ai.apiKey?.trim() && whoAnswers(runtime, ai.provider) === 'free';
-  // A no-account reader decides whether their device-held book goes to the free model.
-  const bookChoice = usingFree && soloMode;
+  const checkingRuntime = ai != null && (ai.mode === 'free' || !ai.apiKey?.trim()) && runtime == null;
+  const freeOnly = ai?.mode === 'free';
+  const hasOwnKey = !freeOnly && Boolean(ai?.apiKey?.trim());
+  const answerer = freeOnly ? (runtime?.freeAvailable ? 'free' : 'none') : whoAnswers(runtime, ai?.provider);
+  const usingFree = !hasOwnKey && answerer === 'free';
+  const figuresAvailable = runtime != null && !hasOwnKey && answerer === 'none';
+  const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
   const categories = bookWithheld || visitor ? BOOK_FREE_CATEGORIES : CATEGORIES;
   const chooseShareBook = (value: boolean) => {
@@ -326,24 +326,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     if (!value && messages.length > 0) newChat();
   };
 
-  // Connected when the user has a browser key, or the selected provider is backed by a server key
-  // AND this user is entitled to it. We gate on the PER-USER hostedAvailable (deployment key +
-  // trial/grant), not the deployment-level hostedOpenAi/sharedGoogle: a lapsed-trial user on a paid
-  // deployment must fall to the "connect a model" state, not a working-looking chat that errors on
-  // send (2026-07-27 audit V5 fix). While still checking (runtime === null) treat openai/google as
-  // optimistically connected so the UI renders immediately - the spinner handles the loading UX.
-  const connected =
-    ai != null &&
-    (!!ai.apiKey?.trim() ||
-      runtime?.freeAvailable === true ||
-      (!soloMode &&
-        ai.provider === 'openai' &&
-        (runtime?.hostedAvailable || runtime === null)) ||
-      (!soloMode &&
-        ai.provider === 'google' &&
-        (runtime?.hostedAvailable ||
-          runtime === null ||
-          process.env.NEXT_PUBLIC_LYRA_FREE_AI === '1')));
+  const connected = ai != null && (hasOwnKey || runtime != null);
 
   const send = async (text: string) => {
     const trimmed = text.trim();
@@ -380,12 +363,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         : undefined;
       // Turns that logged a trade stay on screen but are not sent, unless the reader has their own
       // key, an account, or has switched on "Include my book". The route applies the same rule.
-      const tradesShared = Boolean(ai.apiKey?.trim()) || runtime?.authenticated === true || (soloMode && !bookWithheld);
-      bumpAiUsage();
+      const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
+      if (!figuresAvailable) bumpAiUsage();
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -800,6 +783,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
             {/* Composer */}
             <div className="border-t border-line px-3 py-2.5">
+              {figuresAvailable && <p className="mb-1.5 text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && (
                 <label className="mb-1.5 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs leading-snug text-ink-2">
                   <input
