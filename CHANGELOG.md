@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.218.0] - 2026-12-13
+
+Reliable numeric drafts and clearer source coverage.
+
+### Changed
+
+- Goal editing keeps invalid drafts visible, saves supported decimal amounts, and clears a target only through Clear.
+- Trade Plan preserves decimal entry and waits to calculate or copy until unfinished numbers are corrected.
+- Calendar shows the latest recorded source read for its events.
+- Solo tells you beside the quote when Lyra does not score a name, before you save the watch rule.
+
 ## [0.217.0] - 2026-12-13
 
 Clearer saved figures, sessions and source context.
@@ -4664,7 +4675,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.218.0...HEAD
+[0.218.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.217.0...v0.218.0
 [0.217.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.216.0...v0.217.0
 [0.216.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...v0.216.0
 [0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0

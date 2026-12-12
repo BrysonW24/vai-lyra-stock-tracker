@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.218.0',
+    date: '2026-12-13',
+    title: 'Reliable numeric drafts and clearer source coverage',
+    highlights: [
+      'Goal editing keeps invalid drafts visible, saves supported decimal amounts, and clears a target only through Clear.',
+      'Trade Plan preserves decimal entry and waits to calculate or copy until unfinished numbers are corrected.',
+      'Calendar shows the latest recorded source read for its events.',
+      'Solo tells you beside the quote when Lyra does not score a name, before you save the watch rule.',
+    ],
+  },
+  {
     version: '0.217.0',
     date: '2026-12-13',
     title: 'Clearer saved figures, sessions and source context',
