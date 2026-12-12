@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.217.1  2026-12-13  Ask Lyra checks watchlist claims against the reader list
+0.217.1  2026-12-13  Ask Lyra checks watchlist claims and Market Story reports unread news
 0.216.0  2026-12-13  Alert and trade input validation and scan schedule guidance
 0.215.0  2026-12-12  Ticker price history and card recovery
 0.214.0  2026-12-12  Clearer watch alerts and ticker bar units

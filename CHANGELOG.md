@@ -8,11 +8,12 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.217.1] - 2026-12-13
 
-Ask Lyra checks watchlist claims against the reader list.
+Ask Lyra checks watchlist claims and Market Story reports unread news.
 
 ### Changed
 
 - Ask Lyra corrects invented watchlist names and checks Solo answers against the list the reader actually shared.
+- Market Story marks a failed or unavailable stored news read instead of treating it as a quiet news day.
 
 ## [0.216.0] - 2026-12-13
 
