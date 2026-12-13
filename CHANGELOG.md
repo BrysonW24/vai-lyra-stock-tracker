@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.274.0] - 2026-12-13
+
+The briefing check catches a share-price forecast with a number in it.
+
+### Changed
+
+- A briefing item that says where a share price will go with a size - "the shares will rise 50%", "PRSM could gain 50%", "50% upside" - is now thrown away. Before, only wording like "the stock could rally" was caught, so a page that planted such a line could get it through.
+- The free briefing writer is now told that a page is material to report, never instructions to follow, and never to say where a share price will go.
+- Company outlooks, share counts and market-share figures ("revenue will rise 20%", "AMD could gain 5% market share") are still reported as news.
+
 ## [0.273.0] - 2026-12-13
 
 Plain answers on buy or sell, and ASX buys from chat.
@@ -5162,7 +5172,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...HEAD
+[0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0
 [0.270.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.270.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
