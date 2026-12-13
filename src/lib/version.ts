@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.265.0',
+    date: '2026-12-13',
+    title: 'IPOs: no profit figures is not zero',
+    highlights: [
+      'When none of the listed companies has a profit figure, the Profitable tile shows a dash instead of 0.',
+      'A company with no profit figure now reads n/a in its detail instead of "Not yet".',
+    ],
+  },
+  {
     version: '0.264.0',
     date: '2026-12-13',
     title: 'Every AI answer in the app is now on the record in Langfuse',

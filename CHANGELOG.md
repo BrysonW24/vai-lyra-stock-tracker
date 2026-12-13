@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.265.0] - 2026-12-13
+
+IPOs: no profit figures is not zero.
+
+### Changed
+
+- When none of the listed companies has a profit figure, the Profitable tile shows a dash instead of 0.
+- A company with no profit figure now reads n/a in its detail instead of "Not yet".
+
 ## [0.264.0] - 2026-12-13
 
 Every AI answer in the app is now on the record in Langfuse.
@@ -5105,7 +5114,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.264.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...HEAD
+[0.265.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.264.0...v0.265.0
 [0.264.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.263.0...v0.264.0
 [0.263.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.261.0...v0.263.0
 [0.261.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.260.0...v0.261.0

@@ -62,6 +62,8 @@ describe('the IPO page does not dress blank shells as companies (row 637)', () =
     const { container } = render(<IpoExplorer ipos={spacs} source="live" updatedAt={null} />);
     expect(container.textContent).toContain('Not available - no profit figures yet');
     expect(container.textContent).not.toMatch(/Pre-profit\s*0/i);
+    expect(container.textContent).not.toMatch(/Profitable\s*0/);
+    expect(container.textContent).toContain('Profitable-No profit figures in this set');
     expect(container.textContent).not.toMatch(/\b1 sectors/);
     expect(container.textContent).toContain('No sector data yet');
     expect(container.textContent).toContain('3 are SPAC units');
