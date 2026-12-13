@@ -5,7 +5,7 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@
 import { requestTickerLookup } from '@/lib/request-quote';
 import { currencyForSymbol } from '@/lib/symbols';
 import { dayInWords } from '@/lib/local-day';
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatCurrency, formatShares } from '@/lib/format';
 
 /** What the reader holds of this name: the account's rows (from the server) or this browser's own book. */
 export interface OwnedLine {
@@ -75,7 +75,7 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
     <div className="mt-4 rounded-cell border border-line-strong bg-panel p-3 text-left" data-testid="owned-not-scored">
       <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">You hold this</p>
       <p className="mt-1 text-sm text-ink">
-        {formatNumber(owned.quantity)} shares at an average of {formatCurrency(owned.averagePrice, currency)}.
+        {formatShares(owned.quantity)} shares at an average of {formatCurrency(owned.averagePrice, currency)}.
         {price !== null && value !== null ? (
           <>
             {' '}{quote?.sessionDate ? `At the close on ${dayInWords(quote.sessionDate)}` : 'Now'} {formatCurrency(price, currency)} - worth {formatCurrency(value, currency)}

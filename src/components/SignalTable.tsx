@@ -78,10 +78,10 @@ export function columnHelp(kind: ReadKind): Array<HelpTerm & { tip: string }> {
     { term: 'Hist Delta', tip: `Change in the MACD histogram (the gap between the MACD line and its signal line) ${since}. Up arrow = momentum recovering.`, what: `The slope of the MACD histogram ${over}. A negative-but-rising histogram is a core trigger for a momentum-recovery setup.`, moduleId: 'macd-histogram' },
     { term: 'MACD State', tip: 'Trend regime: bullish/bearish, above/below the signal line.', what: 'Which of four states the MACD is in: bullish and above its signal line, bullish and below it, bearish and above it, or bearish and below it. It sums up the trend direction and where momentum sits against its signal line.', moduleId: 'macd' },
     { term: 'Vol Ratio', tip: 'Volume vs its own average. Above 1x = heavier-than-usual participation confirming the move.', what: 'Recent volume against its own average. Above 1x means heavier-than-usual participation; above ~1.2x suggests real conviction behind the move.', moduleId: 'volume-confirmation' },
-    { term: 'vs 20MA', tip: 'Price distance from the 20-day moving average. Near it in an uptrend often marks support.', what: 'How far price sits from the 20-day simple moving average. Pulling back near the 20MA in an uptrend often finds support.', moduleId: 'moving-averages' },
-    { term: 'vs 50MA', tip: 'Price distance from the 50-day moving average - the medium-term trend filter.', what: 'How far price sits from the 50-day simple moving average, a medium-term trend reference.', moduleId: 'moving-averages' },
-    { term: 'vs 200MA', tip: 'Price distance from the 200-day moving average. Above it = long-term uptrend.', what: 'How far price sits from the 200-day simple moving average. Above it indicates a long-term uptrend.', moduleId: 'moving-averages' },
-    { term: '60D Low', tip: 'How far price has risen above its 60-period low. Near the low = early in a recovery.', what: 'How far the current price has risen from its recent low, as a percentage. Near the low is early in a recovery; far from it risks running into resistance.', moduleId: 'distance-from-low' },
+    { term: 'vs 20MA', tip: `Price distance from the 20-${kind === 'daily' ? 'day' : 'bar'} moving average. Near it in an uptrend often marks support.`, what: 'How far price sits from its 20-bar simple moving average. Pulling back near it in an uptrend often finds support.', moduleId: 'moving-averages' },
+    { term: 'vs 50MA', tip: `Price distance from the 50-${kind === 'daily' ? 'day' : 'bar'} moving average - the medium-term trend filter.`, what: 'How far price sits from its 50-bar simple moving average, a medium-term trend reference.', moduleId: 'moving-averages' },
+    { term: 'vs 200MA', tip: `Price distance from the 200-${kind === 'daily' ? 'day' : 'bar'} moving average. Above it = longer-term uptrend.`, what: 'How far price sits from its 200-bar simple moving average. The bars are daily for recomputed rows and hourly for saved scans.', moduleId: 'moving-averages' },
+    { term: '60-bar Low', tip: 'How far price has risen above its 60-bar low. Near the low = early in a recovery.', what: 'How far the current price has risen from its recent low, as a percentage. The bars are daily for recomputed rows and hourly for saved scans.', moduleId: 'distance-from-low' },
     { term: 'Lifecycle', tip: 'Where the signal sits in its life: new, confirmed, maturing, fading.', what: 'Where the signal sits across its life - the engine tracks whether a setup is freshly fired, confirmed, maturing or fading.', moduleId: 'momentum-recovery' },
   ];
 }
@@ -448,7 +448,7 @@ export function SignalTable({
       {firstView && (
         <p data-first-view className={`hidden border-b border-line px-3 py-2 text-xs text-ink-2 md:block`}>
           <span className="font-semibold text-ink">Score</span> runs from 0 to 100: higher means a beaten-down name showing an early turn.{' '}
-          <span className="font-semibold text-ink">Status</span> is the engine&apos;s tag for the setup. Explain gives the reasons;
+          <span className="font-semibold text-ink">Status</span> is the engine&apos;s tag for the setup. Explain gives the reasons and figure sources;
           More columns shows RSI, MACD, averages and the rest.
         </p>
       )}
@@ -479,7 +479,7 @@ export function SignalTable({
               <th className={`${rowPadding} ${head('ma20')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 20MA')}>vs 20MA</th>
               <th className={`${rowPadding} ${head('ma50')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 50MA')}>vs 50MA</th>
               <th className={`${rowPadding} ${head('ma200')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 200MA')}>vs 200MA</th>
-              <th className={`${rowPadding} ${head('low')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('60D Low')}>60D Low</th>
+              <th className={`${rowPadding} ${head('low')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('60-bar Low')}>60-bar Low</th>
               <th className={`${rowPadding} ${head('lifecycle')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Lifecycle')}>Lifecycle</th>
               {showLastAlert && <th className={`${rowPadding} ${head('lastAlert')} font-semibold`} title="The last alert Lyra sent you for this name">Last Alert</th>}
             </tr>
@@ -525,7 +525,7 @@ export function SignalTable({
                     type="button"
                     onClick={() => openSignal(signal)}
                     aria-label={`Explain ${signal.symbol} signal`}
-                    title="Explain this signal"
+                    title="Explain this signal and its figure sources"
                     className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:border-line-hair hover:text-ink"
                   >
                     <Info size={13} />
