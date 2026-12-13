@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const FREE = { ok: true, hostedAvailable: false, freeAvailable: true, authenticated: false, answersFrom: 'free', trialDaysLeft: 0 };
+const FREE = { ok: true, hostedAvailable: false, freeAvailable: true, authenticated: false, answersFrom: 'free' };
 
 describe('the AI settings never contradict themselves', () => {
   it('before the status is known it says nothing about hosting, then says the free model needs no key', async () => {

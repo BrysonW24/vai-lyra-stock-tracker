@@ -38,7 +38,7 @@ export interface AiGuardOk<T> {
   /** True when a Supabase session was present. Gates the server-side key fallback. */
   authenticated: boolean;
   /**
-   * True when this user is entitled to Lyra's hosted key (inside their free trial, or granted).
+   * True when this caller is signed in: every account is included, with no trial clock.
    * Pass straight to resolveAiCredentials - an authenticated-but-not-included user is BYOK-only.
    */
   aiIncluded: boolean;
@@ -151,9 +151,9 @@ export async function guardAiRoute<T>(
   // 2. Identity - a signed-in user is rate-limited by id; everyone else by IP.
   const user = await getSessionUser().catch(() => null);
   const identity = user?.id ?? `ip:${clientIp(request)}`;
-  // Per-user hosted-key entitlement (trial or env-granted); anonymous callers are never included.
-  // Decided from the verified session and the server's env alone - never from a profiles row.
-  const aiIncluded = user ? resolveHostedEntitlement(user, Date.now()).included : false;
+  // Every signed-in account is included, with no trial clock; anonymous callers never are.
+  // Decided from the verified session alone - never from a profiles row.
+  const aiIncluded = user ? resolveHostedEntitlement(user).included : false;
 
   // 3. Rate limit - SHARED (Upstash) so the budget holds across every serverless instance.
   // On Vercel each request can hit a different lambda; the old in-process limiter reset per

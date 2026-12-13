@@ -4,7 +4,7 @@ import { resolveAiCredentials } from '@/lib/ai/credentials';
 /**
  * Guards the core financial-DoS fix AND the per-user entitlement: the hosted/shared SERVER key must
  * never be reachable by an unauthenticated caller, and now also never by an authenticated caller who
- * is not AI-included (past their free trial and not granted). A user's own BYOK key is always
+ * is not AI-included (the guard includes every signed-in account, so in the app that is no one). A user's own BYOK key is always
  * honoured, and when a server key IS used the model is server-pinned.
  */
 describe('resolveAiCredentials auth + entitlement gating', () => {
@@ -28,7 +28,7 @@ describe('resolveAiCredentials auth + entitlement gating', () => {
     expect(resolveAiCredentials({ provider: 'google' }, { authenticated: false, aiIncluded: true }).source).toBe('none');
   });
 
-  it('NEVER hands the hosted key to a signed-in user who is not AI-included (trial lapsed)', () => {
+  it('NEVER hands the hosted key to a caller who is not AI-included', () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-hosted');
     vi.stubEnv('GOOGLE_AI_KEY', 'g-shared');
     const openai = resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: false });
@@ -147,7 +147,7 @@ describe('resolveAiCredentials and the free pool', () => {
     expect(creds).toMatchObject({ source: 'hosted_openai', apiKey: 'sk-hosted', poolFallback: true });
   });
 
-  it('gives the pool to a signed-in reader past their trial, and to an entitled one on a provider the house holds no key for', () => {
+  it('gives the pool to a reader who is not AI-included, and to an entitled one on a provider the house holds no key for', () => {
     withPool();
     expect(resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: false, allowFreePool: true }).source).toBe('free_pool');
     // The house has an OpenAI key only: an entitled reader who picked Anthropic gets the pool, not nothing.
