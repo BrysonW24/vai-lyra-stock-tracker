@@ -9,6 +9,7 @@ import { DualLauncher } from '@/components/DualLauncher';
 import { RatingPrompt } from '@/components/RatingPrompt';
 import { DemoConversionCta } from '@/components/DemoConversionCta';
 import { AiTrialSplash } from '@/components/AiTrialSplash';
+import { SetupReconfirm } from '@/components/onboarding/SetupReconfirm';
 import {
   ArrowLeftRight,
   BarChart3,
@@ -808,6 +809,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
       <DualLauncher />
       <RatingPrompt />
       <AiTrialSplash />
+      <SetupReconfirm />
     </div>
   );
 }

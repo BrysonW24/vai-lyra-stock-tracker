@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { validTimezone } from '@/lib/timezone';
-import { DEFAULT_ALERTS } from '@/lib/onboarding';
+import { DEFAULT_ALERTS, matchesOldDefaults } from '@/lib/onboarding';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
 
@@ -136,6 +136,11 @@ export async function POST(request: NextRequest) {
           { ok: false, error: `Failed to save operator profile: ${profileError.message}` },
           { status: 400 },
         );
+      }
+      // All five chosen today that happen to equal the old pre-selected set are a real choice: never
+      // ask about them (row 299). Its own write, so a missing column cannot fail the save above.
+      if (matchesOldDefaults(profile)) {
+        await supabase.from('operator_profiles').update({ defaults_asked_at: new Date().toISOString() }).eq('user_id', user.id);
       }
     }
 
