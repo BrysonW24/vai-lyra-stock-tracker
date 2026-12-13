@@ -6,6 +6,22 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.310.0] - 2026-12-13
+
+More building blocks: switches, fields and sheets.
+
+### Changed
+
+- The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.
+
+## [0.309.0] - 2026-12-13
+
+The building blocks for simpler screens.
+
+### Changed
+
+- Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.
+
 ## [0.303.0] - 2026-12-13
 
 Next steps under each answer, chosen for you.
