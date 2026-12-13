@@ -38,14 +38,14 @@ describe('trade plan', () => {
 
   it('ties every label to its box', () => {
     plan();
-    for (const label of ['Symbol', 'Entry', 'Stop', 'Target', 'Account', 'Risk %', 'Max pos %']) {
+    for (const label of ['Symbol', /^Price you would buy at/, /^Price where you would get out/, /^Price you hope to sell at/, /^Money available/, /^Account risk if stop is hit/, /^Most in one name/]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
   });
 
   it('says a stop above the entry is on the wrong side, and does not call it "No stop set"', () => {
     plan();
-    const stop = type('Stop', '250');
+    const stop = type(/^Price where you would get out/, '250');
     expect(stop.getAttribute('aria-invalid')).toBe('true');
     expect(errorOf(stop)).toBe('A stop for a buy must be below the entry. Enter a lower price.');
     expect(screen.queryByText('No stop set')).toBeNull();
@@ -56,26 +56,26 @@ describe('trade plan', () => {
 
   it('says a target below the entry is on the wrong side', () => {
     plan();
-    expect(errorOf(type('Target', '100'))).toBe('A target for a buy must be above the entry. Enter a higher price.');
+    expect(errorOf(type(/^Price you hope to sell at/, '100'))).toBe('A target for a buy must be above the entry. Enter a higher price.');
   });
 
   it('gives the range for risk and for max position, and sizes nothing outside it', () => {
     plan();
-    expect(errorOf(type('Risk %', '150'))).toBe('Risk must be between 0.1 and 5%.');
-    expect(errorOf(type('Max pos %', '-5'))).toBe('Max position must be between 1 and 100%.');
+    expect(errorOf(type(/^Account risk if stop is hit/, '150'))).toBe('Risk must be between 0.1 and 5%.');
+    expect(errorOf(type(/^Most in one name/, '-5'))).toBe('Max position must be between 1 and 100%.');
     expect(screen.getByText('2 boxes need fixing')).toBeTruthy();
     expect(screen.queryByText('Risk budget')).toBeNull();
   });
 
   it('refuses a price of twenty 9s in a sentence', () => {
     plan();
-    expect(errorOf(type('Entry', '9'.repeat(20)))).toBe('That price is too large. Enter a price under 1,000,000.');
+    expect(errorOf(type(/^Price you would buy at/, '9'.repeat(20)))).toBe('That price is too large. Enter a price under 1,000,000.');
     expect(screen.queryByText(/under one whole share/)).toBeNull();
   });
 
   it('shows the plan again, with no error left, once the boxes are right', () => {
     plan();
-    const stop = type('Stop', '250');
+    const stop = type(/^Price where you would get out/, '250');
     fireEvent.change(stop, { target: { value: '190' } });
     expect(stop.getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -85,7 +85,7 @@ describe('trade plan', () => {
 
   it('leaves an empty entry box as a prompt, not an error', () => {
     plan();
-    const entry = type('Entry', '');
+    const entry = type(/^Price you would buy at/, '');
     expect(entry.getAttribute('aria-invalid')).toBeNull();
     expect(screen.getByText('Enter a positive USD entry price')).toBeTruthy();
   });

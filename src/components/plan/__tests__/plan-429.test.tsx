@@ -26,7 +26,7 @@ const names: PlanSymbolContext[] = [
 const card = () =>
   render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
 const symbolBox = () => screen.getByLabelText('Symbol') as HTMLSelectElement;
-const entryBox = () => screen.getByLabelText(/^Entry/) as HTMLInputElement;
+const entryBox = () => screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement;
 
 describe('any ticker can be planned (V4-039)', () => {
   it('plans a ticker Lyra does not score, says so, and starts its entry blank', () => {
@@ -68,7 +68,7 @@ describe('the result explains itself (V4-040, V4-042)', () => {
     card();
     expect(screen.getByRole('note').textContent).toContain('Add a stop to see your worst case');
     fireEvent.click(screen.getByRole('button', { name: 'Use an example stop, 10% below entry' }));
-    expect((screen.getByLabelText('Stop') as HTMLInputElement).value).toBe('144');
+    expect((screen.getByLabelText(/^Price where you would get out/) as HTMLInputElement).value).toBe('144');
     expect(screen.queryByText('Add a stop to see your worst case')).toBeNull();
     expect(screen.getByText('Worst case (stop hit)').parentElement?.lastElementChild?.textContent).toMatch(/^\$[\d,.]+$/);
   });
