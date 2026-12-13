@@ -684,8 +684,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   <div
                     className={
                       m.role === 'user'
-                        ? 'max-w-[82%] rounded-panel rounded-br-sm border border-pending/25 bg-blue-tint px-3 py-2 text-[12.5px] leading-relaxed text-ink'
-                        : 'max-w-[88%] rounded-panel rounded-bl-sm border border-line bg-panel px-3 py-2 text-[12.5px] leading-relaxed text-ink-title'
+                        ? 'min-w-0 [overflow-wrap:anywhere] max-w-[82%] rounded-panel rounded-br-sm border border-pending/25 bg-blue-tint px-3 py-2 text-[12.5px] leading-relaxed text-ink'
+                        : 'min-w-0 [overflow-wrap:anywhere] max-w-[88%] rounded-panel rounded-bl-sm border border-line bg-panel px-3 py-2 text-[12.5px] leading-relaxed text-ink-title'
                     }
                   >
                     {m.role === 'user' ? m.content : <RichText text={m.content} />}
@@ -797,7 +797,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       onClick={() => send(s)}
                       className="flex w-full items-center justify-between gap-2 rounded-cell border border-line bg-panel px-3 py-2 text-left text-[12px] text-ink-title transition hover:border-pending/40 hover:bg-blue-tint"
                     >
-                      <span>{s}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
                       <ArrowUpRight size={13} className="shrink-0 text-ink-dim" />
                     </button>
                   ))}
