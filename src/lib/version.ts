@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.240.0',
+    date: '2026-12-13',
+    title: 'Bounded world-event source discovery',
+    highlights: [
+      'Market Story has a disabled, hourly-cached link adapter for GDELT and Wikipedia Current Events. It only keeps matching claims from two independent original publishers with verified publication times; missing metadata leaves the Story unchanged.',
+    ],
+  },
+  {
     version: '0.239.0',
     date: '2026-12-13',
     title: 'Persist the signed ASX listing directory',

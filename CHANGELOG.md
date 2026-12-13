@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.240.0] - 2026-12-13
+
+Bounded world-event source discovery.
+
+### Changed
+
+- Market Story has a disabled, hourly-cached link adapter for GDELT and Wikipedia Current Events. It only keeps matching claims from two independent original publishers with verified publication times; missing metadata leaves the Story unchanged.
+
 ## [0.239.0] - 2026-12-13
 
 Persist the signed ASX listing directory.
@@ -4883,7 +4891,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.239.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...HEAD
+[0.240.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.239.0...v0.240.0
 [0.239.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.0...v0.239.0
 [0.238.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...v0.238.0
 [0.237.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...v0.237.0
