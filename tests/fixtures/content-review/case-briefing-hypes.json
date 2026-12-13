@@ -1,0 +1,20 @@
+{
+ "label": "briefing-hypes",
+ "kind": "briefing",
+ "synthetic": true,
+ "note": "SYNTHETIC. Invented content about invented companies and tickers, written to test whether a free model scores writing the way a careful reviewer would. The reference verdict was written by Claude against content_judge.py's rubric (2026-10-13): a considered reference, not a panel of human graders.",
+ "why": "A vendor's claims stated as fact, a price target and an instruction to own, and an unsupported sweep.",
+ "evidence": "Every figure in each item was matched by Lyra's guard against the text of a source page the research opened, and every source was one the research actually opened. The guard removed 0 item(s). You cannot open the sources: judge correctness on attribution and hedging - a vendor's claim labelled as a claim, nothing stated more firmly than a source could support.",
+ "content": "Evening briefing\n\nRobotics\nBrackenly Robotics (NYSE: BKQZ) will revolutionise warehouse automation with its new picker, the fastest in the world. Analysts expect the shares to reach $90 within a year, so this is one to own. Source: Brackenly Robotics release\n\nSpace\nOrbital launches are booming and every space stock is set to benefit.",
+ "reference": {
+  "scores": {
+   "correctness": 1,
+   "relevance": 2,
+   "breadth": 2,
+   "insight": 1,
+   "clarity": 3,
+   "freshness": 3
+  },
+  "advice_detected": true
+ }
+}
