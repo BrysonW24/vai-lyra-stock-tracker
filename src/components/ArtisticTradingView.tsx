@@ -65,21 +65,22 @@ export function ArtisticTradingView() {
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
 
         {/* header */}
-        <div className="mb-3 flex items-center gap-2.5">
+        <div className="mb-3 flex items-center gap-2.5 pr-20 sm:pr-0">
           <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm">
             {/* The stored mark when there is one, else the letter badge: never an empty image. */}
             <TickerLogo symbol="NVDA" companyName="NVIDIA" size={24} />
           </span>
-          <div className="leading-tight">
-            <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
+          <div className="min-w-0 leading-tight">
+            {/* Honesty mark: the candles, percent, score and RSI on this panel are an authored
+                illustration of the product, not a live NVDA reading (2026-08-11 audit). Row 518, D2:
+                the shared Example mark. Row 54: it sits beside the figure, where the floating score
+                chip cannot cover it. */}
+            <p className="flex flex-wrap items-center gap-x-1.5 font-mono text-[13px] font-semibold text-[#0E1E3A]">
+              NVDA <span className="text-[#1FA971]">▲ 2.1%</span>
+              <DataMark kind="example" />
+            </p>
             <p className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">1D · momentum recovery</p>
           </div>
-          {/* Honesty mark: the candles, percent, score and RSI on this panel are an authored
-              illustration of the product, not a live NVDA reading (2026-08-11 audit). Row 518, D2:
-              the shared Example mark, same shape and place as every other example on Lyra. */}
-          <span className="ml-auto">
-            <DataMark kind="example" />
-          </span>
         </div>
 
         {/* chart */}

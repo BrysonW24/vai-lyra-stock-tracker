@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.285.0] - 2026-12-13
+
+Three small tidies on the welcome page.
+
+### Changed
+
+- On a phone the first button on the welcome page now takes the full row.
+- On the example chart, the Example tag now sits beside the 2.1% figure, where the floating score box no longer covers it.
+- On the fourth goal card of the Solo welcome page, the shorter line now comes first, so the "more" tag does not sit over the longer one.
+
 ## [0.279.0] - 2026-12-13
 
 Solo's Ask Lyra names the same strong setups as Updates.
@@ -5182,7 +5192,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.285.0...HEAD
+[0.285.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.285.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0

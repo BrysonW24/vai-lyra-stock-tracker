@@ -37,3 +37,46 @@ test('welcome drawings at 375: every label inside its drawing, none under 12px',
   });
   expect(problems).toEqual([]);
 });
+
+test('welcome at 375: the first hero button takes the full row', async ({ page }) => {
+  await page.goto('/welcome');
+  const row = page.getByRole('link', { name: 'Look around first' }).locator('..');
+  const first = row.locator(':scope > *').first();
+  const widths = await Promise.all([row, first].map(async (el) => (await el.boundingBox())!.width));
+  expect(widths[1]).toBeGreaterThanOrEqual(widths[0] - 1);
+});
+
+for (const width of [320, 1280]) {
+  test(`welcome at ${width}: nothing covers the Example mark or the card 4 lines`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('/welcome');
+    const card = page.locator('.ug-goal', { hasText: 'Watchlist · stored on device' });
+    await card.scrollIntoViewIfNeeded();
+    // The lines slide in from the left; measure them where they come to rest.
+    await page.addStyleTag({ content: '.ug-notif { animation: none !important; opacity: 1 !important; transform: none !important; }' });
+    const covered = await page.evaluate(() => {
+      const over = (a: Element, b: Element) => {
+        const x = a.getBoundingClientRect();
+        const y = b.getBoundingClientRect();
+        return x.width > 0 && y.width > 0 && x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top;
+      };
+      const out: string[] = [];
+      const panel = document.querySelector('[aria-label="Stylised momentum recovery chart"]')!.parentElement!;
+      const mark = panel.querySelector('[data-mark="example"]')!;
+      for (const chip of Array.from(panel.parentElement!.children)) {
+        // Only the floating stat chips carry words; the soft glow behind the panel does not count.
+        if (chip !== panel && chip.textContent && getComputedStyle(chip).position === 'absolute' && over(chip, mark)) {
+          out.push(`${chip.textContent} over Example`);
+        }
+      }
+      for (const goal of Array.from(document.querySelectorAll('.ug-goal'))) {
+        const hint = goal.querySelector('.ug-front .ug-hint') ?? goal.querySelector('.ug-hint');
+        for (const line of Array.from(goal.querySelectorAll('.ug-notif span:last-child'))) {
+          if (hint && over(hint, line)) out.push(`${hint.textContent} over ${line.textContent}`);
+        }
+      }
+      return out;
+    });
+    expect(covered).toEqual([]);
+  });
+}

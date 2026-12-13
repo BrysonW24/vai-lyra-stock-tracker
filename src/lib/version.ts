@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.285.0',
+    date: '2026-12-13',
+    title: 'Three small tidies on the welcome page',
+    highlights: [
+      'On a phone the first button on the welcome page now takes the full row.',
+      'On the example chart, the Example tag now sits beside the 2.1% figure, where the floating score box no longer covers it.',
+      'On the fourth goal card of the Solo welcome page, the shorter line now comes first, so the "more" tag does not sit over the longer one.',
+    ],
+  },
+  {
     version: '0.279.0',
     date: '2026-12-13',
     title: 'Solo\'s Ask Lyra names the same strong setups as Updates',
