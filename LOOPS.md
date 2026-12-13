@@ -963,6 +963,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `watchlist_signal_overlay` | 1 |  |
 | `component_efficacy` | 2 | written, never read by code |
 | `signal_outcomes` | 2 |  |
+| `call_records` | 2 | owner only: the home screen keeps each exit, trim or wait call it showed the founder, the nightly outcome job fills the 5, 20 and 60 day price move, and `/ai-ops` reads it back |
 | `stock_signal_scores` | 2 | read by the efficacy rebuild |
 | `ai_runs` | 3d, 8 |  |
 | `send_queue` | 3k | written and read by the scheduled workers |

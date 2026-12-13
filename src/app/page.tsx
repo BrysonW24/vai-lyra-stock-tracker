@@ -35,7 +35,9 @@ import { GoalCockpit } from '@/components/GoalCockpit';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
-import { getSessionUser } from '@/lib/supabase/server';
+import { after } from 'next/server';
+import { callsFrom, recordCalls } from '@/lib/calls/record';
+import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/server';
 import { computeOrientation } from '@/lib/orientation';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
@@ -168,6 +170,7 @@ export default async function OverviewPage() {
     targetAmount: inBase ? (constraints?.goalTargetAmount ?? null) : null,
     primaryGoal: constraints?.primaryGoal ?? null,
   });
+  const direct = directCallsAllowed({ email: user?.email, solo: soloMode });
   const portfolioActions = computePortfolioActions({
     holdings: data.portfolio,
     cashAvailable,
@@ -175,8 +178,14 @@ export default async function OverviewPage() {
     riskComfort: constraints?.riskComfort ?? null,
     maxPositionPct: constraints?.maxPositionSizePct ?? null,
     goalBehind: goal.pace === 'behind',
-    direct: directCallsAllowed({ email: user?.email, solo: soloMode }),
+    direct,
   });
+  // The owner's own direct calls are kept so how they turned out can be measured (rows 287, 288).
+  // After the response, from a live book only; nothing on this page depends on it.
+  if (direct && user && data.mode !== 'demo' && !data.unavailable) {
+    const made = callsFrom(portfolioActions, data.portfolio);
+    after(() => recordCalls(createSupabaseServiceClient(), user.id, made).then(() => {}));
+  }
   // Two-sided orientation: the news flow (good and bad) across the names you hold AND watch.
   // Honesty rule (2026-08-11 audit): LIVE news orients; the bundled sample feed may only
   // orient the demo tour's sample book - fabricated headlines never touch a real holding.

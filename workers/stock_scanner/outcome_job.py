@@ -19,6 +19,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from workers.stock_scanner.call_outcomes import label_calls
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
@@ -257,6 +258,8 @@ def main() -> None:
         from workers.stock_scanner.efficacy_job import rebuild_component_efficacy
 
         efficacy_rows = rebuild_component_efficacy(repo)
+        # The owner's recorded calls are measured on the same run (rows 287, 288).
+        label_calls(getattr(repo, "client", None))
 
         LOGGER.info(
             "Outcome job finished: labeled=%s saved=%s cohorts=%s followups_sent=%s efficacy_rows=%s",

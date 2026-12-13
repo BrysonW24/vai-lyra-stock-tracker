@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.284.0] - 2026-12-13
+
+A record of how calls turn out, for the owner.
+
+### Changed
+
+- Lyra now keeps each exit, trim or wait call its home screen shows the owner of this deployment, with the price at the time, and measures the price move 5, 20 and 60 trading days later.
+- The record is for the owner only, on the AI Ops page. Nothing changes for anyone else: no new screen, message or wording.
+
 ## [0.279.0] - 2026-12-13
 
 Solo's Ask Lyra names the same strong setups as Updates.
@@ -5182,7 +5191,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.284.0...HEAD
+[0.284.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.284.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0
