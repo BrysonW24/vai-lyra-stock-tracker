@@ -49,7 +49,7 @@ function withDefect(file, damage, gate) {
   }
 }
 
-const GATES = ['check-onboarding-parity.mjs', 'check-onboarding-contract.mjs', 'check-skill-chains.mjs', 'check-ledgers.mjs', 'check-loops.mjs'];
+const GATES = ['check-onboarding-parity.mjs', 'check-onboarding-contract.mjs', 'check-skill-chains.mjs', 'check-ledgers.mjs', 'check-loops.mjs', 'check-guard-lock.mjs'];
 
 describe('the gates pass on the repo as it is', () => {
   it.each(GATES)('%s', (gate) => {
@@ -84,6 +84,18 @@ describe('each gate goes red on the thing it exists to catch', () => {
     const result = withDefect('src/lib/zz-unowned/thing.ts', () => 'export const thing = 1;\n', 'check-skill-chains.mjs');
     expect(result.status).toBe(1);
     expect(result.output).toContain('zz-unowned');
+  });
+
+  it('guard lock: a guard loosened without its lock', () => {
+    const result = withDefect('src/lib/ai/guardrails/prose.ts', (code) => `${code}\n// loosened\n`, 'check-guard-lock.mjs');
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('changed: src/lib/ai/guardrails/prose.ts');
+  });
+
+  it('guard lock: a new guard file nobody locked', () => {
+    const result = withDefect('src/lib/ai/guardrails/zz-new.ts', () => 'export const loose = true;\n', 'check-guard-lock.mjs');
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('new guard file, not in the lock: src/lib/ai/guardrails/zz-new.ts');
   });
 
   it('ledgers: a line that no longer parses', () => {

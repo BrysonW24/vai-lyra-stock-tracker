@@ -6,7 +6,7 @@
   "stats": {
     "sections": 41,
     "chains": 16,
-    "gates": 10,
+    "gates": 11,
     "layers": 5
   },
   "chains": [
@@ -896,6 +896,12 @@
       "command": "npm run check:ledgers",
       "enforces": "harness-incidents.jsonl + .claude/content-rules.jsonl parse clean (valid JSONL, required fields, unique ids) - a ledger that stops parsing stops teaching, silently",
       "runsIn": "CI"
+    },
+    {
+      "name": "Guard lock",
+      "command": "npm run check:guard-lock",
+      "enforces": "no guardrail changes by accident: the sha256 of every guard file (advice and level contracts, the app's guardrails, the worker's read and briefing guards, the app's briefing check) matches lyra-evals/guard-lock.json. A deliberate change comes with node scripts/check-guard-lock.mjs --write in the same pull request; a tuning loop never writes the lock",
+      "runsIn": "CI evals job (+ gates-go-red.test.mjs)"
     },
     {
       "name": "Loop map",
