@@ -25,7 +25,9 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   const unscoredRows = data.tickers.filter((ticker) => !scored.has(ticker.symbol));
   // An account says what it scans in one line; the long list is behind one fold (row 438, V4-075).
   const paused = data.tickers.filter((ticker) => !ticker.isActive).length;
-  const enabled = data.tickers.length - paused;
+  // The scan reads names that are both active and switched on for it - the count the worker reports.
+  const unscanned = data.tickers.filter((ticker) => ticker.isActive && ticker.scanEnabled === false).length;
+  const enabled = data.tickers.length - paused - unscanned;
   const rules = [
     ['Strong setup threshold', data.thresholds.alert],
     ['Watchlist threshold', data.thresholds.watchlist],
@@ -65,6 +67,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
             <p className="border-b border-line px-3 py-2 text-xs leading-5 text-ink-3" data-scan-summary>
               Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
               {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
+              {unscanned > 0 && ` ${unscanned} other ${unscanned === 1 ? 'name is' : 'names are'} on file but not scanned.`}
             </p>
             <details>
               <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-ink-2 hover:text-ink">
@@ -182,7 +185,7 @@ function TickerTable({ rows, solo, scored }: { rows: TickerSetting[]; solo: bool
               {solo ? (
                 <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
               ) : (
-                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'scanned' : 'paused'}</td>
+                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive && ticker.scanEnabled !== false ? 'text-positive' : 'text-ink-3'}`}>{!ticker.isActive ? 'paused' : ticker.scanEnabled === false ? 'not scanned' : 'scanned'}</td>
               )}
             </tr>
           ))}

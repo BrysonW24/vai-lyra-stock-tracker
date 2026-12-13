@@ -57,12 +57,25 @@ def map_news_to_tickers(
     return matched
 
 
+# Everyday phrases that use a company name as a word. Capitalised at the start of a sentence they
+# would otherwise read as the company.
+_ORDINARY_PHRASES = {
+    "APPLE": r"\bbig apple\b|\bapple (?:juice|pie|cider|sauce|orchard|tree|crop|harvest|grower)s?\b",
+    "AMAZON": r"\bamazon (?:rainforest|rain forest|river|basin|jungle)\b",
+    "META": r"\bmeta[- ](?:analys[ie]s|description|tag|trend)s?\b",
+}
+
+
 def mentions_company(text: str, symbol: str, company_name: str) -> bool:
     """True when the text names this company: its ticker as a whole word in capitals (NOW, SNOW and
     META are also ordinary words, so "now" or "snow" never count), or its company name as a whole word
     written as a name, starting with a capital ("Snowflake", "SNOWFLAKE", "Meta"). Several company
     names are ordinary words too (meta, apple, amazon, snowflake), so "the meta trend" or "apple
     prices" in lower case never count."""
+    ordinary = _ORDINARY_PHRASES.get(company_name.upper())
+    if ordinary:
+        # "Apple juice..." opens with a capital too, so take the everyday phrase out first.
+        text = re.sub(ordinary, " ", text, flags=re.IGNORECASE)
     if symbol and re.search(rf"(?<![A-Za-z0-9]){re.escape(symbol)}(?![A-Za-z0-9])", text):
         return True
     if company_name:

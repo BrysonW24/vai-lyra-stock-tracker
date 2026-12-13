@@ -51,10 +51,6 @@ function sumKnown(values: number[]): number {
   const known = values.filter((v) => Number.isFinite(v));
   return known.length ? known.reduce((a, b) => a + b, 0) : Number.NaN;
 }
-/** Sort/sum guard: NaN (untracked) ranks last and adds nothing. */
-function fin(v: number): number {
-  return Number.isFinite(v) ? v : 0;
-}
 
 interface IpoExplorerProps {
   /** Server-fetched set: live Supabase rows when configured, bundled sample otherwise. */
@@ -144,11 +140,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   // The largest KNOWN valuation; with none known there is no top row, not an arbitrary first one.
   const topIpo = [...all].filter((i) => Number.isFinite(i.valuationUsdM)).sort((a, b) => b.valuationUsdM - a.valuationUsdM)[0];
   const nextUp = [...upcomingIpos].sort((a, b) => a.ipoDate.localeCompare(b.ipoDate))[0];
-  const biggestUpcoming = [...upcomingIpos].sort((a, b) => fin(b.valuationUsdM) - fin(a.valuationUsdM))[0];
+  const biggestUpcoming = [...upcomingIpos].filter((i) => Number.isFinite(i.valuationUsdM)).sort((a, b) => b.valuationUsdM - a.valuationUsdM)[0];
   const withReturns = all.filter((i) => i.returnSinceIpoPct !== undefined);
   const bestReturn = [...withReturns].sort((a, b) => (b.returnSinceIpoPct ?? 0) - (a.returnSinceIpoPct ?? 0))[0];
   const worstReturn = [...withReturns].sort((a, b) => (a.returnSinceIpoPct ?? 0) - (b.returnSinceIpoPct ?? 0))[0];
-  const largestRaise = [...all].sort((a, b) => fin(b.proceedsUsdM) - fin(a.proceedsUsdM))[0];
+  // No raise figure held means no largest raise: never crown the first name in the list.
+  const largestRaise = [...all].filter((i) => Number.isFinite(i.proceedsUsdM)).sort((a, b) => b.proceedsUsdM - a.proceedsUsdM)[0];
   const totalRaisedM = sumKnown(all.map((i) => i.proceedsUsdM));
   const raisesKnown = all.filter((i) => Number.isFinite(i.proceedsUsdM)).length;
   const fastestGrowth = [...all]
@@ -176,7 +173,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           : { label: 'Next up', value: '-', detail: 'Nothing scheduled', tone: 'text-ink-3' },
         biggestUpcoming
           ? { label: 'Biggest ahead', value: biggestUpcoming.symbol, detail: `${billions(biggestUpcoming.valuationUsdM)} estimated`, tone: 'text-ink' }
-          : { label: 'Biggest ahead', value: '-', detail: 'Nothing scheduled', tone: 'text-ink-3' },
+          : { label: 'Biggest ahead', value: '-', detail: upcomingIpos.length ? 'No valuations held' : 'Nothing scheduled', tone: 'text-ink-3' },
       ],
     },
     {
@@ -207,7 +204,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         { label: 'Total raised', value: billions(totalRaisedM), detail: 'All tracked deals', tone: 'text-accent' },
         largestRaise
           ? { label: 'Largest raise', value: largestRaise.symbol, detail: billions(largestRaise.proceedsUsdM), tone: 'text-accent' }
-          : { label: 'Largest raise', value: '-', detail: '-', tone: 'text-ink-3' },
+          : { label: 'Largest raise', value: '-', detail: 'No raise figures held', tone: 'text-ink-3' },
         { label: 'Average raise', value: billions(raisesKnown ? totalRaisedM / raisesKnown : Number.NaN), detail: 'Per deal', tone: 'text-ink-title' },
       ],
     },
