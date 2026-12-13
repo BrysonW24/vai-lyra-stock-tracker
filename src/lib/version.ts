@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.255.0',
+    date: '2026-12-13',
+    title: 'The Apple system typeface, and light by default',
+    highlights: [
+      'Lyra is now set in the Apple system typeface everywhere, including the figures that used a typewriter face. Numbers still line up.',
+      'Lyra opens light until you choose otherwise, whatever your device is set to. If you chose dark, it stays dark.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',

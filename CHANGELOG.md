@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.255.0] - 2026-12-13
+
+The Apple system typeface, and light by default.
+
+### Changed
+
+- Lyra is now set in the Apple system typeface everywhere, including the figures that used a typewriter face. Numbers still line up.
+- Lyra opens light until you choose otherwise, whatever your device is set to. If you chose dark, it stays dark.
+
 ## [0.243.0] - 2026-12-13
 
 Clearer score dates and fewer duplicate actions.
@@ -4921,7 +4930,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.255.0...HEAD
+[0.255.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.255.0
+[0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.249.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0

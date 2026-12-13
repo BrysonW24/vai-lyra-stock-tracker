@@ -125,6 +125,18 @@ textarea {
   font: inherit;
 }
 
+/* Figures that were set in a typewriter face line up by tabular numerals instead. The substring
+   match covers the variants too (sm:font-mono). */
+[class*='font-mono'] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one monospace left: real code blocks, where columns and ASCII diagrams depend on it. */
+pre,
+pre[class*='font-mono'] {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
 /* Keyboard focus (audit V4-155). The browser's own mark was a 1px amber line, about 2.4 to 1 on a
    white card. This one is 2px with a 2px gap, in the blue the search box already uses. It sits in
    the base layer so a control that draws its own focus mark (outline-none plus a ring or a
