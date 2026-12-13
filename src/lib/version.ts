@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.238.0',
+    date: '2026-12-13',
+    title: 'Sourced signal figures and sortable tables',
+    highlights: [
+      'Ticker and Radar detail explain the volume ratio, low distance, moving averages and score change beside their figures, using the daily or saved scan basis actually shown.',
+      'Saved scan notes say when the original provider and read time were not stored. Sample figures are identified as examples.',
+      'Portfolio and Watchlist share described table headings and keyboard sorting for comparable values, with unknown readings last and the identifying and action cells held in place.',
+    ],
+  },
+  {
     version: '0.237.0',
     date: '2026-12-13',
     title: 'Steady, readable setup actions',

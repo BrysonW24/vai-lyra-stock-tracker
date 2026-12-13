@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.238.0] - 2026-12-13
+
+Sourced signal figures and sortable tables.
+
+### Changed
+
+- Ticker and Radar detail explain the volume ratio, low distance, moving averages and score change beside their figures, using the daily or saved scan basis actually shown.
+- Saved scan notes say when the original provider and read time were not stored. Sample figures are identified as examples.
+- Portfolio and Watchlist share described table headings and keyboard sorting for comparable values, with unknown readings last and the identifying and action cells held in place.
+
 ## [0.237.0] - 2026-12-13
 
 Steady, readable setup actions.
@@ -4865,7 +4875,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.0...HEAD
+[0.238.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...v0.238.0
 [0.237.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...v0.237.0
 [0.236.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...v0.236.0
 [0.235.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.235.0

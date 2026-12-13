@@ -18,6 +18,8 @@ import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
 import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
+import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
+import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
 
 interface Props {
   /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
@@ -80,6 +82,14 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 
 export function WatchTriggers(props: Props) {
   const watchlist = useTriggerRows(props);
+  const { sort: tableSort, toggle: toggleTableSort } = useTableSort<'ticker' | 'day' | 'gap'>();
+  const tableRows = sortedTableRows(watchlist, tableSort, (item, key) => {
+    switch (key) {
+      case 'ticker': return item.symbol;
+      case 'day': return item.dayChangePct;
+      case 'gap': return item.targetBuyZone != null && item.targetBuyZone > 0 && !item.levelUnchecked ? item.distanceToTarget : null;
+    }
+  });
   const [open, setOpen] = useState<string[]>([]);
   const [readerZone, setReaderZone] = useState<string>();
   useEffect(() => setReaderZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
@@ -106,31 +116,31 @@ export function WatchTriggers(props: Props) {
         <table className="w-full text-left text-xs" data-watch-table>
           <thead className="bg-chrome font-mono uppercase text-ink-3">
             <tr>
-              <th className={cell}>Ticker</th>
-              <th className={cell} title="The price or setup score you asked to be told about">Your level</th>
-              <th className={cell}>Current</th>
-              <th className={cell}>Day</th>
-              <th className={cell} title="Percent above (+) or below (-) your price level; a score-only rule has no price gap">Gap, %</th>
-              <th className={cell}>
+              <TableHeading label="Ticker" help="Name you watch. Opens its name page." className={`${cell} ${FIXED_KEY_HEAD}`} sortKey="ticker" sort={tableSort} onSort={toggleTableSort} />
+              <TableHeading label="Your level" help="The price or setup score you asked to be told about; mixed rule types are not sorted together." className={cell} />
+              <TableHeading label="Current" help="Latest usable price in the name's currency, with its source date below." className={cell} />
+              <TableHeading label="Day" help="Measured one-day percentage change; missing changes sort last." className={cell} sortKey="day" sort={tableSort} onSort={toggleTableSort} />
+              <TableHeading label="Gap, %" help="Percent above (+) or below (-) your price level; score-only and unchecked levels sort last." className={cell} sortKey="gap" sort={tableSort} onSort={toggleTableSort} />
+              <th scope="col" className={cell} title="Setup score from the latest scan" aria-description="Setup score from the latest scan; unscanned names have no score.">
                 <TapTip label="Setup" overlay>
                   Setup score 0-100 shown on the name page (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). An account alert uses its stored scan score, named separately when it differs. {SCORE_BANDS_SENTENCE} A high score = a beaten-down name showing an early turn, not buying strength.
                 </TapTip>
               </th>
-              <th className={cell} title="On an account this is the stored alert scan status; on Solo it is the setup status.">Status</th>
-              <th className={cell} title="Whether your level has been reached">Alert</th>
-              <th className={cell}>
+              <TableHeading label="Status" help="On an account this is the stored alert scan status; on Solo it is the setup status." className={cell} />
+              <TableHeading label="Alert" help="Whether your own price or score rule has been reached." className={cell} />
+              <th scope="col" className={`${cell} ${FIXED_ACTION_HEAD}`} title="Open the technical and note details for this row" aria-description="Open the technical and note details for this row.">
                 <span className="sr-only">Details</span>
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {watchlist.map((item) => {
+            {tableRows.map((item) => {
               const isOpen = open.includes(item.symbol);
               const detailId = `watch-detail-${item.symbol.replace(/[^A-Za-z0-9-]/g, '-')}`;
               return (
                 <Fragment key={item.symbol}>
                   <tr className="font-mono text-ink-title hover:bg-line/30">
-                    <td className={`${cell} font-semibold text-ink`}>
+                    <td className={`${cell} font-semibold text-ink ${FIXED_KEY_CELL}`}>
                       <Link prefetch={false} href={`/tickers/${item.symbol}`} className="inline-flex items-center gap-1.5">
                         <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
                         {item.symbol} <ArrowUpRight size={11} />
@@ -155,7 +165,7 @@ export function WatchTriggers(props: Props) {
                       {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
                     </td>
                     <td className={`${cell} text-accent`}>{triggerWord(item)}</td>
-                    <td className={`${cell} text-right`}>
+                    <td className={`${cell} text-right ${FIXED_ACTION_CELL}`}>
                       <button
                         type="button"
                         aria-expanded={isOpen}

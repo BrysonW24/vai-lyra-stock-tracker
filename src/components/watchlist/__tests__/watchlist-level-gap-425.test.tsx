@@ -31,7 +31,8 @@ describe('watchlist level gap (row 425)', () => {
     ]);
     const phone = [...container.querySelectorAll('p[data-level-gap]')].map((line) => line.textContent);
     expect(phone).toEqual(desktop.map((value) => `Level gap: ${value}`));
-    expect(container.querySelector('th[title]')?.textContent).toBe('Your level');
+    expect([...container.querySelectorAll('th[title]')].find((th) => th.textContent === 'Your level')?.getAttribute('title'))
+      .toContain('The price or setup score');
     expect([...container.querySelectorAll('th')].find((th) => th.textContent === 'Gap, %')?.title)
       .toContain('Percent above (+) or below (-)');
   });

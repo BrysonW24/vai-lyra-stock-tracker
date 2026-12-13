@@ -37,7 +37,18 @@ describe('ticker page is beginner-first', () => {
     expect(html).toMatch(/<details[^>]*data-testid="ticker-more"/);
     expect(more).toMatch(/<summary[^>]*><span>More detail/);
     expect(more).toMatch(/Since (last scan|the previous day)/);
-    for (const label of ['MACD Hist', 'Volume ratio', '60D low distance', '200MA']) expect(more).toContain(label);
+    for (const label of ['MACD Hist', 'Volume ratio', '200MA']) expect(more).toContain(label);
+  });
+
+  it('labels the low distance by the bars that produced it inside More detail', () => {
+    const detail = (scoredOn: 'daily' | undefined) => {
+      const out = renderToStaticMarkup(<TickerDetail signal={{ ...signal, scoredOn, sample: undefined }} intel={intel} />);
+      return out.slice(out.indexOf('ticker-more'));
+    };
+    expect(detail('daily')).toContain('60D low distance');
+    expect(detail('daily')).not.toContain('60-bar low distance');
+    expect(detail(undefined)).toContain('60-bar low distance');
+    expect(detail(undefined)).not.toContain('60D low distance');
   });
 
   it('shows an arrow on the More detail summary, so it is clear that it opens', () => {

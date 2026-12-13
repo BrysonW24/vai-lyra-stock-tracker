@@ -15,12 +15,13 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
 import { loadAi } from '@/lib/account';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
-import { formatNumber, formatSignedNumber, toneClass, trendArrow } from '@/lib/format';
+import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { postSymbol } from '@/lib/request-signal';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { actionStateFacts } from '@/lib/action-state-facts';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { RsiFigureSource } from '@/components/RsiFigureSource';
+import { SignalFigureSource } from '@/components/SignalFigureSource';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 // Plain-English "what is this" for the metrics that drive the score.
@@ -202,10 +203,11 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
       title={`${signal.symbol} · ${signal.score}/100`}
       subtitle={signal.companyName}
       badge={
-        <span className="mb-1 inline-flex items-center gap-1.5">
+        <span className="mb-1 inline-flex flex-wrap items-center gap-1.5">
           <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
           <StatusBadge status={signal.status} signal={signal} />
           <span className={`font-mono text-[11px] max-md:text-xs ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
+          <SignalFigureSource id="A25" signal={signal} solo={solo} />
         </span>
       }
     >
@@ -247,11 +249,26 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
               <span className="inline-flex items-center gap-1 text-ink">
                 {m.v}
                 {m.k === 'RSI' && <RsiFigureSource signal={signal} solo={solo} />}
+                {m.k === 'Volume' && <SignalFigureSource id="A10" signal={signal} solo={solo} />}
               </span>
             </div>
             <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2">{m.help}</p>
           </div>
         ))}
+        <div className="rounded-cell border border-line-strong bg-panel p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
+            <span className="text-ink-3">60-period low distance</span>
+            <span className="inline-flex items-center gap-1 text-ink">{formatPercent(signal.distanceFromLow)} <SignalFigureSource id="A11" signal={signal} solo={solo} /></span>
+          </div>
+          <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2">How far the price is above the lowest low in the scored bars.</p>
+        </div>
+        <div className="rounded-cell border border-line-strong bg-panel p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
+            <span className="text-ink-3">Price vs moving averages</span>
+            <SignalFigureSource id="A12" signal={signal} solo={solo} />
+          </div>
+          <p className="mt-1 font-mono text-xs text-ink-2">20: {formatSignedPercent(signal.priceVsSma20)} · 50: {formatSignedPercent(signal.priceVsSma50)} · 200: {formatSignedPercent(signal.priceVsSma200)}</p>
+        </div>
       </div>
 
       {/* Plain-English read */}
