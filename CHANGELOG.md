@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.264.0] - 2026-12-13
+
+Every AI answer in the app is now on the record in Langfuse.
+
+### Changed
+
+- Each AI answer the app gives - chat, signal explanations, briefs, the circle chat and the rest - now leaves a record in Lyra's own Langfuse project: which feature asked, which model answered, how long it took, the tokens it used, whether it worked, and whether it passed Lyra's checks. Nothing on screen changes.
+- Numbers and labels only: no question, answer or anything you wrote is sent. If Langfuse is down or not set up, every answer comes back exactly as before.
+- The free evening briefing and the free market read pass the same switches to their nightly runs, and a hand-started check proves the whole path by sending one test record and reading it back.
+
 ## [0.263.0] - 2026-12-13
 
 The nightly AI writers can report how each call went.
@@ -5095,7 +5105,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.263.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.264.0...HEAD
+[0.264.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.263.0...v0.264.0
 [0.263.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.261.0...v0.263.0
 [0.261.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.260.0...v0.261.0
 [0.260.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...v0.260.0

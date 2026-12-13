@@ -18,6 +18,7 @@
 import { completeFromPool, freePoolAvailable } from '@/lib/ai/free-pool';
 import { isolateExternalContent } from '@/lib/ai/guardrails/injection';
 import { guardProse, stripFabricatedSentences } from '@/lib/ai/guardrails/prose';
+import { withTraceLabels } from '@/lib/ai/langfuse/labels';
 import { composeSystem, LYRA_GUARDRAILS, LYRA_IDENTITY } from '@/lib/ai/system-prompt';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
@@ -154,7 +155,7 @@ export interface NoteWriter {
 export const poolNoteWriter: NoteWriter = {
   ready: () => freePoolAvailable(),
   write: async (system, prompt) => {
-    const outcome = await completeFromPool({ system, prompt, maxTokens: 260, temperature: 0.2 });
+    const outcome = await withTraceLabels({ component: 'circle_read' }, () => completeFromPool({ system, prompt, maxTokens: 260, temperature: 0.2 }));
     return outcome.ok ? { text: outcome.result.text, model: `${outcome.result.provider}:${outcome.result.model}` } : null;
   },
 };

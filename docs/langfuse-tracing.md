@@ -1,0 +1,68 @@
+# Langfuse tracing
+
+Lyra records how each AI call went in its own Langfuse project: latency, tokens, outcome and scores (accuracy, faithfulness, zest, guard pass). It does this inside the free Hobby plan, and the AI never depends on it.
+
+- **Project:** Langfuse Cloud, Japan region, Hobby plan, project "Lyra". Host `https://jp.cloud.langfuse.com`.
+- **Code:** `src/lib/ai/langfuse/` (the app) and `workers/stock_scanner/langfuse_trace.py` (the nightly jobs). Both produce one trace shape, pinned by `contracts/langfuse/trace-shape.json`; both test suites assert that fixture.
+
+## The rules
+
+1. **Tracing is an optimisation, never a requirement.** With no keys it is inert: no network and no Redis. On any Langfuse error, timeout or partial rejection, the AI call returns and throws exactly what it would have otherwise. The tracer never raises. Every POST has a short deadline: 2.5s in the app, 3s to connect and 4s to read in the workers. In the app, the send runs after the response with `after()`.
+2. **Metadata only.** A trace carries names, the model, latency, provider-reported token counts, the outcome and scores. It never carries a prompt, an answer or anything a reader wrote, and there is no switch that sends text. `LANGFUSE_CAPTURE_CONTENT` (the SDKs' switch) is ignored. The few strings that do travel (labels, a reason code, metadata values, a score comment) are scrubbed of emails, phone numbers, account ids and secrets. Session ids are hashed, and personal metadata keys are dropped.
+3. **Inside the free plan.** Hobby gives 50,000 units a month. A generation costs 2 (trace + observation) and each score costs 1. One Redis counter, `lyra:langfuse:units:YYYY-MM` (UTC month, shared by the app and the workers), guards it:
+
+   | Units used this month | What is sent |
+   | --- | --- |
+   | under 40,000 | everything |
+   | 40,000 to 47,999 | failures only: a non-ok outcome, guard_pass false, a score under 0.5 |
+   | 48,000 and over | nothing until the month turns |
+
+   Units are reserved with one atomic INCRBY before a send and handed back when the guard says no. Without Redis, each process counts alone. `LANGFUSE_RUN_UNIT_CAP` caps one process or run. A per-Sydney-day rollup (`lyra:langfuse:day:YYYY-MM-DD`) counts what was sent, dropped (budget, opt-out, cap) and failed.
+4. **Never on a pull request.** Tracing is off when `GITHUB_EVENT_NAME` is `pull_request`, so CI and per-PR evals never spend units.
+
+## What is traced
+
+| Where | Trace name | When |
+| --- | --- | --- |
+| Every app model call (`complete()` in `src/lib/ai/gateway.ts`) | `<component>.answer` | once per provider asked; a free-pool fall-through puts each provider in the same trace |
+| The one door, `askModel()` in `src/lib/ai/model.ts` | component = the PromptSpec feature (`chat`, `explain_signal`, ...), version = its `promptVersion` | then a `guard_pass` score on the same trace from the spec's check |
+| Circle chat and circle reads (`src/lib/circle/`) | `circle_chat.answer`, `circle_read.answer` | per provider asked |
+| A call with no labels | `app.answer` | so no call goes untraced |
+| Nightly writers (Python) | `trace_generation(name=..., component=...)` | wired by each worker's call site |
+
+Outcomes are `ok`, `fallback`, `refused`, `blocked` and `error`. A blank answer counts as an error with the reason `empty_response`. Error reasons are the stable codes from `src/lib/ai/failures.ts` (`invalid_key`, `provider_rate_limited`, `provider_unavailable`, ...), never provider text.
+
+Environments: `production` on Vercel production and scheduled Actions runs; `shadow` for the free briefing's shadow runs; `rehearsal` for a free daily read rehearsal; `smoke` for the smoke check; `development` locally.
+
+## Using it from Python
+
+```python
+from workers.stock_scanner.langfuse_trace import trace_generation, score_trace
+trace_id = trace_generation(name="daily_read.write", component="daily_read", provider="groq",
+    model="openai/gpt-oss-120b", latency_ms=1234, input_tokens=900, output_tokens=300,
+    outcome="ok", trace_id=row_id, scores={"guard_pass": True})
+score_trace(trace_id, {"accuracy": 0.8, "faithfulness": 1.0, "zest": 0.6})
+```
+
+The step that runs the job needs the Langfuse variables in its `env` (see `.github/workflows/free-daily-read.yml`). Pass only the step that traces.
+
+## Variables
+
+| Name | Where | What |
+| --- | --- | --- |
+| `LANGFUSE_BASE_URL` | repo variable; Vercel production | the host (`LANGFUSE_HOST` is read too) |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | repo secrets; Vercel production | the project's keys |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_*`) | Vercel production; repo secrets for the workers | the shared unit counter; absent, each process counts alone |
+| `LANGFUSE_TRACING` | optional | `off` stops all tracing without removing keys |
+| `LANGFUSE_TRACING_ENVIRONMENT` | optional | overrides the environment name |
+| `LANGFUSE_RUN_UNIT_CAP` | optional | caps the units one process or run may spend |
+
+## Score configs and the smoke check
+
+`contracts/langfuse/score-configs.json` defines the four score configs: accuracy, faithfulness and zest (numeric 0 to 1), and guard_pass (boolean). Both test suites hold that file to the tracers' score names.
+
+`.github/workflows/langfuse-smoke.yml` is hand-started only. It creates any missing score config by name, sends one synthetic trace with its four scores (about 6 units) in the `smoke` environment, and reads that trace back from the public API. Run it once after the keys or the host change. A green run is the proof that tracing works.
+
+## Reading the traces
+
+In Langfuse, filter by environment `production`, then by tag (`component:chat`, `outcome:error`, `provider:groq`, `lane:pool`) or by the `component` and `outcome` metadata. Latency and tokens are on each generation. The scores tab shows guard_pass per feature, and accuracy, faithfulness and zest once the judge scores runs.
