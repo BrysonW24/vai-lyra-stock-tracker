@@ -15,6 +15,68 @@ The Apple system typeface, and light by default.
 - Lyra is now set in the Apple system typeface everywhere, including the figures that used a typewriter face. Numbers still line up.
 - Lyra opens light until you choose otherwise, whatever your device is set to. If you chose dark, it stays dark.
 
+## [0.251.0] - 2026-12-13
+
+The chat guard stops plain trade instructions and lets refusals through.
+
+### Changed
+
+- Answers that tell you to buy, sell or move your money (Sell Samsung now, move your money into Europe, wait for a dip and then buy) are stopped, and a forecast like will keep beating the US is removed.
+- A plain refusal such as I cannot give financial advice is no longer stopped as if it were advice.
+- A word or figure quoted from a headline, such as doubles or 1.6T, keeps its sentence when the headline itself says it.
+
+## [0.250.0] - 2026-12-13
+
+Plainer pages for someone new.
+
+### Changed
+
+- Signed out, Updates and What's New open as a plain page with the logo, Create account and Sign in, not the app's rail, search and bottom bar.
+- A visitor with no account no longer sees the scan's holdings and watched counts on Home, and the holdings card says what it shows in plain words.
+- Account names one device PIN, and Clear local data has a panel of its own below Download a copy.
+- View and scan settings opens on the view switches on a phone and says a name is scanned or paused; Your Activity speaks of pages, and an old setup visit reads Setup.
+
+## [0.249.0] - 2026-12-13
+
+The content review runs on free models.
+
+### Changed
+
+- A free twin of the nightly content review scores the newest market read on the same six pillars and rubric, using free models only, against the fact sheet its writer was given.
+- An agreement check scores eight reference pieces with written verdicts, so each free model is measured against them before its scores are trusted.
+- It is off until the founder switches it on, and the paid review stays off.
+
+## [0.248.0] - 2026-12-13
+
+Livelier free reads and briefing items.
+
+### Changed
+
+- The free market read is asked for the story, not the table: at most four figures in the whole read and two in a sentence, sentences under twenty words, verbs that say who did what, and no filler words.
+- Briefing items are written like a wire report: the subject, a verb that moves, then the fact, with a concrete why-it-matters line and a specific risk.
+- Lively verbs like soared, popped, plunged and tumbled now have their direction checked against the facts, so colour reaches readers only when it points the right way.
+
+## [0.245.0] - 2026-12-13
+
+A weekly test of the free AI models on every app prompt.
+
+### Changed
+
+- Every Monday the free models Lyra can use answer every app AI prompt against made-up facts. Each answer is checked by the app's own rules, and its speed, token count and dated list price are recorded. New free models found on Groq or Cloudflare are flagged for the founder to review; nothing is switched on by itself.
+- The model scorecard refuses a model that is not on the reviewed free list, or a remote address, unless spending is confirmed on purpose.
+
+## [0.244.0] - 2026-12-13
+
+More of the AI writing on free open models.
+
+### Changed
+
+- A shadow run for the free evening briefing: The free evening briefing can run as a shadow: it reads the feeds, opens the pages, writes each item with an open model and runs the briefing guard, then publishes nothing and sends nothing. The run summary shows the guard pass rate and every source and wording check as counts.
+- Missed market reads catch up: If a market read is missed - a failed run, a day the site was down - a later run now writes it, as long as Lyra served that day's figures. It looks back up to five weekdays and never writes a read from figures it did not serve.
+- Scout reads, research summaries and paper-bot drafts on free open models: The scout card AI read, the research summary on a ticker page and the paper bot draft now answer on Lyra's free open models, with no key of your own. A key you add still answers first.
+- A scorecard for the free writers: The free market read and briefing items now get a scorecard per model: how often the writing passed Lyra's checks, the share of figures that were right, the share of sentences the checks cut, seconds and tokens per answer, and a zest score for whether it is worth reading - names, a few figures that carry the point, what moved, what is on the board, short sentences, lively verbs, no filler.
+- New checks record which model each AI route asks, so a paid key can only be used where it is allowed.
+
 ## [0.243.0] - 2026-12-13
 
 Clearer score dates and fewer duplicate actions.
@@ -4931,8 +4993,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.255.0...HEAD
-[0.255.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.255.0
-[0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.249.0
+[0.255.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...v0.255.0
+[0.251.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.250.0...v0.251.0
+[0.250.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...v0.250.0
+[0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...v0.249.0
+[0.248.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.245.0...v0.248.0
+[0.245.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...v0.245.0
+[0.244.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.244.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0

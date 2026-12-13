@@ -23,6 +23,14 @@ name: Free Briefing
 # FREE_BRIEFING_ENABLED is '1' (the job shows as skipped, not failed). A run started by hand still
 # runs, so a rehearsal works as before.
 #
+# SHADOW, the evidence before that yes. A shadow run does the whole evening - feeds, pages, the
+# model, the briefing guard - and publishes nothing and sends nothing: it is never given the publish
+# secret, and the worker never calls the publish route in a shadow. What the guard decided goes to
+# the run's summary as counts (pass rate, each source and wording check, each model). Start one by
+# hand with the `shadow` input, or set the repository variable FREE_BRIEFING_SHADOW to '1' for one
+# scheduled shadow each evening (the 09:20 UTC firing only) while FREE_BRIEFING_ENABLED is not '1'.
+# A week of those summaries is what the founder reads before setting FREE_BRIEFING_ENABLED.
+#
 # This repository is public, so its logs are. The worker logs counts, labels and reasons only -
 # never an item, a page, a URL or a key - and the model server's output stays in a file on the
 # runner.
@@ -32,6 +40,10 @@ on:
     - cron: '20 10 * * 2-6'
   workflow_dispatch:
     inputs:
+      shadow:
+        description: Shadow - write and check the whole briefing, publish nothing, send nothing, report the guard's counts in the summary
+        type: boolean
+        default: false
       rehearsal:
         description: Rehearse - check everything, store the result where no reader looks, publish nothing
         type: boolean
@@ -52,12 +64,17 @@ concurrency:
 
 env:
   LYRA_APP_URL: ${{ vars.LYRA_APP_URL || 'https://solo.lyra.vivacityai.com.au' }}
+  # A scheduled run that is not the live briefing can only be the evening's shadow (see the job's if).
+  FREE_BRIEFING_SHADOW: ${{ (inputs.shadow || (github.event_name == 'schedule' && vars.FREE_BRIEFING_ENABLED != '1')) && '1' || '' }}
   FREE_BRIEFING_REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
   FREE_BRIEFING_REPLACE: ${{ inputs.replace && '1' || '' }}
 
 jobs:
   briefing:
-    if: github.event_name == 'workflow_dispatch' || vars.FREE_BRIEFING_ENABLED == '1'
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || vars.FREE_BRIEFING_ENABLED == '1'
+      || (vars.FREE_BRIEFING_SHADOW == '1' && github.event.schedule == '20 9 * * 2-6')
     # arm64: the bake-off's chosen runner for the local model (the same 16 GB, a little faster).
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 80
@@ -69,7 +86,8 @@ jobs:
       - name: Is tonight's briefing still owed?
         id: check
         env:
-          UPDATES_PUBLISH_SECRET: ${{ secrets.UPDATES_PUBLISH_SECRET }}
+          # A shadow is never handed the secret that publishes.
+          UPDATES_PUBLISH_SECRET: ${{ env.FREE_BRIEFING_SHADOW != '1' && secrets.UPDATES_PUBLISH_SECRET || '' }}
           FREE_BRIEFING_CHECK: '1'
         run: python -m workers.stock_scanner.free_evening_briefing
 
@@ -85,10 +103,10 @@ jobs:
           sha256: 676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee
           reasoning-budget: '-1'
 
-      - name: Research, write and publish the briefing
+      - name: Research, write and publish the briefing (in a shadow, write and report only)
         if: steps.check.outputs.needed == 'true'
         env:
-          UPDATES_PUBLISH_SECRET: ${{ secrets.UPDATES_PUBLISH_SECRET }}
+          UPDATES_PUBLISH_SECRET: ${{ env.FREE_BRIEFING_SHADOW != '1' && secrets.UPDATES_PUBLISH_SECRET || '' }}
           OPEN_MODEL_CHAIN: ${{ vars.OPEN_MODEL_CHAIN || 'local:gemma-4-e4b-qat' }}
           FREE_BRIEFING_DEADLINE_SECONDS: ${{ vars.FREE_BRIEFING_DEADLINE_SECONDS || '3000' }}
           # Hosted writers, when the founder has created their free keys. Absent, each reports

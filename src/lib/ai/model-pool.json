@@ -11,7 +11,9 @@
     "groq:qwen/qwen3.8-27b",
     "groq:openai/gpt-oss-20b",
     "cloudflare:@cf/google/gemma-4-26b-a4b-it",
-    "cloudflare:@cf/openai/gpt-oss-120b"
+    "cloudflare:@cf/openai/gpt-oss-120b",
+    "cloudflare:@cf/zai-org/glm-4.7-flash",
+    "cloudflare:@cf/qwen/qwen3.8-27b"
   ],
   "paid": {
     "chat, daily_brief, explain_signal, scout_brief, findings_view, research_analyst, trade_readiness": "only the reader's own key, or a hosted key for a signed-in reader whose plan includes AI"

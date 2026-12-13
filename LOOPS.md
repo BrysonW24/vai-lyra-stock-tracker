@@ -19,11 +19,12 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 3b | Daily read (AI) | `daily-read.yml` at 09:05 + 10:05 UTC Tue-Sat; sends once per completed US session, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = daily_read` (session sent, bars, model, effort, tokens, cost, guard removals) | the operator's Telegram; the next firing (dedupe + budget pacing) | `test_daily_read.py`, `test_ai_read_guard.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
 | 3c | AI briefing (web research) | `ai-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per reader-local day, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = ai_briefing` (the checked items with their sources, how many were removed and why, model, searches, pages opened, tokens, cost, who was reached); `briefing_subscribers` (the no-account audience from `/subscribe`: channel, topics, holdings, status, last date served) | the operator's Telegram; every account through the notification router (`ai_briefing` events); every active subscriber - their own reorder of the same items - on Telegram through the app's bot or by email (Resend); the `/briefing` page; the next firing (dedupe, resend of an undelivered briefing, budget pacing, the repeat check; a subscriber already served today is skipped) | `test_ai_briefing.py`, `test_briefing_subscribers.py`, `check:app-columns` (both manifests), the workflow's failure pager |
 | 3d | Content record + review + reader feedback | every send writes its record; `content-review.yml` at 11:40 UTC Tue-Sat reviews; a reader's tap or reply lands at once | `ai_runs` rows for every message the workers send (`agent_name` daily_read / ai_briefing / morning_guide: the text as sent, the input, `prompt_version`, mode, tokens, cost) and for every review (`agent_name` content_judge: six pillar scores, reasons, advice flag, rubric version, owned by the operator); `content_feedback` (migration 060: one row per reader per message - 👍/👎, the reason pillar, a reply as a note) | the operator, reading the record, the reviews and the feedback side by side; the next night's review (anything unreviewed inside the lookback); a prompt change shows up as a new `prompt_version` next to the scores | `test_generation_record.py`, `test_content_judge.py`, the record tests in `test_daily_read.py` and `test_ai_briefing.py`, `src/lib/feedback/__tests__`, the webhook's `feedback.test.ts`, `check:app-columns` (both manifests), the workflow's failure pager |
+| 3l | Free content review (open model, no database, OFF until `FREE_CONTENT_REVIEW_ENABLED`) | `free-content-review.yml` at 23:20 UTC Mon-Fri, after the free read publishes; or by hand with `mode: eval` | nothing stored: the run summary (six pillar scores, the advice flag, the model, seconds, tokens) and a results artifact kept 30 days (the reasons) | a person reading the summary; `eval` scores each free model against the written reference verdicts in `tests/fixtures/content-review/` (exact, within one, mean distance, advice flag, better-above-worse) before anyone trusts its scores | `test_open_content_judge.py` (the borrowed rubric, the chain, the reading, the agreement maths), the workflow's failure pager |
 | 3e | Morning guide (engine only) | `morning-guide.yml` at 21:41, 22:41 and 23:13 UTC Mon-Fri; once per Sydney morning at or after 8:30am, only for a US session no guide has covered, after the scanner has scored its closing bar (the last firing sends regardless) | `stock_scanner_runs` rows with `job_name = morning_guide` (date sent, session, holdings, quotes, how many were closing quotes, earnings dates found) and an `ai_runs` record per guide (owned by the operator) | the operator's Telegram (with the feedback buttons); the next firing (dedupe by date and by session); the nightly review | `test_morning_guide.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
 | 3i | Reader guides and scheduled updates (engine only, OFF until `ENABLE_READER_GUIDE` or `ENABLE_SCHEDULED_UPDATES`) | `reader-guide.yml` hourly; per reader, at the morning and evening times and days saved in their preference profile (otherwise their digest time and 6pm, every day), quiet hours laid over, once per slot per Sydney date | `notification_events` (`reader_guide:<slot>:<reader>:<date>`), `ai_runs` (`reader_guide` / `reader_evening`, owned by the reader), `stock_scanner_runs` (`reader_guide`, counts only) | each holder's own channels; the next firing (dedupe); the nightly digest, which stands down for holders | `test_reader_guide.py`, the workflow's failure pager |
 | 3j | Delivery canary (OFF until `ENABLE_DELIVERY_CANARY`) | `delivery-canary.yml` hourly; the test account's two slots, once each per Sydney date | `notification_events` + `notification_deliveries` (`delivery_canary:<slot>:<account>:<date>`), `ai_runs` (`delivery_canary`), `stock_scanner_runs` (`delivery_canary`, counts only) | the same run reads the records back (due, claimed once, sent, recorded) and fails if one is missing | `test_delivery_canary.py`, the workflow's failure pager |
 | 3k | Send queue (OFF until `ENABLE_SEND_QUEUE`; migration 077) | each firing of `reader-guide.yml` and `delivery-canary.yml`; rows written a day ahead | `send_queue` (one row per person, kind, slot and date: due, claimed, sent, not_delivered, repeat, nothing or missed; kept 60 days) | the workers claim from it before sending; a closed window with nothing recorded is marked missed and counted in the run ledger, and the canary fails on its own | `test_send_queue.py` |
-| 3f | Free market read (open model, no database) | `free-daily-read.yml` at 21:35 UTC Mon-Fri and 09:05 UTC Tue-Sat; once per completed US session, whichever firing gets there first | Redis (`lyra:updates:`): `facts:<session>` (the rows the app served, with their hash), `read:<session>` (the published read: figures, prose or the reason there is none, the writer), `latest-read`, `rehearsal:<session>` | the `/updates` page (`/api/updates/latest`); the next firing (`published` on the facts answer stops a second read); the writer's own log of counts and reasons | `test_app_client.py`, `test_free_daily_read.py`, `test_free_read.py`, `src/lib/updates/__tests__` (incl. the facts contract fixture both sides read), `src/app/api/updates/*/__tests__`, the workflow's failure pager |
+| 3f | Free market read (open model, no database) | `free-daily-read.yml` at 21:35 UTC Mon-Fri, then 09:05 and 15:05 UTC every day as retries; once per completed US session, whichever firing gets there first; a served session that missed its read is caught up (`?session=`, up to five weekdays back) | Redis (`lyra:updates:`): `facts:<session>` (the rows the app served, with their hash), `read:<session>` (the published read: figures, prose or the reason there is none, the writer), `latest-read`, `rehearsal:<session>` | the `/updates` page (`/api/updates/latest`); the next firing (`published` on the facts answer stops a second read); the writer's own log of counts and reasons | `test_app_client.py`, `test_free_daily_read.py`, `test_free_read.py`, `src/lib/updates/__tests__` (incl. the facts contract fixture both sides read), `src/app/api/updates/*/__tests__`, the workflow's failure pager |
 | 3h | Free evening briefing (open model, no database) | `free-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per Sydney day, whichever firing gets there first | Redis (`lyra:updates:`): `briefing:<date>` (the items that passed, each with its source link), `briefing-dates`, `latest-briefing`, `rehearsal:briefing:<date>` | `/briefing` and `/updates` (ordered by the reader's book); the next night's run (the last 7 days of sources and headlines, so nothing repeats); the next firing (`published` stops a second briefing) | `test_free_evening_briefing.py`, `test_page_text.py`, `test_personalise_vector.py` + `personalise.test.ts` (one shared vector), `src/lib/updates/__tests__`, the briefing and publish route tests, the workflow's failure pager |
 | 3g | The circle (Telegram, invite-only, no database) | a member's message lands on the webhook at once; `circle-reads.yml` at 21:45, 22:15, 22:45 + 23:15 UTC Mon-Fri (morning) and 08:15, 08:45, 09:15 + 09:45 UTC Mon-Fri (evening) - one send and one retry at about 8:45am and 7:15pm Sydney in each half of daylight saving; once per member per read | Redis (`lyra:circle:`): `member:<chat>` (name, topics, holdings, read settings), `members`, `owners`, `turns:<chat>` (the last 12 turns, 7 days), `feedback` (the last 500 notes), `rating:<read>:<chat>`, `last-read`, `once:<key>`; the shared world board (`lyra:world:v1:*`, 10-30 minutes) | the member's private chat (answers, reads with 👍/👎); the owner's chat (every feedback note and every join, as it happens); `/read` re-sends the last read; the next firing (the read id is claimed once) | `src/lib/circle/__tests__` (incl. the circle policy invariants), `src/lib/world/__tests__`, the webhook's `circle-route.test.ts`, the workflow's failure pager |
 | 4 | Notification delivery | every event + nightly sweep | `notification_deliveries`, `notification_engagements` | sweep, relevance tuning | `/notification-health` chain |
@@ -408,8 +409,9 @@ a reader without passing two guards.
     once per session, stored in Redis with their sha256, and served unchanged after that
         |
         v
-  GitHub runner (free-daily-read.yml, 21:35 UTC Mon-Fri + 09:05 UTC Tue-Sat)
-    free_daily_read.py: fetch the facts -> build_facts / build_sheet / figure_sections (the paid
+  GitHub runner (free-daily-read.yml, 21:35 UTC Mon-Fri + 09:05 and 15:05 UTC daily)
+    free_daily_read.py: fetch the facts (the newest session; when it has its read, the newest
+    earlier weekday the app served without one, via ?session= from stored facts only) -> build_facts / build_sheet / figure_sections (the paid
     read's own code, in daily mode) -> narrate_open over OPEN_MODEL_CHAIN (hosted free tiers
     first when their keys exist; the floor is Lyra's own copy of Gemma 4 E4B on the runner,
     started only when the check step finds a read is needed) -> guard_ai_read + read_meaning on
@@ -427,8 +429,10 @@ a reader without passing two guards.
 ```
 
 What closes it: the `published` flag on the facts answer stops a second read for the session, so the
-second firing of the day (and the paid read's old hour) is a no-op that starts no model; a US
-holiday has no new session. A `rehearsal` is checked exactly the same way and stored where no reader
+retry firings are no-ops that start no model; a US holiday has no new session. A session that
+missed its read (a failed run, a held deployment) is caught up by a later firing, as long as the app
+served its facts - it answers `?session=` from the facts it stored then and never computes a past
+session (404 `not_served`), so nothing is written from facts the app did not serve. A `rehearsal` is checked exactly the same way and stored where no reader
 looks. The contract between the two sides is pinned by two files both test suites read:
 `contracts/updates/signature-vector.json` (one signed request) and `contracts/updates/facts-fixture.json`
 (what the app serves for a known set of names, written by the app's test and parsed by the real
@@ -510,6 +514,12 @@ What closes it: tomorrow's run reads the last seven days of published sources an
 not repeat them. A paywalled or script-only page is dropped, never replaced by the feed's summary.
 Open: it is shown in the app only - nobody is sent it yet (subscribers still depend on the paid
 briefing, which is switched off).
+
+The shadow (FREE_BRIEFING_SHADOW=1, or the `shadow` input by hand) runs the same evening with no publish
+secret and no publish call, and writes the guard's pass rate and each source and wording check to the
+run summary as counts. A week of those summaries is the evidence before FREE_BRIEFING_ENABLED is set.
+The chain asks free providers only (the runner's own copy, Groq, Cloudflare); any other provider
+named in OPEN_MODEL_CHAIN is left out.
 
 ## 4. The notification loop - deliver, hold, sweep, learn
 
@@ -893,7 +903,7 @@ means no code reads it back. A pull request opened before this check is covered 
 <!-- loops-jobs:start -->
 | Job | Loop | Note |
 | --- | --- | --- |
-| `free-briefing.yml` | 3h | scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1 |
+| `free-briefing.yml` | 3h | scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1; with FREE_BRIEFING_SHADOW at 1 the 09:20 UTC firing runs a shadow instead (nothing published or sent, the guard's counts in the run summary) |
 | `hourly-stock-scanner.yml` | 1 |  |
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
@@ -902,7 +912,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `content-review.yml` | 3d |  |
 | `daily-read.yml` | 3b |  |
 | `free-daily-read.yml` | 3f |  |
-| `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person |
+| `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person. Its free-evals suite scores the free chain (guard pass rate, figures right, sentences cut, zest, seconds and tokens per model, `free_evals.py`) |
 | `model-bakeoff-ts.yml` | 3f, 8 | hand-started; the chat and smart-money half of the bake-off, free Groq key only, its results file is read by a person |
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
@@ -918,6 +928,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `sync-solo-branch.yml` | 11 |  |
 | `model-eval-cadence.yml` | 13 | monthly; results are run artifacts |
 | `ops-alert-test.yml` | none | hand-started test of the failure pager |
+| `free-content-review.yml` | 3l | scheduled runs are off until the variable FREE_CONTENT_REVIEW_ENABLED is 1; `mode: eval` checks the free judges against reference verdicts |
 | `fetch-logos.yml` | none | hand-started (a manual run starts it); fetches each ticker's logo from the provider, then opens the logos pull request (images and manifest); it closes when that pull request is merged, and nothing reads it back after that |
 <!-- loops-jobs:end -->
 

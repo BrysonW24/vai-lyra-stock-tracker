@@ -38,6 +38,13 @@
     "only the door and the circle reach the gateway or the free pool",
     "only the door uses answerWith"
   ],
+  "src/lib/ai/__tests__/model-route-inventory.test.ts": [
+    "finds the model calls it is meant to find (the scan itself works)",
+    "lists every route that can ask a model, and nothing that cannot",
+    "names, for each route, the files that resolve its key - and they are on its import path",
+    "no module outside the resolver reads a paid key, so no route can build its own paid credentials",
+    "route"
+  ],
   "src/lib/ai/__tests__/policy-invariants.test.ts": [
     "every model-reaching route is auth/credential gated",
     "no route gets an answer without the door, which runs the output check",
@@ -45,6 +52,9 @@
     "run-agent enforces the guardrails verdict + schema validation",
     "sees the routes that reach a model, so the checks above are not passing on nothing",
     "the free-text prose guard runs the full guardrails engine"
+  ],
+  "src/lib/ai/eval/__tests__/feature-sets.test.ts": [
+    "matches the hosted targets the bake-off workflow runs"
   ],
   "src/lib/circle/__tests__/circle-policy.test.ts": [
     "cannot place an order or touch settings",
