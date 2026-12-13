@@ -34,12 +34,23 @@ export const FIGURE_SOURCES: Record<string, FigureSourceText> = {
     how: 'Wilder RSI uses the daily closing prices. The change compares this RSI with the previous daily bar.',
     age: 'The data time is when Lyra read the available daily bars, which can remain unchanged between sessions.',
   },
+  A09: {
+    source: 'Yahoo Finance daily closing prices read by Lyra.',
+    how: 'The MACD histogram is the 12- and 26-bar moving-average gap minus its 9-bar signal line. The change compares adjacent daily bars.',
+    age: 'The data time is when Lyra read the available daily bars; the calculation can remain unchanged between reads.',
+  },
 };
 
 export const STORED_HOURLY_RSI_SOURCE: FigureSourceText = {
   source: 'Lyra’s stored hourly market bars. The provider and read time were not stored with this RSI.',
   how: 'Wilder RSI uses the hourly closing prices from the last scanner run. The change compares adjacent hourly bars.',
   age: 'The candle time is the bar opening time, so it is not a source read time.',
+};
+
+export const STORED_HOURLY_MACD_SOURCE: FigureSourceText = {
+  source: 'Lyra’s stored hourly market bars. The original provider and read time were not stored with this MACD figure.',
+  how: 'The MACD histogram uses 12- and 26-bar moving averages and a 9-bar signal line on hourly closes. The change compares adjacent hourly bars.',
+  age: 'The candle time is the bar opening time, not a source read time.',
 };
 
 export function figureSourceText(id: string): FigureSourceText | null {
