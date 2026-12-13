@@ -32,7 +32,7 @@ export function StoredTables({ tables }: { tables: StoredTableData[] }) {
                   {rows.map((row, i) => (
                     <tr key={i}>
                       {spec.columns.map((c) => (
-                        <td key={c.key} className="px-2 py-1.5 tabular-nums text-ink-2">{Array.isArray(row[c.key]) ? (row[c.key] as string[]).join(', ') : row[c.key] ?? '-'}</td>
+                        <td key={c.key} className="px-2 py-1.5 tabular-nums text-ink-2">{Array.isArray(row[c.key]) ? (row[c.key] as string[]).join(', ') : c.words?.[String(row[c.key])] ?? row[c.key] ?? '-'}</td>
                       ))}
                       {spec.rowProvenance && (
                         <td className="px-2 py-1.5">

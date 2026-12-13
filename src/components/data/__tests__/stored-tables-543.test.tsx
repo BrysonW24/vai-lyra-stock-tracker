@@ -51,4 +51,16 @@ describe('row 543', () => {
     expect(container.textContent).toContain('AMD');
     expect(container.textContent).toContain('Source unspecified');
   });
+
+  it('says whether a market event figure is a one-day move or a fall from a high', () => {
+    const [events] = STORED_TABLES;
+    const rows = [
+      { session_date: '2026-12-10', subject: 'MSFT', kind: 'drawdown', direction: 'down', move_pct: -15.84 },
+      { session_date: '2026-12-10', subject: 'NBIS', kind: 'name_move', direction: 'down', move_pct: -9.88 },
+    ];
+    render(<StoredTables tables={[{ spec: events, rows, readAt: null, unavailable: false }]} />);
+    expect(screen.getByRole('columnheader', { name: 'Measured' })).toBeTruthy();
+    expect(screen.getByRole('row', { name: /MSFT/ }).textContent).toContain('Below 20-session high');
+    expect(screen.getByRole('row', { name: /NBIS/ }).textContent).toContain('One day');
+  });
 });

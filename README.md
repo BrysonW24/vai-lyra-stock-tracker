@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.307.0  2026-12-13  Stored data says how each move was measured
 0.296.0  2026-12-13  Company logos are back
 0.295.0  2026-12-13  No Simple and Full switch in Explore
 0.290.0  2026-12-13  No AI trial: AI stays free for every account
@@ -891,7 +892,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(484 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(485 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
