@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.234.0',
+    date: '2026-12-13',
+    title: 'Consistent sortable table headings for holdings and watch rules',
+    highlights: [
+      'Portfolio and Watchlist share described table headings and keyboard sorting for comparable values, with unknown readings last and the identifying and action cells held in place.',
+    ],
+  },
+  {
     version: '0.233.0',
     date: '2026-12-13',
     title: 'Solo setup skips unavailable alerts and phone forms read clearly',

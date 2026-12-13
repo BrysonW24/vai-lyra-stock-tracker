@@ -33,6 +33,26 @@ const headers = (container: HTMLElement) =>
 
 /** Row 418: value, gain and each holding in plain terms first; the detail behind More. */
 describe('the portfolio first view', () => {
+  it('sorts raw gain percentages, leaves unknown cost last and describes each heading', () => {
+    const portfolio = [
+      { ...holding, symbol: 'NVDA', unrealisedPnlPercent: 20 },
+      { ...holding, symbol: 'AMD', unrealisedPnlPercent: 9.8 },
+      { ...holding, symbol: 'AAPL', averagePrice: Number.NaN, unrealisedPnlPercent: Number.NaN },
+    ];
+    const { container } = render(<PortfolioView data={{ ...data, portfolio } as DashboardData} firstView />);
+    const table = container.querySelector('[data-view="table"] table') as HTMLTableElement;
+    const order = () => [...table.querySelectorAll('tbody tr td:first-child a')].map((link) => link.textContent?.trim());
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Unrealised P/L' }));
+    expect(order()).toEqual(['AMD', 'NVDA', 'AAPL']);
+    const pnlHead = [...table.querySelectorAll('th')].find((th) => th.textContent === 'Unrealised P/L') as HTMLTableCellElement;
+    expect(pnlHead.getAttribute('aria-sort')).toBe('ascending');
+    fireEvent.click(screen.getByRole('button', { name: /Sort by Unrealised P\/L, currently ascending/ }));
+    expect(order()).toEqual(['NVDA', 'AMD', 'AAPL']);
+    const heads = [...table.querySelectorAll('th')];
+    expect(heads.every((th) => th.scope === 'col' && Boolean(th.getAttribute('aria-description')))).toBe(true);
+    expect(heads.find((th) => th.textContent === 'Market Value')?.querySelector('button')).toBeNull();
+  });
+
   it('shows value and gain as the two first-view tiles, with detail counts folded', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const value = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;

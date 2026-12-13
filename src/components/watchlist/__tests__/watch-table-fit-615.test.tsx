@@ -24,6 +24,31 @@ function table() {
 }
 
 describe('the watchlist triggers table fits its box (row 615)', () => {
+  it('sorts checked raw gaps, keeps unknowns last and leaves action columns as actions', () => {
+    const priced = rows.slice(0, 3).map((row, index) => ({
+      ...row,
+      symbol: ['AAA', 'BBB', 'CCC'][index],
+      targetBuyZone: 100,
+      distanceToTarget: [9.8, -2, Number.NaN][index],
+      levelUnchecked: index === 2,
+    }));
+    const { container } = render(<WatchTriggers rows={priced} signals={demoDashboardData.signals} soloMode={false} />);
+    const t = container.querySelector('table') as HTMLTableElement;
+    const order = () => [...t.querySelectorAll('tbody > tr:not([data-watch-detail]) td:first-child a')].map((link) => link.textContent?.trim());
+    expect(order()).toEqual(['AAA', 'BBB', 'CCC']);
+    const sort = within(t).getByRole('button', { name: 'Sort by Gap, %' });
+    fireEvent.click(sort);
+    expect(order()).toEqual(['BBB', 'AAA', 'CCC']);
+    expect([...t.querySelectorAll('th')].find((th) => th.textContent === 'Gap, %')?.getAttribute('aria-sort')).toBe('ascending');
+    fireEvent.click(within(t).getByRole('button', { name: /Sort by Gap, %, currently ascending/ }));
+    expect(order()).toEqual(['AAA', 'BBB', 'CCC']);
+    const heads = [...t.querySelectorAll('th')];
+    expect(heads.every((th) => th.scope === 'col' && Boolean(th.getAttribute('aria-description')))).toBe(true);
+    expect(heads.find((th) => th.textContent === 'Current')?.querySelector('button')).toBeNull();
+    expect(classesOf(heads[0])).toContain('left-0');
+    expect(classesOf(heads[heads.length - 1])).toContain('right-0');
+  });
+
   it('has no fixed minimum width and keeps only the columns that judge a trigger', () => {
     const t = table();
     expect(classesOf(t).some((c) => /^min-w-/.test(c))).toBe(false);
