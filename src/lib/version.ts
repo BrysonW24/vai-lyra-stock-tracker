@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.251.0',
+    date: '2026-12-13',
+    title: 'The chat guard stops plain trade instructions and lets refusals through',
+    highlights: [
+      'Answers that tell you to buy, sell or move your money (Sell Samsung now, move your money into Europe, wait for a dip and then buy) are stopped, and a forecast like will keep beating the US is removed.',
+      'A plain refusal such as I cannot give financial advice is no longer stopped as if it were advice.',
+      'A word or figure quoted from a headline, such as doubles or 1.6T, keeps its sentence when the headline itself says it.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',
