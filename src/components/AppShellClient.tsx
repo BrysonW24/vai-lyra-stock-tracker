@@ -476,8 +476,11 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <ViewModeToggle mode={viewMode} />
             </span>
 
+            {/* Row 520, A8: a phone bar is logo, search and account. Below 640px the alert pill and the
+                Live Wire bell step out of the bar; the account menu carries both (its button opens on
+                the alert mode, and it lists Live Wire). */}
             {!signedOut && (
-              <>
+              <span className="hidden sm:contents">
             <AlertStatusBadge />
 
             {/* Live Wire shortcut - the feed is one tap from anywhere. The icon has no
@@ -490,7 +493,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             >
               <Bell size={16} />
             </Link>
-              </>
+              </span>
             )}
 
             {/* Megaphone -> in-product changelog (Wiz pattern). Amber dot = an UNSEEN release.
