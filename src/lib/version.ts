@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.249.0',
+    date: '2026-12-13',
+    title: 'The content review runs on free models',
+    highlights: [
+      'A free twin of the nightly content review scores the newest market read on the same six pillars and rubric, using free models only, against the fact sheet its writer was given.',
+      'An agreement check scores eight reference pieces with written verdicts, so each free model is measured against them before its scores are trusted.',
+      'It is off until the founder switches it on, and the paid review stays off.',
+    ],
+  },
+  {
     version: '0.248.0',
     date: '2026-12-13',
     title: 'Livelier free reads and briefing items',

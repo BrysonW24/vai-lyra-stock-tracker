@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.249.0] - 2026-12-13
+
+The content review runs on free models.
+
+### Changed
+
+- A free twin of the nightly content review scores the newest market read on the same six pillars and rubric, using free models only, against the fact sheet its writer was given.
+- An agreement check scores eight reference pieces with written verdicts, so each free model is measured against them before its scores are trusted.
+- It is off until the founder switches it on, and the paid review stays off.
+
 ## [0.248.0] - 2026-12-13
 
 Livelier free reads and briefing items.
@@ -4952,7 +4962,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...HEAD
+[0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...v0.249.0
 [0.248.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.245.0...v0.248.0
 [0.245.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...v0.245.0
 [0.244.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.244.0
