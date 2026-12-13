@@ -41,6 +41,24 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.300.0',
+    date: '2026-12-13',
+    title: 'New sentences start new lines, beginning with four notices',
+    highlights: [
+      'The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.',
+      'The Updates link in the briefing notice no longer breaks its sentence in two on a phone.',
+    ],
+  },
+  {
+    version: '0.296.0',
+    date: '2026-12-13',
+    title: 'Company logos are back',
+    highlights: [
+      'Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.',
+      'Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.',
+    ],
+  },
+  {
     version: '0.295.0',
     date: '2026-12-13',
     title: 'No Simple and Full switch in Explore',

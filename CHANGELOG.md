@@ -24,6 +24,24 @@ Chat answers stay inside their box.
 
 - A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.
 
+## [0.300.0] - 2026-12-13
+
+New sentences start new lines, beginning with four notices.
+
+### Changed
+
+- The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.
+- The Updates link in the briefing notice no longer breaks its sentence in two on a phone.
+
+## [0.296.0] - 2026-12-13
+
+Company logos are back.
+
+### Changed
+
+- Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.
+- Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.
+
 ## [0.295.0] - 2026-12-13
 
 No Simple and Full switch in Explore.
@@ -5283,7 +5301,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...HEAD
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
-[0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.302.0
+[0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
+[0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
 [0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.295.0
 [0.290.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.290.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
