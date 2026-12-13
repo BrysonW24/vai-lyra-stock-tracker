@@ -130,9 +130,10 @@ def test_a_failed_request_becomes_a_public_safe_reason(status, reason):
 
 
 def test_an_unreachable_provider_is_a_connection_failure_not_an_exception():
-    for failure in (requests.ConnectionError("refused"), requests.Timeout("slow")):
+    # A timeout is named apart, so the daily usage total can count it (ai_usage `timeout`).
+    for failure, reason in ((requests.ConnectionError("refused"), "connection"), (requests.Timeout("slow"), "timeout")):
         outcome = _call("groq:openai/gpt-oss-120b", Recorder(failure))
-        assert outcome.reason == "connection" and not outcome.ok
+        assert outcome.reason == reason and not outcome.ok
 
 
 def test_a_reasoning_field_the_endpoint_refuses_is_dropped_and_the_request_asked_again():

@@ -33,6 +33,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 6 | Macro + calendar | hourly snap + seasonal crons | `market_context_snapshots`, calendar events | dashboard strips, loop 3 baselines | RBA no-number degradation |
 | 7 | Horizon-2 workers | nightly 22:05 UTC | events, IPOs, fundamentals, news, hype | calendar, radar, detail pages | worker-failures reporter |
 | 8 | AI copilot | user chat | `chat_turns`, `ai_runs`, the pool's daily tally (Redis) | twin memory, gap-miner, `/ai-ops` (last 30 days of `ai_runs`, last 7 of the tally), the ops chat | budgets, injection fence, `model-door.test.ts`, eval sets, `/ai-quality` |
+| 8b | AI usage (every worker call to an open model) | each call, as it happens | the run summary's "AI calls" table (component, provider, model, outcome, seconds, tokens - never text); with the Upstash pair as Actions secrets, the rollup shared with the app: `lyra:ai-usage:<Sydney day>:<component>:<provider>:<model>` (calls, ok, failed, rate_limited, timeout, latency_ms, tokens, one latency bucket a call, and the chain outcomes fell_next / fell_figures / guard_cut) plus `lyra:ai-usage:index:<day>`, both kept 30 days | a person opening a run; `python -m workers.stock_scanner.ai_usage report` (the last 7 days); the app's owner page reads the same keys | `test_ai_usage.py`, `test_open_model.py` |
 | 9 | Paper bot | signals + user commands | intents, orders, positions, equity snapshots | cockpit, approval gate | signed-capability approval |
 | 10 | Data economics | nightly 22:05 UTC | the gate report itself | founder (ratifies pruning) | `check:data-economics` tripwires |
 | 11 | Release | every push | `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
@@ -965,7 +966,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `notification_engagements` | 4 | written, never read |
 | `notification_events` | 4 |  |
 | `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
-| `message_events` | 4 | only `delivered` is written; rated, muted and stopped have no writer yet |
+| `message_events` | 4 | `delivered` at each send; `rated`, `stopped` and `muted` from the Telegram webhook (a thumb, STOP, or a mute button: a name, the daily summary or the weekly report). A mute set on the web settings page is tied to no message and is not logged |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |

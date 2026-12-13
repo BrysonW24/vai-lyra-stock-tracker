@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { PriceLine } from '@/components/visual/SharedVisuals';
+import { SourceLink } from '@/components/SourceLink';
+import { yahooHistoryUrl } from '@/lib/source-urls';
 import { readLevel } from '@/lib/level-splits';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
@@ -41,7 +43,9 @@ export function TickerMonthPrice({ symbol, series, solo = false, accountLevel, a
       <h2 id="ticker-month-price" className="text-sm font-semibold text-ink">One month of daily prices</h2>
       {series && series.points.length >= 2 ? (
         <>
-          <p className="text-xs text-ink-2">Yahoo Finance · daily prices through the last available completed session</p>
+          <p className="text-xs text-ink-2">Daily prices through the last available completed session.</p>
+          {/* Row 525: the chart's source opens the original price history, not just its name in words. */}
+          <SourceLink name="Yahoo Finance price history" href={yahooHistoryUrl(symbol)} className="-ml-2" />
           <PriceLine points={series.points} currency={series.currency} level={level} />
           {note && <p className="mt-2 text-xs text-ink-2">{note}</p>}
         </>

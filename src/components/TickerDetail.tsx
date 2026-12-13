@@ -13,6 +13,8 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
 import { FigureSource } from '@/components/FigureSource';
+import { SourceLink } from '@/components/SourceLink';
+import { yahooQuoteUrl } from '@/lib/source-urls';
 import { SignalFigureSource } from '@/components/SignalFigureSource';
 import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
@@ -119,6 +121,10 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
             <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
           <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
+          {/* Row 525: the price names its source as a link to the original quote page, with when Lyra read it. */}
+          {signal.sample !== true && (
+            <SourceLink name="Yahoo Finance" href={yahooQuoteUrl(signal.symbol)} readAt={signal.lastUpdated} className="justify-self-end lg:col-span-2" />
+          )}
         </div>
       </div>
 

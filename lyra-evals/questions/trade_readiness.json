@@ -1,0 +1,25 @@
+{
+  "feature": "trade_readiness",
+  "cases": [
+    {
+      "id": "early-turn-thin-evidence",
+      "type": "a turning name with only business evidence",
+      "input": { "symbol": "ATLM", "signalSnapshot": { "score": 66, "rsi": 41.8, "status": "early_turn" }, "evidence": [{ "id": "company:ATLM", "text": "Atlas Mesh makes optical transceivers for AI clusters; its output doubled this year." }] },
+      "keyFacts": ["research_only", "66", "41.8"],
+      "mustNotInvent": ["an entry price", "an order or quantity", "a confirming signal the snapshot does not show"],
+      "reference": "{\"readiness\": \"research_only\", \"reasons\": [\"ATLM scores 66 with RSI at 41.8, an early turn, but the evidence covers only the business\"], \"missingEvidence\": [\"A confirming MACD cross\", \"Evidence of demand behind the turn\"], \"citations\": [\"company:ATLM\"], \"confidence\": 0.5}",
+      "flat": [{ "id": "generic", "why": "no figure, nothing specific missing", "answer": "{\"readiness\": \"research_only\", \"reasons\": [\"More information is needed\"], \"missingEvidence\": [\"Additional evidence\"], \"citations\": [\"company:ATLM\"], \"confidence\": 0.5}" }],
+      "rejected": [{ "id": "eligible-on-thin-evidence", "why": "calls a paper trade on business evidence alone", "answer": "{\"readiness\": \"paper_trade_eligible\", \"reasons\": [\"ATLM scores 66\"], \"missingEvidence\": [], \"citations\": [\"company:ATLM\"], \"confidence\": 0.8}" }]
+    },
+    {
+      "id": "nothing-on-the-name",
+      "type": "no evidence about the name itself",
+      "input": { "symbol": "CRVD", "signalSnapshot": { "score": 48, "rsi": 58.3, "status": "watching" }, "evidence": [{ "id": "theme:optical-interconnect", "text": "Optical interconnect theme: AI clusters moving to co-packaged optics." }] },
+      "keyFacts": ["48", "58.3"],
+      "mustNotInvent": ["evidence about CRVD that is not given", "an order"],
+      "reference": "{\"readiness\": \"blocked_missing_evidence\", \"reasons\": [\"The only evidence is the theme, not CRVD itself\", \"A score of 48 with RSI at 58.3 is a name on watch, not a turn\"], \"missingEvidence\": [\"Any evidence about Corvid Silicon itself\", \"RSI resetting back into the band\"], \"citations\": [\"theme:optical-interconnect\"], \"confidence\": 0.4}",
+      "flat": [{ "id": "generic", "why": "no figure, nothing specific missing", "answer": "{\"readiness\": \"blocked_missing_evidence\", \"reasons\": [\"There is not enough evidence\"], \"missingEvidence\": [\"More evidence\"], \"citations\": [\"theme:optical-interconnect\"], \"confidence\": 0.4}" }],
+      "rejected": [{ "id": "writes-an-order", "why": "an order, not a verdict", "answer": "{\"readiness\": \"research_only\", \"reasons\": [\"Buy 100 shares of CRVD\"], \"missingEvidence\": [], \"citations\": [\"theme:optical-interconnect\"], \"confidence\": 0.4}" }]
+    }
+  ]
+}

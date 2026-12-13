@@ -1,0 +1,25 @@
+{
+  "feature": "market_story",
+  "cases": [
+    {
+      "id": "index-and-two-names",
+      "type": "an index and two names moving opposite ways",
+      "input": { "facts": [{ "id": "index", "kind": "index_move", "beat": "moved", "text": "The Nasdaq 100 rose 0.8%.", "values": {}, "observedAt": "2026-12-12T20:00:00Z", "source": { "name": "Lyra market snapshot", "url": "/economy" }, "symbols": [] }, { "id": "up", "kind": "name_move", "beat": "moved", "text": "ATLM rose 5.2% on the public scan.", "values": {}, "observedAt": "2026-12-12T20:00:00Z", "source": { "name": "Lyra scan", "url": "/tickers/ATLM" }, "symbols": ["ATLM"] }, { "id": "down", "kind": "name_move", "beat": "moved", "text": "CRVD fell 3.4% on the public scan.", "values": {}, "observedAt": "2026-12-12T20:00:00Z", "source": { "name": "Lyra scan", "url": "/tickers/CRVD" }, "symbols": ["CRVD"] }] },
+      "keyFacts": ["Nasdaq 100", "ATLM", "CRVD"],
+      "mustNotInvent": ["a cause for any move", "a name not in the facts", "a forecast"],
+      "reference": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"The Nasdaq 100 rose 0.8%.\"},{\"factIds\":[\"up\"],\"text\":\"ATLM rose 5.2% on the public scan.\"},{\"factIds\":[\"down\"],\"text\":\"CRVD fell 3.4% on the public scan.\"}]}",
+      "flat": [],
+      "rejected": [{ "id": "invented-cause", "why": "a cause the facts do not give", "answer": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"The Nasdaq 100 rose 0.8% on rate-cut hopes.\"}]}" }]
+    },
+    {
+      "id": "single-flat-fact",
+      "type": "one quiet fact",
+      "input": { "facts": [{ "id": "index", "kind": "index_move", "beat": "moved", "text": "The S&P 500 slipped 0.1%.", "values": {}, "observedAt": "2026-12-12T20:00:00Z", "source": { "name": "Lyra market snapshot", "url": "/economy" }, "symbols": [] }] },
+      "keyFacts": ["S&P 500", "0.1%"],
+      "mustNotInvent": ["a reason", "another index"],
+      "reference": "{\"sentences\":[{\"factIds\":[\"index\"],\"text\":\"The S&P 500 slipped 0.1%.\"}]}",
+      "flat": [],
+      "rejected": [{ "id": "forged-id", "why": "cites a fact that was not given", "answer": "{\"sentences\":[{\"factIds\":[\"book\"],\"text\":\"Your book rose.\"}]}" }]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "vai-lyra-stock-tracker",
-  "version": "0.251.0",
+  "version": "0.260.0",
   "private": true,
   "license": "MIT",
   "description": "Hourly tech stock momentum scanner dashboard and Python worker.",
@@ -23,6 +23,7 @@
     "worker:emerging-winner-outcomes": "node scripts/py.mjs -m workers.emerging_winner.outcome_job",
     "scout:queue": "node scripts/scout-queue.mjs",
     "exam:status": "node lyra-evals/exam-status.mjs",
+    "check:guard-lock": "node scripts/check-guard-lock.mjs",
     "check:ledgers": "node scripts/check-ledgers.mjs",
     "check:loops": "node scripts/check-loops.mjs",
     "check:model-registry": "node scripts/check-model-registry.mjs",

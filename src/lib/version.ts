@@ -23,6 +23,66 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.260.0',
+    date: '2026-12-13',
+    title: 'The AI checks run on every change, and the guardrails are locked',
+    highlights: [
+      'Every pull request now runs its own "evals" check: each saved good answer must still pass, each known-bad answer must still fail, and every guard and judge test must hold. No model is asked, so it uses no free allowance.',
+      'The guardrails are locked: a change to any of them fails that check unless the same change updates the lock, so a guard can only move where a person sees it move.',
+    ],
+  },
+  {
+    version: '0.259.0',
+    date: '2026-12-13',
+    title: 'The free AI models are now graded on what a reader needs',
+    highlights: [
+      'Every app AI feature, circle chat included, now has test questions with the facts a good answer must state and the claims it must never make. A second free model reads each answer in the weekly test and says whether it is accurate, what it left out and whether it is worth reading.',
+      'Answers are also scored for zest: naming the stocks and figures, saying what changed and what to watch, in short plain sentences with no filler or stacked hedges.',
+      'The weekly scorecard shows speed, tokens, accuracy and zest for each feature and model, with a proposed model order for the founder to approve. Nothing changes by itself. The weekly test now runs early on Sunday morning, Sydney time, with a hard cap of 200 requests.',
+    ],
+  },
+  {
+    version: '0.258.0',
+    date: '2026-12-13',
+    title: 'Mutes on your message log, and a digest that says who it reached',
+    highlights: [
+      'Muting a name, or turning off the daily summary or weekly report, from the buttons under a Telegram message now shows on your message log against the message you muted from. The value says what went quiet - a ticker or a summary - never the words.',
+      'The nightly digest, the Friday weekly report and the monthly, quarterly and yearly reviews now log one line per reader: reached, already sent, held back by the router (with its reason), failed, or skipped and why (summary off, guide sent instead, slot already sent, settings unreadable, no review due). Each job ends on a tally, so a night of zero sends says why.',
+    ],
+  },
+  {
+    version: '0.256.0',
+    date: '2026-12-13',
+    title: 'The weekly stock list writes again, and worker reads count every row',
+    highlights: [
+      'The weekly reference stock list stopped at the ASX: Finnhub answers a list outside the plan with the same 401 as a wrong key, so every run threw away the US list it already had and wrote nothing. A 401 on one exchange is now that exchange refused; the key counts as refused only when no list answered. The ASX code is corrected to AX.',
+      'A database set to send fewer than 1000 rows per response used to end every paged worker read after its first page, silently. A short page is now checked with a one-row read, and a capped server is read to the end with a warning.',
+      'The nightly component efficacy ledger read at most 20,000 outcomes and 20,000 scores, so once a table passed that its counts and win rates covered only part of the evidence. It now reads both tables to the end.',
+    ],
+  },
+  {
+    version: '0.254.0',
+    date: '2026-12-13',
+    title: 'Real filings, insider trades and news that names the right company',
+    highlights: [
+      'A US company page now shows its insider Form 4 purchases and sales from the last 90 days, read from SEC EDGAR, each linked to its filing. A name SEC does not cover says so.',
+      'News and event rows on the Wire open the original article or event page, with when Lyra read it.',
+      'A ticker page links its price to the Yahoo Finance quote page and its month of prices to the price history.',
+      'Filings & Evidence lists what the scanned companies filed with SEC in the last 30 days, each opening the filing, in place of the example set.',
+      'A news story is filed only under the companies it names. Before, every story was filed under all 15 tracked names, so unrelated news showed as NVDA news.',
+    ],
+  },
+  {
+    version: '0.253.0',
+    date: '2026-12-13',
+    title: 'Every free-model call is on the record',
+    highlights: [
+      'Each call a nightly job makes to an open model adds one line to its run summary: the job, provider, model, outcome, seconds and tokens, never the text.',
+      'With the shared store configured, the calls also add up per Sydney day, job and model for 30 days in the same shape the app uses - successes, failures, rate limits, timeouts and how quickly each answered - and one command reads the last week back.',
+      'The free read now names its writer by model, not by the file the runner loaded it from.',
+    ],
+  },
+  {
     version: '0.251.0',
     date: '2026-12-13',
     title: 'The chat guard stops plain trade instructions and lets refusals through',

@@ -21,12 +21,14 @@ from urllib.parse import urlparse
 from workers.finnhub_http import FinnhubError, FinnhubKeyRefused, finnhub_get
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
 LOGGER = get_logger("reference_stocks")
 
-# Finnhub exchange code -> the suffix a Yahoo-style symbol carries. US names carry none.
-EXCHANGES = {"US": "", "AU": ".AX"}
+# Finnhub exchange code -> the suffix a Yahoo-style symbol carries. US names carry none. Finnhub's
+# code for the ASX is "AX".
+ASX_EXCHANGE = "AX"
+EXCHANGES = {"US": "", ASX_EXCHANGE: ".AX"}
 # Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
 BATCH = int(os.environ.get("REFERENCE_STOCKS_BATCH", "2400"))
 COMMON = "Common Stock"
@@ -92,24 +94,37 @@ def listed(
     One exchange refusing (a free key is not allowed every exchange's list) does not stop the others:
     the refusal is named, logged and recorded in `refused`, and the ASX falls back to its own public
     file. It raises only when no exchange answered at all.
+
+    Finnhub answers a list the plan does not cover with HTTP 401, the same status as a wrong key (its
+    free plan lists US names only, so the ASX list is always a 401). A 401 therefore means "the key is
+    refused" only when no exchange answered: once one list came back, the key works and the 401 was
+    that exchange's plan. Every 10 Dec 2026 run died here, after the US list had already answered.
     """
     found: dict[str, str] = {}
     refused = refused if refused is not None else {}
     asx_fallback = ASX_FALLBACK_ON if asx_fallback is None else asx_fallback
+    answered = False
+    key_refusal: FinnhubKeyRefused | None = None
     for exchange, suffix in EXCHANGES.items():
         try:
             rows = get("stock/symbol", {"exchange": exchange}, api_key, timeout=60) or []
-        except FinnhubKeyRefused:
-            raise  # the key itself is refused: every exchange will be, and nothing may be written
+        except FinnhubKeyRefused as exc:
+            key_refusal = key_refusal or exc
+            refused[exchange] = f"stock/symbol: HTTP 401 - the {exchange} list is not on this Finnhub plan"
+            LOGGER.warning("Finnhub refused the %s symbol list (HTTP 401)", exchange)
+            continue
         except FinnhubError as exc:
             refused[exchange] = str(exc)
             LOGGER.warning("Finnhub refused the %s symbol list (%s)", exchange, exc)
-            rows = []
+            continue
+        answered = True
         for row in rows:
             if row.get("type") != COMMON or not row.get("symbol"):
                 continue
             found[symbol_of(str(row["symbol"]), suffix)] = str(row.get("description") or row["symbol"]).title()
-    if asx_fallback and ("AU" in refused or not any(s.endswith(".AX") for s in found)):
+    if key_refusal is not None and not answered:
+        raise key_refusal  # no list answered and at least one said 401: the key itself is refused, write nothing
+    if asx_fallback and (ASX_EXCHANGE in refused or not any(s.endswith(".AX") for s in found)):
         try:
             from_asx = asx()
             found.update(from_asx)
@@ -164,22 +179,9 @@ def table_missing(client: Any) -> bool:
         raise
 
 
-PAGE_ROWS = 1000  # PostgREST caps a response at 1000 rows whatever .limit() says
-
-
 def stored_rows(client: Any) -> list[dict[str, Any]]:
     """Every stored (symbol, profiled_at), page by page, so past 1000 names none are mistaken for new."""
-    rows: list[dict[str, Any]] = []
-    while True:
-        page = (
-            client.table("reference_stocks").select("symbol,profiled_at").order("symbol")
-            .range(len(rows), len(rows) + PAGE_ROWS - 1).execute().data
-        ) or []
-        if not page:
-            return rows
-        rows.extend(page)
-        if len(page) < PAGE_ROWS:
-            return rows
+    return every_row(lambda: client.table("reference_stocks").select("symbol,profiled_at").order("symbol"))
 
 
 def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None, asx: Callable[[], dict[str, str]] = asx_listed, asx_fallback: bool | None = None) -> dict[str, int]:
@@ -188,7 +190,7 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
     symbols = listed(api_key, get, refused, asx, asx_fallback)
     # A name listed only by the ASX file (Finnhub refused the ASX) would be refused a profile too:
     # it is stored by name and code alone, and no profile call is spent on it.
-    unprofilable = {s for s in symbols if s.endswith(".AX")} if "AU" in refused else set()
+    unprofilable = {s for s in symbols if s.endswith(".AX")} if ASX_EXCHANGE in refused else set()
     profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored_rows(client)}
     written = skipped = failed = 0
     for symbol in order(symbols, profiled, priority)[:batch]:

@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+/**
+ * Row 524: /filings lists what the scanned companies actually filed with SEC, each opening the filing,
+ * instead of an example set marked SAMPLE.
+ */
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const store = new Map<string, unknown>();
+vi.mock('@/lib/cache', () => ({
+  cacheGet: async (key: string) => store.get(key) ?? null,
+  cacheSet: async (key: string, value: unknown) => void store.set(key, structuredClone(value)),
+}));
+
+import { filingCovers, readSecFilings, recentFilings } from '@/lib/sec/filings-live';
+import { FilingsView } from '@/components/filings/FilingsView';
+
+afterEach(cleanup);
+beforeEach(() => store.clear());
+
+const NOW = Date.parse('2026-12-13T00:00:00Z');
+
+const SUBMISSIONS = {
+  filings: {
+    recent: {
+      form: ['8-K', '4', '10-Q', '8-K', '10-K'],
+      filingDate: ['2026-12-10', '2026-12-09', '2026-11-20', '2026-12-01', '2026-02-01'],
+      accessionNumber: ['0001045810-26-000200', '0001045810-26-000199', '0001045810-26-000150', '0001045810-26-000180', '0001045810-26-000010'],
+      primaryDocument: ['nvda-20261210.htm', 'xslF345X05/f4.xml', 'nvda-20261026.htm', 'nvda-20261201.htm', 'nvda-10k.htm'],
+      items: ['2.02,9.01', '', '', '5.02', ''],
+    },
+  },
+};
+
+describe('what a filing covers', () => {
+  it('names 8-K items in words and leaves the exhibit item out', () => {
+    expect(filingCovers('8-K', '2.02,9.01')).toBe('Current report: results of operations');
+    expect(filingCovers('8-K', '5.02,4.01')).toBe('Current report: director or officer change, item 4.01');
+    expect(filingCovers('10-Q', undefined)).toBe('Quarterly report');
+  });
+
+  it('keeps 8-K, 10-Q and 10-K filings from the last 30 days, newest first, each linked to its document', () => {
+    const rows = recentFilings('NVDA', 1045810, SUBMISSIONS, NOW, '2026-12-13T00:00:00Z');
+    expect(rows.map((row) => `${row.form} ${row.filed}`)).toEqual(['8-K 2026-12-10', '8-K 2026-12-01', '10-Q 2026-11-20']);
+    expect(rows[0]!.url).toBe('https://www.sec.gov/Archives/edgar/data/1045810/000104581026000200/nvda-20261210.htm');
+  });
+});
+
+describe('reading the scanned names from SEC', () => {
+  it('reads each company index once and lists their filings', async () => {
+    const calls: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('company_tickers.json')) return Response.json({ 0: { cik_str: 1045810, ticker: 'NVDA' } });
+      if (url.includes('CIK0001045810')) return Response.json(SUBMISSIONS);
+      return new Response('', { status: 404 });
+    }) as typeof fetch;
+    const board = await readSecFilings({ nowMs: NOW, fetchImpl, spacingMs: 0, budgetMs: 10_000 });
+    expect(board.unavailable).toBe(false);
+    expect(board.pending).toBe(0);
+    expect(board.rows.map((row) => row.symbol)).toEqual(['NVDA', 'NVDA', 'NVDA']);
+    expect(calls.filter((url) => url.includes('/submissions/'))).toHaveLength(1);
+  });
+
+  it('says SEC could not be read when it refuses, rather than "no filings"', async () => {
+    const refused = (async () => new Response('', { status: 429 })) as unknown as typeof fetch;
+    const board = await readSecFilings({ nowMs: NOW, fetchImpl: refused, spacingMs: 0 });
+    expect(board.unavailable).toBe(true);
+    expect(board.rows).toEqual([]);
+  });
+});
+
+describe('the /filings screen with a live read', () => {
+  it('shows real filings with a link to each, and no sample label', () => {
+    render(
+      <FilingsView
+        live={{
+          read: 1,
+          pending: 0,
+          unavailable: false,
+          rows: [{ symbol: 'NVDA', name: 'NVIDIA', form: '8-K', filed: '2026-12-10', covers: 'Current report: results of operations', url: 'https://www.sec.gov/Archives/edgar/data/1045810/000104581026000200/nvda-20261210.htm', readAt: '2026-12-13T00:00:00Z' }],
+        }}
+      />,
+    );
+    expect(screen.getByText(/NVIDIA - Current report: results of operations/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Source: SEC EDGAR 8-K/ }).getAttribute('href')).toContain('nvda-20261210.htm');
+    expect(document.querySelector('[data-label="sample"]')).toBeNull();
+  });
+
+  it('says plainly when SEC could not be read', () => {
+    render(<FilingsView live={{ read: 0, pending: 63, unavailable: true, rows: [] }} />);
+    expect(screen.getByText(/SEC EDGAR could not be read just now/)).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});

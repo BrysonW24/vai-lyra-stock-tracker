@@ -23,6 +23,7 @@ secret = clean no-op.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
@@ -32,7 +33,12 @@ from workers.stock_scanner.config import Settings
 from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.models import PortfolioPosition
-from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.notification_dispatch import (
+    dispatch_notification,
+    log_dispatch_outcome,
+    log_dispatch_skip,
+    tally_outcomes,
+)
 from workers.stock_scanner.reader_day import reader_date, reader_zone
 from workers.stock_scanner.send_queue import open_queue, queued_send
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -380,19 +386,30 @@ def send_periodic_reviews(
     queue = open_queue(client) if client else None
     sent = 0
     unreadable = 0
+    # One line per reader (and per review sent), and a tally at the end: "reviews=0" alone never said why (row 607).
+    outcomes: Counter[str] = Counter()
+
+    def note(job: str, outcome: str) -> None:
+        outcomes[f"{job} {outcome}"] += 1
+
     for user_id in user_ids:
         try:
             prefs = repo.load_user_alert_preferences(user_id)
         except Exception as exc:  # noqa: BLE001 - unknown preferences means send nothing
             unreadable += 1
             LOGGER.error("An account's alert preferences could not be read: %s", type(exc).__name__)
+            note("review", log_dispatch_skip(LOGGER, "review", user_id, "prefs_unreadable"))
             if unreadable == len(user_ids):
                 raise
             continue
         if not _reviews_enabled(prefs):
+            note("review", log_dispatch_skip(LOGGER, "review", user_id, "reviews_off"))
             continue
         # Due on THIS reader's calendar: a Sydney reader on 1 January is past the December month-end already.
         targets = review_targets(now, reader_zone(user_id))
+        if not targets:
+            # Most nights: no week, month, quarter or year ended on this reader's calendar.
+            note("review", log_dispatch_skip(LOGGER, "review", user_id, "none_due"))
         for target in targets:
             performance = portfolio_performance_for_user(repo, settings, user_id, target.window_start)
             title, body, payload = compose_review(target, performance)
@@ -421,7 +438,10 @@ def send_periodic_reviews(
                 performance_pct=performance.performance_pct if performance else None,
             ))
             if result is None:
-                continue  # another run holds or has sent this slot
+                # Another run holds or has sent this slot.
+                note(target.notification_type, log_dispatch_skip(LOGGER, target.notification_type, user_id, "slot_taken", period=target.period_key))
+                continue
+            note(target.notification_type, log_dispatch_outcome(LOGGER, target.notification_type, user_id, result, period=target.period_key))
             repo.save_alert(
                 signal_id=None,
                 # Market-wide like the digest: stock_alerts.symbol is a ticker FK, so NULL.
@@ -439,4 +459,5 @@ def send_periodic_reviews(
                 LOGGER.info(
                     "Review sent: type=%s period=%s", target.notification_type, target.period_key
                 )
+    LOGGER.info("Review readers: %s", tally_outcomes(outcomes))
     return sent

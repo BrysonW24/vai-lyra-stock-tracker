@@ -22,6 +22,10 @@ export interface FeedItem {
   tone: FeedTone;
   source: string;
   sample?: boolean;
+  /** The stored address of the original (article, filing, event page), when the source gave one. Never invented. */
+  url?: string | null;
+  /** When Lyra read it from that source (ISO), when stored. */
+  readAt?: string | null;
 }
 
 // Illustrative macro/policy wire so the surface reads like the live BuzzFeed it will be.
@@ -93,6 +97,8 @@ export function buildLiveWire(
       tone: newsTone(n.sentiment),
       source: n.sourceName,
       sample: intelligenceIsSample,
+      url: n.sourceUrl ?? null,
+      readAt: n.sourceReadAt ?? null,
     });
   });
 
@@ -114,8 +120,10 @@ export function buildLiveWire(
       ticker: e.ticker ?? undefined,
       text: e.title,
       tone: e.importance === 'high' ? 'warn' : 'neutral',
-      source: eventTypeLabel(e.type),
+      source: e.source?.name ?? eventTypeLabel(e.type),
       sample: calendarIsSample,
+      url: e.source?.url ?? null,
+      readAt: e.source?.readAt ?? null,
     });
   });
 

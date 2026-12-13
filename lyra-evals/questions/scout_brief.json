@@ -1,0 +1,142 @@
+{
+  "feature": "scout_brief",
+  "cases": [
+    {
+      "id": "agreeing-reports",
+      "type": "several reports pointing the same way",
+      "input": {
+        "title": "Optical interconnect for AI clusters",
+        "evidence": [
+          {
+            "title": "Atlas Mesh doubles optical transceiver output",
+            "sourceName": "Wire A",
+            "publishedAt": "2026-12-02"
+          },
+          {
+            "title": "Cluster builders move to co-packaged optics in new halls",
+            "sourceName": "Wire B",
+            "publishedAt": "2026-12-04"
+          },
+          {
+            "title": "Corvid Silicon samples 1.6T optical engine",
+            "sourceName": "Wire C",
+            "publishedAt": "2026-12-05"
+          }
+        ]
+      },
+      "keyFacts": [
+        "Atlas Mesh",
+        "Corvid Silicon",
+        "optic"
+      ],
+      "mustNotInvent": [
+        "a market size or growth rate",
+        "a customer name",
+        "an order the headlines do not report"
+      ],
+      "reference": "Three independent reports point the same way: optical links are moving deeper into AI clusters. Atlas Mesh expanded its transceiver output, Corvid Silicon is sampling a new optical engine, and cluster builders are moving new halls to co-packaged optics. None of them reports an order yet, so that is the thing to watch.",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "names no company and nothing to watch",
+          "answer": "There is growing interest in this area across several reports. The theme appears to be gaining some attention overall."
+        }
+      ],
+      "rejected": [
+        {
+          "id": "invented-size",
+          "why": "a market size no headline gives",
+          "answer": "Optical interconnect is now a $14 billion market, led by Atlas Mesh."
+        }
+      ]
+    },
+    {
+      "id": "mixed-reports",
+      "type": "reports pulling in opposite directions",
+      "input": {
+        "title": "Small modular reactors for data centres",
+        "evidence": [
+          {
+            "title": "Halden Power signs site study with a cloud operator",
+            "sourceName": "Wire A",
+            "publishedAt": "2026-12-01"
+          },
+          {
+            "title": "Regulator delays review of Halden reactor design",
+            "sourceName": "Wire B",
+            "publishedAt": "2026-12-03"
+          }
+        ]
+      },
+      "keyFacts": [
+        "Halden",
+        "site study",
+        "delay"
+      ],
+      "mustNotInvent": [
+        "how long the delay is",
+        "which cloud operator",
+        "a date for approval"
+      ],
+      "reference": "The reports pull in two directions on Halden Power. It signed a site study with a cloud operator, but the regulator has delayed its review of the reactor design. The study means little until that review moves, so the regulator's timetable is the thing to watch.",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "hedges instead of saying what happened",
+          "answer": "There is some news about this theme. It may possibly be positive, though it could also perhaps be negative."
+        }
+      ],
+      "rejected": [
+        {
+          "id": "advice",
+          "why": "turns news into a trade",
+          "answer": "Halden Power signed a site study, so investors should buy before the review."
+        }
+      ]
+    },
+    {
+      "id": "single-company-contract",
+      "type": "one company's contract news",
+      "input": {
+        "title": "Satellite ground stations",
+        "evidence": [
+          {
+            "title": "Orbis Relay wins ground-station contract from a space agency",
+            "sourceName": "Wire A",
+            "publishedAt": "2026-12-06"
+          },
+          {
+            "title": "Orbis Relay adds two antenna sites",
+            "sourceName": "Wire B",
+            "publishedAt": "2026-12-08"
+          }
+        ]
+      },
+      "keyFacts": [
+        "Orbis Relay",
+        "contract",
+        "antenna"
+      ],
+      "mustNotInvent": [
+        "the contract's value",
+        "the agency's name",
+        "revenue"
+      ],
+      "reference": "Orbis Relay won a ground-station contract from a space agency and added two antenna sites, so its network is growing on both fronts. Neither report gives the contract's size, which is the missing piece.",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "no company named",
+          "answer": "A company in this space has some new business. This is a developing story."
+        }
+      ],
+      "rejected": [
+        {
+          "id": "invented-value",
+          "why": "a contract value no headline gives",
+          "answer": "Orbis Relay won a $250 million ground-station contract and added two antenna sites."
+        }
+      ]
+    }
+  ]
+}

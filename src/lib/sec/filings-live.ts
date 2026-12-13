@@ -1,0 +1,162 @@
+/**
+ * Recent filings for the scanned names, read by the server from SEC EDGAR (row 524). /filings showed only
+ * an example set; this lists what each company actually filed in the last 30 days - the form, the day,
+ * what SEC's index says it covers - each linked to the filing itself. No summary is written for it:
+ * the reader opens the original.
+ *
+ * Same shape as the fundamentals read (./read.ts): each company's filing index is read at most every
+ * twelve hours and kept in the shared cache, one view reads what it can inside its budget, and the page
+ * finishes the rest after it has answered.
+ */
+import { cacheGet, cacheSet } from '@/lib/cache';
+import { SCANNED_NAMES } from './names';
+import { archiveUrl, secCikMap, secGetter, SecRefused, submissionsUrl, SPACING_MS, type Submissions } from './client';
+
+const CACHE_KEY = 'sec:filings:v1';
+const FRESH_MS = 12 * 3_600_000;
+const KEEP_SECONDS = 7 * 86_400;
+const WINDOW_DAYS = 30;
+const CONCURRENCY = 4;
+const MAX_ROWS = 60;
+
+/** The forms a reader of company news cares about. 20-F and 6-K are what foreign issuers (ASML, ARM) file. */
+const FORM_WORDS: Record<string, string> = {
+  '8-K': 'Current report',
+  '10-Q': 'Quarterly report',
+  '10-K': 'Annual report',
+  '20-F': 'Annual report (foreign issuer)',
+  '6-K': 'Report from a foreign issuer',
+  'S-1': 'Registration statement',
+  'S-3': 'Shelf registration',
+};
+
+/** The 8-K items people most often need named; any other item is shown by its number. */
+const ITEM_WORDS: Record<string, string> = {
+  '1.01': 'material agreement',
+  '1.02': 'agreement ended',
+  '2.01': 'acquisition or sale completed',
+  '2.02': 'results of operations',
+  '2.03': 'new debt',
+  '2.05': 'restructuring costs',
+  '2.06': 'impairment',
+  '3.01': 'listing notice',
+  '5.02': 'director or officer change',
+  '5.03': 'bylaw change',
+  '5.07': 'shareholder vote',
+  '7.01': 'Regulation FD disclosure',
+  '8.01': 'other events',
+};
+
+export interface LiveFiling {
+  symbol: string;
+  name: string;
+  form: string;
+  filed: string;
+  /** In words, from SEC's own index: "Current report: results of operations". */
+  covers: string;
+  url: string;
+  readAt: string;
+}
+
+interface CompanyFilings {
+  readAt: string;
+  filings: Omit<LiveFiling, 'name'>[];
+}
+
+export interface LiveFilingsBoard {
+  rows: LiveFiling[];
+  /** Companies whose index has been read. */
+  read: number;
+  /** Companies not read yet in this pass: another pass reads them. */
+  pending: number;
+  /** True when nothing could be read at all. */
+  unavailable: boolean;
+}
+
+/** Pure: what a filing covers, in words. Exhibit-only 8-K items (9.01) are left out of the words. */
+export function filingCovers(form: string, items: string | undefined): string {
+  const base = FORM_WORDS[form] ?? form;
+  if (form !== '8-K' || !items) return base;
+  const named = items.split(',').map((item) => item.trim()).filter((item) => item && item !== '9.01');
+  if (!named.length) return base;
+  return `${base}: ${named.map((item) => ITEM_WORDS[item] ?? `item ${item}`).join(', ')}`;
+}
+
+/** Pure: one company's filings of the kinds above in the window, newest first. */
+export function recentFilings(symbol: string, cik: number, submissions: Submissions, nowMs: number, readAt: string): CompanyFilings['filings'] {
+  const recent = submissions.filings?.recent;
+  const start = new Date(nowMs - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const out: CompanyFilings['filings'] = [];
+  (recent?.form ?? []).forEach((form, index) => {
+    const filed = recent?.filingDate?.[index];
+    const accession = recent?.accessionNumber?.[index];
+    const doc = recent?.primaryDocument?.[index];
+    if (!FORM_WORDS[form] || !filed || !accession || !doc || filed <= start) return;
+    out.push({ symbol, form, filed, covers: filingCovers(form, recent?.items?.[index]), url: archiveUrl(cik, accession, doc), readAt });
+  });
+  return out.sort((a, b) => b.filed.localeCompare(a.filed));
+}
+
+export interface FilingsReadOptions {
+  budgetMs?: number;
+  nowMs?: number;
+  fetchImpl?: typeof fetch;
+  spacingMs?: number;
+}
+
+let inFlight: Promise<LiveFilingsBoard> | null = null;
+
+export function readSecFilings(options: FilingsReadOptions = {}): Promise<LiveFilingsBoard> {
+  inFlight ??= pass(options).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, spacingMs = SPACING_MS }: FilingsReadOptions): Promise<LiveFilingsBoard> {
+  const kept = (await cacheGet<Record<string, CompanyFilings>>(CACHE_KEY)) ?? {};
+  const due = SCANNED_NAMES.map(([symbol]) => symbol).filter((symbol) => !kept[symbol] || nowMs - Date.parse(kept[symbol].readAt) >= FRESH_MS);
+
+  if (due.length) {
+    const { get, budget } = secGetter({ fetchImpl, spacingMs, budgetMs });
+    let ciks: Record<string, number> | null = null;
+    try {
+      ciks = await secCikMap(get);
+    } catch {
+      ciks = null;
+    }
+    if (ciks) {
+      let refused = false;
+      let next = 0;
+      const worker = async () => {
+        while (next < due.length && !refused && !budget.aborted) {
+          const symbol = due[next++]!;
+          const cik = ciks![symbol.replace('.', '-')];
+          const readAt = new Date(nowMs).toISOString();
+          if (!cik) {
+            kept[symbol] = { readAt, filings: [] };
+            continue;
+          }
+          try {
+            const res = await get(submissionsUrl(cik));
+            if (res.ok) kept[symbol] = { readAt, filings: recentFilings(symbol, cik, (await res.json()) as Submissions, nowMs, readAt) };
+          } catch (error) {
+            if (error instanceof SecRefused) refused = true;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      await cacheSet(CACHE_KEY, kept, KEEP_SECONDS);
+    }
+  }
+
+  const names = new Map(SCANNED_NAMES.map(([symbol, name]) => [symbol, name]));
+  const read = SCANNED_NAMES.filter(([symbol]) => kept[symbol]).length;
+  const rows = Object.values(kept)
+    .flatMap((company) => company.filings)
+    .filter((filing) => names.has(filing.symbol))
+    .map((filing) => ({ ...filing, name: names.get(filing.symbol)! }))
+    .sort((a, b) => b.filed.localeCompare(a.filed) || a.symbol.localeCompare(b.symbol))
+    .slice(0, MAX_ROWS);
+  return { rows, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0 };
+}
