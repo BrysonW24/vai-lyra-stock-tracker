@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.234.0] - 2026-12-13
+
+Show measured scan coverage across screens.
+
+### Changed
+
+- Radar, ticker pages, Updates, Settings and guided setup share one completed-scan count for listed, scored and price-only names. Older or failed scan records say the counts are unavailable.
+- The scanner counts price-only names only when it has a usable recent close without enough history to score; missing prices, failed reads and personal names stay out of that count.
+
 ## [0.233.0] - 2026-12-13
 
 Solo setup skips unavailable alerts and phone forms read clearly.
@@ -4829,7 +4838,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...HEAD
+[0.234.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...v0.234.0
 [0.233.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.233.0
 [0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0

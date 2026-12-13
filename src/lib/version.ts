@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.234.0',
+    date: '2026-12-13',
+    title: 'Show measured scan coverage across screens',
+    highlights: [
+      'Radar, ticker pages, Updates, Settings and guided setup share one completed-scan count for listed, scored and price-only names. Older or failed scan records say the counts are unavailable.',
+      'The scanner counts price-only names only when it has a usable recent close without enough history to score; missing prices, failed reads and personal names stay out of that count.',
+    ],
+  },
+  {
     version: '0.233.0',
     date: '2026-12-13',
     title: 'Solo setup skips unavailable alerts and phone forms read clearly',
