@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.263.0] - 2026-12-13
+
+The nightly AI writers can report how each call went.
+
+### Changed
+
+- The nightly jobs that write with AI can now send Lyra's own Langfuse project a record of each call: which model answered, how long it took, how many tokens it used, whether it worked, and how the checks scored it. Nothing on screen changes yet; the jobs start sending once they are wired to it.
+- A record carries numbers and labels only. No question, answer or anything a reader wrote is sent, a reader who has opted out sends nothing, and emails, phone numbers and account ids are taken out of the few labels that do go.
+- Tracing never gets in the way: with no Langfuse keys, or if Langfuse is down, the AI call still finishes as before. A monthly cap keeps it inside the free plan: past 40,000 units only failures are recorded, and at 48,000 it stops until the month turns.
+
 ## [0.261.0] - 2026-12-13
 
 One switch for who answers each AI feature, open models by default.
@@ -5085,7 +5095,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.261.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.263.0...HEAD
+[0.263.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.261.0...v0.263.0
 [0.261.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.260.0...v0.261.0
 [0.260.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...v0.259.0

@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.263.0',
+    date: '2026-12-13',
+    title: 'The nightly AI writers can report how each call went',
+    highlights: [
+      'The nightly jobs that write with AI can now send Lyra\'s own Langfuse project a record of each call: which model answered, how long it took, how many tokens it used, whether it worked, and how the checks scored it. Nothing on screen changes yet; the jobs start sending once they are wired to it.',
+      'A record carries numbers and labels only. No question, answer or anything a reader wrote is sent, a reader who has opted out sends nothing, and emails, phone numbers and account ids are taken out of the few labels that do go.',
+      'Tracing never gets in the way: with no Langfuse keys, or if Langfuse is down, the AI call still finishes as before. A monthly cap keeps it inside the free plan: past 40,000 units only failures are recorded, and at 48,000 it stops until the month turns.',
+    ],
+  },
+  {
     version: '0.261.0',
     date: '2026-12-13',
     title: 'One switch for who answers each AI feature, open models by default',
