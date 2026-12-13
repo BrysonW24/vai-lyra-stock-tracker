@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.295.0] - 2026-12-13
+
+No Simple and Full switch in Explore.
+
+### Changed
+
+- The Simple and Full switch is gone from the Explore menu, where it changed almost nothing you could see. It stays in the header on wider screens and in Settings, and still changes Home and your menu bar.
+
 ## [0.281.0] - 2026-12-13
 
 Fewer wrong names and counts.
@@ -5244,7 +5252,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...HEAD
+[0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.295.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0
