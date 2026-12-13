@@ -1,0 +1,111 @@
+name: Free Content Review
+
+# The content review on free models (workers/stock_scanner/open_content_judge.py): the same six
+# pillars and the same rubric as the paid review (content-review.yml, which stays off), scored by an
+# open model. The founder asked on 2026-12-13 for every AI part of Lyra to run on free models.
+#
+# Two modes:
+#   review - score the newest market read the free writer published, against the fact sheet it was
+#            given. Scores, the advice flag, the model, time and tokens go to the run summary; the
+#            reasons go to the results file (an artifact).
+#   eval   - score the reference cases in tests/fixtures/content-review (invented content with
+#            written verdicts) with each free model on its own, and report how far each agrees:
+#            exact and within-one pillar scores, mean distance, the advice flag, better-above-worse.
+#
+# OFF BY DEFAULT. The schedule does nothing until the repository variable FREE_CONTENT_REVIEW_ENABLED
+# is 1. A hand-started run always goes. It needs no database and no paid key: the app serves what was
+# published, and the chain is OPEN_MODEL_CHAIN (free providers only - anything else is left out).
+#
+# When. 23:20 UTC Monday to Friday (10:20 in Sydney in AEDT), after the free read's first firing has
+# published the session. One read a session, so one review a session.
+#
+# This repository is public, so its logs are: the worker writes scores, labels and counts only -
+# never the content, a reason or a key.
+on:
+  schedule:
+    - cron: '20 23 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: review = score the newest published read; eval = agreement with the reference verdicts
+        type: choice
+        options: [review, eval]
+        default: review
+      targets:
+        description: eval only - the free models to score, comma-separated provider:model (blank = Groq 120b, Groq 20b and Lyra's own Gemma)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: free-content-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: github.event_name == 'workflow_dispatch' || vars.FREE_CONTENT_REVIEW_ENABLED == '1'
+    # arm64: the runner the free writers use for the local model.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    env:
+      MODE: ${{ inputs.mode || 'review' }}
+      LYRA_APP_URL: ${{ vars.LYRA_APP_URL || 'https://solo.lyra.vivacityai.com.au' }}
+      OPEN_MODEL_CHAIN: ${{ vars.OPEN_MODEL_CHAIN || 'local:gemma-4-e4b-qat' }}
+      FREE_EVAL_TARGETS: ${{ inputs.targets || 'groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b,local:gemma-4-e4b-qat' }}
+      FREE_REVIEW_RESULTS: free-content-review.json
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Is there anything to review?
+        id: check
+        run: |
+          if [ "$MODE" = "eval" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            python -m workers.stock_scanner.open_content_judge check
+          fi
+
+      - name: Start Lyra's own model
+        # Only when a model on the list is the local one: five gigabytes is not downloaded to do nothing.
+        if: >-
+          steps.check.outputs.needed == 'true' &&
+          ((env.MODE == 'eval' && contains(env.FREE_EVAL_TARGETS, 'local:')) ||
+           (env.MODE != 'eval' && contains(env.OPEN_MODEL_CHAIN, 'local:')))
+        uses: ./.github/actions/local-model
+        with:
+          # The same pinned build the free read writes with.
+          repo: google/gemma-4-E4B-it-qat-q4_0-gguf
+          revision: 4b4a2c1d584be7264f87aac328a1bc739ce81b6c
+          file: gemma-4-E4B_q4_0-it.gguf
+          sha256: 676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee
+          reasoning-budget: '-1'
+
+      - name: Review
+        if: steps.check.outputs.needed == 'true'
+        env:
+          # Free hosted models, when their keys exist. Absent, each reports `no_key` and the chain moves on.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+        run: python -m workers.stock_scanner.open_content_judge "$MODE"
+
+      - name: Keep the results
+        if: ${{ !cancelled() && hashFiles('free-content-review.json') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-content-review
+          path: free-content-review.json
+          retention-days: 30
+
+      - name: Notify on failure
+        if: failure() && github.event_name == 'schedule'
+        uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra free content review FAILED
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
