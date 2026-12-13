@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { SourceLink } from '@/components/SourceLink';
 import { LocalDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
+import { TableHeading } from '@/components/tables/heading';
 import { formatSignedPercent } from '@/lib/format';
 import { QUALITY_MAX, qualityScore } from '@/lib/fundamentals';
 import type { FundamentalsRow } from '@/lib/sec/read';
@@ -104,16 +105,11 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
         <>
           <div className={`${panelClass} hidden overflow-x-auto md:block`}>
             <table className="w-full text-left text-xs">
-              <thead className="text-[10px] uppercase tracking-wide text-ink-3">
+              <thead className="text-xs uppercase tracking-wide text-ink-3">
                 <tr>
-                  <th scope="col" className="px-3 py-2">Company</th>
+                  <TableHeading label="Company" help="Ticker and fiscal year of the latest SEC annual filing." className="px-3 py-2" />
                   {COLUMNS.map((column, index) => (
-                    <th key={column.label} scope="col" className="px-1 py-2 text-right lg:px-2" aria-sort={sort.column === index ? (sort.down ? 'descending' : 'ascending') : 'none'}>
-                      <button type="button" onClick={() => pick(index)} className="uppercase hover:text-ink">
-                        {column.label}
-                        {sort.column === index ? (sort.down ? ' ↓' : ' ↑') : ''}
-                      </button>
-                    </th>
+                    <TableHeading key={column.label} label={column.label} help={`${column.label} from the latest SEC annual filing; missing values sort last.`} className="px-1 py-2 text-right lg:px-2" sortKey={String(index)} sort={{ key: String(sort.column), direction: sort.down ? 'descending' : 'ascending' }} onSort={(key) => pick(Number(key))} />
                   ))}
                 </tr>
               </thead>

@@ -1,3 +1,5 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { KeyRound, Palette, SlidersHorizontal } from 'lucide-react';
@@ -6,6 +8,7 @@ import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { scanTimeframe } from '@/lib/format';
+import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
 
 interface SettingsPanelProps {
   data: DashboardData;
@@ -142,22 +145,28 @@ function FactCell({ value, dot = false }: { value?: string | null; dot?: boolean
 
 /** The ticker list. Under 768px each row is a card: same cells, no second copy. */
 function TickerTable({ rows, solo, scored }: { rows: TickerSetting[]; solo: boolean; scored: Set<string> }) {
+  type SortKey = 'symbol' | 'companyName' | 'sector' | 'industry' | 'exchange';
+  const { sort, toggle } = useTableSort<SortKey>();
+  const ordered = sortedTableRows(rows, sort, (ticker, key) => {
+    const value = ticker[key];
+    return value && value.trim().toLowerCase() !== 'unknown' ? value : null;
+  });
   return (
     <div className="overflow-x-auto">
       {/* Under 768px each row is a card: same cells, no second copy. */}
       <table className="min-w-full text-left text-xs max-md:block">
         <thead className="bg-chrome font-mono uppercase text-ink-3 max-md:hidden">
           <tr>
-            <th className="px-3 py-2">Ticker</th>
-            <th className="px-3 py-2">Company</th>
-            <th className="px-3 py-2">Sector</th>
-            <th className="px-3 py-2">Industry</th>
-            <th className="px-3 py-2">Exchange</th>
-            <th className="px-3 py-2">{solo ? 'Scored' : 'Scan'}</th>
+            <TableHeading label="Ticker" help="Ticker symbol in this build's name list." className="px-3 py-2" sortKey="symbol" sort={sort} onSort={toggle} />
+            <TableHeading label="Company" help="Company name supplied with the ticker." className="px-3 py-2" sortKey="companyName" sort={sort} onSort={toggle} />
+            <TableHeading label="Sector" help="Known sector; missing sectors sort last." className="px-3 py-2" sortKey="sector" sort={sort} onSort={toggle} />
+            <TableHeading label="Industry" help="Known industry; missing industries sort last." className="px-3 py-2" sortKey="industry" sort={sort} onSort={toggle} />
+            <TableHeading label="Exchange" help="Known listing exchange; missing exchanges sort last." className="px-3 py-2" sortKey="exchange" sort={sort} onSort={toggle} />
+            <TableHeading label={solo ? 'Scored' : 'Scan'} help={solo ? 'Daily means this build scores the name; not scored means it is listed only.' : 'Enabled names are scanned; paused names are not scanned.'} className="px-3 py-2" />
           </tr>
         </thead>
         <tbody className="divide-y divide-line max-md:block">
-          {rows.map((ticker) => (
+          {ordered.map((ticker) => (
             <tr className="font-mono text-ink-title hover:bg-panel max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:px-3 max-md:py-2" key={ticker.symbol}>
               <td className="px-3 py-2 font-semibold text-ink max-md:p-0">
                 <span className="inline-flex items-center gap-1.5">

@@ -10,6 +10,7 @@ import {
   type TradeInputs,
 } from '@/lib/simulation';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, toneClass } from '@/lib/format';
+import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import {
@@ -29,6 +30,8 @@ interface SimulationLabProps {
 
 /** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
 export const MEASURED_WIN_RATE_PCT = 50;
+type ScenarioSortKey = 'move' | 'result' | 'money' | 'percent';
+const SCENARIO_HEADING = 'px-3 py-2 [&_button]:!min-h-[44px] [&_button]:!text-[12px]';
 
 function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
   labelId: string;
@@ -100,6 +103,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
   // Scenario customization
   const [bullMovePercent, setBullMovePercent] = useState(20);
   const [bearMovePercent, setBearMovePercent] = useState(-15);
+  const { sort: scenarioSort, toggle: toggleScenarioSort } = useTableSort<ScenarioSortKey>();
 
   const quotes = useSoloQuotes(signals, soloMode);
 
@@ -186,6 +190,14 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       bearMovePercent
     );
   }, [analysis, bullMovePercent, bearMovePercent]);
+  const tableScenarios = sortedTableRows(scenarios, scenarioSort, (scenario, key) => {
+    switch (key) {
+      case 'move': return scenario.priceMove;
+      case 'result': return scenario.resultPrice;
+      case 'money': return scenario.pnlDollar;
+      case 'percent': return scenario.pnlPercent;
+    }
+  });
 
   // Compounding projection
   const compoundingData = useMemo(() => {
@@ -393,19 +405,20 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
               <p className="mt-1 font-mono text-xs text-ink-3">Deterministic scenario P&L at each price level.</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-xs">
+              <table className="min-w-full text-left text-[12px]">
+                <caption className="sr-only">Bull, base and bear outcomes from the entered trade assumptions</caption>
                 <thead className="bg-chrome font-mono uppercase text-ink-3">
                   <tr>
-                    <th className="px-3 py-2">Scenario</th>
-                    <th className="px-3 py-2">Price move</th>
-                    <th className="px-3 py-2">Result price</th>
-                    <th className="px-3 py-2">P&amp;L ({activeCurrency})</th>
-                    <th className="px-3 py-2">P&L (%)</th>
-                    <th className="px-3 py-2">Status</th>
+                    <TableHeading label="Scenario" help="Bull, base and bear assumptions in their original order until a figure is sorted." className={SCENARIO_HEADING} />
+                    <TableHeading label="Price move" help="Assumed percentage change from the entry price." className={SCENARIO_HEADING} sortKey="move" sort={scenarioSort} onSort={toggleScenarioSort} />
+                    <TableHeading label="Result price" help="Entry price after the assumed move, in the selected currency." className={SCENARIO_HEADING} sortKey="result" sort={scenarioSort} onSort={toggleScenarioSort} />
+                    <TableHeading label={`P&L (${activeCurrency})`} help="Estimated profit or loss on this trade in the selected currency." className={SCENARIO_HEADING} sortKey="money" sort={scenarioSort} onSort={toggleScenarioSort} />
+                    <TableHeading label="P&L (%)" help="Estimated profit or loss as a percentage of the entry price." className={SCENARIO_HEADING} sortKey="percent" sort={scenarioSort} onSort={toggleScenarioSort} />
+                    <TableHeading label="Status" help="Whether this scenario reaches the target, stop, or neither." className={SCENARIO_HEADING} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {scenarios.map((s) => (
+                  {tableScenarios.map((s) => (
                     <tr className="font-mono text-ink-title" key={s.label}>
                       <td className="px-3 py-2">{s.label}</td>
                       <td className="px-3 py-2">{formatSignedPercent(s.priceMove, 1)}</td>

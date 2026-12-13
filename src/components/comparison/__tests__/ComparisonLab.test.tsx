@@ -34,6 +34,16 @@ describe('ComparisonLab', () => {
     expect(screen.getByText(/nothing here is a\s+time series/)).toBeTruthy();
   });
 
+  it('sorts measured values while # remains the original score rank', () => {
+    render(<ComparisonLab data={data} />);
+    fireEvent.click(screen.getByRole('button', { name: /Sort by RSI/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Sort by RSI/ }));
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual(['AAA', 'CCC', 'BBB']);
+    expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual(['3', '2', '1']);
+    expect(screen.getByRole('columnheader', { name: '#' }).getAttribute('aria-sort')).toBeNull();
+  });
+
   it('starts with the holdings that are in the scan, and skips one that is not', () => {
     window.localStorage.setItem(
       'lyra.portfolio.holdings',

@@ -2,6 +2,7 @@
 import { TAP } from '@/lib/tap';
 
 import { useState, useEffect, useMemo } from 'react';
+import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { formatNumber, formatSignedPercent, formatSignedNumber, statusLabel, toneClass } from '@/lib/format';
@@ -237,12 +238,17 @@ function MetricBars({ rows, metric }: { rows: SignalRow[]; metric: MetricDef }) 
 /** The full real read per selected name, ranked by score. */
 function ComparisonTable({ rows }: { rows: SignalRow[] }) {
   const ranked = [...rows].sort((a, b) => b.score - a.score);
+  type SortKey = 'symbol' | MetricKey;
+  const { sort, toggle } = useTableSort<SortKey>({ key: 'score', direction: 'descending' });
+  const rank = new Map(ranked.map((row, index) => [row.symbol, index + 1]));
+  const tableRows = sortedTableRows(ranked, sort, (row, key) => key === 'symbol' ? row.symbol : METRICS.find((metric) => metric.key === key)?.read(row));
+  const heading = (label: string, help: string, key?: SortKey) => <TableHeading label={label} help={help} className="px-3 py-2" sortKey={key} sort={sort} onSort={key ? toggle : undefined} />;
 
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="border-b border-line px-4 py-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Side by side</p>
-        <p className="mt-1 text-xs text-ink-2">Every metric the engine computed this scan, ranked by score.</p>
+        <p className="mt-1 text-xs text-ink-2">Every metric the engine computed this scan. # stays the score rank when you sort the table.</p>
       </div>
 
       {/* Desktop table */}
@@ -250,21 +256,21 @@ function ComparisonTable({ rows }: { rows: SignalRow[] }) {
         <table className="min-w-full text-left text-xs">
           <thead className="bg-chrome font-mono uppercase text-ink-3">
             <tr>
-              <th className="px-3 py-2">#</th>
-              <th className="px-3 py-2">Ticker</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Score</th>
-              <th className="px-3 py-2">1D %</th>
-              <th className="px-3 py-2">RSI</th>
-              <th className="px-3 py-2">MACD Hist</th>
-              <th className="px-3 py-2">Vol Ratio</th>
-              <th className="px-3 py-2">60d-low</th>
+              {heading('#', 'Score rank in this comparison; this number does not change when rows are sorted.')}
+              {heading('Ticker', 'Scanned ticker symbol.', 'symbol')}
+              {heading('Status', 'Status from the latest scan.')}
+              {heading('Score', METRICS[0].explain, 'score')}
+              {heading('1D %', METRICS[1].explain, 'return1d')}
+              {heading('RSI', METRICS[2].explain, 'rsi')}
+              {heading('MACD Hist', METRICS[3].explain, 'macd')}
+              {heading('Vol Ratio', METRICS[4].explain, 'volume')}
+              {heading('60d-low', METRICS[5].explain, 'lowDistance')}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {ranked.map((s, i) => (
+            {tableRows.map((s) => (
               <tr className="font-mono tabular-nums text-ink-title hover:bg-line/30" key={s.symbol}>
-                <td className="px-3 py-2 text-ink-3">{i + 1}</td>
+                <td className="px-3 py-2 text-ink-3">{rank.get(s.symbol)}</td>
                 <td className="px-3 py-2 font-semibold text-ink">{s.symbol}</td>
                 <td className="px-3 py-2 text-ink-2">{statusLabel(s.status)}</td>
                 <td className="px-3 py-2">

@@ -28,7 +28,7 @@ export function TableHeading<K extends string>({
           onClick={() => sortKey !== undefined && onSort?.(sortKey)}
           aria-label={`Sort by ${label}${active === 'none' ? '' : `, currently ${active}`}`}
           title={help}
-          className="inline-flex min-h-8 items-center gap-1 text-left text-xs font-semibold text-inherit hover:text-accent focus-visible:rounded-cell focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="inline-flex min-h-8 max-md:min-h-11 max-md:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 items-center gap-1 text-left text-xs font-semibold text-inherit hover:text-accent focus-visible:rounded-cell focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {label}
           {active === 'ascending' ? <ArrowUp size={12} aria-hidden="true" /> : active === 'descending' ? <ArrowDown size={12} aria-hidden="true" /> : <ArrowDownUp size={12} aria-hidden="true" />}
@@ -57,11 +57,11 @@ export function sortedTableRows<T, K extends string>(
   }).map(({ row }) => row);
 }
 
-export function useTableSort<K extends string>() {
-  const [sort, setSort] = useState<TableSort<K>>(null);
+export function useTableSort<K extends string>(initial: TableSort<K> = null) {
+  const [sort, setSort] = useState<TableSort<K>>(initial);
   const toggle = (key: K) => setSort((current) => ({
     key,
     direction: current?.key === key && current.direction === 'ascending' ? 'descending' : 'ascending',
   }));
-  return { sort, toggle };
+  return { sort, toggle, clear: () => setSort(null) };
 }
