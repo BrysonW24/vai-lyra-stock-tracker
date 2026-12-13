@@ -32,6 +32,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.296.0',
+    date: '2026-12-13',
+    title: 'Company logos are back',
+    highlights: [
+      'Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.',
+      'Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.',
+    ],
+  },
+  {
     version: '0.295.0',
     date: '2026-12-13',
     title: 'No Simple and Full switch in Explore',
