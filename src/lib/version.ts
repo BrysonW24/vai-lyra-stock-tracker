@@ -39,6 +39,16 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.303.0',
+    date: '2026-12-13',
+    title: 'Next steps under each answer, chosen for you',
+    highlights: [
+      'The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.',
+      'They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.',
+      'A new server step offers the same when the chat opens. The screen for that comes next.',
+    ],
+  },
+  {
     version: '0.302.0',
     date: '2026-12-13',
     title: 'Chat answers stay inside their box',
