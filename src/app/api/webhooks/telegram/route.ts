@@ -57,6 +57,9 @@ import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
 import { accountAnswer, UNREAD_ACCOUNT } from '@/lib/notifications/telegram-account-replies';
+import { issuesOn } from '@/lib/feedback';
+import { personalForChat } from '@/lib/ideas/personal';
+import { IDEA_HOW, IDEA_PREFIX, ideaTap, ideaWords, previewIdea } from '@/lib/ideas/telegram';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
 import { recordRated, recordStopped } from '@/lib/messaging/log';
@@ -122,9 +125,9 @@ const telegramUpdateSchema = z.object({
   callback_query: z
     .object({
       id: z.string().max(128),
-      from: z.object({ id: z.number().int() }),
+      from: z.object({ id: z.number().int(), first_name: z.string().max(256).optional() }),
       data: z.string().max(64).optional(),
-      message: z.object({ message_id: z.number().int(), chat: z.object({ id: z.number().int() }) }).optional(),
+      message: z.object({ message_id: z.number().int(), text: z.string().max(4096).optional(), chat: z.object({ id: z.number().int() }) }).optional(),
     })
     .optional(),
 });
@@ -264,7 +267,7 @@ async function confirmConnect(code: string, chatId: string): Promise<string> {
   const reads = accountReadsOn();
   if (reads && userId) await saveMarketReads(client, userId, { toldAt: new Date().toISOString() });
   const arrives = reads ? 'A morning and an evening read at your message times, and alerts on your names, will arrive in this chat.' : 'Lyra alerts for your account will arrive in this chat.';
-  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. ${arrives} Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
+  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. ${arrives}${issuesOn() ? '\nWant something changed?\nSend /idea and your words.' : ''} Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
 }
 
 function base(ctx: ReplyContext): string {
@@ -445,6 +448,7 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
         '/approve and /reject - act on a pending order intent (none exist - live execution is disabled)',
         '/killswitch - record a user kill switch request',
         '/help - this list',
+        ...(issuesOn() ? ['/idea - suggest a change to Lyra (posted in public, after you approve the words)'] : []),
         `Subscribe to the evening AI briefing with no account: ${ctx.base}/subscribe`,
         NOT_ADVICE,
       ].join('\n');
@@ -638,6 +642,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
         return NextResponse.json({ ok: true });
       }
+      // A suggestion being posted or dropped. Only in the reader's own private chat.
+      if (query.data?.startsWith(IDEA_PREFIX)) {
+        const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
+        await answerCallbackQuery(query.id);
+        if (chatId !== String(query.from.id) || !query.message || !issuesOn() || !allowMessage(chatId, Date.now())) return NextResponse.json({ ok: true });
+        if (!(await personalForChat(chatId, '', createSupabaseServiceClient()))) return NextResponse.json({ ok: true });
+        const reply = await ideaTap({ data: query.data, chatId, messageId: query.message.message_id, messageText: query.message.text ?? '', firstName: query.from.first_name ?? '' });
+        if (reply.done) await editMessageReplyMarkup(chatId, query.message.message_id, { inline_keyboard: [] });
+        await sendTelegramMessage(chatId, reply.text, `idea:${query.id}`);
+        return NextResponse.json({ ok: true });
+      }
       // The connect confirmation. Only in the chat's own private conversation, and only its own tap.
       if (query.data && CONNECT_CONFIRM_DATA.test(query.data)) {
         const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
@@ -683,6 +698,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       JSON.stringify({ at: 'telegram.webhook', event: 'rate_limited', chatId, updateId: update.update_id }),
     );
     return NextResponse.json({ ok: true });
+  }
+
+  // /idea comes before the circle, which would call it a command it does not know. Until the founder
+  // sets the token, and for anyone not using Lyra, it falls through as before.
+  const idea = ideaWords(text);
+  if (idea !== null && issuesOn() && (message.chat.type ?? 'private') === 'private') {
+    try {
+      const firstName = message.from?.first_name ?? '';
+      const personal = await personalForChat(chatId, firstName, createSupabaseServiceClient());
+      if (personal) {
+        const reply = idea ? previewIdea(idea, personal, firstName) : { text: IDEA_HOW };
+        await sendTelegramMessage(chatId, reply.text, `idea:${update.update_id}`, reply.keyboard ? { replyMarkup: reply.keyboard } : undefined);
+        return NextResponse.json({ ok: true });
+      }
+    } catch (err) {
+      console.warn(JSON.stringify({ at: 'telegram.webhook', event: 'idea_error', error: err instanceof Error ? err.name : 'unknown' }));
+    }
   }
 
   // 6. The circle first: a circle /start link, or anything from a member. Untrusted text either

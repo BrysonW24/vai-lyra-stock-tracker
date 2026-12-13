@@ -42,7 +42,7 @@ import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './c
 import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
-import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
+import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, helpText, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
@@ -388,7 +388,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'help':
       // Also gives anyone who joined before the menu existed theirs.
       await io.setMenu?.(message.chatId, member.role);
-      await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT);
+      await reply(owner ? `${helpText()}\n\n${OWNER_TEXT}` : helpText());
       return;
     case 'why':
       await reply(whyThisText(member));

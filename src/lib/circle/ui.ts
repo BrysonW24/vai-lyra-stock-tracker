@@ -4,6 +4,7 @@
  * Tone: a friend who follows markets closely - short, specific, never hype, never advice. The owner
  * is named by their own Telegram first name (from their circle record), never hard-coded here.
  */
+import { issuesOn } from '@/lib/feedback';
 import { CHECK_IN_ITEMS, checkInOn } from '@/lib/preferences/check-in';
 import { cuesOn } from './cues';
 import { noticingOn } from './learning';
@@ -75,6 +76,15 @@ export const HELP_TEXT = [
   '',
   NOT_ADVICE,
 ].join('\n');
+
+/** The list as it stands today: once suggestions can be posted, /idea has its own line. */
+export function helpText(): string {
+  if (!issuesOn()) return HELP_TEXT;
+  return HELP_TEXT.replace('(/bug, /idea and /praise work too,', '(/bug and /praise work too,').replace(
+    '\n/pause and /resume',
+    '\n/idea your words - suggest a change, posted in public after you approve it\n/pause and /resume',
+  );
+}
 
 export function privacyText(ownerNames: readonly string[]): string {
   return [

@@ -15,6 +15,7 @@
  * that cannot be read sends nothing and claims nothing, so a later firing tries again.
  */
 import { randomUUID } from 'node:crypto';
+import { withIdeaRow } from '@/lib/ideas/telegram';
 import { actionKeyboard, readsStopRow } from '@/lib/notifications/telegram-actions';
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
@@ -281,7 +282,7 @@ export async function sendAccountReads(nowMs: number, io: AccountReadsIo, option
       if (note) result.ownNotes += 1;
       const label = rehearsal ? '🧪 <b>Rehearsal</b> - only owners see this.\n\n' : '';
       const html = label + personalise(note ? { ...ready.read, note } : ready.read, { topics: [] }, names);
-      const keyboard = actionKeyboard(io.updatesUrl);
+      const keyboard = withIdeaRow(actionKeyboard(io.updatesUrl));
       const sent = await io.send(reader.chatId, html, `account-read:${slot.slot}:${slot.date}:${reader.userId}${keySuffix}`, {
         userId: reader.userId,
         parseMode: 'HTML',

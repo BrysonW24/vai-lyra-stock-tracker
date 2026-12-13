@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.314.0  2026-12-14  Suggest a change from Telegram or the app
 0.309.0  2026-12-14  Morning and evening reads for connected Telegram accounts
 0.303.0  2026-12-13  Next steps under each answer, chosen for you
 0.302.0  2026-12-13  Chat answers stay inside their box
@@ -895,7 +896,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(488 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(489 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

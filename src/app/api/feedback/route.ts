@@ -1,5 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { coerceFeedbackType, deliverFeedback } from '@/lib/feedback';
+import { coerceFeedbackType, deliverFeedback, issuesOn } from '@/lib/feedback';
+import { symbolsFor } from '@/lib/ideas/personal';
+import { publicFirstName, publicText, type Personal } from '@/lib/ideas/public-text';
+import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/server';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 
@@ -9,6 +12,17 @@ import { clientIp } from '@/lib/api/ai-guard';
  * every configured sink (GitHub issue, Slack message - see src/lib/feedback.ts
  * for the env vars); with nothing configured it logs so nothing is lost.
  */
+
+/** The signed-in sender's own tickers, to keep out of a public issue. Nobody signed in = none. */
+async function ownPersonal(): Promise<Personal> {
+  try {
+    const user = await getSessionUser();
+    const client = user ? createSupabaseServiceClient() : null;
+    return client && user ? { tickers: await symbolsFor(client, user.id) } : {};
+  } catch {
+    return {};
+  }
+}
 
 export async function POST(request: NextRequest) {
   // Each submission can open a GitHub issue + post to Slack - dampen drive-by spam.
@@ -28,7 +42,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { type?: unknown; message?: unknown; email?: unknown } | null;
+  let body: { type?: unknown; message?: unknown; email?: unknown; preview?: unknown; name?: unknown; approved?: unknown } | null;
   try {
     body = await request.json();
   } catch {
@@ -44,6 +58,12 @@ export async function POST(request: NextRequest) {
   const type = coerceFeedbackType(body.type);
   const email = typeof body.email === 'string' ? body.email.trim().slice(0, 200) : '';
 
-  const delivery = await deliverFeedback({ type, message, email });
+  // What may go public is worked out here, the same way for the preview and for the send, so the
+  // words the sender was shown are the words published.
+  const publicMessage = issuesOn() ? publicText(message, await ownPersonal()) : undefined;
+  if (body.preview === true) return NextResponse.json({ ok: true, public: issuesOn(), text: publicMessage ?? '' });
+
+  const signedBy = typeof body.name === 'string' ? publicFirstName(body.name) : '';
+  const delivery = await deliverFeedback({ type, message, email, publicMessage, signedBy, fromFriend: body.approved === true });
   return NextResponse.json({ ok: true, filed: delivery.filed, url: delivery.url });
 }

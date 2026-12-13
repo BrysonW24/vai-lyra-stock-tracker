@@ -32,6 +32,7 @@ page at `/privacy`.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent. Other users cannot see it;
   the people who run Lyra can, to run the service.
+- **Suggestions you post:** If you suggest a change with /idea on Telegram or with the feedback box, and Lyra is set up to file it, it is posted as a public issue on GitHub. You are shown the words first. Links, email addresses, amounts, long numbers and the tickers you hold or watch are taken out, but not every name can be spotted. No name is attached unless you choose to add your first name, and your email is never posted.
 - **The morning and evening read on Telegram:** If you connect Telegram and the morning and evening read is being sent, Lyra sends it at your message times: the markets, then the names you hold and watch with their moves. The note at the top may be written for you: the tickers you hold, with their moves, are then sent to the same free AI service that answers chat (Groq or Cloudflare), never your name. A copy is kept in your message history, and Lyra records whether the read is on and when you were told about it. Turn it off with the button under any read, or under Settings > Notifications.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,

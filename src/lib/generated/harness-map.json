@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 41,
+    "sections": 42,
     "chains": 16,
     "gates": 11,
     "layers": 5
@@ -246,6 +246,16 @@
       "chains": [
         "ai-quality",
         "notification-health"
+      ]
+    },
+    {
+      "section": "Friends' suggestions filed as public GitHub issues (`/idea`, the in-app box; words shown before anything is posted)",
+      "paths": [
+        "src/lib/ideas/"
+      ],
+      "chains": [
+        "feedback-loop",
+        "security-sweep"
       ]
     },
     {

@@ -32,6 +32,9 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
   const [email, setEmail] = useState('');
   const [botInterest, setBotInterest] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
+  /** The words that would be published, once asked for: shown before anything is posted. */
+  const [publicWords, setPublicWords] = useState<string | null>(null);
+  const [name, setName] = useState('');
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<() => void>(() => {});
@@ -40,6 +43,7 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
     if (isControlled) onClose?.();
     else setInternalOpen(false);
     setStatus('idle');
+    setPublicWords(null);
   };
   closeRef.current = close;
 
@@ -69,13 +73,25 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
     if (!message.trim() || status === 'sending') return;
     setStatus('sending');
     const fullMessage = botInterest ? `${message}\n\n[Also interested in: Trading bot (paper trading)]` : message;
-    try {
+    const post = async (extra: Record<string, unknown>) => {
       const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, message: fullMessage, email }),
+        body: JSON.stringify({ type, message: fullMessage, email, ...extra }),
       });
-      const data = (await res.json()) as { ok?: boolean; filed?: boolean };
+      return (await res.json()) as { ok?: boolean; filed?: boolean; public?: boolean; text?: string };
+    };
+    try {
+      // First press: where feedback is public, show the words and wait for a second press.
+      if (publicWords === null) {
+        const preview = await post({ preview: true });
+        if (preview.ok && preview.public) {
+          setPublicWords(preview.text ?? '');
+          setStatus('idle');
+          return;
+        }
+      }
+      const data = await post(publicWords === null ? {} : { approved: true, name });
       if (data.ok && data.filed === false) {
         // Received but not put on the board: keep the words so it can be sent again.
         setStatus('notfiled');
@@ -83,6 +99,7 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
         setStatus('sent');
         setMessage('');
         setEmail('');
+        setPublicWords(null);
         setBotInterest(false);
         window.setTimeout(close, 1900);
       } else {
@@ -178,7 +195,10 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                   <span className="text-xs font-semibold text-ink-2">Your feedback</span>
                   <textarea
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      setPublicWords(null);
+                    }}
                     rows={4}
                     placeholder="What would make this more useful for you?"
                     className="w-full resize-none rounded-cell border border-line-strong bg-panel px-3 py-2 text-base leading-snug text-ink-title placeholder:text-ink-dim outline-none focus:border-blue-focus/60 sm:text-[13px]"
@@ -207,6 +227,31 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                   <span className="text-xs text-ink-title">I&apos;d be interested in a trading bot (paper trading)</span>
                 </label>
 
+                {publicWords !== null && (
+                  <div className="space-y-2 rounded-cell border border-line-strong bg-panel px-3 py-2">
+                    <p className="text-xs font-semibold text-ink">
+                      This will be public on GitHub.
+                      <br />
+                      Anyone can read it.
+                    </p>
+                    <p className="whitespace-pre-wrap break-words text-[13px] text-ink-title">{publicWords || 'Nothing is left to post.'}</p>
+                    <p className="text-xs text-ink-3">
+                      Lyra cannot spot every name, so read it first.
+                      <br />
+                      Your email is never posted.
+                    </p>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-ink-2">First name, only if you want it shown (optional)</span>
+                      <input
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        autoComplete="given-name"
+                        className="h-11 w-full rounded-cell border border-line-strong bg-panel-deep px-3 text-base text-ink-title outline-none focus:border-blue-focus/60 sm:h-9 sm:text-[13px]"
+                      />
+                    </label>
+                  </div>
+                )}
+
                 {status === 'error' && <p className="text-[11px] text-negative">Something went wrong - please try again.</p>}
                 {status === 'notfiled' && <p className="text-[11px] text-negative">It was not filed on our board - please try again.</p>}
 
@@ -226,7 +271,7 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                   disabled={status === 'sending'}
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-cell border border-accent bg-accent-tint px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 >
-                  {status === 'sending' ? <Loader2 size={14} className="animate-spin" /> : 'Send feedback'}
+                  {status === 'sending' ? <Loader2 size={14} className="animate-spin" /> : publicWords === null ? 'Send feedback' : 'Post it'}
                 </button>
               </div>
             )}

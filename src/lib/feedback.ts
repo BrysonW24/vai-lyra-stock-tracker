@@ -19,6 +19,12 @@ export interface FeedbackItem {
   type: FeedbackType;
   message: string;
   email: string;
+  /** What may be published, when it differs from the message: the issue gets this, Slack the original. */
+  publicMessage?: string;
+  /** A first name the sender chose to put on it. */
+  signedBy?: string;
+  /** Suggested by someone using Lyra, after seeing what would be published. */
+  fromFriend?: boolean;
 }
 
 export interface FeedbackDelivery {
@@ -38,6 +44,9 @@ const TAGS: Record<FeedbackType, { tag: string; name: string; label: string; emo
 export function coerceFeedbackType(raw: unknown): FeedbackType {
   return raw === 'bug' ? 'bug' : raw === 'other' ? 'other' : 'idea';
 }
+
+/** Whether a suggestion can become a public issue at all: the founder sets these two. */
+export const issuesOn = (): boolean => Boolean(process.env.GITHUB_FEEDBACK_TOKEN?.trim() && process.env.GITHUB_FEEDBACK_REPO?.trim());
 
 /** Outbound sink calls are bounded - a slow GitHub or Slack must not hold the request open. */
 const SINK_TIMEOUT_MS = 8_000;
@@ -61,7 +70,9 @@ async function fileGitHubIssue(item: FeedbackItem): Promise<{ ok: boolean; url: 
   if (!token || !repo) return { ok: false, url: null };
 
   const { tag, label } = TAGS[item.type];
-  const snippet = item.message.replace(/\s+/g, ' ').slice(0, 60);
+  const message = item.publicMessage ?? item.message;
+  if (!message) return { ok: false, url: null };
+  const snippet = message.replace(/\s+/g, ' ').slice(0, 60);
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
       method: 'POST',
@@ -75,9 +86,9 @@ async function fileGitHubIssue(item: FeedbackItem): Promise<{ ok: boolean; url: 
       // public, so an address typed into "email (optional - if you'd like a reply)" would have
       // been published in an indexable issue. The Slack sink (private) carries the contact.
       body: JSON.stringify({
-        title: forGitHubIssue(`${tag}: ${snippet}${item.message.length > 60 ? '…' : ''}`),
-        body: `${forGitHubIssue(item.message)}\n\n---\n_Submitted via in-app feedback${item.email ? ' · the sender left a contact address (see the private feedback channel)' : ''}._`,
-        labels: [label],
+        title: forGitHubIssue(`${tag}: ${snippet}${message.length > 60 ? '…' : ''}`),
+        body: `${forGitHubIssue(message)}\n\n---\n_Submitted through Lyra${item.signedBy ? ` by ${forGitHubIssue(item.signedBy)}` : ''}${item.email ? ' · the sender left a contact address (see the private feedback channel)' : ''}._`,
+        labels: item.fromFriend ? [label, 'from-a-friend'] : [label],
       }),
       signal: AbortSignal.timeout(SINK_TIMEOUT_MS),
     });

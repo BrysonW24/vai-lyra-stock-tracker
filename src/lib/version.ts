@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.314.0',
+    date: '2026-12-14',
+    title: 'Suggest a change from Telegram or the app',
+    highlights: [
+      'Send /idea on Telegram, or tap Suggest a change under a read. You see the exact words before they are posted in public on GitHub.',
+      'Links, addresses, amounts and the tickers you hold or watch are taken out first. No name goes on it unless you add your first name.',
+      'It starts when the posting key is set up.',
+    ],
+  },
+  {
     version: '0.309.0',
     date: '2026-12-14',
     title: 'Morning and evening reads for connected Telegram accounts',

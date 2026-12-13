@@ -29,6 +29,7 @@ import { composeRead, personalise, namesBlocks, poolNoteWriter, hasOwnNote, note
 import { noticedNames } from './learning';
 import { budgetedWriter } from './personal-budget';
 import type { CircleMember, CircleStore, ReadKind } from './store';
+import { withIdeaRow } from '@/lib/ideas/telegram';
 import { rateKeyboard } from './ui';
 
 export interface BroadcastIo {
@@ -188,7 +189,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
       const note = await noteFor(member, held);
       if (note) ownNotes += 1;
       const html = label + personalise(note ? { ...read, note } : read, member, names);
-      return io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) });
+      return io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: withIdeaRow(rateKeyboard(readId, io.updatesUrl)) });
     });
     if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });
     // A "take a look" cue follows the read, when something new touches a name they hold.

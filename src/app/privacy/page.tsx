@@ -48,6 +48,17 @@ export default function PrivacyPage() {
           <p>Things you ask Lyra to remember, if you use it: short notes only you can add and forget. Lyra stops reading each one after a year. Other users cannot see them; the people who run Lyra can, to run the service. They are in your data export.</p>
           <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent. Other users cannot see it; the people who run Lyra can, to run the service.</p>
           <p>
+            Suggestions you post.
+            <br />
+            If you suggest a change with /idea on Telegram or with the feedback box, and Lyra is set up to file it, it is posted as a public issue on GitHub.
+            <br />
+            You are shown the words first.
+            <br />
+            Links, email addresses, amounts, long numbers and the tickers you hold or watch are taken out, but not every name can be spotted.
+            <br />
+            No name is attached unless you choose to add your first name, and your email is never posted.
+          </p>
+          <p>
             The morning and evening read on Telegram.
             <br />
             If you connect Telegram and the morning and evening read is being sent, Lyra sends it at your message times: the markets, then the names you hold and watch with their moves.
