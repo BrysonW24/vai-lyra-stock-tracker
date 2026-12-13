@@ -75,12 +75,12 @@ describe('GET /api/ai/status', () => {
     expect(await response.json()).toEqual({ hostedAvailable: true, freeAvailable: false, authenticated: false });
   });
 
-  it('does NOT treat profiles.ai_included as a grant - a user can write their own profile row', async () => {
-    // Until migration 058 any signed-in account could set this flag on itself and keep the hosted
-    // key forever. The flag is no longer read: only the server's own allowlist grants.
+  it('does NOT treat profiles.ai_included as the owner grant - a user can write their own profile row', async () => {
+    // Until migration 058 any signed-in account could set this flag on itself. The flag is still not
+    // read: only the server's own allowlist marks the owner. (Every account is included anyway.)
     hoisted.client = signedInClient({ id: 'u-self', email: 'self@example.com' }, true);
     const body = (await (await GET()).json()) as { aiIncluded: boolean; granted: boolean; hostedAvailable: boolean };
-    expect(body).toMatchObject({ aiIncluded: false, granted: false, hostedAvailable: false });
+    expect(body).toMatchObject({ aiIncluded: true, granted: false, hostedAvailable: true });
   });
 
   it('gives a GRANTED signed-in user the hosted mode (per-user)', async () => {
@@ -94,25 +94,25 @@ describe('GET /api/ai/status', () => {
       openFirst: true,
       aiIncluded: true,
       granted: true,
-      trialDaysLeft: 0,
       authenticated: true,
     });
   });
 
-  it('marks a signed-in user PAST their trial (not granted) as BYOK, even on a paid deployment', async () => {
-    // No created_at + not granted => not in trial => not included => hostedAvailable false.
-    hoisted.client = signedInClient({ id: 'u2' }, false);
-    const response = await GET();
-    expect(await response.json()).toEqual({
-      ...RUNTIME,
-      hostedAvailable: false,
-      hostedKeyOnDeployment: true,
-      openFirst: true,
-      aiIncluded: false,
-      granted: false,
-      trialDaysLeft: 0,
-      authenticated: true,
-    });
+  it('includes every signed-in user, with no trial: an old account with no grant gets the same as the owner', async () => {
+    // Replaces the test that marked an account past its 14-day trial as bring-your-own-key.
+    for (const user of [{ id: 'u2' }, { id: 'u3', email: 'friend@example.com', created_at: '2024-01-01T00:00:00Z' }]) {
+      hoisted.client = signedInClient(user, false);
+      const response = await GET();
+      expect(await response.json()).toEqual({
+        ...RUNTIME,
+        hostedAvailable: true,
+        hostedKeyOnDeployment: true,
+        openFirst: true,
+        aiIncluded: true,
+        granted: false,
+        authenticated: true,
+      });
+    }
   });
 
   it('reports the free pool to everyone, and the per-provider house keys only to a signed-in caller', async () => {
@@ -120,6 +120,6 @@ describe('GET /api/ai/status', () => {
     expect(await (await GET()).json()).toEqual({ hostedAvailable: true, freeAvailable: true, authenticated: false });
 
     hoisted.client = signedInClient({ id: 'u2' }, false);
-    expect(await (await GET()).json()).toMatchObject({ freeAvailable: true, hostedOpenAi: true, sharedGoogle: false, aiIncluded: false, authenticated: true });
+    expect(await (await GET()).json()).toMatchObject({ freeAvailable: true, hostedOpenAi: true, sharedGoogle: false, aiIncluded: true, authenticated: true });
   });
 });

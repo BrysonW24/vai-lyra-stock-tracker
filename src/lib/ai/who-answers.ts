@@ -15,7 +15,7 @@ export interface AiStatusFacts {
   authenticated?: boolean;
   /** The free pool of open models is on for this deployment. */
   freeAvailable?: boolean;
-  /** This signed-in reader is entitled to the house key (inside their trial, or granted). */
+  /** This signed-in reader is entitled to the house key (every signed-in account is). */
   aiIncluded?: boolean;
   /** The house holds an OpenAI key / a Google key. Reported to signed-in callers only. */
   hostedOpenAi?: boolean;

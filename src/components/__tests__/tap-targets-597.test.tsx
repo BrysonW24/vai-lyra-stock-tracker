@@ -33,7 +33,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
-vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
 vi.mock('@/components/GoalTargetEditor', () => ({ GoalTargetEditor: () => null }));
 
 beforeEach(() => {
