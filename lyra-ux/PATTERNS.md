@@ -34,11 +34,26 @@ not change, only the breaks. No sentence-shaped buttons.
 
 Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an approved mockup.
 
-- `Action`: the one button style. One primary per screen at most; everything else is `quiet`. No
-  gradient, outline and text-link actions side by side.
+- `Action`: the one button style. One primary per screen at most, in the Lyra gradient
+  (`--lyra-brand-gradient`, the landing page's own); everything else is `quiet`. No outlined-colour
+  or text-link actions beside them.
 - `HeadlineFigure`: label, big number, change, one muted line.
 - `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+- `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
+- `Notice`: `Sentences` in a tinted box: information, caution or trouble.
+- `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label.
+- `IconTile`: an icon in a soft tile, coloured by group.
+- `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+
+Every piece is shown live at `/visual-library`, in light and dark.
+
+**Colour.** The gradient: the primary button, the Lyra mark, the reader's own chat bubble. Tints:
+score chips, tags, the selected chip, icon tiles (by group), notices. Green and red only ever mean
+up and down. Content cards stay white.
+
+**Icons.** Lucide only, stroke 1.75, sizes 16, 20 and 24. In a list an icon sits in a soft tinted
+tile coloured by group: markets blue, your book green, research violet, learning amber.
 
 **Builder talk stays off the screen.** Where data is stored, how it is computed and what this build
 does not do never sit in the body of a screen: they go behind the how-it-works link. The same script

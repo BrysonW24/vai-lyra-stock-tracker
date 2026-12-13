@@ -113,9 +113,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   // the real hosted signal, not off Supabase presence. Assume today's behaviour until
   // /api/ai/status resolves (no flicker for the common cases), then correct.
   const [hostedAvailable, setHostedAvailable] = useState<boolean | null>(null);
-  const [trialDaysLeft, setTrialDaysLeft] = useState(0);
   // The free pool of open models: when it is on, AI needs no key and the copy says so first.
-  const [freeAvailable, setFreeAvailable] = useState(false);
   // What /api/ai/status reported, kept whole: whether the free pool is what answers THIS reader
   // depends on the provider they have selected below (the house may hold a key for one and not the
   // other), so it is worked out on each render rather than once.
@@ -211,8 +209,6 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         setStatusSettled(true);
         if (!d) return;
         if (typeof d.hostedAvailable === 'boolean') setHostedAvailable(d.hostedAvailable);
-        if (typeof d.trialDaysLeft === 'number') setTrialDaysLeft(d.trialDaysLeft);
-        if (typeof d.freeAvailable === 'boolean') setFreeAvailable(d.freeAvailable);
         setAiStatus(d as AiStatusFacts);
       })
       .catch(() => {
@@ -580,13 +576,6 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
             subtitle={statusSettled ? aiHosting.panelSubtitle : ''}
           >
             <div className="space-y-2.5">
-              {trialDaysLeft > 0 && !freeAnswers && (
-                <div className="rounded-cell border border-positive/30 bg-positive-tint p-2.5 text-[11px] leading-relaxed text-positive">
-                  {freeAvailable
-                    ? `The hosted model is included for ${trialDaysLeft} more ${trialDaysLeft === 1 ? 'day' : 'days'}. After that Lyra answers with its free open-source model, or add your own provider key below - your watchlist, portfolio and alerts are unaffected either way.`
-                    : `AI is included free for ${trialDaysLeft} more ${trialDaysLeft === 1 ? 'day' : 'days'}. After that, add your own provider key below to keep AI on - your watchlist, portfolio and alerts are unaffected either way.`}
-                </div>
-              )}
               {statusSettled && (
                 <p className="text-[11px] leading-relaxed text-ink-2" data-testid="ai-plain-line">
                   Lyra explains in plain English.{' '}

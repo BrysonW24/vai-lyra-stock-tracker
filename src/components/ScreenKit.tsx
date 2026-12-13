@@ -1,6 +1,10 @@
 import Link from 'next/link';
+import { Search, User, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { ghostButtonClass, primaryButtonClass, statLabelClass } from '@/lib/ui';
+import { BrandLogo } from '@/components/BrandLogo';
+import { Sentences } from '@/components/Sentences';
+import { TickerLogo } from '@/components/TickerLogo';
+import { brandButtonClass, ghostButtonClass, statLabelClass } from '@/lib/ui';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
@@ -14,9 +18,9 @@ type ActionProps = { children: ReactNode; quiet?: boolean; className?: string } 
   | { href?: never; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }
 );
 
-/** The one button style: a screen has one primary at most, and anything else is quiet. */
+/** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
 export function Action({ children, quiet = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
-  const look = `${BUTTON} ${quiet ? ghostButtonClass : primaryButtonClass} disabled:opacity-60 ${className}`;
+  const look = `${BUTTON} ${quiet ? ghostButtonClass : brandButtonClass} disabled:opacity-60 ${className}`;
   return href ? (
     <Link href={href} className={look}>
       {children}
@@ -117,5 +121,136 @@ export function SourceLine({
         {linkLabel}
       </Link>
     </p>
+  );
+}
+
+/** Icons: Lucide only, one stroke weight, three sizes. */
+export const ICON = { stroke: 1.75, small: 16, body: 20, large: 24 } as const;
+
+const GROUP = {
+  markets: 'bg-blue-tint text-blue-info',
+  book: 'bg-positive-tint text-positive',
+  research: 'bg-pending/10 text-pending',
+  learning: 'bg-accent-tint text-accent',
+} as const;
+
+/** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
+export function IconTile({ icon: Icon, group = 'markets' }: { icon: LucideIcon; group?: keyof typeof GROUP }) {
+  return (
+    <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-cell ${GROUP[group]}`}>
+      <Icon size={ICON.body} strokeWidth={ICON.stroke} />
+    </span>
+  );
+}
+
+/** The score as a chip: green from the strong line, amber from the watch line, grey below. */
+export function ScoreChip({ score, strongAt = 75, watchAt = 60 }: { score: number | null; strongAt?: number; watchAt?: number }) {
+  const look =
+    score == null ? 'bg-well text-ink-2' : score >= strongAt ? 'bg-positive-tint text-positive' : score >= watchAt ? 'bg-accent-tint text-accent' : 'bg-well text-ink-2';
+  return (
+    <span className={`inline-grid h-7 min-w-11 place-items-center rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
+      <span className="sr-only">Score </span>
+      {score == null ? '-' : Math.round(score)}
+    </span>
+  );
+}
+
+const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent' } as const;
+
+/** A short label, never a sentence. */
+export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
+  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
+}
+
+/** A company in a list: logo, symbol, company name, then one value or a score chip. */
+export function TickerRow({
+  symbol,
+  company,
+  value,
+  sub,
+  tone = 'flat',
+  score,
+  href,
+}: {
+  symbol: string;
+  company?: string;
+  value?: string;
+  sub?: string;
+  tone?: keyof typeof TONE;
+  /** Shown in place of the value. */
+  score?: number | null;
+  href?: string;
+}) {
+  const inside = (
+    <>
+      <TickerLogo symbol={symbol} companyName={company} size={36} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-semibold text-ink">{symbol}</span>
+        {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+      </span>
+      {score !== undefined ? (
+        <ScoreChip score={score} />
+      ) : (
+        <span className={`shrink-0 text-right font-mono text-base font-semibold tabular-nums ${TONE[tone]}`}>
+          {value}
+          {sub ? <span className="block text-xs font-normal text-ink-3">{sub}</span> : null}
+        </span>
+      )}
+    </>
+  );
+  const look = 'flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0';
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className={`${look} transition hover:bg-panel`}>
+          {inside}
+        </Link>
+      ) : (
+        <div className={look}>{inside}</div>
+      )}
+    </li>
+  );
+}
+
+const NOTICE = { info: 'bg-blue-tint', caution: 'bg-accent-tint', trouble: 'bg-negative/10' } as const;
+
+/** A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once. */
+export function Notice({
+  headline,
+  lines,
+  facts,
+  kind = 'info',
+}: {
+  headline: string;
+  lines?: string[];
+  facts?: string[];
+  kind?: keyof typeof NOTICE;
+}) {
+  return (
+    <p role={kind === 'trouble' ? 'alert' : 'status'} className={`rounded-panel px-4 py-3 text-sm text-ink ${NOTICE[kind]}`}>
+      <Sentences headline={headline} lines={lines} facts={facts} />
+    </p>
+  );
+}
+
+/** The one app header: the Lyra mark, search ticker, profile. Settings live in Account. */
+export function AppHeader({ onSearch, accountHref = '/account', showName = false }: { onSearch: () => void; accountHref?: string; showName?: boolean }) {
+  return (
+    <header className="flex items-center gap-3 border-b border-line bg-panel/80 px-4 py-2.5">
+      <Link href="/" aria-label="Lyra home" className="inline-flex min-h-11 shrink-0 items-center">
+        <BrandLogo size={32} showWordmark={showName} />
+      </Link>
+      <button
+        type="button"
+        onClick={onSearch}
+        className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-left text-base text-ink-3"
+      >
+        <Search aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
+        Search ticker
+      </button>
+      <Link href={accountHref} aria-label="Account" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong bg-panel text-ink-2">
+        <User aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+      </Link>
+    </header>
   );
 }

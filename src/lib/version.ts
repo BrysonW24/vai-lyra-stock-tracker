@@ -23,20 +23,39 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.294.0',
+    version: '0.301.0',
     date: '2026-12-13',
     title: 'The building blocks for simpler screens',
     highlights: [
-      'Groundwork for screens with far fewer words: one button style, a headline figure, a plain list row and a single small source line. No screen changes yet.',
+      'Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.',
     ],
   },
   {
-    version: '0.291.0',
+    version: '0.300.0',
     date: '2026-12-13',
     title: 'New sentences start new lines, beginning with four notices',
     highlights: [
       'The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.',
       'The Updates link in the briefing notice no longer breaks its sentence in two on a phone.',
+    ],
+  },
+  {
+    version: '0.295.0',
+    date: '2026-12-13',
+    title: 'No Simple and Full switch in Explore',
+    highlights: [
+      'The Simple and Full switch is gone from the Explore menu, where it changed almost nothing you could see. It stays in the header on wider screens and in Settings, and still changes Home and your menu bar.',
+    ],
+  },
+  {
+    version: '0.290.0',
+    date: '2026-12-13',
+    title: 'No AI trial: AI stays free for every account',
+    highlights: [
+      'There is no two-week AI trial any more. Every signed-in account keeps Lyra\'s AI for good, with no countdown and no end date',
+      'The welcome and "your 2 weeks of free AI are up" screens are gone, and AI settings no longer counts down days or says you will need a key',
+      'You can still add your own AI key in Settings if you want a model of your choice. You never need one to keep using Lyra',
+      'Signed-out visitors, Solo and every daily limit work as before',
     ],
   },
   {

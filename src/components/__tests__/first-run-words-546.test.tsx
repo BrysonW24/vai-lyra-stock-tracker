@@ -8,7 +8,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
-vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
 vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/components/investors/InvestorRadar', () => ({ InvestorRadar: () => null }));

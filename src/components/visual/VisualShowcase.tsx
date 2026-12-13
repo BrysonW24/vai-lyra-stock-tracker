@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Action, HeadlineFigure, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { BookOpen, Briefcase, Compass, TrendingUp } from 'lucide-react';
+import { Action, AppHeader, HeadlineFigure, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
   ChangeList, DateRow, EvidenceDrawer, FigureTile, LevelBar, PartOfWholeBar,
@@ -50,6 +51,11 @@ export function VisualShowcase() {
       {frame('Headline figure', <HeadlineFigure label="Price" value="$1,234,567.89" change="+2.3% today" tone="up" note="Example close, 11 Dec" />)}
       {frame('Plain rows', <ul><PlainRow name="NVDA" value="+2.3%" tone="up" second="Example: score rose 6 to 70" href="/welcome" /><PlainRow name="Advanced Micro Devices" value="Unchanged" /></ul>)}
       {frame('Actions', <div className="flex flex-wrap gap-2"><Action>Add a name</Action><Action quiet>Not now</Action></div>)}
+      {frame('App header', <AppHeader onSearch={() => undefined} />)}
+      {frame('Ticker rows', <ul><TickerRow symbol="NVDA" company="NVIDIA Corporation" value="$182.40" sub="+1.2%" tone="up" href="/welcome" /><TickerRow symbol="ADBE" company="Adobe Inc." score={78} /></ul>)}
+      {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /></div>)}
+      {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag></div>)}
+      {frame('Icon tiles', <div className="flex gap-2"><IconTile icon={TrendingUp} /><IconTile icon={Briefcase} group="book" /><IconTile icon={Compass} group="research" /><IconTile icon={BookOpen} group="learning" /></div>)}
       {frame('Source line', <SourceLine source="Example prices, read 4:00pm" />)}
       {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
     </div>

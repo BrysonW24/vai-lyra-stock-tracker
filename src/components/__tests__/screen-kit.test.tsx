@@ -2,7 +2,8 @@
 /** The pieces a redesigned screen is made of. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Action, HeadlineFigure, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { Briefcase } from 'lucide-react';
+import { Action, AppHeader, HeadlineFigure, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 
 afterEach(cleanup);
 
@@ -18,8 +19,8 @@ describe('Action', () => {
   it('has two looks only, both a full tap target', () => {
     render(<><Action>Save</Action><Action quiet>Cancel</Action></>);
     const [primary, quiet] = screen.getAllByRole('button');
-    expect(primary.className).toContain('bg-blue');
-    expect(quiet.className).not.toContain('bg-blue');
+    expect(primary.className).toContain('--lyra-brand-gradient');
+    expect(quiet.className).not.toContain('gradient');
     for (const button of [primary, quiet]) expect(button.className).toContain('min-h-11');
   });
 
@@ -73,5 +74,56 @@ describe('SourceLine', () => {
   it('still says research, not advice with no source', () => {
     const { container } = render(<SourceLine linkLabel="How the score works" />);
     expect(container.textContent?.replace(/\s/g, ' ')).toBe('Research, not advice · How the score works');
+  });
+});
+
+describe('ScoreChip', () => {
+  it('is green from 75, amber from 60, grey below, and says it is a score', () => {
+    const { container } = render(<><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><ScoreChip score={null} /></>);
+    const chips = [...container.querySelectorAll('span.inline-grid')];
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Score 78', 'Score 61', 'Score 34', 'Score -']);
+    expect(chips.map((chip) => /text-(positive|accent|ink-2)/.exec(chip.className)?.[1])).toEqual(['positive', 'accent', 'ink-2', 'ink-2']);
+  });
+});
+
+describe('TickerRow', () => {
+  it('shows the symbol, the company and one value', () => {
+    render(<ul><TickerRow symbol="NVDA" company="NVIDIA Corporation" value="$182.40" sub="+1.2%" tone="up" href="/tickers/NVDA" /></ul>);
+    const link = screen.getByRole('link');
+    expect(link.getAttribute('href')).toBe('/tickers/NVDA');
+    expect(link.textContent).toContain('NVDANVIDIA Corporation$182.40+1.2%');
+  });
+
+  it('shows the score chip in place of the value', () => {
+    render(<ul><TickerRow symbol="ADBE" value="$1" score={78} /></ul>);
+    expect(screen.getByRole('listitem').textContent).toContain('Score 78');
+    expect(screen.queryByText('$1')).toBeNull();
+  });
+});
+
+describe('Notice', () => {
+  it('puts each sentence on its own line and announces trouble at once', () => {
+    render(<><Notice headline="You are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Live data is unavailable right now." facts={['Last good read 9:41pm']} /></>);
+    expect([...screen.getByRole('status').querySelectorAll('span')].map((line) => line.textContent?.replace(/\s/g, ' '))).toEqual(['You are looking around.', 'A free account keeps your setup.']);
+    expect(screen.getByRole('alert').textContent).toContain('Last good read 9:41pm');
+  });
+});
+
+describe('Tag and IconTile', () => {
+  it('draws a label, and an icon hidden from screen readers', () => {
+    const { container } = render(<><Tag kind="good">Held</Tag><IconTile icon={Briefcase} group="book" /></>);
+    expect(screen.getByText('Held').className).toContain('text-positive');
+    expect(container.querySelector('[aria-hidden]')?.className).toContain('bg-positive-tint');
+  });
+});
+
+describe('AppHeader', () => {
+  it('has the mark, search ticker and account, and nothing else', () => {
+    const search = vi.fn();
+    render(<AppHeader onSearch={search} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search ticker' }));
+    expect(search).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/account']);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 });

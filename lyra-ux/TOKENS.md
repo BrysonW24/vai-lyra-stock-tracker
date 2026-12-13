@@ -1,8 +1,8 @@
 # Lyra Design Tokens
 
 ```
-version: 1.1.3
-date: 2026-08-05
+version: 1.2.0
+date: 2026-12-13
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
 ```
@@ -61,6 +61,7 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | Token | Dark | Light | Rule |
 |---|---|---|---|
 | `--lyra-cta-gradient` | `linear-gradient(90deg, #22764d, #1c5ff8)` | `linear-gradient(90deg, #047857, #0e7490)` | THE primary CTA. One per view, maximum. White text holds 4.5:1. |
+| `--lyra-brand-gradient` | `linear-gradient(90deg, #5b7cf0, #43d18b, #f3a33a)` | same | The Lyra gradient, as on the landing page. The kit's primary button (`Action`), the mark and the reader's own chat bubble; nowhere else. Text on it is `--lyra-on-brand` (`#07090c`). Replaces the CTA gradient as screens are rebuilt. |
 | `--lyra-text-gradient` | `linear-gradient(90deg, #43d18b, #1e63ff)` | `linear-gradient(90deg, #047857, #0e7490)` | Large gradient lettering only, never behind text. |
 | `--lyra-radius-panel` / `rounded-panel` | `0.75rem` | - | Panel cards |
 | `--lyra-radius-cell` / `rounded-cell` | `0.5rem` | - | Stat cells, inputs, small cards |
@@ -87,6 +88,10 @@ language is the Model Lab's - panels on ground, subtle `line-strong` borders, `r
 chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 ## Changelog
+
+- **1.2.0 (2026-12-13)** - `--lyra-brand-gradient` and `--lyra-on-brand`: the landing page's gradient
+  as one definition, for the screen kit's primary button. Founder, 13 Dec 2026, on the Ask mockup
+  that uses it: "That is exactly the type of thing we're looking for."
 
 - **1.1.3 (2026-12-07)** - light contrast. `negative-soft` #e11d48 -> #be123c and `pending`
   #4f46e5 -> #4a41dd: both fell under 4.5:1 on their own tints. Dark values unchanged.
