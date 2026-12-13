@@ -14,6 +14,15 @@ Chat answers stay inside their box.
 
 - A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.
 
+## [0.296.0] - 2026-12-13
+
+Company logos are back.
+
+### Changed
+
+- Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.
+- Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.
+
 ## [0.295.0] - 2026-12-13
 
 No Simple and Full switch in Explore.
@@ -5272,7 +5281,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...HEAD
-[0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.302.0
+[0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.296.0...v0.302.0
+[0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
 [0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.295.0
 [0.290.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.290.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
