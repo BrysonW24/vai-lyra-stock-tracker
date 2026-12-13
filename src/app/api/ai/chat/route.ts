@@ -11,6 +11,7 @@ import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
+import { adviceRefusal, asksForAdvice } from '@/lib/ai/advice-question';
 import { buildDailyBrief } from '@/lib/daily-brief';
 import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive } from '@/lib/market-context-live';
@@ -213,6 +214,12 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Advice is refused in code, before any model: one plain answer, the same on every deploy.
+    if (last?.role === 'user' && asksForAdvice(last.content) && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) })) {
+      if (authenticated) recordQuestionSignal(last.content);
+      return NextResponse.json({ ok: true, ...adviceRefusal(last.content, Boolean(soloContext?.withheld)) });
+    }
+
     const figuresReply = (data: Awaited<ReturnType<typeof getDashboardData>>, market: Awaited<ReturnType<typeof getMarketContextLive>> | null, usedUp = false) => {
       const ownSymbols = [...data.portfolio.map((holding) => holding.symbol), ...(soloContext?.holdings ?? []).map((holding) => holding.symbol)];
       const question = last?.role === 'user' ? last.content : '';
@@ -241,8 +248,8 @@ export async function POST(request: NextRequest) {
     const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
 
     // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
-    // through to a generic LLM answer (research questions like "should I sell NVDA?" are NOT caught
-    // here and still reach the AI normally).
+    // through to a generic LLM answer (a question like "should I sell NVDA?" is
+    // not caught here: it was refused above).
     if (!explicitTrade && last?.role === 'user' && detectSellLogIntent(last.content)) {
       // Raw question signals are an account product-learning feature, never Solo telemetry.
       if (authenticated) recordQuestionSignal(last.content);
@@ -286,10 +293,12 @@ export async function POST(request: NextRequest) {
       const tradeCurrency = (quote?.currency || 'USD').toUpperCase();
       const price = quote && quote.valid && quote.price && quote.price > 0 ? quote.price : null;
 
+      const onDevice = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+      const crossCurrency = Boolean(price) && tradeCurrency !== baseCurrency;
       // Cross-currency guard mirrors log_buy_trade: cash is held in one base currency, so a trade
       // priced in another (e.g. a .AX name in AUD) cannot be logged yet. Decline honestly here so we
       // never present a confirm card that the server would only reject.
-      if (price && tradeCurrency !== baseCurrency) {
+      if (crossCurrency && !onDevice) {
         return NextResponse.json({
           ok: true,
           text: `${explicitTrade.symbol} trades in ${tradeCurrency}, but your account cash is in ${baseCurrency}. I can't log a cross-currency buy yet (no FX conversion), so the cash maths would be wrong. For now, add this holding manually in Portfolio, or trade a ${baseCurrency}-quoted name.`,
@@ -306,20 +315,30 @@ export async function POST(request: NextRequest) {
           }
         : null;
       const estShares = typed ? typed.typedShares : price ? Math.round((explicitTrade.notional / price) * 100) / 100 : undefined;
-      const estCashAfter = typeof cash === 'number' ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
-      const overCash = typeof cash === 'number' && explicitTrade.notional > cash;
+      // Across currencies the amount is in the share's own money and nothing converts it, so no
+      // cash-after figure is given. The device log still takes the number off the saved cash, and
+      // refuses a number bigger than it, so chat says that before a card that would fail.
+      const amountCurrency = crossCurrency ? tradeCurrency : baseCurrency;
+      const estCashAfter = typeof cash === 'number' && !crossCurrency ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
+      const overCash = typeof cash === 'number' && !crossCurrency && explicitTrade.notional > cash;
+      const shortAcross = typeof cash === 'number' && crossCurrency && explicitTrade.notional + (typed?.typedFee ?? 0) > cash;
+      const cashNote = !crossCurrency || typeof cash !== 'number'
+        ? ''
+        : shortAcross
+          ? ` It will not record yet: ${money(explicitTrade.notional + (typed?.typedFee ?? 0), tradeCurrency)} is a bigger number than the ${money(cash, baseCurrency)} ${baseCurrency} cash saved here, and Lyra does not convert currencies. Update your cash first.`
+          : ` Your cash here is in ${baseCurrency} and Lyra does not convert currencies: the same number comes off it.`;
       const proposal = typed
-        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
+        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, amountCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.${cashNote}`
         : null;
       return NextResponse.json({
         ok: true,
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
-          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}. Enter the shares and actual fill price you paid on the card before confirming. A quote, when available with its source and time, is reference only.`,
+          : proposal ?? `I can log a ${money(explicitTrade.notional, amountCurrency)} buy in ${explicitTrade.symbol}. Enter the shares and actual fill price you paid on the card before confirming. A quote, when available with its source and time, is reference only.${cashNote}`,
         // With the book kept on the device the model cannot see it, so no chip may lead to a question about it.
         suggestions: soloContext?.withheld
           ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]
-          : [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', 'How much cash will I have left?'],
+          : [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', ...(crossCurrency ? [] : ['How much cash will I have left?'])],
         action: {
           type: 'log_trade',
           symbol: explicitTrade.symbol,
