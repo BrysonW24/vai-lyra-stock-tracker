@@ -29,6 +29,8 @@ interface Props {
   signals: SignalRow[];
   soloMode: boolean;
   simple?: boolean;
+  /** The page already prints the not-scored note over the reader's own rules: say it once. */
+  scanNoteShownAbove?: boolean;
 }
 
 /** The server's rows, or Solo's rules from this device with the same gates applied. */
@@ -106,7 +108,7 @@ export function WatchTriggers(props: Props) {
 
   return (
     <>
-      {props.soloMode && watchlist.some((item) => item.scanned === false) && (
+      {props.soloMode && !props.scanNoteShownAbove && watchlist.some((item) => item.scanned === false) && (
         <p className="border-b border-line px-3 py-2 font-mono text-xs text-ink-3">{SOLO_NOT_SCORED_NOTE}</p>
       )}
       {/* Row 615: the table fits its box at laptop and tablet widths. It used to be 14 columns and at least

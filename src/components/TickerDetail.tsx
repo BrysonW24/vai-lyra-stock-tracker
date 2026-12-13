@@ -131,7 +131,7 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
       {chart}
       {book}
 
-      <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
         <TickerInsightsPanel signal={signal} {...intel} />
         <SetupScorecard signal={signal} solo={solo} />
       </div>
@@ -152,7 +152,7 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3 transition-transform group-open/more:rotate-180" />
         </summary>
         <div className="mt-3 space-y-3">
-      <div className="grid gap-3 xl:grid-cols-[0.85fr_1.15fr]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             <ScanDeltaPanel signal={signal} solo={solo} />
     
             <section className="terminal-panel rounded-panel p-4">

@@ -25,6 +25,12 @@ describe('WatchTriggers on Solo', () => {
     expect(container.textContent).toMatch(/With an account, Lyra scores names you add within about 30 minutes/);
   });
 
+  it('leaves the note to the page when the page already prints it, so it is said once', async () => {
+    const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode scanNoteShownAbove />);
+    await waitFor(() => expect(container.textContent).toContain('COST'));
+    expect(container.textContent).not.toContain(SOLO_NOT_SCORED_NOTE);
+  });
+
   it('says nothing about scoring off Solo', () => {
     const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode={false} />);
     expect(container.textContent).not.toContain('priced but not scored');

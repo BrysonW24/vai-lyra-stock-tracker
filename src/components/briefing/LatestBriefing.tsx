@@ -22,7 +22,7 @@ export function LatestBriefing({ briefing, book }: { briefing: Briefing | undefi
           Evening briefing - {briefingDayLabel(briefing.date)}
           <BriefingAge date={briefing.date} />
         </h2>
-        <Link href="/briefing" className="text-xs text-accent underline-offset-2 hover:underline">
+        <Link href="/briefing" className="text-xs text-accent underline-offset-2 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center">
           Earlier briefings
         </Link>
       </header>

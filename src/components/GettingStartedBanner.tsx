@@ -111,7 +111,7 @@ export function GettingStartedBanner({ waitForTour = false }: { waitForTour?: bo
           <div className="min-w-0 pr-11 sm:pr-7">
             <p className="text-sm font-semibold text-ink">New here? Let&apos;s get you oriented.</p>
             <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
-              Set up your console to make these signals personal to what you own and watch - or, if you are new to the
+              Set up Lyra to make these signals personal to what you own and watch - or, if you are new to the
               market, start with a short plain-English walkthrough first. No jargon, no pressure.
             </p>
           </div>
@@ -120,7 +120,7 @@ export function GettingStartedBanner({ waitForTour = false }: { waitForTour?: bo
               href="/onboarding?resume=1"
               className="inline-flex items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
             >
-              <Compass size={14} /> Set up my console
+              <Compass size={14} /> Set up Lyra
             </Link>
             <Link
               href="/education?track=beginner"
@@ -167,7 +167,7 @@ export function GettingStartedBanner({ waitForTour = false }: { waitForTour?: bo
       <div className="flex flex-col gap-2.5 pr-6 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 pr-11 sm:pr-7">
           <p className="text-sm font-semibold text-ink">
-            Your console · {doneCount}/{steps.length} set up
+            Your setup · {doneCount}/{steps.length} done
           </p>
           <p className="mt-0.5 text-[11px] leading-4 text-ink-2">Finish setup to make every signal personal to your book.</p>
         </div>

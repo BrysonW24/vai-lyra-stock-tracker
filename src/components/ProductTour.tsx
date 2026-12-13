@@ -34,7 +34,7 @@ interface TourStep {
 }
 
 const STEPS: TourStep[] = [
-  { icon: Sparkles, title: 'Welcome to your console', body: 'This is Home. It shows how your book is doing and the setups turning up, in plain English, and nothing here places a trade.' },
+  { icon: Sparkles, title: 'Welcome to Lyra', body: 'This is Home. It shows how your book is doing and the setups turning up, in plain English, and nothing here places a trade.' },
   { icon: BriefcaseBusiness, title: 'Your book', body: 'Add what you own in Portfolio and what you follow in Watchlist, and Home starts to talk about your names.', href: '/portfolio', hrefLabel: 'Open Portfolio' },
   { icon: Radar, title: 'Setups worth a look', body: 'Each US name in the scan, about twice an hour, is scored 0-100 from hard maths - RSI, MACD, trend, volume, price location. Ranked so you always know what deserves attention.' },
   { icon: GraduationCap, title: 'Ask and learn', body: 'Tap Ask Lyra with a question, or open Education to see what each number means. This tour is always under your account menu as Take the tour.', href: '/education', hrefLabel: 'Open Education' },

@@ -488,11 +488,10 @@ export default function OnboardingPage() {
    * "Skip for now": this question's answer goes back to blank, is not saved, and is listed on home
    * under "Make Lyra yours" (and in Change my setup) until it is answered. The last one lands home.
    */
-  const handleSkip = () => {
-    const beat = STEP_BEAT[currentStep];
-    if (!beat || isSaving) return;
+  /** The state with these questions' answers back to blank and listed as skipped. */
+  const skipBeats = (beats: Beat[]): OnboardingState => {
     const blank = createInitialOnboardingState(state.path);
-    const cleared: Partial<OnboardingState> = {
+    const cleared: Record<Beat, Partial<OnboardingState>> = {
       profile: { profile: blank.profile },
       markets: { marketUniverse: blank.marketUniverse, capTiers: undefined },
       watchlist: { watchlist: [] },
@@ -500,13 +499,18 @@ export default function OnboardingPage() {
       strategy: { strategy: blank.strategy },
       capital: { capital: undefined },
       alerts: { alerts: blank.alerts },
-    }[beat];
-    const skippedState: OnboardingState = {
-      ...state,
-      ...cleared,
-      completedSteps: state.completedSteps.filter((step) => step !== currentStep),
-      skipped: Array.from(new Set([...(state.skipped ?? []), beat])),
     };
+    return {
+      ...beats.reduce((next, beat) => ({ ...next, ...cleared[beat] }), state),
+      completedSteps: state.completedSteps.filter((step) => !beats.includes(STEP_BEAT[step] as Beat)),
+      skipped: Array.from(new Set([...(state.skipped ?? []), ...beats])),
+    };
+  };
+
+  const handleSkip = () => {
+    const beat = STEP_BEAT[currentStep];
+    if (!beat || isSaving) return;
+    const skippedState = skipBeats([beat]);
     setState(skippedState);
     logActivation('step_skipped', { step: currentStep, path: state.path });
     // Skipping the experience question leaves "never traded" unknown, so every later question stays.
@@ -516,6 +520,17 @@ export default function OnboardingPage() {
       setCurrentStep(next);
       return;
     }
+    void handleFinish(skippedState);
+  };
+
+  /** "Skip setup": leave now. This question and every unanswered one after it wait on home. */
+  const handleSkipSetup = () => {
+    if (isSaving) return;
+    const steps = setupQuestionStepsFor(state.path, state.profile?.tradedBefore === 'no', !isSupabaseConfigured());
+    const left = steps.slice(steps.indexOf(currentStep)).filter((step) => step === currentStep || !state.completedSteps.includes(step));
+    const skippedState = skipBeats(left.flatMap((step) => STEP_BEAT[step] ?? []));
+    setState(skippedState);
+    logActivation('step_skipped', { step: currentStep, path: state.path });
     void handleFinish(skippedState);
   };
 
@@ -1165,6 +1180,16 @@ export default function OnboardingPage() {
             className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-cell text-sm font-medium text-ink-2 underline underline-offset-2 transition hover:text-ink disabled:opacity-60"
           >
             Skip for now
+          </button>
+        )}
+        {!singleBeat && STEP_BEAT[currentStep] && (
+          <button
+            type="button"
+            onClick={handleSkipSetup}
+            disabled={isSaving}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-cell text-sm font-medium text-ink-3 underline underline-offset-2 transition hover:text-ink disabled:opacity-60"
+          >
+            Skip setup
           </button>
         )}
         {saveError && currentStep !== OLD_SUMMARY_STEP && (

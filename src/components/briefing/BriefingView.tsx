@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
+import { onDemoTour } from '@/lib/account-save';
 import type { BriefingBook } from '@/lib/updates/book';
 import { itemSymbols, personalise } from '@/lib/updates/personalise';
 import { useCompanySizes } from '@/lib/updates/use-company-sizes';
@@ -12,7 +13,6 @@ import { normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
-import { TAP, TAP_INLINE } from '@/lib/tap';
 
 interface BriefingViewProps {
   briefings: Briefing[];
@@ -36,7 +36,8 @@ export function useBriefingCapTiers(mode: BriefingBook['mode']): CapTier[] {
       return;
     }
     setCapTiers([]);
-    if (mode !== 'account') return;
+    // The read-only demo has no session: asking would only be refused.
+    if (mode !== 'account' || onDemoTour()) return;
     let active = true;
     fetch('/api/preferences', { cache: 'no-store' })
       .then(async (response) => response.ok ? response.json() : null)
@@ -55,6 +56,9 @@ const MODEL_NAMES: Record<string, string> = {
   'claude-fable-5-1': 'Claude Fable 5.1',
 };
 
+/** A small link is still a 44px target on a phone or under a finger. */
+const linkTarget = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center';
+
 function ItemCard({ item }: { item: BriefingItem }) {
   const style = BRIEFING_THEME_STYLE[item.theme];
   return (
@@ -68,7 +72,7 @@ function ItemCard({ item }: { item: BriefingItem }) {
         {item.theme === 'other' ? (
           <span className={tagPillClass}>{style.label}</span>
         ) : (
-          <Link href={`/themes/${item.theme}`} className={tagPillClass}>
+          <Link href={`/themes/${item.theme}`} className={`${tagPillClass} ${linkTarget}`}>
             {style.label}
           </Link>
         )}
@@ -76,7 +80,7 @@ function ItemCard({ item }: { item: BriefingItem }) {
         {item.catchUp && <span className={tagPillClass}>catch-up</span>}
         {item.lyraSymbols.map((symbol) => (
           // Not prefetched: the same card is listed under Your book, ordered by the reader's own names.
-          <Link prefetch={false} key={symbol} href={`/tickers/${symbol}`} className={`${tagPillClass} font-mono`}>
+          <Link prefetch={false} key={symbol} href={`/tickers/${symbol}`} className={`${tagPillClass} font-mono ${linkTarget}`}>
             {symbol}
           </Link>
         ))}
@@ -106,7 +110,7 @@ function ItemCard({ item }: { item: BriefingItem }) {
             href={source.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline ${TAP}`}
+            className={`inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline ${linkTarget}`}
           >
             {source.label}
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -171,7 +175,7 @@ export function BriefingBody({ briefing, symbols = [], capTiers = [] }: { briefi
           <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-soft">
             <span aria-hidden="true">{section.emoji}</span>
             {section.kind === 'theme' && section.id !== 'other' ? (
-              <Link href={`/themes/${section.id}`} className="hover:underline">
+              <Link href={`/themes/${section.id}`} className={`hover:underline ${linkTarget}`}>
                 {section.label}
               </Link>
             ) : (
@@ -191,7 +195,7 @@ export function BriefingBody({ briefing, symbols = [], capTiers = [] }: { briefi
           <span aria-hidden="true">💡 </span>
           <span className="font-semibold text-ink-soft">Fun fact: </span>
           {briefing.funFact.text}{' '}
-          <a href={briefing.funFact.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline ${TAP_INLINE}`}>
+          <a href={briefing.funFact.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline ${linkTarget}`}>
             {briefing.funFact.source}
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
@@ -254,7 +258,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
         instead={
           <>
             Instead,{' '}
-            <a href="/updates" className={`text-blue-info hover:underline max-sm:inline-block max-sm:py-1 ${TAP_INLINE}`}>
+            <a href="/updates" className={`text-blue-info hover:underline ${linkTarget}`}>
               Updates
             </a>{' '}
             has the market read and how markets stand.

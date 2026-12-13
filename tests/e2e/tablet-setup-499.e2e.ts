@@ -48,7 +48,7 @@ test('Full Home hides the tablet banner until the tour closes', async ({ page })
   await asReturningVisitor(page);
   await page.context().addCookies([{ name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' }]);
   await page.goto('/');
-  const tour = page.getByRole('dialog', { name: 'Welcome to your console' });
+  const tour = page.getByRole('dialog', { name: 'Welcome to Lyra' });
   const heading = page.getByText(/New here\? Let.s get you oriented/);
   await expect(tour).toBeVisible();
   await expect(heading).toHaveCount(0);
@@ -56,7 +56,7 @@ test('Full Home hides the tablet banner until the tour closes', async ({ page })
   await expect(tour).toHaveCount(0);
   await expect(heading).toBeVisible();
   const banner = page.locator('section').filter({ has: heading });
-  const copy = banner.getByText(/Set up your console to make these signals personal/);
+  const copy = banner.getByText(/Set up Lyra to make these signals personal/);
   const copyBox = (await copy.boundingBox())!;
   const box = (await banner.boundingBox())!;
   expect(copyBox.width).toBeGreaterThan(box.width * 0.8);

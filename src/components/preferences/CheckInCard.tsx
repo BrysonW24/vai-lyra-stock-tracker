@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { accountSave } from '@/lib/account-save';
+import { accountSave, onDemoTour } from '@/lib/account-save';
 import { CHECK_IN_ITEMS, checkInDue, normaliseCheckIn, type CheckInItem } from '@/lib/preferences/check-in';
 import { loadDeviceProfile, saveDeviceProfile } from '@/lib/preferences/device';
 import { recordAnswer } from '@/lib/preferences/floor';
@@ -19,6 +19,7 @@ export function CheckInCard() {
     setShow(due);
     if (!due) return;
     // An account answered once on another device is answered here too. A signed-out reader or a failed read changes nothing.
+    if (onDemoTour()) return;
     let live = true;
     void fetch('/api/preferences')
       .then((response) => (response.ok ? response.json() : null))
