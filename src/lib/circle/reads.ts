@@ -155,7 +155,7 @@ export interface NoteWriter {
 export const poolNoteWriter: NoteWriter = {
   ready: () => freePoolAvailable(),
   write: async (system, prompt) => {
-    const outcome = await withTraceLabels({ component: 'circle_read' }, () => completeFromPool({ system, prompt, maxTokens: 260, temperature: 0.2 }));
+    const outcome = await withTraceLabels({ component: 'circle_note' }, () => completeFromPool({ system, prompt, maxTokens: 260, temperature: 0.2 }));
     return outcome.ok ? { text: outcome.result.text, model: `${outcome.result.provider}:${outcome.result.model}` } : null;
   },
 };
