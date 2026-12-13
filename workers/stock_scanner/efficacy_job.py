@@ -25,9 +25,9 @@ logger = logging.getLogger(__name__)
 
 COMPONENTS = ("rsi", "macd", "price_location", "trend", "volume")
 HORIZONS = {"5d": "return_5d", "20d": "return_20d"}
-# Rebuild reads capped windows - large enough for years of nightly signals, small enough
-# to stay a single pass. Hitting a cap logs loudly (no silent truncation - HARNESS rule).
-MAX_ROWS = 20000
+# The rebuild reads every outcome and every score, page by page to the end. Both reads were capped at
+# 20,000 rows: once a table passed that, the ledger counted only part of the evidence and said so in a
+# log line nobody acted on (row 538). A full rebuild needs the full tables; one request per 1000 rows.
 
 
 def band_of(value: float, lo: float, hi: float) -> str:
@@ -107,20 +107,13 @@ def rebuild_component_efficacy(repo: SupabaseRepository) -> int:
         outcomes = every_row(
             lambda: repo.client.table("signal_outcomes")
             .select("symbol, signal_candle_time, return_5d, return_20d")
-            .order("symbol").order("signal_candle_time"),
-            MAX_ROWS,
+            .order("symbol").order("signal_candle_time")
         )
         scores = every_row(
             lambda: repo.client.table("stock_signal_scores")
             .select("symbol, candle_time, strategy_code, rsi_score, macd_score, price_location_score, trend_score, volume_score")
-            .order("symbol").order("candle_time").order("strategy_code"),
-            MAX_ROWS,
+            .order("symbol").order("candle_time").order("strategy_code")
         )
-        if len(outcomes) >= MAX_ROWS or len(scores) >= MAX_ROWS:
-            logger.error(
-                "efficacy rebuild SATURATED a read cap (%d) - aggregates now under-count; raise MAX_ROWS",
-                MAX_ROWS,
-            )
         rows = build_efficacy_rows(outcomes, scores)
         if rows:
             repo.client.table("component_efficacy").upsert(

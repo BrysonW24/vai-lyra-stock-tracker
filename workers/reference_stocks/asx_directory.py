@@ -15,9 +15,9 @@ import requests
 from postgrest.types import ReturnMethod
 
 from workers.stock_scanner.app_client import SIGNATURE_HEADER, signature_header
+from workers.stock_scanner.supabase_repo import every_row
 
 MAX_DIRECTORY = 5000
-PAGE_ROWS = 1000
 WRITE_ROWS = 100
 SIGNED_PURPOSE = "GET /api/reference/asx-directory"
 SYMBOL = re.compile(r"^[A-Z0-9-]{1,9}\.AX$")
@@ -70,18 +70,12 @@ def fetch_directory(base_url: str, secret: str, *, get: Callable[..., Any] = req
 
 def stored_asx(client: Any) -> dict[str, dict[str, Any]]:
     """Page through existing ASX rows so a name refresh preserves measured profile fields."""
-    found: dict[str, dict[str, Any]] = {}
-    offset = 0
-    while True:
-        page = (client.table("reference_stocks")
-                .select("symbol,name,exchange,currency,country,market_cap_m,domain,industry,profiled_at")
-                .like("symbol", "%.AX").order("symbol")
-                .range(offset, offset + PAGE_ROWS - 1).execute().data) or []
-        for row in page:
-            found[row["symbol"]] = row
-        if len(page) < PAGE_ROWS:
-            return found
-        offset += len(page)
+    rows = every_row(
+        lambda: client.table("reference_stocks")
+        .select("symbol,name,exchange,currency,country,market_cap_m,domain,industry,profiled_at")
+        .like("symbol", "%.AX").order("symbol")
+    )
+    return {row["symbol"]: row for row in rows}
 
 
 def persist_directory(client: Any, names: dict[str, str], now: datetime | None = None) -> int:

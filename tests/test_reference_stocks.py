@@ -131,30 +131,30 @@ def test_the_asx_file_is_read_from_its_header_row():
 
 def test_a_refused_exchange_is_named_and_the_others_still_fill():
     refused = {}
-    out = listed("k", refusing("AU"), refused, asx=lambda: {"14D.AX": "1414 Degrees Limited"}, asx_fallback=True)
+    out = listed("k", refusing("AX"), refused, asx=lambda: {"14D.AX": "1414 Degrees Limited"}, asx_fallback=True)
     assert out == {"NVDA": "Nvidia Corp", "14D.AX": "1414 Degrees Limited"}
-    assert "AU" in refused and "HTTP 401" in refused["AU"]
+    assert "AX" in refused and "HTTP 401" in refused["AX"]
 
 
-def test_us_still_fills_when_au_is_refused_and_the_asx_file_is_down():
+def test_us_still_fills_when_the_asx_is_refused_and_the_asx_file_is_down():
     def down():
         raise OSError("no network")
 
     refused = {}
-    assert listed("k", refusing("AU"), refused, asx=down, asx_fallback=True) == {"NVDA": "Nvidia Corp"}
-    assert list(refused) == ["AU"]
+    assert listed("k", refusing("AX"), refused, asx=down, asx_fallback=True) == {"NVDA": "Nvidia Corp"}
+    assert list(refused) == ["AX"]
 
 
 def test_it_fails_only_when_every_exchange_is_refused():
     import pytest
 
-    with pytest.raises(FinnhubError, match="no exchange answered: US: .*AU: "):
-        listed("k", refusing("US", "AU"), {}, asx=lambda: {})
+    with pytest.raises(FinnhubError, match="no exchange answered: US: .*AX: "):
+        listed("k", refusing("US", "AX"), {}, asx=lambda: {})
 
 
 def test_run_stores_asx_names_without_spending_profile_calls_on_them():
     calls = []
-    inner = refusing("AU")
+    inner = refusing("AX")
 
     def get(path, params, key, **kw):
         calls.append((path, params.get("symbol") or params.get("exchange")))
@@ -169,7 +169,7 @@ def test_run_stores_asx_names_without_spending_profile_calls_on_them():
 
 
 def test_the_asx_fallback_is_off_unless_switched_on():
-    assert listed("k", refusing("AU"), {}, asx=lambda: {"14D.AX": "x"}) == {"NVDA": "Nvidia Corp"}
+    assert listed("k", refusing("AX"), {}, asx=lambda: {"14D.AX": "x"}) == {"NVDA": "Nvidia Corp"}
 
 
 def test_a_refused_key_stops_the_run_and_writes_nothing():
@@ -183,3 +183,77 @@ def test_a_refused_key_stops_the_run_and_writes_nothing():
     with pytest.raises(FinnhubKeyRefused):
         run(client, "k", set(), get=get, batch=5, now=NOW)
     assert client.t.written == []
+
+
+class Reply:
+    def __init__(self, status, body=None):
+        self.status_code, self.body = status, body
+
+    def json(self):
+        return self.body
+
+
+def through_the_real_helper(answer):
+    """The real Finnhub helper with only the network replaced, so a 401 becomes what it really becomes.
+
+    The fakes above raise a plain FinnhubError for a refused list. The real helper turns every 401 into
+    FinnhubKeyRefused, which is how every 10 Dec 2026 run died after the US list had answered.
+    """
+    from workers.finnhub_http import BASE_URL, finnhub_get, reset_throttle
+
+    reset_throttle()
+    calls = []
+
+    def http_get(url, params=None, timeout=None):
+        path, subject = url.removeprefix(BASE_URL + "/"), params.get("exchange") or params.get("symbol")
+        calls.append((path, subject))
+        return Reply(*answer(path, subject))
+
+    def get(path, params, key, **kw):
+        return finnhub_get(path, params, key, sleep=lambda _s: None, http_get=http_get, **kw)
+
+    return get, calls
+
+
+US_LIST = [{"symbol": "NVDA", "description": "NVIDIA CORP", "type": "Common Stock"}]
+NVDA_PROFILE = {"ticker": "NVDA", "name": "Nvidia Corp", "exchange": "NASDAQ", "currency": "USD", "country": "US",
+                "marketCapitalization": 4500000.0, "weburl": "https://www.nvidia.com/", "finnhubIndustry": "Semiconductors"}
+
+
+def test_the_asx_plan_401_no_longer_throws_away_the_us_list():
+    def answer(path, subject):
+        if path == "stock/symbol":
+            return (200, US_LIST) if subject == "US" else (401, {"error": "You don't have access to this resource."})
+        return 200, NVDA_PROFILE
+
+    get, calls = through_the_real_helper(answer)
+    client = Client()
+    counts = run(client, "k", {"NVDA"}, get=get, batch=10, now=NOW, asx_fallback=False)
+    assert ("stock/symbol", "AX") in calls  # Finnhub's code for the ASX
+    assert [row["symbol"] for row in client.t.written] == ["NVDA"]
+    assert client.t.written[0]["market_cap_m"] == 4500000.0
+    assert counts == {"listed": 1, "written": 1, "skipped": 0, "failed": 0, "refused": 1}
+
+
+def test_a_401_on_the_first_list_is_a_plan_refusal_when_a_later_list_answers():
+    def answer(path, subject):
+        if path == "stock/symbol":
+            return (401, {}) if subject == "US" else (200, [{"symbol": "CBA.AX", "description": "COMMONWEALTH BANK", "type": "Common Stock"}])
+        return 200, {}
+
+    get, _calls = through_the_real_helper(answer)
+    refused = {}
+    assert listed("k", get, refused, asx_fallback=False) == {"CBA.AX": "Commonwealth Bank"}
+    assert list(refused) == ["US"] and "not on this Finnhub plan" in refused["US"]
+
+
+def test_a_401_on_every_list_is_still_a_refused_key_and_writes_nothing():
+    import pytest
+    from workers.finnhub_http import FinnhubKeyRefused
+
+    get, calls = through_the_real_helper(lambda path, subject: (401, {"error": "Invalid API key"}))
+    client = Client()
+    with pytest.raises(FinnhubKeyRefused):
+        run(client, "k", set(), get=get, batch=5, now=NOW, asx=lambda: {"14D.AX": "x"}, asx_fallback=True)
+    assert client.t.written == []
+    assert [path for path, _ in calls] == ["stock/symbol", "stock/symbol"]  # no profile call is spent
