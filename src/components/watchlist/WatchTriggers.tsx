@@ -1,5 +1,6 @@
 'use client';
 
+import { Sentences } from '@/components/Sentences';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
@@ -101,7 +102,7 @@ export function WatchTriggers(props: Props) {
   if (props.soloMode && watchlist.length === 0) {
     return (
       <p className="px-3 py-6 text-center text-xs text-ink-3">
-        No names with a target price yet. Add one with the watch rule form to see its trigger here.
+        <Sentences headline="No names with a target price yet." headlineClassName="text-ink" lines={['Add one with the watch rule form to see its trigger here.']} />
       </p>
     );
   }
