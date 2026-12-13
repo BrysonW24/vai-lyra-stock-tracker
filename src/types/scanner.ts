@@ -171,6 +171,8 @@ export interface PortfolioHolding {
   currency?: string;
   /** Set when a share split changed, or hid, this holding's figures (lib/holding-splits.ts). */
   splitNote?: string;
+  /** The share count cannot be told across a split, so there is no value or gain: not an unread price or a missing cost. */
+  splitUnclear?: boolean;
   /** False when the symbol sits outside the scanned universe. The
    *  signal-derived fields above are then structural placeholders, and every surface
    *  must render them as "not scanned" - never as a measured 0 (RSI 0.0 reads as an

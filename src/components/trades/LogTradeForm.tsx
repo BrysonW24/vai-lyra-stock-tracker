@@ -6,6 +6,9 @@ import { addLocalTradeLog } from '@/lib/local-trades';
 type FieldName = 'symbol' | 'shares' | 'price';
 type Errors = Partial<Record<FieldName | 'form', string>>;
 
+/** Digits with at most one point. `Number` alone also reads "1e3" and "0x10", which nobody means as a trade. */
+const PLAIN_NUMBER = /^\s*(\d+(\.\d*)?|\.\d+)\s*$/;
+
 /**
  * A plain "Log a trade" form for Solo, where there is no account and chat was the only way in.
  * It writes the same device-local log the chat does (addLocalTradeLog), so holdings, cash and the
@@ -35,7 +38,9 @@ export function LogTradeForm({
     const found: Errors = {};
     if (!sym) found.symbol = 'Enter a ticker.';
     if (!(sh > 0)) found.shares = 'Enter a number of shares above zero.';
+    else if (!PLAIN_NUMBER.test(shares)) found.shares = 'Write the number of shares in digits, such as 1000 or 2.5.';
     if (!(pr > 0)) found.price = 'Enter a price above zero.';
+    else if (!PLAIN_NUMBER.test(price)) found.price = 'Write the price in digits, such as 120.50.';
     setDone(null);
     if (Object.keys(found).length > 0) {
       setErrors(found);

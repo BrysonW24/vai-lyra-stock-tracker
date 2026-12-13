@@ -5,7 +5,6 @@ import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
 import Link from 'next/link';
 
@@ -60,7 +59,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
         <section className="rounded-cell border border-line-strong bg-panel px-2.5 py-2" aria-label="Saved holdings">
           <p className="text-xs font-semibold text-ink">Already in your portfolio</p>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink">
-            {savedSymbols.map((symbol) => <li key={symbol}>{displaySymbol(symbol)}</li>)}
+            {savedSymbols.map((symbol) => <li key={symbol}>{symbol}</li>)}
           </ul>
           <Link href="/portfolio" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-2">
             Edit saved holdings in Portfolio
@@ -85,7 +84,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   <div className="flex min-w-0 items-center gap-2">
                     <TickerLogo symbol={h.symbol} size={18} />
                     <p className="truncate font-mono text-[13px] font-semibold text-ink">
-                      {displaySymbol(h.symbol)}
+                      {h.symbol}
                       {h.name && <span className="ml-1.5 font-sans text-[11px] font-normal text-ink-3">{h.name}</span>}
                     </p>
                   </div>
@@ -107,7 +106,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   </div>
                 </div>
                 {isHeld(h.symbol) && (
-                  <p className="mt-1.5 text-xs leading-snug text-ink-2">You already hold {displaySymbol(h.symbol)}. Change it in Portfolio.</p>
+                  <p className="mt-1.5 text-xs leading-snug text-ink-2">You already hold {h.symbol}. Change it in Portfolio.</p>
                 )}
                 <div className={isHeld(h.symbol) ? 'hidden' : 'mt-1.5 flex gap-2'}>
                   <input

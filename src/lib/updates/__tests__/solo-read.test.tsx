@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { resetCacheForTests } from '@/lib/cache';
 import * as facts from '@/lib/updates/facts';
-import { composeSoloRead, loadSoloRead } from '@/lib/updates/solo-read';
+import { composeSoloRead, loadSoloRead, soloCloseSetups, type SoloRead } from '@/lib/updates/solo-read';
 
 const row = (symbol: string, close: number, prior: number, status: string, priorStatus: string): facts.SessionRow => ({
   symbol,
@@ -111,7 +111,7 @@ describe('Solo market read', () => {
 
   it('works out again a kept read whose session is not the one it is kept under', async () => {
     const { cacheSet } = await import('@/lib/cache');
-    await cacheSet('solo-read:v2:2026-12-09', { ...composeSoloRead(session) }, 4 * 86_400);
+    await cacheSet('solo-read:v3:2026-12-09', { ...composeSoloRead(session) }, 4 * 86_400);
     vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-09');
     const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: { ...session, session: '2026-12-09', hash: 'n' } });
     expect((await loadSoloRead())?.session).toBe('2026-12-09');
@@ -137,3 +137,30 @@ describe('Solo market read', () => {
     expect(document.body.textContent).not.toContain('published');
   });
 });
+
+describe('the close setups Ask Lyra answers from (row 560)', () => {
+  it('carries every strong setup at the close with its score, and every name the read covered', () => {
+    expect(composeSoloRead(session).closeSetups).toEqual({ session: '2026-12-04', strong: [{ symbol: 'AAA', score: 70 }], covered: ['AAA', 'BBB', 'CCC'] });
+  });
+
+  it('works out again a read kept by the build before, which has no close setups', async () => {
+    const { cacheSet } = await import('@/lib/cache');
+    const { closeSetups: _dropped, ...older } = composeSoloRead({ ...session, session: '2026-12-09' });
+    await cacheSet('solo-read:v2:2026-12-09', older, 4 * 86_400);
+    vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-09');
+    const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: { ...session, session: '2026-12-09', hash: 'n' } });
+    expect((await loadSoloRead())?.closeSetups?.strong).toEqual([{ symbol: 'AAA', score: 70 }]);
+    expect(compute).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the chat the close setups when the read is ready, and nothing when it is late, failing or older', async () => {
+    const read: SoloRead = composeSoloRead(session);
+    expect(await soloCloseSetups(50, async () => read)).toEqual(read.closeSetups);
+    expect(await soloCloseSetups(10, () => new Promise<SoloRead | null>(() => {}))).toBeNull();
+    expect(await soloCloseSetups(50, async () => { throw new Error('yahoo down'); })).toBeNull();
+    const { closeSetups: _none, ...older } = read;
+    expect(await soloCloseSetups(50, async () => older)).toBeNull();
+    expect(await soloCloseSetups(50, async () => null)).toBeNull();
+  });
+});
+

@@ -130,6 +130,7 @@ export function buildLocalPortfolioHoldings(
       ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
       retired: quote?.retired === true,
       splitCheck,
+      splitUnclear: split?.state === 'unknown',
       splitNote: holdingSplitNote(recorded.symbol, recorded.quantity, split) ?? undefined,
     };
   });
@@ -148,6 +149,7 @@ export function buildLocalPortfolioHoldings(
       priceSource,
       retired,
       splitCheck,
+      splitUnclear,
       splitNote: note,
     }) => {
       const signalStatus = (signal?.status ?? 'no_signal') as SignalStatus;
@@ -180,6 +182,7 @@ export function buildLocalPortfolioHoldings(
         riskState,
         ...(retired ? { retired } : {}),
         ...(splitCheck ? { splitCheck } : {}),
+        ...(splitUnclear ? { splitUnclear } : {}),
         ...(note ? { splitNote: note } : {}),
         suggestedAction: retired ? 'No longer covered' : signal ? RISK_READ[riskState] : 'Price only',
         brokerageFee: holding.brokerageFee ?? null,

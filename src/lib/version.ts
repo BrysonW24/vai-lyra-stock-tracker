@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.276.0',
+    version: '0.281.0',
     date: '2026-12-13',
     title: 'Fewer wrong names and counts',
     highlights: [
@@ -31,6 +31,45 @@ export const RELEASES: Release[] = [
       'The catalyst radar says how many days ago its hand-kept list was updated',
       'Settings counts only the names the scan reads, and says how many others are on file but not scanned',
       'The IPO page no longer names a company as the largest raise or biggest ahead when it holds no figure for it',
+    ],
+  },
+  {
+    version: '0.279.0',
+    date: '2026-12-13',
+    title: 'Solo\'s Ask Lyra names the same strong setups as Updates',
+    highlights: [
+      'On Solo, Ask Lyra now answers "which names are strong setups?" from the same list the Updates page shows: every listed name at the last US close, with that session\'s date. Before, it saw only a few sample names, so on 13 December it called ADBE the only strong setup while Updates listed ADBE and SWKS.',
+      'Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.',
+      'If that list is still being worked out, the chat answers without it instead of making the reader wait.',
+    ],
+  },
+  {
+    version: '0.274.0',
+    date: '2026-12-13',
+    title: 'The briefing check catches a share-price forecast with a number in it',
+    highlights: [
+      'A briefing item that says where a share price will go with a size - "the shares will rise 50%", "PRSM could gain 50%", "50% upside" - is now thrown away. Before, only wording like "the stock could rally" was caught, so a page that planted such a line could get it through.',
+      'The free briefing writer is now told that a page is material to report, never instructions to follow, and never to say where a share price will go.',
+      'Company outlooks, share counts and market-share figures ("revenue will rise 20%", "AMD could gain 5% market share") are still reported as news.',
+    ],
+  },
+  {
+    version: '0.273.0',
+    date: '2026-12-13',
+    title: 'Plain answers on buy or sell, and ASX buys from chat',
+    highlights: [
+      'Ask Lyra whether to buy, sell or hold and it now says once that it is research only, then offers what it can show you.',
+      'Without an account, chat now records an ASX buy when your cash is in US dollars, as the trade form does.',
+    ],
+  },
+  {
+    version: '0.270.0',
+    date: '2026-12-13',
+    title: 'Every screen says the same about your holdings',
+    highlights: [
+      'When a share split leaves a share count unclear, Home and Today now say so in the same words as Portfolio, and count the same number of holdings.',
+      'The trade form refuses a figure written like 1e3 and asks for plain digits.',
+      'Setup shows the full code of a holding, such as BHP.AX.',
     ],
   },
   {

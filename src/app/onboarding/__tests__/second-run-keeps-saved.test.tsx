@@ -180,7 +180,7 @@ describe('a second run of setup on a device (Solo)', () => {
     window.history.replaceState(null, '', '/onboarding');
     render(<OnboardingPage />);
 
-    const note = await screen.findByText('You already hold BHP. Change it in Portfolio.');
+    const note = await screen.findByText('You already hold BHP.AX. Change it in Portfolio.');
     expect(note.className).toContain('text-xs');
     // One pair of boxes, for AMD: the ticker already on the device has none to fill in.
     expect(screen.getAllByPlaceholderText('Qty').filter((box) => !box.closest('.hidden'))).toHaveLength(1);
