@@ -13,6 +13,7 @@
  * sessions arrive with the Supabase persistence pass.
  */
 import type { AiCreds } from '@/lib/ai/run-agent';
+import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { proposeBotRun, executeBotRun, runClose } from './paper-bot';
 import { getPaperAccountSummaryAuthAware as getPaperAccountSummary } from './paper-account-repo';
 import { listFlags } from './notifications-store';
@@ -23,6 +24,12 @@ export interface CommandResult {
   ok: boolean;
   kind: string;
   lines: string[];
+}
+
+/** Why a proposal could not be assessed, in words - never a bare code or a check's own text. */
+function proposeFailureWords(error: string | undefined, symbol: string): string {
+  if (error === 'unknown_symbol') return `Lyra has no scan for ${symbol} yet.`;
+  return aiFailureMessage(normaliseAiFailureReason(error));
 }
 
 const MAX_PENDING = 10_000;
@@ -108,8 +115,8 @@ export async function runPaperBotCommand(rawLine: string, creds: AiCreds, identi
       const symbol = (args[0] ?? '').toUpperCase();
       const quantity = Number(args[1]);
       if (!symbol || !Number.isFinite(quantity) || quantity <= 0) return { ok: false, kind: 'usage', lines: ['Usage: propose <SYMBOL> <QTY>   e.g. propose NVDA 10'] };
-      const run = await proposeBotRun({ symbol, quantity, creds, owner: flagOwner });
-      if (run.status === 'error') return { ok: false, kind: 'error', lines: [`Could not assess ${symbol}: ${run.error}`] };
+      const run = await proposeBotRun({ symbol, quantity, creds, owner: flagOwner, identity });
+      if (run.status === 'error') return { ok: false, kind: 'error', lines: [`Could not assess ${symbol}: ${proposeFailureWords(run.error, symbol)}`] };
       if (run.status !== 'proposed') {
         const v = run.verdict as { readiness?: string; reasons?: string[] } | undefined;
         return { ok: true, kind: run.status, lines: [`${symbol}: ${run.status.replace(/_/g, ' ')}`, ...(v?.reasons ?? []).slice(0, 2).map((r) => `  - ${r}`)] };

@@ -119,19 +119,28 @@ class Published:
         return self.answer
 
 
-def _run(monkeypatch, *, facts=FACTS, fetch_error=None, publish=None, env=None):
-    for name in ("LYRA_APP_URL", "UPDATES_PUBLISH_SECRET", "OPEN_MODEL_CHAIN", "FREE_READ_REHEARSAL", "FREE_READ_REPLACE"):
+def _run(monkeypatch, *, facts=FACTS, fetch_error=None, publish=None, env=None, earlier=None):
+    """`earlier` maps an earlier session to what the app answers for `?session=` (Facts or an
+    AppError); a session not in it was never served."""
+    for name in ("LYRA_APP_URL", "UPDATES_PUBLISH_SECRET", "OPEN_MODEL_CHAIN", "FREE_READ_REHEARSAL", "FREE_READ_REPLACE", "FREE_READ_CHECK"):
         monkeypatch.delenv(name, raising=False)
     for name, value in (env or {}).items():
         monkeypatch.setenv(name, value)
 
-    def fetch_facts(base_url):
+    def fetch_facts(base_url, *, session=None):
+        if session is not None:
+            fetch_facts.asked.append(session)
+            answer = (earlier or {}).get(session, AppError("not_served", 404))
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
         fetch_facts.urls.append(base_url)
         if fetch_error:
             raise fetch_error
         return facts
 
     fetch_facts.urls = []
+    fetch_facts.asked = []
     monkeypatch.setattr(fdr, "fetch_facts", fetch_facts)
     publish = publish or Published()
     monkeypatch.setattr(fdr, "publish", publish)
@@ -241,3 +250,80 @@ def test_the_default_chain_is_lyras_own_model_and_parses():
     (target,) = om.parse_chain(fdr.DEFAULT_CHAIN)
     assert target.provider.name == "local" and target.model == "gemma-4-e4b-qat"
     assert fdr.DEFAULT_APP_URL.startswith("https://") and not fdr.DEFAULT_APP_URL.endswith("/")
+
+
+# --- catch-up ------------------------------------------------------------------------------------
+
+
+def _served(session, *, published):
+    return Facts(session=session, rows=FACTS.rows, hash="b" * 64, listed=FACTS.listed, published=published)
+
+
+NEWEST_DONE = Facts(session="2026-12-14", rows=FACTS.rows, hash=FACTS.hash, listed=FACTS.listed, published=True)  # a Monday, with its read
+
+
+def test_earlier_sessions_are_the_weekdays_before_newest_first_and_bounded():
+    assert fdr.earlier_sessions("2026-12-14") == ["2026-12-11", "2026-12-10", "2026-12-09", "2026-12-08", "2026-12-07"]
+    assert fdr.earlier_sessions("2026-12-14", 2) == ["2026-12-11", "2026-12-10"]
+    assert fdr.earlier_sessions("") == [] and fdr.earlier_sessions("not-a-date") == []
+
+
+def test_a_missed_session_the_app_served_is_caught_up(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    code, fetch, published = _run(monkeypatch, facts=NEWEST_DONE, earlier={"2026-12-11": _served("2026-12-11", published=False)}, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+    assert code == 0 and fetch.asked == ["2026-12-11"]
+    ((_base_url, _secret, read),) = published.calls
+    assert read["session"] == "2026-12-11" and read["factsHash"] == "b" * 64, "written from the facts the app served for that session"
+    assert read["rehearsal"] is False and read["replace"] is False
+    assert "catching up: session 2026-12-11" in caplog.text
+
+
+def test_published_and_never_served_sessions_are_skipped_for_the_newest_one_still_owed(monkeypatch):
+    earlier = {
+        "2026-12-11": _served("2026-12-11", published=True),
+        # 10 Dec was never served (a holiday, a day the app was down): skipped, never invented.
+        "2026-12-09": _served("2026-12-09", published=False),
+        "2026-12-08": _served("2026-12-08", published=False),
+    }
+    code, fetch, published = _run(monkeypatch, facts=NEWEST_DONE, earlier=earlier, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+    assert code == 0 and fetch.asked == ["2026-12-11", "2026-12-10", "2026-12-09"]
+    assert [call[2]["session"] for call in published.calls] == ["2026-12-09"], "one session per run, the newest owed"
+
+
+def test_nothing_is_written_when_every_served_session_has_its_read(monkeypatch):
+    earlier = {day: _served(day, published=True) for day in fdr.earlier_sessions("2026-12-14")}
+    code, fetch, published = _run(monkeypatch, facts=NEWEST_DONE, earlier=earlier, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+    assert code == 0 and published.calls == [] and fdr.narrate_open.calls == []
+    assert len(fetch.asked) == fdr.LOOKBACK_SESSIONS, "the look back is bounded"
+
+
+def test_the_newest_session_is_written_first_without_looking_back(monkeypatch):
+    code, fetch, published = _run(monkeypatch, earlier={"2026-11-04": _served("2026-11-04", published=False)}, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+    assert code == 0 and fetch.asked == [] and [call[2]["session"] for call in published.calls] == ["2026-11-05"]
+
+
+@pytest.mark.parametrize("where", ["newest", "earlier"])
+def test_facts_refused_with_402_fail_cleanly_with_nothing_published(monkeypatch, caplog, where):
+    caplog.set_level(logging.ERROR)
+    blocked = AppError("unparsable", 402)  # a held deployment answers 402 with an HTML page
+    if where == "newest":
+        code, fetch, published = _run(monkeypatch, fetch_error=blocked, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+        assert "did not serve the facts: unparsable (status 402)" in caplog.text
+    else:
+        code, fetch, published = _run(monkeypatch, facts=NEWEST_DONE, earlier={"2026-12-11": blocked}, env={"UPDATES_PUBLISH_SECRET": "s" * 40})
+        assert "stopped answering while looking for a missed session: unparsable (status 402)" in caplog.text
+    assert code == 1 and published.calls == [] and fdr.narrate_open.calls == []
+
+
+def test_check_mode_names_the_session_a_catch_up_will_write(monkeypatch, tmp_path):
+    output = tmp_path / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    code, _fetch, published = _run(monkeypatch, facts=NEWEST_DONE, earlier={"2026-12-11": _served("2026-12-11", published=False)}, env={"UPDATES_PUBLISH_SECRET": "s" * 40, "FREE_READ_CHECK": "1"})
+    assert code == 0 and published.calls == [] and fdr.narrate_open.calls == []
+    assert output.read_text(encoding="utf-8") == "needed=true\nsession=2026-12-11\n"
+
+
+def test_a_rehearsal_or_replacement_is_for_the_newest_session_and_never_looks_back(monkeypatch):
+    for flag in ("FREE_READ_REHEARSAL", "FREE_READ_REPLACE"):
+        code, fetch, published = _run(monkeypatch, facts=NEWEST_DONE, earlier={"2026-12-11": _served("2026-12-11", published=False)}, env={"UPDATES_PUBLISH_SECRET": "s" * 40, flag: "1"})
+        assert code == 0 and fetch.asked == [] and [call[2]["session"] for call in published.calls] == ["2026-12-14"]

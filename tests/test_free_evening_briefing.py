@@ -202,7 +202,18 @@ class Published:
 
 
 def _main(monkeypatch, *, held=None, recent_error=None, feeds=None, publish=None, write=kept, env=None):
-    for name in ("LYRA_APP_URL", "UPDATES_PUBLISH_SECRET", "OPEN_MODEL_CHAIN", "FREE_BRIEFING_REHEARSAL", "FREE_BRIEFING_REPLACE", "FREE_BRIEFING_CHECK", "FREE_BRIEFING_MAX_ITEMS", "GITHUB_OUTPUT"):
+    for name in (
+        "LYRA_APP_URL",
+        "UPDATES_PUBLISH_SECRET",
+        "OPEN_MODEL_CHAIN",
+        "FREE_BRIEFING_SHADOW",
+        "FREE_BRIEFING_REHEARSAL",
+        "FREE_BRIEFING_REPLACE",
+        "FREE_BRIEFING_CHECK",
+        "FREE_BRIEFING_MAX_ITEMS",
+        "GITHUB_OUTPUT",
+        "GITHUB_STEP_SUMMARY",
+    ):
         monkeypatch.delenv(name, raising=False)
     for name, value in (env or {}).items():
         monkeypatch.setenv(name, value)
@@ -300,3 +311,148 @@ def test_main_fails_with_a_reason_when_the_app_or_the_feeds_give_nothing(monkeyp
     else:
         code, _asked, published = _main(monkeypatch, feeds=[], env=env)
         assert code == 1 and published.calls == [] and "no page worth opening" in caplog.text
+
+
+# --- free models only ----------------------------------------------------------------------------
+
+
+def test_the_chain_keeps_free_providers_only():
+    chain = om.parse_chain("openrouter:anthropic/claude-opus-4,groq:openai/gpt-oss-120b,cloudflare:@cf/google/gemma-4-26b-a4b-it,local:gemma-4-e4b-qat")
+    free, left_out = feb.free_only(chain)
+    assert [target.provider.name for target in free] == ["groq", "cloudflare", "local"] and left_out == 1
+    assert "openrouter" not in feb.FREE_PROVIDERS, "OpenRouter also resells paid closed models"
+    assert set(feb.FREE_PROVIDERS) == {"local", "groq", "cloudflare"}
+
+
+@pytest.mark.parametrize(
+    ("chain_env", "expected"),
+    [
+        ("openrouter:anthropic/claude-opus-4,groq:openai/gpt-oss-120b", ["groq:openai/gpt-oss-120b"]),
+        ("openrouter:openai/gpt-5", ["local:gemma-4-e4b-qat"]),  # nothing free named: Lyra's own model
+    ],
+)
+def test_a_paid_route_named_in_the_chain_is_never_asked(monkeypatch, chain_env, expected):
+    asked_with = []
+
+    def recording(article, chain, **kwargs):
+        asked_with.append([target.spec for target in chain])
+        return kept(article, chain, **kwargs)
+
+    code, _asked, _published = _main(monkeypatch, write=recording, env={"UPDATES_PUBLISH_SECRET": "s" * 40, "OPEN_MODEL_CHAIN": chain_env, "OPENROUTER_API_KEY": "or-key"})
+    assert code == 0 and asked_with and all(specs == expected for specs in asked_with)
+
+
+def test_the_free_briefing_loads_no_paid_client():
+    """The job, its writer and the generation record import no Anthropic or OpenAI client. A fresh
+    interpreter, because another test in this run may already have imported one."""
+    import subprocess
+    import sys
+
+    probe = (
+        "import sys\n"
+        "import workers.stock_scanner.free_evening_briefing, workers.stock_scanner.free_briefing, workers.stock_scanner.generation_record\n"
+        "print(sorted(name for name in ('anthropic', 'openai') if name in sys.modules))\n"
+    )
+    result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True, timeout=120)
+    assert result.stdout.strip() == "[]"
+
+
+# --- shadow --------------------------------------------------------------------------------------
+
+
+def _shadow_env(tmp_path, **extra):
+    return {"FREE_BRIEFING_SHADOW": "1", "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"), **extra}
+
+
+def test_shadow_writes_the_evening_publishes_nothing_and_reports_the_guard_in_the_summary(monkeypatch, tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+    code, asked, published = _main(monkeypatch, env=_shadow_env(tmp_path))
+    assert code == 0 and published.calls == [], "a shadow never calls the publish route"
+    assert asked == [(feb.DEFAULT_APP_URL, "2026-11-19")], "the app is asked only what recent briefings cited"
+    assert len(kept.calls) == 2, "the whole evening is written"
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "## Free briefing shadow run - 2026-11-19 (Sydney date)" in summary
+    assert "Nothing was published and nothing was sent." in summary
+    assert "**Guard pass rate: 100%** (2 of the 2 items a model wrote)" in summary
+    assert "| Every figure is printed in its own source | 2 | 0 |" in summary
+    assert "| No advice | 2 | 0 |" in summary
+    assert "| `local:gemma-4-e4b-qat` | 2 |" in summary
+    assert "read, 1 recent sources left out by the repeat check" in summary
+    for public in (summary, caplog.text):
+        for content in ("https://", "Nvidia said", "data centre", "Nvidia GPU", "c.example"):
+            assert content not in public, "the summary and the log are public: counts, check names and model names only"
+    assert "shadow for 2026-11-19: judged=2 kept=2 removed=0 skipped=0 opened=2 - nothing published, nothing sent" in caplog.text
+
+
+def test_shadow_counts_each_check_each_outcome_and_each_model(monkeypatch, tmp_path):
+    groq = om.parse_chain("groq:openai/gpt-oss-120b")[0]
+    outcomes = iter(
+        [
+            ItemOutcome(None, "removed", ("figure not in source: 2 figure(s) absent", "advice: directive"), Completion(text="{}", target=groq)),
+            ItemOutcome(None, "removed", ("figure not in source: 1 figure(s) absent", "ticker not in source: the page does not print this ticker"), Completion(text="{}", target=CHAIN[0])),
+            ItemOutcome(None, "skipped", (), Completion(text="{}", target=CHAIN[0])),
+            ItemOutcome(None, "rate_limited", (), Completion(text=None, target=groq, reason="rate_limited")),
+        ]
+    )
+    pages = iter(range(100))
+
+    def mixed(article, chain, **_):
+        return next(outcomes), []
+
+    def fetch_feed(src):
+        return [entry("Nvidia GPU news", f"https://{src.id}.example/{next(pages)}"), entry("Nvidia GPU chip deal", f"https://{src.id}.example/{next(pages)}")]
+
+    for name in ("LYRA_APP_URL", "UPDATES_PUBLISH_SECRET", "OPEN_MODEL_CHAIN", "FREE_BRIEFING_REHEARSAL", "FREE_BRIEFING_REPLACE", "FREE_BRIEFING_CHECK", "GITHUB_OUTPUT"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in _shadow_env(tmp_path).items():
+        monkeypatch.setenv(name, value)
+    published = Published()
+    code = feb.main(
+        now=NOW,
+        recent=lambda base_url, day: RecentBriefings(published=False, covered=(), headlines=(), latest=None),
+        feeds=lambda: [source("rss-a"), source("rss-b")],
+        fetch_feed=fetch_feed,
+        get_page=page,
+        write=mixed,
+        publish_fn=published,
+    )
+    assert code == 0 and published.calls == []
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "**Guard pass rate: 0%** (0 of the 2 items a model wrote)" in summary
+    assert "| Every figure is printed in its own source | 0 | 2 |" in summary
+    assert "| Its ticker is printed on the source page | 1 | 1 |" in summary
+    assert "| No advice | 1 | 1 |" in summary
+    assert "| Pages a model skipped as not an item | 1 |" in summary
+    assert "| Pages with no answer from any model | 1 (rate_limited 1) |" in summary
+    assert "| `local:gemma-4-e4b-qat` | 2 |" in summary and "| `groq:openai/gpt-oss-120b` | 1 |" in summary
+
+
+def test_shadow_ignores_the_secret_rehearsal_and_replace_and_writes_even_a_published_evening(monkeypatch, tmp_path):
+    done = RecentBriefings(published=True, covered=(), headlines=(), latest="2026-11-19")
+    env = _shadow_env(tmp_path, UPDATES_PUBLISH_SECRET="s" * 40, FREE_BRIEFING_REHEARSAL="1", FREE_BRIEFING_REPLACE="1")
+    code, _asked, published = _main(monkeypatch, held=done, env=env)
+    # No recent sources to avoid, so the feed's third page is opened too.
+    assert code == 0 and published.calls == [] and len(kept.calls) == 3
+
+
+def test_shadow_runs_when_the_app_cannot_say_what_it_holds(monkeypatch, tmp_path):
+    code, _asked, published = _main(monkeypatch, recent_error=AppError("unparsable", 402), env=_shadow_env(tmp_path))
+    # With nothing to avoid, the page a recent briefing cited is opened as well.
+    assert code == 0 and published.calls == [] and len(kept.calls) == 3
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "not read (unparsable, status 402), so the repeat check ran with no recent sources" in summary
+
+
+def test_shadow_check_says_needed_without_asking_the_app(monkeypatch, tmp_path):
+    output = tmp_path / "out"
+    code, asked, published = _main(monkeypatch, env=_shadow_env(tmp_path, FREE_BRIEFING_CHECK="1", GITHUB_OUTPUT=str(output)))
+    assert code == 0 and asked == [] and published.calls == [] and kept.calls == []
+    assert output.read_text(encoding="utf-8") == "needed=true\ndate=2026-11-19\n"
+
+
+def test_a_shadow_night_with_nothing_to_open_is_a_result_not_a_failure(monkeypatch, tmp_path):
+    code, _asked, published = _main(monkeypatch, feeds=[], env=_shadow_env(tmp_path))
+    assert code == 0 and published.calls == []
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "**Guard pass rate: no item reached the guard tonight**" in summary
+    assert "| Pages chosen to open | 0 |" in summary and "| (none) | 0 |" in summary

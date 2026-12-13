@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { loadAi } from '@/lib/account';
+import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { bumpAiUsage } from '@/lib/usage-store';
 
 interface Summary {
@@ -25,6 +26,18 @@ const WHY: Record<string, string> = {
   no_evidence: 'There is nothing in the evidence library about this name yet, so there is nothing to summarise.',
   refused: 'That could not be answered.',
 };
+const TRY_AGAIN = "Couldn't write a summary just now. Try again in a moment.";
+
+/**
+ * Why there is no summary, in words. The agent answers with a code: its own (above), or the model
+ * layer's (the free models are busy, this reader's free share is used, the answer failed Lyra's
+ * checks), which the shared failure copy already words.
+ */
+export function summaryFailureText(code: string | undefined): string {
+  if (code && WHY[code]) return WHY[code];
+  const known = normaliseAiFailureReason(code);
+  return known === code && known !== 'error' ? aiFailureMessage(known) : TRY_AGAIN;
+}
 
 /**
  * A research summary on the ticker page, from the cited-evidence agent behind /api/ai/agent. It runs only when the reader
@@ -50,12 +63,12 @@ export function ResearchSummary({ symbol }: { symbol: string }) {
           setSummary(read);
           setPhase('done');
         } else {
-          setWhy(WHY[data?.reason ?? data?.error ?? ''] ?? "Couldn't write a summary just now. Try again in a moment.");
+          setWhy(summaryFailureText(data?.reason ?? data?.error));
           setPhase('failed');
         }
       })
       .catch(() => {
-        setWhy("Couldn't write a summary just now. Try again in a moment.");
+        setWhy(TRY_AGAIN);
         setPhase('failed');
       });
   };
