@@ -232,11 +232,12 @@ def test_the_short_update_uses_the_adjusted_level() -> None:
 
 def test_the_digest_never_calls_an_unchecked_level_not_crossed(monkeypatch) -> None:
     from workers.stock_scanner import digest_job
+    from workers.stock_scanner.notification_dispatch import DispatchResult
     from workers.stock_scanner.splits import YahooSplits
 
     bodies: list[str] = []
     monkeypatch.setattr(digest_job, "guide_replaces_digest", lambda client, user_id: False)
-    monkeypatch.setattr(digest_job, "dispatch_notification", lambda settings, **kw: bodies.append(kw["body"]) or SimpleNamespace(log_status="sent", error_message=None, deduped=False, reached_someone=True))
+    monkeypatch.setattr(digest_job, "dispatch_notification", lambda settings, **kw: bodies.append(kw["body"]) or DispatchResult(attempted=True, ok=True, delivered=True))
     monkeypatch.setattr(YahooSplits, "splits", lambda self, symbol: [("2026-11-10", 10.0)])
     repo = SimpleNamespace(
         client=None,

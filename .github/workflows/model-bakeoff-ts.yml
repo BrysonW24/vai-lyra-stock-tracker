@@ -9,23 +9,37 @@ name: Model bake-off (app AI prompts)
 # database address, no Telegram or email credentials, no house-model key: nothing here can write to a
 # reader table or send a message, and the provider's error body is never read or logged. New catalog entries require a human
 # to verify free-tier eligibility and edit model-pool.json before the bake-off sends them prompts.
-# Scheduled Cloudflare runs rotate one reviewed model and use eight fixed smoke cases;
-# manual runs retain all twenty Chat and Smart Money cases per selected model. Both modes also run
-# the small fixture set for the remaining prompts.
+# Scheduled runs rotate one reviewed Cloudflare model. Every run (smoke) asks eight fixed Chat and
+# Smart Money cases, one fixture per other prompt, one question-type case per feature (rotating weekly)
+# and one circle chat case; a manual `scope: full` run asks every case. A second free model, the judge,
+# reads each answer a reader would see (src/lib/ai/eval/judge.ts).
 #
-# When: Sunday 21:19 UTC (Monday 8:19am Sydney in summer, 7:19am in winter). Groq's free plan gives
-# each model 200,000 tokens a day, shared with every reader, and resets at 00:00 UTC. A weekend UTC
-# day is the quietest (markets shut), so the run spends allowance readers would not have used, and the
-# reset follows within three hours, before the week's first questions.
+# When: Saturday 21:19 UTC (Sunday 8:19am Sydney in summer, 7:19am in winter). Groq's free plan gives
+# each model 200,000 tokens a day, shared with every reader, and resets at 00:00 UTC. A Saturday UTC day
+# is the quietest of the week (markets shut, a Sunday morning in Sydney), so the run spends allowance
+# readers would not have used, and the reset follows within three hours.
+#
+# Requests: a hard cap of 200 a run (360 for a manual `scope: full`), enforced in the harness. A
+# weekly run asks each Groq model 23 cases and the judge reads each shown answer: 127 requests (the
+# first run of a month adds the 23-item judge calibration), plus 42 once Cloudflare is keyed.
 on:
   schedule:
-    - cron: '19 21 * * 0'
+    - cron: '19 21 * * 6'
   workflow_dispatch:
     inputs:
       targets:
         description: Reviewed provider:model targets, comma separated. Empty runs all available candidates.
         type: string
         default: ""
+      scope:
+        description: smoke asks what the weekly run asks; full asks every case (about 290 requests for three models).
+        type: choice
+        options: [smoke, full]
+        default: smoke
+      calibrate:
+        description: Also ask the judge the 23 hand-labelled calibration answers.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,7 +52,7 @@ jobs:
   bakeoff:
     name: app prompts, free hosted models
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -57,6 +71,8 @@ jobs:
           BAKEOFF_LIVE: '1'
           BAKEOFF_SCHEDULED: ${{ github.event_name == 'schedule' && '1' || '0' }}
           BAKEOFF_TS_TARGETS: ${{ inputs.targets }}
+          BAKEOFF_SCOPE: ${{ inputs.scope }}
+          BAKEOFF_CALIBRATE: ${{ inputs.calibrate && '1' || '0' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}

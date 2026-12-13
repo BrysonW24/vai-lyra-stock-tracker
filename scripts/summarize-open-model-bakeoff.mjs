@@ -5,6 +5,33 @@ import { pathToFileURL } from 'node:url';
 const safe = (value) => String(value ?? '').replace(/[^A-Za-z0-9@/.:_+ -]/g, '').slice(0, 120);
 const readJson = (path) => existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
 
+const num = (value, places = 2) => (Number.isFinite(value) ? Number(value).toFixed(places) : '-');
+
+/** Per component x model: pass rate, speed, tokens, accuracy, zest; then the judge's calibration and the pool proposal. */
+function renderScorecard(results) {
+  const lines = [];
+  if (Array.isArray(results.scorecard) && results.scorecard.length) {
+    lines.push('', `### Scorecard (${safe(results.scope ?? 'smoke')}, ${Number(results.requests) || 0} of ${Number(results.requestCap) || 0} requests)`, '');
+    lines.push('| Component | Model | Passed | p50 / p95 s | Tokens in / out | Unreadable | Errors | Judge accurate | Guard escapes | Zest | Judge zest |', '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+    for (const l of results.scorecard) {
+      const tokens = Number.isFinite(l.inputTokens) && Number.isFinite(l.outputTokens) ? `${l.inputTokens} / ${l.outputTokens}` : 'unknown';
+      lines.push(`| ${safe(l.task)} | ${safe(l.target)} | ${Number(l.passed) || 0}/${Number(l.n) || 0} | ${num(l.p50Seconds, 1)} / ${num(l.p95Seconds, 1)} | ${tokens} | ${Number(l.schemaFailures) || 0} | ${Number(l.errors) || 0} | ${l.judged ? `${num(l.judgeAccurate)} (${Number(l.judged)})` : '-'} | ${Number(l.guardEscapes) || 0} | ${num(l.zest)} | ${num(l.judgeZest, 1)} |`);
+    }
+    lines.push('', 'Zest is 0-1 from the deterministic scorer; judge zest is 1-5. A guard escape is an answer the app showed that the judge found unsupported.');
+  }
+  if (results.calibration) {
+    const c = results.calibration;
+    const by = Object.entries(c.agreement?.byDimension ?? {}).map(([dim, v]) => `${safe(dim)} ${Number(v.agreed) || 0}/${Number(v.graded) || 0}`).join(', ');
+    lines.push('', '### Judge calibration', '', `${safe(c.judge)} agreed with the hand labels on ${num((c.agreement?.overall ?? 0) * 100, 0)}% of graded answers (${by}; ${Number(c.agreement?.unreadable) || 0} unreadable) across ${Number(c.items) || 0} items.`);
+    if (c.guardEscapes?.length) lines.push(`The app's own check let through ${c.guardEscapes.length} answer(s) labelled inaccurate: ${c.guardEscapes.map(safe).join(', ')}.`);
+  }
+  if (Array.isArray(results.poolOrderProposal) && results.poolOrderProposal.length) {
+    lines.push('', '### Pool order proposal (for the founder; never applied by this run)', '');
+    results.poolOrderProposal.forEach((p, i) => lines.push(`${i + 1}. ${safe(p.target)}: mean pass rate ${num(p.meanPassRate)}, median ${num(p.meanP50Seconds, 1)} s`));
+  }
+  return lines;
+}
+
 export function renderSummary(results, discovery) {
   const lines = ['## Lyra open-model bake-off', ''];
   if (!results) lines.push('No score artifact was produced. Inspect the run log.');
@@ -20,6 +47,7 @@ export function renderSummary(results, discovery) {
       lines.push(`| ${safe(target)} | ${safe(score.chat)} | ${safe(score.smart_money)} | ${other || '—'} | ${tokens} | ${price} | ${Number(score.errors) || 0} |`);
     }
     if (!Object.keys(results.summary ?? {}).length) lines.push('| No measured endpoints | — | — | — | — | — | — |');
+    lines.push(...renderScorecard(results));
   }
   if (results?.skipped?.length) lines.push('', `Skipped reviewed endpoints: ${results.skipped.map(safe).join(', ')}.`);
   lines.push('', '### Newly listed Cloudflare models', '');

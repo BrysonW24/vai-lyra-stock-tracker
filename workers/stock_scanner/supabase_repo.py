@@ -38,22 +38,48 @@ _PAGE_ROWS = 1000
 _WRITE_BATCH = 500
 
 
+# The most rows this process has seen the server return in one response. The server's max rows is one
+# setting for every table, so a page shorter than this cannot be the server's cap: it is the last page.
+_server_gave = 0
+
+
 def _every_row(query: Callable[[], Any], limit: int | None = None, *, fail_if_truncated: bool = False) -> list[dict[str, Any]]:
     """Every row of an ordered select, page by page (PostgREST caps one response at 1000 rows, whatever
     .limit() says). `query` builds a fresh request each time and MUST be ordered, or pages can overlap.
     `limit` stops after that many rows; with `fail_if_truncated` a read that reaches `limit` while more rows
-    exist raises instead of returning a silent slice."""
+    exist raises instead of returning a silent slice.
+
+    A page shorter than asked is the last page, unless the server's max rows is set under 1000: then every
+    page comes back short and the read would end after the first one, silently. So a short page at least
+    as long as any response seen so far is checked with a one-row read at the next offset. A new row there
+    means the server capped the page: the read carries on at the server's page size, with a warning."""
+    global _server_gave
     rows: list[dict[str, Any]] = []
+    capped_at: int | None = None  # the server's page size, once a capped page has shown it
     while limit is None or len(rows) < limit:
-        end = len(rows) + _PAGE_ROWS - 1
+        start = len(rows)
+        end = start + _PAGE_ROWS - 1
         if limit is not None:
             end = min(end, limit - 1)
-        page = query().range(len(rows), end).execute().data or []
+        page = query().range(start, end).execute().data or []
         if not page:
             break
         rows.extend(page)
-        if len(page) < _PAGE_ROWS:
-            break  # a short page is the last page
+        if len(page) >= (capped_at or end - start + 1):
+            _server_gave = max(_server_gave, len(page))
+            continue  # a full page: read on
+        if capped_at is not None or len(page) < _server_gave:
+            break  # shorter than the server has shown it can send: the last page
+        _server_gave = len(page)
+        following = query().range(len(rows), len(rows)).execute().data or []
+        if not following or following[0] in page:
+            break  # nothing new after it (a backend that ignores the offset hands back a row already read)
+        capped_at = len(page)
+        logger.warning(
+            "A paged read got %d rows when it asked for %d: the server's max rows is set under %d. "
+            "Reading on in pages of %d; set it back to at least %d.",
+            len(page), end - start + 1, _PAGE_ROWS, capped_at, _PAGE_ROWS,
+        )
     if fail_if_truncated and limit is not None and len(rows) >= limit:
         if query().range(len(rows), len(rows)).execute().data:
             raise RuntimeError(f"a read reached its cap of {limit} rows and more exist; raise the cap or narrow the read")

@@ -16,12 +16,17 @@ export function InsiderFilingsPanel({ read }: { read: InsiderFilingsRead }) {
   return (
     <section aria-labelledby="ticker-form4" className="terminal-panel rounded-panel p-4">
       <h2 id="ticker-form4" className="text-sm font-semibold text-ink">Insider Form 4 trades</h2>
-      <p className="mt-1 text-xs text-ink-3">Open-market purchases and sales from up to six recent filings in the 90-day worker window. Other transaction codes are excluded.</p>
-      {read.status === 'unavailable' ? (
-        <p className="mt-2 text-xs text-ink-3">Form 4 trade details are unavailable for this name.</p>
+      <p className="mt-1 text-xs text-ink-3">Open-market purchases and sales by company insiders, from up to six Form 4 filings in the last 90 days. Grants, option exercises, tax withholding and gifts are left out.</p>
+      {read.status === 'not-us' ? (
+        <p className="mt-2 text-xs text-ink-3">Form 4 is a US filing. SEC EDGAR holds no insider trades for this name.</p>
+      ) : read.status === 'unavailable' ? (
+        <p className="mt-2 text-xs text-ink-3">SEC EDGAR could not be read just now, so no Form 4 trades are shown. Nothing is filled in.</p>
       ) : (
         <>
-          <p className="mt-1 text-xs text-ink-3">Read for the scan <LocalTime iso={read.predictedAt} /></p>
+          <p className="mt-1 text-xs text-ink-3">
+            {read.origin === 'sec' ? <>Read from SEC EDGAR <LocalTime iso={read.predictedAt} /></> : <>Read for the scan <LocalTime iso={read.predictedAt} /></>}
+          </p>
+          {read.notRead ? <p className="mt-1 text-xs text-ink-3">{read.notRead} more Form 4 {read.notRead === 1 ? 'filing' : 'filings'} in the window {read.notRead === 1 ? 'was' : 'were'} not read.</p> : null}
           {read.filings.length === 0 ? (
             <p className="mt-2 text-xs text-ink-3">No open-market Form 4 trades were recorded in the 90-day window.</p>
           ) : (

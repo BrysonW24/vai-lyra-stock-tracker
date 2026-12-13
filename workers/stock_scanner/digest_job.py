@@ -13,6 +13,7 @@ Demo-safe: no Supabase / no dispatch secret = clean no-op.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -24,7 +25,12 @@ from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
-from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.notification_dispatch import (
+    dispatch_notification,
+    log_dispatch_outcome,
+    log_dispatch_skip,
+    tally_outcomes,
+)
 from workers.stock_scanner.reader_guide import guide_replaces_digest
 from workers.stock_scanner.send_queue import open_queue, queued_send
 from workers.stock_scanner.review_job import (
@@ -205,12 +211,19 @@ def send_digests(
     client = getattr(repo, "client", None)
     queue = open_queue(client) if client else None
     unreadable = 0
+    # One line per reader per message, and a tally at the end: "digests=0" alone never said why (row 607).
+    outcomes: Counter[str] = Counter()
+
+    def note(job: str, outcome: str) -> None:
+        outcomes[f"{job} {outcome}"] += 1
+
     for user_id in user_ids:
         try:
             prefs = repo.load_user_alert_preferences(user_id)
         except Exception as exc:  # noqa: BLE001 - unknown preferences means send nothing
             unreadable += 1
             LOGGER.error("An account's alert preferences could not be read: %s", type(exc).__name__)
+            note("digest", log_dispatch_skip(LOGGER, "digest", user_id, "prefs_unreadable"))
             if unreadable == len(user_ids):
                 raise
             continue
@@ -219,14 +232,21 @@ def send_digests(
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
         # With reader guides on, a holder's morning message is their guide: one, not two.
         guided = guide_replaces_digest(getattr(repo, "client", None), user_id)
-        if _digest_enabled(prefs, "digest_enabled") and not guided:
+        if not _digest_enabled(prefs, "digest_enabled"):
+            note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "digest_off"))
+        elif guided:
+            note("daily_digest", log_dispatch_skip(LOGGER, "daily_digest", user_id, "guide_replaces_digest"))
+        else:
             jobs.append(("daily_digest", "today", daily_signals, daily_since))
         # weekly_digest_enabled is the REAL column (migration 024) and the same gate the JS
         # router reads (prefs.weeklyDigest) and review_job._reviews_enabled mirrors. This used
         # to read the phantom key "weekly_report_enabled" - a column that exists in no schema -
         # so the missing key defaulted open and a user's weekly opt-out was silently ignored.
-        if is_friday and _digest_enabled(prefs, "weekly_digest_enabled"):
-            jobs.append(("weekly_report", "this week", weekly_signals, now - timedelta(days=7)))
+        if is_friday:
+            if _digest_enabled(prefs, "weekly_digest_enabled"):
+                jobs.append(("weekly_report", "this week", weekly_signals, now - timedelta(days=7)))
+            else:
+                note("weekly_report", log_dispatch_skip(LOGGER, "weekly_report", user_id, "weekly_off"))
 
         for notification_type, window_label, signals, since in jobs:
             alerts = repo.load_alerts_since(since, user_id=user_id)
@@ -275,7 +295,10 @@ def send_digests(
                 performance_pct=performance.performance_pct if performance else None,
             ))
             if result is None:
-                continue  # another run holds or has sent this slot
+                # Another run holds or has sent this slot.
+                note(notification_type, log_dispatch_skip(LOGGER, notification_type, user_id, "slot_taken"))
+                continue
+            note(notification_type, log_dispatch_outcome(LOGGER, notification_type, user_id, result))
             repo.save_alert(
                 signal_id=None,
                 # A digest is market-wide, not about one ticker. stock_alerts.symbol carries a foreign
@@ -292,6 +315,7 @@ def send_digests(
             )
             if result.reached_someone:
                 sent += 1
+    LOGGER.info("Digest readers: %s", tally_outcomes(outcomes))
     return sent
 
 

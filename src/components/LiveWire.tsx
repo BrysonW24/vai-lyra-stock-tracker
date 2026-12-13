@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { DataMark } from '@/components/phone/DataLabel';
+import { SourceLink } from '@/components/SourceLink';
 import type { FeedItem, FeedKind, FeedTone } from '@/lib/feed';
 import { TAP_INLINE } from '@/lib/tap';
 
@@ -152,10 +153,18 @@ export function LiveWire({
                     ? item.text.slice(item.ticker.length + 1)
                     : item.text}
                 </p>
-                <p className="mt-0.5 font-mono text-[10px] text-ink-3">
-                  {ago(item.time)} · {item.source}
-                  {item.sample ? ' · sample' : ''}
-                </p>
+                {/* Row 525: a news or event row from a source links to the original, with when Lyra read it. */}
+                {item.kind !== 'signal' && !item.sample ? (
+                  <>
+                    <p className="mt-0.5 font-mono text-[10px] text-ink-3">{ago(item.time)}</p>
+                    <SourceLink name={item.source} href={item.url} readAt={item.readAt} className="-ml-2 max-w-full flex-wrap" />
+                  </>
+                ) : (
+                  <p className="mt-0.5 font-mono text-[10px] text-ink-3">
+                    {ago(item.time)} · {item.source}
+                    {item.sample ? ' · sample' : ''}
+                  </p>
+                )}
               </div>
             </div>
           );

@@ -73,6 +73,45 @@ describe('the buttons under a scheduled message', () => {
     expect(off.db.calls.find((call) => call.op === 'upsert')).toMatchObject({ payload: { weekly_digest_enabled: false } });
   });
 
+  // Row 334: a mute from the buttons lands in the per-person message log (#131), against the reader's latest
+  // Telegram message, the way STOP does. The value names what went quiet; the reply never changes.
+  const logged = (call: Call): Answer => (call.table === 'message_log' ? { data: { id: 'm1' } } : call.table === 'message_events' ? { data: null } : paired(call));
+  const mutedEvents = (calls: Call[]) => calls.filter((call) => call.table === 'message_events' && call.op === 'insert').map((call) => call.payload);
+
+  it('logs a muted name against the reader\'s latest Telegram message', async () => {
+    const muting = run({ what: 'x', symbol: 'NVDA' }, logged);
+    expect((await muting.reply).text).toBe('Alerts about NVDA are muted. /muted lists your muted names.');
+    const lookup = muting.db.calls.find((call) => call.table === 'message_log');
+    expect(lookup?.filters).toEqual(expect.arrayContaining([['eq', 'user_id', 'u1'], ['eq', 'channel', 'telegram']]));
+    expect(mutedEvents(muting.db.calls)).toEqual([{ message_id: 'm1', user_id: 'u1', kind: 'muted', value: 'NVDA' }]);
+  });
+
+  it('logs a summary turned off by the summary it was', async () => {
+    for (const [what, value] of [['nodaily', 'daily_digest'], ['noweekly', 'weekly_report']] as const) {
+      const off = run({ what }, logged);
+      await off.reply;
+      expect(mutedEvents(off.db.calls)).toEqual([{ message_id: 'm1', user_id: 'u1', kind: 'muted', value }]);
+    }
+  });
+
+  it('logs no mute that was not saved', async () => {
+    const failSave = (call: Call): Answer => (call.table === 'user_alert_preferences' && call.op === 'upsert' ? { error: { message: 'timeout' } } : logged(call));
+    for (const action of [{ what: 'x', symbol: 'NVDA' }, { what: 'nodaily' }] as Action[]) {
+      const failing = run(action, failSave);
+      expect((await failing.reply).text).toBe('That could not be saved - try again in a minute.');
+      expect(mutedEvents(failing.db.calls)).toEqual([]);
+    }
+  });
+
+  it('still mutes, with the same reply, when there is no message to log it against or the log breaks', async () => {
+    const noMessage = run({ what: 'x', symbol: 'NVDA' }, (call) => (call.table === 'message_log' ? { data: null } : logged(call)));
+    expect((await noMessage.reply).text).toBe('Alerts about NVDA are muted. /muted lists your muted names.');
+    expect(mutedEvents(noMessage.db.calls)).toEqual([]);
+    const broken = run({ what: 'noweekly' }, (call) => (call.table.startsWith('message_') ? { data: null, error: { code: 'PGRST205' } } : paired(call)));
+    expect((await broken.reply).text).toBe('The weekly report is off.');
+    expect(broken.db.calls.find((call) => call.op === 'upsert')).toMatchObject({ payload: { weekly_digest_enabled: false } });
+  });
+
   it('writes nothing for a chat with no account', async () => {
     const stranger = run({ what: 'x', symbol: 'NVDA' }, () => ({ data: [] }));
     expect((await stranger.reply).text).toContain('connected Lyra account');

@@ -406,6 +406,12 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.260.0  2026-12-13  The AI checks run on every change, and the guardrails are locked
+0.259.0  2026-12-13  The free AI models are now graded on what a reader needs
+0.258.0  2026-12-13  Mutes on your message log, and a digest that says who it reached
+0.256.0  2026-12-13  The weekly stock list writes again, and worker reads count every row
+0.254.0  2026-12-13  Real filings, insider trades and news that names the right company
+0.253.0  2026-12-13  Every free-model call is on the record
 0.251.0  2026-12-13  The chat guard stops plain trade instructions and lets refusals through
 0.250.0  2026-12-13  Plainer pages for someone new
 0.249.0  2026-12-13  The content review runs on free models
@@ -862,7 +868,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(455 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(461 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
