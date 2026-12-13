@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.237.239',
+    date: '2026-12-13',
+    title: 'Research sources beside Home and Radar figures',
+    highlights: [
+      'Expert Home groups the sources and calculation basis for each setup row behind one reachable control, with a daily read time or an honest saved scan and sample state.',
+      'Radar detail explains the MACD source beside its value. Radar average and low-distance headings use bar units when a saved scan can appear.',
+    ],
+  },
+  {
     version: '0.237.0',
     date: '2026-12-13',
     title: 'Steady, readable setup actions',

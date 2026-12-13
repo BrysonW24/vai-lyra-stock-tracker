@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.237.239] - 2026-12-13
+
+Research sources beside Home and Radar figures.
+
+### Changed
+
+- Expert Home groups the sources and calculation basis for each setup row behind one reachable control, with a daily read time or an honest saved scan and sample state.
+- Radar detail explains the MACD source beside its value. Radar average and low-distance headings use bar units when a saved scan can appear.
+
 ## [0.237.0] - 2026-12-13
 
 Steady, readable setup actions.
@@ -4865,7 +4874,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.239...HEAD
+[0.237.239]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...v0.237.239
 [0.237.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...v0.237.0
 [0.236.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...v0.236.0
 [0.235.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.235.0

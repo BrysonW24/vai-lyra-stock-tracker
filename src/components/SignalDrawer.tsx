@@ -21,6 +21,7 @@ import { stateLabel } from '@/lib/portfolio-actions';
 import { actionStateFacts } from '@/lib/action-state-facts';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { RsiFigureSource } from '@/components/RsiFigureSource';
+import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 // Plain-English "what is this" for the metrics that drive the score.
@@ -247,6 +248,7 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
               <span className="inline-flex items-center gap-1 text-ink">
                 {m.v}
                 {m.k === 'RSI' && <RsiFigureSource signal={signal} solo={solo} />}
+                {m.k === 'MACD hist' && <MacdFigureSource signal={signal} solo={solo} />}
               </span>
             </div>
             <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2">{m.help}</p>
