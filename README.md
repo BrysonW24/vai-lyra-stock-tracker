@@ -406,7 +406,8 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.292.0  2026-12-13  Chat answers stay inside their box
+0.302.0  2026-12-13  Chat answers stay inside their box
+0.295.0  2026-12-13  No Simple and Full switch in Explore
 0.290.0  2026-12-13  No AI trial: AI stays free for every account
 0.281.0  2026-12-13  Fewer wrong names and counts
 0.280.0  2026-12-13  The read-only demo opens the app, and a week of small faults is fixed
@@ -890,7 +891,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(483 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(484 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

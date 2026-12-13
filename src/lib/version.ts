@@ -23,11 +23,19 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.292.0',
+    version: '0.302.0',
     date: '2026-12-13',
     title: 'Chat answers stay inside their box',
     highlights: [
       'A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.',
+    ],
+  },
+  {
+    version: '0.295.0',
+    date: '2026-12-13',
+    title: 'No Simple and Full switch in Explore',
+    highlights: [
+      'The Simple and Full switch is gone from the Explore menu, where it changed almost nothing you could see. It stays in the header on wider screens and in Settings, and still changes Home and your menu bar.',
     ],
   },
   {
