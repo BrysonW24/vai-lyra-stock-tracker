@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.273.0] - 2026-12-13
+
+Plain answers on buy or sell, and ASX buys from chat.
+
+### Changed
+
+- Ask Lyra whether to buy, sell or hold and it now says once that it is research only, then offers what it can show you.
+- Without an account, chat now records an ASX buy when your cash is in US dollars, as the trade form does.
+
 ## [0.270.0] - 2026-12-13
 
 Every screen says the same about your holdings.
@@ -5153,7 +5162,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...HEAD
+[0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0
 [0.270.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.270.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0

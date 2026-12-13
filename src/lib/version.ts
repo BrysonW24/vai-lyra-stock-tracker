@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.273.0',
+    date: '2026-12-13',
+    title: 'Plain answers on buy or sell, and ASX buys from chat',
+    highlights: [
+      'Ask Lyra whether to buy, sell or hold and it now says once that it is research only, then offers what it can show you.',
+      'Without an account, chat now records an ASX buy when your cash is in US dollars, as the trade form does.',
+    ],
+  },
+  {
     version: '0.270.0',
     date: '2026-12-13',
     title: 'Every screen says the same about your holdings',
