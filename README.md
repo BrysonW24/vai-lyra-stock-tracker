@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.237.0  2026-12-13  Open-model checks cover every app prompt
+0.237.0  2026-12-13  Steady, readable setup actions
 0.236.0  2026-12-13  Corroborated world events and clearer Trade Plan inputs
 0.235.0  2026-12-13  Touchable Briefing sources and a sourced ticker MACD
 0.234.0  2026-12-13  Same-run scan coverage and one plain glossary

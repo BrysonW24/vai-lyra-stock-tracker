@@ -120,7 +120,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
   }, []);
 
   return (
-    <div className="space-y-2.5">
+    <div data-setup-form className="space-y-2.5">
       <p className="text-[11px] leading-snug text-ink-2">Optional - these personalise your portfolio simulations.</p>
 
       {/* 2-up grid: fills the horizontal space and halves the vertical footprint. */}
@@ -215,10 +215,11 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
       </div>
 
       <button
+        data-setup-primary
         type="button"
         onClick={onNext}
         disabled={hasInvalidField}
-        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Continue
       </button>

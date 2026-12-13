@@ -40,7 +40,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
   const remove = (symbol: string) => onChange(watchlist.filter((w) => w.symbol !== symbol));
 
   return (
-    <div className="space-y-3">
+    <div data-setup-form className="space-y-3">
       <p className="text-[11px] leading-snug text-ink-2">
         Add the companies you want to watch closely - type any ticker (US or ASX) and we&apos;ll pull it live. Targets
         and signal rules can come later.
@@ -140,8 +140,9 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
 
       {!hideContinue && (
         <button
+          data-setup-primary
           onClick={onNext}
-          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
+          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
         >
           Continue
         </button>

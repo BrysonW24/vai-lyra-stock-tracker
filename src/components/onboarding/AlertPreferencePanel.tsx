@@ -153,7 +153,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
 
   if (soloMode) {
     return (
-      <div className="space-y-3">
+      <div data-setup-form className="space-y-3">
         <section className="rounded-cell border border-positive/30 bg-positive-tint p-4">
           <div className="flex items-start gap-2.5">
             <BellRing size={18} className="mt-0.5 shrink-0 text-positive" />
@@ -175,9 +175,10 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
           </div>
         </section>
         <button
+          data-setup-primary
           type="button"
           onClick={onNext}
-          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
+          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
         >
           Continue without notifications
         </button>
@@ -186,7 +187,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
   }
 
   return (
-    <div className="space-y-3">
+    <div data-setup-form className="space-y-3">
       {/* Delivery channels - push-first; Telegram + WhatsApp are extras */}
       <div>
         <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">How you&apos;ll be alerted</h3>
@@ -282,10 +283,11 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
       </div>
 
       <button
+        data-setup-primary
         type="button"
         onClick={onNext}
         disabled={invalidScore}
-        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:opacity-50"
+        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:opacity-50"
       >
         Continue
       </button>

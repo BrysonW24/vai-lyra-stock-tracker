@@ -162,7 +162,7 @@ describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
     saveOnboardingProgress({ state, currentStep: 8, phase: 'questionnaire', savedAt: '2026-12-10T00:00:00Z' });
     render(<OnboardingPage />);
     await waitFor(() => expect(counter()).toBe('Setup · 6/6'));
-    expect(screen.getByRole('heading', { name: 'Set your operating context.' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your money (optional)' })).toBeTruthy();
     expect(loadOnboardingProgress()?.state.profile?.tradedBefore).toBe('yes');
     expect(loadOnboardingProgress()?.state.alerts?.dailyDigest).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));

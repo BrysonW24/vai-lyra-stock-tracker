@@ -8,12 +8,11 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.237.0] - 2026-12-13
 
-Open-model checks cover every app prompt.
+Steady, readable setup actions.
 
 ### Changed
 
-- The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare and Groq models for human review.
-- The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.
+- Desktop setup keeps Continue at a consistent baseline when the question fits and scrolls for longer answers or errors. The money question uses plain wording, and setup actions use sentence case.
 
 ## [0.236.0] - 2026-12-13
 

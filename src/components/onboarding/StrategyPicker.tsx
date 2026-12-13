@@ -163,7 +163,7 @@ export function StrategyPicker({ value, onChange, onNext, beginner = false }: St
   const activeSummary = buildRuleSummary(selectedStrategy, value.overrides);
 
   return (
-    <div className="space-y-3">
+    <div data-setup-form className="space-y-3">
       <p className="flex items-start gap-1.5 text-[11px] leading-snug text-ink-2">
         <TrendingUp className="mt-px shrink-0 text-blue-focus" size={14} />
         <span>Tell us how you operate and Lyra tunes what it watches for - plain questions, no jargon. Change it anytime. (Research software, not advice.)</span>
@@ -295,9 +295,10 @@ export function StrategyPicker({ value, onChange, onNext, beginner = false }: St
 
       {onNext && (
         <button
+          data-setup-primary
           onClick={onNext}
           type="button"
-          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
+          className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
         >
           Continue
         </button>

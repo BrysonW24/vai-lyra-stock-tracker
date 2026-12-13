@@ -25,10 +25,9 @@ export const RELEASES: Release[] = [
   {
     version: '0.237.0',
     date: '2026-12-13',
-    title: 'Open-model checks cover every app prompt',
+    title: 'Steady, readable setup actions',
     highlights: [
-      'The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare and Groq models for human review.',
-      'The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.',
+      'Desktop setup keeps Continue at a consistent baseline when the question fits and scrolls for longer answers or errors. The money question uses plain wording, and setup actions use sentence case.',
     ],
   },
   {

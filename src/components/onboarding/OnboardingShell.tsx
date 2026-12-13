@@ -147,7 +147,7 @@ export function OnboardingShell({
       <main className="px-3 py-3 md:px-6 md:py-10">
         <div className="mx-auto grid max-w-6xl items-start gap-8 lg:grid-cols-[1.05fr_0.95fr]">
           {/* Left column: form / content */}
-          <div className="min-w-0 space-y-2.5 md:space-y-4">
+          <div className="setup-question-column min-w-0 space-y-2.5 md:space-y-4">
             {/* Step dots */}
             {!single && totalKnown && (
             <div className="flex items-center gap-1.5" data-testid="setup-dots">
@@ -165,7 +165,7 @@ export function OnboardingShell({
             <h1 className="text-lg font-semibold tracking-tight md:text-2xl">{stepInfo?.title}</h1>
             {notice}
 
-            <div className="space-y-3 md:space-y-4">{children}</div>
+            <div data-setup-action-region className="space-y-3 md:space-y-4">{children}</div>
 
             {/* Footer: Back only - onboarding is mandatory, there is no skip. */}
             <div className="flex items-center justify-between gap-3 border-t border-line pt-3 md:pt-4">
