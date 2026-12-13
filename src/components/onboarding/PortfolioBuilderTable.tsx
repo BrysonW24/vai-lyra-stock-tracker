@@ -1,7 +1,6 @@
 'use client';
 
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
-import { displaySymbol } from '@/lib/format';
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
@@ -107,7 +106,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   </div>
                 </div>
                 {isHeld(h.symbol) && (
-                  <p className="mt-1.5 text-xs leading-snug text-ink-2">You already hold {displaySymbol(h.symbol)}. Change it in Portfolio.</p>
+                  <p className="mt-1.5 text-xs leading-snug text-ink-2">You already hold {h.symbol}. Change it in Portfolio.</p>
                 )}
                 <div className={isHeld(h.symbol) ? 'hidden' : 'mt-1.5 flex gap-2'}>
                   <input
