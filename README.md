@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.247.0  2026-12-13  A shadow run for the free evening briefing
+0.244.0  2026-12-13  More of the AI writing on free open models
 0.243.0  2026-12-13  Clearer score dates and fewer duplicate actions
 0.242.0  2026-12-13  Bounded world-event source discovery
 0.241.0  2026-12-13  Consistent held shares and grouped research sources

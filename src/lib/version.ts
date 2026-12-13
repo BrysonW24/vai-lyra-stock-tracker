@@ -23,12 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.247.0',
+    version: '0.244.0',
     date: '2026-12-13',
-    title: 'A shadow run for the free evening briefing',
+    title: 'More of the AI writing on free open models',
     highlights: [
-      'The free evening briefing can run as a shadow: it reads the feeds, opens the pages, writes each item with an open model and runs the briefing guard, then publishes nothing and sends nothing. The run summary shows the guard pass rate and every source and wording check as counts.',
-      'The free briefing asks free models only - the runner\'s own copy, Groq or Cloudflare. Any other route named in the model chain is left out before a page is opened, so it can never reach a paid model.',
+      'A shadow run for the free evening briefing: The free evening briefing can run as a shadow: it reads the feeds, opens the pages, writes each item with an open model and runs the briefing guard, then publishes nothing and sends nothing. The run summary shows the guard pass rate and every source and wording check as counts.',
+      'Missed market reads catch up: If a market read is missed - a failed run, a day the site was down - a later run now writes it, as long as Lyra served that day\'s figures. It looks back up to five weekdays and never writes a read from figures it did not serve.',
+      'Scout reads, research summaries and paper-bot drafts on free open models: The scout card AI read, the research summary on a ticker page and the paper bot draft now answer on Lyra\'s free open models, with no key of your own. A key you add still answers first.',
+      'A scorecard for the free writers: The free market read and briefing items now get a scorecard per model: how often the writing passed Lyra\'s checks, the share of figures that were right, the share of sentences the checks cut, seconds and tokens per answer, and a zest score for whether it is worth reading - names, a few figures that carry the point, what moved, what is on the board, short sentences, lively verbs, no filler.',
+      'New checks record which model each AI route asks, so a paid key can only be used where it is allowed.',
     ],
   },
   {
