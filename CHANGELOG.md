@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.268.0] - 2026-12-13
+
+The Langfuse check says why it failed.
+
+### Changed
+
+- The hand-started Langfuse check now names each call it made, with the status that came back and a short reason (a wrong key, a wrong host, a rejected payload or a network error), so a failed run shows which one it was.
+- It checks the keys look like Langfuse keys (swapped, quoted or broken keys are named) and, when the host refuses them, asks the other Langfuse regions whether the keys belong there. It never prints a key, a header or a reply body.
+
 ## [0.266.0] - 2026-12-13
 
 Groundwork for a tuned free writer.
@@ -5123,7 +5132,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.268.0...HEAD
+[0.268.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.268.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0
 [0.265.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.264.0...v0.265.0
 [0.264.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.263.0...v0.264.0

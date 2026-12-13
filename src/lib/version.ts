@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.268.0',
+    date: '2026-12-13',
+    title: 'The Langfuse check says why it failed',
+    highlights: [
+      'The hand-started Langfuse check now names each call it made, with the status that came back and a short reason (a wrong key, a wrong host, a rejected payload or a network error), so a failed run shows which one it was.',
+      'It checks the keys look like Langfuse keys (swapped, quoted or broken keys are named) and, when the host refuses them, asks the other Langfuse regions whether the keys belong there. It never prints a key, a header or a reply body.',
+    ],
+  },
+  {
     version: '0.266.0',
     date: '2026-12-13',
     title: 'Groundwork for a tuned free writer',

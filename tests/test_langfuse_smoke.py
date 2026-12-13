@@ -138,3 +138,122 @@ def test_a_network_error_reading_back_is_retried_not_raised():
     lines: list[str] = []
     code = smoke.main(env=KEYS, get=flaky_get, post=fake.post, sleep=lambda s: None, out=lines.append)
     assert code == 0
+
+
+# --- Diagnosis: every call says what came back, and no key is ever printed ---------------------
+
+# The tails are not hex on purpose: the printed trace id is random hex and must never match them.
+PUBLIC = "pk-lf-11111111-2222-3333-4444-55555555wxyz"
+SECRET = "sk-lf-99999999-8888-7777-6666-55555555qrst"
+REAL_SHAPED = {"LANGFUSE_BASE_URL": "https://jp.cloud.langfuse.com", "LANGFUSE_PUBLIC_KEY": PUBLIC, "LANGFUSE_SECRET_KEY": SECRET}
+
+
+class Refusing(FakeLangfuse):
+    """The configured host answers 401 to everything; one other region may own the keys."""
+
+    def __init__(self, home: str | None = None):
+        super().__init__()
+        self.home = home
+        self.region_asks: list[str] = []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        if url.endswith("/api/public/projects"):
+            host = url[: -len("/api/public/projects")]
+            self.region_asks.append(host)
+            if host == self.home:
+                return Reply(200, {"data": [{"id": "p1", "name": "Lyra"}]})
+            return Reply(401, {"message": "Invalid credentials"})
+        return Reply(401, {"message": "Invalid credentials"})
+
+    def post(self, url, data=None, json=None, headers=None, timeout=None):  # noqa: A002
+        return Reply(401, text='{"message": "Invalid credentials", "error": "Unauthorized"}')
+
+
+def _printed_no_key(lines):
+    printed = "\n".join(lines)
+    return PUBLIC not in printed and SECRET not in printed and SECRET[-4:] not in printed
+
+
+def test_a_refused_key_pair_prints_each_status_and_says_no_region_owns_it():
+    fake = Refusing(home=None)
+    code, lines, _ = run(fake, env=REAL_SHAPED)
+    assert code == 1
+    printed = "\n".join(lines)
+    assert "keys look right (public key ends ...wxyz, lengths 42 and 42)" in printed
+    assert "GET /api/public/score-configs -> 401 unauthorized" in printed
+    assert "POST /api/public/otel/v1/traces -> 401 unauthorized" in printed
+    assert "no Langfuse Cloud region accepts these keys" in lines[-1]
+    # The configured host is not asked twice; the other regions are each asked once.
+    assert "https://jp.cloud.langfuse.com" not in fake.region_asks
+    assert fake.region_asks == [h for h in smoke.CLOUD_HOSTS if h != "https://jp.cloud.langfuse.com"]
+    assert _printed_no_key(lines)
+
+
+def test_keys_from_another_region_are_named_as_such():
+    fake = Refusing(home="https://cloud.langfuse.com")
+    code, lines, _ = run(fake, env=REAL_SHAPED)
+    assert code == 1
+    assert "the keys work on https://cloud.langfuse.com (project Lyra), not on https://jp.cloud.langfuse.com" in lines[-1]
+    assert _printed_no_key(lines)
+
+
+def test_swapped_keys_are_called_out_without_printing_either_one():
+    env = dict(REAL_SHAPED, LANGFUSE_PUBLIC_KEY=SECRET, LANGFUSE_SECRET_KEY=PUBLIC)
+    code, lines, _ = run(Refusing(), env=env)
+    assert code == 1
+    assert any("SWAPPED" in line for line in lines)
+    assert "public key ends" not in "\n".join(lines)
+    assert _printed_no_key(lines)
+
+
+def test_quoted_or_broken_keys_are_called_out():
+    env = dict(REAL_SHAPED, LANGFUSE_PUBLIC_KEY=f'"{PUBLIC}"', LANGFUSE_SECRET_KEY="sk-lf-abc def")
+    _, lines, _ = run(Refusing(), env=env)
+    shape = next(line for line in lines if "keys " in line and "lengths" in line)
+    assert "LANGFUSE_PUBLIC_KEY does not start with pk-lf-" in shape
+    assert "LANGFUSE_PUBLIC_KEY is wrapped in quotes" in shape
+    assert "LANGFUSE_SECRET_KEY has a space or line break inside" in shape
+    assert "public key ends" not in shape
+
+
+def test_a_network_error_is_named_by_its_class_and_never_raised():
+    def down(url, *args, **kwargs):
+        raise requests.ConnectionError("no route")
+
+    lines: list[str] = []
+    code = smoke.main(env=REAL_SHAPED, get=down, post=down, sleep=lambda s: None, out=lines.append)
+    assert code == 1
+    printed = "\n".join(lines)
+    assert "GET /api/public/score-configs -> ConnectionError" in printed
+    assert "POST /api/public/otel/v1/traces -> ConnectionError" in printed
+    assert "region" not in printed  # no 401, so no region probe
+    assert _printed_no_key(lines)
+
+
+def test_items_rejected_inside_an_accepted_reply_are_counted_not_quoted():
+    class Picky(FakeLangfuse):
+        def post(self, url, data=None, json=None, headers=None, timeout=None):  # noqa: A002
+            if url.endswith("/api/public/otel/v1/traces"):
+                return Reply(200, text='{"partialSuccess": {"rejectedSpans": 1, "errorMessage": "bad attribute pk-lf-echo"}}')
+            if url.endswith("/api/public/ingestion"):
+                return Reply(207, text='{"successes": [], "errors": [{"id": "a", "status": 400, "message": "m"}, {"id": "b", "status": 400}]}')
+            return super().post(url, data=data, headers=headers, timeout=timeout)
+
+    code, lines, _ = run(Picky(existing=SCORE_NAMES), env=REAL_SHAPED)
+    assert code == 1
+    printed = "\n".join(lines)
+    assert "send_failed" in printed
+    assert "POST /api/public/otel/v1/traces -> 200 accepted, 1 span(s) rejected" in printed
+    assert "pk-lf-echo" not in printed and "bad attribute" not in printed
+
+
+def test_a_healthy_run_reports_the_calls_and_no_region_probe():
+    fake = FakeLangfuse(existing=SCORE_NAMES)
+    code, lines, _ = run(fake, env=REAL_SHAPED)
+    assert code == 0
+    printed = "\n".join(lines)
+    assert "keys look right" in printed
+    assert "GET /api/public/score-configs -> 200 accepted" in printed
+    assert "POST /api/public/otel/v1/traces -> 200 accepted" in printed
+    assert "region" not in printed
+    assert _printed_no_key(lines)
