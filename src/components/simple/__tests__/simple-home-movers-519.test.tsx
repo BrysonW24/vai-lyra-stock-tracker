@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /**
- * Row 519, audit A2: with no live headlines the Simple home still says what moved, in three lines at
- * most, from real scan reads only. The 13 Dec walk saw no "What moved" on Solo because the box was
+ * Row 519, audit A2: Home says what moved, in three lines at most, from real scan reads only,
+ * whether or not there are headlines (since 0.299.0 the headlines run on the news tape). The 13 Dec walk saw no "What moved" on Solo because the box was
  * headlines only and Solo has no news feed.
  */
 import type { ReactNode } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SimpleHome, topMovers } from '@/components/simple/SimpleHome';
+import { topMovers } from '@/components/simple/SimpleHome';
+import { AllWidgets } from './home-widgets';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
 
@@ -34,12 +35,10 @@ const solo: DashboardData = {
   signals: [row('AAA', 1.2), row('BBB', -6.5), row('CCC', 0), row('DDD', 3.1), row('EEE', 2.4), row('ZZZ', 9.9, { sample: true })],
 };
 
-const view = (data: DashboardData, newsSource: 'live' | 'sample' | 'unavailable' = 'unavailable') =>
+const view = (data: DashboardData) =>
   render(
-    <SimpleHome
+    <AllWidgets
       data={data}
-      news={[]}
-      newsSource={newsSource}
       awards={[]}
       awardsSource="mixed"
       govBackedCaps={[]}

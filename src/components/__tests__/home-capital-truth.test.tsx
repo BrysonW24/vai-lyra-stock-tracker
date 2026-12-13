@@ -55,6 +55,8 @@ describe('the Solo capital card while prices are read', () => {
       removeItem: (key: string) => void stored.delete(key),
     });
     Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage });
+    // These cards are widgets the reader has added to Home (off until then since 0.299.0).
+    stored.set('lyra.commandLayout.v2', JSON.stringify({ order: ['goal-cockpit'], hidden: [], seen: ['goal-cockpit'] }));
     vi.stubGlobal('fetch', async () => new Response('{}'));
     // A name outside the scan, so it has no price until a quote is read.
     addLocalHolding({ symbol: 'ZZQX', quantity: 10, averageBuyPrice: 50 });

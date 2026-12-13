@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SimpleHome, type SimpleHomeProps } from '@/components/simple/SimpleHome';
+import { AllWidgets, type SimpleHomeProps } from '@/components/simple/__tests__/home-widgets';
 import { SignalTable } from '@/components/SignalTable';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { SignalRow } from '@/types/scanner';
@@ -28,14 +28,14 @@ const stored: SignalRow = { ...base, scoredOn: undefined, sample: undefined, sta
 const sample: SignalRow = { ...base, scoredOn: undefined, sample: true };
 const homeProps = (signal: SignalRow, mode: 'solo' | 'supabase' = 'supabase'): SimpleHomeProps => ({
   data: { ...demoDashboardData, mode, signals: [signal], portfolio: [], watchlist: [] },
-  news: [], newsSource: 'live', awards: [], awardsSource: 'none', govBackedCaps: [],
+  awards: [], awardsSource: 'none', govBackedCaps: [],
   themes: [], themeCount: 0,
   setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },
 });
 
 describe('A08 on Home and Radar', () => {
   it('puts the Home RSI source control beside the score line, outside the ticker link', () => {
-    render(<SimpleHome {...homeProps(daily)} />);
+    render(<AllWidgets {...homeProps(daily)} />);
     const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section')!;
     const control = within(section as HTMLElement).getByRole('button', { name: 'Where RSI comes from' });
     expect(control.closest('a')).toBeNull();
@@ -47,7 +47,7 @@ describe('A08 on Home and Radar', () => {
   });
 
   it('shows the stored hourly source on Home without inventing a provider read time', () => {
-    render(<SimpleHome {...homeProps(stored)} />);
+    render(<AllWidgets {...homeProps(stored)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Where RSI comes from' }));
     const note = screen.getByRole('note');
     expect(note.textContent).toContain('stored hourly market bars');

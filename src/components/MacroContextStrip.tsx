@@ -5,6 +5,7 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { ArrowUpRight } from 'lucide-react';
 import type { DeltaDirection, MacroSnapshot, MacroStance } from '@/lib/macro-context';
 import { TapeNote } from '@/components/TapeNote';
+import { TapePause, useTapePause } from '@/components/TapePause';
 
 const STANCE_COLOR: Record<MacroStance, { text: string; dot: string }> = {
   easing: { text: 'text-blue-focus', dot: 'bg-blue-focus' },
@@ -18,12 +19,14 @@ const DIR_GLYPH: Record<DeltaDirection, string> = { up: '▲', down: '▼', flat
  * Local macro context as a ticker-tape (same UX as the Intel marquee): the
  * country/stance badge sits fixed on the left while the rates, inflation and jobs
  * series stream behind it. Every indicator is tappable and opens its primary
- * source (RBA / ABS release). Pauses on hover; honours prefers-reduced-motion.
+ * source (RBA / ABS release). It moves at every width, with a pause button; under
+ * reduced motion it is a still list instead.
  *
  * Macro deltas stay muted (not green/red): a rise in GDP and a rise in
  * unemployment both point "up" but mean opposite things - direction, not sentiment.
  */
 export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
+  const { paused, toggle } = useTapePause();
   const items = [
     {
       key: 'read',
@@ -61,11 +64,11 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
   }
 
   return (
-    <div className="intel-marquee terminal-panel glass-hero relative flex items-center overflow-hidden rounded-panel">
+    <div data-paused={paused || undefined} className="intel-marquee terminal-panel glass-hero relative flex items-center overflow-hidden rounded-panel">
       {/* Fixed feed title - same treatment as the Intel tape. Dot stays stance-coloured. */}
       <div className="z-20 flex shrink-0 items-center gap-1.5 border-r border-line bg-chrome px-3 py-1.5">
         <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${STANCE_COLOR[data.stance].dot}`} />
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-pending">{data.countryCode} Macro</span>
+        <span className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-pending">{data.countryCode} Macro</span>
         {/* Honesty chip. This strip was the ONLY sample surface in the app with no badge -
             a frozen cash rate read as live. 'Partly live' once the hourly snapshot overlays
             AUD/USD + ASX 200 (getMacroContextLive); fully seeded rows stay 'Sample'. */}
@@ -76,16 +79,16 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
         )}
       </div>
 
-      {/* Audit V5B-028: from 1024px up the figures stand still, each once, so all of them can be read.
-          Phones keep the scrolling tape. */}
-      <ul className="hidden min-w-0 flex-1 flex-wrap items-center lg:flex" aria-label={`${data.countryCode} Macro figures`}>
+      {/* Audit V5B-028: every figure can be read. Under reduced motion the figures stand still, each
+          once; otherwise the tape moves and the pause button holds it. */}
+      <ul className="hidden min-w-0 flex-1 flex-wrap items-center motion-reduce:flex" aria-label={`${data.countryCode} Macro figures`}>
         {items.map((item) => (
           <li key={item.key} className="inline-flex items-baseline gap-1.5 border-r border-line px-3 py-1.5 font-mono">
-            <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
+            <span className="text-xs uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
             {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
             {item.sample && <DataMark kind="sample" />}
-            {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
-            {item.implication && <span className="text-[11px] text-ink-2">- {item.implication}</span>}
+            {item.change && <span className="text-xs text-ink-3">{item.change}</span>}
+            {item.implication && <span className="text-xs text-ink-2">- {item.implication}</span>}
             {item.href && (
               <a href={item.href} target="_blank" rel="noopener noreferrer" className="self-center text-ink-3 hover:text-ink-title" aria-label={`Open the ${item.label} source`}>
                 <ArrowUpRight size={12} aria-hidden="true" />
@@ -95,8 +98,8 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
         ))}
       </ul>
 
-      {/* Scrolling track (items duplicated for a seamless loop) - phones and tablets only */}
-      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5 lg:hidden">
+      {/* Scrolling track (items duplicated for a seamless loop) */}
+      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5 motion-reduce:hidden">
         <div className="macro-track flex w-max items-center">
           {[...items, ...items].map((item, i) =>
             item.href ? (
@@ -110,11 +113,11 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
                 title={item.source ? `Open ${item.source} source` : 'Open source'}
                 className="inline-flex shrink-0 items-baseline gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
               >
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
+                <span className="text-xs uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
                 {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
                 {item.sample && <DataMark kind="sample" />}
-                {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
-                {item.implication && <span className="text-[11px] text-ink-dim">- {item.implication}</span>}
+                {item.change && <span className="text-xs text-ink-3">{item.change}</span>}
+                {item.implication && <span className="text-xs text-ink-dim">- {item.implication}</span>}
                 {!item.value && !item.implication && <ArrowUpRight size={11} className="self-center text-ink-3" />}
               </a>
             ) : (
@@ -123,11 +126,11 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
                 aria-hidden={i >= items.length || undefined}
                 className="inline-flex shrink-0 items-baseline gap-1.5 border-r border-line px-4 font-mono"
               >
-                <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
+                <span className="text-xs uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
                 {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
                 {item.sample && <DataMark kind="sample" />}
-                {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
-                {item.implication && <span className="text-[11px] text-ink-dim">- {item.implication}</span>}
+                {item.change && <span className="text-xs text-ink-3">{item.change}</span>}
+                {item.implication && <span className="text-xs text-ink-dim">- {item.implication}</span>}
               </span>
             ),
           )}
@@ -135,6 +138,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
         {/* Right edge fade */}
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-chrome to-transparent" />
       </div>
+      <TapePause name={`${data.countryCode} Macro`} paused={paused} onToggle={toggle} />
     </div>
   );
 }

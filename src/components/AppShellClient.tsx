@@ -677,7 +677,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
               </span>
               <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-end max-sm:gap-0.5">
-                {/* No Simple/Full switch here: it changes Home and the bar, and almost nothing in this
+                {/* No Simple/Full switch here: it changes the bar, and almost nothing in this
                     menu. It lives in the header from 640px and in Settings on every screen. */}
                 {/* Customising the bar is a Full-view power: Simple pins its own bar and has
                     nothing to configure, which is the point of it. */}

@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductUpdatesTimeline } from '@/components/ProductUpdatesTimeline';
-import { SimpleHome, type SimpleHomeProps } from '@/components/simple/SimpleHome';
+import { HomeFrame, type SimpleHomeProps } from './home-widgets';
 import { SimpleWatching, WATCH_PRICE_WAIT_MS } from '@/components/simple/SimpleWatching';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { SplitHistory } from '@/lib/level-splits';
@@ -17,6 +17,7 @@ import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
 
 const quotes: { current: LocalQuotes } = { current: {} };
 const splits: { current: SplitHistory } = { current: { splits: [] } };
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => quotes.current }));
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => splits.current }));
 vi.mock('next/link', () => ({
@@ -184,8 +185,6 @@ describe('Simple home', () => {
   it('lists the names you watch straight after your book', () => {
     const props: SimpleHomeProps = {
       data: solo,
-      news: [],
-      newsSource: 'live',
       awards: [],
       awardsSource: 'live',
       govBackedCaps: [],
@@ -194,9 +193,9 @@ describe('Simple home', () => {
       setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false } as SimpleHomeProps['setupStatus'],
     };
     store([{ symbol: 'NVDA' }]);
-    render(<SimpleHome {...props} />);
+    render(<HomeFrame {...props} />);
     const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(titles.slice(0, 3)).toEqual(['Names you watch', 'Your book', 'Coming up']);
+    expect(titles.slice(0, 2)).toEqual(['Your book', 'Names you watch']);
     const section = screen.getByRole('heading', { name: 'Names you watch' }).closest('section') as HTMLElement;
     expect(within(section).getByRole('link', { name: /Open watchlist/ }).getAttribute('href')).toBe('/watchlist');
     expect(within(section).getByText('NVDA')).toBeTruthy();

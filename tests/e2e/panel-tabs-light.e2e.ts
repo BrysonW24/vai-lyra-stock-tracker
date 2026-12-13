@@ -30,6 +30,11 @@ test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', asy
   // way the app itself does when the tour is closed (ProductTour.tsx, SEEN_KEY), so the click below
   // reaches the board.
   await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
+  // The holdings board is a Home widget that is off until the reader adds it (0.299.0). Save it as
+  // on, the way Customise does, so the board this test measures is on the page.
+  await page.addInitScript(() =>
+    window.localStorage.setItem('lyra.commandLayout.v2', JSON.stringify({ order: ['charts'], hidden: [], seen: ['charts'] })),
+  );
   await page.goto('/');
 
   // Home's panels start closed (audit V5B-030, #494): the Chart / Setup / Intel tabs sit inside an open

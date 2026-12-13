@@ -1,24 +1,27 @@
 // @vitest-environment jsdom
-/** Audit V4-151 (row 464): Simple home is one column on a phone and two from 1100px, the book on the left and the news on the right. */
-import { cleanup, render, within } from '@testing-library/react';
+/**
+ * Audit V4-151 (row 464): Home is one column on a phone and two from 1100px. Since 0.299.0 Home is a
+ * frame of widgets, so the columns are the frame's: a card takes one, a tape takes both.
+ */
+import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SimpleHome, type SimpleHomeProps } from '@/components/simple/SimpleHome';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { HomeFrame } from './home-widgets';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
 vi.mock('next/link', () => ({ default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
-vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
 
+beforeEach(() => installMemoryStorage());
 afterEach(cleanup);
 
-const view = (news: SimpleHomeProps['news'] = []) =>
+const view = () =>
   render(
-    <SimpleHome
+    <HomeFrame
       data={{ ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] }}
-      news={news}
-      newsSource="live"
       awards={[]}
       awardsSource="mixed"
       govBackedCaps={[]}
@@ -29,32 +32,23 @@ const view = (news: SimpleHomeProps['news'] = []) =>
     />,
   );
 
-describe('Simple home columns', () => {
-  it('puts the book and watchlist on the left, then news, calendar and discovery on the right', () => {
-    const { container } = view([{
-      id: 'read-1', tickers: ['NVDA'], sourceType: 'news', sourceName: 'Source', sourceDomain: 'example.com',
-      category: 'Earnings', headline: 'A real headline', summary: 'A summary', publishedAt: '2026-12-12T00:00:00Z',
-      sentiment: 'neutral', relevance: 'medium', hypeImpact: 'steady',
-    }]);
-    const left = container.querySelector('[data-column="book"]') as HTMLElement;
-    const right = container.querySelector('[data-column="news"]') as HTMLElement;
-    expect(left && right).toBeTruthy();
-    expect(within(left).getByText('Your book')).toBeTruthy();
-    expect(within(left).getByText('Names you watch')).toBeTruthy();
-    expect(within(right).getByText('What moved')).toBeTruthy();
-    expect(within(right).getByText('Coming up')).toBeTruthy();
-    expect(within(right).getByTestId('economy')).toBeTruthy();
-    expect(within(right).getByText('Where government money went')).toBeTruthy();
-    expect(within(right).getByText('What is running right now')).toBeTruthy();
-    expect(within(left).queryByText('What moved')).toBeNull();
+describe('Home columns', () => {
+  it('draws the tape, then the book and the names you watch, each in its own cell', () => {
+    const { container } = view();
+    const cells = [...container.querySelectorAll('[data-home-widgets] > [data-widget]')].map((cell) => cell.getAttribute('data-widget'));
+    expect(cells.slice(0, 3)).toEqual(['markets-tape', 'book', 'watching']);
+    expect(container.querySelector('[data-widget="book"]')?.textContent).toContain('Your book');
+    expect(container.querySelector('[data-widget="watching"]')?.textContent).toContain('Names you watch');
+    expect(screen.getByText('Coming up')).toBeTruthy();
   });
 
-  it('stays one column below 1100px and widens only from there', () => {
+  it('stays one column below 1100px and widens only from there, with a tape across both', () => {
     const { container } = view();
-    expect((container.firstChild as HTMLElement).className).toMatch(/max-w-2xl/);
-    expect((container.firstChild as HTMLElement).className).toMatch(/min-\[1100px\]:max-w-6xl/);
-    const grid = container.querySelector('[data-column="book"]')!.parentElement!;
+    const grid = container.querySelector('[data-home-widgets]') as HTMLElement;
+    expect(grid.className).toMatch(/(^|\s)grid-cols-1/);
     expect(grid.className).toMatch(/min-\[1100px\]:grid-cols-2/);
     expect(grid.className).not.toMatch(/(^|\s)grid-cols-2/);
+    expect(container.querySelector('[data-widget="markets-tape"]')?.className).toMatch(/min-\[1100px\]:col-span-2/);
+    expect(container.querySelector('[data-widget="book"]')?.className).not.toMatch(/col-span-2/);
   });
 });

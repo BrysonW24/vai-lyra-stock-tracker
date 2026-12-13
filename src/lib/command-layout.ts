@@ -1,35 +1,97 @@
 /**
- * Command-centre layout state. The section *order* lives in the page (the order the
- * sections array is built in = the default), this module owns the human labels, the
- * default-hidden set, and the persisted per-device overrides (reorder + hide).
+ * Home layout state. Home is one screen for everyone, made of widgets: the page builds every
+ * widget in its default order, and this module owns their plain names, which ones are on before
+ * the reader has chosen, and the choices saved on the device (order, on or off).
  */
 export interface CommandLayoutState {
   order: string[];
   hidden: string[];
 }
 
-export const COMMAND_LAYOUT_KEY = 'lyra.commandLayout.v1';
+export const COMMAND_LAYOUT_KEY = 'lyra.commandLayout.v2';
+/** The key the old Full view saved under. Read once, so a reader's own order is carried over. */
+export const LEGACY_COMMAND_LAYOUT_KEY = 'lyra.commandLayout.v1';
 
-/** Human labels for the reorder panel. */
-export const COMMAND_SECTION_LABELS: Record<string, string> = {
-  runners: 'Watchlist leaders',
-  'daily-brief': 'Daily brief',
-  'market-story': 'Today in the market',
-  metrics: 'Metric tiles',
-  context: 'Market context tapes',
-  prime: 'Prime setups',
-  countdown: 'Big moments',
-  signals: 'Signals',
-  charts: 'Holdings momentum',
-  catalysts: 'Catalyst radar',
-  watchlist: 'Watchlist triggers',
-  'portfolio-exposure': 'Portfolio exposure',
-  'compact-feed': 'Compact ticker feed',
-  strongest: 'Strongest setups',
+export type HomeWidgetGroup = 'markets' | 'money' | 'setups';
+
+export const HOME_WIDGET_GROUPS: { id: HomeWidgetGroup; title: string }[] = [
+  { id: 'markets', title: 'Markets and news' },
+  { id: 'money', title: 'Your money' },
+  { id: 'setups', title: 'Setups and extras' },
+];
+
+export interface HomeWidgetMeta {
+  /** The name a reader sees in Customise. Plain words, never a builder's name. */
+  label: string;
+  /** A few words on what is in it, shown beside the name in the add list. */
+  hint?: string;
+  group: HomeWidgetGroup;
+  /** On before the reader has chosen. 'australia' is on only for a reader in Australia. */
+  on?: true | 'australia';
+  /** Spans both columns on a wide screen (tapes and the wide boards). */
+  wide?: boolean;
+}
+
+export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
+  'markets-tape': { label: 'Markets tape', group: 'markets', on: true, wide: true },
+  book: { label: 'Your book', group: 'money', on: true },
+  watching: { label: 'Names you watch', group: 'money', on: true },
+  setups: { label: 'Setups turning up', group: 'setups', on: true },
+  movers: { label: 'What moved', group: 'markets', on: true },
+  'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
+  'coming-up': { label: 'Coming up', group: 'markets', on: true },
+  'au-tape': { label: 'Australia tape', hint: 'cash rate, prices, the dollar', group: 'markets', on: 'australia', wide: true },
+
+  'market-story': { label: "Today's market story", group: 'markets' },
+  economy: { label: "Australia's economy", group: 'markets' },
+  'daily-brief': { label: 'Daily brief', group: 'markets', wide: true },
+  countdown: { label: 'Countdown to big dates', group: 'markets', wide: true },
+  awards: { label: 'Where government money went', group: 'markets' },
+  'gov-caps': { label: 'Small companies with government backing', group: 'markets' },
+  themes: { label: 'Themes running now', group: 'markets' },
+
+  'goal-cockpit': { label: 'Your goal and cash', group: 'money', wide: true },
+  charts: { label: 'Your holdings in depth', hint: 'trend and news', group: 'money', wide: true },
+  'portfolio-exposure': { label: 'Your holdings by size', group: 'money', wide: true },
+  watchlist: { label: 'Names near your price levels', group: 'money', wide: true },
+  'next-best': { label: 'What to check next', group: 'money', wide: true },
+  runners: { label: 'Your names at a glance', group: 'money', wide: true },
+  'paper-bot': { label: 'Practice trading', group: 'money', wide: true },
+
+  prime: { label: 'Best setups board', group: 'setups', wide: true },
+  strongest: { label: 'Strongest setups table', group: 'setups', wide: true },
+  signals: { label: 'Recent setup changes', group: 'setups', wide: true },
+  catalysts: { label: 'Events that could move a name', group: 'setups', wide: true },
+  metrics: { label: 'Counts at a glance', group: 'setups', wide: true },
+  'compact-feed': { label: 'Short list of scores', group: 'setups', wide: true },
+  setup: { label: 'Finish setting up', group: 'setups' },
+  insight: { label: 'Tip of the day', group: 'setups', wide: true },
+  'ai-offer': { label: 'About asking Lyra', group: 'setups', wide: true },
 };
 
-/** Sections hidden by default - secondary signal tables the founder did not prioritise. */
-export const DEFAULT_HIDDEN = ['compact-feed', 'strongest'];
+/** The four strips the old layout kept under one "context" entry. Each is its own widget now. */
+const LEGACY_CONTEXT_PARTS = ['markets-tape', 'au-tape', 'news-tape', 'insight'];
+
+export function widgetLabel(id: string): string {
+  return HOME_WIDGETS[id]?.label ?? id;
+}
+
+/** A reader whose device clock is set to an Australian zone. Device only: nothing is sent. */
+export function isAustralianReader(): boolean {
+  try {
+    return (Intl.DateTimeFormat().resolvedOptions().timeZone ?? '').startsWith('Australia/');
+  } catch {
+    return false;
+  }
+}
+
+function offByDefault(id: string, australia: boolean): boolean {
+  const meta = HOME_WIDGETS[id];
+  // A widget this module does not know is shown: a new card is never silently lost.
+  if (!meta) return false;
+  if (meta.on === true) return false;
+  return !(meta.on === 'australia' && australia);
+}
 
 /**
  * Merge a saved id order with the known sections: keep the saved order for ids that
@@ -51,29 +113,89 @@ export function resolveOrder(saved: string[] | null | undefined, known: string[]
   return ordered;
 }
 
-/** The deterministic default (no saved state) - used as the SSR/first-paint state too. */
-export function defaultLayout(known: string[]): CommandLayoutState {
-  return { order: [...known], hidden: DEFAULT_HIDDEN.filter((id) => known.includes(id)) };
+/**
+ * The layout before the reader has chosen. With no second argument it is the same on the server
+ * and on first paint; the Australia tape joins after mount for a reader in Australia.
+ */
+export function defaultLayout(known: string[], australia = false): CommandLayoutState {
+  return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia)) };
 }
 
-export function loadCommandLayout(known: string[]): CommandLayoutState {
+interface SavedLayout {
+  order?: string[];
+  hidden?: string[];
+  /** Every widget that existed when this was saved, so one added later starts in its default state. */
+  seen?: string[];
+}
+
+function expandLegacy(ids: string[] | undefined): string[] {
+  return (ids ?? []).flatMap((id) => (id === 'context' ? LEGACY_CONTEXT_PARTS : [id]));
+}
+
+function readSaved(): SavedLayout | null {
+  const raw = window.localStorage.getItem(COMMAND_LAYOUT_KEY);
+  if (raw) return JSON.parse(raw) as SavedLayout;
+  const legacy = window.localStorage.getItem(LEGACY_COMMAND_LAYOUT_KEY);
+  if (!legacy) return null;
+  const old = JSON.parse(legacy) as SavedLayout;
+  const order = expandLegacy(old.order);
+  return { order, hidden: expandLegacy(old.hidden), seen: order };
+}
+
+export function loadCommandLayout(known: string[], australia = false): CommandLayoutState {
+  const base = defaultLayout(known, australia);
   try {
-    const raw = window.localStorage.getItem(COMMAND_LAYOUT_KEY);
-    if (!raw) return defaultLayout(known);
-    const parsed = JSON.parse(raw) as Partial<CommandLayoutState>;
-    return {
-      order: resolveOrder(parsed.order, known),
-      hidden: (parsed.hidden ?? []).filter((id) => known.includes(id)),
-    };
+    const saved = readSaved();
+    if (!saved) return base;
+    const seen = new Set(saved.seen ?? saved.order ?? []);
+    const hidden = new Set((saved.hidden ?? []).filter((id) => known.includes(id)));
+    // A widget added since the reader last saved takes its default state, on or off.
+    for (const id of base.hidden) if (!seen.has(id)) hidden.add(id);
+    return { order: resolveOrder(saved.order, known), hidden: known.filter((id) => hidden.has(id)) };
   } catch {
-    return defaultLayout(known);
+    return base;
   }
 }
 
 export function saveCommandLayout(state: CommandLayoutState): void {
   try {
-    window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify(state));
+    const saved: SavedLayout = { order: state.order, hidden: state.hidden, seen: state.order };
+    window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify(saved));
   } catch {
     /* ignore */
   }
+}
+
+/** Reset clears the reader's choices, the carried-over old one included. */
+export function clearCommandLayout(): void {
+  try {
+    window.localStorage.removeItem(COMMAND_LAYOUT_KEY);
+    window.localStorage.removeItem(LEGACY_COMMAND_LAYOUT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Swap a shown widget with the shown one before (-1) or after (1) it, leaving hidden ones where they are. */
+export function moveShown(state: CommandLayoutState, id: string, dir: -1 | 1): CommandLayoutState {
+  const hidden = new Set(state.hidden);
+  const shown = state.order.filter((x) => !hidden.has(x));
+  const at = shown.indexOf(id);
+  const other = shown[at + dir];
+  if (at < 0 || !other) return state;
+  const order = [...state.order];
+  const i = order.indexOf(id);
+  const j = order.indexOf(other);
+  [order[i], order[j]] = [order[j], order[i]];
+  return { ...state, order };
+}
+
+/** Turn a widget on, at the foot of Home. */
+export function addWidget(state: CommandLayoutState, id: string): CommandLayoutState {
+  return { order: [...state.order.filter((x) => x !== id), id], hidden: state.hidden.filter((x) => x !== id) };
+}
+
+/** Turn a widget off. It stays in the add list. */
+export function removeWidget(state: CommandLayoutState, id: string): CommandLayoutState {
+  return state.hidden.includes(id) ? state : { ...state, hidden: [...state.hidden, id] };
 }
