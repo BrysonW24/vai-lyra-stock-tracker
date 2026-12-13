@@ -12,9 +12,14 @@ name: Model bake-off (app AI prompts)
 # Scheduled Cloudflare runs rotate one reviewed model and use eight fixed smoke cases;
 # manual runs retain all twenty Chat and Smart Money cases per selected model. Both modes also run
 # the small fixture set for the remaining prompts.
+#
+# When: Sunday 21:19 UTC (Monday 8:19am Sydney in summer, 7:19am in winter). Groq's free plan gives
+# each model 200,000 tokens a day, shared with every reader, and resets at 00:00 UTC. A weekend UTC
+# day is the quietest (markets shut), so the run spends allowance readers would not have used, and the
+# reset follows within three hours, before the week's first questions.
 on:
   schedule:
-    - cron: '19 4 * * 1'
+    - cron: '19 21 * * 0'
   workflow_dispatch:
     inputs:
       targets:
