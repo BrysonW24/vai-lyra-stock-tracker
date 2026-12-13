@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.300.0] - 2026-12-13
+
+New sentences start new lines, beginning with four notices.
+
+### Changed
+
+- The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.
+- The Updates link in the briefing notice no longer breaks its sentence in two on a phone.
+
 ## [0.296.0] - 2026-12-13
 
 Company logos are back.

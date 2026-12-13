@@ -815,7 +815,8 @@
         "src/lib/not-available.ts",
         "src/lib/figures/",
         "src/lib/tap.ts",
-        "src/lib/scan-coverage.ts"
+        "src/lib/scan-coverage.ts",
+        "src/lib/sentences.ts"
       ],
       "chains": [
         "ux-surface"

@@ -1,4 +1,5 @@
 'use client';
+import { Sentences } from '@/components/Sentences';
 import { TAP } from '@/lib/tap';
 
 import { ACCOUNT_BARS_NOTE } from '@/lib/format';
@@ -591,7 +592,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         {data.unavailable && (
           <div className="border-b border-negative/40 bg-negative/10 px-3 py-1.5 text-center text-[11px] text-negative md:px-5">
-            Live data is unavailable right now. Anything missing here is not an empty book.
+            <Sentences headline="Live data is unavailable right now." lines={['Anything missing here is not an empty book.']} />
           </div>
         )}
 
