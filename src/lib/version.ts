@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.245.0',
+    date: '2026-12-13',
+    title: 'A scorecard for the free writers',
+    highlights: [
+      'The free market read and briefing items now get a scorecard per model: how often the writing passed Lyra\'s checks, the share of figures that were right, the share of sentences the checks cut, seconds and tokens per answer, and a zest score for whether it is worth reading - names, a few figures that carry the point, what moved, what is on the board, short sentences, lively verbs, no filler.',
+      'The model bake-off gains a free-evals run that scores the free chain as it is meant to run (Groq gpt-oss-120b, then Lyra\'s own Gemma on the runner), and every bake-off now ends with the same scorecard. Numbers only reach the public log.',
+    ],
+  },
+  {
     version: '0.242.0',
     date: '2026-12-13',
     title: 'Bounded world-event source discovery',

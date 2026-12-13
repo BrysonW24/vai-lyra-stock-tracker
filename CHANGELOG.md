@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.245.0] - 2026-12-13
+
+A scorecard for the free writers.
+
+### Changed
+
+- The free market read and briefing items now get a scorecard per model: how often the writing passed Lyra's checks, the share of figures that were right, the share of sentences the checks cut, seconds and tokens per answer, and a zest score for whether it is worth reading - names, a few figures that carry the point, what moved, what is on the board, short sentences, lively verbs, no filler.
+- The model bake-off gains a free-evals run that scores the free chain as it is meant to run (Groq gpt-oss-120b, then Lyra's own Gemma on the runner), and every bake-off now ends with the same scorecard. Numbers only reach the public log.
+
 ## [0.242.0] - 2026-12-13
 
 Bounded world-event source discovery.
@@ -4911,7 +4920,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.245.0...HEAD
+[0.245.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.245.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0
 [0.240.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.239.0...v0.240.0
