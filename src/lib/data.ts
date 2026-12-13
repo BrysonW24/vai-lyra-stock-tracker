@@ -1,4 +1,7 @@
 import { demoDashboardData } from '@/lib/demo-data';
+import { cached } from '@/lib/cache';
+import { fxRate } from '@/lib/fx';
+import type { FxRates } from '@/lib/portfolio-totals';
 import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
@@ -694,6 +697,14 @@ function unavailableDashboard(): DashboardData {
   };
 }
 
+/** The same USD/AUD close the portfolio frame converts at; null (no total across currencies) when unreadable. */
+async function soloFxRates(): Promise<FxRates | null> {
+  const rate = await cached('fx:usd-aud', 3600, () => fxRate('USD', 'AUD')).catch(() => null);
+  if (!rate) return null;
+  const asOf = new Date(`${rate.session}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return { asOf, usdPer: { AUD: 1 / rate.rate } };
+}
+
 export async function getDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
@@ -703,7 +714,8 @@ export async function getDashboardData(history?: DashboardPriceHistory): Promise
     // sample user's private-looking portfolio, watchlist, alert history, or overlay
     // counts. Client surfaces layer this device's real local data over these signals.
     const signals = await applyLiveSignals(demoDashboardData.signals, 'demo', history);
-    return buildSoloMarketDashboard(demoDashboardData, signals);
+    // The day's rate, so a book in two currencies has one total on every screen, not just /portfolio.
+    return { ...buildSoloMarketDashboard(demoDashboardData, signals), fx: await soloFxRates() };
   }
 
   try {

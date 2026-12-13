@@ -7,6 +7,7 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@
 import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { bookOf, isPriced, NO_COST, hasCost, splitCaveat } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -70,6 +71,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   const [waitedLongEnough, setWaitedLongEnough] = useState(false);
 
   const quotes = useSoloQuotes(data.signals, soloMode);
+  const deviceCurrency = useDeviceCurrency(soloMode);
   const quotesRef = useRef(quotes);
   quotesRef.current = quotes;
   const [refreshing, setRefreshing] = useState(false);
@@ -169,7 +171,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   const reading = unpriced.filter((h) => !h.retired && !visibleQuotes[h.symbol]);
   const failed = unpriced.filter((h) => !h.retired && visibleQuotes[h.symbol]);
   const retired = unpriced.filter((h) => h.retired);
-  const book = bookOf(data, soloMode ? holdings.filter(isPriced) : holdings);
+  const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, soloMode ? holdings.filter(isPriced) : holdings);
   // With no price at all there is no total: zero would be a figure nobody read.
   const nothingPriced = holdings.every((h) => !isPriced(h));
   const shown = [...holdings].sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0)).slice(0, 5);
@@ -222,7 +224,13 @@ export function SimpleBook({ data }: { data: DashboardData }) {
             href={`/tickers/${h.symbol}`}
             leading={<TickerLogo symbol={h.symbol} companyName={h.symbol} size={24} />}
             title={<span className="font-mono font-semibold">{h.symbol}</span>}
-            support={splitCaveat(h) ? 'Gain not checked for a share split' : h.retired ? 'No longer covered, not priced' : h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
+            supportWraps
+            support={
+              <>
+                {splitCaveat(h) ? 'Gain not checked for a share split' : h.retired ? 'No longer covered, not priced' : h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
+                {isPriced(h) && <PriceAsOf stamp={h.priceAsOf} symbol={h.symbol} sessionDate={h.priceSessionDate} priceDay={h.priceBarDay} priceFinal={h.priceFinal} source={h.priceSource} className="block" />}
+              </>
+            }
             figures={[
               { figure: { kind: 'currency', value: h.marketValue, currency: h.currency ?? 'USD' }, missing: reading.includes(h) ? 'Reading price' : 'Not priced', label: 'Value' },
               { figure: { kind: 'percent', value: hasCost(h) ? h.unrealisedPnlPercent : null }, missing: NO_COST, label: 'Gain', tone: h.splitCheck ? 'neutral' : undefined },

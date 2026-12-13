@@ -76,6 +76,8 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
   // Never from the sample set: its dates are made up, so a risk alert built on them would be invented.
   const elevatedRiskTickers = (source === 'sample' ? [] : signals)
     .filter((signal) => {
+      // The warning covers the names the list below shows: never one the filter has hidden.
+      if (showPortfolioOnly && !portfolioSymbols.has(signal.symbol.toUpperCase())) return false;
       const risk = eventRiskForTicker(signal.symbol, signals, allEvents, today);
       return risk === 'elevated' || risk === 'moderate';
     })

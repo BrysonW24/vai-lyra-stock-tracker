@@ -41,6 +41,20 @@ export function DataSourceBanner({
     );
   }
 
+  // "Live" is for data under a day old (board row 517, D5). Older, or with no time at all, it says so plainly.
+  const age = updatedAt ? Date.now() - Date.parse(updatedAt) : Number.NaN;
+  if (!(age < 86_400_000)) {
+    return (
+      <div className="flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-1.5" role="note" data-testid="source-not-live">
+        <Radio size={13} className="shrink-0 text-ink-3" />
+        <p className="text-xs text-ink-2" suppressHydrationWarning>
+          <span className="font-semibold">Not live</span> - {liveLabel}
+          {updatedAt ? <span className="text-ink-3"> · synced {ago(updatedAt)}</span> : <span className="text-ink-3"> · sync time not known</span>}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5">
       <Radio size={13} className="shrink-0 animate-pulse text-positive" />

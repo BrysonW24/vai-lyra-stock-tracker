@@ -38,7 +38,7 @@ describe('doubling time', () => {
   });
 
   it('is a figure when money grows', () => {
-    expect(doublingSentence(9)).toBe('At 9.00%, money doubles roughly every 8.0 years.');
+    expect(doublingSentence(9)).toBe('At 9.0%, money doubles roughly every 8.0 years.');
   });
 });
 
