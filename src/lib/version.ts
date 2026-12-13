@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.237.515',
+    date: '2026-12-13',
+    title: 'Keep held share counts consistent',
+    highlights: [
+      'An unscored name now shows the same fractional holding count, up to four decimal places, as Portfolio and Trade Log, in USD and AUD examples.',
+    ],
+  },
+  {
     version: '0.237.0',
     date: '2026-12-13',
     title: 'Steady, readable setup actions',
