@@ -11,6 +11,7 @@ from tests.test_scanner_safety import FRIEND, SYMBOLS, _repo, _run
 from tests.test_signal_engine import settings as base_settings
 from workers.stock_scanner.alert_engine import normalise_thresholds
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
+from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 NAME = SYMBOLS[0]
 NOW = 105.0  # the last close the fake provider returns
@@ -78,3 +79,39 @@ def test_nobody_having_chosen_means_the_eight_steps() -> None:
     eight = [-20, -15, -10, -5, 5, 10, 15, 20]
     assert normalise_thresholds(None) == eight
     assert list(WatchlistItem(id="w", symbol=NAME, target_price=None).movement_alert_pcts) == eight
+
+
+def _widened_name(monkeypatch, price_then: float, price_now: float) -> list[str]:
+    """A name the app saved with -10/-5/5/10, after migration 113: what one scan tells its owner.
+    Prices are against an add-time price of 100; price_then decides what the migration recorded as past."""
+    past = [step for step in (-20, -15, 15, 20) if (step > 0 and price_then - 100 >= step) or (step < 0 and price_then - 100 <= step)]
+    loader = SupabaseRepository(base_settings())
+    loader.client = MagicMock()
+    query = loader.client.table.return_value.select.return_value.eq.return_value
+    query.execute.return_value = MagicMock(data=[{
+        "id": "w1", "symbol": NAME, "user_id": FRIEND, "rsi_min": 99, "reference_price": NOW * 100 / price_now,
+        "movement_alert_pcts": [-20, -15, -10, -5, 5, 10, 15, 20], "move_steps_already_past": past,
+    }])
+    repo = _repo(user_ids=[FRIEND])
+    repo.load_notification_channel.return_value = {"destination": "4242"}
+    repo.load_watchlist_items.return_value = loader.load_watchlist_items()
+    repo.save_watchlist_overlays = MagicMock(side_effect=len)
+    _already_logged(repo, [f"watchlist_price_move_{d}_{step}" for d, step in (("down", 5), ("down", 10), ("up", 5), ("up", 10))])
+    _run(monkeypatch, repo, settings=replace(base_settings(), enable_watchlist_alerts=True))
+    return _told(repo)
+
+
+@pytest.mark.parametrize(
+    "price_then, price_now, told",
+    [
+        (82, 82, []),  # at -18% when widened: 15% was crossed before, so nothing
+        (78, 78, []),  # at -22%: 15% and 20% were both crossed before
+        (118, 118, []),
+        (122, 122, []),
+        (82, 79, ["watchlist_price_move_down_20"]),  # falls on to -21% afterwards
+        (118, 121, ["watchlist_price_move_up_20"]),
+        (88, 84, ["watchlist_price_move_down_15"]),  # was -12%, so 15% is a new crossing
+    ],
+)
+def test_a_name_saved_with_the_four_old_steps_hears_only_what_it_crosses_afterwards(monkeypatch, price_then, price_now, told) -> None:
+    assert _widened_name(monkeypatch, price_then, price_now) == told
