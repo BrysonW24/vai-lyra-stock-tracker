@@ -101,6 +101,15 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          # Langfuse tracing, metadata only (docs/langfuse-tracing.md). Unset, it is inert; it never
+          # fails the run. Only this step gets the keys. The Redis pair lets it share the month's
+          # unit count with the app (failures only from 40k, nothing from 48k); absent, it counts alone.
+          LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_TRACING_ENVIRONMENT: ${{ inputs.rehearsal && 'rehearsal' || 'production' }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
         run: python -m workers.stock_scanner.free_daily_read
 
       - name: Keepalive (reset the 60-day cron auto-disable clock)

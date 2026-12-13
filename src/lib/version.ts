@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.264.0',
+    date: '2026-12-13',
+    title: 'Every AI answer in the app is now on the record in Langfuse',
+    highlights: [
+      'Each AI answer the app gives - chat, signal explanations, briefs, the circle chat and the rest - now leaves a record in Lyra\'s own Langfuse project: which feature asked, which model answered, how long it took, the tokens it used, whether it worked, and whether it passed Lyra\'s checks. Nothing on screen changes.',
+      'Numbers and labels only: no question, answer or anything you wrote is sent. If Langfuse is down or not set up, every answer comes back exactly as before.',
+      'The free evening briefing and the free market read pass the same switches to their nightly runs, and a hand-started check proves the whole path by sending one test record and reading it back.',
+    ],
+  },
+  {
     version: '0.263.0',
     date: '2026-12-13',
     title: 'The nightly AI writers can report how each call went',

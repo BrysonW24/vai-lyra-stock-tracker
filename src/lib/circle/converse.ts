@@ -22,6 +22,7 @@
 import { chargeFreeCaps, completeFromPool, freePoolAvailable, POOL_DEADLINE_MS, type PoolRequest } from '@/lib/ai/free-pool';
 import { detectInjectionAttempt, isolateExternalContent } from '@/lib/ai/guardrails/injection';
 import { guardProse } from '@/lib/ai/guardrails/prose';
+import { withTraceLabels } from '@/lib/ai/langfuse/labels';
 import { composeSystem, LYRA_GUARDRAILS, LYRA_IDENTITY } from '@/lib/ai/system-prompt';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildLiveSignal } from '@/lib/live-signals';
@@ -284,7 +285,9 @@ export async function converse(
   }
 
   const left = Math.max(3_000, Math.min(POOL_DEADLINE_MS, budgetMs - (clock() - startedAt)));
-  const completion = await deps.complete({ system, prompt, maxTokens: MAX_ANSWER_TOKENS, temperature: 0.3 }, left);
+  const completion = await withTraceLabels({ component: 'circle_chat' }, () =>
+    deps.complete({ system, prompt, maxTokens: MAX_ANSWER_TOKENS, temperature: 0.3 }, left),
+  );
   if (!completion.ok) return { text: figuresOnly(question, snapshot, holdingLines, 'busy'), outcome: 'figures', model: null };
 
   const answer = stripFeedbackLines(completion.text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim());
