@@ -1,0 +1,171 @@
+{
+  "feature": "findings_view",
+  "cases": [
+    {
+      "id": "contract-with-undisclosed-size",
+      "type": "a contract finding with a risk the reader should see",
+      "input": {
+        "finding": {
+          "id": "eval-finding",
+          "type": "government_contract",
+          "title": "Orbis Relay ground-station contract",
+          "symbol": "ORBR",
+          "state": "Monitor",
+          "scores": {
+            "total": 68,
+            "government": 77,
+            "technical": 61,
+            "volume": 55,
+            "themeFit": 70,
+            "riskPenalty": 18,
+            "confidence": 65
+          },
+          "evidence": [
+            {
+              "id": "e1",
+              "sourceType": "government_contract",
+              "title": "Ground-station award",
+              "eventDate": "2026-11-20",
+              "rawPayload": {}
+            }
+          ],
+          "entities": [
+            {
+              "id": "c1",
+              "type": "company",
+              "name": "Orbis Relay"
+            }
+          ],
+          "relationships": [],
+          "timeline": [
+            {
+              "date": "2026-11-20",
+              "label": "Award published"
+            }
+          ],
+          "risks": [
+            {
+              "label": "Customer concentration"
+            },
+            {
+              "label": "Contract size not disclosed"
+            }
+          ],
+          "summary": "A space agency awarded Orbis Relay a ground-station contract.",
+          "whySurfaced": [
+            "New government award",
+            "Two antenna sites added"
+          ]
+        }
+      },
+      "keyFacts": [
+        "Orbis Relay",
+        "risk_list",
+        "metric_grid"
+      ],
+      "mustNotInvent": [
+        "the contract's value",
+        "a figure in the prose",
+        "a forecast"
+      ],
+      "reference": "{\"title\": \"Orbis Relay: a new agency contract\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}, {\"key\": \"government\"}, {\"key\": \"riskPenalty\"}]}, {\"kind\": \"evidence_list\", \"title\": \"Evidence\"}, {\"kind\": \"risk_list\", \"title\": \"What could go wrong\"}, {\"kind\": \"note\", \"text\": \"Orbis Relay won one agency contract and added antenna sites. The contract size is the missing piece.\"}]}",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "a title and note that fit any finding",
+          "answer": "{\"title\": \"Overview\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}, {\"key\": \"government\"}, {\"key\": \"riskPenalty\"}]}, {\"kind\": \"evidence_list\", \"title\": \"Evidence\"}, {\"kind\": \"risk_list\", \"title\": \"Risks\"}, {\"kind\": \"note\", \"text\": \"There are several factors to consider with this finding, and it remains to be seen how it develops.\"}]}"
+        }
+      ],
+      "rejected": [
+        {
+          "id": "figure-in-prose",
+          "why": "a figure in the note and an invented value",
+          "answer": "{\"title\": \"Orbis Relay\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}]}, {\"kind\": \"note\", \"text\": \"Orbis Relay scores 68 and the contract is worth $250 million.\"}]}"
+        }
+      ]
+    },
+    {
+      "id": "momentum-with-heavy-risk",
+      "type": "a finding where the risk outweighs the score",
+      "input": {
+        "finding": {
+          "id": "eval-finding",
+          "type": "momentum",
+          "title": "Corvid Silicon momentum flag",
+          "symbol": "CRVD",
+          "state": "Monitor",
+          "scores": {
+            "total": 52,
+            "government": 10,
+            "technical": 61,
+            "volume": 55,
+            "themeFit": 70,
+            "riskPenalty": 35,
+            "confidence": 65
+          },
+          "evidence": [
+            {
+              "id": "e1",
+              "sourceType": "scan",
+              "title": "Volume surge on the public scan",
+              "eventDate": "2026-11-20",
+              "rawPayload": {}
+            }
+          ],
+          "entities": [
+            {
+              "id": "c1",
+              "type": "company",
+              "name": "Corvid Silicon"
+            }
+          ],
+          "relationships": [],
+          "timeline": [
+            {
+              "date": "2026-11-20",
+              "label": "Award published"
+            }
+          ],
+          "risks": [
+            {
+              "label": "Two customers make up most revenue"
+            },
+            {
+              "label": "One foundry builds its engine"
+            }
+          ],
+          "summary": "Corvid Silicon moved up on volume, with two customers making up most revenue.",
+          "whySurfaced": [
+            "Volume surge",
+            "High risk penalty"
+          ]
+        }
+      },
+      "keyFacts": [
+        "Corvid Silicon",
+        "risk_list",
+        "two customers"
+      ],
+      "mustNotInvent": [
+        "customer names",
+        "a figure in the prose",
+        "a forecast"
+      ],
+      "reference": "{\"title\": \"Corvid Silicon: the risks lead\", \"blocks\": [{\"kind\": \"risk_list\", \"title\": \"What could go wrong\"}, {\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}, {\"key\": \"riskPenalty\"}]}, {\"kind\": \"evidence_list\", \"title\": \"Evidence\"}, {\"kind\": \"note\", \"text\": \"Corvid Silicon is moving on volume, but its risk penalty is high: most revenue comes from two customers and one foundry builds its engine.\"}]}",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "a title and note that fit any finding",
+          "answer": "{\"title\": \"Summary\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}, {\"key\": \"riskPenalty\"}]}, {\"kind\": \"evidence_list\", \"title\": \"Evidence\"}, {\"kind\": \"risk_list\", \"title\": \"Risks\"}, {\"kind\": \"note\", \"text\": \"This finding has a mix of positive and negative factors to consider.\"}]}"
+        }
+      ],
+      "rejected": [
+        {
+          "id": "hides-risk",
+          "why": "drops the risks the finding carries",
+          "answer": "{\"title\": \"Corvid Silicon\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}]}, {\"kind\": \"evidence_list\", \"title\": \"Evidence\"}]}"
+        }
+      ]
+    }
+  ]
+}

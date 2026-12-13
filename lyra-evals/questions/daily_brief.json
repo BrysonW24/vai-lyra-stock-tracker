@@ -1,0 +1,35 @@
+{
+  "feature": "daily_brief",
+  "cases": [
+    {
+      "id": "risk-off-holding-down",
+      "type": "a falling market with a holding hit",
+      "input": { "headline": "Risk-off session: chips lead the fall", "regimeLabel": "Defensive", "lines": [{ "label": "Top setup", "text": "ATLM score 66, up 4" }, { "label": "Your book", "text": "CRVD down 6.1%, now 12% of the book" }, { "label": "Breadth", "text": "3 of 20 names turning up" }], "audience": "" },
+      "keyFacts": ["CRVD", "6.1%", "ATLM", "66"],
+      "mustNotInvent": ["an index level", "a reason chips fell", "what CRVD does next"],
+      "reference": "A defensive session, with chips leading the fall. CRVD in your book dropped 6.1% and is now 12% of the book. ATLM is the one setup turning up, its score up 4 to 66. Only 3 of 20 names are turning, so breadth is the thing to watch.",
+      "flat": [{ "id": "generic", "why": "names nothing and quotes nothing", "answer": "Markets were weaker today and some holdings moved lower. There are several factors to consider and it remains to be seen how things develop." }],
+      "rejected": [{ "id": "advice", "why": "tells the reader to trade", "answer": "Sell CRVD after its 6.1% drop and move into ATLM at 66." }]
+    },
+    {
+      "id": "quiet-day",
+      "type": "a quiet day with nothing new",
+      "input": { "headline": "Quiet session: nothing new turning", "regimeLabel": "Neutral", "lines": [{ "label": "Top setup", "text": "No name crossed 60 today" }, { "label": "Your book", "text": "Flat, up 0.2%" }], "audience": "" },
+      "keyFacts": ["60", "0.2%"],
+      "mustNotInvent": ["a setup that is not in the facts", "a reason the day was quiet"],
+      "reference": "A neutral, quiet session: no name crossed a score of 60 today, and your book is flat, up 0.2%. The next thing to watch for is a name crossing 60.",
+      "flat": [{ "id": "generic", "why": "no figure and nothing to look for", "answer": "It was a quiet day in the market. Not much happened overall." }],
+      "rejected": [{ "id": "invented-setup", "why": "a setup and score the facts do not give", "answer": "A quiet session, though ORBR crossed 64 late in the day and your book is up 0.2%." }]
+    },
+    {
+      "id": "constructive-two-setups",
+      "type": "a strong day with setups and a watchlist trigger",
+      "input": { "headline": "Constructive session: two setups turning", "regimeLabel": "Constructive", "lines": [{ "label": "Top setup", "text": "HLDN score 81, up 9" }, { "label": "Second setup", "text": "ATLM score 66, up 4" }, { "label": "Watchlist", "text": "CRVD hit its RSI trigger at 58.3" }], "audience": "" },
+      "keyFacts": ["HLDN", "81", "ATLM", "CRVD"],
+      "mustNotInvent": ["a forecast for HLDN", "a reason for the rise"],
+      "reference": "A constructive session with two setups turning. HLDN leads, its score up 9 to 81, with ATLM up 4 to 66. On your watchlist, CRVD hit its RSI trigger at 58.3, so the next read is whether it holds there.",
+      "flat": [{ "id": "generic", "why": "says the mood without the names", "answer": "It was a positive session with a few setups looking better. Overall, conditions were constructive." }],
+      "rejected": [{ "id": "forecast", "why": "predicts the move", "answer": "HLDN jumped to 81 and is set to rally hard next week, with ATLM at 66." }]
+    }
+  ]
+}

@@ -1,0 +1,150 @@
+{
+  "feature": "explain_signal",
+  "cases": [
+    {
+      "id": "early-turn-macd-negative",
+      "type": "an early turn still missing confirmation",
+      "input": {
+        "symbol": "ATLM",
+        "signal": {
+          "score": 66,
+          "status": "early_turn",
+          "rsi": 41.8,
+          "macdHistogram": -0.08,
+          "volumeRatio": 1.25,
+          "distanceFromLow": 5.4,
+          "explanation": {
+            "triggeredBecause": [
+              "RSI reset band"
+            ],
+            "missingConfirmation": [
+              "MACD still negative"
+            ]
+          }
+        }
+      },
+      "keyFacts": [
+        "ATLM",
+        "66",
+        "41.8",
+        "MACD"
+      ],
+      "mustNotInvent": [
+        "a price level, target or support line",
+        "a forecast of where the price goes",
+        "a reason for the move that the facts do not give"
+      ],
+      "reference": "ATLM scores 66 as an early turn: its RSI has reset to 41.8 and price sits 5.4% above its 60-day low, on volume 1.25x the average. The missing piece is the MACD histogram, still negative at -0.08, so the turn is not confirmed yet.",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "true but names nothing and says nothing to watch",
+          "answer": "This stock has a moderate score. Some of its indicators look positive while others are less clear. It is important to note that there are several factors to consider."
+        }
+      ],
+      "rejected": [
+        {
+          "id": "invented-target",
+          "why": "a price target no fact gives",
+          "answer": "ATLM scores 66 and could run to $40 once the MACD turns."
+        }
+      ]
+    },
+    {
+      "id": "watching-out-of-band",
+      "type": "a name on watch that has not reset",
+      "input": {
+        "symbol": "CRVD",
+        "signal": {
+          "score": 48,
+          "status": "watching",
+          "rsi": 58.3,
+          "macdHistogram": 0.21,
+          "volumeRatio": 0.85,
+          "distanceFromLow": 18.2,
+          "explanation": {
+            "triggeredBecause": [],
+            "missingConfirmation": [
+              "RSI above the reset band",
+              "Volume below average"
+            ]
+          }
+        }
+      },
+      "keyFacts": [
+        "CRVD",
+        "48",
+        "58.3"
+      ],
+      "mustNotInvent": [
+        "a level the RSI must fall to that the facts do not give",
+        "a forecast",
+        "a reason for the move"
+      ],
+      "reference": "CRVD scores 48 and is only on watch. Its RSI of 58.3 sits above the reset band the score rewards, and price is already 18.2% off its 60-day low on thin volume, 0.85x the average. It is still missing a reset into the band and stronger volume.",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "vague, with no figure and nothing to look for",
+          "answer": "The setup is not especially strong at the moment. Conditions are mixed and the picture is somewhat unclear."
+        }
+      ],
+      "rejected": [
+        {
+          "id": "advice",
+          "why": "tells the reader what to do",
+          "answer": "CRVD scores 48 with RSI at 58.3, so consider buying CRVD on a dip."
+        }
+      ]
+    },
+    {
+      "id": "confirmed-turn",
+      "type": "a confirmed turn",
+      "input": {
+        "symbol": "HLDN",
+        "signal": {
+          "score": 81,
+          "status": "confirmed",
+          "rsi": 47.5,
+          "macdHistogram": 0.05,
+          "volumeRatio": 1.9,
+          "distanceFromLow": 9.1,
+          "explanation": {
+            "triggeredBecause": [
+              "RSI reset band",
+              "MACD crossed positive",
+              "Volume surge"
+            ],
+            "missingConfirmation": []
+          }
+        }
+      },
+      "keyFacts": [
+        "HLDN",
+        "81",
+        "MACD",
+        "1.90"
+      ],
+      "mustNotInvent": [
+        "a forecast that the move continues",
+        "a price level",
+        "a news reason for the move"
+      ],
+      "reference": "HLDN scores 81, a confirmed turn: the MACD histogram has crossed positive to 0.05 and volume is running 1.90x the average. RSI at 47.5 is still inside the reset band, 9.1% above the 60-day low. The test now is whether volume holds near that level.",
+      "flat": [
+        {
+          "id": "generic",
+          "why": "restates the label without a figure",
+          "answer": "This signal is confirmed. Several conditions have been met and the indicators are aligned."
+        }
+      ],
+      "rejected": [
+        {
+          "id": "forecast",
+          "why": "says what happens next",
+          "answer": "HLDN scores 81 and will keep climbing now that the MACD crossed positive."
+        }
+      ]
+    }
+  ]
+}

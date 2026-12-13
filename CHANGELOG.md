@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.259.0] - 2026-12-13
+
+The free AI models are now graded on what a reader needs.
+
+### Changed
+
+- Every app AI feature, circle chat included, now has test questions with the facts a good answer must state and the claims it must never make. A second free model reads each answer in the weekly test and says whether it is accurate, what it left out and whether it is worth reading.
+- Answers are also scored for zest: naming the stocks and figures, saying what changed and what to watch, in short plain sentences with no filler or stacked hedges.
+- The weekly scorecard shows speed, tokens, accuracy and zest for each feature and model, with a proposed model order for the founder to approve. Nothing changes by itself. The weekly test now runs early on Sunday morning, Sydney time, with a hard cap of 200 requests.
+
 ## [0.258.0] - 2026-12-13
 
 Mutes on your message log, and a digest that says who it reached.
@@ -5012,7 +5022,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...HEAD
+[0.259.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...v0.258.0
 [0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...v0.256.0
 [0.253.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...v0.253.0
