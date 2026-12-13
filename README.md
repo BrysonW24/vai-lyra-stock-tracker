@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.274.0  2026-12-13  The second AI judge is checked too
+0.278.0  2026-12-13  The second AI judge is checked too
 0.269.0  2026-12-13  The free writers report every model call to Langfuse
 0.267.0  2026-12-13  The free read and briefing ask Groq first, and every evening is scored
 0.266.0  2026-12-13  Groundwork for a tuned free writer

@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.274.0',
+    version: '0.278.0',
     date: '2026-12-13',
     title: 'The second AI judge is checked too',
     highlights: [
