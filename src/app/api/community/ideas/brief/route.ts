@@ -87,18 +87,23 @@ async function handlePost(request: NextRequest) {
     const cachedText = await cacheGet<string>(cacheKey);
     if (cachedText) return NextResponse.json({ ok: true, text: cachedText, cached: true });
 
-    const creds = resolveAiCredentials(ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded });
-    if (!creds.apiKey) return NextResponse.json({ ok: false, reason: 'no_key' });
+    // The reader's own key, else the FREE POOL of open models - never a key Lyra pays for (the
+    // findings view's pattern). The read is asked for by a tap, so it may spend the pool, and the
+    // pool's per-caller caps are charged in the model door against this caller's identity.
+    const creds = resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true });
+    if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
 
-    const reply = await askModel(SCOUT_BRIEF, { title: String(idea.title), evidence }, { creds, identity: guard.identity });
+    // A pool read the guard refuses gets one more pool model; if that fails too the card keeps its
+    // deterministic template, and the reason says why.
+    const reply = await askModel(SCOUT_BRIEF, { title: String(idea.title), evidence }, { creds, identity: guard.identity, retryNextPoolModel: true });
     if (!reply.ok) {
       const reason = reply.failed === 'check' ? 'guardrail' : reply.reason === 'empty_response' ? 'empty' : reply.reason;
       return NextResponse.json({ ok: false, reason });
     }
 
-    // Only a generation from Lyra's own pinned model is shared with every visitor. A caller's
-    // bring-your-own-key model can be anything - including one tuned to say something - so its
-    // output is theirs alone and never becomes "Lyra's read" for everyone else.
+    // Only a generation from a model Lyra chose (the free pool's chain) is shared with every
+    // visitor. A caller's bring-your-own-key model can be anything - including one tuned to say
+    // something - so its output is theirs alone and never becomes "Lyra's read" for everyone else.
     if (reply.via !== 'user') await cacheSet(cacheKey, reply.value, CACHE_TTL_SECONDS);
     return NextResponse.json({ ok: true, text: reply.value });
   } catch {

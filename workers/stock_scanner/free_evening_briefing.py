@@ -24,10 +24,23 @@ nothing to search with. The research is code:
 The log carries counts, labels and reasons only - never an item, a page, a URL or a key: this
 repository's Actions logs are public.
 
+Free models only. The chain keeps only targets at FREE_PROVIDERS (the runner's own copy, Groq,
+Cloudflare - open-weight models on free allowances). Any other provider in OPEN_MODEL_CHAIN is left
+out before a page is opened: OpenRouter, for one, also resells paid closed models, and this job must
+never reach one.
+
+SHADOW (FREE_BRIEFING_SHADOW=1) is the evidence run before the founder switches the briefing on: the
+whole evening - feeds, pages, the model, the guard - with nothing published and nothing sent. It
+needs no publish secret, never calls the publish route, and writes what the guard decided to the
+Actions summary ($GITHUB_STEP_SUMMARY) as counts: the guard's pass rate, every source and wording
+check, what each model decided. It writes whatever the app already holds for the date, and an app
+that cannot say what recent briefings cited only means the repeat check runs with none.
+
 Env: LYRA_APP_URL, UPDATES_PUBLISH_SECRET, OPEN_MODEL_CHAIN (default: Lyra's own model),
-FREE_BRIEFING_REHEARSAL=1, FREE_BRIEFING_REPLACE=1, FREE_BRIEFING_CHECK=1 (only ask the app
-whether tonight's briefing is still owed, for the workflow), FREE_BRIEFING_MAX_PAGES (14),
-FREE_BRIEFING_MAX_ITEMS (6), FREE_BRIEFING_DEADLINE_SECONDS (3000: stop opening pages after this).
+FREE_BRIEFING_SHADOW=1, FREE_BRIEFING_REHEARSAL=1, FREE_BRIEFING_REPLACE=1 (both ignored in a
+shadow), FREE_BRIEFING_CHECK=1 (only ask the app whether tonight's briefing is still owed, for the
+workflow), FREE_BRIEFING_MAX_PAGES (14), FREE_BRIEFING_MAX_ITEMS (6),
+FREE_BRIEFING_DEADLINE_SECONDS (3000: stop opening pages after this).
 """
 from __future__ import annotations
 
@@ -70,6 +83,29 @@ PER_SOURCE_CAP = 2
 FEED_WORKERS = 8
 # A hosted free tier that answers 429 is given this long before the next model is tried.
 RATE_LIMIT_WAIT_SECONDS = 20.0
+# The providers this job may ask: open-weight models on the runner or on a free allowance.
+FREE_PROVIDERS = ("local", "groq", "cloudflare")
+
+# The guard's checks as the shadow summary names them: (the reason's label, what passing means).
+# The labels are the first words of briefing_guard.check_item's and free_briefing.item_from_answer's
+# reasons; a label not listed here still counts, under its own name.
+SOURCE_CHECKS: tuple[tuple[str, str], ...] = (
+    ("no source", "The item cites a source"),
+    ("unseen source", "Every source it cites is a page the job opened"),
+    ("source not opened", "Its source came back as readable text"),
+    ("figure not in source", "Every figure is printed in its own source"),
+    ("ticker not in source", "Its ticker is printed on the source page"),
+    ("already covered", "No source was cited in a recent briefing"),
+)
+WORDING_CHECKS: tuple[tuple[str, str], ...] = (
+    ("advice", "No advice"),
+    ("prediction", "No price call"),
+    ("listed without ticker", "A listed company carries its ticker"),
+    ("private with ticker", "A private company carries no ticker"),
+)
+# Outcomes that are the model's or the guard's decision; anything else a page ended as is a failure
+# to get an answer (no key, a rate limit, a timeout, unreadable JSON).
+_DECIDED = ("kept", "removed", "skipped", "duplicate")
 
 # Words in a title or blurb that place it on one of Lyra's themes. Plain words, lower case; a
 # theme's own name in the feed's niches counts too. The point is ranking, not truth: the model
@@ -124,10 +160,26 @@ class Tally:
     not_opened: int = 0
     outcomes: Counter[str] = field(default_factory=Counter)
     reasons: Counter[str] = field(default_factory=Counter)
+    writers: Counter[str] = field(default_factory=Counter)  # provider:model -> pages it answered
 
     @property
     def removed(self) -> int:
         return self.outcomes.get("removed", 0)
+
+    @property
+    def kept(self) -> int:
+        return self.outcomes.get("kept", 0)
+
+    @property
+    def judged(self) -> int:
+        """Items a model wrote that the guard then judged."""
+        return self.kept + self.removed
+
+
+def free_only(targets: list[Target]) -> tuple[list[Target], int]:
+    """The chain without any target outside FREE_PROVIDERS, and how many were left out."""
+    kept = [target for target in targets if target.provider.name in FREE_PROVIDERS]
+    return kept, len(targets) - len(kept)
 
 
 def reader_today(now: datetime | None = None) -> date:
@@ -320,6 +372,8 @@ def write_items(
         tally.outcomes[outcome.outcome] += 1
         for category in outcome.categories:
             tally.reasons[category] += 1
+        if outcome.completion is not None and outcome.completion.ok:
+            tally.writers[outcome.completion.target.spec] += 1
         if story:
             seen_stories.add(story)
         if outcome.item is not None:
@@ -356,6 +410,84 @@ def compose_briefing(day: date, written: list[Written], tally: Tally, *, rehears
     }
 
 
+def _percent(part: int, whole: int) -> str:
+    return f"{round(100 * part / whole)}%" if whole else "-"
+
+
+def _check_rows(checks: tuple[tuple[str, str], ...], tally: Tally) -> list[str]:
+    rows = ["| Check | Passed | Failed |", "|---|---|---|"]
+    for label, meaning in checks:
+        failed = tally.reasons.get(label, 0)
+        rows.append(f"| {meaning} | {tally.judged - failed} | {failed} |")
+    return rows
+
+
+def shadow_summary(day: date, tally: Tally, *, recent_note: str, chain: list[Target], left_out: int, seconds: float) -> str:
+    """What a shadow run found, for the Actions summary. Counts, check names, model names and
+    reason words only: no item, headline, page, URL or figure - this repository's summaries are as
+    public as its logs."""
+    named = {label for label, _ in SOURCE_CHECKS + WORDING_CHECKS}
+    other_checks = tuple((label, label) for label in sorted(tally.reasons) if label not in named)
+    failures = {outcome: count for outcome, count in sorted(tally.outcomes.items()) if outcome not in _DECIDED and count}
+    if tally.judged:
+        rate = f"**Guard pass rate: {_percent(tally.kept, tally.judged)}** ({tally.kept} of the {tally.judged} items a model wrote)"
+    else:
+        rate = "**Guard pass rate: no item reached the guard tonight**"
+    lines = [
+        f"## Free briefing shadow run - {day.isoformat()} (Sydney date)",
+        "",
+        "Nothing was published and nothing was sent. The app's own second check did not run, so a live run could keep fewer items than this.",
+        "",
+        rate,
+        "",
+        "| Stage | Count |",
+        "|---|---|",
+        f"| Feeds read | {tally.feeds} ({tally.feeds_failed} gave nothing) |",
+        f"| Feed entries | {tally.entries} |",
+        f"| Pages chosen to open | {tally.candidates} |",
+        f"| Pages opened as text | {tally.opened} |",
+        f"| Pages that would not open (paywall, script-only) | {tally.not_opened} |",
+        f"| Same story reached twice | {tally.outcomes.get('duplicate', 0)} |",
+        f"| Pages a model skipped as not an item | {tally.outcomes.get('skipped', 0)} |",
+        f"| Items a model wrote | {tally.judged} |",
+        f"| Kept by the guard | {tally.kept} |",
+        f"| Removed by the guard | {tally.removed} |",
+        f"| Pages with no answer from any model | {sum(failures.values())}{' (' + ', '.join(f'{k} {v}' for k, v in failures.items()) + ')' if failures else ''} |",
+        "",
+        "### Source checks",
+        "",
+        "Each item the guard judged, against each check. One item can fail more than one.",
+        "",
+        *_check_rows(SOURCE_CHECKS, tally),
+        "",
+        "### Wording checks",
+        "",
+        *_check_rows(WORDING_CHECKS, tally),
+    ]
+    if other_checks:
+        lines += ["", "### Other checks", "", *_check_rows(other_checks, tally)]
+    lines += ["", "### Writers", "", "| Model | Pages it answered |", "|---|---|"]
+    lines += [f"| `{spec}` | {count} |" for spec, count in tally.writers.most_common()] or ["| (none) | 0 |"]
+    lines += [
+        "",
+        f"Chain: {', '.join(f'`{target.spec}`' for target in chain)}"
+        + (f" ({left_out} entr{'y' if left_out == 1 else 'ies'} left out: not a free provider)" if left_out else ""),
+        "",
+        f"Recent briefings from the app: {recent_note}.",
+        "",
+        f"Run time: {seconds:.0f}s.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def write_summary(text: str, path: str | None) -> None:
+    """Append to the Actions summary ($GITHUB_STEP_SUMMARY); nothing outside Actions."""
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def _int_env(name: str, default: int) -> int:
     try:
         return max(1, int(os.environ.get(name, "") or default))
@@ -377,24 +509,35 @@ def main(
     started = clock()
     base_url = os.environ.get("LYRA_APP_URL", "").strip() or DEFAULT_APP_URL
     secret = os.environ.get("UPDATES_PUBLISH_SECRET", "").strip()
-    rehearsal = os.environ.get("FREE_BRIEFING_REHEARSAL") == "1"
-    replace = os.environ.get("FREE_BRIEFING_REPLACE") == "1"
+    shadow = os.environ.get("FREE_BRIEFING_SHADOW") == "1"
+    rehearsal = not shadow and os.environ.get("FREE_BRIEFING_REHEARSAL") == "1"
+    replace = not shadow and os.environ.get("FREE_BRIEFING_REPLACE") == "1"
     check_only = os.environ.get("FREE_BRIEFING_CHECK") == "1"
     max_pages = _int_env("FREE_BRIEFING_MAX_PAGES", DEFAULT_MAX_PAGES)
     max_items = _int_env("FREE_BRIEFING_MAX_ITEMS", DEFAULT_MAX_ITEMS)
     deadline = started + _int_env("FREE_BRIEFING_DEADLINE_SECONDS", DEFAULT_DEADLINE_SECONDS)
-    if not secret:
+    if not secret and not shadow:
         LOGGER.error("UPDATES_PUBLISH_SECRET is not set - nothing can be published")
         return 2
 
     moment = now or datetime.now(timezone.utc)
     today = reader_today(moment)
+    if shadow and check_only:
+        # A shadow writes whatever the app holds for the date, so there is nothing to ask.
+        write_outputs({"needed": "true", "date": today.isoformat()}, os.environ.get("GITHUB_OUTPUT"))
+        LOGGER.info("check only: shadow run for %s - a briefing is written, nothing is published", today.isoformat())
+        return 0
     try:
         held = recent(base_url, today.isoformat())
+        recent_note = f"read, {len(held.covered)} recent sources left out by the repeat check"
     except AppError as exc:
-        LOGGER.error("the app did not say what it holds: %s (status %s)", exc.reason, exc.status)
-        return 1
-    needed = needs_read(held.published, rehearsal=rehearsal, replace=replace)
+        if not shadow:
+            LOGGER.error("the app did not say what it holds: %s (status %s)", exc.reason, exc.status)
+            return 1
+        LOGGER.warning("shadow: the app did not say what it holds (%s, status %s) - the repeat check runs with no recent sources", exc.reason, exc.status)
+        held = RecentBriefings(published=False, covered=(), headlines=(), latest=None)
+        recent_note = f"not read ({exc.reason}, status {exc.status}), so the repeat check ran with no recent sources"
+    needed = shadow or needs_read(held.published, rehearsal=rehearsal, replace=replace)
     LOGGER.info("briefing for %s: published already=%s, %d recent sources to avoid", today.isoformat(), held.published, len(held.covered))
     if check_only:
         write_outputs({"needed": "true" if needed else "false", "date": today.isoformat()}, os.environ.get("GITHUB_OUTPUT"))
@@ -404,17 +547,21 @@ def main(
         LOGGER.info("tonight's briefing is already published - nothing to do")
         return 0
 
+    chain, left_out = free_only(chain_from_env())
+    if left_out:
+        LOGGER.warning("open model chain: %d entries left out - this job asks free providers only (%s)", left_out, ", ".join(FREE_PROVIDERS))
+    chain = chain or parse_chain(DEFAULT_CHAIN)
+
     covered = story_keys(held.covered)
     tally = Tally()
     entries = fetch_feeds(feeds(), fetch=fetch_feed, tally=tally)
     candidates = rank_candidates(entries, now=moment, covered=covered, max_pages=max_pages)
     tally.candidates = len(candidates)
     LOGGER.info("%d feeds read (%d gave nothing), %d entries, %d pages chosen", tally.feeds, tally.feeds_failed, tally.entries, tally.candidates)
-    if not candidates:
+    if not candidates and not shadow:
         LOGGER.error("no page worth opening tonight - no briefing")
         return 1
 
-    chain = chain_from_env() or parse_chain(DEFAULT_CHAIN)
     universe = sorted(ticker.symbol for ticker in NASDAQ_TECH_UNIVERSE)
     written = write_items(candidates, chain, covered=covered, universe=universe, max_items=max_items, deadline=deadline, tally=tally, get_page=get_page, write=write, clock=clock)
     LOGGER.info(
@@ -426,6 +573,21 @@ def main(
         len(written),
         clock() - started,
     )
+    if shadow:
+        # The evidence, and the end of a shadow: the publish route is never called. A night that
+        # wrote nothing is a result to read, not a failure to page anyone about.
+        summary = shadow_summary(today, tally, recent_note=recent_note, chain=chain, left_out=left_out, seconds=clock() - started)
+        write_summary(summary, os.environ.get("GITHUB_STEP_SUMMARY"))
+        LOGGER.info(
+            "shadow for %s: judged=%d kept=%d removed=%d skipped=%d opened=%d - nothing published, nothing sent",
+            today.isoformat(),
+            tally.judged,
+            tally.kept,
+            tally.removed,
+            tally.outcomes.get("skipped", 0),
+            tally.opened,
+        )
+        return 0
     if not written:
         LOGGER.error("no source page produced a checked briefing item - no briefing was published")
         return 1
