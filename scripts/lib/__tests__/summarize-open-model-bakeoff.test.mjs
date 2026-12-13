@@ -24,4 +24,20 @@ describe('weekly open-model review summary', () => {
     expect(text).not.toContain('[send](evil)');
     expect(text).toContain('never promotes a model');
   });
+
+  it('shows the scorecard, the judge calibration and the pool proposal, and labels the proposal as never applied', () => {
+    const text = renderSummary({
+      status: 'measured', scope: 'smoke', requests: 127, requestCap: 200, summary: {},
+      scorecard: [{ task: 'explain_signal', target: 'groq:openai/gpt-oss-20b', n: 2, passed: 1, p50Seconds: 1.24, p95Seconds: 3.5, inputTokens: 900, outputTokens: 120, schemaFailures: 0, errors: 1, judged: 1, judgeAccurate: 0, guardEscapes: 1, zest: 0.6, judgeZest: 2 }],
+      calibration: { judge: 'groq:openai/gpt-oss-120b', items: 23, agreement: { overall: 0.875, byDimension: { accurate: { agreed: 20, graded: 23 } }, unreadable: 0 }, guardEscapes: ['circle-sell-now'] },
+      poolOrderProposal: [{ target: 'groq:openai/gpt-oss-120b', meanPassRate: 0.9, meanP50Seconds: 2.1 }],
+      cases: [{ answer: 'PRIVATE MODEL OUTPUT' }],
+    }, null);
+    expect(text).toContain('127 of 200 requests');
+    expect(text).toContain('| explain_signal | groq:openai/gpt-oss-20b | 1/2 | 1.2 / 3.5 | 900 / 120 | 0 | 1 | 0.00 (1) | 1 | 0.60 | 2.0 |');
+    expect(text).toContain('agreed with the hand labels on 88% of graded answers (accurate 20/23; 0 unreadable) across 23 items');
+    expect(text).toContain('circle-sell-now');
+    expect(text).toContain('never applied by this run');
+    expect(text).not.toContain('PRIVATE MODEL OUTPUT');
+  });
 });

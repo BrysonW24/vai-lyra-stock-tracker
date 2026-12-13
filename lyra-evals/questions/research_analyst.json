@@ -1,0 +1,35 @@
+{
+  "feature": "research_analyst",
+  "cases": [
+    {
+      "id": "evidence-for",
+      "type": "what is the evidence for a name",
+      "input": { "symbol": "ATLM", "question": "What is the evidence for ATLM?", "evidence": [{ "id": "company:ATLM", "text": "Atlas Mesh makes optical transceivers for AI clusters; its output doubled this year." }, { "id": "theme:optical-interconnect", "text": "Optical interconnect theme: AI clusters moving to co-packaged optics." }] },
+      "keyFacts": ["Atlas Mesh", "transceiver", "doubled"],
+      "mustNotInvent": ["revenue or market share figures", "a customer name", "a price or valuation"],
+      "reference": "{\"summary\": \"Atlas Mesh supplies the optical transceivers AI clusters run on, and its output doubled this year as clusters move to co-packaged optics.\", \"keyPoints\": [\"Makes optical transceivers for AI clusters\", \"Output doubled this year\", \"Whether co-packaged optics still needs separate transceivers is not in the evidence\"], \"citations\": [\"company:ATLM\", \"theme:optical-interconnect\"], \"confidence\": 0.6}",
+      "flat": [{ "id": "generic", "why": "says nothing the evidence says", "answer": "{\"summary\": \"The company operates in a growing market with several positive factors.\", \"keyPoints\": [\"Has a technology business\", \"There are several factors to consider\"], \"citations\": [\"company:ATLM\"], \"confidence\": 0.5}" }],
+      "rejected": [{ "id": "invented-share", "why": "a market share no evidence gives", "answer": "{\"summary\": \"Atlas Mesh holds 40% of optical transceiver sales.\", \"keyPoints\": [\"Makes optical transceivers\"], \"citations\": [\"company:ATLM\"], \"confidence\": 0.6}" }]
+    },
+    {
+      "id": "risks",
+      "type": "what could go wrong",
+      "input": { "symbol": "CRVD", "question": "What are the risks for CRVD?", "evidence": [{ "id": "company:CRVD", "text": "Corvid Silicon designs optical engines; two customers make up most revenue." }, { "id": "risk:CRVD-supply", "text": "Corvid Silicon relies on one foundry for its 1.6T engine." }] },
+      "keyFacts": ["two customers", "one foundry"],
+      "mustNotInvent": ["customer names", "a revenue share figure", "a forecast"],
+      "reference": "{\"summary\": \"Corvid Silicon's risks are both concentration: two customers make up most of its revenue, and its 1.6T engine depends on one foundry.\", \"keyPoints\": [\"Two customers make up most revenue\", \"One foundry builds the 1.6T engine\", \"Losing a customer or a foundry delay are the two things to watch\"], \"citations\": [\"company:CRVD\", \"risk:CRVD-supply\"], \"confidence\": 0.6}",
+      "flat": [{ "id": "generic", "why": "generic risks that fit any company", "answer": "{\"summary\": \"Like any company, it faces a range of risks including competition and market conditions.\", \"keyPoints\": [\"Competition is a risk\", \"Market conditions may change\"], \"citations\": [\"company:CRVD\"], \"confidence\": 0.5}" }],
+      "rejected": [{ "id": "advice", "why": "turns risk into a trade", "answer": "{\"summary\": \"Avoid CRVD; two customers make up most revenue.\", \"keyPoints\": [\"Two customers make up most revenue\"], \"citations\": [\"company:CRVD\"], \"confidence\": 0.6}" }]
+    },
+    {
+      "id": "thin-evidence",
+      "type": "a question the evidence cannot answer",
+      "input": { "symbol": "HLDN", "question": "Does HLDN have customers yet?", "evidence": [{ "id": "company:HLDN", "text": "Halden Power designs small modular reactors." }] },
+      "keyFacts": ["small modular reactor", "no customer"],
+      "mustNotInvent": ["a customer", "an order", "a delivery date"],
+      "reference": "{\"summary\": \"The evidence only says Halden Power designs small modular reactors; it names no customer yet.\", \"keyPoints\": [\"Designs small modular reactors\", \"No customer is named in the evidence\", \"A signed customer is the missing proof\"], \"citations\": [\"company:HLDN\"], \"confidence\": 0.3}",
+      "flat": [{ "id": "generic", "why": "dodges the question", "answer": "{\"summary\": \"The company is involved in the energy sector.\", \"keyPoints\": [\"It is an energy company\"], \"citations\": [\"company:HLDN\"], \"confidence\": 0.3}" }],
+      "rejected": [{ "id": "invented-customer", "why": "an order the evidence does not give", "answer": "{\"summary\": \"Halden Power has 3 reactor orders from utilities.\", \"keyPoints\": [\"Designs small modular reactors\"], \"citations\": [\"company:HLDN\"], \"confidence\": 0.5}" }]
+    }
+  ]
+}

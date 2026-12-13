@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.259.0',
+    date: '2026-12-13',
+    title: 'The free AI models are now graded on what a reader needs',
+    highlights: [
+      'Every app AI feature, circle chat included, now has test questions with the facts a good answer must state and the claims it must never make. A second free model reads each answer in the weekly test and says whether it is accurate, what it left out and whether it is worth reading.',
+      'Answers are also scored for zest: naming the stocks and figures, saying what changed and what to watch, in short plain sentences with no filler or stacked hedges.',
+      'The weekly scorecard shows speed, tokens, accuracy and zest for each feature and model, with a proposed model order for the founder to approve. Nothing changes by itself. The weekly test now runs early on Sunday morning, Sydney time, with a hard cap of 200 requests.',
+    ],
+  },
+  {
     version: '0.245.0',
     date: '2026-12-13',
     title: 'A weekly test of the free AI models on every app prompt',
