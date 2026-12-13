@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.279.0',
+    date: '2026-12-13',
+    title: 'Solo\'s Ask Lyra names the same strong setups as Updates',
+    highlights: [
+      'On Solo, Ask Lyra now answers "which names are strong setups?" from the same list the Updates page shows: every listed name at the last US close, with that session\'s date. Before, it saw only a few sample names, so on 13 December it called ADBE the only strong setup while Updates listed ADBE and SWKS.',
+      'Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.',
+      'If that list is still being worked out, the chat answers without it instead of making the reader wait.',
+    ],
+  },
+  {
     version: '0.274.0',
     date: '2026-12-13',
     title: 'The briefing check catches a share-price forecast with a number in it',
