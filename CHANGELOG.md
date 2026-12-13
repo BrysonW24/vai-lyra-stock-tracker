@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.257.0] - 2026-12-13
+
+Currencies, price dates and counts read true.
+
+### Changed
+
+- Solo Home now counts Australian and US holdings in one total, with the same exchange rate as the Portfolio page.
+- Trades saved on this device keep their currency, so an ASX trade reads in Australian dollars.
+- Prices on Home, Portfolio and Watchlist say which session they are from, and news older than a day is no longer marked live.
+- A pasted figure a box cannot read is refused with a reason, and entry prices are prefilled without long decimal tails.
+- The calendar only warns about names it can list, and the market read says how many names it covers.
+
 ## [0.243.0] - 2026-12-13
 
 Clearer score dates and fewer duplicate actions.
@@ -4921,7 +4933,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.257.0...HEAD
+[0.257.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.257.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0

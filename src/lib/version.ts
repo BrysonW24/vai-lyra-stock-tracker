@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.257.0',
+    date: '2026-12-13',
+    title: 'Currencies, price dates and counts read true',
+    highlights: [
+      'Solo Home now counts Australian and US holdings in one total, with the same exchange rate as the Portfolio page.',
+      'Trades saved on this device keep their currency, so an ASX trade reads in Australian dollars.',
+      'Prices on Home, Portfolio and Watchlist say which session they are from, and news older than a day is no longer marked live.',
+      'A pasted figure a box cannot read is refused with a reason, and entry prices are prefilled without long decimal tails.',
+      'The calendar only warns about names it can list, and the market read says how many names it covers.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',
