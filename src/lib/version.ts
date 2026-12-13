@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.240.0',
+    date: '2026-12-13',
+    title: 'Readable, sortable tables across research and account screens',
+    highlights: [
+      'Strategy and Simulation tables describe each column and let readers sort measured values; scenario order and action labels stay in place until a supported sort is chosen.',
+      'IPO, Fundamentals and Comparison tables share described headings. Missing values sort last, while SPAC units, filing context and score rank keep their meaning.',
+      'Settings and Trade Log tables gain described 12px headings and sortable names or dates. Mixed-currency amounts and Undo keep their original rows.',
+    ],
+  },
+  {
     version: '0.239.0',
     date: '2026-12-13',
     title: 'Persist the signed ASX listing directory',

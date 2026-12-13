@@ -5,7 +5,7 @@
  * scored, with the rest behind one fold, and says where the other settings page is. On /account the
  * name box no longer suggests the founder's own name, and the emoji hint no longer says "Tap" on a desktop.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '@/components/AccountSettings';
 import { SettingsPanel } from '@/components/SettingsPanel';
@@ -44,6 +44,18 @@ describe('/settings on Solo', () => {
     expect(rowsIn(first)).toHaveLength(scored.length);
     for (const row of rowsIn(first)) expect(row.textContent).toContain('daily');
     expect(first.textContent).not.toContain('not scored');
+  });
+
+  it('sorts only the displayed scored list when asked, with the original order on first load', () => {
+    const { container } = render(<SettingsPanel data={data} />);
+    const first = container.querySelector('table') as HTMLTableElement;
+    const symbols = () => rowsIn(first).map((row) => row.querySelector('td')?.textContent?.trim());
+    expect(symbols()).toEqual(scored.map((ticker) => ticker.symbol));
+    const company = within(first).getByRole('button', { name: 'Sort by Company' });
+    expect(company.closest('th')?.getAttribute('aria-description')).toContain('Company name');
+    fireEvent.click(company);
+    expect(symbols()).toEqual([...scored].sort((a, b) => a.companyName.localeCompare(b.companyName, undefined, { numeric: true })).map((ticker) => ticker.symbol));
+    expect(rowsIn(container.querySelector('details') as Element)).toHaveLength(rest);
   });
 
   it('keeps the names that are not scored behind one fold, shut until asked for', () => {

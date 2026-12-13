@@ -42,6 +42,23 @@ function undoTrade(trade: RegExp) {
 }
 
 describe('Solo Trade log Undo', () => {
+  it('keeps newest first until sorted and still undoes the selected trade', async () => {
+    render(<TradeLogView />);
+    await screen.findByRole('form', { name: 'Log a trade' });
+    await logBuy('AMD', '1');
+    await logBuy('NVDA', '1');
+
+    const table = screen.getByRole('table', { name: 'Trade log, newest trade first' });
+    const firstTrade = () => table.querySelector('tbody tr td:nth-child(2)')?.textContent;
+    expect(firstTrade()).toContain('NVDA');
+    fireEvent.click(within(table).getByRole('button', { name: 'Sort by Trade' }));
+    expect(firstTrade()).toContain('AMD');
+    expect(table.querySelector('caption')?.textContent).toContain('sorted by ticker ascending');
+    undoTrade(/BUY AMD/);
+    await screen.findByText(/Trade undone for AMD/);
+    expect(loadLocalHoldings()).toMatchObject([{ symbol: 'NVDA', quantity: 1 }]);
+  });
+
   it('announces reversal of the just-logged trade and restores the book', async () => {
     render(<TradeLogView />);
     await screen.findByRole('form', { name: 'Log a trade' });

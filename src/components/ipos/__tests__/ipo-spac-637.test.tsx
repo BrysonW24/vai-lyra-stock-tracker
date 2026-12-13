@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getIpos, isSpacUnit, type IpoCompany } from '@/lib/ipos';
@@ -41,6 +41,21 @@ describe('the IPO page does not dress blank shells as companies (row 637)', () =
     expect(container.querySelectorAll('[data-spac-mark]').length).toBeGreaterThanOrEqual(3);
     const rows = [...container.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '');
     expect(rows[0]).toContain('ACME');
+  });
+
+  it('sorts raw valuation with unknown figures last while SPAC units stay after companies', () => {
+    const ipos = [
+      { ...real('BIG'), valuationUsdM: 1200 },
+      { ...real('SMALL'), valuationUsdM: 80 },
+      { ...real('UNKNOWN'), valuationUsdM: Number.NaN },
+      { ...blank('JUDYU', 'Judy Acquisition Corp'), valuationUsdM: 5000 },
+    ];
+    const { container } = render(<IpoExplorer ipos={ipos} source="live" updatedAt={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Sort by Valuation/ }));
+    const symbols = () => [...container.querySelectorAll('tbody tr')].map((row) => row.textContent ?? '');
+    expect(symbols().map((row) => ['BIG', 'SMALL', 'UNKNOWN', 'JUDYU'].find((symbol) => row.includes(symbol)))).toEqual(['SMALL', 'BIG', 'UNKNOWN', 'JUDYU']);
+    fireEvent.click(screen.getByRole('button', { name: /Sort by Valuation/ }));
+    expect(symbols().map((row) => ['BIG', 'SMALL', 'UNKNOWN', 'JUDYU'].find((symbol) => row.includes(symbol)))).toEqual(['BIG', 'SMALL', 'UNKNOWN', 'JUDYU']);
   });
 
   it('counts missing profit as not available, not zero, and does not say 1 sectors', () => {
