@@ -50,7 +50,8 @@ from typing import Any
 
 from workers.stock_scanner.app_client import AppError, Facts, fetch_facts, publish
 from workers.stock_scanner.daily_read import build_facts, build_sheet, figure_sections
-from workers.stock_scanner.free_read import narrate_open
+from workers.stock_scanner.finetune_export import capture
+from workers.stock_scanner.free_read import MARKET_READ_PROMPT, PROMPT_VERSION, READ_REQUEST, narrate_open
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
 from workers.stock_scanner.run_score import RunScore, count_chain, report, score_read
@@ -145,6 +146,27 @@ def compose_scored_read(
         "replace": replace,
     }
     return read, tried, score_read(narration, tried, after_failure=after_failure, final=final)
+
+
+def capture_read(read: dict[str, Any], score: RunScore, *, kept_by_app: bool) -> bool:
+    """A read the app kept, as one training example for a tuned free writer (finetune_export.py):
+    the prompt and fact sheet the model was given and the prose that went out. Nothing is written
+    unless FINETUNE_CAPTURE_PATH is set; never raises."""
+    if not kept_by_app or not read.get("prose") or not read.get("writer"):
+        return False
+    return capture(
+        job="market_read",
+        prompt_version=PROMPT_VERSION,
+        day=read["session"],
+        provider=read["writer"]["provider"],
+        model=read["writer"]["model"],
+        system=MARKET_READ_PROMPT,
+        user=READ_REQUEST.format(facts=read["sheet"]),
+        answer=read["prose"],
+        guard_passed=True,
+        guard_removed=score.cut,
+        mode="rehearsal" if read.get("rehearsal") else "production",
+    )
 
 
 def needs_read(published: bool, *, rehearsal: bool, replace: bool) -> bool:
@@ -280,6 +302,7 @@ def main() -> int:
     )
     # Scored once it is out: a read the app refused is not a read anyone saw.
     report(score, logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
+    capture_read(read, score, kept_by_app=bool(answer.get("prose")))
     return 0
 
 

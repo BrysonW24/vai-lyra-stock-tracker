@@ -26,12 +26,17 @@ caller knows, so it calls `count` for them. The component is the job that is run
 from the module `python -m` started, or AI_COMPONENT when a job sets it - and nothing is recorded
 outside a known job, so a test run writes nothing.
 
+Each call is also one generation in Langfuse (langfuse_trace.py: metadata only, inert without its
+keys and on pull requests), on ONE trace per workflow run and component (`run_trace_id`): both passes
+of a lazy-local run share it, and run_score.py scores it once the run's output is out.
+
 Telemetry never breaks a job: every failure here is swallowed and logged as a label. Nothing here
 writes a prompt, an answer, a URL, a key or who asked - the run summary is public.
 """
 from __future__ import annotations
 
 import os
+import secrets
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -40,6 +45,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from workers.stock_scanner import langfuse_trace
 from workers.stock_scanner.logger import get_logger
 
 LOGGER = get_logger("stock_scanner.ai_usage")
@@ -69,6 +75,7 @@ COMPONENTS = {
 }
 
 _summary_started = False
+_process_run: str | None = None
 
 
 def component(env: Mapping[str, str] | None = None, argv: list[str] | None = None) -> str | None:
@@ -117,6 +124,41 @@ def _write_summary(path: str, line: str) -> None:
         handle.write(line + "\n")
 
 
+def run_trace_id(name: str, env: Mapping[str, str] | None = None) -> str:
+    """The Langfuse trace for this run of `name`: the workflow run (and its attempt) on Actions, so
+    the hosted and the local pass land on one trace; one per process anywhere else."""
+    global _process_run
+    env = env if env is not None else os.environ
+    run = (env.get("GITHUB_RUN_ID") or "").strip()
+    if run:
+        return f"{name}:{run}:{(env.get('GITHUB_RUN_ATTEMPT') or '1').strip()}"
+    if _process_run is None:
+        _process_run = secrets.token_hex(16)
+    return f"{name}:{_process_run}"
+
+
+def trace_outcome(completion: Any) -> str:
+    if completion.ok:
+        return "ok"
+    return "refused" if completion.reason == "refusal" else "error"
+
+
+def trace_call(name: str, completion: Any, env: Mapping[str, str]) -> None:
+    """One call as a Langfuse generation on the run's trace: labels and numbers, never text."""
+    langfuse_trace.trace_generation(
+        name=f"{name}.write",
+        component=name,
+        provider=completion.target.provider.name,
+        model=completion.target.model,
+        latency_ms=float(completion.seconds or 0.0) * 1000.0,
+        outcome=trace_outcome(completion),
+        input_tokens=completion.input_tokens,
+        output_tokens=completion.output_tokens,
+        reason=completion.reason,
+        trace_id=run_trace_id(name, env),
+    )
+
+
 def call_fields(completion: Any) -> dict[str, int]:
     """What one call adds to its hash."""
     ok = 1 if completion.ok else 0
@@ -154,18 +196,27 @@ def add_to_day(name: str, provider: str, model: str, fields: Mapping[str, int], 
 
 
 def record(completion: Any, *, env: Mapping[str, str] | None = None, argv: list[str] | None = None, post: Callable[..., Any] | None = None, now: datetime | None = None) -> None:
-    """One call, on the record. Never raises."""
+    """One call, on the record: the run summary, the daily total and a Langfuse generation, each
+    on its own so one failing never stops the others. Never raises."""
     try:
         env = env if env is not None else os.environ
         name = component(env, argv)
-        if name is None:
-            return
+    except Exception as exc:  # noqa: BLE001 - telemetry must never break the job it watches
+        LOGGER.warning("usage not recorded: %s", type(exc).__name__)
+        return
+    if name is None:
+        return
+    try:
         summary = env.get("GITHUB_STEP_SUMMARY")
         if summary:
             _write_summary(summary, summary_line(name, completion))
         add_to_day(name, completion.target.provider.name, completion.target.model, call_fields(completion), env=env, post=post or requests.post, now=now)
-    except Exception as exc:  # noqa: BLE001 - telemetry must never break the job it watches
+    except Exception as exc:  # noqa: BLE001
         LOGGER.warning("usage not recorded: %s", type(exc).__name__)
+    try:
+        trace_call(name, completion, env)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("call not traced: %s", type(exc).__name__)
 
 
 def count(outcome: str, target: Any, *, n: int = 1, env: Mapping[str, str] | None = None, argv: list[str] | None = None, post: Callable[..., Any] | None = None, now: datetime | None = None) -> None:

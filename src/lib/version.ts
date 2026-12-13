@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.269.0',
+    date: '2026-12-13',
+    title: 'The free writers report every model call to Langfuse',
+    highlights: [
+      'Every model call the free read and briefing make is now recorded in Lyra\'s Langfuse: which model answered, how long it took, the tokens used and whether it worked. Numbers and labels only, never the text.',
+      'Each nightly run is one record: the Groq attempt and any fallback to Lyra\'s own model sit together, with the run\'s zest and whether the checks let everything through.',
+      'The free writers can now keep their best answers as training examples for a tuned free model. Nothing is kept until the founder switches it on.',
+    ],
+  },
+  {
     version: '0.267.0',
     date: '2026-12-13',
     title: 'The free read and briefing ask Groq first, and every evening is scored',
