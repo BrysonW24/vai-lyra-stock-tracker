@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.308.0] - 2026-12-14
+
+Move alerts reach 20%.
+
+### Changed
+
+- Lyra now tells you when a holding is 20% up or down from your cost, after the 5%, 10% and 15% steps.
+- A name you add to your watchlist starts with the same steps, measured from the price when you added it.
+
 ## [0.302.0] - 2026-12-13
 
 Chat answers stay inside their box.
@@ -5289,7 +5298,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.308.0...HEAD
+[0.308.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.308.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
 [0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.295.0

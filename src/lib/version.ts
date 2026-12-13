@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.308.0',
+    date: '2026-12-14',
+    title: 'Move alerts reach 20%',
+    highlights: [
+      'Lyra now tells you when a holding is 20% up or down from your cost, after the 5%, 10% and 15% steps.',
+      'A name you add to your watchlist starts with the same steps, measured from the price when you added it.',
+    ],
+  },
+  {
     version: '0.302.0',
     date: '2026-12-13',
     title: 'Chat answers stay inside their box',
