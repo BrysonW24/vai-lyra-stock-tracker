@@ -254,3 +254,78 @@ export function AppHeader({ onSearch, accountHref = '/account', showName = false
     </header>
   );
 }
+
+/** A day or section name above a card. */
+export function GroupLabel({ children }: { children: string }) {
+  return <h2 className={statLabelClass}>{children}</h2>;
+}
+
+/** A headline in a list: it may run to two lines, with its source and age small below. */
+export function HeadlineRow({ title, meta, href }: { title: string; meta?: string; href?: string }) {
+  const inside = (
+    <>
+      <span className="line-clamp-2 text-base font-semibold text-ink">{title}</span>
+      {meta ? <span className="mt-0.5 block text-xs text-ink-3">{meta}</span> : null}
+    </>
+  );
+  const look = 'flex min-h-[52px] flex-col justify-center border-b border-line py-2 last:border-b-0';
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className={`${look} transition hover:bg-panel`}>
+          {inside}
+        </Link>
+      ) : (
+        <div className={look}>{inside}</div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Up to six names side by side: one column a name, one row a measure. The measure column stays put
+ * while the names scroll sideways on a phone. The caller formats every figure.
+ */
+export function CompareTable({
+  caption,
+  names,
+  rows,
+}: {
+  /** Says what is compared; read out, not drawn. */
+  caption: string;
+  names: string[];
+  rows: { measure: string; values: { text: string; tone?: keyof typeof TONE }[] }[];
+}) {
+  const shown = names.slice(0, 6);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <td className="sticky left-0 bg-panel" />
+            {shown.map((name) => (
+              <th key={name} scope="col" className="min-w-[72px] px-2 py-2 text-right text-base font-semibold text-ink">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.measure} className="border-t border-line">
+              <th scope="row" className="sticky left-0 bg-panel py-3 pr-3 text-left font-normal text-ink-2">
+                {row.measure}
+              </th>
+              {shown.map((name, index) => (
+                <td key={name} className={`px-2 py-3 text-right font-mono tabular-nums ${TONE[row.values[index]?.tone ?? 'flat']}`}>
+                  {row.values[index]?.text ?? '-'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

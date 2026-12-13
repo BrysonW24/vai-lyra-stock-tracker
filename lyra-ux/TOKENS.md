@@ -69,6 +69,12 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | - | Standard easing |
 | `--lyra-dur-fast` / `--lyra-dur` | `120ms` / `200ms` | - | Micro / standard transitions |
 
+## Motion
+
+Motion tokens live here and in the `Motion` block of `lyra-tokens.css`, beside
+`--lyra-ease`, `--lyra-dur-fast` and `--lyra-dur`. Add to these three before adding a fourth, and
+honour `prefers-reduced-motion`. Sound has no tokens yet.
+
 ## Status semantics (colours carry meaning, never decoration)
 
 - **positive/green** = verified, available, gain, completed

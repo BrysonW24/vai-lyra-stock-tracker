@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.305.0',
+    date: '2026-12-13',
+    title: 'More building blocks: switches, fields and sheets',
+    highlights: [
+      'The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.',
+    ],
+  },
+  {
     version: '0.301.0',
     date: '2026-12-13',
     title: 'The building blocks for simpler screens',

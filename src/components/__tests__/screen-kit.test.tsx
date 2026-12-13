@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase } from 'lucide-react';
-import { Action, AppHeader, HeadlineFigure, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
+import { Action, AppHeader, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 
 afterEach(cleanup);
 
@@ -125,5 +125,33 @@ describe('AppHeader', () => {
     expect(search).toHaveBeenCalledOnce();
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/account']);
     expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+});
+
+describe('HeadlineRow and GroupLabel', () => {
+  it('shows the whole headline to two lines, its source below, under a named group', () => {
+    render(<><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Supplier lifts its outlook for next year after record orders" meta="Reuters · 2 hours ago" href="/news/1" /></ul></>);
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    const link = screen.getByRole('link');
+    expect(link.textContent).toBe('Supplier lifts its outlook for next year after record ordersReuters · 2 hours ago');
+    expect(link.firstElementChild?.className).toContain('line-clamp-2');
+  });
+});
+
+describe('CompareTable', () => {
+  const rows = [{ measure: 'Score', values: [{ text: '78', tone: 'up' as const }, { text: '61' }] }];
+
+  it('is a table with a name to a column and a measure to a row', () => {
+    render(<CompareTable caption="Two names compared" names={['NVDA', 'AMD']} rows={rows} />);
+    expect(screen.getByRole('table', { name: 'Two names compared' })).toBeTruthy();
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['NVDA', 'AMD']);
+    expect(screen.getByRole('rowheader').textContent).toBe('Score');
+    expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['', '78', '61']);
+  });
+
+  it('stops at six names and shows a dash where a figure is missing', () => {
+    render(<CompareTable caption="Seven names" names={['A', 'B', 'C', 'D', 'E', 'F', 'G']} rows={rows} />);
+    expect(screen.getAllByRole('columnheader')).toHaveLength(6);
+    expect(screen.getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['78', '61', '-', '-', '-', '-']);
   });
 });

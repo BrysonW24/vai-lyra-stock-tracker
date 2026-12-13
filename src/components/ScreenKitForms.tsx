@@ -1,0 +1,293 @@
+'use client';
+
+import Link from 'next/link';
+import { ChevronDown, ChevronLeft, X } from 'lucide-react';
+import { useEffect, useId, type ReactNode } from 'react';
+import { Action, ICON, Notice } from '@/components/ScreenKit';
+import { Toggle } from '@/components/Toggle';
+
+/**
+ * The kit's controls and page furniture (lyra-ux/PATTERNS.md "Screen kit"): what a settings, filter
+ * or practice page needs beyond the reading pieces in ScreenKit.tsx.
+ */
+
+const FIELD = 'h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
+const LABEL = 'mb-1 block text-sm font-semibold text-ink';
+const HINT = 'mt-1 block text-xs text-ink-3';
+
+/** Back, the page's name, and one muted line. */
+export function PageHeader({ title, sub, backHref }: { title: string; sub?: string; backHref?: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      {backHref ? (
+        <Link href={backHref} aria-label="Back" className="-ml-3 grid h-11 w-11 shrink-0 place-items-center text-ink-2">
+          <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+        </Link>
+      ) : null}
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold leading-tight tracking-tight text-ink">{title}</h1>
+        {sub ? <p className="text-sm text-ink-3">{sub}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+/** A setting that is on or off: its name, at most one muted line, and the switch. */
+export function SwitchRow({
+  name,
+  second,
+  checked,
+  onChange,
+  disabled,
+}: {
+  name: string;
+  second?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold text-ink">{name}</span>
+        {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
+      </span>
+      <Toggle checked={checked} onChange={onChange} label={name} disabled={disabled} largeTarget />
+    </li>
+  );
+}
+
+/** One line of typed input, with its label above and at most one hint below. */
+export function TextField({
+  label,
+  value,
+  onChange,
+  hint,
+  type = 'text',
+  inputMode,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  hint?: string;
+  type?: 'text' | 'email' | 'number' | 'search';
+  inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
+  placeholder?: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <input
+        id={id}
+        type={type}
+        inputMode={inputMode}
+        value={value}
+        placeholder={placeholder}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className={FIELD}
+      />
+      {hint ? (
+        <span id={`${id}-hint`} className={HINT}>
+          {hint}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+type Option<T extends string> = { value: T; label: string };
+
+/** One choice from a longer list. For two or three choices, use Segmented. */
+export function SelectField<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  hint,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: Option<T>[];
+  hint?: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className={LABEL}>
+        {label}
+      </label>
+      <span className="relative block">
+        <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} appearance-none pr-9`}>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-3" />
+      </span>
+      {hint ? <span className={HINT}>{hint}</span> : null}
+    </div>
+  );
+}
+
+/** Two or three choices where one is always chosen, side by side. */
+export function Segmented<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: Option<T>[];
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-cell bg-well p-1">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(option.value)}
+            className={`min-h-11 rounded-md px-2 text-sm ${on ? 'bg-panel font-semibold text-ink shadow-sm' : 'text-ink-2'}`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One row of chips that filter a list, or pick a day. One is chosen. */
+export function Chips<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: Option<T>[];
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(option.value)}
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A row that opens to show one or two more lines. */
+export function OpeningRow({ name, children, open }: { name: string; children: ReactNode; open?: boolean }) {
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <details open={open} className="group">
+        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          {name}
+          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="pb-3 text-sm text-ink-2">{children}</div>
+      </details>
+    </li>
+  );
+}
+
+/** A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it. */
+export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        className="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-2xl"
+      >
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id={id} className="text-xl font-bold tracking-tight text-ink">
+            {title}
+          </h2>
+          <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2">
+            <X aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Asking before something is removed for good. The row that starts it and both buttons are in ink:
+ * red is kept for falling figures. The red notice says what is lost.
+ */
+export function ConfirmSheet({
+  open,
+  title,
+  loss,
+  lines,
+  confirmLabel,
+  onConfirm,
+  onClose,
+  busy = false,
+}: {
+  open: boolean;
+  title: string;
+  /** What is lost, in one sentence. */
+  loss: string;
+  lines?: string[];
+  /** Names the act: "Delete my account", not "OK". */
+  confirmLabel: string;
+  onConfirm: () => void;
+  onClose: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <Sheet open={open} title={title} onClose={onClose}>
+      <Notice kind="trouble" headline={loss} lines={lines} />
+      <div className="mt-4 grid gap-2">
+        <Action quiet onClick={onConfirm} disabled={busy} className="font-semibold">
+          {confirmLabel}
+        </Action>
+        <Action quiet onClick={onClose}>
+          Keep it
+        </Action>
+      </div>
+    </Sheet>
+  );
+}

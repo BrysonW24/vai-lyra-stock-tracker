@@ -44,7 +44,27 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 - `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label.
 - `IconTile`: an icon in a soft tile, coloured by group.
 - `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
+  day or section name above a card.
+- `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
 - `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+
+Controls and page furniture (`src/components/ScreenKitForms.tsx`):
+
+- `PageHeader`: back, the page's name as its `h1`, one muted line.
+- `SwitchRow` (in a `ul`): a setting that is on or off.
+- `TextField`, `SelectField`: label above, one control, at most one hint.
+- `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
+- `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
+- `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
+- `ConfirmSheet`: asking before something is removed for good.
+
+**Removing something.** The row that starts it and both buttons are in ink, never red: red is kept
+for falling figures. The confirm sheet carries a red notice that says what is lost, and its button
+names the act ("Delete my account", not "OK"). A sheet that removes something has no gradient button.
+
+**Pictures.** A chart, chain or map leads its card at full width, with one plain line above saying
+what it is; the rows under it explain it.
 
 Every piece is shown live at `/visual-library`, in light and dark.
 
