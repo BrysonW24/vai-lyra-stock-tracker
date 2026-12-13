@@ -75,6 +75,14 @@ on:
         type: boolean
         default: true
 
+      local_reasoning:
+        description: For free-evals, Gemma's reasoning budget - -1 lets it think, as the free writers run it today; 0 turns thinking off, to measure what speed that buys and what it costs
+        type: choice
+        default: '-1'
+        options:
+          - '-1'
+          - '0'
+
 permissions:
   contents: read
 
@@ -257,7 +265,7 @@ jobs:
 
   free-evals:
     if: ${{ inputs.suite == 'free-evals' }}
-    name: free writers - evals
+    name: free writers - evals (Gemma reasoning ${{ inputs.local_reasoning || '-1' }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -272,7 +280,8 @@ jobs:
           revision: 4b4a2c1d584be7264f87aac328a1bc739ce81b6c
           file: gemma-4-E4B_q4_0-it.gguf
           sha256: 676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee
-          reasoning-budget: '-1'
+          # -1 is how free-daily-read.yml and free-briefing.yml run it; 0 is the speed experiment.
+          reasoning-budget: ${{ inputs.local_reasoning || '-1' }}
 
       - name: Evals
         env:
