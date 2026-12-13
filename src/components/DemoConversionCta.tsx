@@ -1,5 +1,6 @@
 'use client';
 
+import { Sentences } from '@/components/Sentences';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Sparkles } from 'lucide-react';
@@ -35,7 +36,7 @@ export function DemoConversionCta() {
         <Sparkles size={14} className="shrink-0 text-blue-info" />
         <span>
           {/* The welcome screen calls this "Look around first"; one name for it (audit V4-016). */}
-          <span className="font-semibold text-ink">You are looking around.</span> A free account keeps your setup.
+          <Sentences headline="You are looking around." headlineClassName="text-ink" lines={['A free account keeps your setup.']} />
         </span>
       </p>
       <div className="ml-auto flex shrink-0 items-center gap-2">
