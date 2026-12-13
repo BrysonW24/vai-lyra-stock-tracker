@@ -3,13 +3,13 @@
   "files": {
     "contracts/guardrails/advice.json": "62acca8fec8036f3b01daf076c4ab848fc41a22f4d3ffaff6f3e99c69b7be2dd",
     "contracts/guardrails/levels.json": "b88d81c1779840b1f254b7f50ccfbee93ac123f8f741fa30ab364863181c7ac4",
-    "src/lib/ai/guardrails/engine.ts": "087e65fa9b1fa9c2fbed9b0590c67ba9494c8e6637167e6b09b9684e182c5a63",
+    "src/lib/ai/guardrails/engine.ts": "f3173a8584168c1814873738a8aa506a890656eda46caeb02c20015b889d5544",
     "src/lib/ai/guardrails/injection.ts": "aec6a5c3d5af95482fe9a94f535a8880320473d343c593ae0d056407a997e391",
     "src/lib/ai/guardrails/privacy.ts": "1a9f1b483b01e4ac6bc0945e4e586f76f37c6814b365f7adefa6566f70694db0",
-    "src/lib/ai/guardrails/prose.ts": "60a85a2c1694acfb9ed1ec738ce336e5fcbe9066026616c65e524507dfa684c7",
+    "src/lib/ai/guardrails/prose.ts": "4a762d5d315549e38dfb7881a382f0d4436a04b870347b6cc3c30641e4dabba4",
     "src/lib/ai/guardrails/schema.ts": "beba9ba7eda4c0fcd53114b8cfa3d33266979b1714daab2d689756d71291c38e",
     "src/lib/updates/briefing-check.ts": "24459489a66b911d36f2e6f0e3b6347aabf761334e877f9e4b6ea62a50bf56b1",
-    "workers/stock_scanner/ai_read_guard.py": "23058e10cb7cc30a2367f1306e1cc8831998f1a917a6ae61f85e34f5f9c4cc2e",
+    "workers/stock_scanner/ai_read_guard.py": "782d1104195109164d4756a25eede457b0d1aac47d33d8b01070082611cbde4f",
     "workers/stock_scanner/briefing_guard.py": "c7f133a5805d9f0b34ad93f5e69d4c0c683ac78d6a30a42cbb4c77fd4fb34265"
   }
 }
