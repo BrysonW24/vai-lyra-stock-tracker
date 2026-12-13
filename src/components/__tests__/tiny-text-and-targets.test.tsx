@@ -141,7 +141,7 @@ describe('bare text links on a phone', () => {
     const { container } = render(<BriefingView briefings={[]} source="none" book={book} />);
     const link = container.querySelector('a[href="/updates"]');
     expect(link).not.toBeNull();
-    expect(link!.classList.contains('max-sm:inline-block')).toBe(true);
-    expect(link!.classList.contains('max-sm:py-1')).toBe(true);
+    expect(link!.classList.contains('max-md:inline-flex')).toBe(true);
+    expect(link!.classList.contains('max-md:min-h-11')).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-const EVENTS = new Set(['onboarding_started', 'path_chosen', 'step_completed', 'onboarding_finished']);
+const EVENTS = new Set(['onboarding_started', 'path_chosen', 'step_completed', 'step_skipped', 'onboarding_finished']);
 
 /**
  * Activation telemetry intake - the measurement the funnel never had. Fire-and-forget from

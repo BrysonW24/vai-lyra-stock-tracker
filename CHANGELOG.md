@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.280.0] - 2026-12-13
+
+The read-only demo opens the app, and a week of small faults is fixed.
+
+### Changed
+
+- "Try the read-only demo" now opens Lyra itself, not the setup questions, and the Updates tab keeps the tab bar.
+- Setup has "Skip setup" to leave at once. "Skip for now" still skips one question.
+- A long news summary no longer pushes the ticker page sideways.
+- Plainer words: "Lyra" where screens said "console", and Settings no longer names the database.
+- Today no longer shows $0.00 when nothing is saved, the watchlist says its not-scored note once, and the briefing's small links are easier to tap.
+
 ## [0.279.0] - 2026-12-13
 
 Solo's Ask Lyra names the same strong setups as Updates.
@@ -5221,7 +5233,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...HEAD
+[0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0
 [0.278.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.277.0...v0.278.0
 [0.277.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.275.0...v0.277.0

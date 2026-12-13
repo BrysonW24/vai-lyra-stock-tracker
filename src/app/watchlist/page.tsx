@@ -43,7 +43,7 @@ export default async function WatchlistPage() {
             {!soloMode && watchlist.length === 0 ? (
               <WatchlistEmpty />
             ) : (
-              <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} />
+              <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} scanNoteShownAbove={soloMode} />
             )}
           </div>
 

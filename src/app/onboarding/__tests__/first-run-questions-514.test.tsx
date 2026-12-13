@@ -91,7 +91,13 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     expect(await screen.findByRole('button', { name: 'Skip for now' })).toBeTruthy();
     expect(counter()).toBe('Setup · 1');
     const text = document.body.textContent ?? '';
-    expect(text).not.toMatch(/Set up my console|Build your command centre|Quick start|Paper Bot|Models that earn/);
+    expect(text).not.toMatch(/Set up Lyra|Build your command centre|Quick start|Paper Bot|Models that earn/);
+  });
+
+  it('"Skip setup" leaves at once from the first question, with every question left for later', async () => {
+    render(<OnboardingPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip setup' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
   });
 
   it('is seven screens, each a question with Skip for now, and skipping the last lands home', async () => {

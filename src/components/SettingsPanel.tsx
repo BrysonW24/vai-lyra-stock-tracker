@@ -101,7 +101,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           <p className="mt-3 text-xs leading-5 text-ink-3">
             {solo
               ? "This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. In Full view the daily brief sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read."
-              : 'RSI, MACD, scores, action states, portfolio risk, watchlist triggers, and alerts are produced by the worker and stored in Supabase.'}
+              : "RSI, MACD, scores, action states, portfolio risk, watchlist triggers, and alerts are worked out by Lyra's scanner, not on this screen."}
           </p>
           <p className="mt-2 text-xs leading-5 text-ink-3">
             Your name, AI key and notifications are in{' '}

@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.280.0',
+    date: '2026-12-13',
+    title: 'The read-only demo opens the app, and a week of small faults is fixed',
+    highlights: [
+      '"Try the read-only demo" now opens Lyra itself, not the setup questions, and the Updates tab keeps the tab bar.',
+      'Setup has "Skip setup" to leave at once. "Skip for now" still skips one question.',
+      'A long news summary no longer pushes the ticker page sideways.',
+      'Plainer words: "Lyra" where screens said "console", and Settings no longer names the database.',
+      'Today no longer shows $0.00 when nothing is saved, the watchlist says its not-scored note once, and the briefing\'s small links are easier to tap.',
+    ],
+  },
+  {
     version: '0.279.0',
     date: '2026-12-13',
     title: 'Solo\'s Ask Lyra names the same strong setups as Updates',
