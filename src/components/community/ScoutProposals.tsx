@@ -75,15 +75,10 @@ export function ScoutProposals() {
   const [note, setNote] = useState<string | null>(null);
   const [expandedEvidence, setExpandedEvidence] = useState<Set<string>>(new Set());
   // AI reads per scout card: undefined = not asked, 'loading', or the grounded text.
+  // The AI read is offered on every card with evidence: the route answers from the reader's own key or
+  // the free pool of open models, whichever provider they picked, and a tap it cannot answer keeps
+  // the card's deterministic text with a note saying so.
   const [briefs, setBriefs] = useState<Record<string, 'loading' | string>>({});
-  const [aiAvailable, setAiAvailable] = useState(false);
-
-  useEffect(() => {
-    // Same availability check the daily brief uses: BYOK wins, OpenAI/Google may be
-    // server-backed - the route decides without exposing key presence to the bundle.
-    const ai = loadAi();
-    setAiAvailable(Boolean(ai.apiKey?.trim()) || ai.provider === 'openai' || ai.provider === 'google');
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -255,17 +250,17 @@ export function ScoutProposals() {
                       <p className="mt-0.5 text-[12px] leading-relaxed text-ink-title">{briefs[idea.id]}</p>
                     </div>
                   )}
-                  {idea.evidence.length > 0 && aiAvailable && briefs[idea.id] === undefined && (
+                  {idea.evidence.length > 0 && briefs[idea.id] === undefined && (
                     <button
                       type="button"
                       onClick={() => loadBrief(idea)}
-                      className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded border border-accent-border/50 bg-accent-tint/60 px-2 text-[10px] font-medium text-accent transition hover:border-accent-border hover:bg-accent-tint sm:min-h-[32px]"
+                      className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded border border-accent-border/50 bg-accent-tint/60 px-3 text-[12px] font-medium text-accent transition hover:border-accent-border hover:bg-accent-tint"
                     >
-                      <Sparkles size={11} /> AI read of this signal
+                      <Sparkles size={12} /> AI read of this signal
                     </button>
                   )}
                   {briefs[idea.id] === 'loading' && (
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-3"><Loader2 size={11} className="animate-spin" /> Reading the evidence...</p>
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-ink-3"><Loader2 size={12} className="animate-spin" /> Reading the evidence...</p>
                   )}
                   {idea.evidence.length > 0 && (
                     <ul className="mt-1.5 space-y-0.5">

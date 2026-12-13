@@ -16,6 +16,14 @@ paid key - the founder asked on 2026-11-06 for Lyra's updates to be free, and th
   4. The APP checks it again. `POST /api/updates/publish` is signed, must quote the hash of the
      facts the app served, and runs the app's own guard on the prose before anything is stored.
 
+CATCH-UP. A run writes the NEWEST session the app has served that has no read yet - normally the
+newest session, but when that one already has its read, the earlier weekdays (at most
+LOOKBACK_SESSIONS, newest first) are asked for with `?session=`. The app answers those from the
+facts it stored when it served them and never computes a past session, so a read is only ever
+written from facts the app actually served. One session per run; the next firing takes the next.
+A session the app never served (a holiday, a day it was down) is skipped, and an app that fails
+part-way through the look stops the run before anything is published.
+
 The log carries counts, labels and reasons only - never the read, a figure or a URL: this
 repository's Actions logs are public.
 
@@ -32,10 +40,11 @@ import os
 import re
 import sys
 import time
+from datetime import date, timedelta
 from types import SimpleNamespace
 from typing import Any
 
-from workers.stock_scanner.app_client import AppError, fetch_facts, publish
+from workers.stock_scanner.app_client import AppError, Facts, fetch_facts, publish
 from workers.stock_scanner.daily_read import build_facts, build_sheet, figure_sections
 from workers.stock_scanner.free_read import narrate_open
 from workers.stock_scanner.logger import get_logger
@@ -50,6 +59,10 @@ DEFAULT_APP_URL = "https://solo.lyra.vivacityai.com.au"
 DEFAULT_CHAIN = "local:gemma-4-e4b-qat"
 # The engine's thresholds, as the no-account app applies them (src/lib/live-signals.ts).
 THRESHOLDS = SimpleNamespace(alert_score_threshold=75, watchlist_score_threshold=60)
+
+# How far back a run looks for a served session with no read: a week of trading days, well inside
+# the 14 days the app keeps a session's facts.
+LOOKBACK_SESSIONS = 5
 
 NO_MODEL_NOTE = "No model could write the read for this session, so only the figures are shown."
 GUARD_NOTE = "The written read did not pass Lyra's checks, so only the figures are shown."
@@ -102,6 +115,39 @@ def needs_read(published: bool, *, rehearsal: bool, replace: bool) -> bool:
     return not published or rehearsal or replace
 
 
+def earlier_sessions(session: str, count: int = LOOKBACK_SESSIONS) -> list[str]:
+    """The `count` weekdays before `session`, newest first. A US holiday among them is simply a
+    session the app never served."""
+    try:
+        day = date.fromisoformat(session)
+    except ValueError:
+        return []
+    earlier: list[str] = []
+    while len(earlier) < count:
+        day -= timedelta(days=1)
+        if day.weekday() < 5:
+            earlier.append(day.isoformat())
+    return earlier
+
+
+def owed_session(base_url: str, newest: Facts, *, fetch: Any) -> Facts | None:
+    """The session to write: the newest the app has served that has no read, or None. Raises
+    AppError when the app fails part-way through the look - nothing is written on a half answer."""
+    if not newest.published:
+        return newest
+    for session in earlier_sessions(newest.session):
+        try:
+            earlier = fetch(base_url, session=session)
+        except AppError as exc:
+            if exc.reason == "not_served":
+                continue
+            raise
+        LOGGER.info("earlier session %s: served, published already=%s", earlier.session, earlier.published)
+        if not earlier.published:
+            return earlier
+    return None
+
+
 def write_outputs(values: dict[str, str], path: str | None) -> None:
     """Tell the workflow what the check found ($GITHUB_OUTPUT). Dates, counts and flags only."""
     if not path:
@@ -123,19 +169,30 @@ def main() -> int:
         return 2
 
     try:
-        facts_payload = fetch_facts(base_url)
+        newest = fetch_facts(base_url)
     except AppError as exc:
         LOGGER.error("the app did not serve the facts: %s (status %s)", exc.reason, exc.status)
         return 1
-    LOGGER.info("facts for session %s: %d rows of %d listed, published already=%s", facts_payload.session, len(facts_payload.rows), facts_payload.listed, facts_payload.published)
-    needed = needs_read(facts_payload.published, rehearsal=rehearsal, replace=replace)
+    LOGGER.info("facts for session %s: %d rows of %d listed, published already=%s", newest.session, len(newest.rows), newest.listed, newest.published)
+    if rehearsal or replace:
+        # Asked for by hand: always for the newest session, whether or not it has its read.
+        facts_payload: Facts | None = newest
+    else:
+        try:
+            facts_payload = owed_session(base_url, newest, fetch=fetch_facts)
+        except AppError as exc:
+            LOGGER.error("the app stopped answering while looking for a missed session: %s (status %s) - nothing published", exc.reason, exc.status)
+            return 1
     if check_only:
-        write_outputs({"needed": "true" if needed else "false", "session": facts_payload.session}, os.environ.get("GITHUB_OUTPUT"))
-        LOGGER.info("check only: a read is %s for session %s", "needed" if needed else "not needed", facts_payload.session)
+        owed = facts_payload.session if facts_payload else newest.session
+        write_outputs({"needed": "true" if facts_payload else "false", "session": owed}, os.environ.get("GITHUB_OUTPUT"))
+        LOGGER.info("check only: a read is %s for session %s", "needed" if facts_payload else "not needed", owed)
         return 0
-    if not needed:
-        LOGGER.info("this session already has its read - nothing to do")
+    if facts_payload is None:
+        LOGGER.info("every session the app served in the last %d weekdays has its read - nothing to do", LOOKBACK_SESSIONS)
         return 0
+    if facts_payload.session != newest.session:
+        LOGGER.info("catching up: session %s was served but never got its read", facts_payload.session)
 
     facts = build_facts(facts_payload.rows, THRESHOLDS, daily=True)
     if facts is None:

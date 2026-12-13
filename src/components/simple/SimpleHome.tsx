@@ -67,6 +67,23 @@ export function topMovers(data: DashboardData) {
     .slice(0, 3);
 }
 
+/** One scanned name in a list on this home: the setups and what moved draw it the same way. */
+function SignalListRow({ signal, support }: { signal: DashboardData['signals'][number]; support: ReactNode }) {
+  return (
+    <ListRow
+      leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
+      title={
+        <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="inline-flex min-h-11 items-center">
+          <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
+        </Link>
+      }
+      supportWraps
+      support={support}
+      figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
+    />
+  );
+}
+
 const SAMPLE_AWARD_IDS = new Set(GOV_AWARDS.map(({ id }) => id));
 
 const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
@@ -220,19 +237,12 @@ export function SimpleHome({
       >
         <ul className="-mx-3 divide-y divide-line/70" data-movers>
           {movers.map((signal) => (
-            <ListRow
+            <SignalListRow
               key={signal.symbol}
-              leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
-              title={
-                <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="inline-flex min-h-11 items-center">
-                  <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
-                </Link>
-              }
-              supportWraps
+              signal={signal}
               support={<span className="inline-flex flex-wrap items-center gap-1">
                 <span>{signal.priceFinal === false ? 'Moving in the session now' : 'Move to the last close'} <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /></span>
               </span>}
-              figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
             />
           ))}
         </ul>
@@ -259,20 +269,13 @@ export function SimpleHome({
         ) : (
           <ul className="-mx-3 divide-y divide-line/70">
             {setups.map((signal) => (
-              <ListRow
+              <SignalListRow
                 key={signal.symbol}
-                leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
-                title={
-                  <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="inline-flex min-h-11 items-center">
-                    <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
-                  </Link>
-                }
-                supportWraps
+                signal={signal}
                 support={<span className="inline-flex flex-wrap items-center gap-1">
                   <span>{statusLabel(signal.status)} - score {formatNumber(signal.score, 0)}, RSI {formatNumber(signal.rsi, 0)} <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /></span>
                   <RsiFigureSource signal={signal} solo={data.mode !== 'supabase'} />
                 </span>}
-                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
               />
             ))}
           </ul>

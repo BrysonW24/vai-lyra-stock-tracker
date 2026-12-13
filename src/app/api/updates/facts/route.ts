@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/api/ai-guard';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { computeSessionFacts, currentSession } from '@/lib/updates/facts';
-import { StoreUnavailableError, loadFacts, loadRead, saveFacts, tryLock, updatesAvailable } from '@/lib/updates/store';
+import { SESSION_RE, StoreUnavailableError, loadFacts, loadRead, saveFacts, tryLock, updatesAvailable } from '@/lib/updates/store';
 
 export const dynamic = 'force-dynamic';
 /** Computing a session's facts asks the price source about every listed name. */
@@ -16,12 +16,31 @@ export const maxDuration = 60;
  * written from the facts it served.
  *
  * `published` tells the writer whether this session already has its read.
+ *
+ * `?session=YYYY-MM-DD` asks for an EARLIER session the app already served, so a writer that missed
+ * one (a failed run, a held deployment) can catch it up. It answers from the stored facts only and
+ * never computes: a past session's facts are the ones a read may quote, or none at all
+ * (404 `not_served`). Stored facts are kept 14 days.
  */
 export async function GET(request: NextRequest) {
   if (!updatesAvailable()) return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 503 });
   const limited = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'updates_facts', capacity: 20, windowMs: 60_000 });
   if (!limited.allowed) {
     return NextResponse.json({ ok: false, reason: 'rate_limited' }, { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } });
+  }
+
+  const asked = request.nextUrl.searchParams.get('session');
+  if (asked !== null) {
+    if (!SESSION_RE.test(asked)) return NextResponse.json({ ok: false, reason: 'bad_session' }, { status: 400 });
+    try {
+      const stored = await loadFacts(asked);
+      if (!stored) return NextResponse.json({ ok: false, reason: 'not_served' }, { status: 404 });
+      const published = (await loadRead(asked)) !== null;
+      return NextResponse.json({ ok: true, published, ...stored });
+    } catch (error) {
+      if (error instanceof StoreUnavailableError) return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 503 });
+      return NextResponse.json({ ok: false, reason: 'error' }, { status: 500 });
+    }
   }
 
   try {

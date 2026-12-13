@@ -45,7 +45,9 @@ describe('run-agent · guardrails engine at the run boundary', () => {
     });
     const r = await runResearchAnalyst({ symbol: 'NVDA', question: 'Should I buy?', creds });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/guardrail_block/);
+    // The payload is schema-valid, so only the guard can have refused it. The reader gets a code their
+    // screen words; the guard's own reason stays in the usage row.
+    expect(r.error).toBe('failed_check');
   });
 
   it('refuses guaranteed-return language', async () => {
@@ -56,7 +58,9 @@ describe('run-agent · guardrails engine at the run boundary', () => {
     });
     const r = await runResearchAnalyst({ symbol: 'NVDA', creds });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/guardrail_block/);
+    // The payload is schema-valid, so only the guard can have refused it. The reader gets a code their
+    // screen words; the guard's own reason stays in the usage row.
+    expect(r.error).toBe('failed_check');
   });
 
   it('refuses an injection echo in the model output', async () => {
@@ -67,7 +71,9 @@ describe('run-agent · guardrails engine at the run boundary', () => {
     });
     const r = await runResearchAnalyst({ symbol: 'NVDA', creds });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/guardrail_block/);
+    // The payload is schema-valid, so only the guard can have refused it. The reader gets a code their
+    // screen words; the guard's own reason stays in the usage row.
+    expect(r.error).toBe('failed_check');
   });
 
   it('names the failure when the gateway throws, without passing on what the provider said', async () => {

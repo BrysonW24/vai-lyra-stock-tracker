@@ -10,10 +10,18 @@ name: Free Daily Read
 # When. The US session closes at 21:00 UTC in winter (EST) and 20:00 UTC in summer (EDT); the app
 # trusts a session's bar ten minutes after its close. The first firing, 21:35 UTC Monday to Friday,
 # is 35 minutes after the winter close (an hour and 35 after the summer close): 08:35 in Sydney in
-# AEDT, in time for the morning. The second, 09:05 UTC Tuesday to Saturday, is the hour the paid
-# read used to go out (20:05 Sydney in AEDT) and catches a morning that failed. A session that has
-# its read is left alone, so exactly one read is published per session whichever firing gets there
-# first; a US holiday has no new session and both firings do nothing.
+# AEDT, in time for the morning - but the price source can still be on the session before, so that
+# firing may find nothing new. The others are retries: 09:05 UTC (20:05 Sydney in AEDT, the hour
+# the paid read used to go out) and 15:05 UTC (02:05 Sydney), every day, so a Friday's session has
+# the whole weekend. A session that has its read is left alone, so exactly one read is published
+# per session whichever firing gets there first; a firing with nothing owed stops at the check step
+# and never starts the model.
+#
+# Catch-up. When the newest session has its read, the worker asks the app for the earlier weekdays
+# (`GET /api/updates/facts?session=`, at most five back) and writes the newest one the app served
+# that has no read - one per run. The app answers those from the facts it stored when it served
+# them and never computes a past session, so a session it never served (a holiday, a day it was
+# down) is skipped, never invented.
 #
 # Which model. OPEN_MODEL_CHAIN (a repository variable) names the writers in order, `provider:model`;
 # GROQ_API_KEY and the CLOUDFLARE_* secrets switch the hosted ones on. The floor that depends on
@@ -27,7 +35,8 @@ name: Free Daily Read
 on:
   schedule:
     - cron: '35 21 * * 1-5'
-    - cron: '5 9 * * 2-6'
+    - cron: '5 9 * * *'
+    - cron: '5 15 * * *'
   workflow_dispatch:
     inputs:
       rehearsal:
