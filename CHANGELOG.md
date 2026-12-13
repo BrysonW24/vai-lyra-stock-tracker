@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.293.0] - 2026-12-13
+
+Next steps under each answer, chosen for you.
+
+### Changed
+
+- The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.
+- They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.
+- A new server step offers the same when the chat opens. The screen for that comes next.
+
 ## [0.281.0] - 2026-12-13
 
 Fewer wrong names and counts.
@@ -5244,7 +5254,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.293.0...HEAD
+[0.293.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.293.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0
