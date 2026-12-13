@@ -10,12 +10,14 @@ export type VisualState =
   | { kind: 'ready' }
   | { kind: DataLabelKind; updatedAt?: string }
   | { kind: 'loading' }
-  | { kind: 'empty'; message: string; action: { label: string; href: string } };
+  | { kind: 'empty'; message: string; action: { label: string; href: string } }
+  /** Row 522: the read failed. The frame says so in words; what the page can still show stays below. */
+  | { kind: 'unavailable'; message: string };
 
 /** One position and shape for provenance and non-ready states. Empty always gives a next step. */
 export function StateMark({ state }: { state: VisualState }) {
   if (state.kind === 'ready') return null;
-  if (state.kind === 'loading' || state.kind === 'empty') {
+  if (state.kind === 'loading' || state.kind === 'empty' || state.kind === 'unavailable') {
     return <span className={DATA_MARK_CLASS} data-mark={state.kind}>{state.kind}</span>;
   }
   return <DataMark kind={state.kind} />;
@@ -33,7 +35,10 @@ export function StateFrame({ title, state, children, headingLevel = 2, className
       <div className={`flex items-center justify-between gap-2 ${headerClassName || 'mb-2'}`}>{heading}<StateMark state={state} /></div>
       {state.kind === 'empty' ? <EmptyState icon={Inbox} message={state.message} action={state.action} /> :
         state.kind === 'loading' ? <p role="status" className="animate-pulse text-sm text-ink-2">{loadingMessage ?? `Loading ${title.toLowerCase()}…`}</p> :
-        <div className={state.kind === 'stale' ? 'opacity-70' : undefined}>{children}</div>}
+        <>
+          {state.kind === 'unavailable' && <p role="status" className={`text-sm text-ink ${headerClassName ? 'px-3 pt-2' : 'mb-2'}`}>{state.message}</p>}
+          <div className={state.kind === 'stale' ? 'opacity-70' : undefined}>{children}</div>
+        </>}
       {state.kind === 'stale' && <p className="mt-2 text-xs text-ink-2">Last read {state.updatedAt ? new Date(state.updatedAt).toLocaleString('en-AU') : 'date unavailable'}</p>}
     </section>
   );
