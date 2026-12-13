@@ -90,7 +90,7 @@ export function LocalWatchRules({ showEmpty = false, signals = NO_SIGNALS }: { s
               <span className={`font-mono text-[11px] ${dayChange == null ? 'text-ink-3' : toneClass(dayChange)}`}>
                 {dayChange == null ? NO_DAY_CHANGE : `${formatSignedPercent(dayChange)} today`}
               </span>
-              {price != null && (stamp || quote?.sessionDate ? <PriceAsOf stamp={stamp} symbol={item.symbol} sessionDate={quote?.sessionDate} source={quote?.source} /> : <span className="text-xs text-ink-3">Price time unavailable</span>)}
+              {price != null && (stamp || quote?.sessionDate ? <PriceAsOf stamp={stamp} symbol={item.symbol} sessionDate={quote?.sessionDate} source={quote?.source} priceDay={signal?.scoredOn === 'daily' ? signal.priceDay : null} priceFinal={signal?.priceFinal} /> : <span className="text-xs text-ink-3">Price time unavailable</span>)}
               {item.targetBuyPrice !== undefined && (
                 <span className="font-mono text-[10px] text-accent">target {formatCurrency(item.targetBuyPrice, currencyForSymbol(item.symbol))}</span>
               )}

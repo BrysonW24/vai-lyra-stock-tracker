@@ -1,5 +1,6 @@
 'use client';
 
+import { refusedPaste } from '@/lib/pasted-number';
 import { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
@@ -302,8 +303,13 @@ export function HoldingPlans({
                         aria-invalid={fieldErrors.level ? true : undefined}
                         aria-describedby={`plan-level-${symbol}-${fieldErrors.level ? 'error' : 'hint'}`}
                         value={draft.level}
+                        onPaste={(e) => {
+                          const note = refusedPaste(e);
+                          if (note) setFieldErrors((prev) => ({ ...prev, level: note }));
+                        }}
                         onChange={(e) => {
                           levelHalfTyped.current = e.target.validity?.badInput === true;
+                          setFieldErrors((prev) => ({ ...prev, level: undefined }));
                           setDraft({ ...draft, level: e.target.value });
                         }}
                       />
@@ -329,8 +335,13 @@ export function HoldingPlans({
                         step="any"
                         aria-invalid={fieldErrors.levelTo ? true : undefined}
                         value={draft.levelTo}
+                        onPaste={(e) => {
+                          const note = refusedPaste(e);
+                          if (note) setFieldErrors((prev) => ({ ...prev, levelTo: note }));
+                        }}
                         onChange={(e) => {
                           levelToHalfTyped.current = e.target.validity?.badInput === true;
+                          setFieldErrors((prev) => ({ ...prev, levelTo: undefined }));
                           setDraft({ ...draft, levelTo: e.target.value });
                         }}
                       />

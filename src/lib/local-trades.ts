@@ -22,6 +22,8 @@ export interface LocalTradeLog {
   source: string | null;
   created_at: string;
   undone_at: string | null;
+  /** What the fill was priced in. Absent on device trades saved before it was recorded. */
+  currency?: string;
   /** A brokerage fee the reader typed; part of the cash the trade took. */
   fee?: number;
   /** The day the reader said they bought (YYYY-MM-DD). Absent = the day it was logged. */
@@ -36,6 +38,7 @@ import {
   removeLocalHolding,
   saveLocalHoldings,
 } from './local-portfolio';
+import { currencyForSymbol } from './symbols';
 import {
   loadOnboardingSummary,
   saveOnboardingSummary,
@@ -192,9 +195,11 @@ export async function addLocalTradeLog(input: {
   if (typed && refuseSale(typed.shares)) return null;
 
   let price = 0;
+  let quoted: string | undefined;
   try {
     const res = await requestTickerLookup(symbol);
-    const quote = (await res.json()) as { valid?: boolean; retired?: boolean; price?: number | null; sessionDate?: string };
+    const quote = (await res.json()) as { valid?: boolean; retired?: boolean; price?: number | null; sessionDate?: string; currency?: string | null };
+    quoted = quote.currency ?? undefined;
     if (quote.sessionDate && !typed) {
       input.onRefused?.('Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.');
       return null;
@@ -221,6 +226,8 @@ export async function addLocalTradeLog(input: {
     notional_value: notional,
     quantity_delta: (side === 'buy' ? 1 : -1) * quantity,
     fill_price: fillPrice,
+    // A unit that is not a currency code (London's pence) is left unnamed, never read as dollars.
+    currency: quoted && !/^[A-Z]{3}$/.test(quoted) ? 'unknown' : currencyForSymbol(symbol, quoted),
     cash_delta: (side === 'buy' ? -1 : 1) * (notional + fee),
     status: 'applied',
     source: input.source ?? null,

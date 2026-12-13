@@ -34,6 +34,18 @@ Mutes on your message log, and a digest that says who it reached.
 - Muting a name, or turning off the daily summary or weekly report, from the buttons under a Telegram message now shows on your message log against the message you muted from. The value says what went quiet - a ticker or a summary - never the words.
 - The nightly digest, the Friday weekly report and the monthly, quarterly and yearly reviews now log one line per reader: reached, already sent, held back by the router (with its reason), failed, or skipped and why (summary off, guide sent instead, slot already sent, settings unreadable, no review due). Each job ends on a tally, so a night of zero sends says why.
 
+## [0.257.0] - 2026-12-13
+
+Currencies, price dates and counts read true.
+
+### Changed
+
+- Solo Home now counts Australian and US holdings in one total, with the same exchange rate as the Portfolio page.
+- Trades saved on this device keep their currency, so an ASX trade reads in Australian dollars.
+- Prices on Home, Portfolio and Watchlist say which session they are from, and news older than a day is no longer marked live.
+- A pasted figure a box cannot read is refused with a reason, and entry prices are prefilled without long decimal tails.
+- The calendar only warns about names it can list, and the market read says how many names it covers.
+
 ## [0.256.0] - 2026-12-13
 
 The weekly stock list writes again, and worker reads count every row.
@@ -5067,7 +5079,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.260.0...HEAD
 [0.260.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...v0.259.0
-[0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...v0.258.0
+[0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.257.0...v0.258.0
+[0.257.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...v0.257.0
 [0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.255.0...v0.256.0
 [0.255.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...v0.255.0
 [0.254.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...v0.254.0

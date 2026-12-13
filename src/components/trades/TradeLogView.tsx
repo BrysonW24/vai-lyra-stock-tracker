@@ -1,5 +1,6 @@
 'use client';
 
+import { currencyForSymbol } from '@/lib/symbols';
 import { dayLabel } from '@/lib/local-day';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -35,8 +36,12 @@ interface TradeLog {
   currency?: string | null;
 }
 
-function tradeAmount(amount: number, currency: TradeLog['currency']): string {
-  const code = currency ?? 'USD';
+/** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
+function currencyOfTrade(log: TradeLog): string {
+  return log.currency ?? (log.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? currencyForSymbol(log.symbol) : 'USD');
+}
+
+function tradeAmount(amount: number, code: string): string {
   return /^[A-Za-z]{3}$/.test(code)
     ? formatCurrency(amount, code)
     : `${formatNumber(amount, 2)} (currency unknown)`;
@@ -232,8 +237,8 @@ export function TradeLogView({ solo = false }: { solo?: boolean }) {
                         {formatShares(log.quantity_delta)} sh
                       </span>
                     </td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{tradeAmount(Math.abs(log.cash_delta), log.currency)}</td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{tradeAmount(log.fill_price, log.currency)}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{tradeAmount(Math.abs(log.cash_delta), currencyOfTrade(log))}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{tradeAmount(log.fill_price, currencyOfTrade(log))}</td>
                     <td className="px-2.5 py-1.5 text-right align-top max-md:order-2 max-md:ml-auto max-md:p-0">
                       <span className={applied ? 'text-positive' : 'text-ink-dim line-through'}>{applied ? 'applied' : 'undone'}</span>
                     </td>

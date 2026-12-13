@@ -790,7 +790,7 @@ def figure_sections(facts: SessionFacts) -> list[str]:
     if backdrop:
         sections.append("🌐 " + _b("Market") + "\n" + _h(backdrop.replace(" on the session", "").replace(", ", " · ")))
 
-    lines = ["📊 " + _b(f"Session · {len(facts.tickers)} names")]
+    lines = ["📊 " + _b(f"Session · {len(facts.tickers)} names in this read")]
     breadth = f"🟢 {facts.up} up · 🔴 {facts.down} down" + (f" · ⚪ {facts.flat} flat" if facts.flat else "")
     if facts.median_day_pct is not None:
         breadth += f" · median {fmt_pct(facts.median_day_pct)}"

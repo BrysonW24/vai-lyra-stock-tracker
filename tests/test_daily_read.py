@@ -206,7 +206,7 @@ def test_message_layout_is_sectioned_html():
     assert message.startswith("📈 <b>Lyra daily read</b>\nUS session of Tue 6 Oct\nClosed 7:00am Sydney, Wed 7 Oct\n\n🧠 <b>The read</b>\nNVDA led, up 4.0% on the session.\n\nAMD dropped out of strong setup.")
     assert "🌐 <b>Market</b>\nS&amp;P 500 up 0.7% · VIX at 15.0" in message
     # AMD's fall is the session's biggest but AMD is not in the book, so no 🐌 line; three names make no group block.
-    assert "📊 <b>Session · 3 names</b>\n🟢 2 up · 🔴 1 down · median +1.0%\nFirst hour: 2 up · 1 down → then 1 up · 1 down into the close\n🚀 NVDA +4.0% · SNOW +1.0%\n\n🎯 <b>Setups" in message
+    assert "📊 <b>Session · 3 names in this read</b>\n🟢 2 up · 🔴 1 down · median +1.0%\nFirst hour: 2 up · 1 down → then 1 up · 1 down into the close\n🚀 NVDA +4.0% · SNOW +1.0%\n\n🎯 <b>Setups" in message
     assert "🐌" not in message and "🧩" not in message
     assert "🎯 <b>Setups at the close · 2 strong · 0 on watch</b>\nstrong = beaten-down name turning up · watch = one forming\nPrevious close: 2 strong · 0 on watch\n⬆️ New strong: NVDA\n⬇️ Left strong: AMD\n❌ Invalidated: AMD\n📈 Firming: NVDA\n📉 Fading: AMD" in message
     assert "50→82" not in message, "score deltas mean nothing to the reader - names only"

@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye } from 'lucide-react';
 import type { DashboardData, SignalRow, WatchlistRow } from '@/types/scanner';
@@ -33,6 +34,8 @@ interface Watched {
   scored: { status: SignalRow['status']; score: number } | null;
   /** The level the reader set, as checked for share splits; null when there is none. */
   level: { price: number; distancePct: number; check: 'done' | 'running' | 'failed' } | null;
+  /** What the price is as of: the bar's day when Lyra has it, else the stamp or close date it was read with. */
+  asOf: { stamp?: string | null; priceDay?: string | null; priceFinal?: boolean; sessionDate?: string; source?: string };
 }
 
 /**
@@ -107,6 +110,7 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
           today: signal ? signal.priceChange1d : null,
           scored: row.scanned === false ? null : { status: row.signalStatus, score: row.signalScore },
           level: levelOf(row),
+          asOf: { stamp: row.priceAsOf, priceDay: row.priceBarDay, priceFinal: row.priceFinal, sessionDate: row.priceSessionDate, source: row.priceSource },
         };
       });
     }
@@ -122,6 +126,9 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
         today: signal ? signal.priceChange1d : null,
         scored: signal ? { status: signal.status, score: signal.score } : null,
         level: levelOf(withLevel.get(item.symbol), splitHistory(item.symbol) === undefined),
+        asOf: signal
+          ? { stamp: signal.lastUpdated, priceDay: signal.scoredOn === 'daily' ? signal.priceDay : null, priceFinal: signal.priceFinal }
+          : { stamp: quote?.asOf, sessionDate: quote?.sessionDate, source: quote?.source },
       };
     });
   }, [soloMode, data.watchlist, data.signals, items, quotes, splitHistory, live]);
@@ -168,7 +175,12 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
               </>
             }
             supportWraps
-            support={watchedLine(row)}
+            support={
+              <>
+                {watchedLine(row)}
+                {Number.isFinite(row.price) && <PriceAsOf {...row.asOf} symbol={row.symbol} className="block" />}
+              </>
+            }
             figures={[
               { figure: { kind: 'currency', value: row.price, currency: row.currency }, missing: 'No price just now', label: 'Price' },
               { figure: { kind: 'percent', value: row.today }, missing: 'No move read', label: 'Today' },
