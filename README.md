@@ -408,6 +408,11 @@ BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
 0.264.0  2026-12-13  Every AI answer in the app is now on the record in Langfuse
 0.263.0  2026-12-13  The nightly AI writers can report how each call went
+0.251.0  2026-12-13  The chat guard stops plain trade instructions and lets refusals through
+0.250.0  2026-12-13  Plainer pages for someone new
+0.249.0  2026-12-13  The content review runs on free models
+0.248.0  2026-12-13  Livelier free reads and briefing items
+0.245.0  2026-12-13  A weekly test of the free AI models on every app prompt
 0.244.0  2026-12-13  More of the AI writing on free open models
 0.243.0  2026-12-13  Clearer score dates and fewer duplicate actions
 0.242.0  2026-12-13  Bounded world-event source discovery
@@ -859,7 +864,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(452 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(457 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

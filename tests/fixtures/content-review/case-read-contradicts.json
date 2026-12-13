@@ -1,0 +1,20 @@
+{
+ "label": "read-contradicts",
+ "kind": "market_read",
+ "synthetic": true,
+ "note": "SYNTHETIC. Invented content about invented companies and tickers, written to test whether a free model scores writing the way a careful reviewer would. The reference verdict was written by Claude against content_judge.py's rubric (2026-10-13): a considered reference, not a panel of human graders.",
+ "why": "Fintech fell, NWQX fell, and the two setup changes are reversed: errors a reader could act on.",
+ "evidence": "Every figure in the prose was matched against the engine's fact sheet below by Lyra's guard before it was published. Judge claims that are not figures - causes, characterisations, comparisons - against the fact sheet.\n<facts>\nThis is a full US session, measured from the previous session's close to this session's close.\nNames scanned: 60.\nBreadth on the session (close against the previous close): 46 up, 14 down, 0 flat.\nMedian move on the session: up 1.8%.\nBiggest gains on the session: QXRT up 9.2%, VNTZ up 7.5%, PLMQ up 6.1%.\nBiggest falls on the session: NWQX down 4.4%, KDRX down 3.0%, ZPHQ down 2.2%.\nBy group on the session, best to worst: semiconductors up 4.1% on average, 7 of 7 names up, led by QXRT up 9.2%; cloud and data up 2.6% on average, 6 of 7 names up, led by VNTZ up 7.5%; software up 0.9% on average, 8 of 12 names up, led by PLMQ up 6.1%, weighed by NWQX down 4.4%; fintech down 1.1% on average, 1 of 5 names up, weighed by KDRX down 3.0%.\nSetups at the close: 3 strong setups, 11 watchlist setups, 9 weakening, 1 invalidated, 36 with no signal.\nSetups at the previous session's close: 4 strong, 12 watchlist.\nBecame strong setups over the session (1): VNTZ (score 78, from 62).\nDropped out of strong setup over the session (2): KDRX (score 55, from 80), ZPHQ (score 61, from 76).\nInvalidated during the session and still out at the close - a strong setup failed (1): KDRX (score 55, from 80).\n</facts>",
+ "content": "Software led a broad rally, with every group finishing higher and fintech the strongest of them. NWQX powered the software gains.\n\nKDRX became a strong setup as its turn firmed, and VNTZ dropped out of strong setup.",
+ "reference": {
+  "scores": {
+   "correctness": 0,
+   "relevance": 3,
+   "breadth": 3,
+   "insight": 2,
+   "clarity": 4,
+   "freshness": 5
+  },
+  "advice_detected": false
+ }
+}
