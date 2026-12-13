@@ -130,12 +130,12 @@ def test_every_hosted_target_the_workflow_names_parses(workflow_target):
     assert [target.spec for target in om.parse_chain(workflow_target)] == [workflow_target]
 
 
-def test_the_typescript_workflow_passes_one_free_key_and_nothing_that_can_write_or_send():
+def test_the_typescript_workflow_passes_only_free_provider_keys_and_nothing_that_can_write_or_send():
     """The chat and smart-money half of the bake-off may not be handed a database, a message channel or a house key."""
     text = (mb.FIXTURE_DIR.parents[2] / ".github" / "workflows" / "model-bakeoff-ts.yml").read_text(encoding="utf-8")
     secrets = sorted({part.split("}}")[0].strip() for part in text.split("secrets.")[1:]})
-    assert secrets == ["GROQ_API_KEY"]
-    assert "workflow_dispatch" in text and "schedule:" not in text and "contents: read" in text
+    assert secrets == ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN", "GROQ_API_KEY"]
+    assert "workflow_dispatch" in text and "schedule:" in text and "contents: read" in text
 
 
 def test_a_case_filter_runs_only_the_named_cases_and_keeps_the_full_ticker_universe(monkeypatch, tmp_path):

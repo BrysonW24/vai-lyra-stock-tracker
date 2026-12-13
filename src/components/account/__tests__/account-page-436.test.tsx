@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+/**
+ * Row 436 (V4-068, V4-069). On Solo /account the Device lock spoke of a "sign-in PIN" that does not
+ * exist, and the red "Clear local data" sat one button along from "Download a copy". The lock now
+ * names one PIN, and the clear has a panel of its own.
+ */
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountSettings } from '@/components/AccountSettings';
+import { DOWNLOAD_COPY_LABEL } from '@/components/account/ClearLocalDataSheet';
+import { CLEAR_LOCAL_LABEL } from '@/lib/account';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 200 }))));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const panelOf = (element: HTMLElement) => element.closest('section') as HTMLElement;
+
+describe('Solo /account (row 436)', () => {
+  it('describes the device lock without a second, sign-in PIN', () => {
+    render(<AccountSettings section="account" />);
+    const lock = panelOf(screen.getByText('Device lock'));
+    expect(lock.textContent).not.toMatch(/sign-in PIN/i);
+    expect(lock.textContent).toContain('A light lock for this browser only.');
+  });
+
+  it('keeps "Clear local data" in its own panel, away from "Download a copy"', () => {
+    render(<AccountSettings section="account" />);
+    const download = screen.getByRole('button', { name: DOWNLOAD_COPY_LABEL });
+    const clear = screen.getByRole('button', { name: CLEAR_LOCAL_LABEL });
+    expect(panelOf(clear)).not.toBe(panelOf(download));
+    expect(panelOf(clear).textContent).toContain('Clear this device');
+    expect(panelOf(clear).textContent).toContain('Download a copy first if you may want it back.');
+    // The copy comes first on the page, the clear after it.
+    expect(download.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

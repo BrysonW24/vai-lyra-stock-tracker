@@ -76,7 +76,8 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
         )}
       </div>
 
-      <aside className="space-y-3">
+      {/* Row 438: on a phone the view settings come first, so "Settings" does not open on a ticker list. */}
+      <aside className="space-y-3 max-lg:order-first">
         {navigation}
 
         <div className="terminal-panel p-3">
@@ -181,7 +182,7 @@ function TickerTable({ rows, solo, scored }: { rows: TickerSetting[]; solo: bool
               {solo ? (
                 <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
               ) : (
-                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'enabled' : 'paused'}</td>
+                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'scanned' : 'paused'}</td>
               )}
             </tr>
           ))}

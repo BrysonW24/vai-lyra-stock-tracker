@@ -231,7 +231,13 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
             { label: 'Solo', value: 'Saved on this device', detail: 'No alerts are sent from Solo', tone: 'text-ink-2' },
           ]
         : [
-            { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `${data.latestRun.portfolioOverlaysCreated} holdings, ${data.latestRun.watchlistOverlaysCreated} watched`, tone: 'text-blue-focus' },
+            {
+              label: 'Alerts',
+              value: formatNumber(data.latestRun.alertsSent, 0),
+              // Row 564: those counts are the scan's, not a visitor's; someone with no account holds and watches nothing.
+              detail: signedOut ? 'Sent in the last scan' : `${data.latestRun.portfolioOverlaysCreated} holdings, ${data.latestRun.watchlistOverlaysCreated} watched`,
+              tone: 'text-blue-focus',
+            },
             // A visitor with no account has no alert mode: say so, never the device default (Live).
             signedOut
               ? { label: 'Mode', value: 'No account', detail: 'Sign in for alerts', tone: 'text-ink-2' }
