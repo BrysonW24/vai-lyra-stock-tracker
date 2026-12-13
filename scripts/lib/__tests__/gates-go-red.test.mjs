@@ -87,15 +87,15 @@ describe('each gate goes red on the thing it exists to catch', () => {
   });
 
   it('guard lock: a guard loosened without its lock', () => {
-    const result = withDefect('src/lib/ai/guardrails/prose.ts', (code) => `${code}\n// loosened\n`, 'check-guard-lock.mjs');
+    const result = withDefect('workers/stock_scanner/ai_read_guard.py', (code) => `${code}\n# loosened\n`, 'check-guard-lock.mjs');
     expect(result.status).toBe(1);
-    expect(result.output).toContain('changed: src/lib/ai/guardrails/prose.ts');
+    expect(result.output).toContain('changed: workers/stock_scanner/ai_read_guard.py');
   });
 
   it('guard lock: a new guard file nobody locked', () => {
-    const result = withDefect('src/lib/ai/guardrails/zz-new.ts', () => 'export const loose = true;\n', 'check-guard-lock.mjs');
+    const result = withDefect('contracts/guardrails/zz-new.json', () => '{ "loose": true }\n', 'check-guard-lock.mjs');
     expect(result.status).toBe(1);
-    expect(result.output).toContain('new guard file, not in the lock: src/lib/ai/guardrails/zz-new.ts');
+    expect(result.output).toContain('new guard file, not in the lock: contracts/guardrails/zz-new.json');
   });
 
   it('ledgers: a line that no longer parses', () => {
