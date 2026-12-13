@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
+import { captureInteraction } from '@/lib/twin/capture';
 import { TickerLogo } from '@/components/TickerLogo';
 
 /**
@@ -64,6 +65,7 @@ export function TickerQuickSearch() {
     setFocused(false);
     setActiveIdx(-1);
     inputRef.current?.blur();
+    captureInteraction({ eventType: 'ticker_search', entityType: 'ticker', entityId: clean });
     router.push(`/tickers/${clean}`);
   }
 

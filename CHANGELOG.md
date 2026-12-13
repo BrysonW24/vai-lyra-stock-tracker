@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.297.0] - 2026-12-13
+
+Lyra keeps what you open, search and ask, with a switch to turn it off.
+
+### Changed
+
+- With an account, Lyra now keeps the pages you open, your searches and your chat messages to make suggestions, unless you had switched that off. On Solo it keeps the tickers you open and search, in your browser.
+- A new switch under Account, Data and privacy turns it off at once, with a button to delete what was kept. You can also export it.
+- Tickers opened and searched are kept small: the newest 100, for up to 90 days.
+- Lyra now has plain words for what every scanned company does, such as chips, payments or cybersecurity, ready for the chat and screens to show.
+
 ## [0.281.0] - 2026-12-13
 
 Fewer wrong names and counts.
@@ -5244,7 +5255,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.297.0...HEAD
+[0.297.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.297.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0

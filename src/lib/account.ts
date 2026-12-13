@@ -171,6 +171,7 @@ export const CLEAR_LOCAL_REMOVES = [
   'Your PIN lock',
   'Any AI key you entered',
   'Your community voting key',
+  'The tickers you recently opened or searched',
   'Your preferences, alert settings and screen layout',
   'Saved prompts, research notes and setup answers',
 ] as const;
@@ -190,6 +191,8 @@ const LOCAL_COPY_KEYS: Readonly<Record<string, 'all' | readonly string[]>> = {
   'lyra.holding.plans': 'all',
   'lyra.trades.logs': 'all',
   'lyra.trade.reasons': 'all',
+  'lyra.recent.tickers.v1': 'all',
+  'lyra.recent.off': 'all',
   [KEYS.profile]: 'all',
   // Not apiKey.
   [KEYS.ai]: ['mode', 'provider', 'model'],
