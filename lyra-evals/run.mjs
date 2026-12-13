@@ -22,6 +22,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localEndpoint } from './local-endpoint.mjs';
+import modelPool from '../src/lib/ai/model-pool.json' with { type: 'json' };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -44,8 +45,16 @@ if (args.endpoint && !args.model) fail('--model is needed with --endpoint.');
 const FREE = ['groq', 'cloudflare', 'openrouter'];
 const paid = args.target && !FREE.includes(args.target.split(':')[0]);
 if (paid && process.env.LYRA_EVAL_CONFIRM_SPEND !== 'true') fail('That is a paid model.');
+if (args.target && !modelPool.candidates.includes(args.target) && process.env.LYRA_EVAL_CONFIRM_SPEND !== 'true') {
+  fail('This target is not on the reviewed free-model candidate list.');
+}
 if (args.target?.startsWith('openrouter:') && !args.target.endsWith(':free') && process.env.LYRA_EVAL_CONFIRM_SPEND !== 'true') {
   fail('An OpenRouter model without ":free" is billed.');
+}
+if (args.endpoint && process.env.LYRA_EVAL_CONFIRM_SPEND !== 'true') {
+  let host = '';
+  try { host = new URL(args.endpoint).hostname; } catch { /* fail below */ }
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) fail('A remote endpoint needs explicit spend confirmation.');
 }
 
 const out = path.join(here, 'results', args.label);

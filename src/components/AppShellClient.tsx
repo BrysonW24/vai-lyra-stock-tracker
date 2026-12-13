@@ -329,6 +329,47 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
     active?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, [pathname]);
 
+  // Row 487: someone with no account reading /updates or /whats-new gets a plain page - the logo,
+  // Create account and Sign in - not the app's rail, search, view switch and bottom bar.
+  if (signedOut) {
+    return (
+      <div className="min-h-screen bg-ground text-ink">
+        <a
+          href="#main"
+          className="sr-only left-3 top-3 z-[100] rounded-cell border border-line-strong bg-panel px-4 py-3 text-sm font-semibold text-ink shadow-xl focus:not-sr-only focus:fixed focus:inline-flex focus:min-h-11 focus:min-w-11 focus:items-center"
+        >
+          Skip to content
+        </a>
+        <header className="glass-chrome sticky top-0 z-20 border-b border-line" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+          <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3 md:px-5">
+            <Link href="/" aria-label="Lyra home" className={`mr-auto flex min-h-11 items-center ${TAP}`}>
+              <BrandLogo size={26} showWordmark />
+            </Link>
+            <Link
+              href="/auth/signup"
+              className={`inline-flex min-h-11 items-center rounded-cell border border-accent-border bg-accent-tint px-3 text-sm font-medium text-accent transition hover:bg-accent/20 ${TAP}`}
+            >
+              Create account
+            </Link>
+            <Link
+              href="/auth/login"
+              className={`inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent ${TAP}`}
+            >
+              Sign in
+            </Link>
+          </div>
+        </header>
+        <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-3 py-2.5 outline-none md:px-5 md:py-4">
+          {children}
+        </main>
+        <footer className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
+          <span>Research only - not financial advice. Lyra never trades for you.</span>
+          <LegalLinks className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 transition hover:text-ink" />
+        </footer>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-ground text-ink">
       {/* First stop on every page (audit V4-154): past the rail and the top bar in one press. */}

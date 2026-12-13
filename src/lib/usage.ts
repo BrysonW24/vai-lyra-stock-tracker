@@ -8,6 +8,8 @@
  * (easy to test, no clocks inside). The client store wires them to localStorage and real timestamps.
  */
 
+import { SURFACE_LABELS, normalizeSurface, surfaceLabelFor } from '@/lib/surfaces';
+
 export const USAGE_VERSION = 1;
 
 export interface SurfaceUsage {
@@ -146,7 +148,8 @@ export function summarizeUsage(rec: UsageRecord): UsageSummary {
   const surfaces: SurfaceSummary[] = entries
     .map(([surface, s]) => ({
       surface,
-      label: s.label ?? surface,
+      // Row 438: today's name for the page, so an old record never shows a raw path like "/onboarding".
+      label: SURFACE_LABELS[normalizeSurface(surface)] ?? s.label ?? surfaceLabelFor(surface),
       visits: s.visits,
       ms: s.ms,
       sharePct: totalVisits > 0 ? round1((s.visits / totalVisits) * 100) : 0,

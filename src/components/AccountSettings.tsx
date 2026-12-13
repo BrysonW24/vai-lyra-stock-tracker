@@ -496,7 +496,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         )}
 
         {section === 'account' && (
-        <Panel icon={Lock} title="Device lock" subtitle="A light lock for this browser, separate from your sign-in PIN. Not account-level security.">
+        <Panel icon={Lock} title="Device lock" subtitle={
+            soloMode
+              ? 'A light lock for this browser only. Not account-level security.'
+              : 'A light lock for this browser only. It is not how you sign in, and it is not account-level security.'
+          }>
           <div className="space-y-3">
             <div className="flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs">
               <ShieldCheck size={14} className={lock.enabled ? 'text-positive' : 'text-ink-3'} />
@@ -794,13 +798,6 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
             </p>
             <div className="flex flex-wrap gap-2">
               {soloMode && <DownloadCopyButton />}
-              <button
-                type="button"
-                onClick={() => setClearOpen(true)}
-                className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
-              >
-                <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
-              </button>
               {isSupabaseConfigured() && signedIn && (
                 <a
                   href="/api/account/export"
@@ -810,6 +807,23 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 </a>
               )}
             </div>
+          </div>
+        </Panel>
+        {/* Row 436: the red clear is its own panel, not one button along from "Download a copy". */}
+        <Panel icon={Trash2} title="Clear this device" subtitle="Remove everything Lyra keeps in this browser.">
+          <div className="space-y-3">
+            <p className="text-xs leading-relaxed text-ink-2">
+              {soloMode
+                ? 'This browser is the only place your Solo book lives. Download a copy first if you may want it back.'
+                : 'Your private Lyra account is not touched. Only what this browser keeps is removed.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setClearOpen(true)}
+              className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
+            >
+              <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
+            </button>
             {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
           </div>
         </Panel>
