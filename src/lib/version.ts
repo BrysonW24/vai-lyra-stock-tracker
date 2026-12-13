@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.251.0',
+    date: '2026-12-13',
+    title: 'The weekly stock list writes again, and short pages no longer end a read',
+    highlights: [
+      'The weekly reference stock list stopped at the ASX: Finnhub answers a list outside the plan with the same 401 as a wrong key, so every run threw away the US list it already had and wrote nothing. A 401 on one exchange is now that exchange refused; the key counts as refused only when no list answered. The ASX code is corrected to AX.',
+      'A database set to send fewer than 1000 rows per response used to end every paged worker read after its first page, silently. A short page is now checked with a one-row read, and a capped server is read to the end with a warning.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',
