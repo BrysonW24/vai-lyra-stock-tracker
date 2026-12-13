@@ -18,3 +18,11 @@ export function sessionBehindNoteText(day: string | null | undefined): string {
     ? `The latest close is not in yet: reading the earlier day (${named})`
     : 'The latest close is not in yet: reading the earlier day';
 }
+
+/** The compact score date while an unfinished session is showing a newer price. */
+export function asOfMarkText(day: string | null | undefined): string {
+  const named = formatSessionDay(day);
+  return named ? `as of ${named}` : 'as of the last full day';
+}
+
+export const AS_OF_MARK_CLASS = 'break-words text-[12px] font-normal normal-case leading-snug tracking-normal text-ink-dim';
