@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.275.0] - 2026-12-13
+
+The paid AI workers run only when the switch says paid.
+
+### Changed
+
+- The Daily Read, the AI Briefing and the Content Review use a model Lyra pays for. Each now runs only when the AI switch (src/lib/ai/ai-components.json) sets it to paid; otherwise the run is skipped with one plain line saying why.
+- All three are set to open and switched off today, so nothing changes until someone sets one to paid. The free read and the free briefing are not affected.
+
 ## [0.269.0] - 2026-12-13
 
 The free writers report every model call to Langfuse.
@@ -5143,7 +5152,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.275.0...HEAD
+[0.275.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.275.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0
