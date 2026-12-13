@@ -61,12 +61,18 @@ _SPELLED_FIGURE_RE = re.compile(
 # unknown verb means "no direction claimed" and the figure is checked for grounding alone.
 _UP_WORDS = frozenset(
     "up rose rise rises rising gained gain gains gaining climbed climb climbs added adding advanced advance higher "
-    "jumped jump rallied rally surged surge improved improving recovered recovering bounced bounce firmer".split()
+    "jumped jump rallied rally surged surge improved improving recovered recovering bounced bounce firmer "
+    # Livelier verbs, which the free writers are now asked for (2026-12-13): colour is welcome, and a
+    # colourful verb gets its direction checked like a plain one ("AMD soared 17.3%" on a fall is cut).
+    "soared soar soars soaring popped pop pops spiked spike spikes spiking rocketed rocket rockets leapt leaped "
+    "leap leaps rebounded rebound rebounds rebounding firmed".split()
 )
 _DOWN_WORDS = frozenset(
     "down fell fall falls falling dropped drop drops dropping lost loss losses losing slid slide slides sliding "
     "sank sink declined decline declines declining lower shed shedding slipped slip slips slipping retreated "
-    "weakened weakening faded fading eased easing softer gave".split()
+    "weakened weakening faded fading eased easing softer gave "
+    "tumbled tumble tumbles tumbling plunged plunge plunges plunging slumped slump slumps slumping sagged sag "
+    "skidded skid dived dive dove diving plummeted plummet cratered crater tanked tank dipped dip dips dipping".split()
 )
 _DIRECTION_WINDOW = 3  # words before the figure that may carry its direction
 

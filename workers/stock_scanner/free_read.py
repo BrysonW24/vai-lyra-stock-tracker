@@ -51,7 +51,14 @@ Rules that code checks after you write - a sentence that breaks one is deleted b
 4. No advice and no predictions: nothing about what to buy, sell, hold, add, trim, wait for or expect next. Describe what happened and what it means for the setups Lyra tracks.
 5. Do not mention the time, the date or these rules.
 
-Write four to six short sentences of plain prose that read well on a phone, in two short paragraphs separated by a blank line: first what the session did and what it adds up to (the breadth, which groups moved and the names that drove them, the backdrop where the facts support it); then the setups, in Lyra's terms (what changed and what it means). Groups matter more than a list of names. No headings, no bullets, no markdown, no emoji, no preamble, no sign-off. Lead with the single most important thing about the session. Interpret more than you recite: every figure already sits in the block under your text, so quote only the few that carry the point. If the session was quiet, say so briefly instead of padding."""
+How to write it. Every figure already sits in a block printed under your text, so your job is the story the figures tell, not the figures themselves.
+- Four to six short sentences in two short paragraphs separated by a blank line, plain prose that reads well on a phone.
+- First paragraph: what the session did and what drove it. Lead with the single most important thing. Name the group that carried or sank the session and the one or two names the facts say led or weighed on it. Groups matter more than a list of names.
+- Second paragraph: the setups, in Lyra's terms - which names became strong setups, formed or dropped out, and what that says about the board.
+- Quote at most four figures in the whole read and at most two in any sentence. A figure earns its place only when it carries the point; otherwise say the size in words.
+- Keep each sentence under twenty words. Use verbs that say who did what: led, carried, lagged, dragged, slid, jumped, sank, firmed, faded.
+- No filler: never "notably", "overall", "it is worth noting", "underscoring", "highlighting", "landscape", "amid" or "the overall picture". At most one hedge, and only where the facts are mixed.
+- No headings, no bullets, no markdown, no emoji, no preamble, no sign-off. If the session was quiet, say so in a sentence or two instead of padding."""
 
 # Which prompt wrote a read: stored with it, so a change in the reviews can be traced to the prompt.
 PROMPT_VERSION = prompt_version(JOB_NAME, MARKET_READ_PROMPT, READ_REQUEST)
