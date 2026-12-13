@@ -406,6 +406,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.279.0  2026-12-13  Solo's Ask Lyra names the same strong setups as Updates
+0.274.0  2026-12-13  The briefing check catches a share-price forecast with a number in it
+0.273.0  2026-12-13  Plain answers on buy or sell, and ASX buys from chat
 0.270.0  2026-12-13  Every screen says the same about your holdings
 0.269.0  2026-12-13  The free writers report every model call to Langfuse
 0.267.0  2026-12-13  The free read and briefing ask Groq first, and every evening is scored
@@ -879,7 +882,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(472 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(475 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
