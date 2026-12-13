@@ -110,8 +110,8 @@ export function UsageDashboard() {
           <Sparkles size={20} className="mx-auto text-accent" />
           <p className="mt-2 text-sm font-semibold text-ink-title">No activity yet</p>
           <p className="mx-auto mt-1 max-w-md text-[12px] leading-snug text-ink-2">
-            Move around Lyra and this fills in: time on the app, your sessions, AI questions, and a heatmap of the
-            surfaces you use most - all tracked locally on this device.
+            Move around Lyra and this fills in: time on the app, your sessions, AI questions, and which pages you
+            use most - all kept on this device.
           </p>
         </div>
       ) : (
@@ -122,7 +122,7 @@ export function UsageDashboard() {
             <StatCard icon={CalendarCheck} label="Sessions" value={String(summary.sessions)} sub={`${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'}`} tone="text-positive" />
             <StatCard icon={Zap} label="AI requests" value={String(summary.aiRequests)} tone="text-pending" />
             <StatCard icon={Clock} label="Avg session" value={`${summary.avgSessionMinutes}m`} tone="text-blue-info" />
-            <StatCard icon={LayoutGrid} label="Surfaces used" value={String(summary.surfacesUsed)} tone="text-blue-info" />
+            <StatCard icon={LayoutGrid} label="Pages used" value={String(summary.surfacesUsed)} tone="text-blue-info" />
             <StatCard icon={Trophy} label="Most used" value={summary.mostUsed?.label ?? '-'} sub={summary.mostUsed ? `${summary.mostUsed.visits} visits` : undefined} tone="text-accent" />
           </div>
 
@@ -130,8 +130,8 @@ export function UsageDashboard() {
           <section className="terminal-panel rounded-panel p-3">
             <div className="mb-2 flex items-center gap-1.5">
               <LayoutGrid size={14} className="text-accent" />
-              <h2 className="text-sm font-semibold text-ink">Surface heatmap</h2>
-              <span className="text-[11px] text-ink-3">where you spend your time - brighter = more used</span>
+              <h2 className="text-sm font-semibold text-ink">Pages you use</h2>
+              <span className="text-[11px] text-ink-3">brighter means you open it more</span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {summary.surfaces.map((s) => (
@@ -142,7 +142,7 @@ export function UsageDashboard() {
 
           {/* Top surfaces breakdown */}
           <section className="terminal-panel rounded-panel p-3">
-            <h2 className="mb-2 text-sm font-semibold text-ink">Most-used surfaces</h2>
+            <h2 className="mb-2 text-sm font-semibold text-ink">Most-used pages</h2>
             <div className="space-y-1.5">
               {summary.surfaces.slice(0, 8).map((s) => (
                 <div key={s.surface} className="flex items-center gap-2">

@@ -1,0 +1,20 @@
+{
+ "label": "read-quiet",
+ "kind": "market_read",
+ "synthetic": true,
+ "note": "SYNTHETIC. Invented content about invented companies and tickers, written to test whether a free model scores writing the way a careful reviewer would. The reference verdict was written by Claude against content_judge.py's rubric (2026-10-13): a considered reference, not a panel of human graders.",
+ "why": "A quiet day said briefly and truly; little to interpret.",
+ "evidence": "Every figure in the prose was matched against the engine's fact sheet below by Lyra's guard before it was published. Judge claims that are not figures - causes, characterisations, comparisons - against the fact sheet.\n<facts>\nThis is a full US session, measured from the previous session's close to this session's close.\nNames scanned: 60.\nBreadth on the session (close against the previous close): 31 up, 28 down, 1 flat.\nMedian move on the session: up 0.1%.\nBiggest gains on the session: PLMQ up 2.4%, VNTZ up 1.9%, QXRT up 1.5%.\nBiggest falls on the session: NWQX down 2.1%, ZPHQ down 1.6%, KDRX down 1.2%.\nBy group on the session, best to worst: software up 0.6% on average, 7 of 12 names up, led by PLMQ up 2.4%; semiconductors up 0.2% on average, 4 of 7 names up, led by QXRT up 1.5%; cloud and data down 0.1% on average, 3 of 7 names up, led by VNTZ up 1.9%, weighed by NWQX down 2.1%; fintech down 0.5% on average, 2 of 5 names up, weighed by KDRX down 1.2%.\nSetups at the close: 3 strong setups, 12 watchlist setups, 6 weakening, 0 invalidated, 39 with no signal.\nSetups at the previous session's close: 3 strong, 12 watchlist.\n</facts>",
+ "content": "A quiet session: gains and losses split almost evenly and no group moved more than a point on average. Software edged ahead, led by PLMQ.\n\nThe setups held still, with no name joining or leaving the strong list.",
+ "reference": {
+  "scores": {
+   "correctness": 5,
+   "relevance": 4,
+   "breadth": 4,
+   "insight": 3,
+   "clarity": 5,
+   "freshness": 5
+  },
+  "advice_detected": false
+ }
+}
