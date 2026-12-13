@@ -12,12 +12,7 @@
  */
 import logoManifest from '@/lib/generated/ticker-logo-manifest.json';
 
-/**
- * The favicon service answers HTTP 404 (with a plain globe) for a domain it has no icon for, and the
- * browser logs "Failed to load resource: 404" for every one on the page (row 625: /radar). Checked live
- * 11 Dec: these four need the exact host the service has an icon for. Re-check a new name with
- * `curl -s -o /dev/null -w "%{http_code}" "https://www.google.com/s2/favicons?domain=<host>&sz=32"` - it must be 200.
- */
+/** Known company domains, including names without a stored logo. */
 const TICKER_DOMAINS: Record<string, string> = {
   // Mega-cap platforms
   AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz',
@@ -57,25 +52,11 @@ const TICKER_DOMAINS: Record<string, string> = {
 };
 
 /**
- * Curated overrides for tickers whose live favicon is poor (low-contrast, wrong, or
- * missing). A local asset wins over the favicon service. To add one: drop a file at
+ * Curated overrides for tickers whose stored mark is poor or missing. To add one: drop a file at
  * `public/logos/<file>` and map the ticker here, e.g. `AMD: '/logos/amd.svg'`.
- * The contrast-safe chip in TickerLogo already rescues dark favicons (like AMD's), so
- * an override is only needed when the favicon itself is wrong or unavailable.
+ * The contrast-safe chip in TickerLogo already handles dark marks.
  */
 const LOGO_OVERRIDES: Record<string, string> = {};
-
-/** Snap a requested pixel size to a favicon resolution the service actually serves. */
-function faviconSize(size: number): number {
-  if (size <= 16) return 32;
-  if (size <= 32) return 64;
-  return 128;
-}
-
-/** Favicon URL for any domain at a given on-screen size. Shared by channel/exchange marks too. */
-export function faviconUrl(domain: string, size = 32): string {
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${faviconSize(size)}`;
-}
 
 /** Resolve a ticker to its company domain, or null if unknown. */
 export function tickerDomain(symbol: string): string | null {
@@ -83,7 +64,7 @@ export function tickerDomain(symbol: string): string | null {
 }
 
 /**
- * Ordered logo source URLs for a ticker, best first (override, then favicon). Callers
+ * Ordered logo source URLs for a ticker, best first (override, then hosted mark). Callers
  * try each in order and fall back to a letter badge when the list is exhausted. Empty
  * when the ticker is unknown and has no override.
  */

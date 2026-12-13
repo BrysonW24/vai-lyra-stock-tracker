@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.243.0',
+    date: '2026-12-13',
+    title: 'Clearer score dates and fewer duplicate actions',
+    highlights: [
+      'Finished-day scores now show their session date beside open-session prices in Home, Watchlist, Compare, Strategy Lab and the setup drawer.',
+      'An empty Portfolio offers one place to add holdings, and Findings uses a plain notice and a clear arrow.',
+      'Exchange, channel and source badges render locally, while tickers continue to use stored logos with a letter fallback.',
+    ],
+  },
+  {
     version: '0.242.0',
     date: '2026-12-13',
     title: 'Bounded world-event source discovery',
