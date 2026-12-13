@@ -13,7 +13,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/whats-new', useRouter: 
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
 vi.mock('@/components/DemoConversionCta', () => ({ DemoConversionCta: () => null }));
-vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
 vi.mock('@/components/AlertStatusBadge', () => ({ AlertStatusBadge: () => <span>ALERT-BADGE</span> }));
 vi.mock('@/components/AccountMenu', () => ({ AccountMenu: () => <span>AVATAR</span> }));
 vi.mock('@/components/TickerQuickSearch', () => ({ TickerQuickSearch: () => <input aria-label="Search a ticker" /> }));
