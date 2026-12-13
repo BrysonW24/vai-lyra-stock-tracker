@@ -63,8 +63,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           asxClose={asxClose}
           asxFundamentals={asxFundamentals}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
-          scannedCount={data.latestRun.coverage?.scored ?? data.signals.length}
-          listedCount={data.latestRun.coverage?.listed}
+          scannedCount={data.latestRun?.coverage?.scored ?? data.signals.length}
+          listedCount={data.latestRun?.coverage?.listed}
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />

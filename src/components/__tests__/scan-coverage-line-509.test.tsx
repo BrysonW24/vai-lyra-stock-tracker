@@ -11,6 +11,9 @@ it('shows the same-run account counts and an explicit unknown state for older ru
   live.unmount();
   const old = render(<ScanCoverageLine data={{ mode: 'supabase', latestRun: {} as never }} />);
   expect(old.container.textContent).toContain('unavailable');
+  old.unmount();
+  const legacy = render(<ScanCoverageLine data={{ mode: 'supabase' }} />);
+  expect(legacy.container.textContent).toContain('unavailable');
 });
 
 it('does not borrow account scan counts for Solo', () => {

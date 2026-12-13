@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.234.509',
+    date: '2026-12-13',
+    title: 'Keep coverage honest on older name pages',
+    highlights: [
+      'Name pages without a completed scan record still open and clearly say when scan coverage is unavailable. Guided setup shows the same completed-run counts as Radar when they exist.',
+    ],
+  },
+  {
     version: '0.232.1',
     date: '2026-12-13',
     title: 'Show completed scan coverage consistently',

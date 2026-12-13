@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.234.509] - 2026-12-13
+
+Keep coverage honest on older name pages.
+
+### Changed
+
+- Name pages without a completed scan record still open and clearly say when scan coverage is unavailable. Guided setup shows the same completed-run counts as Radar when they exist.
+
 ## [0.232.1] - 2026-12-13
 
 Show completed scan coverage consistently.
@@ -4823,7 +4831,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.509...HEAD
+[0.234.509]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.1...v0.234.509
 [0.232.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.232.1
 [0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
 [0.231.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.230.0...v0.231.0
