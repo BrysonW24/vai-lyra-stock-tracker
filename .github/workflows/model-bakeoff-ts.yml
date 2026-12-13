@@ -21,7 +21,8 @@ name: Model bake-off (app AI prompts)
 #
 # Requests: a hard cap of 200 a run (360 for a manual `scope: full`), enforced in the harness. A
 # weekly run asks each Groq model 23 cases and the judge reads each shown answer: 127 requests (the
-# first run of a month adds the 23-item judge calibration), plus 42 once Cloudflare is keyed.
+# first run of a month adds the 23-item judge calibration, and the same 23 for the second judge
+# while the cap leaves room for all of them), plus 42 once Cloudflare is keyed.
 on:
   schedule:
     - cron: '19 21 * * 6'

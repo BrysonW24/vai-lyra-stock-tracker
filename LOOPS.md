@@ -932,7 +932,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `daily-read.yml` | 3b | runs only when src/lib/ai/ai-components.json sets daily_read to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `free-daily-read.yml` | 3f |  |
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person. Its free-evals suite scores the free chain (guard pass rate, figures right, sentences cut, zest, seconds and tokens per model, `free_evals.py`) |
-| `model-bakeoff-ts.yml` | 3f, 8 | hand-started; the chat and smart-money half of the bake-off, free Groq key only, its results file is read by a person |
+| `model-bakeoff-ts.yml` | 3f, 8 | weekly (Sunday 8:19am Sydney) and hand-started; the app half of the bake-off (chat, Smart Money, the other app prompts), free Groq key only. A second free model judges each answer a reader would see; the first run of a month also calibrates the judge against hand labels, and the second judge (which grades the first judge's own answers) against the same labels when the request cap leaves room. Its results file and run summary are read by a person; nothing changes the pool by itself |
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |

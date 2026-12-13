@@ -16,6 +16,16 @@ Solo's Ask Lyra names the same strong setups as Updates.
 - Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.
 - If that list is still being worked out, the chat answers without it instead of making the reader wait.
 
+## [0.278.0] - 2026-12-13
+
+The second AI judge is checked too.
+
+### Changed
+
+- Once a month the weekly model test already measures its main judge, the free gpt-oss-120b, against 23 answers graded by hand. It now asks the second judge, the free qwen3.8-27b, the same 23, because that model is the one grading the main judge's own answers.
+- The report shows how often each judge agreed with the hand grades and how often the two agreed with each other. Each answer they split on is listed with its hand grade, so it is clear which one was right.
+- The check only runs when the test has room for all 23 under its request cap, so it never stops halfway.
+
 ## [0.277.0] - 2026-12-13
 
 Every app AI call counted: which model, how fast, what happened.
@@ -5212,7 +5222,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
-[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.277.0...v0.279.0
+[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0
+[0.278.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.277.0...v0.278.0
 [0.277.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.275.0...v0.277.0
 [0.275.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.275.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0

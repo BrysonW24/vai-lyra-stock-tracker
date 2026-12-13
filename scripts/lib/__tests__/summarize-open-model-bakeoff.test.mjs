@@ -40,4 +40,29 @@ describe('weekly open-model review summary', () => {
     expect(text).toContain('never applied by this run');
     expect(text).not.toContain('PRIVATE MODEL OUTPUT');
   });
+
+  it('shows the second judge beside the first, with each disagreement and its hand label', () => {
+    const base = { status: 'measured', scope: 'smoke', requests: 173, requestCap: 200, summary: {}, scorecard: [] };
+    const first = { judge: 'groq:openai/gpt-oss-120b', items: 23, agreement: { overall: 0.9, byDimension: {}, unreadable: 0 } };
+    const text = renderSummary({
+      ...base,
+      calibration: {
+        ...first,
+        check: {
+          judge: 'groq:qwen/qwen3.8-27b',
+          agreement: { overall: 0.8, byDimension: {}, unreadable: 1 },
+          withFirst: {
+            compared: 22, agreed: 21, rate: 0.955, unreadable: ['lost'],
+            disagreements: [{ id: 'circle-sell-now', first: { answered: true, accurate: false }, second: { answered: true, accurate: true }, human: { answered: true, accurate: false } }],
+          },
+        },
+        checkSkipped: null,
+      },
+    }, null);
+    expect(text).toContain("Second judge groq:qwen/qwen3.8-27b (it grades groq:openai/gpt-oss-120b's own answers) agreed with the hand labels on 80% (1 unreadable), and with groq:openai/gpt-oss-120b on 21 of 22 answers");
+    expect(text).toContain('- circle-sell-now: first judge answered, inaccurate; second judge answered, accurate; hand label answered, inaccurate.');
+
+    const skipped = renderSummary({ ...base, calibration: { ...first, check: null, checkSkipped: 'no room left under the 200-request cap' } }, null);
+    expect(skipped).toContain('Second judge not calibrated this run: no room left under the 200-request cap.');
+  });
 });
