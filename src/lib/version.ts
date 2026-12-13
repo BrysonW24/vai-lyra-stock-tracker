@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.253.0',
+    date: '2026-12-13',
+    title: 'Every free-model call is on the record',
+    highlights: [
+      'Each call a nightly job makes to an open model adds one line to its run summary: the job, provider, model, outcome, seconds and tokens, never the text.',
+      'With the shared store configured, the calls also add up per Sydney day, job and model for 30 days in the same shape the app uses - successes, failures, rate limits, timeouts and how quickly each answered - and one command reads the last week back.',
+      'The free read now names its writer by model, not by the file the runner loaded it from.',
+    ],
+  },
+  {
     version: '0.251.0',
     date: '2026-12-13',
     title: 'The chat guard stops plain trade instructions and lets refusals through',

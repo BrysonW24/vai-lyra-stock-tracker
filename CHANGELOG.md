@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.253.0] - 2026-12-13
+
+Every free-model call is on the record.
+
+### Changed
+
+- Each call a nightly job makes to an open model adds one line to its run summary: the job, provider, model, outcome, seconds and tokens, never the text.
+- With the shared store configured, the calls also add up per Sydney day, job and model for 30 days in the same shape the app uses - successes, failures, rate limits, timeouts and how quickly each answered - and one command reads the last week back.
+- The free read now names its writer by model, not by the file the runner loaded it from.
+
 ## [0.251.0] - 2026-12-13
 
 The chat guard stops plain trade instructions and lets refusals through.
@@ -4983,7 +4993,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...HEAD
+[0.253.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...v0.253.0
 [0.251.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.250.0...v0.251.0
 [0.250.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...v0.250.0
 [0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...v0.249.0
