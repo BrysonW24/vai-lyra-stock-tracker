@@ -1,8 +1,7 @@
 /**
- * App theme. A reader's own choice wins; until they make one, Lyra follows the device's setting
- * (prefers-color-scheme), and light where the device says nothing. The server renders
- * data-theme="light" on <html> (the token layer + globals.css light overrides do the rest). Dark is
- * the absence of the attribute, so the no-FOUC script in layout.tsx only ever REMOVES it.
+ * App theme. Light until the reader chooses otherwise; the device's setting is not consulted. The
+ * server renders data-theme="light" on <html> (the token layer + globals.css light overrides do the
+ * rest). Dark is the absence of the attribute, so the no-FOUC script in layout.tsx only ever REMOVES it.
  */
 export type Theme = 'dark' | 'light';
 
@@ -19,32 +18,20 @@ export const THEME_COLOR: Record<Theme, string> = { light: '#eef2f7', dark: '#0d
 const DARK_BAR = 'data-lyra-dark-bar';
 
 /** The inline script string run before paint in layout.tsx. Takes light off before the body renders
- * for someone who chose dark, or who has made no choice on a device set to dark, so neither sees a
- * light flash. Kept tiny and dependency-free by design. */
+ * for someone who chose dark, so they see no light flash. Kept tiny and dependency-free by design. */
 export const THEME_INIT_SCRIPT =
   "(function(){try{var t=localStorage.getItem('lyra-theme');" +
-  "if(t==='dark'||(t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){var d=document;d.documentElement.removeAttribute('data-theme');" +
+  "if(t==='dark'){var d=document;d.documentElement.removeAttribute('data-theme');" +
   `var m=d.createElement('meta');m.name='theme-color';m.content='${THEME_COLOR.dark}';m.setAttribute('${DARK_BAR}','');` +
   "d.head.insertBefore(m,d.head.firstChild);}}catch(e){}})();";
 
-/** The device's own setting, or the default where it says nothing. */
-export function deviceTheme(): Theme {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return DEFAULT_THEME;
-  try {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  } catch {
-    return DEFAULT_THEME;
-  }
-}
-
-/** The theme in force: the reader's saved choice, else the device's setting. */
+/** The theme in force: the reader's saved choice, else light. */
 export function getStoredTheme(): Theme {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
-    const t = window.localStorage.getItem(THEME_KEY);
-    return t === 'light' || t === 'dark' ? t : deviceTheme();
+    return window.localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : DEFAULT_THEME;
   } catch {
-    return deviceTheme();
+    return DEFAULT_THEME;
   }
 }
 

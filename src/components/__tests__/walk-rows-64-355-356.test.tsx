@@ -34,14 +34,14 @@ describe('row 355 - the shared switch keeps a thumb-sized target on every notifi
   });
 });
 
-describe('row 356 - first paint honors saved theme, then the device, with light as the fallback', () => {
+describe('row 356 - first paint honors saved theme, otherwise light whatever the device says', () => {
   it('defaults to light', () => {
     expect(DEFAULT_THEME).toBe('light');
   });
 
   it.each([
     { saved: null, deviceDark: undefined, paintsDark: false },
-    { saved: null, deviceDark: true, paintsDark: true },
+    { saved: null, deviceDark: true, paintsDark: false },
     { saved: null, deviceDark: false, paintsDark: false },
     { saved: 'light', deviceDark: true, paintsDark: false },
     { saved: 'dark', deviceDark: false, paintsDark: true },

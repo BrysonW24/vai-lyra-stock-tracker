@@ -61,6 +61,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.255.0',
+    date: '2026-12-13',
+    title: 'The Apple system typeface, and light by default',
+    highlights: [
+      'Lyra is now set in the Apple system typeface everywhere, including the figures that used a typewriter face. Numbers still line up.',
+      'Lyra opens light until you choose otherwise, whatever your device is set to. If you chose dark, it stays dark.',
+    ],
+  },
+  {
     version: '0.254.0',
     date: '2026-12-13',
     title: 'Real filings, insider trades and news that names the right company',

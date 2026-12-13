@@ -11,8 +11,9 @@
     --border:rgba(14,30,58,.10); --card:rgba(255,255,255,.72); --green:#189a66; --green-soft:#e7f6ef;
   }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:32px 20px 64px; }
-  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Helvetica Neue", Arial, sans-serif; padding:32px 20px 64px; }
+  .mono { font-variant-numeric: tabular-nums; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .wrap { max-width:1020px; margin:0 auto; }
   header { display:flex; flex-direction:column; gap:4px; margin-bottom:6px; }
   .brand { display:flex; align-items:center; gap:10px; }
@@ -33,7 +34,7 @@
   .chains { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
   .chain { text-align:left; border:1px solid var(--border); background:var(--card); backdrop-filter:blur(10px); border-radius:12px; padding:12px 14px; cursor:pointer; display:flex; flex-direction:column; gap:4px; transition:border-color .15s, box-shadow .15s, transform .1s; }
   .chain:hover { transform:translateY(-1px); }
-  .chain .cid { font-family:ui-monospace,Menlo,monospace; font-weight:700; color:var(--blue); font-size:13px; }
+  .chain .cid { font-variant-numeric: tabular-nums; font-weight:700; color:var(--blue); font-size:13px; }
   .chain .cwhen { font-size:11.5px; color:var(--faint); }
   .chain .cjob { font-size:12.5px; color:var(--ink); }
   .chain.on { border-color:rgba(59,91,219,.55); box-shadow:0 0 0 1px rgba(67,209,139,.3), 0 14px 34px rgba(59,91,219,.14); }
@@ -45,7 +46,7 @@
   .apaths { margin:6px 0; display:flex; flex-wrap:wrap; gap:5px; }
   .apaths code, .layer code, td code { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; background:#fff; border:1px solid var(--border); border-radius:6px; padding:1px 6px; color:var(--body); }
   .aowners { display:flex; flex-wrap:wrap; gap:6px; }
-  .badge { font-family:ui-monospace,Menlo,monospace; font-size:11px; font-weight:700; border:1px solid #cdddff; color:var(--blue); background:var(--blue-soft); border-radius:999px; padding:2px 9px; cursor:pointer; }
+  .badge { font-variant-numeric: tabular-nums; font-size:11px; font-weight:700; border:1px solid #cdddff; color:var(--blue); background:var(--blue-soft); border-radius:999px; padding:2px 9px; cursor:pointer; }
   .badge.on { background:var(--green-soft); border-color:#c3e8d5; color:var(--green); }
   table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
   th, td { text-align:left; padding:9px 12px; font-size:12.5px; border-bottom:1px solid var(--border); vertical-align:top; }

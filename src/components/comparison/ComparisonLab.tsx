@@ -296,7 +296,7 @@ function ComparisonTable({ rows }: { rows: SignalRow[] }) {
       {/* Mobile card layout */}
       <div className="divide-y divide-line md:hidden">
         {ranked.map((s, i) => (
-          <div className="grid grid-cols-[48px_1fr] gap-3 px-3 py-3" key={s.symbol}>
+          <div className="grid grid-cols-[72px_1fr] gap-3 px-3 py-3" key={s.symbol}>
             <div>
               <p className="font-mono text-lg font-semibold text-ink">{s.symbol}</p>
               <p className="font-mono text-[10px] text-ink-3">#{i + 1}</p>

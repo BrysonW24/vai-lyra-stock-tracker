@@ -44,6 +44,15 @@ The weekly stock list writes again, and worker reads count every row.
 - A database set to send fewer than 1000 rows per response used to end every paged worker read after its first page, silently. A short page is now checked with a one-row read, and a capped server is read to the end with a warning.
 - The nightly component efficacy ledger read at most 20,000 outcomes and 20,000 scores, so once a table passed that its counts and win rates covered only part of the evidence. It now reads both tables to the end.
 
+## [0.255.0] - 2026-12-13
+
+The Apple system typeface, and light by default.
+
+### Changed
+
+- Lyra is now set in the Apple system typeface everywhere, including the figures that used a typewriter face. Numbers still line up.
+- Lyra opens light until you choose otherwise, whatever your device is set to. If you chose dark, it stays dark.
+
 ## [0.254.0] - 2026-12-13
 
 Real filings, insider trades and news that names the right company.
@@ -5059,7 +5068,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 [0.260.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...v0.258.0
-[0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...v0.256.0
+[0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.255.0...v0.256.0
+[0.255.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...v0.255.0
 [0.254.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...v0.254.0
 [0.253.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.252.0...v0.253.0
 [0.252.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...v0.252.0
