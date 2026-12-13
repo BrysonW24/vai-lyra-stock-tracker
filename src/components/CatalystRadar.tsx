@@ -156,7 +156,7 @@ function CatalystCard({ catalyst }: { catalyst: ScoredCatalyst }) {
  * also threads the value chain - when, expected price, how to access. Research only.
  */
 export function CatalystRadar() {
-  const { items: catalysts, asOf, isEmpty, stalenessDays } = catalystRadarState(new Date());
+  const { items: catalysts, asOf, isEmpty, curatedDaysAgo } = catalystRadarState(new Date());
   const actNow = catalysts.filter((c) => c.tier === 'now').length;
 
   return (
@@ -185,14 +185,14 @@ export function CatalystRadar() {
           <p className="mx-auto mt-1 max-w-md text-[11px] leading-snug text-ink-2">
             Every event in the curated set has passed. This is a hand-maintained editorial list, last curated on{' '}
             <span className="font-mono text-accent">{asOf}</span>
-            {stalenessDays > 0 ? ` (${stalenessDays}d ago)` : ''} - an empty board means it is due a refresh, not that
+            {curatedDaysAgo > 0 ? ` (${curatedDaysAgo} days ago)` : ''} - an empty board means it is due a refresh, not that
             nothing is coming.
           </p>
         </div>
       ) : (
         <div className="divide-y divide-line/70">
           <div className="p-2">
-            <SampleNote label="Curated by hand">Last updated {asOf}. Dates and details can have moved since.</SampleNote>
+            <SampleNote label="Curated by hand">Last updated {asOf}{curatedDaysAgo > 0 ? `, ${curatedDaysAgo} days ago` : ''}. Dates and details can have moved since.</SampleNote>
           </div>
           {catalysts.map((catalyst) => (
             <CatalystCard key={catalyst.id} catalyst={catalyst} />

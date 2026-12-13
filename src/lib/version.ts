@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.281.0',
+    date: '2026-12-13',
+    title: 'Fewer wrong names and counts',
+    highlights: [
+      'A headline that only uses a company name in an everyday phrase, such as apple juice or the Amazon rainforest, is no longer filed under that company',
+      'The catalyst radar says how many days ago its hand-kept list was updated',
+      'Settings counts only the names the scan reads, and says how many others are on file but not scanned',
+      'The IPO page no longer names a company as the largest raise or biggest ahead when it holds no figure for it',
+    ],
+  },
+  {
     version: '0.280.0',
     date: '2026-12-13',
     title: 'The read-only demo opens the app, and a week of small faults is fixed',

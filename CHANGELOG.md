@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.281.0] - 2026-12-13
+
+Fewer wrong names and counts.
+
+### Changed
+
+- A headline that only uses a company name in an everyday phrase, such as apple juice or the Amazon rainforest, is no longer filed under that company
+- The catalyst radar says how many days ago its hand-kept list was updated
+- Settings counts only the names the scan reads, and says how many others are on file but not scanned
+- The IPO page no longer names a company as the largest raise or biggest ahead when it holds no figure for it
+
 ## [0.280.0] - 2026-12-13
 
 The read-only demo opens the app, and a week of small faults is fixed.
@@ -5233,7 +5244,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...HEAD
+[0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0
 [0.278.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.277.0...v0.278.0

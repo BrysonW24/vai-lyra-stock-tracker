@@ -134,6 +134,8 @@ export interface TickerSetting {
   category: string;
   exchange: string;
   isActive: boolean;
+  /** False for a name on file that the hourly scan skips (added by hand). Absent means scanned. */
+  scanEnabled?: boolean;
 }
 
 export interface ScorePoint {
