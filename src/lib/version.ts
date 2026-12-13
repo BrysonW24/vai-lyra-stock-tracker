@@ -36,7 +36,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-13',
     title: 'Same-run scan coverage and one plain glossary',
     highlights: [
-      'The hourly scanner records how many active public names scored and how many had a recent price but too little indicator history. Provider failures and stale prices never count as price-only.',
+      'The scanner records how many active public names scored and how many had a recent price but too little indicator history. Provider failures and stale prices never count as price-only.',
       'Radar, ticker pages, Updates, Settings and guided setup use the same completed scan record. Older or failed runs say coverage is unavailable, while Solo names its separate daily-session universe.',
       'Education gives score, band, level and reading one plain glossary, linked from Learn the basics.',
     ],

@@ -29,7 +29,7 @@ export function TickerNotScanned({
   asxFundamentals,
 }: {
   symbol: string;
-  scannedCount: number;
+  scannedCount?: number | null;
   /** How many names Lyra lists (it can price each); with it the page says scored-of-listed, not a bare count. */
   listedCount?: number;
   /** The server's own read of the name's price and when it was read, so a signed-out visitor sees it with no wait. */
@@ -65,7 +65,7 @@ export function TickerNotScanned({
             <>Price only for {clean}. Lyra has no score, RSI or chart for this listing.</>
           ) : (
             <>
-              We don&apos;t cover {clean} yet. {listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured. Search for another name below.
+              We don&apos;t cover {clean} yet. {scannedCount == null ? 'Coverage counts are unavailable for the last completed scan.' : listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured. Search for another name below.
             </>
           )}
         </p>
