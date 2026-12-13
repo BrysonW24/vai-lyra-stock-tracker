@@ -102,7 +102,9 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const largest = [...moves].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
   const up = moves.filter((m) => m.pct > 0).length;
   const down = moves.filter((m) => m.pct < 0).length;
-  const worth = book.valued.length > 0 ? `${formatCurrency(book.value, book.currency)} in ${plural(book.valued.length, 'holding')}.` : '';
+  // The same holding count as Home: a name left out of the total is said to be, never dropped from the count.
+  const counted = book.valued.length < holdings.length ? `${book.valued.length} of ${plural(holdings.length, 'holding')}` : plural(holdings.length, 'holding');
+  const worth = book.valued.length > 0 ? `${formatCurrency(book.value, book.currency)} in ${counted}.` : '';
   const move = largest
     ? `${up} up, ${down} down. Largest move: ${largest.symbol} ${formatSignedPercent(largest.pct)}.`
     : 'No day change is available for these names.';

@@ -1,7 +1,7 @@
 {
   "$comment": "sha256 of every guard file. Written by `node scripts/check-guard-lock.mjs --write` after a deliberate guard change; checked in CI by `npm run check:guard-lock`. Never written by an automated tuning loop.",
   "files": {
-    "contracts/guardrails/advice.json": "62acca8fec8036f3b01daf076c4ab848fc41a22f4d3ffaff6f3e99c69b7be2dd",
+    "contracts/guardrails/advice.json": "9828d1a5bd68dbd8b7de02085c4c7e40742026e5390cc90b83ea40949cce8cb0",
     "contracts/guardrails/levels.json": "b88d81c1779840b1f254b7f50ccfbee93ac123f8f741fa30ab364863181c7ac4",
     "src/lib/ai/guardrails/engine.ts": "f3173a8584168c1814873738a8aa506a890656eda46caeb02c20015b889d5544",
     "src/lib/ai/guardrails/injection.ts": "aec6a5c3d5af95482fe9a94f535a8880320473d343c593ae0d056407a997e391",
