@@ -67,7 +67,8 @@
 
   /* The one gradient: primary CTA only (one per view). Deep enough for white text at 4.5:1 end to end. */
   --lyra-cta-gradient: linear-gradient(90deg, #22764d 0%, #1c5ff8 100%);
-  /* The Lyra gradient, the landing page's own: the one primary button, the mark and the reader's own chat
+  /* The Lyra gradient, the same stops as the landing page's setup button (src/app/welcome/page.tsx,
+     which keeps its own classes: its contrast test reads them). The landing page's own: the one primary button, the mark and the reader's own chat
      bubble. Same in both themes; text on it is --lyra-on-brand (dark), which holds 4.5:1 end to end. */
   --lyra-brand-gradient: linear-gradient(90deg, #5b7cf0 0%, #43d18b 50%, #f3a33a 100%);
   --lyra-on-brand: #07090c;

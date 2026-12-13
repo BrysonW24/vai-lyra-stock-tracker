@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.305.0] - 2026-12-13
+## [0.310.0] - 2026-12-13
 
 More building blocks: switches, fields and sheets.
 
@@ -14,13 +14,21 @@ More building blocks: switches, fields and sheets.
 
 - The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.
 
-## [0.301.0] - 2026-12-13
+## [0.309.0] - 2026-12-13
 
 The building blocks for simpler screens.
 
 ### Changed
 
 - Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.
+
+## [0.302.0] - 2026-12-13
+
+Chat answers stay inside their box.
+
+### Changed
+
+- A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.
 
 ## [0.300.0] - 2026-12-13
 
@@ -5297,8 +5305,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.305.0...HEAD
-[0.305.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.301.0...v0.305.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...HEAD
+[0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
 [0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.295.0
 [0.290.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.290.0
