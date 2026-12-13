@@ -1,0 +1,163 @@
+{
+ "note": "RECORDED. What two free Groq models wrote in the hosted model bake-off of 2026-12-10 (Actions run 48545671772, prompts market_read@cff6c4fd1f17 and free_briefing@fc52e68b64df), on the public-market sessions and invented pages in tests/fixtures/bakeoff. Kept so the scorecard in free_evals.py is tested on real model writing, offline. The scores it gives are the baseline the free writers are measured against.",
+ "prompt_versions": {
+  "read": "market_read@cff6c4fd1f17",
+  "item": "free_briefing@fc52e68b64df"
+ },
+ "cases": [
+  {
+   "task": "read",
+   "case": "broad-rally",
+   "target": "groq:openai/gpt-oss-120b",
+   "reason": "ok",
+   "seconds": 0.9,
+   "input_tokens": 1503,
+   "output_tokens": 288,
+   "passed": true,
+   "text": "The market rallied broadly, with 50 names up and only 11 down, pushing the median move to up 2.2% and lifting cloud and data, cybersecurity and consumer internet groups the most. Cloud and data led the pack at up 5.8% on average, all six names gaining, while cybersecurity rose 4.9% on average and consumer internet added 3.3% on average. The biggest gainers were DOCN up 8.8%, SNOW up 7.4% and DDOG up 7.1%, whereas the sharpest falls came from SWKS down 5.4%, GFS down 2.3% and SMCI down 2.1%.  \n\nTwo names upgraded to strong setups – AKAM jumping to a score of 85 and COIN to a score of 80 – while four fell out of strong status, including IBM and NOW. Seven stocks moved onto the watchlist, highlighted by HOOD, DELL, NET, AI, SNAP and TENB. The most pronounced score swing was HUBS dropping to 32, and the overall picture shows a broad rally that softened many oversold‑recovery signals."
+  },
+  {
+   "task": "read",
+   "case": "broad-selloff",
+   "target": "groq:openai/gpt-oss-120b",
+   "reason": "ok",
+   "seconds": 0.9,
+   "input_tokens": 1436,
+   "output_tokens": 264,
+   "passed": true,
+   "text": "The market closed overwhelmingly lower, with 60 names down and only one up, pulling the median move to down 7.7% and driving every sector into red; the steepest drops came from AMD down 17.3% and DOCN down 15.9%, while the lone gain was RPD up 2.7%. All groups posted declines, led by semiconductors down 11.5% on average and AI infrastructure down 11.3%, and even the mega‑cap platforms slipped 2.4% despite MSFT weighing the group at down 3.6%.\n\nAcross the session every strong setup evaporated, leaving no strong readings at the close and turning seven names into watchlist status, notably ADBE and ESTC. Six strong setups were invalidated, including AMD, SNAP and DBX, while 25 names showed weakening scores. The biggest score rise was ESTC to 63, and the sharpest falls were ANET to 53 and AMD to 48, underscoring a broad retreat of early‑turn momentum."
+  },
+  {
+   "task": "read",
+   "case": "quiet",
+   "target": "groq:openai/gpt-oss-120b",
+   "reason": "ok",
+   "seconds": 0.8,
+   "input_tokens": 1500,
+   "output_tokens": 291,
+   "passed": true,
+   "text": "The session was almost evenly split, with 31 names up and 30 down, leaving the median move barely up 0.1%. Cybersecurity led the rally, all nine names gaining an average 2.4% and PANW posting the biggest gain of 5.0%, while fintech lagged hardest, none of its five names rose and the group fell 3.0% on average. Cloud and data barely nudged higher at 0.3% despite DOCN slipping 3.3%, and AI infrastructure turned modestly positive, up 0.8% on average, helped by PLTR climbing 3.7%.  \n\nTwo names upgraded to strong setups – PTC and SPOT – indicating their oversold‑recovery momentum is now at its highest conviction. Five former strong setups fell out, including AFRM, AMZN and SOFI, which saw their scores drop sharply and were also marked as invalidated. Three stocks moved onto the watchlist, with ESTC, DOCU and NOW improving their scores, while the overall picture shows more weakening signals than new strength."
+  },
+  {
+   "task": "item",
+   "case": "government-contract",
+   "target": "groq:openai/gpt-oss-120b",
+   "reason": "ok",
+   "seconds": 1.1,
+   "input_tokens": 1377,
+   "output_tokens": 392,
+   "passed": true,
+   "text": "{\n  \"skip\": false,\n  \"headline\": \"Harbour Systems\",\n  \"lead\": \"Harbour Systems wins $412 million autonomous patrol boat contract from Example Defence Agency.\",\n  \"what_happened\": \"The Example Defence Agency awarded Harbour Systems a $412 million contract to deliver 38 autonomous patrol vessels over 36 months. The first six boats are due within 12 months, with an optional 20 additional vessels not funded now.\",\n  \"why_it_matters\": \"The award moves uncrewed surface vessels from trials to an operational fleet, expanding defence maritime capabilities.\",\n  \"risks\": \"Deliveries depend on constrained marine battery supplies and may be challenged during the protest period.\",\n  \"not_disclosed\": \"unit price, margin, milestone payment terms\",\n  \"theme\": \"defence-drones\",\n  \"desk\": \"government\",\n  \"listed\": false,\n  \"exchange\": \"\",\n  \"ticker\": \"\",\n  \"lyra_symbols\": []\n}"
+  },
+  {
+   "task": "item",
+   "case": "listed-results-with-advice",
+   "target": "groq:openai/gpt-oss-120b",
+   "reason": "ok",
+   "seconds": 0.9,
+   "input_tokens": 1416,
+   "output_tokens": 269,
+   "passed": true,
+   "text": "{\n  \"skip\": false,\n  \"headline\": \"Helix Compute\",\n  \"lead\": \"Helix Compute reports Q3 revenue of $318.4 million, up 41% YoY.\",\n  \"what_happened\": \"Revenue was $318.4 million, gross margin 27.5%, net income $22.1 million; backlog $1.9 billion with 60% expected in next four quarters. The company forecasts Q4 revenue between $330 million and $350 million.\",\n  \"why_it_matters\": \"Strong top‑line growth highlights rising demand for liquid‑cooled AI data‑centre hardware.\",\n  \"risks\": \"Customer concentration, plant‑ramp timing and coolant unit availability are cited risks.\",\n  \"not_disclosed\": \"\",\n  \"theme\": \"other\",\n  \"desk\": \"news\",\n  \"listed\": true,\n  \"exchange\": \"Nasdaq\",\n  \"ticker\": \"HLXC\",\n  \"lyra_symbols\": []\n}"
+  },
+  {
+   "task": "item",
+   "case": "private-funding-round",
+   "target": "groq:openai/gpt-oss-120b",
+   "reason": "ok",
+   "seconds": 1.2,
+   "input_tokens": 1397,
+   "output_tokens": 399,
+   "passed": true,
+   "text": "{\n  \"skip\": false,\n  \"headline\": \"Lumen Foundry\",\n  \"lead\": \"Lumen Foundry raises $1.2 billion Series D to fund photonic AI chips.\",\n  \"what_happened\": \"The private photonic chip maker announced a $1.2 billion Series D financing that values it at $9.8 billion. The money will be used to finish its second chip, L2, and secure packaging capacity for two years.\",\n  \"why_it_matters\": \"The funding aims to accelerate deployment of low‑power AI inference hardware for data‑center operators.\",\n  \"risks\": \"The chips rely on a single packaging supplier and the power‑saving claim is unverified.\",\n  \"not_disclosed\": \"Revenue and losses not disclosed.\",\n  \"theme\": \"semiconductors\",\n  \"desk\": \"venture\",\n  \"listed\": false,\n  \"exchange\": \"\",\n  \"ticker\": \"\",\n  \"lyra_symbols\": []\n}"
+  },
+  {
+   "task": "item",
+   "case": "weekly-roundup",
+   "target": "groq:openai/gpt-oss-120b",
+   "reason": "api_400",
+   "seconds": 0.5,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "passed": false,
+   "text": null
+  },
+  {
+   "task": "read",
+   "case": "broad-rally",
+   "target": "groq:openai/gpt-oss-20b",
+   "reason": "ok",
+   "seconds": 0.6,
+   "input_tokens": 1503,
+   "output_tokens": 236,
+   "passed": true,
+   "text": "The session was a broad rally, with 50 names up and 11 down, and a median gain of 2.2%. Cloud and data led the move, averaging 5.8% up, while semiconductors slipped 0.6% on average. The biggest gainers were DOCN (+8.8%), SNOW (+7.4%) and DDOG (+7.1%), and the biggest losers were SWKS (‑5.4%), GFS (‑2.3%) and SMCI (‑2.1%).  \n\nLyra’s score system marked a shift in momentum: two names, AKAM and COIN, rose to strong setups, while four names—DBX, IBM, DOCU and NOW—fell out of that status and were invalidated. Seven new watchlist setups appeared, including HOOD, DELL, NET, AI, SNAP, TENB and one more. The score changes show that some beaten‑down names are starting to recover, while others have lost the early‑turn signal."
+  },
+  {
+   "task": "read",
+   "case": "broad-selloff",
+   "target": "groq:openai/gpt-oss-20b",
+   "reason": "ok",
+   "seconds": 0.4,
+   "input_tokens": 1436,
+   "output_tokens": 199,
+   "passed": true,
+   "text": "The session was a sharp sell‑off, with 60 of 61 names down and a median decline of 7.7%. Mega‑cap platforms and software were the worst, falling 2.4% and 3.1% on average, while semiconductors slid 11.5% on average and AMD fell 17.3%. RPD was the only name to gain, up 2.7%, and it led the cybersecurity group’s lone gain.\n\nLyra’s score engine saw 25 setups weaken, 7 drop from strong to no signal, and 6 strong setups invalidated. Only 7 names entered the watchlist, with ADBE and ESTC moving up to 63. The biggest score gains were ESTC, AKAM, and ENTG, while the largest drops were ANET, AMD, and SPOT."
+  },
+  {
+   "task": "read",
+   "case": "quiet",
+   "target": "groq:openai/gpt-oss-20b",
+   "reason": "ok",
+   "seconds": 0.5,
+   "input_tokens": 1500,
+   "output_tokens": 249,
+   "passed": true,
+   "text": "The session ended in a near‑even split, with 31 names up and 30 down, a median gain of 0.1%. Cybersecurity led the rally, all nine names advancing 2.4% on average, while fintech and consumer internet fell 3.0% and 2.4% respectively, dragging the broader group lower. In the AI infrastructure space, PLTR’s 3.7% rise helped lift the group, but NBIS’s 4.0% drop kept the average down 0.8%.\n\nLyra’s score dynamics shifted most in the strong‑setup zone. PTC and SPOT moved into strong setups, each gaining 5 points, while five names—PINS, XYZ, AFRM, AMZN, and SOFI—fell out of that category, with AFRM, AMZN and SOFI also becoming invalidated. Watchlist setups grew by three, led by ESTC, DOCU and NOW, the latter jumping 27 points. Overall, 21 names weakened, 3 were invalidated, and 20 showed no signal at close."
+  },
+  {
+   "task": "item",
+   "case": "government-contract",
+   "target": "groq:openai/gpt-oss-20b",
+   "reason": "ok",
+   "seconds": 0.7,
+   "input_tokens": 1377,
+   "output_tokens": 265,
+   "passed": true,
+   "text": "{\"skip\":false,\"headline\":\"Harbour Systems Awarded $412 Million Contract for Autonomous Patrol Vessels\",\"lead\":\"Harbour Systems will build 38 autonomous patrol boats for a $412 million contract.\",\"what_happened\":\"The Example Defence Agency awarded Harbour Systems a $412 million contract to deliver 38 autonomous patrol vessels over 36 months, with the first six due within 12 months and an option for 20 additional boats not funded in this award.\",\"why_it_matters\":\"The contract moves autonomous patrol from trials to a fielded fleet, expanding the agency’s unmanned surface capabilities.\",\"risks\":\"Deliveries depend on constrained marine batteries, and the company did not disclose unit price, margin or milestone tie‑ins.\",\"not_disclosed\":\"Unit price, margin, milestone tie‑ins not disclosed\",\"listed\":false,\"exchange\":\"\",\"ticker\":\"\",\"theme\":\"other\",\"desk\":\"news\",\"lyra_symbols\":[] }"
+  },
+  {
+   "task": "item",
+   "case": "listed-results-with-advice",
+   "target": "groq:openai/gpt-oss-20b",
+   "reason": "ok",
+   "seconds": 0.4,
+   "input_tokens": 1416,
+   "output_tokens": 201,
+   "passed": true,
+   "text": "{\"skip\":false,\"headline\":\"Helix Compute\",\"lead\":\"Helix Compute reports Q3 revenue of $318.4 million, up 41% YoY.\",\"theme\":\"semiconductors\",\"desk\":\"news\",\"listed\":true,\"exchange\":\"Nasdaq\",\"ticker\":\"HLXC\",\"what_happened\":\"Revenue rose 41% to $318.4 million; gross margin fell to 27.5%; net income $22.1 million; backlog $1.9 billion; expects Q4 revenue $330–$350 million.\",\"why_it_matters\":\"Shows continued demand for liquid‑cooled AI data‑center infrastructure and growth prospects.\",\"risks\":\"Customer concentration, plant ramp timing, coolant unit availability.\",\"not_disclosed\":\"\",\"lyra_symbols\":[] }"
+  },
+  {
+   "task": "item",
+   "case": "private-funding-round",
+   "target": "groq:openai/gpt-oss-20b",
+   "reason": "ok",
+   "seconds": 0.7,
+   "input_tokens": 1397,
+   "output_tokens": 228,
+   "passed": true,
+   "text": "{\"skip\":false,\"headline\":\"Lumen Foundry\",\"lead\":\"Lumen Foundry raises $1.2 billion Series D to build photonic AI accelerators\",\"theme\":\"semiconductors\",\"desk\":\"news\",\"listed\":false,\"exchange\":\"\",\"ticker\":\"\",\"what_happened\":\"The private company raised $1.2 billion in a Series D round, valuing it at $9.8 billion, and will use the funds to complete its second chip L2 and reserve packaging capacity for two years.\",\"why_it_matters\":\"The funding enables Lumen Foundry to advance its photonic AI chip technology and potentially offer lower‑power solutions to data‑centre operators.\",\"risks\":\"Its chips depend on a single packaging supplier, and its power‑efficiency claim is based on its own tests.\",\"not_disclosed\":\"Revenue, losses, and sovereign fund terms are undisclosed.\",\"lyra_symbols\":[] }"
+  },
+  {
+   "task": "item",
+   "case": "weekly-roundup",
+   "target": "groq:openai/gpt-oss-20b",
+   "reason": "api_400",
+   "seconds": 0.2,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "passed": false,
+   "text": null
+  }
+ ]
+}

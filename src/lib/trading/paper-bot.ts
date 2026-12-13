@@ -122,7 +122,7 @@ export function requiresApproval(intent: OrderIntent, settings: TradingSettings 
  * Returns research_only / blocked_missing_evidence when the agent declines, blocked_by_risk when the
  * risk engine blocks, or proposed (with requiresApproval) when it is a valid paper candidate.
  */
-export async function proposeBotRun(params: { symbol: string; quantity: number; creds: AiCreds; owner: string }): Promise<BotRun> {
+export async function proposeBotRun(params: { symbol: string; quantity: number; creds: AiCreds; owner: string; identity?: string }): Promise<BotRun> {
   const data = await getDashboardData();
   const signal = data.signals.find((s) => s.symbol === params.symbol.toUpperCase());
   if (!signal) return { status: 'error', error: 'unknown_symbol' };
@@ -130,7 +130,7 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
   const referencePrice = signal.close;
   const signalSnapshot = { symbol: signal.symbol, score: signal.score, rsi: Math.round(signal.rsi), macdState: signal.macdState, status: signal.status, close: signal.close };
 
-  const verdictRun = await runTradeReadiness({ symbol: params.symbol, signalSnapshot, creds: params.creds });
+  const verdictRun = await runTradeReadiness({ symbol: params.symbol, signalSnapshot, creds: params.creds, ...(params.identity ? { identity: params.identity } : {}) });
   if (!verdictRun.ok) return { status: 'error', error: verdictRun.error };
   const verdict = verdictRun.result as { readiness?: string; reasons?: string[]; citations?: string[] };
   if (verdict.readiness !== 'paper_trade_eligible') {

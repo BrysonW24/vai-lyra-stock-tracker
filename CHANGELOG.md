@@ -18,6 +18,18 @@ Real filings, insider trades and news that names the right company.
 - Filings & Evidence lists what the scanned companies filed with SEC in the last 30 days, each opening the filing, in place of the example set.
 - A news story is filed only under the companies it names. Before, every story was filed under all 15 tracked names, so unrelated news showed as NVDA news.
 
+## [0.244.0] - 2026-12-13
+
+More of the AI writing on free open models.
+
+### Changed
+
+- A shadow run for the free evening briefing: The free evening briefing can run as a shadow: it reads the feeds, opens the pages, writes each item with an open model and runs the briefing guard, then publishes nothing and sends nothing. The run summary shows the guard pass rate and every source and wording check as counts.
+- Missed market reads catch up: If a market read is missed - a failed run, a day the site was down - a later run now writes it, as long as Lyra served that day's figures. It looks back up to five weekdays and never writes a read from figures it did not serve.
+- Scout reads, research summaries and paper-bot drafts on free open models: The scout card AI read, the research summary on a ticker page and the paper bot draft now answer on Lyra's free open models, with no key of your own. A key you add still answers first.
+- A scorecard for the free writers: The free market read and briefing items now get a scorecard per model: how often the writing passed Lyra's checks, the share of figures that were right, the share of sentences the checks cut, seconds and tokens per answer, and a zest score for whether it is worth reading - names, a few figures that carry the point, what moved, what is on the board, short sentences, lively verbs, no filler.
+- New checks record which model each AI route asks, so a paid key can only be used where it is allowed.
+
 ## [0.243.0] - 2026-12-13
 
 Clearer score dates and fewer duplicate actions.
@@ -4934,7 +4946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...HEAD
-[0.254.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.254.0
+[0.254.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...v0.254.0
+[0.244.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.244.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0

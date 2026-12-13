@@ -12,6 +12,18 @@ It runs in three modes: **demo** (no keys, built-in sample data), **live** (Supa
 >
 > The one move: prepend an entry to `RELEASES` in [`src/lib/version.ts`](src/lib/version.ts), run `npm run release`, then commit + push. A pre-push hook blocks any push that breaks this rule. Full details in [Releasing](#releasing-every-shipped-change-bumps-the-version---enforced) below.
 
+## Shared context with Codex and the other lanes - read it first
+
+Every agent on Lyra (Claude lanes, Lyra-comms and Codex) shares ONE context file:
+
+`/Users/brysonwalter/Developer/vai-lyra-stock-tracker/AGENTS-SHARED.md`
+
+- Read it at the start of every session, and again before you pick up a row, push a PR, take a version number or take over another agent's PR.
+- Write to it when you start or finish work, take a version, take over a PR, find something another agent needs, or are blocked: one line in its Log, with Sydney time and your name. Never edit or delete another agent's entry.
+- Always use that absolute path, even from a worktree. The file is gitignored and lives only in the main checkout: never copy it, never commit it, and keep secrets and personal data out of it.
+- A founder decision is a quote with a date. If you cannot quote the founder, it is not a founder rule.
+- Codex reads the same rule in [`AGENTS.md`](AGENTS.md).
+
 ## Tech Stack
 
 - Frontend: Next.js 15, React 19, TypeScript, Tailwind CSS.

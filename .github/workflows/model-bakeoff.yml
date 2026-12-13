@@ -20,6 +20,12 @@ name: Model bake-off
 # lyra-evals/sets/. The scorecards are uploaded beside the bake-off results. Paid models are never
 # run here (lyra-evals/founder-live-evals.sh is the founder's own script).
 #
+# FREE EVALS (suite: free-evals) score the free chain as it is meant to run - Groq's gpt-oss-120b
+# and Lyra's own Gemma 4 E4B on the runner, pinned as the free daily read pins it - on the same
+# fixtures, with the scorecard of workers/stock_scanner/free_evals.py: guard pass rate, figures
+# right, sentences cut, zest, seconds and tokens per answer, one row per job and model. Every
+# bake-off job ends with the same scorecard for its own models. Numbers only reach the summary.
+#
 # MANUAL ONLY. It is a measurement, not a schedule: run it when choosing or re-checking models.
 # Every model file and the llama.cpp build are pinned by revision and sha256. The fixtures are
 # public market data and invented articles (no holdings, no users), so the results file with the
@@ -27,6 +33,13 @@ name: Model bake-off
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: The bake-off (every candidate) or the free evals (the free chain, scored)
+        type: choice
+        default: bakeoff
+        options:
+          - bakeoff
+          - free-evals
       which:
         description: Which candidates to run
         type: choice
@@ -53,7 +66,7 @@ on:
         type: string
         default: ''
       only_targets:
-        description: Optional, comma-separated hosted targets to run instead of the default five (for example groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b)
+        description: Optional, comma-separated hosted targets to run instead of the default five (for example groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b); for free-evals, the free models to score instead of groq:openai/gpt-oss-120b,local:gemma-4-e4b-qat
         type: string
         default: ''
 
@@ -71,7 +84,7 @@ concurrency:
 
 jobs:
   local:
-    if: ${{ inputs.which != 'hosted' }}
+    if: ${{ inputs.suite != 'free-evals' && inputs.which != 'hosted' }}
     name: ${{ matrix.model.name }} on ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
@@ -148,6 +161,10 @@ jobs:
           BAKEOFF_CASES: ${{ inputs.only_cases }}
         run: python -m workers.stock_scanner.model_bakeoff
 
+      - name: Score the writing
+        if: ${{ !cancelled() && hashFiles('bakeoff-*.json') != '' }}
+        run: python -m workers.stock_scanner.free_evals score bakeoff-*.json
+
       - uses: actions/setup-node@v7
         if: ${{ !cancelled() && inputs.features }}
         with:
@@ -175,7 +192,7 @@ jobs:
           retention-days: 30
 
   hosted:
-    if: ${{ inputs.which != 'local' }}
+    if: ${{ inputs.suite != 'free-evals' && inputs.which != 'local' }}
     name: hosted free tiers
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -195,6 +212,10 @@ jobs:
           BAKEOFF_TASKS: ${{ inputs.tasks }}
           BAKEOFF_CASES: ${{ inputs.only_cases }}
         run: python -m workers.stock_scanner.model_bakeoff
+
+      - name: Score the writing
+        if: ${{ !cancelled() && hashFiles('bakeoff-*.json') != '' }}
+        run: python -m workers.stock_scanner.free_evals score bakeoff-*.json
 
       - uses: actions/setup-node@v7
         if: ${{ !cancelled() && inputs.features }}
@@ -231,5 +252,44 @@ jobs:
           path: |
             bakeoff-*.json
             lyra-evals/results/
+          if-no-files-found: warn
+          retention-days: 30
+
+  free-evals:
+    if: ${{ inputs.suite == 'free-evals' }}
+    name: free writers - evals
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-worker
+
+      # The floor of the free chain, pinned exactly as free-daily-read.yml pins it.
+      - uses: ./.github/actions/local-model
+        with:
+          repo: google/gemma-4-E4B-it-qat-q4_0-gguf
+          revision: 4b4a2c1d584be7264f87aac328a1bc739ce81b6c
+          file: gemma-4-E4B_q4_0-it.gguf
+          sha256: 676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee
+          reasoning-budget: '-1'
+
+      - name: Evals
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          FREE_EVAL_TARGETS: ${{ inputs.only_targets || 'groq:openai/gpt-oss-120b,local:gemma-4-e4b-qat' }}
+          FREE_EVAL_RESULTS: free-evals.json
+          FREE_EVAL_REPEATS: ${{ inputs.repeats }}
+          FREE_EVAL_TASKS: ${{ inputs.tasks }}
+        run: python -m workers.stock_scanner.free_evals run
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: free-evals
+          path: free-evals.json
           if-no-files-found: warn
           retention-days: 30
