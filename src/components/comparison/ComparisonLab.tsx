@@ -2,6 +2,7 @@
 import { TAP } from '@/lib/tap';
 
 import { useState, useEffect, useMemo } from 'react';
+import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
@@ -275,6 +276,7 @@ function ComparisonTable({ rows }: { rows: SignalRow[] }) {
                 <td className="px-3 py-2 text-ink-2">{statusLabel(s.status)}</td>
                 <td className="px-3 py-2">
                   {s.score} <span className={toneClass(s.scoreDelta)}>{formatSignedNumber(s.scoreDelta, 0)}</span>
+                  <AsOfMark open={s.priceFinal === false} scoredThrough={s.scoredThrough} className="block font-sans" />
                 </td>
                 <td className={`px-3 py-2 ${toneClass(s.priceChange1d)}`}>
                   {formatSignedPercent(s.priceChange1d)}
@@ -304,6 +306,7 @@ function ComparisonTable({ rows }: { rows: SignalRow[] }) {
                 <span>Score</span>
                 <span>
                   {s.score} <span className={toneClass(s.scoreDelta)}>{formatSignedNumber(s.scoreDelta, 0)}</span>
+                  <AsOfMark open={s.priceFinal === false} scoredThrough={s.scoredThrough} className="block font-sans" />
                 </span>
               </p>
               <p className="flex justify-between text-xs text-ink-title">

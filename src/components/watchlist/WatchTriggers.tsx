@@ -1,5 +1,6 @@
 'use client';
 
+import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -159,7 +160,7 @@ export function WatchTriggers(props: Props) {
                     <td className={cell}>{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                     <td className={`${cell} whitespace-normal`} data-level-gap>{levelGapText(item)}</td>
                     <td className={cell}>
-                      {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
+                      {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span><AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} className="block font-sans" />{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
                     </td>
                     <td className={cell}>
                       {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
@@ -218,7 +219,7 @@ export function WatchTriggers(props: Props) {
                 {props.simple && <p className="text-xs font-semibold text-accent" data-level-gap>Level gap: {levelGapText(item)}</p>}
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
-                  {item.scanned === false ? '-' : <>{item.signalScore}<span className={`block text-xs ${toneClass(item.scoreDelta)}`}>Score change {formatSignedNumber(item.scoreDelta, 0)}</span>{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
+                  {item.scanned === false ? '-' : <>{item.signalScore}<span className={`block text-xs ${toneClass(item.scoreDelta)}`}>Score change {formatSignedNumber(item.scoreDelta, 0)}</span><AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} className="block font-sans" />{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
                 </p>
                 <p className="text-xs text-accent">{mobileTriggerText(item)}</p>
               </div>
