@@ -37,7 +37,8 @@ describe('the one door', () => {
     answerMock.mockResolvedValue(answered('fine'));
     const reply = await askModel(SPEC, { fact: 'RSI 41' }, asker);
     expect(reply).toMatchObject({ ok: true, value: 'FINE', via: 'user' });
-    expect(answerMock).toHaveBeenCalledWith(creds, 'reader-1', { system: 'sys', prompt: 'RSI 41', maxTokens: 10, budgetTokens: 20 });
+    // The feature travels with the request, so the call telemetry (src/lib/ai/usage.ts) files it under that feature.
+    expect(answerMock).toHaveBeenCalledWith(creds, 'reader-1', { system: 'sys', prompt: 'RSI 41', maxTokens: 10, budgetTokens: 20, component: 'daily_brief' });
     expect(recordMock).toHaveBeenCalledTimes(1);
     expect(recordMock.mock.calls[0][0]).toMatchObject({ feature: 'daily_brief', promptVersion: 'test-v1', status: 'ok', inputTokens: 3, outputTokens: 4 });
   });

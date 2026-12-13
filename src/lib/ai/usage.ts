@@ -93,10 +93,14 @@ function commandsFor(day: string, component: string, provider: string, model: st
   ];
 }
 
-async function write(commands: (string | number)[][]): Promise<void> {
-  if (!sharedStoreConfigured()) return;
+/**
+ * Callers do not wait for this (`void recordAiCall(...)`), so nothing in it may reject: building the
+ * commands is inside the try as well, or a failure there would surface as an unhandled rejection.
+ */
+async function write(build: () => (string | number)[][]): Promise<void> {
   try {
-    await upstashPipeline(commands);
+    if (!sharedStoreConfigured()) return;
+    await upstashPipeline(build());
   } catch {
     // Telemetry is never a reason for an answer to fail.
   }
@@ -104,7 +108,7 @@ async function write(commands: (string | number)[][]): Promise<void> {
 
 /** Adds one model call to today's rollup. Never throws. */
 export async function recordAiCall(call: CallRecord, nowMs: number = Date.now()): Promise<void> {
-  await write(commandsFor(sydneyDay(nowMs), call.component, call.provider, call.model, callFields(call)));
+  await write(() => commandsFor(sydneyDay(nowMs), call.component, call.provider, call.model, callFields(call)));
 }
 
 /**
@@ -113,7 +117,7 @@ export async function recordAiCall(call: CallRecord, nowMs: number = Date.now())
  * (`fell_figures`), or the check cut the answer (`guard_cut`). Never throws.
  */
 export async function countAiOutcome(component: string, provider: string, model: string, outcome: ChainOutcome, nowMs: number = Date.now()): Promise<void> {
-  await write(commandsFor(sydneyDay(nowMs), component, provider, model, { [outcome]: 1 }));
+  await write(() => commandsFor(sydneyDay(nowMs), component, provider, model, { [outcome]: 1 }));
 }
 
 export interface UsageLine {
