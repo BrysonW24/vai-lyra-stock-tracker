@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.320.0] - 2026-12-14
+
+A simpler sign in and create account.
+
+### Changed
+
+- Sign in and create account have far fewer words, and follow your light or dark setting.
+- A wrong email or PIN is said under the box, and after creating an account the page asks you to check your email.
+
 ## [0.310.0] - 2026-12-13
 
 More building blocks: switches, fields and sheets.
@@ -5315,7 +5324,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.320.0...HEAD
+[0.320.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.320.0
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0

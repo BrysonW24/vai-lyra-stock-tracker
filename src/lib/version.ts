@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.320.0',
+    date: '2026-12-14',
+    title: 'A simpler sign in and create account',
+    highlights: [
+      'Sign in and create account have far fewer words, and follow your light or dark setting.',
+      'A wrong email or PIN is said under the box, and after creating an account the page asks you to check your email.',
+    ],
+  },
+  {
     version: '0.310.0',
     date: '2026-12-13',
     title: 'More building blocks: switches, fields and sheets',
