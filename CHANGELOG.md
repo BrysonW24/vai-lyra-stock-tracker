@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.273.0] - 2026-12-13
+
+Every app AI call counted: which model, how fast, what happened.
+
+### Changed
+
+- Each AI answer the app asks for now adds to a daily count per feature and model: calls, answers, failures, rate limits, time-outs, tokens and how long it took. Numbers and labels only, never the question or the answer, and a reader's own key is filed under one shared name.
+- The counts also say when the next free model had to answer, when an answer was cut by the checks and when the reader got the figures instead. They sit in the same daily rollup the nightly writers use, and /ai-ops shows the last seven days.
+- Counts are kept only where Lyra's shared store is set up. A failed count never slows or changes an answer.
+
 ## [0.269.0] - 2026-12-13
 
 The free writers report every model call to Langfuse.
@@ -5143,7 +5153,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...HEAD
+[0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.273.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0

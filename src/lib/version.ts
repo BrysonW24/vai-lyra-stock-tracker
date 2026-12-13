@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.273.0',
+    date: '2026-12-13',
+    title: 'Every app AI call counted: which model, how fast, what happened',
+    highlights: [
+      'Each AI answer the app asks for now adds to a daily count per feature and model: calls, answers, failures, rate limits, time-outs, tokens and how long it took. Numbers and labels only, never the question or the answer, and a reader\'s own key is filed under one shared name.',
+      'The counts also say when the next free model had to answer, when an answer was cut by the checks and when the reader got the figures instead. They sit in the same daily rollup the nightly writers use, and /ai-ops shows the last seven days.',
+      'Counts are kept only where Lyra\'s shared store is set up. A failed count never slows or changes an answer.',
+    ],
+  },
+  {
     version: '0.269.0',
     date: '2026-12-13',
     title: 'The free writers report every model call to Langfuse',

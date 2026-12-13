@@ -71,6 +71,7 @@ import { completeFromPool, resetFreePoolForTests } from '../free-pool';
 import { askModel, type PromptSpec } from '../model';
 import { answerWith } from '../answer';
 import { ProviderHttpError } from '../gateway';
+import { withTraceLabels } from '../langfuse/labels';
 import { resetRateLimits } from '@/lib/ratelimit';
 
 /** 13 Dec 2026, 1:30am in Sydney and still 12 Dec in UTC: the rollup files it under Sydney's day. */
@@ -199,7 +200,8 @@ describe('telemetry never costs an answer', () => {
 describe('where the app makes its calls', () => {
   it('the free pool records each model it asks, under the feature that asked', async () => {
     sent.replies = [new ProviderHttpError('openai', 429, 30), 'an answer'];
-    const out = await completeFromPool({ system: 's', prompt: 'p', maxTokens: 10, component: 'circle_chat' });
+    // The feature comes from the labels the caller sets for tracing, the way the circle chat sets them.
+    const out = await withTraceLabels({ component: 'circle_chat' }, () => completeFromPool({ system: 's', prompt: 'p', maxTokens: 10 }));
     expect(out.ok).toBe(true);
     await settle();
     expect(await line('circle_chat', 'first-model')).toMatchObject({ calls: 1, failed: 1, rateLimited: 1 });
@@ -233,7 +235,8 @@ describe('where the app makes its calls', () => {
 
   it("files a reader's own key under one name, so an unusual model id cannot point at one reader", async () => {
     sent.replies = ['an answer'];
-    await answerWith({ provider: 'openai', apiKey: 'reader-own-key', model: 'ft:gpt-4o-mini:acme::abc123', source: 'user' }, 'reader-1', { system: 's', prompt: 'p', maxTokens: 10, budgetTokens: 10, component: 'chat' });
+    const own = { provider: 'openai', apiKey: 'reader-own-key', model: 'ft:gpt-4o-mini:acme::abc123', source: 'user' } as const;
+    await withTraceLabels({ component: 'chat' }, () => answerWith(own, 'reader-1', { system: 's', prompt: 'p', maxTokens: 10, budgetTokens: 10 }));
     await settle();
     const lines = (await loadAiUsage(1)).lines;
     expect(lines).toEqual([expect.objectContaining({ component: 'chat', provider: 'openai', model: 'own-key', calls: 1, ok: 1 })]);
