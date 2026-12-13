@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.251.0] - 2026-12-13
+
+The chat guard stops plain trade instructions and lets refusals through.
+
+### Changed
+
+- Answers that tell you to buy, sell or move your money (Sell Samsung now, move your money into Europe, wait for a dip and then buy) are stopped, and a forecast like will keep beating the US is removed.
+- A plain refusal such as I cannot give financial advice is no longer stopped as if it were advice.
+- A word or figure quoted from a headline, such as doubles or 1.6T, keeps its sentence when the headline itself says it.
+
 ## [0.250.0] - 2026-12-13
 
 Plainer pages for someone new.
@@ -4973,7 +4983,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.250.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...HEAD
+[0.251.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.250.0...v0.251.0
 [0.250.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...v0.250.0
 [0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...v0.249.0
 [0.248.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.245.0...v0.248.0
