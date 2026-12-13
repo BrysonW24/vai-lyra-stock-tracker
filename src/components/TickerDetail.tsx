@@ -172,7 +172,7 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
                         sourceText={isStoredRead(signal, solo) ? STORED_HOURLY_RSI_SOURCE : undefined}
                       />
                     </span>
-                    <span className="inline-flex items-center gap-1 text-ink-3">MACD Hist <MetricHelp moduleId="macd-histogram" /></span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">MACD Histogram <MetricHelp moduleId="macd-histogram" /></span>
                     <span className="inline-flex flex-wrap items-center justify-end gap-1 text-right text-ink-title">
                       {formatNumber(signal.macdHistogram, 2)} {trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}
                       <MacdFigureSource signal={signal} solo={solo} />

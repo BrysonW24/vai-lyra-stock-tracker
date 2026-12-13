@@ -104,12 +104,12 @@ describe('ModelLab', () => {
 
   it('queued run steps explain when they open and refuse an early click', () => {
     renderLab();
-    const queued = screen.getAllByRole('button').find((button) => button.textContent?.includes('Queued — opens when this step is reached')) as HTMLButtonElement;
+    const queued = screen.getAllByRole('button').find((button) => button.textContent?.includes('Queued - starts when the run reaches this step')) as HTMLButtonElement;
     expect(queued).toBeTruthy();
     expect(queued.disabled).toBe(false);
     expect(queued.getAttribute('aria-disabled')).toBe('true');
     const reason = document.getElementById(queued.getAttribute('aria-describedby') ?? '');
-    expect(reason?.textContent).toBe('Queued — opens when this step is reached');
+    expect(reason?.textContent).toBe('Queued - starts when the run reaches this step');
     queued.focus();
     expect(document.activeElement).toBe(queued);
     fireEvent.click(queued);

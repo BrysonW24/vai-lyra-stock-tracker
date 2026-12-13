@@ -142,7 +142,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
           ? {
               title: 'Notification limits',
               subtitle:
-                'Solo shows signal changes only while the console is open. Background delivery belongs to Community.',
+                'Solo shows signal changes only while Lyra is open. Background delivery belongs to Community.',
             }
       : SECTION_HEADERS[section];
   const [profile, setProfile] = useState<AccountProfile>(DEFAULT_PROFILE);
@@ -754,7 +754,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
             subtitle={
               isSupabaseConfigured()
                 ? 'Get signal alerts on Telegram or WhatsApp. Stored to your account only.'
-                : 'Solo shows signal changes in the console; it does not send background notifications.'
+                : 'Solo shows signal changes while Lyra is open; it does not send background notifications.'
             }
           >
             {isSupabaseConfigured() ? (
@@ -768,7 +768,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                   Solo has no account or server-side destination, so it cannot
                   deliver push, Telegram, WhatsApp, or scheduled digests. Your
                   watchlist and signal changes remain available when you open
-                  this console.{' '}
+                  Lyra.{' '}
                   {/* Real link even when the richer SoloUpgradeCta card is dark (its env flag is
                       off by default) - the upgrade journey must never dead-end as plain text
                       (2026-07-27 audit V12 fix). */}

@@ -1,5 +1,6 @@
 'use client';
 
+import { refusedPaste } from '@/lib/pasted-number';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
@@ -53,6 +54,12 @@ export function AddHoldingForm() {
   const [pending, setPending] = useState<{ held: number } | null>(null);
   // A number box holds '' for a half-typed value such as "1e" (validity.badInput). That is not a blank: remember it.
   const badInput = useRef<Record<string, boolean>>({});
+  const [pasted, setPasted] = useState<Record<string, string | null>>({});
+  const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const { name } = e.currentTarget;
+    const note = refusedPaste(e);
+    setPasted((prev) => ({ ...prev, [name]: note }));
+  };
   /** What is wrong with the boxes. With "I don't know my cost" ticked the price box is off, so it is never wrong. */
   const check = () => {
     const found = holdingProblems(formData, localToday());
@@ -82,6 +89,7 @@ export function AddHoldingForm() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     badInput.current[name] = e.target.validity?.badInput === true;
+    setPasted((prev) => ({ ...prev, [name]: null }));
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -267,6 +275,7 @@ export function AddHoldingForm() {
           placeholder="Quantity"
           name="quantity"
           type="number"
+          onPaste={onPaste}
           inputMode="decimal"
           step="any"
           value={formData.quantity}
@@ -274,7 +283,7 @@ export function AddHoldingForm() {
           required
         />
       </label>
-      <FieldError id="add-holding-quantity-error" message={problems.quantity} />
+      <FieldError id="add-holding-quantity-error" message={pasted.quantity ?? problems.quantity} />
       </div>
       <div>
       <label className="grid gap-1">
@@ -285,6 +294,7 @@ export function AddHoldingForm() {
           placeholder="Average buy price"
           name="averageBuyPrice"
           type="number"
+          onPaste={onPaste}
           inputMode="decimal"
           step="any"
           value={noCost ? '' : formData.averageBuyPrice}
@@ -293,7 +303,7 @@ export function AddHoldingForm() {
           required={!noCost}
         />
       </label>
-      <FieldError id="add-holding-averageBuyPrice-error" message={problems.averageBuyPrice} />
+      <FieldError id="add-holding-averageBuyPrice-error" message={pasted.averageBuyPrice ?? problems.averageBuyPrice} />
       </div>
       {canSkipCost && (
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink-2">
@@ -319,6 +329,7 @@ export function AddHoldingForm() {
           placeholder="Brokerage / fees"
           name="brokerageFee"
           type="number"
+          onPaste={onPaste}
           inputMode="decimal"
           step="any"
           value={noCost ? '' : formData.brokerageFee}
@@ -327,7 +338,7 @@ export function AddHoldingForm() {
         />
       </label>
       {noCost && <p className="text-xs text-ink-3" data-fee-off>With no cost saved, fees are left out too.</p>}
-      <FieldError id="add-holding-brokerageFee-error" message={problems.brokerageFee} />
+      <FieldError id="add-holding-brokerageFee-error" message={pasted.brokerageFee ?? problems.brokerageFee} />
       </div>
       <div>
       <label className="grid gap-1">

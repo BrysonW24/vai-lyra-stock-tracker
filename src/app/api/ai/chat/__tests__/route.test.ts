@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   authenticated: false,
   aiIncluded: false,
   poolAvailable: true,
+  /** Ask Lyra's mode in the switch file (src/lib/ai/ai-components.json), when a test needs one it does not ship with. */
+  chatMode: null as null | 'open' | 'paid' | 'byok',
   loadReaderCard: vi.fn(),
   quote: null as unknown,
 }));
@@ -32,6 +34,10 @@ vi.mock('@/lib/ai/free-pool', () => ({
   poolTargets: () => [{ provider: 'groq', model: 'openai/gpt-oss-120b' }],
 }));
 vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
+vi.mock('@/lib/ai/components', async (original) => {
+  const real = await original<typeof import('@/lib/ai/components')>();
+  return { ...real, componentMode: (id: Parameters<typeof real.componentMode>[0]) => mocks.chatMode ?? real.componentMode(id) };
+});
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => mocks.data }));
 vi.mock('@/lib/market-context-live', async () => {
   const { demoMarketContext } = await import('@/lib/market-context');
@@ -114,13 +120,21 @@ describe('POST /api/ai/chat with the free pool', () => {
       mocks.poolAvailable = false;
       expect((await ask('What does the scan show?', { ai })).figuresOnly).toBe(true);
       expect(mocks.answerWith).not.toHaveBeenCalled();
+      // Out of free mode, the house key answers this entitled reader only when the switch puts chat on `paid`.
+      mocks.chatMode = 'paid';
       await ask('What does the scan show?');
       expect(mocks.answerWith.mock.calls.at(-1)?.[0]).toMatchObject({ source: 'hosted_openai' });
+      // On `open` (what every component ships with) it never does: the reader gets the engine's figures.
+      mocks.answerWith.mockClear();
+      mocks.chatMode = 'open';
+      expect((await ask('What does the scan show?')).figuresOnly).toBe(true);
+      expect(mocks.answerWith).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
       mocks.authenticated = false;
       mocks.aiIncluded = false;
       mocks.poolAvailable = true;
+      mocks.chatMode = null;
     }
   });
 

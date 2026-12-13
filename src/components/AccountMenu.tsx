@@ -4,7 +4,7 @@ import { TAP } from '@/lib/tap';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, BellRing, BrainCircuit, Compass, LogIn, LogOut, Settings, Wand2 } from 'lucide-react';
+import { Activity, BellRing, BrainCircuit, Compass, LogIn, LogOut, Rss, Settings, Wand2 } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
 import { ALERT_MODES, readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
@@ -101,7 +101,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
 
   const soloMode = !isSupabaseConfigured();
   const demoTour = !soloMode && session === 'out';
-  const label = name.trim() || (soloMode ? 'Your console' : demoTour ? 'Demo tour' : 'Your account');
+  const label = name.trim() || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
   const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
 
   return (
@@ -228,6 +228,15 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
           >
             <BellRing size={15} className="text-ink-3" /> {soloMode ? 'Notification limits' : 'Notifications'}
+          </Link>
+          {/* Row 520, A8: on a phone the Live Wire bell is not in the bar, so the menu carries it. */}
+          <Link
+            href="/wire"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 sm:hidden"
+          >
+            <Rss size={15} className="text-ink-3" /> Live Wire
           </Link>
           <Link
             href="/account/ai"

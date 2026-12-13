@@ -406,12 +406,20 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.266.0  2026-12-13  Groundwork for a tuned free writer
+0.265.0  2026-12-13  IPOs: no profit figures is not zero
+0.264.0  2026-12-13  Every AI answer in the app is now on the record in Langfuse
+0.263.0  2026-12-13  The nightly AI writers can report how each call went
+0.261.0  2026-12-13  One switch for who answers each AI feature, open models by default
 0.260.0  2026-12-13  The AI checks run on every change, and the guardrails are locked
 0.259.0  2026-12-13  The free AI models are now graded on what a reader needs
 0.258.0  2026-12-13  Mutes on your message log, and a digest that says who it reached
+0.257.0  2026-12-13  Currencies, price dates and counts read true
 0.256.0  2026-12-13  The weekly stock list writes again, and worker reads count every row
+0.255.0  2026-12-13  The Apple system typeface, and light by default
 0.254.0  2026-12-13  Real filings, insider trades and news that names the right company
 0.253.0  2026-12-13  Every free-model call is on the record
+0.252.0  2026-12-13  A calmer phone bar and Simple screens that show what moved
 0.251.0  2026-12-13  The chat guard stops plain trade instructions and lets refusals through
 0.250.0  2026-12-13  Plainer pages for someone new
 0.249.0  2026-12-13  The content review runs on free models
@@ -868,7 +876,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(461 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(469 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

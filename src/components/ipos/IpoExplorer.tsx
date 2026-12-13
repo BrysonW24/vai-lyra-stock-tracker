@@ -214,7 +214,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     {
       key: 'profitable',
       faces: [
-        { label: 'Profitable', value: profitableIpos.length.toString(), detail: profitKnown.length === 0 ? 'No profit figures in this set' : `${Math.round((profitableIpos.length / profitKnown.length) * 100)}% of the ${profitKnown.length} with figures`, tone: 'text-positive' },
+        profitKnown.length === 0
+          ? { label: 'Profitable', value: '-', detail: 'No profit figures in this set', tone: 'text-ink-3' }
+          : { label: 'Profitable', value: profitableIpos.length.toString(), detail: `${Math.round((profitableIpos.length / profitKnown.length) * 100)}% of the ${profitKnown.length} with figures`, tone: 'text-positive' },
         fastestGrowth
           ? { label: 'Top grower', value: fastestGrowth.symbol, detail: `${formatPercent(fastestGrowth.revenueGrowthPct ?? 0)} revenue YoY`, tone: 'text-positive' }
           : { label: 'Top grower', value: '-', detail: '-', tone: 'text-ink-3' },

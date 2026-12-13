@@ -236,7 +236,7 @@ export function doublingSentence(annualRatePercent: number): string {
   const { doublingTimeYears } = calculateRule72(annualRatePercent);
   return doublingTimeYears === null
     ? 'At this rate the money does not double.'
-    : `At ${annualRatePercent.toFixed(2)}%, money doubles roughly every ${doublingTimeYears.toFixed(1)} years.`;
+    : `At ${annualRatePercent.toFixed(1)}%, money doubles roughly every ${doublingTimeYears.toFixed(1)} years.`;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { TickerLogo } from '@/components/TickerLogo';
+import { DataMark } from '@/components/phone/DataLabel';
 
 /**
  * Artistic trading view for the light premium "Why Lyra" band.
@@ -73,10 +74,11 @@ export function ArtisticTradingView() {
             <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
             <p className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">1D · momentum recovery</p>
           </div>
-          {/* Honesty chip: the candles, percent, score and RSI on this panel are an authored
-              illustration of the product, not a live NVDA reading (2026-08-11 audit). */}
-          <span className="ml-auto rounded-full border border-[#B7893B]/40 bg-[#F5E9D2]/80 px-2 py-0.5 font-mono text-xs uppercase tracking-[0.12em] text-[#8A6420]">
-            Illustrative
+          {/* Honesty mark: the candles, percent, score and RSI on this panel are an authored
+              illustration of the product, not a live NVDA reading (2026-08-11 audit). Row 518, D2:
+              the shared Example mark, same shape and place as every other example on Lyra. */}
+          <span className="ml-auto">
+            <DataMark kind="example" />
           </span>
         </div>
 

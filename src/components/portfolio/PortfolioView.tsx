@@ -23,6 +23,7 @@ import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { EmptyState } from '@/components/phone/EmptyState';
 import { SKELETON } from '@/components/phone/Figure';
@@ -151,6 +152,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const statusFor = (h: PortfolioHolding) => planStatus(planRead, h.symbol, h.currentPrice, h.currency, todayIso, splitHistory(h.symbol));
 
   const quotes = useSoloQuotes(data.signals, soloMode);
+  const deviceCurrency = useDeviceCurrency(soloMode);
 
   useEffect(() => {
     function sync() {
@@ -251,7 +253,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // Unpriced rows are left out of the totals, and currencies are shown side by side.
   const totals = totalsByCurrency(holdings);
   // More than one currency and the day's rate: one combined figure in the account's currency, said with the rate and its day.
-  const converted = totals.length > 1 && data.fx ? bookOf(data, holdings) : null;
+  const converted = totals.length > 1 && data.fx ? bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, holdings) : null;
   const together = converted;
   const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && quotes[holding.symbol]?.split?.state === 'unknown';
   const unresolvedNames = holdings.filter(splitUnresolved).map((holding) => holding.symbol);
@@ -541,7 +543,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {formatCurrency(holding.currentPrice, holding.currency)}
                           {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
-                        <td className="px-3 py-2">{splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}</td>
+                        <td className="px-3 py-2">
+                          {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}
+                          {/* Without the price column, the value carries the price's date. */}
+                          {shown('current') === 'hidden' && Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
+                        </td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
                           {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
                         </td>

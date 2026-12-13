@@ -132,7 +132,7 @@ export function ActivationSequence({ mode = 'outro', onDone }: { mode?: 'intro' 
                 onClick={handleFinish}
                 className="px-6 py-3 rounded-cell bg-[image:var(--lyra-cta-gradient)] text-white text-sm font-semibold uppercase tracking-[0.16em] shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 w-full md:w-auto"
               >
-                {mode === 'intro' ? 'Set up my console' : 'Enter Command Centre'}
+                {mode === 'intro' ? 'Set up Lyra' : 'Open Lyra'}
               </button>
               <button
                 onClick={handleReplay}

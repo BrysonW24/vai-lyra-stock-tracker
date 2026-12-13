@@ -23,6 +23,53 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.266.0',
+    date: '2026-12-13',
+    title: 'Groundwork for a tuned free writer',
+    highlights: [
+      'Lyra can now turn the free writers\' own work into training files for a tuned open model: only answers that passed every check with nothing cut, from openly licensed models, never a reader\'s words and never a paid model\'s output, split by day so a model is never tested on a day it learned from.',
+      'Nothing is trained yet: better prompts and better open models come first, and a tuned model only takes a job if it beats them on a held-out test. The plan is in lyra-evals/FINE-TUNE-PLAN.md.',
+    ],
+  },
+  {
+    version: '0.265.0',
+    date: '2026-12-13',
+    title: 'IPOs: no profit figures is not zero',
+    highlights: [
+      'When none of the listed companies has a profit figure, the Profitable tile shows a dash instead of 0.',
+      'A company with no profit figure now reads n/a in its detail instead of "Not yet".',
+    ],
+  },
+  {
+    version: '0.264.0',
+    date: '2026-12-13',
+    title: 'Every AI answer in the app is now on the record in Langfuse',
+    highlights: [
+      'Each AI answer the app gives - chat, signal explanations, briefs, the circle chat and the rest - now leaves a record in Lyra\'s own Langfuse project: which feature asked, which model answered, how long it took, the tokens it used, whether it worked, and whether it passed Lyra\'s checks. Nothing on screen changes.',
+      'Numbers and labels only: no question, answer or anything you wrote is sent. If Langfuse is down or not set up, every answer comes back exactly as before.',
+      'The free evening briefing and the free market read pass the same switches to their nightly runs, and a hand-started check proves the whole path by sending one test record and reading it back.',
+    ],
+  },
+  {
+    version: '0.263.0',
+    date: '2026-12-13',
+    title: 'The nightly AI writers can report how each call went',
+    highlights: [
+      'The nightly jobs that write with AI can now send Lyra\'s own Langfuse project a record of each call: which model answered, how long it took, how many tokens it used, whether it worked, and how the checks scored it. Nothing on screen changes yet; the jobs start sending once they are wired to it.',
+      'A record carries numbers and labels only. No question, answer or anything a reader wrote is sent, a reader who has opted out sends nothing, and emails, phone numbers and account ids are taken out of the few labels that do go.',
+      'Tracing never gets in the way: with no Langfuse keys, or if Langfuse is down, the AI call still finishes as before. A monthly cap keeps it inside the free plan: past 40,000 units only failures are recorded, and at 48,000 it stops until the month turns.',
+    ],
+  },
+  {
+    version: '0.261.0',
+    date: '2026-12-13',
+    title: 'One switch for who answers each AI feature, open models by default',
+    highlights: [
+      'Every AI feature now answers on free open models by default: Ask Lyra, the daily brief, why a name scored what it did, the findings layout, research summaries, the paper bot, scout briefs, the market story, Smart Money and circle chat. A key Lyra pays for is no longer used behind them when the free models are busy - you get the feature\'s figures-only answer instead.',
+      'Each feature can be moved on its own to a paid model or to your own key, from one file. A key you add in Settings still answers first.',
+    ],
+  },
+  {
     version: '0.260.0',
     date: '2026-12-13',
     title: 'The AI checks run on every change, and the guardrails are locked',
@@ -51,6 +98,18 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.257.0',
+    date: '2026-12-13',
+    title: 'Currencies, price dates and counts read true',
+    highlights: [
+      'Solo Home now counts Australian and US holdings in one total, with the same exchange rate as the Portfolio page.',
+      'Trades saved on this device keep their currency, so an ASX trade reads in Australian dollars.',
+      'Prices on Home, Portfolio and Watchlist say which session they are from, and news older than a day is no longer marked live.',
+      'A pasted figure a box cannot read is refused with a reason, and entry prices are prefilled without long decimal tails.',
+      'The calendar only warns about names it can list, and the market read says how many names it covers.',
+    ],
+  },
+  {
     version: '0.256.0',
     date: '2026-12-13',
     title: 'The weekly stock list writes again, and worker reads count every row',
@@ -58,6 +117,15 @@ export const RELEASES: Release[] = [
       'The weekly reference stock list stopped at the ASX: Finnhub answers a list outside the plan with the same 401 as a wrong key, so every run threw away the US list it already had and wrote nothing. A 401 on one exchange is now that exchange refused; the key counts as refused only when no list answered. The ASX code is corrected to AX.',
       'A database set to send fewer than 1000 rows per response used to end every paged worker read after its first page, silently. A short page is now checked with a one-row read, and a capped server is read to the end with a warning.',
       'The nightly component efficacy ledger read at most 20,000 outcomes and 20,000 scores, so once a table passed that its counts and win rates covered only part of the evidence. It now reads both tables to the end.',
+    ],
+  },
+  {
+    version: '0.255.0',
+    date: '2026-12-13',
+    title: 'The Apple system typeface, and light by default',
+    highlights: [
+      'Lyra is now set in the Apple system typeface everywhere, including the figures that used a typewriter face. Numbers still line up.',
+      'Lyra opens light until you choose otherwise, whatever your device is set to. If you chose dark, it stays dark.',
     ],
   },
   {
@@ -80,6 +148,18 @@ export const RELEASES: Release[] = [
       'Each call a nightly job makes to an open model adds one line to its run summary: the job, provider, model, outcome, seconds and tokens, never the text.',
       'With the shared store configured, the calls also add up per Sydney day, job and model for 30 days in the same shape the app uses - successes, failures, rate limits, timeouts and how quickly each answered - and one command reads the last week back.',
       'The free read now names its writer by model, not by the file the runner loaded it from.',
+    ],
+  },
+  {
+    version: '0.252.0',
+    date: '2026-12-13',
+    title: 'A calmer phone bar and Simple screens that show what moved',
+    highlights: [
+      'On a phone the top bar is the logo, search and your account. The alert pill and Live Wire move into the account menu.',
+      'Simple Home lists the three biggest moves among the names Lyra scans when there are no live headlines, and each Simple watchlist row leads with a bar showing where the price sits against your level.',
+      'Plainer words: MACD Histogram in full, no "console" in app copy, and /transparency names what was measured instead of the old action words. A queued Model Lab step says it starts when the run reaches it.',
+      'Today says so in words when market data could not be read, using the shared screen frame, which now has an unavailable state.',
+      'The example chart on the welcome page carries the same Example mark as every other example in Lyra, instead of its own "Illustrative" chip.',
     ],
   },
   {

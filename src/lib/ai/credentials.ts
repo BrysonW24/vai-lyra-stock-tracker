@@ -1,5 +1,6 @@
 import { DEFAULT_MODELS, SUPPORTED_PROVIDERS, type AiProvider } from '@/lib/ai/gateway';
 import { freePoolAvailable, poolTargets } from '@/lib/ai/free-pool';
+import { componentMode, type AiComponentId } from '@/lib/ai/components';
 
 type AiMode = 'free' | 'byo' | 'off' | 'hosted';
 
@@ -29,6 +30,14 @@ export interface ResolveOptions {
    * charge the pool's per-caller caps and run the output guards may use it.
    */
   allowFreePool?: boolean;
+  /**
+   * The AI component asking, as the switch file names it (src/lib/ai/ai-components.json). Its mode
+   * decides who may answer: `open` (the default) never uses a key Lyra pays for, `paid` lets the house
+   * key answer an entitled reader, `byok` answers only with the reader's own key. Every route names
+   * one. Left out, the resolver behaves as it did before the switch (a house key for an entitled
+   * reader), which only tests still rely on.
+   */
+  component?: AiComponentId;
 }
 
 export interface ResolvedAiCredentials {
@@ -93,6 +102,10 @@ export function getAiRuntimeStatus() {
 /**
  * Server-side AI credential resolution.
  *
+ * The switch file (src/lib/ai/ai-components.json, through `opts.component`) goes first: a component in
+ * `byok` mode is answered by the reader's own key or not at all, and only a component in `paid` mode
+ * may reach a key Lyra pays for. Every component is `open` by default.
+ *
  * Priority: a browser-provided BYOK key always wins (the user pays, so any model is fine).
  * Next, an AUTHENTICATED and ENTITLED caller gets Lyra's hosted OpenAI key or the shared Google
  * key, exactly as before the free pool existed - the pool takes nothing away from anyone. When a
@@ -119,11 +132,16 @@ export function resolveAiCredentials(
     return { provider, apiKey: userKey, model: MODEL_ID_RE.test(rawModel) ? rawModel : undefined, source: 'user' };
   }
 
+  // The switch: `byok` answers with the reader's own key or not at all; only `paid` may use a house key.
+  const mode = opts.component ? componentMode(opts.component) : null;
+  if (mode === 'byok') return { provider, apiKey: '', model: undefined, source: 'none' };
+  const houseAllowed = mode === null || mode === 'paid';
+
   const poolOpen = Boolean(opts.allowFreePool) && freePoolAvailable();
 
   // A server key requires an authenticated session AND an AI-included entitlement (trial or
   // granted). A signed-in user past their trial never reaches it, exactly like Solo.
-  if (opts.authenticated && opts.aiIncluded) {
+  if (houseAllowed && opts.authenticated && opts.aiIncluded) {
     let house: ResolvedAiCredentials | null = null;
     if (provider === 'openai') {
       const hostedKey = clean(process.env.OPENAI_API_KEY);

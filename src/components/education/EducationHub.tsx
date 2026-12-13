@@ -235,10 +235,10 @@ export function EducationHub({ signals }: EducationHubProps) {
               </p>
             </div>
 
-            {/* How Console Uses It */}
+            {/* How Lyra uses it */}
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8190a0]">
-                How this console uses it
+                How Lyra uses it
               </p>
               <p className="mt-2 font-mono text-sm leading-relaxed text-[#dbe5ee]">
                 {selectedModule.howConsoleUsesIt}

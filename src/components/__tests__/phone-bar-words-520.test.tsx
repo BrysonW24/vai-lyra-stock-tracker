@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+/**
+ * Row 520 (audit v5 A8, A9). On a phone the top bar is logo, search and account: the alert pill and
+ * the Live Wire bell leave the bar below 640px and the account menu lists Live Wire instead. The
+ * reader-facing words drop the leftovers the 13 Dec walk found: "MACD Hist", "this console" and the
+ * "Buy Review / Watch / Do Not Add" line on /transparency.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountMenu } from '@/components/AccountMenu';
+import { AppShellClient } from '@/components/AppShellClient';
+import { buildAiSystemCard, renderSystemCardMarkdown } from '@/lib/ai/system-card';
+import type { DashboardData } from '@/types/scanner';
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true, createSupabaseBrowserClient: () => null }));
+vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
+vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
+vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
+vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
+
+const data = { generatedFrom: 'supabase', latestRun: { finishedAt: null, status: 'success', timeframe: '1h' } } as unknown as DashboardData;
+
+/** Shown at `width` px: false when an ancestor is display:none at that width by its Tailwind classes. */
+function shownAt(el: HTMLElement, width: number): boolean {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const classes = node.className && typeof node.className === 'string' ? node.className.split(/\s+/) : [];
+    const hiddenBase = classes.includes('hidden');
+    const shownFromSm = classes.some((c) => /^sm:(?:flex|grid|inline-flex|inline|block|contents)$/.test(c));
+    const hiddenFromSm = classes.includes('sm:hidden');
+    if (width < 640 && hiddenBase) return false;
+    if (width >= 640 && hiddenBase && !shownFromSm) return false;
+    if (width >= 640 && hiddenFromSm) return false;
+  }
+  return true;
+}
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  });
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true })));
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the phone top bar is logo, search and account (A8)', () => {
+  it('keeps the alert pill and Live Wire bell out of the bar below 640px and in it from 640px', () => {
+    render(
+      <AppShellClient data={data} viewMode="simple" shortNav={false}>
+        <p>page</p>
+      </AppShellClient>,
+    );
+    const header = document.querySelector('header')!;
+    const wire = header.querySelector<HTMLElement>('[aria-label="Live Wire"]')!;
+    expect(shownAt(wire, 375)).toBe(false);
+    expect(shownAt(wire, 768)).toBe(true);
+
+    const shownOnPhone = [...header.querySelectorAll<HTMLElement>('a, button, input')]
+      .filter((el) => shownAt(el, 375))
+      .map((el) => el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.textContent?.trim());
+    expect(shownOnPhone).toContain('Account menu');
+    expect(shownOnPhone).not.toContain('Live Wire');
+    expect(shownOnPhone.some((label) => /^Alerts|^Solo/.test(label ?? ''))).toBe(false);
+  });
+
+  it('lists Live Wire in the account menu on a phone only', () => {
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /Account menu/ }));
+    const wire = screen.getByRole('menuitem', { name: /Live Wire/ });
+    expect(wire.getAttribute('href')).toBe('/wire');
+    expect(shownAt(wire, 375)).toBe(true);
+    expect(shownAt(wire, 768)).toBe(false);
+  });
+});
+
+describe('the words a reader meets (A9 leftovers)', () => {
+  it('the /transparency doctrine names measured states, not "Buy Review / Watch / Do Not Add"', () => {
+    const markdown = renderSystemCardMarkdown(buildAiSystemCard());
+    expect(markdown).not.toMatch(/Buy Review|Do Not Add/);
+    expect(markdown).toContain('never "buy now"');
+    expect(markdown).not.toContain('—');
+  });
+});

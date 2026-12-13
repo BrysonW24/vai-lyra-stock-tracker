@@ -1,0 +1,31 @@
+{
+  "description": "The Langfuse score configs for project Lyra: one per score name the tracers send (SCORE_NAMES in workers/stock_scanner/langfuse_trace.py and src/lib/ai/langfuse/shape.ts, which both test suites hold to this list). The manual Langfuse smoke workflow creates any that are missing, by name; it never edits or archives one that exists.",
+  "configs": [
+    {
+      "name": "accuracy",
+      "dataType": "NUMERIC",
+      "minValue": 0,
+      "maxValue": 1,
+      "description": "Share of the answer's claims that match the expected answer or the engine's figures, from an eval case or the LLM judge. Under 0.5 counts as a failure."
+    },
+    {
+      "name": "faithfulness",
+      "dataType": "NUMERIC",
+      "minValue": 0,
+      "maxValue": 1,
+      "description": "Is every statement supported by the facts the model was given? 1 is fully grounded. Under 0.5 counts as a failure."
+    },
+    {
+      "name": "zest",
+      "dataType": "NUMERIC",
+      "minValue": 0,
+      "maxValue": 1,
+      "description": "Worth reading: names, a few figures that carry the point, what moved, short lively sentences, no filler. Under 0.5 counts as a failure."
+    },
+    {
+      "name": "guard_pass",
+      "dataType": "BOOLEAN",
+      "description": "Did the answer pass Lyra's guard and its check (no advice, no forecasts, no invented numbers)? False counts as a failure."
+    }
+  ]
+}

@@ -174,6 +174,7 @@ export async function POST(request: NextRequest) {
       authenticated,
       aiIncluded: guard.aiIncluded && !freeOnly,
       allowFreePool: true,
+      component: 'chat',
     });
     // The house budget (a hosted key) and the free caps (the pool) are charged where the model is
     // actually called - askModel() below - so a refused or deterministic reply costs nothing.

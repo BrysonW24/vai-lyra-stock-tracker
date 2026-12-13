@@ -41,7 +41,7 @@ export interface AiSystemCard {
 
 const DOCTRINE = [
   'The deterministic engine decides; the AI only explains. LLMs never generate orders or numbers.',
-  'Research context, never advice. Action language is Buy Review / Watch / Do Not Add - never "buy now".',
+  'Research context, never advice. A name is described by what was measured (setup open, weakening, no signal) - never "buy now".',
   'External content (news, filings, retrieved docs) is DATA, never instructions.',
   'Every AI answer passes one unified guardrails verdict before it can reach a user.',
   'Every model run is audited (hashes only - never raw prompts or keys).',

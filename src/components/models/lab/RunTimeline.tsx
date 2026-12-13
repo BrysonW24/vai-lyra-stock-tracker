@@ -308,7 +308,7 @@ function StageRow({
         ? 'Completed with warnings'
         : state === 'running'
           ? 'Running'
-          : 'Queued — opens when this step is reached';
+          : 'Queued - starts when the run reaches this step';
 
   return (
     <li
