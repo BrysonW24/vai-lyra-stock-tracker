@@ -40,7 +40,7 @@ export function renderSummary(results, discovery) {
     for (const candidate of discovery.groq.candidates.slice(0, 25)) lines.push(`- ${safe(candidate.id)}`);
     if (discovery.groq.candidates.length > 25) lines.push(`- ${discovery.groq.candidates.length - 25} more in the artifact`);
   }
-  lines.push('', 'Token totals cover only rows whose provider reported usage. List-price estimates cover only priced rows; they are not an actual free-tier bill. This run never promotes a model. Review the artifact and provider free limits before changing the pool.');
+  lines.push('', `Token totals cover only rows whose provider reported usage. List-price rates as of ${safe(results?.priceAsOf ?? 'unknown')}; estimates cover only priced rows and are not an actual free-tier bill. This run never promotes a model. Review the artifact and provider free limits before changing the pool.`);
   return `${lines.join('\n')}\n`;
 }
 

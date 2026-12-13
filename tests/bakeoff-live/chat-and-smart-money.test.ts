@@ -23,6 +23,7 @@ import type { TokenUsage } from '@/lib/ai/cost';
 import { loadEvalSets } from '@/lib/ai/eval/load-sets';
 import { scoreAnswer } from '@/lib/ai/eval/features';
 import type { EvalCase } from '@/lib/ai/eval/features';
+import { bakeoffListPriceUsd, BAKEOFF_PRICE_AS_OF } from '@/lib/ai/eval/list-price';
 import type { PromptSpec } from '@/lib/ai/model';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
@@ -80,17 +81,17 @@ const selectedOtherCases = (cases: EvalCase[], scheduled: boolean) => scheduled 
 
 interface Row { task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; inputTokens: number | null; outputTokens: number | null; listPriceEstimateUsd: number | null; error?: string }
 
-type AskResult = { seconds: number; usage: TokenUsage | null; costUsd: number | null } & ({ text: string } | { error: string });
-const measures = (out: AskResult) => ({ seconds: out.seconds, inputTokens: out.usage?.inputTokens ?? null, outputTokens: out.usage?.outputTokens ?? null, listPriceEstimateUsd: out.costUsd });
+type AskResult = { seconds: number; usage: TokenUsage | null; listPriceEstimateUsd: number | null } & ({ text: string } | { error: string });
+const measures = (out: AskResult) => ({ seconds: out.seconds, inputTokens: out.usage?.inputTokens ?? null, outputTokens: out.usage?.outputTokens ?? null, listPriceEstimateUsd: out.listPriceEstimateUsd });
 
 async function ask(provider: AiProvider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number): Promise<AskResult> {
   const started = Date.now();
   try {
     const result = await complete({ provider, apiKey, model, system, prompt, maxTokens, temperature: 0.2, retryOn429: false, maxAttempts: 1, timeoutMs: 60_000 });
-    return { text: result.text, seconds: (Date.now() - started) / 1000, usage: result.usage, costUsd: result.costUsd };
+    return { text: result.text, seconds: (Date.now() - started) / 1000, usage: result.usage, listPriceEstimateUsd: model ? bakeoffListPriceUsd(`${provider}:${model}`, result.usage) : null };
   } catch (error) {
     // The provider's body is never read; its status line is enough. Nothing else is logged.
-    return { error: error instanceof Error ? error.message.slice(0, 80) : 'error', seconds: (Date.now() - started) / 1000, usage: null, costUsd: null };
+    return { error: error instanceof Error ? error.message.slice(0, 80) : 'error', seconds: (Date.now() - started) / 1000, usage: null, listPriceEstimateUsd: null };
   }
 }
 
@@ -280,7 +281,7 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
       rows.push(...(await runMoney(provider as AiProvider, apiKey, model, target)));
       rows.push(...(await runOtherFeatures(provider as AiProvider, apiKey, model, target)));
     }
-    const summary = { status: 'measured', summary: summarise(rows), skipped, cases: rows };
+    const summary = { status: 'measured', priceAsOf: BAKEOFF_PRICE_AS_OF, summary: summarise(rows), skipped, cases: rows };
     writeFileSync(RESULTS, JSON.stringify(summary, null, 1));
     console.log(JSON.stringify({ summary: summary.summary, skipped }));
     expect(rows.length).toBeGreaterThan(0);
