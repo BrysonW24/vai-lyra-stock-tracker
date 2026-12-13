@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.236.0',
+    date: '2026-12-13',
+    title: 'Corroborated world events and clearer Trade Plan inputs',
+    highlights: [
+      'The Market Story can accept a world event only when two independent original publishers report the same claim with valid links and times; no outside feed is switched on yet.',
+      'Trade Plan gives each input its own phone row, names the prices and cash in plain words, and leads the worked result with one sizing sentence.',
+    ],
+  },
+  {
     version: '0.235.0',
     date: '2026-12-13',
     title: 'Touchable Briefing sources and a sourced ticker MACD',

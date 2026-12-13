@@ -30,7 +30,7 @@ const card = (props: Partial<Parameters<typeof TradePlanCard>[0]> = {}) =>
   render(<TradePlanCard symbols={names('illustrative')} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile {...props} />);
 const groups = () =>
   [...(screen.getByLabelText('Symbol') as HTMLSelectElement).querySelectorAll('optgroup')].map((group) => [group.label, [...group.querySelectorAll('option')].map((option) => option.value)]);
-const picked = () => [(screen.getByLabelText('Symbol') as HTMLSelectElement).value, (screen.getByLabelText(/^Entry/) as HTMLInputElement).value];
+const picked = () => [(screen.getByLabelText('Symbol') as HTMLSelectElement).value, (screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement).value];
 const valueOf = (label: string) => screen.getByText(label).parentElement?.lastElementChild?.textContent;
 
 describe('the symbol list', () => {
@@ -83,8 +83,8 @@ describe('the plan, in plain words', () => {
     expect(valueOf('Worst case (stop hit)')).toBe('Add a stop to see this');
     expect(valueOf('Reward-to-risk')).toBe('Add a stop and a target to see this');
 
-    fireEvent.change(screen.getByLabelText('Stop'), { target: { value: '400' } });
-    fireEvent.change(screen.getByLabelText('Target'), { target: { value: '460' } });
+    fireEvent.change(screen.getByLabelText(/^Price where you would get out/), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText(/^Price you hope to sell at/), { target: { value: '460' } });
     expect(valueOf('Worst case (stop hit)')).toMatch(/^\$/);
     expect(valueOf('Reward-to-risk')).toMatch(/^2:1/);
   });
@@ -147,6 +147,25 @@ function textUnder12(root: Element): string[] {
 }
 
 describe('trade plan text on a phone', () => {
+  it('gives each input a phone row, plain name, and a leading result sentence', () => {
+    const view = card();
+    for (const label of [
+      /Price you would buy at \(USD\)/,
+      /Price where you would get out \(stop\)/,
+      /Price you hope to sell at \(target\)/,
+      /Money available \(USD\)/,
+      /Account risk if stop is hit \(%\)/,
+      /Most in one name \(%\)/,
+    ]) {
+      const input = screen.getByLabelText(label);
+      expect(input.parentElement?.parentElement?.className).toContain('grid-cols-1');
+      expect(input.parentElement?.parentElement?.className).toContain('md:grid-cols-3');
+    }
+    const summary = view.container.querySelector('[data-plan-summary]');
+    expect(summary?.textContent).toMatch(/^From \$420\.00 per share, this example sizes \d+ shares? within your cash and risk limits\.$/);
+    expect(screen.getByText('Size')).toBeTruthy();
+  });
+
   it('has no text under 12px, with a full plan and with a stop still to add', () => {
     const full = card({ mine: ['NVDA'] });
     expect(textUnder12(full.container)).toEqual([]);
@@ -154,13 +173,13 @@ describe('trade plan text on a phone', () => {
     expect(full.container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(5);
 
     // Clear the stop: the "add a stop" lines and any warning chips count too.
-    fireEvent.change(screen.getByLabelText(/^Stop/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/^Price where you would get out/), { target: { value: '' } });
     expect(textUnder12(full.container)).toEqual([]);
     full.unmount();
 
     // A stop above the entry brings up the error under the box and the warning chips.
     const wrong = card({ mine: ['NVDA'] });
-    fireEvent.change(screen.getByLabelText(/^Stop/), { target: { value: '99999' } });
+    fireEvent.change(screen.getByLabelText(/^Price where you would get out/), { target: { value: '99999' } });
     expect(textUnder12(wrong.container)).toEqual([]);
   });
 });
@@ -168,7 +187,7 @@ describe('trade plan text on a phone', () => {
 
 it('keeps the typed decimal and refuses unfinished optional numbers before copying a plan', () => {
   card();
-  const stop = screen.getByLabelText('Stop') as HTMLInputElement;
+  const stop = screen.getByLabelText(/^Price where you would get out/) as HTMLInputElement;
   const copy = screen.getByRole('button', { name: 'Copy these numbers' }) as HTMLButtonElement;
   fireEvent.change(stop, { target: { value: '400.' } });
   expect(stop.value).toBe('400.');

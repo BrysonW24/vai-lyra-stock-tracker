@@ -1,5 +1,6 @@
 import type { Fact, FactSource } from './types';
 import { daysUntilInZone, formatCalendarDate, formatInZone } from './zone';
+import { worldEventFacts, type WorldEvent } from './world-events';
 
 export interface StorySnapshot {
   capturedAt: string;
@@ -107,6 +108,8 @@ export interface StoryInputs {
   headlines: StoryHeadline[];
   official: StoryOfficialItem[];
   crossovers: StoryCrossover[];
+  /** Validated outside-world reports. Empty until a source adapter is explicitly activated. */
+  worldEvents?: WorldEvent[];
   /** A known zero differs from an unavailable crossover read. */
   crossoverStatus?: 'available' | 'unconfigured' | 'unavailable' | 'incomplete';
   /** What could not be read or was cut when the news was fetched; shown with the story, never hidden. */
@@ -378,6 +381,6 @@ export function buildFacts(raw: StoryInputs): Fact[] {
   const input: StoryInputs = { ...raw, signals: raw.signals.filter((s) => s.dataSource === 'live'), catalysts: raw.catalysts.filter((c) => c.dataSource === 'live') };
   const moved = [...movedFacts(input), ...nameMoveFacts(input)];
   const { symbols } = focusSymbols(input);
-  const agree = crossoverFacts(input.crossovers, new Set(symbols));
+  const agree = [...crossoverFacts(input.crossovers, new Set(symbols)), ...worldEventFacts(input.worldEvents ?? [], input.now)];
   return [...moved, ...whyFacts(input, moved), ...agree, ...yoursFacts(input), ...nextFacts(input)];
 }

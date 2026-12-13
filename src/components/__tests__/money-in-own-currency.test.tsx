@@ -25,7 +25,7 @@ describe('trade plan for a signed-in reader', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body))));
     plan('AUD');
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
-    expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('');
+    expect((screen.getByRole('textbox', { name: /^Price you would buy at/ }) as HTMLInputElement).value).toBe('');
     expect(screen.getByText(/No current exchange rate was available/)).toBeTruthy();
   });
 
@@ -33,13 +33,13 @@ describe('trade plan for a signed-in reader', () => {
     const session = new Date().toISOString().slice(0, 10);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: session }))));
     plan('AUD');
-    await waitFor(() => expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('199.23'));
+    await waitFor(() => expect((screen.getByRole('textbox', { name: /^Price you would buy at/ }) as HTMLInputElement).value).toBe('199.23'));
     expect(screen.getByText(/USD closes use 1.5 AUD per USD/).textContent).toContain(`Yahoo Finance, ${session}`);
   });
 
   it('still starts a USD reader on the close', () => {
     plan('USD');
-    expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('132.82');
+    expect((screen.getByRole('textbox', { name: /^Price you would buy at/ }) as HTMLInputElement).value).toBe('132.82');
   });
 });
 

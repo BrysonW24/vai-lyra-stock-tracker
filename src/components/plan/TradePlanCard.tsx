@@ -383,21 +383,21 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
                 </p>
               )}
             </div>
-            {/* The boxes of a row stay level; each row's sentences sit under the whole row, in box order. */}
+            {/* Each input gets the full phone width; wider screens can place related inputs together. */}
             <div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-2">
                 <div>
                   <label className={labelCls} htmlFor="plan-entry">
-                    Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
+                    Price you would buy at ({activeCurrency})
                   </label>
                   <input id="plan-entry" type="text" inputMode="decimal" className={fieldCls(problems.entry)} value={entryEmpty && activeCurrency.toUpperCase() !== 'USD' ? '' : entryPrice} onChange={(e) => { entryEdited.current = true; setEntryPrice(e.target.value); }} {...fieldErrorProps('plan-entry-error', problems.entry)} />
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="plan-stop">Stop</label>
+                  <label className={labelCls} htmlFor="plan-stop">Price where you would get out (stop)</label>
                   <input id="plan-stop" type="text" inputMode="decimal" className={fieldCls(problems.stop)} placeholder="none" value={stopPrice} onChange={(e) => setStopPrice(e.target.value)} {...fieldErrorProps('plan-stop-error', problems.stop)} />
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="plan-target">Target</label>
+                  <label className={labelCls} htmlFor="plan-target">Price you hope to sell at (target)</label>
                   <input id="plan-target" type="text" inputMode="decimal" className={fieldCls(problems.target)} placeholder="none" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value)} {...fieldErrorProps('plan-target-error', problems.target)} />
                 </div>
               </div>
@@ -407,17 +407,17 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
               <p className={glossCls}>Stop is the price below your entry where this plan ends at a loss. Target is the price above it where the plan ends at a gain. Both are optional.</p>
             </div>
             <div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-2">
                 <div>
-                  <label className={labelCls} htmlFor="plan-account">Account</label>
+                  <label className={labelCls} htmlFor="plan-account">Money available ({activeCurrency})</label>
                   <input id="plan-account" type="text" inputMode="decimal" className={fieldCls(problems.account)} value={accountSize} onChange={(e) => setAccountSize(e.target.value)} {...fieldErrorProps('plan-account-error', problems.account)} />
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="plan-risk">Risk %</label>
+                  <label className={labelCls} htmlFor="plan-risk">Account risk if stop is hit (%)</label>
                   <input id="plan-risk" type="text" inputMode="decimal" className={fieldCls(problems.riskPct)} value={riskPct} onChange={(e) => setRiskPct(e.target.value)} {...fieldErrorProps('plan-risk-error', problems.riskPct)} />
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="plan-maxpos">Max pos %</label>
+                  <label className={labelCls} htmlFor="plan-maxpos">Most in one name (%)</label>
                   <input id="plan-maxpos" type="text" inputMode="decimal" className={fieldCls(problems.maxPositionPct)} value={maxPositionPct} onChange={(e) => setMaxPositionPct(e.target.value)} {...fieldErrorProps('plan-maxpos-error', problems.maxPositionPct)} />
                 </div>
               </div>
@@ -453,6 +453,11 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
           </div>
           {planReady ? (
             <div className="space-y-2 px-3 py-3 font-mono text-sm tabular-nums text-ink">
+            <p className="font-sans text-sm leading-relaxed text-ink-title" data-plan-summary>
+              {plan.shares > 0
+                ? `From ${cur(planNumber(entryPrice))} per share, this example sizes ${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'} within your cash and risk limits.`
+                : `At ${cur(planNumber(entryPrice))} per share, no whole-share position fits your cash and risk limits.`}
+            </p>
             <Row label="Size" value={plan.shares > 0 ? `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'} = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}% of account)` : 'below one whole share'} />
             <Row label="Risk budget" value={`${cur(plan.riskDollars)} (${plan.riskPercentPerTrade}%)`} />
             <p className="font-sans text-xs leading-relaxed text-ink-3" data-worked-example>
