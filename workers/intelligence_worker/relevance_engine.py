@@ -7,6 +7,7 @@ Scores based on symbol/company-name match, category weight, and recency.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 
@@ -27,11 +28,17 @@ def map_news_to_tickers(
     if universe is None:
         universe = _default_universe()
 
-    text = (headline + " " + summary).upper()
+    original = headline + " " + summary
+    text = original.upper()
     matched = []
 
     # Try to match each ticker in universe
     for symbol, info in universe.items():
+        # Row 630: only a story that names the company is about it. The category and recency weights
+        # used to give every name a score above zero, so every story was filed under all 15 names
+        # (a Johnson Outdoors story showed as NVDA news).
+        if not mentions_company(original, symbol, info.get("company_name", "")):
+            continue
         score = _compute_relevance_score(
             text=text,
             symbol=symbol,
@@ -48,6 +55,17 @@ def map_news_to_tickers(
     matched.sort(key=lambda x: x[2], reverse=True)
 
     return matched
+
+
+def mentions_company(text: str, symbol: str, company_name: str) -> bool:
+    """True when the text names this company: its ticker as a whole word in capitals (NOW, SNOW and
+    META are also ordinary words, so "now" or "snow" never count), or its company name as a whole word
+    in any case ("Snowflake", "SNOWFLAKE")."""
+    if symbol and re.search(rf"(?<![A-Za-z0-9]){re.escape(symbol)}(?![A-Za-z0-9])", text):
+        return True
+    if company_name and re.search(rf"(?<![A-Za-z0-9]){re.escape(company_name.upper())}(?![A-Za-z0-9])", text.upper()):
+        return True
+    return False
 
 
 def _compute_relevance_score(

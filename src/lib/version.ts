@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.254.0',
+    date: '2026-12-13',
+    title: 'Real filings, insider trades and news that names the right company',
+    highlights: [
+      'A US company page now shows its insider Form 4 purchases and sales from the last 90 days, read from SEC EDGAR, each linked to its filing. A name SEC does not cover says so.',
+      'News and event rows on the Wire open the original article or event page, with when Lyra read it.',
+      'A ticker page links its price to the Yahoo Finance quote page and its month of prices to the price history.',
+      'Filings & Evidence lists what the scanned companies filed with SEC in the last 30 days, each opening the filing, in place of the example set.',
+      'A news story is filed only under the companies it names. Before, every story was filed under all 15 tracked names, so unrelated news showed as NVDA news.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',

@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.254.0] - 2026-12-13
+
+Real filings, insider trades and news that names the right company.
+
+### Changed
+
+- A US company page now shows its insider Form 4 purchases and sales from the last 90 days, read from SEC EDGAR, each linked to its filing. A name SEC does not cover says so.
+- News and event rows on the Wire open the original article or event page, with when Lyra read it.
+- A ticker page links its price to the Yahoo Finance quote page and its month of prices to the price history.
+- Filings & Evidence lists what the scanned companies filed with SEC in the last 30 days, each opening the filing, in place of the example set.
+- A news story is filed only under the companies it names. Before, every story was filed under all 15 tracked names, so unrelated news showed as NVDA news.
+
 ## [0.243.0] - 2026-12-13
 
 Clearer score dates and fewer duplicate actions.
@@ -4921,7 +4933,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...HEAD
+[0.254.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.254.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0
