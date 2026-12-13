@@ -27,7 +27,7 @@ describe('a build with no database', () => {
   it('settings on a database keep the scan column', () => {
     const html = renderToStaticMarkup(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase' }} />);
     expect(html).toContain('stored in Supabase');
-    expect(html).toContain('>enabled<');
+    expect(html).toContain('>scanned<');
   });
 });
 

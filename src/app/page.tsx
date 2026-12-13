@@ -267,7 +267,7 @@ export default async function OverviewPage() {
           <div className="flex items-center justify-between border-b border-line px-3 py-2">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Portfolio exposure / current holdings</p>
-              <p className="mt-0.5 font-mono text-[10px] text-ink-2">Displays backend portfolio overlay values</p>
+              <p className="mt-0.5 font-mono text-[10px] text-ink-2">What you hold, its weight and its risk state</p>
             </div>
             <Link href="/portfolio" className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink">
               Portfolio <ArrowUpRight size={12} />

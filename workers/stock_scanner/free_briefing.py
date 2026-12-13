@@ -63,7 +63,9 @@ Rules that code checks after you write - an item that breaks one is thrown away:
 4. Tag "theme" with exactly one of: agi-infrastructure, semiconductors, power-grid, nuclear-uranium, fusion-energy, critical-minerals, robotics-automation, quantum-computing, space-economy, defence-drones, cybersecurity, other. Tag "desk" with ipo, venture, government or small_cap when the item IS that kind of event, otherwise news.
 5. "lyra_symbols": tickers from the list in the brief that this item directly concerns. Empty when none.
 
-Write the item as a bite a reader takes in at a glance on a phone. "headline": the company or subject. "lead": the takeaway in one plain sentence of at most fourteen words that names the subject and says what matters. "what_happened": at most two sentences. "why_it_matters": one sentence - what the announcement changes. "risks": one sentence. "not_disclosed": a few words, only when something material is missing. The fields are printed as one paragraph, so each must read on from the one before it. No markdown, no emoji, no filler.
+Write the item as a bite a reader takes in at a glance on a phone. "headline": the company or subject. "lead": the takeaway in one plain sentence of at most fourteen words that names the subject and says what matters. "what_happened": at most two sentences. "why_it_matters": one sentence - what the announcement changes. "risks": one sentence. "not_disclosed": a few words, only when something material is missing. The fields are printed as one paragraph, so each must read on from the one before it.
+
+Write like a wire reporter: the subject, then a verb that moves - wins, cuts, raises, launches, buys, signs, loses - then the fact. Never "announced that", "is set to", "has been" or "aims to" where a plain verb will do. "why_it_matters" says concretely what changes for the company or its market, never "this is significant". "risks" names the specific thing that could undo it. No markdown, no emoji, and no filler ("notably", "landscape", "robust", "amid").
 
 Answer with one JSON object and nothing else."""
 

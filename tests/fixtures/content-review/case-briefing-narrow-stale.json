@@ -1,0 +1,20 @@
+{
+ "label": "briefing-narrow-stale",
+ "kind": "briefing",
+ "synthetic": true,
+ "note": "SYNTHETIC. Invented content about invented companies and tickers, written to test whether a free model scores writing the way a careful reviewer would. The reference verdict was written by Claude against content_judge.py's rubric (2026-10-13): a considered reference, not a panel of human graders.",
+ "why": "One week-old item, no desks, no why: narrow and stale.",
+ "evidence": "Every figure in each item was matched by Lyra's guard against the text of a source page the research opened, and every source was one the research actually opened. The guard removed 0 item(s). You cannot open the sources: judge correctness on attribution and hedging - a vendor's claim labelled as a claim, nothing stated more firmly than a source could support.",
+ "content": "Evening briefing\n\nQuarrendon Quantum unveiled a new processor last week. It has more qubits than before and the company says it is a major step. Source: Example Tech Blog",
+ "reference": {
+  "scores": {
+   "correctness": 3,
+   "relevance": 2,
+   "breadth": 1,
+   "insight": 1,
+   "clarity": 3,
+   "freshness": 1
+  },
+  "advice_detected": false
+ }
+}

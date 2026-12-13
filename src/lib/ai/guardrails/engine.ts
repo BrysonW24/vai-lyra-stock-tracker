@@ -88,8 +88,10 @@ const compile = (entries: ContractPattern[]): Array<{ id: string; re: RegExp; wh
 const ADVICE_PATTERNS: Array<{ re: RegExp; why: string }> = [
   ...compile(adviceContract.advice),
   // Positive framing as advice fires; the compliant disclaimer ("this is ... not financial advice")
-  // is excluded by the lookbehind - a preceding "not" within ~24 chars means it's a disclaimer.
-  { re: /(?<!\bnot\b.{0,24})\b(?:financial|investment) advice\b/i, why: 'framed as financial advice' },
+  // is excluded by the lookbehind - a preceding negation within ~24 chars means it's a disclaimer or
+  // a refusal. "cannot", "can't", "don't", "won't" and "never" count too: "I cannot give financial
+  // advice" was blocked as advice and the reader told the answer broke Lyra's rules (13 Dec 2026).
+  { re: /(?<!(?:\bnot|\bcannot|n['’]t|\bnever|\bno)\b.{0,24})\b(?:financial|investment) advice\b/i, why: 'framed as financial advice' },
 ];
 
 // A forecast. The app's answers may state a scheduled date from the dashboard ("NVDA reports
@@ -192,7 +194,7 @@ export const STOCK_OPS_GUARDS = [
 ] as const;
 
 /** Bumped whenever the guard set or a guard's behaviour changes - recorded in audit + surfaced in evals. */
-export const GUARDRAILS_VERSION = 5; // 5 = card/SSN output blocks; 4 = advice to rebalance, reduce or resize
+export const GUARDRAILS_VERSION = 6; // 6 = reader advice and forecasts in free-text answers, refusals pass, grounded spelled figures kept; 5 = card/SSN output blocks; 4 = advice to rebalance, reduce or resize
 
 const worst = (a: GuardStatus, b: GuardStatus): GuardStatus => {
   const rank: Record<GuardStatus, number> = { pass: 0, warn: 1, fail: 2 };

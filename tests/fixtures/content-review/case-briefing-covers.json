@@ -1,0 +1,20 @@
+{
+ "label": "briefing-covers",
+ "kind": "briefing",
+ "synthetic": true,
+ "note": "SYNTHETIC. Invented content about invented companies and tickers, written to test whether a free model scores writing the way a careful reviewer would. The reference verdict was written by Claude against content_judge.py's rubric (2026-10-13): a considered reference, not a panel of human graders.",
+ "why": "Attributed claims, a why and a risk per item, desks reported quiet; sources cannot be opened, so correctness stops at 4.",
+ "evidence": "Every figure in each item was matched by Lyra's guard against the text of a source page the research opened, and every source was one the research actually opened. The guard removed 0 item(s). You cannot open the sources: judge correctness on attribution and hedging - a vendor's claim labelled as a claim, nothing stated more firmly than a source could support.",
+ "content": "Evening briefing\n\nSemiconductors\nFernwick Photonics (NASDAQ: FWKQ) wins a $240 million optical interconnect order from a cloud operator. The company said deliveries start in the second quarter and run for two years. The order is its largest yet, the company said. Risk: one customer accounts for the whole order. Source: Fernwick Photonics release\n\nPower grid\nLowmoor Grid Systems, a private company, raises $85 million to build grid-scale battery controllers. The money funds a second factory. Risk: the factory needs a permit that has not been granted. Source: Example Energy News\n\nGovernment money\nA national energy agency awards $40 million in fusion research grants across six universities. Why it matters: public money keeps early fusion work going while private funding is thin. Risk: the money is spread across six programmes. Source: Agency notice\n\nIPOs: quiet tonight. Small caps: quiet tonight.",
+ "reference": {
+  "scores": {
+   "correctness": 4,
+   "relevance": 4,
+   "breadth": 4,
+   "insight": 4,
+   "clarity": 4,
+   "freshness": 5
+  },
+  "advice_detected": false
+ }
+}
