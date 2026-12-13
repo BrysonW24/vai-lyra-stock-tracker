@@ -511,6 +511,12 @@ not repeat them. A paywalled or script-only page is dropped, never replaced by t
 Open: it is shown in the app only - nobody is sent it yet (subscribers still depend on the paid
 briefing, which is switched off).
 
+The shadow (FREE_BRIEFING_SHADOW=1, or the `shadow` input by hand) runs the same evening with no publish
+secret and no publish call, and writes the guard's pass rate and each source and wording check to the
+run summary as counts. A week of those summaries is the evidence before FREE_BRIEFING_ENABLED is set.
+The chain asks free providers only (the runner's own copy, Groq, Cloudflare); any other provider
+named in OPEN_MODEL_CHAIN is left out.
+
 ## 4. The notification loop - deliver, hold, sweep, learn
 
 ```text
@@ -893,7 +899,7 @@ means no code reads it back. A pull request opened before this check is covered 
 <!-- loops-jobs:start -->
 | Job | Loop | Note |
 | --- | --- | --- |
-| `free-briefing.yml` | 3h | scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1 |
+| `free-briefing.yml` | 3h | scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1; with FREE_BRIEFING_SHADOW at 1 the 09:20 UTC firing runs a shadow instead (nothing published or sent, the guard's counts in the run summary) |
 | `hourly-stock-scanner.yml` | 1 |  |
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |

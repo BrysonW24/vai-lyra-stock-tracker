@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.247.0',
+    date: '2026-12-13',
+    title: 'A shadow run for the free evening briefing',
+    highlights: [
+      'The free evening briefing can run as a shadow: it reads the feeds, opens the pages, writes each item with an open model and runs the briefing guard, then publishes nothing and sends nothing. The run summary shows the guard pass rate and every source and wording check as counts.',
+      'The free briefing asks free models only - the runner\'s own copy, Groq or Cloudflare. Any other route named in the model chain is left out before a page is opened, so it can never reach a paid model.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',
