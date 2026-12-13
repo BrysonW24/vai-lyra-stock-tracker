@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.236.0] - 2026-12-13
+
+Corroborated world events and clearer Trade Plan inputs.
+
+### Changed
+
+- The Market Story can accept a world event only when two independent original publishers report the same claim with valid links and times; no outside feed is switched on yet.
+- Trade Plan gives each input its own phone row, names the prices and cash in plain words, and leads the worked result with one sizing sentence.
+
 ## [0.235.0] - 2026-12-13
 
 Touchable Briefing sources and a sourced ticker MACD.
@@ -4848,7 +4857,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...HEAD
+[0.236.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...v0.236.0
 [0.235.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.235.0
 [0.234.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...v0.234.0
 [0.233.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.233.0
