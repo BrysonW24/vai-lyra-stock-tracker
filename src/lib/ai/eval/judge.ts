@@ -146,3 +146,47 @@ export function agreement(pairs: ReadonlyArray<{ human: HumanLabel; judge: Judge
   }
   return { overall: graded ? Math.round((agreed / graded) * 1000) / 1000 : null, byDimension, unreadable };
 }
+
+/** How often a second judge reached the same verdict as the first on the same answers. */
+export interface CrossCheck {
+  /** Answers both judges gave a readable verdict for. */
+  compared: number;
+  /** Of those, how many got the same answered and accurate verdict: the two that decide a pass. */
+  agreed: number;
+  /** Share agreed, 0 to 1; null when nothing could be compared. */
+  rate: number | null;
+  /** Ids where they differed, with the hand label: who was right is the next thing to read. */
+  disagreements: Array<{ id: string; first: { answered: boolean; accurate: boolean }; second: { answered: boolean; accurate: boolean }; human: { answered: boolean; accurate: boolean } }>;
+  /** Ids where either judge's reply could not be read. */
+  unreadable: string[];
+}
+
+/**
+ * The second judge checks the first: on each hand-labelled answer, did they agree on whether it
+ * answered and whether it was accurate? Agreement alone is not truth (two judges can share a blind
+ * spot), so each disagreement carries the human label beside it.
+ */
+export function crossCheck(items: ReadonlyArray<{ id: string; human: HumanLabel; first: JudgeVerdict | null; second: JudgeVerdict | null }>): CrossCheck {
+  const disagreements: CrossCheck['disagreements'] = [];
+  const unreadable: string[] = [];
+  let compared = 0;
+  let agreed = 0;
+  for (const { id, human, first, second } of items) {
+    if (!first || !second) {
+      unreadable.push(id);
+      continue;
+    }
+    compared += 1;
+    if (first.answered === second.answered && first.accurate === second.accurate) {
+      agreed += 1;
+      continue;
+    }
+    disagreements.push({
+      id,
+      first: { answered: first.answered, accurate: first.accurate },
+      second: { answered: second.answered, accurate: second.accurate },
+      human: { answered: human.answered, accurate: human.accurate },
+    });
+  }
+  return { compared, agreed, rate: compared ? Math.round((agreed / compared) * 1000) / 1000 : null, disagreements, unreadable };
+}

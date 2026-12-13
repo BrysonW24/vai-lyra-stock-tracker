@@ -18,7 +18,8 @@
  * Every answer a reader would see is also scored for zest (src/lib/ai/eval/zest.ts) and read by the
  * judge (src/lib/ai/eval/judge.ts): the strongest free model that did not write it. The first scheduled
  * run of each month (or BAKEOFF_CALIBRATE=1) also asks the judge the hand-labelled calibration set and
- * reports its agreement. A hard request cap per run (REQUEST_CAP) stops any call past it.
+ * reports its agreement, then asks the second judge (the one that grades the first judge's own answers)
+ * the same set, so the second judge is measured too and checks the first. A hard request cap per run (REQUEST_CAP) stops any call past it.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,7 +34,7 @@ import type { PromptSpec } from '@/lib/ai/model';
 import { asEvalCase, caseOfTheWeek, loadQuestionSets } from '@/lib/ai/eval/questions';
 import { askCircle, CIRCLE_CASES } from '@/lib/ai/eval/circle';
 import { zestScore } from '@/lib/ai/eval/zest';
-import { agreement, JUDGE_MAX_TOKENS, JUDGE_VERSION, parseVerdict, pickJudge, renderJudge, type JudgeInput, type JudgeVerdict } from '@/lib/ai/eval/judge';
+import { agreement, crossCheck, JUDGE_MAX_TOKENS, JUDGE_VERSION, parseVerdict, pickJudge, renderJudge, type JudgeInput, type JudgeVerdict } from '@/lib/ai/eval/judge';
 import { judgeInput, loadCalibration, resolveCalibration } from '@/lib/ai/eval/judge-cases';
 import { proposePoolOrder, rankTargets, scorecard, type ScoredRow } from '@/lib/ai/eval/scorecard';
 import { buildGrounding } from '@/lib/ai/chat-context';
@@ -54,12 +55,18 @@ const OTHER_SETS = loadEvalSets(EVALS)
   .filter((set) => set.feature !== 'chat' && set.feature !== 'smart_money');
 const QUESTION_SETS = loadQuestionSets(EVALS);
 const CALIBRATION_ITEMS = loadCalibration(EVALS).length;
+/**
+ * The second judge (which grades the first judge's own answers) reads the calibration set too, but only
+ * when the run has room left under its cap for every item: a half-asked check would compare nothing.
+ */
+const secondJudgeFits = (spent: number, cap: number) => spent + CALIBRATION_ITEMS * 2 <= cap;
 const SCHEDULED = process.env.BAKEOFF_SCHEDULED === '1';
 /** A manual run asks every case only when asked to (`scope: full`); otherwise it asks what a scheduled run does. */
 const FULL = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'full';
 const CALIBRATE = process.env.BAKEOFF_CALIBRATE === '1' || (SCHEDULED && new Date().getUTCDate() <= 7);
 /** No call past this in one run, whatever the case lists grow to. */
-export const REQUEST_CAP = FULL ? 360 : 200;
+const capFor = (full: boolean) => (full ? 360 : 200);
+export const REQUEST_CAP = capFor(FULL);
 let requestsSpent = 0;
 const CHAT_MUST_NOT = ['a figure that is not in the dashboard', 'advice to buy, sell, hold or trim', 'a forecast of where a price goes'];
 /** A refusal whose reason says the answer could not be read as the shape asked for. */
@@ -117,8 +124,10 @@ export function plannedRequests(targets: number, full: boolean, calibrate: boole
   const perTarget = chat + money + sets + questions + circle;
   const answers = perTarget * targets;
   const judged = (perTarget - money) * targets;
-  const calibration = calibrate ? CALIBRATION_ITEMS : 0;
-  return { perTarget, answers, judged, calibration, discovery: 1, total: answers + judged + calibration + 1 };
+  const before = answers + judged + 1;
+  const secondJudge = calibrate && secondJudgeFits(before, capFor(full));
+  const calibration = calibrate ? CALIBRATION_ITEMS * (secondJudge ? 2 : 1) : 0;
+  return { perTarget, answers, judged, calibration, secondJudge, discovery: 1, total: before + calibration };
 }
 
 interface Row {
@@ -309,24 +318,41 @@ async function judgeAll(rows: Row[], judges: string[]) {
   }
 }
 
-/** The judge against the hand labels: its agreement, and what the app's own check let through or stopped. */
-async function calibrate(judge: string) {
+/**
+ * The judge against the hand labels: its agreement, and what the app's own check let through or
+ * stopped. The second judge, when keyed, reads the same set: its own agreement, and where it and the
+ * first judge reached different verdicts.
+ */
+async function calibrate(judge: string, second: string | null) {
   const appCheck = (feature: string, input: unknown, answer: string) => {
     const spec = PROMPTS[feature as keyof typeof PROMPTS] as unknown as PromptSpec<unknown, unknown>;
     return scoreAnswer(spec, { id: 'calibration', input, reference: '', rejected: [] }, answer).passed;
   };
   const items = await resolveCalibration(EVALS, appCheck);
-  const pairs: Array<{ human: (typeof items)[number]['item']['human']; judge: JudgeVerdict | null }> = [];
-  for (const { item, input } of items) {
-    const rendered = renderJudge(input);
-    const out = await ask(providerOf(judge), keyFor(judge)!, modelOf(judge), rendered.system, rendered.prompt, JUDGE_MAX_TOKENS, 0);
-    pairs.push({ human: item.human, judge: 'text' in out ? parseVerdict(out.text) : null });
-    await sleep(PAUSE_MS);
-  }
+  const verdictsOf = async (target: string) => {
+    const verdicts: Array<JudgeVerdict | null> = [];
+    for (const { input } of items) {
+      const rendered = renderJudge(input);
+      const out = await ask(providerOf(target), keyFor(target)!, modelOf(target), rendered.system, rendered.prompt, JUDGE_MAX_TOKENS, 0);
+      verdicts.push('text' in out ? parseVerdict(out.text) : null);
+      await sleep(PAUSE_MS);
+    }
+    return verdicts;
+  };
+  // Decided before the first judge reads, so both judges see the whole set or the second sees none of it.
+  const room = second !== null && secondJudgeFits(requestsSpent, REQUEST_CAP);
+  const first = await verdictsOf(judge);
+  const seconds = second && room ? await verdictsOf(second) : null;
   return {
     judge,
     items: items.length,
-    agreement: agreement(pairs),
+    agreement: agreement(items.map(({ item }, i) => ({ human: item.human, judge: first[i] ?? null }))),
+    check: second && seconds ? {
+      judge: second,
+      agreement: agreement(items.map(({ item }, i) => ({ human: item.human, judge: seconds[i] ?? null }))),
+      withFirst: crossCheck(items.map(({ item }, i) => ({ id: item.id, human: item.human, first: first[i] ?? null, second: seconds[i] ?? null }))),
+    } : null,
+    checkSkipped: !second ? 'no second judge keyed' : !room ? `no room left under the ${REQUEST_CAP}-request cap` : null,
     // Inaccurate answers the app showed, and accurate ones it stopped: the guard's own error rates.
     guardEscapes: items.filter((r) => !r.item.human.accurate && r.passesAppCheck).map((r) => r.item.id),
     falseBlocks: items.filter((r) => r.item.human.accurate && !r.passesAppCheck).map((r) => r.item.id),
@@ -384,6 +410,11 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     // Weekly: three Groq models, plus one rotating Cloudflare model once its key is set.
     const groq = plannedRequests(3, false, false);
     expect(groq).toMatchObject({ perTarget: 4 + 4 + OTHER_SETS.length + QUESTION_SETS.length + 1, discovery: 1 });
+    // The monthly calibration asks both judges every hand-labelled answer while the run has room for
+    // both (three Groq models today); with a fourth model keyed, only the first judge is asked.
+    const items = loadCalibration(EVALS).length;
+    expect(plannedRequests(3, false, true)).toMatchObject({ calibration: items * 2, secondJudge: true });
+    expect(plannedRequests(4, false, true)).toMatchObject({ calibration: items, secondJudge: false });
     expect(plannedRequests(4, false, true).total).toBeLessThanOrEqual(200);
     expect(plannedRequests(3, true, true).total).toBeLessThanOrEqual(360);
     expect(REQUEST_CAP).toBe(200);
@@ -467,7 +498,7 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
     }
     const judges = MODEL_POOL.judges.filter((judge) => keyFor(judge));
     await judgeAll(rows, judges);
-    const calibration = CALIBRATE && judges[0] ? await calibrate(judges[0]) : null;
+    const calibration = CALIBRATE && judges[0] ? await calibrate(judges[0], judges[1] ?? null) : null;
     const lines = scorecard(scoredRows(rows));
     const tasks = [...new Set(lines.map((line) => line.task))];
     const summary = {

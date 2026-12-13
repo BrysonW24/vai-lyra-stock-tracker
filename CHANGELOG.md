@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.274.0] - 2026-12-13
+
+The second AI judge is checked too.
+
+### Changed
+
+- Once a month the weekly model test already measures its main judge, the free gpt-oss-120b, against 23 answers graded by hand. It now asks the second judge, the free qwen3.8-27b, the same 23, because that model is the one grading the main judge's own answers.
+- The report shows how often each judge agreed with the hand grades and how often the two agreed with each other. Each answer they split on is listed with its hand grade, so it is clear which one was right.
+- The check only runs when the test has room for all 23 under its request cap, so it never stops halfway.
+
 ## [0.269.0] - 2026-12-13
 
 The free writers report every model call to Langfuse.
@@ -5143,7 +5153,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...HEAD
+[0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.274.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0
