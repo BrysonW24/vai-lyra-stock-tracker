@@ -6,14 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.251.0] - 2026-12-13
+## [0.256.0] - 2026-12-13
 
-The weekly stock list writes again, and short pages no longer end a read.
+The weekly stock list writes again, and worker reads count every row.
 
 ### Changed
 
 - The weekly reference stock list stopped at the ASX: Finnhub answers a list outside the plan with the same 401 as a wrong key, so every run threw away the US list it already had and wrote nothing. A 401 on one exchange is now that exchange refused; the key counts as refused only when no list answered. The ASX code is corrected to AX.
 - A database set to send fewer than 1000 rows per response used to end every paged worker read after its first page, silently. A short page is now checked with a one-row read, and a capped server is read to the end with a warning.
+- The nightly component efficacy ledger read at most 20,000 outcomes and 20,000 scores, so once a table passed that its counts and win rates covered only part of the evidence. It now reads both tables to the end.
 
 ## [0.243.0] - 2026-12-13
 
@@ -4930,8 +4931,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...HEAD
-[0.251.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.251.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...HEAD
+[0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.256.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0

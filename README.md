@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.251.0  2026-12-13  The weekly stock list writes again, and short pages no longer end a read
+0.256.0  2026-12-13  The weekly stock list writes again, and worker reads count every row
 0.243.0  2026-12-13  Clearer score dates and fewer duplicate actions
 0.242.0  2026-12-13  Bounded world-event source discovery
 0.241.0  2026-12-13  Consistent held shares and grouped research sources
