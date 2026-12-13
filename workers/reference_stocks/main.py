@@ -228,11 +228,34 @@ def known_symbols() -> set[str]:
 def main() -> None:
     api_key = os.environ.get("FINNHUB_API_KEY", "")
     repo = SupabaseRepository(load_settings())
-    if not api_key or not repo.enabled:
-        print("::notice::reference stocks skipped: FINNHUB_API_KEY or the database is not set, so there is nothing real to fetch or store.")
+    if not repo.enabled:
+        print("::notice::reference stocks skipped: the database is not set, so there is nothing real to store.")
         return
     if table_missing(repo.client):
         print("::notice::reference_stocks does not exist yet (migration 089 not applied), so nothing was recorded.")
+        return
+    asx_error = None
+    if os.environ.get("REFERENCE_STOCKS_EODHD_DIRECTORY") == "1":
+        from .asx_directory import DirectoryUnavailable, fetch_directory, persist_directory
+
+        try:
+            names = fetch_directory(os.environ.get("APP_BASE_URL", ""), os.environ.get("UPDATES_PUBLISH_SECRET", ""))
+            if names is None:
+                LOGGER.info("EODHD ASX directory is disabled in the app; stored rows kept")
+            else:
+                written = persist_directory(repo.client, names)
+                LOGGER.info("EODHD ASX directory: listed=%s changed=%s", len(names), written)
+        except DirectoryUnavailable as exc:
+            asx_error = str(exc)
+            LOGGER.warning("EODHD ASX directory unavailable (%s); stored rows kept", asx_error)
+        except Exception as exc:  # noqa: BLE001 - no response body, URL or credential reaches public Actions logs
+            asx_error = type(exc).__name__
+            LOGGER.warning("EODHD ASX directory persistence failed (%s)", asx_error)
+
+    if not api_key:
+        print("::notice::reference stocks Finnhub refresh skipped: FINNHUB_API_KEY is not set.")
+        if asx_error:
+            raise SystemExit(f"reference stocks: ASX directory failed ({asx_error})")
         return
     try:
         counts = run(repo.client, api_key, known_symbols())
@@ -244,6 +267,8 @@ def main() -> None:
     )
     if counts["written"] == 0 and (counts["failed"] > 0 or counts["refused"] > 0):
         raise SystemExit("reference stocks: every profile call failed")
+    if asx_error:
+        raise SystemExit(f"reference stocks: ASX directory failed ({asx_error})")
 
 
 if __name__ == "__main__":

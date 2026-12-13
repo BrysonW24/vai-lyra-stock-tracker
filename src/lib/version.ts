@@ -33,6 +33,14 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.239.0',
+    date: '2026-12-13',
+    title: 'Persist the signed ASX listing directory',
+    highlights: [
+      'The weekly reference list can save ASX names from the app\'s cached EODHD directory when the operator enables the signed handoff. Unavailable reads keep the last stored names.',
+    ],
+  },
+  {
     version: '0.238.0',
     date: '2026-12-13',
     title: 'Sourced signal figures and sortable tables',
