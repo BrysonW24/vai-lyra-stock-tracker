@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.240.0] - 2026-12-13
+
+Readable, sortable tables across research and account screens.
+
+### Changed
+
+- Strategy and Simulation tables describe each column and let readers sort measured values; scenario order and action labels stay in place until a supported sort is chosen.
+- IPO, Fundamentals and Comparison tables share described headings. Missing values sort last, while SPAC units, filing context and score rank keep their meaning.
+- Settings and Trade Log tables gain described 12px headings and sortable names or dates. Mixed-currency amounts and Undo keep their original rows.
+
 ## [0.238.0] - 2026-12-13
 
 Sourced signal figures and sortable tables.
@@ -4875,7 +4885,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...HEAD
+[0.240.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.0...v0.240.0
 [0.238.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...v0.238.0
 [0.237.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...v0.237.0
 [0.236.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...v0.236.0
