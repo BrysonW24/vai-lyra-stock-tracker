@@ -12,4 +12,13 @@ export const PILOT_SETTINGS = {
   ruleShare: 0.5,
   /** Gate 3: below this many readers a share says too little to show. */
   minReaders: 5,
+  /** Gate 4: weeks of weekly-review ratings read, and the proposed fewest readers who rated. */
+  ratingWeeks: 4,
+  minRaters: 5,
+  /** Gate 4: the ai_runs agent name of the weekly review. */
+  weeklyReviewAgent: 'weekly_report',
+  /** Gate 5: how many days of the message log are checked for a scheduled message sent twice. */
+  repeatDays: 7,
+  /** Gate 5: proposed share of readers with a trade who opened a reflection ("more than"). */
+  reflectionShare: 0.5,
 } as const;

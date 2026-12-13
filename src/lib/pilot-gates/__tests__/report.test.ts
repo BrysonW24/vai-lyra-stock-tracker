@@ -15,6 +15,8 @@ function fakeDb(tables: Record<string, Row[]>, broken: string[] = []): PilotDb {
           eq: (c, v) => ((rows = rows.filter((r) => r[c] === v)), query),
           gt: (c, v) => ((rows = rows.filter((r) => (r[c] as number) > (v as number))), query),
           not: (c) => ((rows = rows.filter((r) => r[c] != null)), query),
+          gte: (c, v) => ((rows = rows.filter((r) => String(r[c]) >= String(v))), query),
+          in: (c, v) => ((rows = rows.filter((r) => v.includes(r[c]))), query),
           order: () => query,
           range: (from, to) => ((rows = rows.slice(from, to + 1)), query),
           then: (done, fail) =>
@@ -105,5 +107,64 @@ describe('gate 3', () => {
     const many = Array.from({ length: 1200 }, (_, i) => account(i));
     const db = fakeDb({ ...tables(), people: many, portfolio_positions: many.map((p) => held(p.auth_user_id)) });
     expect((await line(sources({ db, memberIds: async () => [] }), 3, /real holding/)).value).toBe('1200 of 1200 (100%)');
+  });
+});
+
+const NOW = Date.parse('2026-12-13T09:00:00Z');
+const rating = (n: number, run: string, extra: Row = {}) => ({ generation_id: run, reader_ref: `r${n}`, user_id: null, rating: 'up', created_at: '2026-12-01T00:00:00.000Z', ...extra });
+const sent = (user: string, cause: string, at: string, channel = 'telegram') => ({ user_id: user, cause, channel, sent_at: at });
+const later = (extra: Record<string, Row[]>, over: Partial<PilotSources> = {}) => sources({ db: fakeDb({ ...tables(), ...extra }), now: NOW, ...over });
+
+describe('gate 4', () => {
+  const runs = [{ id: 'w', agent_name: 'weekly_report' }, { id: 'd', agent_name: 'daily_read' }];
+
+  it('counts weekly review ratings apart, within four weeks, without test accounts', async () => {
+    const s = later({
+      ai_runs: runs,
+      content_feedback: [
+        rating(1, 'w'),
+        rating(2, 'w', { rating: 'down' }),
+        rating(3, 'w', { user_id: 'u5' }),
+        rating(4, 'w', { created_at: '2026-10-01T00:00:00.000Z' }),
+        rating(5, 'd'),
+        rating(6, 'w', { rating: null }),
+      ],
+    });
+    expect((await line(s, 4, /^Weekly review/)).value).toBe('1 up, 1 down, from 2 readers');
+    expect((await line(s, 4, /^Ratings of other/)).value).toBe('1 up, 0 down, from 1 readers');
+  });
+
+  it('says not enough data with no weekly rating, and when ratings cannot be read', async () => {
+    expect((await line(later({ ai_runs: runs, content_feedback: [rating(1, 'd')] }), 4, /^Weekly review/)).value).toBeNull();
+    const broken = later({}, { db: fakeDb(tables(), ['content_feedback']) });
+    expect((await line(broken, 4, /^Weekly review/)).note).toBe('Ratings could not be read.');
+  });
+});
+
+describe('gate 5', () => {
+  it('counts a scheduled message sent twice in one Sydney day, and nothing else', async () => {
+    const s = later({
+      message_log: [
+        sent('u1', 'schedule:ai_briefing', '2026-12-12T09:00:00.000Z'),
+        sent('u1', 'schedule:ai_briefing', '2026-12-12T09:05:00.000Z'),
+        sent('u1', 'schedule:ai_briefing', '2026-12-12T09:05:00.000Z', 'app'),
+        sent('u1', 'schedule:daily_digest', '2026-12-12T09:00:00.000Z'),
+        // The next Sydney morning, still the same UTC day.
+        sent('u1', 'schedule:ai_briefing', '2026-12-12T20:00:00.000Z'),
+        sent('u1', 'schedule:daily_read_part', '2026-12-12T09:00:00.000Z'),
+        sent('u1', 'rule:signal_alert', '2026-12-12T09:00:00.000Z'),
+        sent('u1', 'rule:signal_alert', '2026-12-12T09:01:00.000Z'),
+        sent('u5', 'schedule:ai_briefing', '2026-12-12T09:00:00.000Z'),
+        sent('u1', 'schedule:ai_briefing', '2026-11-01T09:00:00.000Z'),
+      ],
+    });
+    expect((await line(s, 5, /sent twice/)).value).toBe('1 repeats in 5 sends');
+  });
+
+  it('says not enough data when nothing is logged, and gives no number for what is not recorded', async () => {
+    expect((await line(later({}), 5, /sent twice/)).value).toBeNull();
+    expect((await line(later({}), 5, /reflection/)).value).toBeNull();
+    expect((await line(later({}), 5, /forced to retry/)).value).toBe('checked by hand');
+    expect((await line(later({}), 3, /own rule/)).note).toContain('call_records');
   });
 });

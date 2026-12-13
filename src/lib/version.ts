@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.289.0',
+    date: '2026-12-13',
+    title: 'The pilot gates page now covers all five gates',
+    highlights: [
+      'The operator page shows what is on record for gates four and five, and marks what is checked by hand',
+    ],
+  },
+  {
     version: '0.286.0',
     date: '2026-12-13',
     title: 'The operator can see where the pilot gates stand',

@@ -1,5 +1,5 @@
 /**
- * The current number behind pilot gates 1 to 3 (board row 316), for the owner's screen. Counts only:
+ * The current number behind pilot gates 1 to 5 (board row 316), for the owner's screen. Counts only:
  * no name, chat id or message text leaves this file, and nothing is logged. A number that cannot be
  * read is null, which the screen shows as "not enough data yet" - never as zero.
  */
@@ -17,7 +17,7 @@ export interface GateLine {
 }
 
 export interface Gate {
-  gate: 1 | 2 | 3;
+  gate: 1 | 2 | 3 | 4 | 5;
   title: string;
   lines: GateLine[];
 }
@@ -31,6 +31,8 @@ export interface PilotQuery extends PromiseLike<{ data: unknown; error: unknown 
   eq(column: string, value: unknown): PilotQuery;
   gt(column: string, value: unknown): PilotQuery;
   not(column: string, operator: string, value: unknown): PilotQuery;
+  gte(column: string, value: unknown): PilotQuery;
+  in(column: string, values: unknown[]): PilotQuery;
   order(column: string): PilotQuery;
   range(from: number, to: number): PilotQuery;
 }
@@ -41,9 +43,15 @@ export interface PilotSources {
   /** One whole UTC day of the ledger, `back` days before today. */
   ledgerDay: (back: number) => Promise<Totals>;
   canaryUserId?: string;
+  now?: number;
 }
 
 const PAGE = 1000;
+/** Ids per `in` filter, so the request address stays short. */
+const CHUNK = 100;
+const DAY = 86_400_000;
+/** Lines no record can answer. */
+const BY_HAND = 'checked by hand';
 
 /** Every row, or null if any page could not be read: a part answer would understate the count. */
 async function readAll(query: () => PilotQuery, orderBy: string[]): Promise<Row[] | null> {
@@ -97,7 +105,7 @@ async function gateOne(sources: PilotSources): Promise<Gate> {
     const silent = MESSAGE_TYPES.filter((type) => days.every((day) => count(day, type, 'accepted') + count(day, type, 'failed') === 0));
     if (silent.length) lines.push({ label: 'Types with no send counted', value: silent.map((type) => type.replace(/_/g, ' ')).join(', '), note: 'Some are not due every day, or are switched off.' });
   }
-  lines.push({ label: 'One command menu, buttons under scheduled messages', value: null, note: 'Checked by eye in Telegram; nothing records it.' });
+  lines.push({ label: 'One command menu, buttons under scheduled messages', value: BY_HAND, note: 'Seen in Telegram; nothing records it.' });
   return { gate: 1, title: 'What is in flight has landed', lines };
 }
 
@@ -126,8 +134,8 @@ async function gateTwo(sources: PilotSources, members: string[] | null, people: 
       { label: 'Circle members (Redis)', value: none ? null : String(members.length), note },
       { label: 'Circle members also in the database', value: none || !stored ? null : `${members.filter((id) => inDatabase.has(id)).length} of ${members.length}`, note: stored ? undefined : 'The database could not be read.' },
       { label: 'Circle members joined to an app account', value: none || !people || !chats ? null : `${members.filter((id) => withAccount.has(personOfChat.get(id))).length} of ${members.length}` },
-      { label: 'Export and forget cover every database table', value: null, note: 'Checked by the person-data tests on every change, not counted here.' },
-      { label: 'Holding and topic added in Telegram show in the app', value: null, note: 'Walked by hand with a test member.' },
+      { label: 'Export and forget cover every database table', value: 'checked by tests', note: 'The person-data tests run on every change.' },
+      { label: 'Holding and topic added in Telegram show in the app', value: BY_HAND, note: 'With a test member.' },
     ],
   };
 }
@@ -183,17 +191,102 @@ async function gateThree(sources: PilotSources, members: string[] | null, people
       { label: 'Readers with a real holding', ...share(holders.size, PILOT_SETTINGS.holdingShare) },
       { label: 'Readers with at least one rule', ...share(ruled.size, PILOT_SETTINGS.ruleShare) },
       { label: 'Readers counted', value: `${accounts.size} accounts, ${circleOnly} circle only`, note: 'People marked as test are left out. Circle members have no quantities or rules.' },
-      { label: 'Import, /level, /why, rule alerts in the reader’s words', value: null, note: 'Walked by hand with a test account.' },
+      { label: 'Readers acting in line with their own rule', value: null, note: 'Waits on the call track record (table call_records, board rows 287 and 288).' },
+      { label: 'Import, /level, /why, rule alerts in the reader’s words', value: BY_HAND, note: 'With a test account.' },
+    ],
+  };
+}
+
+/** Accounts marked as test, and the canary: left out of what readers did. null = could not be read. */
+function testAccounts(people: Row[] | null, canaryUserId: string | undefined): Set<string> | null {
+  if (!people) return null;
+  const out = new Set(people.filter((row) => row.is_test === true && row.auth_user_id).map((row) => String(row.auth_user_id)));
+  if (canaryUserId) out.add(canaryUserId);
+  return out;
+}
+
+async function gateFour(sources: PilotSources, people: Row[] | null): Promise<Gate> {
+  const { db } = sources;
+  const weeks = PILOT_SETTINGS.ratingWeeks;
+  const since = new Date((sources.now ?? Date.now()) - weeks * 7 * DAY).toISOString();
+  const excluded = testAccounts(people, sources.canaryUserId);
+  const ratings = db ? await readAll(() => db.from('content_feedback').select('generation_id, reader_ref, user_id, rating').not('rating', 'is', null).gte('created_at', since), ['id']) : null;
+
+  // Which message each rating was about.
+  const agentOf = new Map<string, string>();
+  let readable = Boolean(db && ratings && excluded);
+  if (readable) {
+    const ids = [...new Set(ratings!.map((row) => String(row.generation_id)))];
+    for (let from = 0; from < ids.length && readable; from += CHUNK) {
+      const runs = await readAll(() => db!.from('ai_runs').select('id, agent_name').in('id', ids.slice(from, from + CHUNK)), ['id']);
+      if (!runs) readable = false;
+      for (const run of runs ?? []) agentOf.set(String(run.id), String(run.agent_name));
+    }
+  }
+
+  const real = readable ? ratings!.filter((row) => !excluded!.has(String(row.user_id))) : [];
+  const tally = (rows: Row[]) =>
+    `${rows.filter((row) => row.rating === 'up').length} up, ${rows.filter((row) => row.rating === 'down').length} down, from ${new Set(rows.map((row) => row.reader_ref)).size} readers`;
+  const weekly = real.filter((row) => agentOf.get(String(row.generation_id)) === PILOT_SETTINGS.weeklyReviewAgent);
+  const other = real.filter((row) => !weekly.includes(row));
+  const unread = readable ? undefined : 'Ratings could not be read.';
+
+  return {
+    gate: 4,
+    title: 'Goal and review',
+    lines: [
+      {
+        label: `Weekly review ratings, last ${weeks} weeks`,
+        value: weekly.length ? tally(weekly) : null,
+        note: unread ?? (weekly.length ? `Proposed: more up than down, from at least ${PILOT_SETTINGS.minRaters} readers.` : 'No rating of a weekly review is on record. It is sent without rating buttons.'),
+      },
+      { label: `Ratings of other messages, last ${weeks} weeks`, value: other.length ? tally(other) : null, note: unread ?? 'Context only: not the gate’s measure.' },
+      { label: 'Goal standing, quiet-day line, message centre, what Lyra knows', value: BY_HAND, note: 'Each seen on screen.' },
+      { label: 'Legal view received', value: BY_HAND, note: 'The founder confirms it.' },
+    ],
+  };
+}
+
+const sydneyDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' });
+
+async function gateFive(sources: PilotSources, people: Row[] | null): Promise<Gate> {
+  const { db } = sources;
+  const days = PILOT_SETTINGS.repeatDays;
+  const since = new Date((sources.now ?? Date.now()) - days * DAY).toISOString();
+  const excluded = testAccounts(people, sources.canaryUserId);
+  const log = db ? await readAll(() => db.from('message_log').select('user_id, cause, channel, sent_at').gte('sent_at', since), ['id']) : null;
+  // Scheduled messages only: an alert may rightly go twice a day. The parts of a split read are one message.
+  const scheduled =
+    log && excluded
+      ? log.filter((row) => String(row.cause).startsWith('schedule:') && !String(row.cause).endsWith('_part') && !excluded.has(String(row.user_id)))
+      : null;
+  const copies = new Set((scheduled ?? []).map((row) => [row.user_id, row.cause, row.channel, sydneyDay.format(new Date(String(row.sent_at)))].join('|')));
+
+  return {
+    gate: 5,
+    title: 'Depth',
+    lines: [
+      {
+        label: `Scheduled messages sent twice to a person in a day, last ${days} days`,
+        value: scheduled?.length ? `${scheduled.length - copies.size} repeats in ${scheduled.length} sends` : null,
+        note: scheduled ? 'Accounts only; circle messages are not logged per person.' : 'The message log or the test marks could not be read.',
+      },
+      {
+        label: 'Readers with a trade who opened a reflection',
+        value: null,
+        note: `Nothing records that a reflection was opened. Proposed threshold: more than ${Math.round(PILOT_SETTINGS.reflectionShare * 100)}%.`,
+      },
+      { label: 'A send forced to retry arrives once', value: BY_HAND, note: 'With a test reader.' },
+      { label: 'Broker link, decision journal, semantic recall', value: BY_HAND, note: 'Each walked once.' },
     ],
   };
 }
 
 export function liveSources(): PilotSources {
-  const day = 86_400_000;
   return {
     db: createSupabaseAdminClient() as unknown as PilotDb | null,
     memberIds: () => new CircleStore().memberIds(),
-    ledgerDay: (back) => totals(1, undefined, Date.now() - back * day),
+    ledgerDay: (back) => totals(1, undefined, Date.now() - back * DAY),
     canaryUserId: process.env.CANARY_USER_ID || undefined,
   };
 }
@@ -201,5 +294,5 @@ export function liveSources(): PilotSources {
 export async function loadPilotGates(sources: PilotSources = liveSources()): Promise<Gate[]> {
   const members = await sources.memberIds().catch(() => null);
   const { people, chats } = await peopleReads(sources.db);
-  return Promise.all([gateOne(sources), gateTwo(sources, members, people, chats), gateThree(sources, members, people, chats)]);
+  return Promise.all([gateOne(sources), gateTwo(sources, members, people, chats), gateThree(sources, members, people, chats), gateFour(sources, people), gateFive(sources, people)]);
 }

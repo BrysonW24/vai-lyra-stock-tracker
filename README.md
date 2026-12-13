@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.289.0  2026-12-13  The pilot gates page now covers all five gates
 0.286.0  2026-12-13  The operator can see where the pilot gates stand
 0.279.0  2026-12-13  Solo's Ask Lyra names the same strong setups as Updates
 0.274.0  2026-12-13  The briefing check catches a share-price forecast with a number in it
@@ -883,7 +884,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(476 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(477 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

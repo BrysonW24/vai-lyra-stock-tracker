@@ -23,7 +23,7 @@ export default async function PilotGatesPage() {
     <main className="mx-auto max-w-2xl space-y-4 p-4">
       <header>
         <h1 className="text-lg font-semibold text-ink">Pilot gates</h1>
-        <p className="text-sm text-ink-3">Where each number stands now. Gates 4 and 5 are not measured yet. No pass or fail is judged here.</p>
+        <p className="text-sm text-ink-3">Where each number stands now. No pass or fail is judged here.</p>
       </header>
       {gates.map((gate) => (
         <section key={gate.gate} className="rounded-panel border border-line p-3">
