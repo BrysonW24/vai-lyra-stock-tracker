@@ -29,6 +29,7 @@ import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL, type ShowFrom } from '@/components/tables/fit';
+import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
 // (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
@@ -55,6 +56,7 @@ const COLUMNS = {
 } as const satisfies Record<string, readonly [string, ShowFrom]>;
 const COLUMN_FROMS = Object.values(COLUMNS).map(([, from]) => from);
 type ColumnName = keyof typeof COLUMNS;
+type PortfolioSortKey = 'ticker' | 'qty' | 'pnl' | 'held' | 'signal';
 
 /**
  * The portfolio's first view (row 418): each holding by name, your plan, what it is worth, the gain
@@ -121,6 +123,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const firstView = startShort && !moreColumns;
   const showAll = startShort ? moreColumns : allColumns;
   const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
+  const { sort: tableSort, toggle: toggleTableSort } = useTableSort<PortfolioSortKey>();
   const firstViewColumns = FIRST_VIEW_HOLDING_COLUMNS.map((name) => COLUMNS[name][1]);
   const shortHidden = COLUMN_FROMS.length - firstViewColumns.length + (hiddenColumns(firstViewColumns, tableBoxRem) ?? 0);
   const shown = (name: ColumnName) =>
@@ -133,6 +136,15 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   useEffect(() => {
     setTodayIso(localDayIso(new Date(), deviceTimezone()));
   }, []);
+  const tableHoldings = sortedTableRows(holdings, tableSort, (holding, key) => {
+    switch (key) {
+      case 'ticker': return holding.symbol;
+      case 'qty': return holding.quantity;
+      case 'pnl': return hasCost(holding) && !holding.splitCheck ? holding.unrealisedPnlPercent : null;
+      case 'held': return cgtStatusFor(holding.purchaseDate, todayIso)?.heldDays ?? null;
+      case 'signal': return holding.scanned === false ? null : holding.signalScore;
+    }
+  });
 
   const [planRead, setPlanRead] = useState<PlanRead>({ state: 'loading', plans: new Map() });
   const splitHistory = useSplitHistory([...planRead.plans.values()].filter((plan) => plan.level !== null).map((plan) => plan.symbol));
@@ -480,26 +492,26 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 <table className={`w-full table-fixed text-left text-xs ${showAll ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
-                      <th className={`${head('ticker')} ${FIXED_KEY_HEAD}`}>Ticker</th>
-                      <th className={head('plan')}>Your plan</th>
-                      <th className={head('weight')}>Weight</th>
-                      <th className={head('qty')}>Qty</th>
-                      <th className={head('avg')}>Avg Price</th>
-                      <th className={head('current')}>Current</th>
-                      <th className={head('value')}>Market Value</th>
+                      <TableHeading label="Ticker" help="Holding symbol. Opens the name page." className={`${head('ticker')} ${FIXED_KEY_HEAD}`} sortKey="ticker" sort={tableSort} onSort={toggleTableSort} />
+                      <TableHeading label="Your plan" help="Your saved price or setup plan for this holding." className={head('plan')} />
+                      <TableHeading label="Weight" help="Share of this book; when currencies cannot be combined, the currency group is named in the row." className={head('weight')} />
+                      <TableHeading label="Qty" help="Shares held, including fractional shares." className={head('qty')} sortKey="qty" sort={tableSort} onSort={toggleTableSort} />
+                      <TableHeading label="Avg Price" help="Saved average cost per share in the holding's currency; a dash means no cost was saved." className={head('avg')} />
+                      <TableHeading label="Current" help="Latest usable price in the holding's currency, with its source date below." className={head('current')} />
+                      <TableHeading label="Market Value" help="Shares times current price, in the holding's currency." className={head('value')} />
                       {/* The gain or loss is the figure people look for first, so it sits beside the value. */}
-                      <th className={head('pnl')}>Unrealised P/L</th>
-                      <th className={head('held')}>Held</th>
-                      <th className={head('signal')}>Signal</th>
-                      <th className={head('rsi')}>RSI</th>
-                      <th className={head('macd')}>MACD</th>
-                      <th className={head('risk')}>Risk</th>
-                      <th className={head('action')}>Action</th>
-                      <th className={`${head('remove')} text-right ${FIXED_ACTION_HEAD}`}><span className="sr-only">Remove</span></th>
+                      <TableHeading label="Unrealised P/L" help="Gain or loss against saved cost before tax. Sorts by the raw percentage, not formatted money; missing or split-unchecked gain stays last." className={head('pnl')} sortKey="pnl" sort={tableSort} onSort={toggleTableSort} />
+                      <TableHeading label="Held" help="Time since your saved purchase date; unknown dates sort last. The tax date is general information, not advice." className={head('held')} sortKey="held" sort={tableSort} onSort={toggleTableSort} />
+                      <TableHeading label="Signal" help="Latest setup score and status for scanned names; unscanned names sort last." className={head('signal')} sortKey="signal" sort={tableSort} onSort={toggleTableSort} />
+                      <TableHeading label="RSI" help="Relative strength index from the latest scan; 0 to 100." className={head('rsi')} />
+                      <TableHeading label="MACD" help="Latest MACD trend state from the scan." className={head('macd')} />
+                      <TableHeading label="Risk" help="Latest risk state from the scan." className={head('risk')} />
+                      <TableHeading label="Action" help="Lyra's suggested scan action, separate from your own plan." className={head('action')} />
+                      <th scope="col" aria-description="Remove this holding from your book; the action can be undone." title="Remove a holding" className={`${head('remove')} text-right ${FIXED_ACTION_HEAD}`}><span className="sr-only">Remove</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {holdings.map((holding) => (
+                    {tableHoldings.map((holding) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
                         <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
                           <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
