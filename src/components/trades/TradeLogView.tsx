@@ -7,6 +7,7 @@ import { formatCurrency, formatNumber, formatShares } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
+import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
 import {
   loadLocalTradeLogs,
   undoLocalTradeLog,
@@ -48,6 +49,7 @@ function tradeAmount(amount: number, currency: TradeLog['currency']): string {
  * per applied row, calling DELETE /api/trades (undo is reverse-chronological per symbol).
  */
 export function TradeLogView({ solo = false }: { solo?: boolean }) {
+  const { sort, toggle } = useTableSort<'when' | 'trade'>();
   const [logs, setLogs] = useState<TradeLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -128,6 +130,10 @@ export function TradeLogView({ solo = false }: { solo?: boolean }) {
     [load],
   );
 
+  const orderedLogs = sortedTableRows(logs ?? [], sort, (log, key) => key === 'trade'
+    ? `${log.symbol} ${log.side}`
+    : Date.parse(log.traded_on ?? log.created_at));
+
   if (logs === null) {
     return <p className="text-[11px] max-md:text-xs text-ink-3">Loading your trade log...</p>;
   }
@@ -191,19 +197,21 @@ export function TradeLogView({ solo = false }: { solo?: boolean }) {
         <div className="overflow-hidden rounded-cell border border-line">
           {/* Under 768px each trade is a card: same cells, no second copy. */}
           <table className="w-full border-collapse text-xs tabular-nums max-md:block">
-            <caption className="sr-only">Trade log, newest trade first</caption>
+            <caption className="sr-only">
+              {sort ? `Trade log, sorted by ${sort.key === 'when' ? 'date' : 'ticker'} ${sort.direction}` : 'Trade log, newest trade first'}
+            </caption>
             <thead className="max-md:hidden">
               <tr className="bg-line/30 text-xs uppercase tracking-[0.12em] text-ink-3">
-                <th scope="col" className="px-2.5 py-1.5 text-left font-medium">When</th>
-                <th scope="col" className="px-2.5 py-1.5 text-left font-medium">Trade</th>
-                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Cash out</th>
-                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Fill</th>
-                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Status</th>
-                <th scope="col" className="px-2.5 py-1.5 text-right font-medium">Undo</th>
+                <TableHeading label="When" help="Trade day when recorded; otherwise the time this log was saved. Newest first until you sort." className="px-2.5 py-1.5 text-left font-medium" sortKey="when" sort={sort} onSort={toggle} />
+                <TableHeading label="Trade" help="Buy or sell, ticker symbol and share quantity." className="px-2.5 py-1.5 text-left font-medium" sortKey="trade" sort={sort} onSort={toggle} />
+                <TableHeading label="Cash out" help="Absolute cash movement in the trade currency; mixed currencies are not sorted together." className="px-2.5 py-1.5 text-right font-medium" />
+                <TableHeading label="Fill" help="Price per share in the trade currency; mixed currencies are not sorted together." className="px-2.5 py-1.5 text-right font-medium" />
+                <TableHeading label="Status" help="Applied or undone; a reversed trade stays in the log." className="px-2.5 py-1.5 text-right font-medium" />
+                <TableHeading label="Undo" help="Reverse an applied trade, newest first for each ticker." className="px-2.5 py-1.5 text-right font-medium" />
               </tr>
             </thead>
             <tbody className="max-md:block">
-              {logs.map((log) => {
+              {orderedLogs.map((log) => {
                 const when = new Date(log.created_at);
                 const applied = log.status === 'applied';
                 return (
@@ -235,12 +243,12 @@ export function TradeLogView({ solo = false }: { solo?: boolean }) {
                           type="button"
                           onClick={() => undo(log)}
                           disabled={busyId === log.id}
-                          className="rounded-cell border border-line-strong px-2 py-0.5 text-[10px] max-md:text-xs text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40 max-md:min-h-[44px] max-md:min-w-[64px]"
+                          className="rounded-cell border border-line-strong px-2 py-0.5 text-xs text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40 max-md:min-h-[44px] max-md:min-w-[64px]"
                         >
                           {busyId === log.id ? '...' : 'Undo'}
                         </button>
                       ) : (
-                        <span className="text-[10px] max-md:text-xs text-ink-dim">-</span>
+                        <span className="text-xs text-ink-dim">-</span>
                       )}
                     </td>
                   </tr>
