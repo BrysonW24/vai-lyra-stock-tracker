@@ -244,6 +244,14 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
         })}
       </div>
 
+      {/* Before the gate is answered the step is sparse - let the Lyra mark idle in
+          the empty space above the action. It unmounts the moment a branch fills the screen. */}
+      {!profile.tradedBefore && (
+        <div className="flex justify-center pt-10">
+          <LyraIdle caption="pick one to begin" />
+        </div>
+      )}
+
       <button
         data-setup-primary
         onClick={onNext}
@@ -261,14 +269,6 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
             ? 'Choose an answer to continue'
             : `Answer ${activeQuestions.length - answeredCount} more to continue`}
       </button>
-
-      {/* Before the gate is answered the step is sparse - let the Lyra mark idle in
-          the empty space. It unmounts the moment a branch fills the screen. */}
-      {!profile.tradedBefore && (
-        <div className="flex justify-center pt-10">
-          <LyraIdle caption="pick one to begin" />
-        </div>
-      )}
     </div>
   );
 }
