@@ -42,7 +42,7 @@ const view = () => render(<HomeFrame {...props} extra={[story]} />);
 
 /**
  * V5-027, V5-045: a new visitor's Home ends after their own names. The lower modules used to sit in
- * closed folds; since 0.299.0 they are widgets that are off until the reader adds them in Customise.
+ * closed folds; since 0.311.0 they are widgets that are off until the reader adds them in Customise.
  */
 describe('the lower modules are off the first home until added (V5-027, V5-045)', () => {
   it('isolates a failed watch or market story card and retries only that card (V5-064)', () => {

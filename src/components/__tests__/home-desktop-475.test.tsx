@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 /**
- * V5B-028: every figure on a strip can be read. Since 0.299.0 the tapes move again at every width
+ * V5B-028: every figure on a strip can be read. Since 0.311.0 the tapes move again at every width
  * (founder, 13 Dec), so the reader holds one still with its pause button; under reduced motion the
  * still list, each figure once, takes the tape's place.
  */

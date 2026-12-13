@@ -23,8 +23,8 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.299.0',
-    date: '2026-12-13',
+    version: '0.311.0',
+    date: '2026-12-14',
     title: 'One Home, made of widgets you choose',
     highlights: [
       'Home is one screen for everyone now. The Simple and Full switch no longer changes it: your book, the names you watch, setups, what moved and what is coming up are on, with the markets tape above them',
@@ -33,6 +33,23 @@ export const RELEASES: Release[] = [
       'The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion',
       'The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it',
       'The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers',
+    ],
+  },
+  {
+    version: '0.302.0',
+    date: '2026-12-13',
+    title: 'Chat answers stay inside their box',
+    highlights: [
+      'A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.',
+    ],
+  },
+  {
+    version: '0.300.0',
+    date: '2026-12-13',
+    title: 'New sentences start new lines, beginning with four notices',
+    highlights: [
+      'The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.',
+      'The Updates link in the briefing notice no longer breaks its sentence in two on a phone.',
     ],
   },
   {

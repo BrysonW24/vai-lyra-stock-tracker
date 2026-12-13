@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Audit V4-151 (row 464): Home is one column on a phone and two from 1100px. Since 0.299.0 Home is a
+ * Audit V4-151 (row 464): Home is one column on a phone and two from 1100px. Since 0.311.0 Home is a
  * frame of widgets, so the columns are the frame's: a card takes one, a tape takes both.
  */
 import { cleanup, render, screen } from '@testing-library/react';
