@@ -406,7 +406,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.268.0  2026-12-13  The Langfuse check says why it failed
+0.272.0  2026-12-13  The Langfuse check says why it failed
+0.269.0  2026-12-13  The free writers report every model call to Langfuse
+0.267.0  2026-12-13  The free read and briefing ask Groq first, and every evening is scored
 0.266.0  2026-12-13  Groundwork for a tuned free writer
 0.265.0  2026-12-13  IPOs: no profit figures is not zero
 0.264.0  2026-12-13  Every AI answer in the app is now on the record in Langfuse
@@ -877,7 +879,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(470 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(472 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

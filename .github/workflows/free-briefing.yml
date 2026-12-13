@@ -13,11 +13,13 @@ name: Free Briefing
 # whichever firing gets there first.
 #
 # Which model. OPEN_MODEL_CHAIN (a repository variable) names the writers in order; GROQ_API_KEY and
-# the CLOUDFLARE_* secrets switch the hosted ones on. The floor that depends on nobody's free
-# allowance is Lyra's own copy of Gemma 4 E4B on the runner (.github/actions/local-model), started
-# only when the check step finds the evening still owed. At a few tokens a second on the runner an
-# item takes a few minutes, so the run stops opening pages at FREE_BRIEFING_DEADLINE_SECONDS and
-# publishes what it has.
+# the CLOUDFLARE_* secrets switch the hosted ones on. Unset, the chain is Groq's gpt-oss-120b, then
+# the floor that depends on nobody's free allowance: Lyra's own copy of Gemma 4 E4B on the runner
+# (.github/actions/local-model), started only when the evening is still owed AND the hosted pass set
+# aside pages no hosted writer answered (see the hosted step below). At a few tokens a second on the
+# runner an item takes a few minutes, so the run stops at FREE_BRIEFING_DEADLINE_SECONDS, counted
+# from the start of the hosted pass, and publishes what it has. Each published evening is scored in
+# the job summary (run_score.py).
 #
 # OFF until the founder says yes. A scheduled run does nothing unless the repository variable
 # FREE_BRIEFING_ENABLED is '1' (the job shows as skipped, not failed). A run started by hand still
@@ -91,8 +93,39 @@ jobs:
           FREE_BRIEFING_CHECK: '1'
         run: python -m workers.stock_scanner.free_evening_briefing
 
-      - name: Start Lyra's own model
+      # Groq first; Lyra's own model (5 GB to download) only for the pages no hosted writer answered.
+      # The hosted pass publishes when it could write the evening; otherwise it keeps what it has in
+      # FREE_BRIEFING_STATE on the runner (page text: never logged, gone with the runner) and says
+      # local_needed. See LAZY LOCAL MODEL in workers/stock_scanner/free_evening_briefing.py.
+      - name: Research, write and publish the briefing (hosted writers)
+        id: hosted
         if: steps.check.outputs.needed == 'true'
+        env:
+          UPDATES_PUBLISH_SECRET: ${{ env.FREE_BRIEFING_SHADOW != '1' && secrets.UPDATES_PUBLISH_SECRET || '' }}
+          OPEN_MODEL_CHAIN: ${{ vars.OPEN_MODEL_CHAIN || 'groq:openai/gpt-oss-120b,local:gemma-4-e4b-qat' }}
+          FREE_BRIEFING_PASS: hosted
+          FREE_BRIEFING_STATE: ${{ runner.temp }}/free-briefing-state.json
+          FREE_BRIEFING_DEADLINE_SECONDS: ${{ vars.FREE_BRIEFING_DEADLINE_SECONDS || '3000' }}
+          # Hosted writers, when the founder has created their free keys. Absent, each reports
+          # `no_key` and the chain moves on to the next.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          # Langfuse tracing, metadata only (docs/langfuse-tracing.md). Unset, it is inert; it never
+          # fails the run. Only the two writing steps get the keys. The Redis pair lets it share the month's
+          # unit count with the app (failures only from 40k, nothing from 48k); absent, it counts alone.
+          # The same pair holds the daily AI usage totals (ai_usage.py, counts only, never text);
+          # absent, only the run summary carries them.
+          LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_TRACING_ENVIRONMENT: ${{ env.FREE_BRIEFING_SHADOW == '1' && 'shadow' || 'production' }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+        run: python -m workers.stock_scanner.free_evening_briefing
+
+      - name: Start Lyra's own model
+        if: steps.check.outputs.needed == 'true' && steps.hosted.outputs.local_needed == 'true'
         uses: ./.github/actions/local-model
         with:
           # Google's quantisation-aware 4-bit build of Gemma 4 E4B (5.15 GB), thinking on. Pinned
@@ -103,20 +136,19 @@ jobs:
           sha256: 676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee
           reasoning-budget: '-1'
 
-      - name: Research, write and publish the briefing (in a shadow, write and report only)
-        if: steps.check.outputs.needed == 'true'
+      - name: Write the pages left for Lyra's own model and publish
+        if: steps.check.outputs.needed == 'true' && steps.hosted.outputs.local_needed == 'true'
         env:
           UPDATES_PUBLISH_SECRET: ${{ env.FREE_BRIEFING_SHADOW != '1' && secrets.UPDATES_PUBLISH_SECRET || '' }}
-          OPEN_MODEL_CHAIN: ${{ vars.OPEN_MODEL_CHAIN || 'local:gemma-4-e4b-qat' }}
+          OPEN_MODEL_CHAIN: ${{ vars.OPEN_MODEL_CHAIN || 'groq:openai/gpt-oss-120b,local:gemma-4-e4b-qat' }}
+          FREE_BRIEFING_PASS: local
+          FREE_BRIEFING_STATE: ${{ runner.temp }}/free-briefing-state.json
           FREE_BRIEFING_DEADLINE_SECONDS: ${{ vars.FREE_BRIEFING_DEADLINE_SECONDS || '3000' }}
-          # Hosted writers, when the founder has created their free keys. Absent, each reports
-          # `no_key` and the chain moves on to the next.
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
           # Langfuse tracing, metadata only (docs/langfuse-tracing.md). Unset, it is inert; it never
-          # fails the run. Only this step gets the keys. The Redis pair lets it share the month's
+          # fails the run. Only the two writing steps get the keys. The Redis pair lets it share the month's
           # unit count with the app (failures only from 40k, nothing from 48k); absent, it counts alone.
+          # The same pair holds the daily AI usage totals (ai_usage.py, counts only, never text);
+          # absent, only the run summary carries them.
           LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}

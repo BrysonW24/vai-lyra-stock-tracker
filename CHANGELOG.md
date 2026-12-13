@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.268.0] - 2026-12-13
+## [0.272.0] - 2026-12-13
 
 The Langfuse check says why it failed.
 
@@ -14,6 +14,26 @@ The Langfuse check says why it failed.
 
 - The hand-started Langfuse check now names each call it made, with the status that came back and a short reason (a wrong key, a wrong host, a rejected payload or a network error), so a failed run shows which one it was.
 - It checks the keys look like Langfuse keys (swapped, quoted or broken keys are named) and, when the host refuses them, asks the other Langfuse regions whether the keys belong there. It never prints a key, a header or a reply body.
+
+## [0.269.0] - 2026-12-13
+
+The free writers report every model call to Langfuse.
+
+### Changed
+
+- Every model call the free read and briefing make is now recorded in Lyra's Langfuse: which model answered, how long it took, the tokens used and whether it worked. Numbers and labels only, never the text.
+- Each nightly run is one record: the Groq attempt and any fallback to Lyra's own model sit together, with the run's zest and whether the checks let everything through.
+- The free writers can now keep their best answers as training examples for a tuned free model. Nothing is kept until the founder switches it on.
+
+## [0.267.0] - 2026-12-13
+
+The free read and briefing ask Groq first, and every evening is scored.
+
+### Changed
+
+- The free market read and evening briefing now ask Groq's free gpt-oss-120b first. Lyra's own model starts only when Groq wrote nothing usable, so most nights skip its long start-up.
+- When Groq leaves some briefing pages unanswered, Lyra's own model writes only those pages, within the same time limit. No page is sent to Groq twice.
+- Every published read and briefing is now scored as it goes out: what the checks kept and cut, how lively the writing is, and which model wrote it. The scores go in the run summary as counts only, and into the daily AI usage totals: when the next model had to step in, when the checks cut an answer, and when only the figures went out.
 
 ## [0.266.0] - 2026-12-13
 
@@ -5132,8 +5152,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.268.0...HEAD
-[0.268.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.268.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.272.0...HEAD
+[0.272.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.272.0
+[0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
+[0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0
 [0.265.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.264.0...v0.265.0
 [0.264.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.263.0...v0.264.0

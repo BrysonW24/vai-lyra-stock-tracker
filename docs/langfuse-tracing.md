@@ -28,7 +28,7 @@ Lyra records how each AI call went in its own Langfuse project: latency, tokens,
 | The one door, `askModel()` in `src/lib/ai/model.ts` | component = the PromptSpec feature (`chat`, `explain_signal`, ...), version = its `promptVersion` | then a `guard_pass` score on the same trace from the spec's check |
 | Circle chat and circle reads (`src/lib/circle/`) | `circle_chat.answer`, `circle_read.answer` | per provider asked |
 | A call with no labels | `app.answer` | so no call goes untraced |
-| Nightly writers (Python) | `trace_generation(name=..., component=...)` | wired by each worker's call site |
+| Nightly writers (Python) | `<component>.write` (`daily_read.write`, `evening_briefing.write`, ...), from `ai_usage.record`, which `open_model.complete` calls after every model call | one trace per workflow run and component (`ai_usage.run_trace_id`), so both passes of a free writer share it; once the run's output is out, `run_score.py` puts `zest` and `guard_pass` on the same trace |
 
 Outcomes are `ok`, `fallback`, `refused`, `blocked` and `error`. A blank answer counts as an error with the reason `empty_response`. Error reasons are the stable codes from `src/lib/ai/failures.ts` (`invalid_key`, `provider_rate_limited`, `provider_unavailable`, ...), never provider text.
 

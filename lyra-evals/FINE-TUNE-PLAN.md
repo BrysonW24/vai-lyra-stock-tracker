@@ -1,6 +1,6 @@
 # Fine-tuning plan: the free writers
 
-**State on 13 Dec 2026 (0.266.0).** The export is built (`workers/stock_scanner/finetune_export.py`, tested in `tests/test_finetune_export.py`). Nothing is captured yet: the free writers call `capture()` once the call-site change lands (the Groq-first chain and scoring at every real run, after train 53). No model has been trained, and no paid run or rented machine has been used.
+**State on 13 Dec 2026 (0.266.0).** The export is built (`workers/stock_scanner/finetune_export.py`, tested in `tests/test_finetune_export.py`). Since 0.269.0 the free writers call `capture()`: the read after the app kept its prose (`free_daily_read.capture_read`), each briefing item as the guard keeps it (`free_evening_briefing.capture_item`). Nothing is captured yet, because no workflow sets `FINETUNE_CAPTURE_PATH`. No model has been trained, and no paid run or rented machine has been used.
 
 ## The order
 
@@ -83,7 +83,6 @@ Arm 3 or 4 has to beat arm 2 on accuracy (guard pass rate, figures right, senten
 
 ## Not done
 
-- **Wiring `capture()` into the call sites.** It lands with the Groq-first chain and scoring at every real run. The change edits `free_daily_read.py`, `free_evening_briefing.py` and both free workflows.
 - **Setting `FINETUNE_CAPTURE_PATH` and uploading the file in the free workflows.** That is a workflow change, so Lyra-comms reviews it.
-- **Fixing the zest floor from the scorecards.**
+- **A firmer zest floor.** The free-evals scorecards of 13 Dec (runs 49071968795 and 49074614881, on #911 and #912) put every model's average zest between 74 and 97, so the provisional floor of 60 stays: it drops only clearly dull answers. Revisit it on the first real captures.
 - **Any training run.**
