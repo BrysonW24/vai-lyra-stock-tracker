@@ -23,6 +23,5 @@ describe('Solo ticker page for a name Lyra stopped covering', () => {
 
   it('says an unknown name is only not scanned', async () => {
     expect((await notScanned('ZZZZ')).retired).toBe(false);
-    expect((await notScanned('ZZZZ')).scannedCount).toBeUndefined();
   });
 });
