@@ -109,7 +109,7 @@ export function AlertStatusBadge() {
           type="button"
           onClick={() => setSoloNote((shown) => !shown)}
           aria-expanded={soloNote}
-          title="Solo: in-console signals only; no background notification delivery"
+          title="Solo: signals show in the app only; no background notification delivery"
           className={`${pill} ${quiet}`}
         >
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />

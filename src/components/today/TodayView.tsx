@@ -142,7 +142,11 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
       <StateFrame
         title="Today"
         headingLevel={1}
-        state={data.mode === 'demo' ? { kind: 'sample' } : { kind: 'ready' }}
+        state={
+          data.unavailable
+            ? { kind: 'unavailable', message: 'Market data could not be read just now, so Today shows no figures rather than old ones.' }
+            : data.mode === 'demo' ? { kind: 'sample' } : { kind: 'ready' }
+        }
         className="glass-hero overflow-hidden p-0"
         headerClassName="border-b border-line px-3 py-2"
       >

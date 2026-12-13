@@ -10,12 +10,14 @@ export type VisualState =
   | { kind: 'ready' }
   | { kind: DataLabelKind; updatedAt?: string }
   | { kind: 'loading' }
-  | { kind: 'empty'; message: string; action: { label: string; href: string } };
+  | { kind: 'empty'; message: string; action: { label: string; href: string } }
+  /** Row 522: the read failed. The frame says so in words; what the page can still show stays below. */
+  | { kind: 'unavailable'; message: string };
 
 /** One position and shape for provenance and non-ready states. Empty always gives a next step. */
 export function StateMark({ state }: { state: VisualState }) {
   if (state.kind === 'ready') return null;
-  if (state.kind === 'loading' || state.kind === 'empty') {
+  if (state.kind === 'loading' || state.kind === 'empty' || state.kind === 'unavailable') {
     return <span className={DATA_MARK_CLASS} data-mark={state.kind}>{state.kind}</span>;
   }
   return <DataMark kind={state.kind} />;
@@ -33,7 +35,10 @@ export function StateFrame({ title, state, children, headingLevel = 2, className
       <div className={`flex items-center justify-between gap-2 ${headerClassName || 'mb-2'}`}>{heading}<StateMark state={state} /></div>
       {state.kind === 'empty' ? <EmptyState icon={Inbox} message={state.message} action={state.action} /> :
         state.kind === 'loading' ? <p role="status" className="animate-pulse text-sm text-ink-2">{loadingMessage ?? `Loading ${title.toLowerCase()}…`}</p> :
-        <div className={state.kind === 'stale' ? 'opacity-70' : undefined}>{children}</div>}
+        <>
+          {state.kind === 'unavailable' && <p role="status" className={`text-sm text-ink ${headerClassName ? 'px-3 pt-2' : 'mb-2'}`}>{state.message}</p>}
+          <div className={state.kind === 'stale' ? 'opacity-70' : undefined}>{children}</div>
+        </>}
       {state.kind === 'stale' && <p className="mt-2 text-xs text-ink-2">Last read {state.updatedAt ? new Date(state.updatedAt).toLocaleString('en-AU') : 'date unavailable'}</p>}
     </section>
   );
@@ -49,12 +54,17 @@ export function FigureTile({ label, figure, missing, asOf, source }: { label: st
 }
 
 const pct = (n: number) => `${Math.max(0, Math.min(100, n)).toFixed(1)}%`;
-export function LevelBar({ current, level, currency, asOf }: { current: number | null; level: number | null; currency: string; asOf: string }) {
+/**
+ * Where a price sits against the reader's level. `distance` is the engine's own percent gap when the
+ * screen has one (row 522: a page shows the figure the backend worked out, never a second sum); the
+ * bar works it out only where no engine figure exists, as in the component gallery.
+ */
+export function LevelBar({ current, level, currency, asOf, distance: given }: { current: number | null; level: number | null; currency: string; asOf: string; distance?: number | null }) {
   if (current == null || level == null || !Number.isFinite(current) || !Number.isFinite(level) || level <= 0) return <p className="text-sm text-ink-2">Set a level and read a price to see the distance.</p>;
   const low = Math.min(current, level) * 0.9;
   const high = Math.max(current, level) * 1.1;
   const place = (value: number) => pct(((value - low) / (high - low || 1)) * 100);
-  const distance = ((current - level) / level) * 100;
+  const distance = given != null && Number.isFinite(given) ? given : ((current - level) / level) * 100;
   const near = Math.abs(distance) <= 5;
   const relation = Math.abs(distance) < 0.05 ? 'at' : distance < 0 ? 'below' : 'above';
   return <div className="space-y-2" aria-label={`${formatCurrency(current, currency)} is ${Math.abs(distance).toFixed(1)} percent ${relation} your ${formatCurrency(level, currency)} level, as of ${asOf}`}>

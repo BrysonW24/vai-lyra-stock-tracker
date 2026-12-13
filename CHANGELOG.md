@@ -66,6 +66,18 @@ Every free-model call is on the record.
 - With the shared store configured, the calls also add up per Sydney day, job and model for 30 days in the same shape the app uses - successes, failures, rate limits, timeouts and how quickly each answered - and one command reads the last week back.
 - The free read now names its writer by model, not by the file the runner loaded it from.
 
+## [0.252.0] - 2026-12-13
+
+A calmer phone bar and Simple screens that show what moved.
+
+### Changed
+
+- On a phone the top bar is the logo, search and your account. The alert pill and Live Wire move into the account menu.
+- Simple Home lists the three biggest moves among the names Lyra scans when there are no live headlines, and each Simple watchlist row leads with a bar showing where the price sits against your level.
+- Plainer words: MACD Histogram in full, no "console" in app copy, and /transparency names what was measured instead of the old action words. A queued Model Lab step says it starts when the run reaches it.
+- Today says so in words when market data could not be read, using the shared screen frame, which now has an unavailable state.
+- The example chart on the welcome page carries the same Example mark as every other example in Lyra, instead of its own "Illustrative" chip.
+
 ## [0.251.0] - 2026-12-13
 
 The chat guard stops plain trade instructions and lets refusals through.
@@ -5049,7 +5061,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 [0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...v0.258.0
 [0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...v0.256.0
 [0.254.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...v0.254.0
-[0.253.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...v0.253.0
+[0.253.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.252.0...v0.253.0
+[0.252.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...v0.252.0
 [0.251.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.250.0...v0.251.0
 [0.250.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...v0.250.0
 [0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...v0.249.0

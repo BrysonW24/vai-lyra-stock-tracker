@@ -13,7 +13,7 @@ const parts = [
   { label: 'Trend', value: 72 }, { label: 'Volume confirmation', value: 60 },
   { label: 'Position vs 60-day low', value: 76 },
 ];
-const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty'] as const;
+const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unavailable'] as const;
 
 /** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
 export function VisualShowcase() {
@@ -30,6 +30,7 @@ export function VisualShowcase() {
   }, [theme]);
   const state: VisualState = kind === 'empty'
     ? { kind, message: 'No example data in this state. Open the example source to begin.', action: { label: 'See the setup', href: '/welcome' } }
+    : kind === 'unavailable' ? { kind, message: 'This example read failed. What can still be shown stays below.' }
     : kind === 'stale' ? { kind, updatedAt: '2026-12-04T00:00:00Z' } : { kind };
   const frame = (title: string, body: React.ReactNode) => <StateFrame title={title} state={state}>{body}</StateFrame>;
   return <main className="mx-auto max-w-4xl space-y-5 px-3 py-6 text-ink">
