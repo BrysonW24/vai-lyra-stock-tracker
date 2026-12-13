@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
 
     // The reader's own key, else the FREE POOL of open models - never a key Lyra pays for (the
     // findings view's pattern). The summary is asked for by a tap, never on page load.
-    const creds = resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true });
+    const creds = resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true, component: 'research_analyst' });
     if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
 
     if (question && detectInjectionAttempt(question)) {

@@ -1,0 +1,24 @@
+{
+  "$comment": "The one switch for who answers each AI component. Every component defaults to open models (the free pool in model-pool.json). Change a component's `mode` to one of its `allows` to move it: `paid` lets a key Lyra pays for answer, `byok` answers only with the reader's own key. A mode the component does not allow is read as `open`. The app reads this file through src/lib/ai/components.ts; the workers read it as well (a missing file or component means open). Founder, 13 Dec 2026: defaulting to powerful open source models for ALL AI components, or selecting which components use paid and BYOK.",
+  "modes": {
+    "open": "Open models answer (the free pool). No key Lyra pays for is ever used, not even when the pool is busy: the reader gets the component's own honest state instead. A reader who has set their own key in Settings is still answered with it: it is theirs and costs Lyra nothing.",
+    "paid": "A key Lyra pays for may answer a signed-in reader whose plan includes AI. Open models still answer first unless LYRA_OPEN_FIRST is 0, and every paid call is logged and counted. Everyone else gets open models.",
+    "byok": "Only the reader's own key answers. Without one the component shows its honest state; neither the free pool nor a paid key is used."
+  },
+  "components": {
+    "chat": { "runs": "app", "mode": "open", "allows": ["open", "paid", "byok"], "what": "Ask Lyra in the app" },
+    "explain_signal": { "runs": "app", "mode": "open", "allows": ["open", "paid", "byok"], "what": "Why a name scored what it did, on the ticker page" },
+    "daily_brief": { "runs": "app", "mode": "open", "allows": ["open", "paid", "byok"], "what": "The written daily brief on Today" },
+    "findings_view": { "runs": "app", "mode": "open", "allows": ["open", "byok"], "what": "The layout of a finding on Findings" },
+    "research_analyst": { "runs": "app", "mode": "open", "allows": ["open", "byok"], "what": "The research summary for one name" },
+    "trade_readiness": { "runs": "app", "mode": "open", "allows": ["open", "byok"], "what": "The paper bot's read of a proposal" },
+    "scout_brief": { "runs": "app", "mode": "open", "allows": ["open", "byok"], "what": "The brief on a community idea card" },
+    "market_story": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The written market story" },
+    "smart_money": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The Smart Money read of the headlines" },
+    "circle_chat": { "runs": "app", "mode": "open", "allows": ["open"], "what": "Circle chat on Telegram" },
+    "circle_note": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The note on a circle read" },
+    "daily_read": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The evening read of the last US session" },
+    "evening_briefing": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The evening briefing" },
+    "content_review": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The nightly review of what the workers sent" }
+  }
+}

@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.261.0',
+    date: '2026-12-13',
+    title: 'One switch for who answers each AI feature, open models by default',
+    highlights: [
+      'Every AI feature now answers on free open models by default: Ask Lyra, the daily brief, why a name scored what it did, the findings layout, research summaries, the paper bot, scout briefs, the market story, Smart Money and circle chat. A key Lyra pays for is no longer used behind them when the free models are busy - you get the feature\'s figures-only answer instead.',
+      'Each feature can be moved on its own to a paid model or to your own key, from one file. A key you add in Settings still answers first.',
+    ],
+  },
+  {
     version: '0.244.0',
     date: '2026-12-13',
     title: 'More of the AI writing on free open models',

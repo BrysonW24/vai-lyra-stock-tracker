@@ -76,7 +76,7 @@ async function readSmartMoney(): Promise<SmartMoneyRead> {
     readAt,
   };
   // The shared system read has no entitlement or caller key. It uses the same pool caps as chat.
-  const creds = resolveAiCredentials(undefined, { authenticated: false, aiIncluded: false, allowFreePool: true });
+  const creds = resolveAiCredentials(undefined, { authenticated: false, aiIncluded: false, allowFreePool: true, component: 'smart_money' });
   if (creds.source !== 'free_pool' || news.length === 0) return fallback;
 
   try {
