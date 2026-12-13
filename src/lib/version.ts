@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.244.0',
+    date: '2026-12-13',
+    title: 'Missed market reads catch up',
+    highlights: [
+      'If a market read is missed - a failed run, a day the site was down - a later run now writes it, as long as Lyra served that day\'s figures. It looks back up to five weekdays and never writes a read from figures it did not serve.',
+      'The free market read now tries again at 09:05 and 15:05 UTC every day, so a Friday that misses its read has the whole weekend to catch up. A try with nothing to write never starts the model.',
+    ],
+  },
+  {
     version: '0.242.0',
     date: '2026-12-13',
     title: 'Bounded world-event source discovery',

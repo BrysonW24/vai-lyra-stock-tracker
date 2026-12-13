@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.244.0] - 2026-12-13
+
+Missed market reads catch up.
+
+### Changed
+
+- If a market read is missed - a failed run, a day the site was down - a later run now writes it, as long as Lyra served that day's figures. It looks back up to five weekdays and never writes a read from figures it did not serve.
+- The free market read now tries again at 09:05 and 15:05 UTC every day, so a Friday that misses its read has the whole weekend to catch up. A try with nothing to write never starts the model.
+
 ## [0.242.0] - 2026-12-13
 
 Bounded world-event source discovery.
@@ -4911,7 +4920,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...HEAD
+[0.244.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.244.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0
 [0.240.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.239.0...v0.240.0
