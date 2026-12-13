@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.239.1',
+    date: '2026-12-13',
+    title: 'Honest open-model cost comparisons',
+    highlights: [
+      'The model bake-off compares provider-reported tokens using dated model list prices and shows missing usage as unknown, while making clear that this is not a free-tier bill.',
+    ],
+  },
+  {
     version: '0.239.0',
     date: '2026-12-13',
     title: 'Open-model checks cover every app prompt',
