@@ -21,6 +21,7 @@ describe('which bars a row\'s averages count (row 534)', () => {
     expect(STORED_BARS_LINE).toContain('about 31 trading days');
     expect(html).toContain('200MA');
     expect(html).toContain('Where RSI comes from');
+    expect(html).toContain('Where the MACD histogram comes from');
   });
 
   it('a row recomputed on daily bars, or a sample row, carries no such line', () => {

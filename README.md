@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.235.0  2026-12-13  Touchable Briefing sources and a sourced ticker MACD
 0.234.0  2026-12-13  Same-run scan coverage and one plain glossary
 0.233.0  2026-12-13  Solo setup skips unavailable alerts and phone forms read clearly
 0.232.0  2026-12-13  Your names first, sourced RSI, and clearer Watchlist and Today
@@ -847,7 +848,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(440 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(441 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

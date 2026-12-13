@@ -191,7 +191,7 @@ export function BriefingBody({ briefing, symbols = [], capTiers = [] }: { briefi
           <span aria-hidden="true">💡 </span>
           <span className="font-semibold text-ink-soft">Fun fact: </span>
           {briefing.funFact.text}{' '}
-          <a href={briefing.funFact.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline">
+          <a href={briefing.funFact.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline ${TAP_INLINE}`}>
             {briefing.funFact.source}
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>

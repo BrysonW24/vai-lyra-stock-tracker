@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FigureSource } from '../FigureSource';
 import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
+import { MacdFigureSource } from '@/components/MacdFigureSource';
+import { demoDashboardData } from '@/lib/demo-data';
 
 afterEach(cleanup);
 
@@ -60,6 +62,31 @@ describe('FigureSource (row 521, D1)', () => {
 
     render(<FigureSource id="A08" label="RSI" sample />);
     fireEvent.click(screen.getByRole('button', { name: 'Where RSI comes from' }));
+    expect(screen.getByRole('note').textContent).toContain('Sample figure');
+  });
+
+  it('distinguishes daily MACD data time, stored hourly unknown read time, and a sample', () => {
+    const read = new Date(Date.now() - 3 * 60_000).toISOString();
+    const signal = demoDashboardData.signals[0];
+    const daily = render(<MacdFigureSource signal={{ ...signal, scoredOn: 'daily', lastUpdated: read }} solo={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where the MACD histogram comes from' }));
+    expect(screen.getByRole('note').textContent).toContain('Yahoo Finance daily closing prices');
+    expect(screen.getByRole('note').textContent).toContain('Data time');
+    daily.unmount();
+
+    const stored = render(<MacdFigureSource signal={{ ...signal, scoredOn: undefined, sample: undefined }} solo={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where the MACD histogram comes from' }));
+    expect(screen.getByRole('note').textContent).toContain('original provider and read time were not stored');
+    expect(screen.getByRole('note').textContent).not.toContain('Data time');
+    stored.unmount();
+
+    render(<MacdFigureSource signal={{ ...signal, sample: true }} solo={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where the MACD histogram comes from' }));
+    expect(screen.getByRole('note').textContent).toContain('Sample figure');
+    cleanup();
+
+    render(<MacdFigureSource signal={{ ...signal, scoredOn: undefined, sample: undefined }} solo />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where the MACD histogram comes from' }));
     expect(screen.getByRole('note').textContent).toContain('Sample figure');
   });
 });
