@@ -21,6 +21,10 @@ The chain outcomes only the caller knows go to the daily usage rollup (ai_usage.
   * `fell_figures` on the last model tried when none answered: the read went out as figures alone,
     or a briefing page got no item. A pass that hands over to Lyra's own model counts none, because
     the next pass may yet answer.
+
+And the run's scores go on its Langfuse trace (the one every call of the run is on, ai_usage.py):
+`zest` 0 to 1, and `guard_pass` - false when the guard cut, blocked or removed anything in this pass,
+true when something reached a reader untouched, absent when no model answered at all.
 """
 from __future__ import annotations
 
@@ -29,7 +33,7 @@ from dataclasses import dataclass
 from statistics import mean
 from typing import Any, Callable, Iterable
 
-from workers.stock_scanner import ai_usage
+from workers.stock_scanner import ai_usage, langfuse_trace
 from workers.stock_scanner.ai_read_guard import split_paragraphs, split_sentences
 from workers.stock_scanner.free_evals import item_zest, read_zest
 from workers.stock_scanner.open_model import parse_chain
@@ -195,11 +199,36 @@ def count_chain(chain: Iterable[tuple[str, str, int]], *, count: Callable[..., N
             continue
 
 
+def trace_scores(score: RunScore) -> dict[str, Any]:
+    """The run's scores for its Langfuse trace, by the names contracts/langfuse/score-configs.json allows."""
+    scores: dict[str, Any] = {}
+    if score.zest is not None:
+        scores["zest"] = round(score.zest / 100, 2)
+    if any(outcome == "guard_cut" for outcome, _spec, _n in score.chain):
+        scores["guard_pass"] = False
+    elif score.wrote:
+        scores["guard_pass"] = True
+    return scores
+
+
+def score_run(score: RunScore, *, env: Any = None, argv: list[str] | None = None, send: Callable[..., Any] | None = None) -> None:
+    """The run's scores onto its Langfuse trace, inside a known job only (ai_usage.component). Never raises."""
+    try:
+        name = ai_usage.component(env, argv)
+        scores = trace_scores(score)
+        if name is None or not scores:
+            return
+        (send or langfuse_trace.score_trace)(ai_usage.run_trace_id(name, env), scores)
+    except Exception:  # noqa: BLE001 - tracing must never break the job it watches
+        return
+
+
 def report(score: RunScore, *, logger: Any, summary_path: str | None, count: Callable[..., None] | None = None) -> None:
-    """Say the score: one log line, a section in the job summary when there is one, and the chain
-    outcomes into the usage rollup. Never raises."""
+    """Say the score: one log line, a section in the job summary when there is one, the chain
+    outcomes into the usage rollup and the scores onto the run's trace. Never raises."""
     logger.info(log_line(score))
     count_chain(score.chain, count=count)
+    score_run(score)
     if not summary_path:
         return
     try:

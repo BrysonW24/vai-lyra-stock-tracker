@@ -76,7 +76,9 @@ from workers.scout.providers import ScoutItem, fetch_rss
 from workers.scout.sources import ScoutSource, load_sources
 from workers.stock_scanner.app_client import AppError, RecentBriefings, fetch_briefing_recent, publish
 from workers.stock_scanner.briefing_guard import THEMES, BriefingItem, canonical_url, parse_item
-from workers.stock_scanner.free_briefing import Article, ItemOutcome, article_window, write_item
+from workers.stock_scanner.finetune_export import capture
+from workers.stock_scanner import free_briefing
+from workers.stock_scanner.free_briefing import ITEM_PROMPT, Article, ItemOutcome, article_window, item_brief, write_item
 from workers.stock_scanner.free_daily_read import DEFAULT_APP_URL, DEFAULT_CHAIN, PASSES, needs_read, split_chain, write_outputs
 from workers.stock_scanner.fun_facts import fact_for
 from workers.stock_scanner.logger import get_logger
@@ -382,6 +384,7 @@ def write_items(
     write: Callable[..., tuple[ItemOutcome, list[tuple[str, str]]]] = write_item,
     clock: Callable[[], float] = time.monotonic,
     set_aside: list[SetAside] | None = None,
+    keep: Callable[[Article, ItemOutcome], None] | None = None,
 ) -> list[Written]:
     """Open pages in rank order and ask the chain for an item from each, until the briefing has
     `max_items` or the deadline passes. Every outcome is counted; nothing else is kept. Given a
@@ -421,6 +424,8 @@ def write_items(
             seen_stories.add(story)
         if outcome.item is not None:
             written.append(Written(outcome.item, article.shown, outcome.completion.target if outcome.completion else None))
+            if keep is not None:
+                keep(article, outcome)
     return written
 
 
@@ -435,6 +440,7 @@ def write_set_aside(
     tally: Tally,
     write: Callable[..., tuple[ItemOutcome, list[tuple[str, str]]]] = write_item,
     clock: Callable[[], float] = time.monotonic,
+    keep: Callable[[Article, ItemOutcome], None] | None = None,
 ) -> None:
     """Lyra's own model on the pages the hosted pass set aside, in rank order, adding to `written`
     until the briefing is full or the deadline passes. A page left for want of time is counted."""
@@ -456,6 +462,8 @@ def write_set_aside(
             tally.writers[outcome.completion.target.spec] += 1
         if outcome.item is not None:
             written.append(Written(outcome.item, page.article.shown, outcome.completion.target if outcome.completion else None))
+            if keep is not None:
+                keep(page.article, outcome)
 
 
 def state_path() -> str:
@@ -526,6 +534,30 @@ def load_state(path: str) -> State | None:
         return State(date.fromisoformat(raw["day"]), float(raw["started_at"]), str(raw["recent_note"]), written, pages, tally)
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         return None
+
+
+def capture_item(article: Article, outcome: ItemOutcome, *, universe: list[str], day: date, mode: str) -> bool:
+    """An item the guard kept, as one training example for a tuned free writer (finetune_export.py):
+    the page as the model was shown it and the JSON the model wrote. Taken as it is written, because
+    only then is the model's own answer at hand; the app's own check may still drop the item, which
+    the export's filters and a reader's review are there for. Nothing is written unless
+    FINETUNE_CAPTURE_PATH is set; never raises."""
+    completion = outcome.completion
+    if outcome.outcome != "kept" or completion is None or not completion.ok:
+        return False
+    return capture(
+        job=free_briefing.JOB_NAME,
+        prompt_version=free_briefing.PROMPT_VERSION,
+        day=day.isoformat(),
+        provider=completion.target.provider.name,
+        model=completion.target.model,
+        system=ITEM_PROMPT,
+        user=item_brief(article, universe),
+        answer=completion.text,
+        guard_passed=True,
+        guard_removed=0,
+        mode=mode,
+    )
 
 
 def main_writer(written: list[Written]) -> dict[str, str] | None:
@@ -706,6 +738,11 @@ def main(
     chain = chain or parse_chain(DEFAULT_CHAIN)
     hosted_chain, local_chain = split_chain(chain)
     universe = sorted(ticker.symbol for ticker in NASDAQ_TECH_UNIVERSE)
+    capture_mode = "shadow" if shadow else "rehearsal" if rehearsal else "production"
+
+    def keep(article: Article, outcome: ItemOutcome) -> None:
+        capture_item(article, outcome, universe=universe, day=today, mode=capture_mode)
+
     state = load_state(state_path()) if run_pass == "local" else None
     if state is not None and state.day != today:
         LOGGER.warning("the set-aside file is for another evening - ignored")
@@ -717,7 +754,7 @@ def main(
         today, recent_note, tally, written = state.day, state.recent_note, state.tally, state.written
         remaining = max(0.0, deadline_seconds - (time.time() - state.started_at))
         LOGGER.info("local pass: %d items from the hosted pass, %d pages set aside, %.0fs of the deadline left", len(written), len(state.pages), remaining)
-        write_set_aside(state.pages, local_chain, written=written, universe=universe, max_items=max_items, deadline=clock() + remaining, tally=tally, write=write, clock=clock)
+        write_set_aside(state.pages, local_chain, written=written, universe=universe, max_items=max_items, deadline=clock() + remaining, tally=tally, write=write, clock=clock, keep=keep)
     else:
         if run_pass == "local":
             LOGGER.info("local pass with no file from a hosted pass - the whole evening is written on Lyra's own model")
@@ -738,7 +775,7 @@ def main(
             return 1
 
         pages: list[SetAside] | None = [] if run_pass == "hosted" else None
-        written = write_items(candidates, asked, covered=covered, universe=universe, max_items=max_items, deadline=deadline, tally=tally, get_page=get_page, write=write, clock=clock, set_aside=pages)
+        written = write_items(candidates, asked, covered=covered, universe=universe, max_items=max_items, deadline=deadline, tally=tally, get_page=get_page, write=write, clock=clock, set_aside=pages, keep=keep)
         if run_pass == "hosted":
             local_needed = bool(pages) and bool(local_chain) and len(written) < max_items
             if local_needed:
