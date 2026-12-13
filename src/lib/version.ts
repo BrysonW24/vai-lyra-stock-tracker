@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.316.0',
+    date: '2026-12-14',
+    title: 'Account is one list',
+    highlights: [
+      'The account page is now one list. Each row opens one short screen with a way back, instead of two rows of tabs above every screen.',
+      'Your profile, your data and the device lock each have a screen of their own.',
+    ],
+  },
+  {
     version: '0.310.0',
     date: '2026-12-13',
     title: 'More building blocks: switches, fields and sheets',
