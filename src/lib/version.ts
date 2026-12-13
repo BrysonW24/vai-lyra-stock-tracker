@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.250.0',
+    date: '2026-12-13',
+    title: 'A calmer phone bar and Simple screens that show what moved',
+    highlights: [
+      'On a phone the top bar is the logo, search and your account. The alert pill and Live Wire move into the account menu.',
+      'Simple Home lists the three biggest moves among the names Lyra scans when there are no live headlines, and each Simple watchlist row leads with a bar showing where the price sits against your level.',
+      'Plainer words: MACD Histogram in full, no "console" in app copy, and /transparency names what was measured instead of the old action words. A queued Model Lab step says it starts when the run reaches it.',
+      'Today says so in words when market data could not be read, using the shared screen frame, which now has an unavailable state.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',
