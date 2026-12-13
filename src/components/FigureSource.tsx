@@ -18,13 +18,15 @@ interface FigureSourceProps {
   sourceText?: FigureSourceText;
   /** Use a viewport note inside clipped cards and scrollable tables. */
   fixed?: boolean;
+  /** A standalone touch target outside dense table cells. */
+  large?: boolean;
 }
 
 /**
  * Tap a figure's "i" to see where it comes from, how it is worked out and when it was read (row 521, D1).
  * The words come from the figure register's plain-language entries; the frontend explains, it never recomputes.
  */
-export function FigureSource({ id, asOf, sample = false, label, sourceText, fixed = false }: FigureSourceProps) {
+export function FigureSource({ id, asOf, sample = false, label, sourceText, fixed = false, large = false }: FigureSourceProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -65,9 +67,9 @@ export function FigureSource({ id, asOf, sample = false, label, sourceText, fixe
         onClick={() => setOpen((value) => !value)}
         aria-label={`Where ${label} comes from`}
         aria-expanded={open}
-        className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        className={`grid shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink ${large ? 'h-11 w-11' : 'h-4 w-4'}`}
       >
-        <Info size={10} />
+        <Info size={large ? 16 : 10} />
       </button>
       {open && (fixed ? createPortal(disclosure, document.body) : disclosure)}
     </span>
