@@ -168,18 +168,21 @@ def record(completion: Any, *, env: Mapping[str, str] | None = None, argv: list[
         LOGGER.warning("usage not recorded: %s", type(exc).__name__)
 
 
-def count(outcome: str, target: Any, *, env: Mapping[str, str] | None = None, argv: list[str] | None = None, post: Callable[..., Any] | None = None, now: datetime | None = None) -> None:
+def count(outcome: str, target: Any, *, n: int = 1, env: Mapping[str, str] | None = None, argv: list[str] | None = None, post: Callable[..., Any] | None = None, now: datetime | None = None) -> None:
     """A chain outcome only the caller knows, on the model it belongs to: `fell_next` on the model
     that answered after an earlier one failed, `guard_cut` on the model whose answer was cut or
-    refused, `fell_figures` on the last model tried when none answered. Never raises."""
+    refused, `fell_figures` on the last model tried when none answered. `n` of them at once (a
+    briefing counts its pages in one write). Never raises."""
     try:
         if outcome not in CHAIN_OUTCOMES:
             raise ValueError("not a chain outcome")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            raise ValueError("not a count")
         env = env if env is not None else os.environ
         name = component(env, argv)
         if name is None:
             return
-        add_to_day(name, target.provider.name, target.model, {outcome: 1}, env=env, post=post or requests.post, now=now)
+        add_to_day(name, target.provider.name, target.model, {outcome: n}, env=env, post=post or requests.post, now=now)
     except Exception as exc:  # noqa: BLE001 - telemetry must never break the job it watches
         LOGGER.warning("usage outcome not recorded: %s", type(exc).__name__)
 

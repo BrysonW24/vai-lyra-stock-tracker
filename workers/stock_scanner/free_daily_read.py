@@ -28,7 +28,11 @@ The log carries counts, labels and reasons only - never the read, a figure or a 
 repository's Actions logs are public.
 
 Env: LYRA_APP_URL (the app; the no-account deployment until the main site is one), UPDATES_PUBLISH_SECRET,
-OPEN_MODEL_CHAIN (default: Lyra's own model), FREE_READ_REHEARSAL=1 (check everything, store where
+OPEN_MODEL_CHAIN (default: Lyra's own model; the workflow names Groq's gpt-oss-120b first), FREE_READ_PASS (`hosted`:
+ask only the hosted writers and, when none wrote a read the guard passed, publish nothing and say
+`local_needed=true` in $GITHUB_OUTPUT so the workflow starts Lyra's own model; `local`: ask only
+Lyra's own model, which the workflow has just started; unset: the whole chain in one go),
+FREE_READ_REHEARSAL=1 (check everything, store where
 no reader looks), FREE_READ_REPLACE=1 (publish again for a session that has its read),
 FREE_READ_CHECK=1 (only ask the app whether a read is needed and say so in $GITHUB_OUTPUT, so the
 workflow starts a model only when there is something to write).
@@ -48,15 +52,19 @@ from workers.stock_scanner.app_client import AppError, Facts, fetch_facts, publi
 from workers.stock_scanner.daily_read import build_facts, build_sheet, figure_sections
 from workers.stock_scanner.free_read import narrate_open
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.open_model import chain_from_env, parse_chain
+from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
+from workers.stock_scanner.run_score import RunScore, count_chain, report, score_read
 
 LOGGER = get_logger("stock_scanner.free_daily_read")
 
 DEFAULT_APP_URL = "https://solo.lyra.vivacityai.com.au"
 # Lyra's own copy, served on the runner (.github/actions/local-model) - the floor that depends on
 # nobody's free allowance. Chosen by the bake-offs of 2026-11-06/07: the one small model that wrote
-# no factual slip in 24 reads, allowed to think.
+# no factual slip in 24 reads, allowed to think. This is the chain with nothing configured; the
+# workflows name Groq's gpt-oss-120b ahead of it, where the key is, and start this model only when
+# Groq did not write a read the guard passed (FREE_READ_PASS).
 DEFAULT_CHAIN = "local:gemma-4-e4b-qat"
+PASSES = ("hosted", "local")
 # The engine's thresholds, as the no-account app applies them (src/lib/live-signals.ts).
 THRESHOLDS = SimpleNamespace(alert_score_threshold=75, watchlist_score_threshold=60)
 
@@ -85,6 +93,35 @@ def figure_blocks(sections: list[str]) -> list[dict[str, Any]]:
 
 def compose_read(facts: Any, session: str, facts_hash: str, chain: list[Any], *, rehearsal: bool, replace: bool) -> tuple[dict[str, Any], list[tuple[str, str]]]:
     """Everything the app is sent for one session, and what each model in the chain did."""
+    read, tried, _score = compose_scored_read(facts, session, facts_hash, chain, rehearsal=rehearsal, replace=replace)
+    return read, tried
+
+
+def split_chain(chain: list[Target]) -> tuple[list[Target], list[Target]]:
+    """The hosted writers and Lyra's own model, each in chain order."""
+    return [target for target in chain if target.provider.name != "local"], [target for target in chain if target.provider.name == "local"]
+
+
+def chain_for_pass(chain: list[Target], run_pass: str) -> list[Target]:
+    """Which writers this pass asks: `hosted` the hosted ones, `local` Lyra's own model (the hosted
+    ones were asked by the pass before, so they are not asked twice), unset the whole chain."""
+    hosted, local = split_chain(chain)
+    return hosted if run_pass == "hosted" else local if run_pass == "local" else chain
+
+
+def compose_scored_read(
+    facts: Any,
+    session: str,
+    facts_hash: str,
+    chain: list[Any],
+    *,
+    rehearsal: bool,
+    replace: bool,
+    after_failure: bool = False,
+    final: bool = True,
+) -> tuple[dict[str, Any], list[tuple[str, str]], RunScore]:
+    """compose_read, and the run's score (run_score.py) on the read as it would go out.
+    `after_failure`: the hosted pass already failed this read; `final`: no later pass will try."""
     sheet = build_sheet(facts)
     narration, tried = narrate_open(sheet, chain) if chain else (None, [])
     prose = narration.text if narration and narration.text else None
@@ -107,7 +144,7 @@ def compose_read(facts: Any, session: str, facts_hash: str, chain: list[Any], *,
         "rehearsal": rehearsal,
         "replace": replace,
     }
-    return read, tried
+    return read, tried, score_read(narration, tried, after_failure=after_failure, final=final)
 
 
 def needs_read(published: bool, *, rehearsal: bool, replace: bool) -> bool:
@@ -164,6 +201,10 @@ def main() -> int:
     rehearsal = os.environ.get("FREE_READ_REHEARSAL") == "1"
     replace = os.environ.get("FREE_READ_REPLACE") == "1"
     check_only = os.environ.get("FREE_READ_CHECK") == "1"
+    run_pass = os.environ.get("FREE_READ_PASS", "").strip()
+    if run_pass and run_pass not in PASSES:
+        LOGGER.error("FREE_READ_PASS must be one of %s, or unset", ", ".join(PASSES))
+        return 2
     if not secret:
         LOGGER.error("UPDATES_PUBLISH_SECRET is not set - nothing can be published")
         return 2
@@ -200,10 +241,30 @@ def main() -> int:
         return 1
 
     chain = chain_from_env() or parse_chain(DEFAULT_CHAIN)
-    read, tried = compose_read(facts, facts_payload.session, facts_payload.hash, chain, rehearsal=rehearsal, replace=replace)
+    has_local = bool(split_chain(chain)[1])
+    asked = chain_for_pass(chain, run_pass)
+    if run_pass == "hosted" and not asked and has_local:
+        LOGGER.info("no hosted writer in the chain - Lyra's own model writes this read")
+        write_outputs({"local_needed": "true"}, os.environ.get("GITHUB_OUTPUT"))
+        return 0
+    # Lyra's own model runs in the local pass only because the hosted writers in the chain wrote
+    # nothing; the hosted pass is not the last word while Lyra's own model is still to come.
+    after_failure = run_pass == "local" and bool(split_chain(chain)[0])
+    final = not (run_pass == "hosted" and has_local)
+    read, tried, score = compose_scored_read(
+        facts, facts_payload.session, facts_payload.hash, asked,
+        rehearsal=rehearsal, replace=replace, after_failure=after_failure, final=final,
+    )
     for spec, reason in tried:
         LOGGER.info("writer %s: %s", spec, reason)
     LOGGER.info("read composed: prose=%s, figure blocks=%d, %.0fs so far", read["prose"] is not None, len(read["figures"]), time.monotonic() - started)
+    if run_pass == "hosted":
+        local_needed = read["prose"] is None and has_local
+        write_outputs({"local_needed": "true" if local_needed else "false"}, os.environ.get("GITHUB_OUTPUT"))
+        if local_needed:
+            LOGGER.info("no hosted writer wrote a read the guard passed - nothing published yet; Lyra's own model writes it next")
+            count_chain(score.chain)  # what the hosted writers did; the read's score waits for the local pass
+            return 0
 
     try:
         answer = publish(base_url, secret, read)
@@ -217,6 +278,8 @@ def main() -> int:
         answer.get("prose"),
         time.monotonic() - started,
     )
+    # Scored once it is out: a read the app refused is not a read anyone saw.
+    report(score, logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
     return 0
 
 

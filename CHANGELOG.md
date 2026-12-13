@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.267.0] - 2026-12-13
+
+The free read and briefing ask Groq first, and every evening is scored.
+
+### Changed
+
+- The free market read and evening briefing now ask Groq's free gpt-oss-120b first. Lyra's own model starts only when Groq wrote nothing usable, so most nights skip its long start-up.
+- When Groq leaves some briefing pages unanswered, Lyra's own model writes only those pages, within the same time limit. No page is sent to Groq twice.
+- Every published read and briefing is now scored as it goes out: what the checks kept and cut, how lively the writing is, and which model wrote it. The scores go in the run summary as counts only, and into the daily AI usage totals: when the next model had to step in, when the checks cut an answer, and when only the figures went out.
+
 ## [0.266.0] - 2026-12-13
 
 Groundwork for a tuned free writer.
@@ -5123,7 +5133,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...HEAD
+[0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0
 [0.265.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.264.0...v0.265.0
 [0.264.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.263.0...v0.264.0

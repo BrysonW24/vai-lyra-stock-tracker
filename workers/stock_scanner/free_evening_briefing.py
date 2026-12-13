@@ -36,17 +36,33 @@ Actions summary ($GITHUB_STEP_SUMMARY) as counts: the guard's pass rate, every s
 check, what each model decided. It writes whatever the app already holds for the date, and an app
 that cannot say what recent briefings cited only means the repeat check runs with none.
 
-Env: LYRA_APP_URL, UPDATES_PUBLISH_SECRET, OPEN_MODEL_CHAIN (default: Lyra's own model),
-FREE_BRIEFING_SHADOW=1, FREE_BRIEFING_REHEARSAL=1, FREE_BRIEFING_REPLACE=1 (both ignored in a
+LAZY LOCAL MODEL (FREE_BRIEFING_PASS). Starting Lyra's own model means downloading five gigabytes,
+so the workflow asks the hosted writers first. `hosted` writes every page a hosted writer can; a page
+none of them answered (no key, a rate limit, a timeout, unreadable JSON) is set aside with its page
+text. When pages were set aside, Lyra's own model is in the chain and the briefing is not full, the
+pass publishes nothing: it keeps what it has in a file on the runner (FREE_BRIEFING_STATE, never
+logged) and says `local_needed=true`. Only then does the workflow start the model, and `local` asks
+it alone for the set-aside pages - the hosted writers are never asked twice for a page - within
+what is left of the run's deadline, then publishes. `local` with no file from a hosted pass writes
+the whole evening on Lyra's own model. Unset, the whole chain is asked page by page, as before.
+
+Every published briefing (and every shadow) is scored in the job summary and the log
+(run_score.py): items kept, removed and skipped, the kept items' zest, and the writers.
+
+Env: LYRA_APP_URL, UPDATES_PUBLISH_SECRET, OPEN_MODEL_CHAIN (default: Lyra's own model; the
+workflow names Groq's gpt-oss-120b first), FREE_BRIEFING_PASS (hosted, local), FREE_BRIEFING_STATE
+(default: lyra-free-briefing-state.json in RUNNER_TEMP), FREE_BRIEFING_SHADOW=1, FREE_BRIEFING_REHEARSAL=1, FREE_BRIEFING_REPLACE=1 (both ignored in a
 shadow), FREE_BRIEFING_CHECK=1 (only ask the app whether tonight's briefing is still owed, for the
 workflow), FREE_BRIEFING_MAX_PAGES (14), FREE_BRIEFING_MAX_ITEMS (6),
 FREE_BRIEFING_DEADLINE_SECONDS (3000: stop opening pages after this).
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
+import tempfile
 import time
 import logging
 from collections import Counter
@@ -59,13 +75,14 @@ from zoneinfo import ZoneInfo
 from workers.scout.providers import ScoutItem, fetch_rss
 from workers.scout.sources import ScoutSource, load_sources
 from workers.stock_scanner.app_client import AppError, RecentBriefings, fetch_briefing_recent, publish
-from workers.stock_scanner.briefing_guard import THEMES, BriefingItem, canonical_url
+from workers.stock_scanner.briefing_guard import THEMES, BriefingItem, canonical_url, parse_item
 from workers.stock_scanner.free_briefing import Article, ItemOutcome, article_window, write_item
-from workers.stock_scanner.free_daily_read import DEFAULT_APP_URL, DEFAULT_CHAIN, needs_read, write_outputs
+from workers.stock_scanner.free_daily_read import DEFAULT_APP_URL, DEFAULT_CHAIN, PASSES, needs_read, split_chain, write_outputs
 from workers.stock_scanner.fun_facts import fact_for
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
 from workers.stock_scanner.page_text import PageText, fetch_page
+from workers.stock_scanner.run_score import page_chain, report, score_briefing
 from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
 LOGGER = get_logger("stock_scanner.free_evening_briefing")
@@ -85,6 +102,9 @@ FEED_WORKERS = 8
 RATE_LIMIT_WAIT_SECONDS = 20.0
 # The providers this job may ask: open-weight models on the runner or on a free allowance.
 FREE_PROVIDERS = ("local", "groq", "cloudflare")
+STATE_ENV = "FREE_BRIEFING_STATE"
+STATE_FILE = "lyra-free-briefing-state.json"
+STATE_VERSION = 1
 
 # The guard's checks as the shadow summary names them: (the reason's label, what passing means).
 # The labels are the first words of briefing_guard.check_item's and free_briefing.item_from_answer's
@@ -161,6 +181,8 @@ class Tally:
     outcomes: Counter[str] = field(default_factory=Counter)
     reasons: Counter[str] = field(default_factory=Counter)
     writers: Counter[str] = field(default_factory=Counter)  # provider:model -> pages it answered
+    deferred: int = 0  # pages the hosted pass set aside for Lyra's own model
+    chain: Counter[tuple[str, str]] = field(default_factory=Counter)  # (chain outcome, provider:model) -> pages
 
     @property
     def removed(self) -> int:
@@ -332,6 +354,17 @@ def rank_candidates(entries: list[tuple[ScoutSource, ScoutItem]], *, now: dateti
     return chosen
 
 
+@dataclass(frozen=True)
+class SetAside:
+    """A page no hosted writer answered, kept for Lyra's own model: the page, the stories that came
+    before it (the repeat check it would have had), and why the hosted writers failed."""
+
+    article: Article
+    covered: tuple[str, ...]
+    reason: str
+    last: str = ""  # provider:model the hosted pass tried last on it
+
+
 def article_from_page(candidate: Candidate, page: PageText) -> Article:
     return Article(candidate.url, page.final_url, page.title or candidate.item.title, article_window(page.text), candidate.source.name)
 
@@ -348,9 +381,11 @@ def write_items(
     get_page: Callable[[str], PageText | None] = fetch_page,
     write: Callable[..., tuple[ItemOutcome, list[tuple[str, str]]]] = write_item,
     clock: Callable[[], float] = time.monotonic,
+    set_aside: list[SetAside] | None = None,
 ) -> list[Written]:
     """Open pages in rank order and ask the chain for an item from each, until the briefing has
-    `max_items` or the deadline passes. Every outcome is counted; nothing else is kept."""
+    `max_items` or the deadline passes. Every outcome is counted; nothing else is kept. Given a
+    `set_aside` list (the hosted pass), a page no writer answered goes on it instead of counting."""
     written: list[Written] = []
     seen_stories = story_keys(covered)
     for candidate in candidates:
@@ -366,10 +401,18 @@ def write_items(
             tally.outcomes["duplicate"] += 1
             continue
         article = article_from_page(candidate, page)
-        outcome, tried = write(article, chain, covered=set(seen_stories), universe=universe, rate_limit_wait=RATE_LIMIT_WAIT_SECONDS)
+        covered_before = set(seen_stories)
+        outcome, tried = write(article, chain, covered=covered_before, universe=universe, rate_limit_wait=RATE_LIMIT_WAIT_SECONDS)
         for spec, reason in tried:
             LOGGER.info("writer %s: %s", spec, reason)
+        if set_aside is not None and outcome.outcome not in _DECIDED:
+            set_aside.append(SetAside(article, tuple(sorted(covered_before)), outcome.outcome, tried[-1][0] if tried else ""))
+            tally.deferred += 1
+            if story:
+                seen_stories.add(story)
+            continue
         tally.outcomes[outcome.outcome] += 1
+        tally.chain.update(page_chain(outcome.outcome, tried))
         for category in outcome.categories:
             tally.reasons[category] += 1
         if outcome.completion is not None and outcome.completion.ok:
@@ -379,6 +422,110 @@ def write_items(
         if outcome.item is not None:
             written.append(Written(outcome.item, article.shown, outcome.completion.target if outcome.completion else None))
     return written
+
+
+def write_set_aside(
+    pages: list[SetAside],
+    chain: list[Target],
+    *,
+    written: list[Written],
+    universe: list[str],
+    max_items: int,
+    deadline: float,
+    tally: Tally,
+    write: Callable[..., tuple[ItemOutcome, list[tuple[str, str]]]] = write_item,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Lyra's own model on the pages the hosted pass set aside, in rank order, adding to `written`
+    until the briefing is full or the deadline passes. A page left for want of time is counted."""
+    for index, page in enumerate(pages):
+        if len(written) >= max_items or clock() >= deadline:
+            tally.outcomes["not_reached"] += len(pages) - index
+            for left in pages[index:]:
+                tally.chain.update(page_chain(left.reason, [(left.last, left.reason)] if left.last else []))
+            return
+        outcome, tried = write(page.article, chain, covered=set(page.covered), universe=universe, rate_limit_wait=RATE_LIMIT_WAIT_SECONDS)
+        for spec, reason in tried:
+            LOGGER.info("writer %s: %s", spec, reason)
+        tally.outcomes[outcome.outcome] += 1
+        # The hosted writers failed this page before Lyra's own model got it.
+        tally.chain.update(page_chain(outcome.outcome, tried, after_failure=True))
+        for category in outcome.categories:
+            tally.reasons[category] += 1
+        if outcome.completion is not None and outcome.completion.ok:
+            tally.writers[outcome.completion.target.spec] += 1
+        if outcome.item is not None:
+            written.append(Written(outcome.item, page.article.shown, outcome.completion.target if outcome.completion else None))
+
+
+def state_path() -> str:
+    return os.environ.get(STATE_ENV, "").strip() or os.path.join(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir(), STATE_FILE)
+
+
+def save_state(path: str, *, day: date, started_at: float, written: list[Written], pages: list[SetAside], tally: Tally, recent_note: str) -> None:
+    """What the hosted pass leaves for the local one. Page text is in it, so it stays on the runner
+    and is never logged."""
+    state = {
+        "v": STATE_VERSION,
+        "day": day.isoformat(),
+        "started_at": started_at,
+        "recent_note": recent_note,
+        "written": [{"item": entry.item.to_dict(), "grounding": entry.grounding, "writer": entry.writer.spec if entry.writer else None} for entry in written],
+        "set_aside": [
+            {
+                "article": {"url": page.article.url, "final_url": page.article.final_url, "title": page.article.title, "text": page.article.text, "source": page.article.source},
+                "covered": list(page.covered),
+                "reason": page.reason,
+                "last": page.last,
+            }
+            for page in pages
+        ],
+        "tally": {
+            "feeds": tally.feeds, "feeds_failed": tally.feeds_failed, "entries": tally.entries, "candidates": tally.candidates,
+            "opened": tally.opened, "not_opened": tally.not_opened, "deferred": tally.deferred,
+            "outcomes": dict(tally.outcomes), "reasons": dict(tally.reasons), "writers": dict(tally.writers),
+            "chain": [[outcome, spec, n] for (outcome, spec), n in sorted(tally.chain.items())],
+        },
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(state, handle, ensure_ascii=False)
+
+
+@dataclass
+class State:
+    day: date
+    started_at: float
+    recent_note: str
+    written: list[Written]
+    pages: list[SetAside]
+    tally: Tally
+
+
+def load_state(path: str) -> State | None:
+    """The hosted pass's file, or None when there is none or it is not one this code wrote."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            raw = json.load(handle)
+        if raw.get("v") != STATE_VERSION:
+            return None
+        written = []
+        for entry in raw["written"]:
+            item = parse_item(entry["item"])
+            if item is None:
+                return None
+            writer = parse_chain(entry["writer"])[0] if entry.get("writer") else None
+            written.append(Written(item, entry["grounding"], writer))
+        pages = [SetAside(Article(**page["article"]), tuple(page["covered"]), page["reason"], str(page.get("last") or "")) for page in raw["set_aside"]]
+        counts = raw["tally"]
+        tally = Tally(
+            feeds=counts["feeds"], feeds_failed=counts["feeds_failed"], entries=counts["entries"], candidates=counts["candidates"],
+            opened=counts["opened"], not_opened=counts["not_opened"], deferred=counts["deferred"],
+            outcomes=Counter(counts["outcomes"]), reasons=Counter(counts["reasons"]), writers=Counter(counts["writers"]),
+            chain=Counter({(str(outcome), str(spec)): int(n) for outcome, spec, n in counts.get("chain", [])}),
+        )
+        return State(date.fromisoformat(raw["day"]), float(raw["started_at"]), str(raw["recent_note"]), written, pages, tally)
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
 
 
 def main_writer(written: list[Written]) -> dict[str, str] | None:
@@ -507,6 +654,7 @@ def main(
     clock: Callable[[], float] = time.monotonic,
 ) -> int:
     started = clock()
+    wall_started = time.time()
     base_url = os.environ.get("LYRA_APP_URL", "").strip() or DEFAULT_APP_URL
     secret = os.environ.get("UPDATES_PUBLISH_SECRET", "").strip()
     shadow = os.environ.get("FREE_BRIEFING_SHADOW") == "1"
@@ -515,7 +663,12 @@ def main(
     check_only = os.environ.get("FREE_BRIEFING_CHECK") == "1"
     max_pages = _int_env("FREE_BRIEFING_MAX_PAGES", DEFAULT_MAX_PAGES)
     max_items = _int_env("FREE_BRIEFING_MAX_ITEMS", DEFAULT_MAX_ITEMS)
-    deadline = started + _int_env("FREE_BRIEFING_DEADLINE_SECONDS", DEFAULT_DEADLINE_SECONDS)
+    deadline_seconds = _int_env("FREE_BRIEFING_DEADLINE_SECONDS", DEFAULT_DEADLINE_SECONDS)
+    deadline = started + deadline_seconds
+    run_pass = os.environ.get("FREE_BRIEFING_PASS", "").strip()
+    if run_pass and run_pass not in PASSES:
+        LOGGER.error("FREE_BRIEFING_PASS must be one of %s, or unset", ", ".join(PASSES))
+        return 2
     if not secret and not shadow:
         LOGGER.error("UPDATES_PUBLISH_SECRET is not set - nothing can be published")
         return 2
@@ -551,19 +704,57 @@ def main(
     if left_out:
         LOGGER.warning("open model chain: %d entries left out - this job asks free providers only (%s)", left_out, ", ".join(FREE_PROVIDERS))
     chain = chain or parse_chain(DEFAULT_CHAIN)
-
-    covered = story_keys(held.covered)
-    tally = Tally()
-    entries = fetch_feeds(feeds(), fetch=fetch_feed, tally=tally)
-    candidates = rank_candidates(entries, now=moment, covered=covered, max_pages=max_pages)
-    tally.candidates = len(candidates)
-    LOGGER.info("%d feeds read (%d gave nothing), %d entries, %d pages chosen", tally.feeds, tally.feeds_failed, tally.entries, tally.candidates)
-    if not candidates and not shadow:
-        LOGGER.error("no page worth opening tonight - no briefing")
-        return 1
-
+    hosted_chain, local_chain = split_chain(chain)
     universe = sorted(ticker.symbol for ticker in NASDAQ_TECH_UNIVERSE)
-    written = write_items(candidates, chain, covered=covered, universe=universe, max_items=max_items, deadline=deadline, tally=tally, get_page=get_page, write=write, clock=clock)
+    state = load_state(state_path()) if run_pass == "local" else None
+    if state is not None and state.day != today:
+        LOGGER.warning("the set-aside file is for another evening - ignored")
+        state = None
+
+    if state is not None:
+        # The hosted pass's evening, finished on Lyra's own model: its items stand, and only the
+        # pages no hosted writer answered are asked, within what is left of the run's deadline.
+        today, recent_note, tally, written = state.day, state.recent_note, state.tally, state.written
+        remaining = max(0.0, deadline_seconds - (time.time() - state.started_at))
+        LOGGER.info("local pass: %d items from the hosted pass, %d pages set aside, %.0fs of the deadline left", len(written), len(state.pages), remaining)
+        write_set_aside(state.pages, local_chain, written=written, universe=universe, max_items=max_items, deadline=clock() + remaining, tally=tally, write=write, clock=clock)
+    else:
+        if run_pass == "local":
+            LOGGER.info("local pass with no file from a hosted pass - the whole evening is written on Lyra's own model")
+        asked = hosted_chain if run_pass == "hosted" else local_chain if run_pass == "local" else chain
+        if run_pass == "hosted" and not asked and local_chain:
+            LOGGER.info("no hosted writer in the chain - Lyra's own model writes tonight's briefing")
+            write_outputs({"local_needed": "true"}, os.environ.get("GITHUB_OUTPUT"))
+            return 0
+
+        covered = story_keys(held.covered)
+        tally = Tally()
+        entries = fetch_feeds(feeds(), fetch=fetch_feed, tally=tally)
+        candidates = rank_candidates(entries, now=moment, covered=covered, max_pages=max_pages)
+        tally.candidates = len(candidates)
+        LOGGER.info("%d feeds read (%d gave nothing), %d entries, %d pages chosen", tally.feeds, tally.feeds_failed, tally.entries, tally.candidates)
+        if not candidates and not shadow:
+            LOGGER.error("no page worth opening tonight - no briefing")
+            return 1
+
+        pages: list[SetAside] | None = [] if run_pass == "hosted" else None
+        written = write_items(candidates, asked, covered=covered, universe=universe, max_items=max_items, deadline=deadline, tally=tally, get_page=get_page, write=write, clock=clock, set_aside=pages)
+        if run_pass == "hosted":
+            local_needed = bool(pages) and bool(local_chain) and len(written) < max_items
+            if local_needed:
+                try:
+                    save_state(state_path(), day=today, started_at=wall_started, written=written, pages=pages or [], tally=tally, recent_note=recent_note)
+                except OSError as exc:
+                    LOGGER.warning("the set-aside pages could not be kept for Lyra's own model (%s) - publishing what the hosted writers wrote", type(exc).__name__)
+                    local_needed = False
+            write_outputs({"local_needed": "true" if local_needed else "false"}, os.environ.get("GITHUB_OUTPUT"))
+            if local_needed:
+                LOGGER.info("%d items written, %d pages no hosted writer answered set aside for Lyra's own model - nothing published yet", len(written), len(pages or []))
+                return 0
+            for page in pages or []:
+                # Nobody left to ask: the page ends as the hosted writers left it.
+                tally.outcomes[page.reason] += 1
+                tally.chain.update(page_chain(page.reason, [(page.last, page.reason)] if page.last else []))
     LOGGER.info(
         "%d pages opened (%d would not open), outcomes %s, guard reasons %s, %d items written, %.0fs so far",
         tally.opened,
@@ -578,6 +769,7 @@ def main(
         # wrote nothing is a result to read, not a failure to page anyone about.
         summary = shadow_summary(today, tally, recent_note=recent_note, chain=chain, left_out=left_out, seconds=clock() - started)
         write_summary(summary, os.environ.get("GITHUB_STEP_SUMMARY"))
+        report(score_briefing([entry.item for entry in written], tally.outcomes, tally.writers, tally.chain), logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
         LOGGER.info(
             "shadow for %s: judged=%d kept=%d removed=%d skipped=%d opened=%d - nothing published, nothing sent",
             today.isoformat(),
@@ -611,6 +803,7 @@ def main(
     if answer.get("stored") is not True and answer.get("already") is not True:
         LOGGER.error("the app kept no checked briefing items - no briefing was stored")
         return 1
+    report(score_briefing([entry.item for entry in written], tally.outcomes, tally.writers, tally.chain), logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
     return 0
 
 

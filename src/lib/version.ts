@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.267.0',
+    date: '2026-12-13',
+    title: 'The free read and briefing ask Groq first, and every evening is scored',
+    highlights: [
+      'The free market read and evening briefing now ask Groq\'s free gpt-oss-120b first. Lyra\'s own model starts only when Groq wrote nothing usable, so most nights skip its long start-up.',
+      'When Groq leaves some briefing pages unanswered, Lyra\'s own model writes only those pages, within the same time limit. No page is sent to Groq twice.',
+      'Every published read and briefing is now scored as it goes out: what the checks kept and cut, how lively the writing is, and which model wrote it. The scores go in the run summary as counts only, and into the daily AI usage totals: when the next model had to step in, when the checks cut an answer, and when only the figures went out.',
+    ],
+  },
+  {
     version: '0.266.0',
     date: '2026-12-13',
     title: 'Groundwork for a tuned free writer',
