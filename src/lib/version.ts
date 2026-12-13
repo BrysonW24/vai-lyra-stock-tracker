@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.253.0',
+    version: '0.258.0',
     date: '2026-12-13',
     title: 'Mutes on your message log, and a digest that says who it reached',
     highlights: [
