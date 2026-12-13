@@ -9,9 +9,10 @@ describe('weekly open-model review summary', () => {
   });
 
   it('shows score counts and flags new models without raw responses or automatic promotion', () => {
-    const text = renderSummary({ status: 'measured', summary: { 'groq:openai/gpt-oss-120b': { chat: '11/12', smart_money: '8/8', errors: 0 } }, cases: [{ text: 'PRIVATE MODEL OUTPUT' }] },
+    const text = renderSummary({ status: 'measured', summary: { 'groq:openai/gpt-oss-120b': { chat: '11/12', smart_money: '8/8', other: { findings_view: '1/1' }, errors: 0 } }, cases: [{ text: 'PRIVATE MODEL OUTPUT' }] },
       { candidates: [{ name: 'New Model [send](evil)' }] });
     expect(text).toContain('11/12');
+    expect(text).toContain('findings_view 1/1');
     expect(text).toContain('New Model sendevil');
     expect(text).toContain('need human free-tier and task-fit review');
     expect(text).not.toContain('PRIVATE MODEL OUTPUT');

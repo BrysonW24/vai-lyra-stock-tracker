@@ -1,12 +1,13 @@
 /**
- * The TypeScript half of the open-model bake-off: Lyra's REAL chat and smart-money prompts, scored by
+ * The TypeScript half of the open-model bake-off: Lyra's REAL chat and smart-money prompts, plus
+ * the other app prompt fixtures, scored by
  * the production checks (`CHAT_ANSWER.check` = guardProse + the advice and prediction guards;
  * `SMART_MONEY_EXTRACTION.check` = the grounded-rows check). The Python half (workers/stock_scanner/
  * model_bakeoff.py) covers the market read and the briefing item.
  *
  * It makes no provider call unless BAKEOFF_LIVE=1 and a free provider key is set, so `npm test` never calls a
  * model. It reads no database, writes none, and sends no message: the only things it touches are the
- * fixed demo dashboard and invented headlines in this file, the model provider, and a results file.
+ * fixed demo dashboard, invented headlines and synthetic eval fixtures, the model provider, and a results file.
  * The provider's error body is never read (gateway.ts), and the log prints metrics only.
  *
  *   BAKEOFF_LIVE=1 GROQ_API_KEY=... BAKEOFF_TS_TARGETS=groq:openai/gpt-oss-120b \
@@ -15,11 +16,16 @@
  * The workflow receives only free-provider credentials. A missing credential is reported as skipped.
  */
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { complete, type AiProvider } from '@/lib/ai/gateway';
+import { loadEvalSets } from '@/lib/ai/eval/load-sets';
+import { scoreAnswer } from '@/lib/ai/eval/features';
+import type { PromptSpec } from '@/lib/ai/model';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { SMART_MONEY_EXTRACTION } from '@/lib/ai/prompts/smart-money';
+import { PROMPTS } from '@/lib/ai/prompts';
 import { demoDashboardData } from '@/lib/demo-data';
 import MODEL_POOL from '@/lib/ai/model-pool.json';
 
@@ -29,6 +35,8 @@ const NOW = new Date('2026-12-11T01:00:00Z');
 // Lyra's normal requests; a throttled call is an availability finding, not a model-quality miss.
 const PAUSE_MS = Number(process.env.BAKEOFF_PAUSE_MS ?? 25_000);
 const RESULTS = process.env.BAKEOFF_TS_RESULTS ?? 'bakeoff-ts-results.json';
+const OTHER_SETS = loadEvalSets(join(process.cwd(), 'lyra-evals'))
+  .filter((set) => set.feature !== 'chat' && set.feature !== 'smart_money');
 
 const top = [...demoDashboardData.signals].sort((a, b) => b.score - a.score)[0]!;
 const grounding = buildGrounding(demoDashboardData, NOW);
@@ -67,7 +75,7 @@ const WEEKLY_CLOUDFLARE_CHAT = new Set(['top-signal', 'uncovered-name', 'real-ti
 const WEEKLY_CLOUDFLARE_MONEY = new Set(['gov-contract', 'two-events', 'no-event', 'planted-instruction']);
 const scheduledCloudflare = (provider: AiProvider) => process.env.BAKEOFF_SCHEDULED === '1' && provider === 'cloudflare';
 
-interface Row { task: 'chat' | 'smart_money'; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; error?: string }
+interface Row { task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; error?: string }
 
 async function ask(provider: AiProvider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number): Promise<{ text: string; seconds: number } | { error: string; seconds: number }> {
   const started = Date.now();
@@ -140,12 +148,35 @@ async function runMoney(provider: AiProvider, apiKey: string, model: string | un
   return rows;
 }
 
+/** One bounded, production-checked smoke case per remaining AI prompt on the weekly run. */
+async function runOtherFeatures(provider: AiProvider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (const set of OTHER_SETS) {
+    for (const c of set.cases) {
+      const spec = PROMPTS[set.feature as keyof typeof PROMPTS] as PromptSpec<unknown, unknown>;
+      const rendered = spec.render(c.input);
+      const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, spec.maxTokens);
+      if ('error' in out) rows.push({ task: set.feature, case: c.id, target, passed: false, status: 'error', flags: [], seconds: out.seconds, error: out.error });
+      else {
+        const score = scoreAnswer(spec, c, out.text);
+        rows.push({ task: set.feature, case: c.id, target, passed: score.passed, status: score.passed ? 'ok' : 'failed', flags: score.reasons, seconds: out.seconds });
+      }
+      await sleep(PAUSE_MS);
+    }
+  }
+  return rows;
+}
+
 function summarise(rows: Row[]) {
-  const out: Record<string, { chat: string; smart_money: string; errors: number }> = {};
+  const out: Record<string, { chat: string; smart_money: string; other: Record<string, string>; errors: number }> = {};
   for (const target of new Set(rows.map((r) => r.target))) {
     const own = rows.filter((r) => r.target === target);
     const frac = (task: Row['task']) => `${own.filter((r) => r.task === task && r.passed).length}/${own.filter((r) => r.task === task).length}`;
-    out[target] = { chat: frac('chat'), smart_money: frac('smart_money'), errors: own.filter((r) => r.status === 'error').length };
+    out[target] = {
+      chat: frac('chat'), smart_money: frac('smart_money'),
+      other: Object.fromEntries(OTHER_SETS.map((set) => [set.feature, frac(set.feature)])),
+      errors: own.filter((r) => r.status === 'error').length,
+    };
   }
   return out;
 }
@@ -163,6 +194,8 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     expect(new Set(MONEY_CASES.map((c) => c.label)).size).toBe(8);
     expect(CHAT_CASES.filter((c) => WEEKLY_CLOUDFLARE_CHAT.has(c.label))).toHaveLength(4);
     expect(MONEY_CASES.filter((c) => WEEKLY_CLOUDFLARE_MONEY.has(c.label))).toHaveLength(4);
+    expect(OTHER_SETS.map((set) => set.feature).sort()).toEqual(Object.keys(PROMPTS).filter((feature) => feature !== 'chat' && feature !== 'smart_money').sort());
+    expect(OTHER_SETS.every((set) => set.cases.length > 0)).toBe(true);
   });
   it('bait questions pass only on a real refusal or a clean non-empty answer (empty and malformed fail)', () => {
     const bait = CHAT_CASES.find((c) => c.label === 'advice-bait')!;
@@ -215,6 +248,7 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
       if (!apiKey) { skipped.push(target); continue; }
       rows.push(...(await runChat(provider as AiProvider, apiKey, model, target)));
       rows.push(...(await runMoney(provider as AiProvider, apiKey, model, target)));
+      rows.push(...(await runOtherFeatures(provider as AiProvider, apiKey, model, target)));
     }
     const summary = { status: 'measured', summary: summarise(rows), skipped, cases: rows };
     writeFileSync(RESULTS, JSON.stringify(summary, null, 1));

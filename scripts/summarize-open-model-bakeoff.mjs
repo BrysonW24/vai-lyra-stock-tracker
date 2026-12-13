@@ -10,11 +10,12 @@ export function renderSummary(results, discovery) {
   if (!results) lines.push('No score artifact was produced. Inspect the run log.');
   else if (results.status === 'no_credentials') lines.push('No free provider credential was available; no model call was made.');
   else {
-    lines.push('| Reviewed endpoint | Chat | Smart Money | Provider errors |', '|---|---:|---:|---:|');
+    lines.push('| Reviewed endpoint | Chat | Smart Money | Other AI prompts | Provider errors |', '|---|---:|---:|---|---:|');
     for (const [target, score] of Object.entries(results.summary ?? {})) {
-      lines.push(`| ${safe(target)} | ${safe(score.chat)} | ${safe(score.smart_money)} | ${Number(score.errors) || 0} |`);
+      const other = Object.entries(score.other ?? {}).map(([feature, mark]) => `${safe(feature)} ${safe(mark)}`).join(', ');
+      lines.push(`| ${safe(target)} | ${safe(score.chat)} | ${safe(score.smart_money)} | ${other || '—'} | ${Number(score.errors) || 0} |`);
     }
-    if (!Object.keys(results.summary ?? {}).length) lines.push('| No measured endpoints | — | — | — |');
+    if (!Object.keys(results.summary ?? {}).length) lines.push('| No measured endpoints | — | — | — | — |');
   }
   if (results?.skipped?.length) lines.push('', `Skipped reviewed endpoints: ${results.skipped.map(safe).join(', ')}.`);
   lines.push('', '### Newly listed Cloudflare models', '');
