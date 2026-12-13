@@ -90,7 +90,7 @@ async function handlePost(request: NextRequest) {
     // The reader's own key, else the FREE POOL of open models - never a key Lyra pays for (the
     // findings view's pattern). The read is asked for by a tap, so it may spend the pool, and the
     // pool's per-caller caps are charged in the model door against this caller's identity.
-    const creds = resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true });
+    const creds = resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true, component: 'scout_brief' });
     if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
 
     // A pool read the guard refuses gets one more pool model; if that fails too the card keeps its

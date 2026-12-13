@@ -93,7 +93,7 @@ export function AlertTile({ soloMode = false }: { soloMode?: boolean }) {
       </div>
       <p className="mt-2 font-mono text-xs uppercase tracking-wider text-[#5A6B82]">
         {soloMode
-          ? 'In-console only · no background delivery'
+          ? 'In the app only · no background delivery'
           : 'Telegram · Slack · WhatsApp · quiet hours'}
       </p>
     </div>

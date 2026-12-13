@@ -13,6 +13,7 @@
  * check, the NEXT model in the pool is asked once (retryNextPoolModel). The retry is pool-only - it
  * never carries a house key - and it is charged to the caller's free caps like any pool answer.
  */
+import { randomUUID } from 'node:crypto';
 import { answerWith, type AnswerVia } from '@/lib/ai/answer';
 import { recordAiRun, hashInput, type AiRunStatus } from '@/lib/ai/audit';
 import type { ResolvedAiCredentials } from '@/lib/ai/credentials';
@@ -20,6 +21,7 @@ import { poolHasTargetAfter } from '@/lib/ai/free-pool';
 import type { TokenUsage } from '@/lib/ai/cost';
 import type { AiFailureReason } from '@/lib/ai/failures';
 import type { AiProvider } from '@/lib/ai/gateway';
+import { scoreTrace, withTraceLabels } from '@/lib/ai/langfuse';
 import type { AiAgentName, AiToolName } from '@/lib/ai/policy';
 import type { Labels } from '@/lib/ai/whose-words';
 
@@ -115,15 +117,19 @@ async function attempt<Input, Value>(
   extra: { deadlineMs?: number; poolAfter?: string },
 ): Promise<Attempt<Value>> {
   const startedAt = Date.now();
-  const answer = await answerWith(creds, asker.identity, {
-    system: rendered.system,
-    prompt: rendered.prompt,
-    maxTokens: spec.maxTokens,
-    budgetTokens: spec.budgetTokens,
-    ...(spec.temperature != null ? { temperature: spec.temperature } : {}),
-    ...(extra.deadlineMs != null ? { deadlineMs: extra.deadlineMs } : {}),
-    ...(extra.poolAfter != null ? { poolAfter: extra.poolAfter } : {}),
-  });
+  // One Langfuse trace per attempt: every provider asked lands in it, then the check's verdict.
+  const traceId = randomUUID();
+  const answer = await withTraceLabels({ component: spec.feature, traceId, promptVersion: spec.promptVersion }, () =>
+    answerWith(creds, asker.identity, {
+      system: rendered.system,
+      prompt: rendered.prompt,
+      maxTokens: spec.maxTokens,
+      budgetTokens: spec.budgetTokens,
+      ...(spec.temperature != null ? { temperature: spec.temperature } : {}),
+      ...(extra.deadlineMs != null ? { deadlineMs: extra.deadlineMs } : {}),
+      ...(extra.poolAfter != null ? { poolAfter: extra.poolAfter } : {}),
+    }),
+  );
   const latencyMs = Date.now() - startedAt;
   const served: Served = { via: answer.via, provider: answer.provider, model: answer.model };
   const row = {
@@ -154,6 +160,7 @@ async function attempt<Input, Value>(
 
   const poolTarget = answer.poolTarget;
   const checked = spec.check(answer.text, input, rendered);
+  scoreTrace(traceId, { guard_pass: checked.status === 'ok' });
   await recordAiRun({
     ...row,
     outputHash: hashInput(checked.audited),

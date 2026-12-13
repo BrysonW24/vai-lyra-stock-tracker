@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
+import { refusedPaste } from '@/lib/pasted-number';
 
 export interface AmountRange {
   /** The smallest figure that makes sense. */
@@ -65,6 +66,9 @@ export function AmountField({ id, label, value, onChange, min, max, step, unit =
     });
   }, [value]);
 
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const shownError = pasteNote ?? error;
+
   const scaleStart = Math.round(Math.floor(min / step + 1e-9) * step * 1e6) / 1e6;
   const onScale = Number.isFinite(value) ? Math.min(max, Math.max(scaleStart, value)) : scaleStart;
   const errorId = `${id}-error`;
@@ -82,12 +86,14 @@ export function AmountField({ id, label, value, onChange, min, max, step, unit =
           inputMode={integer ? 'numeric' : 'decimal'}
           step={integer ? 1 : 'any'}
           value={text}
+          onPaste={(event) => setPasteNote(refusedPaste(event))}
           onChange={(event) => {
+            setPasteNote(null);
             setText(event.target.value);
             onChange(event.target.value.trim() === '' ? NaN : Number(event.target.value));
           }}
-          className={`min-h-11 w-full max-w-[12rem] rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink focus:border-blue-focus focus:outline-none ${error ? FIELD_INVALID_CLASS : ''}`}
-          {...fieldErrorProps(errorId, error)}
+          className={`min-h-11 w-full max-w-[12rem] rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink focus:border-blue-focus focus:outline-none ${shownError ? FIELD_INVALID_CLASS : ''}`}
+          {...fieldErrorProps(errorId, shownError)}
         />
         {unit === '%' && <span aria-hidden>%</span>}
       </div>
@@ -103,7 +109,7 @@ export function AmountField({ id, label, value, onChange, min, max, step, unit =
           className="mt-1 h-11 w-full"
         />
       )}
-      <FieldError id={errorId} message={error} />
+      <FieldError id={errorId} message={shownError} />
     </div>
   );
 }

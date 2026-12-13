@@ -18,6 +18,8 @@
 
 import { withRetry, defaultIsRetryable, BackpressureLimiter } from '@/lib/ai/resilience';
 import { extractUsage, estimateCostUsd, type TokenUsage } from '@/lib/ai/cost';
+import { classifyAiFailure } from '@/lib/ai/failures';
+import { currentTraceLabels, traceGeneration, type TraceLabels } from '@/lib/ai/langfuse';
 
 export type AiProvider = 'anthropic' | 'openai' | 'openrouter' | 'google' | 'xai' | 'groq' | 'cloudflare';
 
@@ -60,6 +62,12 @@ export interface AiCompleteParams {
    * or a house key with the pool behind it) is timed from the moment it is asked.
    */
   boundQueue?: boolean;
+  /**
+   * Langfuse labels for this call; by default the ones set around it with withTraceLabels(). A call
+   * without labels is still traced, as `app.answer`. Tracing never changes what complete() returns
+   * or throws, and it is metadata only: no prompt, answer or reader text is sent.
+   */
+  trace?: TraceLabels;
 }
 
 export interface AiCompleteResult {
@@ -464,6 +472,36 @@ export function resetProviderBreakersForTests(): void {
 }
 
 /**
+ * One Langfuse generation for a completion that reached the retry loop: latency from the moment it
+ * was asked, provider-reported tokens, and the outcome (a blank answer counts as an error). Inert
+ * without Langfuse keys, and it never throws, so it cannot change the call it describes.
+ */
+function traceCompletion(params: AiCompleteParams, model: string, startedAt: number, result: AiCompleteResult | null, error?: unknown): void {
+  try {
+    const labels = params.trace ?? currentTraceLabels() ?? {};
+    const component = labels.component?.trim() || 'app';
+    const blank = result !== null && !result.text.trim();
+    traceGeneration({
+      name: labels.name?.trim() || `${component}.answer`,
+      component,
+      provider: params.provider,
+      model,
+      latencyMs: Date.now() - startedAt,
+      inputTokens: result?.usage?.inputTokens ?? null,
+      outputTokens: result?.usage?.outputTokens ?? null,
+      costUsd: result?.costUsd ?? null,
+      outcome: result !== null && !blank ? 'ok' : 'error',
+      reason: result === null ? classifyAiFailure(error) : blank ? 'empty_response' : null,
+      traceId: labels.traceId ?? null,
+      promptVersion: labels.promptVersion ?? null,
+      tags: [`lane:${params.lane ?? 'shared'}`],
+    });
+  } catch {
+    // Tracing is an optimisation: it never stands between a reader and an answer.
+  }
+}
+
+/**
  * Run one grounded completion against the chosen provider/model with the user's key. Each attempt is
  * time-bounded and runs under a shared backpressure limiter; a TRANSIENT failure (429 / 5xx /
  * network) is retried with bounded exponential backoff + jitter (withRetry). Throws on missing key,
@@ -495,6 +533,7 @@ export async function complete(params: AiCompleteParams): Promise<AiCompleteResu
 
   const label = `${provider} completion`;
   const bounded = params.boundQueue ?? pooled;
+  const startedAt = Date.now();
   // Whether any attempt got as far as the provider. A call that timed out waiting for a slot says
   // nothing about the provider's health, so it must not count towards opening its circuit.
   let reachedProvider = false;
@@ -530,8 +569,11 @@ export async function complete(params: AiCompleteParams): Promise<AiCompleteResu
     const raw = await withRetry(attempt, { policy: { maxAttempts, baseDelayMs: 400, maxDelayMs: 4000 }, isRetryable });
     breaker.consecutiveFailures = 0;
     breaker.openedAt = null;
-    return { text: raw.text, provider, model, usage: raw.usage, costUsd: estimateCostUsd(provider, model, raw.usage) };
+    const result: AiCompleteResult = { text: raw.text, provider, model, usage: raw.usage, costUsd: estimateCostUsd(provider, model, raw.usage) };
+    traceCompletion(params, model, startedAt, result);
+    return result;
   } catch (error) {
+    traceCompletion(params, model, startedAt, null, error);
     // Busy is not broken: a call that never left the queue is the queue's failure, not the provider's.
     if (bounded && !reachedProvider) throw error;
     breaker.consecutiveFailures += 1;

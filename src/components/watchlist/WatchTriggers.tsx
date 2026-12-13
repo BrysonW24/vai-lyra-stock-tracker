@@ -8,6 +8,7 @@ import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
+import { LevelBar } from '@/components/visual/SharedVisuals';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
 import { NO_DAY_CHANGE } from '@/lib/day-change';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
@@ -202,9 +203,9 @@ export function WatchTriggers(props: Props) {
         {watchlist.map((item) => (
           <Link prefetch={false} href={`/tickers/${item.symbol}`} className="block px-3 py-3" key={item.symbol}>
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 items-start gap-2">
                 <TickerLogo symbol={item.symbol} companyName={item.companyName} size={22} />
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-mono text-lg font-semibold">{item.symbol}</p>
                   <p className="font-mono text-xs text-ink-3">
                     {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))} | target{' '}
@@ -213,11 +214,28 @@ export function WatchTriggers(props: Props) {
                       : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   </p>
                   {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} priceDay={item.priceBarDay} priceFinal={item.priceFinal} source={item.priceSource} readerZone={readerZone} />}
+                  {/* Row 519, A5: on the Simple card the row leads with where the price sits against the level,
+                      as the shared level bar, carrying the engine's own gap. A score-only rule, an unchecked
+                      level or a missing price keeps the words. */}
+                  {props.simple && (
+                    <div className="mt-2 w-full" data-level-gap>
+                      {item.targetBuyZone !== null && !item.levelUnchecked && Number.isFinite(item.currentPrice) && Number.isFinite(item.distanceToTarget) ? (
+                        <LevelBar
+                          current={item.currentPrice}
+                          level={item.targetBuyZone}
+                          distance={item.distanceToTarget}
+                          currency={currencyForSymbol(item.symbol)}
+                          asOf={item.priceFinal === false ? 'price in the session now' : 'last close'}
+                        />
+                      ) : (
+                        <p className="text-xs font-semibold text-accent">Level gap: {levelGapText(item)}</p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="text-right font-mono">
-                {props.simple && <p className="text-xs font-semibold text-accent" data-level-gap>Level gap: {levelGapText(item)}</p>}
-                <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
+                <p className="text-xs uppercase tracking-[0.12em] text-ink-3">Setup</p>
                 <p>
                   {item.scanned === false ? '-' : <>{item.signalScore}<span className={`block text-xs ${toneClass(item.scoreDelta)}`}>Score change {formatSignedNumber(item.scoreDelta, 0)}</span><AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} className="block font-sans" />{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
                 </p>
@@ -225,7 +243,7 @@ export function WatchTriggers(props: Props) {
               </div>
             </div>
             <p className="mt-2 font-mono text-xs text-ink-2">
-              RSI {formatNumber(item.rsi)} | Hist {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
+              RSI {formatNumber(item.rsi)} | MACD Histogram {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
             </p>
             {!props.simple && <p className="mt-1 font-mono text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
             {item.levelNote && <p className="mt-1 text-sm leading-5 text-accent">{item.levelNote}</p>}

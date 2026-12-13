@@ -57,7 +57,7 @@ function ScoreViz() {
       </g>
       {/* The drawing is never scaled up (it fits the card's 120px height), so a caption wider than
           its 200 units was cut off on a phone. Two centred lines fit at any card width (2026-12-11). */}
-      <text x="100" textAnchor="middle" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))" fontFamily="ui-monospace,Menlo,monospace">
+      <text x="100" textAnchor="middle" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))">
         <tspan x="100" y="103">RSI 25 · MACD 30 · PRICE 15</tspan>
         <tspan x="100" y="117">TREND 15 · VOL 15</tspan>
       </text>
@@ -126,12 +126,12 @@ function PaperViz() {
   return (
     <svg className="ug-fill" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <path className="ug-equity" d="M10 86 L40 86 L40 74 L70 74 L70 78 L100 78 L100 56 L130 56 L130 44 L160 44 L160 26 L190 26" fill="none" stroke="#189a66" strokeWidth="2.5" strokeLinejoin="round" />
-      <g fontSize="12" fontFamily="ui-monospace,Menlo,monospace">
+      <g fontSize="12">
         <text className="ug-tick ug-t1" x="42" y="68" fill="#189a66">BUY</text>
         <text className="ug-tick ug-t2" x="102" y="50" fill="#189a66">BUY</text>
         <text className="ug-tick ug-t3" x="132" y="38" fill="#d64545">STOP</text>
       </g>
-      <text x="100" textAnchor="middle" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))" fontFamily="ui-monospace,Menlo,monospace">
+      <text x="100" textAnchor="middle" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))">
         <tspan x="100" y="103">REAL FEES · SLIPPAGE</tspan>
         <tspan x="100" y="117">RISK REFUSALS MODELLED</tspan>
       </text>
@@ -142,7 +142,7 @@ function PaperViz() {
 function GatesViz() {
   return (
     <svg className="ug-fill" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <g fontSize="12" fontFamily="ui-monospace,Menlo,monospace" textAnchor="middle">
+      <g fontSize="12" textAnchor="middle">
         <g className="ug-gate"><rect x="12" y="46" width="50" height="26" rx="6" fill="none" stroke="#43d18b" strokeWidth="1.5" /><text x="37" y="62" fill="#189a66">RISK ✓</text></g>
         <g className="ug-gate ug-g2"><rect x="75" y="46" width="50" height="26" rx="6" fill="none" stroke="#43d18b" strokeWidth="1.5" /><text x="100" y="62" fill="#189a66">SIZE ✓</text></g>
         <g className="ug-gate ug-g3"><rect x="138" y="46" width="50" height="26" rx="6" fill="none" stroke="#f3a33a" strokeWidth="1.5" /><text x="163" y="62" fill="#b45a1d">HUMAN</text></g>
@@ -276,10 +276,10 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-goal:focus-visible .ug-face { border-color: rgba(30,99,255,.5); }
         .ug-back { transform: rotateY(180deg); padding: 18px 18px 16px; gap: 8px; justify-content: center; }
         .ug-backtext { font-size: 13px; color: rgb(var(--lyra-ink-2-rgb)); line-height: 1.65; }
-        .ug-bl { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #1E63FF; }
+        .ug-bl { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #1E63FF; }
         .ug-hint {
           position: absolute; top: 10px; right: 12px; z-index: 2; pointer-events: none;
-          font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700;
+          font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700;
           letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--lyra-ink-3-rgb));
           border: 1px solid rgb(var(--lyra-line-rgb)); background: rgb(var(--lyra-panel-deep-rgb) / .85); border-radius: 999px; padding: 3px 8px;
         }
@@ -333,11 +333,11 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-p2 { animation-delay: .3s; }
         .ug-chips {
           font-size: 12px; letter-spacing: .1em; color: rgb(var(--lyra-ink-3-rgb)); text-align: center;
-          font-family: ui-monospace, Menlo, monospace; opacity: 0; animation: ug-pop .6s ease forwards .7s;
+          font-variant-numeric: tabular-nums; opacity: 0; animation: ug-pop .6s ease forwards .7s;
         }
         .ug-typing {
           max-width: 100%; border: 1px solid rgb(var(--lyra-line-rgb)); background: rgb(var(--lyra-panel-deep-rgb)); border-radius: 9px;
-          padding: 5px 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
+          padding: 5px 10px; font-variant-numeric: tabular-nums; font-size: 12px;
           color: rgb(var(--lyra-ink-title-rgb)); overflow-wrap: anywhere;
         }
         /* Row 646: the quote wraps inside its box at every width; the typing reveal is a clip, not a width. */
@@ -345,13 +345,13 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         @keyframes ug-type { to { clip-path: inset(0 0 0 0); } }
         .ug-cap {
           font-size: 12px; letter-spacing: .08em; line-height: 1.4; color: rgb(var(--lyra-ink-3-rgb));
-          font-family: ui-monospace, Menlo, monospace; text-align: center; margin-top: auto;
+          font-variant-numeric: tabular-nums; text-align: center; margin-top: auto;
         }
         .ug-notifs { display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
         .ug-notif {
           display: flex; align-items: center; gap: 7px; align-self: flex-start;
           border: 1px solid rgb(var(--lyra-line-rgb)); background: rgb(var(--lyra-panel-deep-rgb)); border-radius: 9px; padding: 4px 10px;
-          font-size: 12px; font-family: ui-monospace, Menlo, monospace; color: rgb(var(--lyra-ink-title-rgb));
+          font-size: 12px; font-variant-numeric: tabular-nums; color: rgb(var(--lyra-ink-title-rgb));
           box-shadow: 0 4px 12px rgba(14,30,58,.08); opacity: 0; transform: translateX(-14px);
           animation: ug-slidein .55s cubic-bezier(.2,.8,.2,1) forwards;
         }

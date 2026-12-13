@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
     const fallback = buildDefaultGenUIView(finding);
 
-    const creds = resolveAiCredentials(body.ai, { authenticated: false, aiIncluded: false, allowFreePool: true });
+    const creds = resolveAiCredentials(body.ai, { authenticated: false, aiIncluded: false, allowFreePool: true, component: 'findings_view' });
     if (creds.source === 'none') {
       return NextResponse.json({ ok: true, view: fallback, reason: 'no_key' });
     }

@@ -26,7 +26,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
 
   return (
     <html lang="en">
-      <body style={{ margin: 0, background: '#07090c', color: '#eef3f8', fontFamily: '-apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif' }}>
+      <body style={{ margin: 0, background: '#07090c', color: '#eef3f8', fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, 'Helvetica Neue', Arial, sans-serif" }}>
         <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
           <div style={{ maxWidth: 420, textAlign: 'center', border: '1px solid #1b2530', background: '#0d141c', borderRadius: 12, padding: 24 }}>
             <p style={{ fontSize: 20, fontWeight: 700, margin: 0, color: '#f3a33a' }}>Lyra</p>

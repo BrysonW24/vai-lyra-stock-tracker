@@ -3,6 +3,7 @@ import { getAiRuntimeStatus, openFirstEnabled } from '@/lib/ai/credentials';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveHostedEntitlement } from '@/lib/ai/entitlement';
+import { componentMode } from '@/lib/ai/components';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,9 @@ export async function GET() {
     ...status,
     hostedAvailable: deploymentHasKey && included,
     freeAvailable,
-    openFirst: openFirstEnabled(),
+    // Ask Lyra's mode in the switch file (src/lib/ai/ai-components.json): unless it is `paid`, the house
+    // key never answers chat, so the open models lead whatever LYRA_OPEN_FIRST says.
+    openFirst: openFirstEnabled() || componentMode('chat') !== 'paid',
     hostedKeyOnDeployment: deploymentHasKey,
     aiIncluded: included,
     granted,

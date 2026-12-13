@@ -15,7 +15,7 @@ export function MarketReadView({ read, available, now = new Date() }: { read: Pu
       <header className="space-y-1">
         <h1 className={pageTitleClass}>Updates</h1>
         <p className="text-xs text-ink-muted">
-          {PILOT_OPENING} A read of the last US session across the names it scans: what moved, and what it did to the setups. The figures come from the engine;
+          {PILOT_OPENING} A read of the last US session: what moved, and what it did to the setups. It covers the names in this read, which can be fewer than the names the scan scores. The figures come from the engine;
           the commentary is written by an open-source model and checked against them. Research, not advice.
         </p>
       </header>

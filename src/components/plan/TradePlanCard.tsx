@@ -86,6 +86,9 @@ function planNumber(value: number | string): number {
   return /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value) ? Number(value) : Number.NaN;
 }
 
+/** A price the form fills in itself: to cents, or four places under a dollar. Never a float's tail. */
+const asMoney = (price: number) => Math.round(price * (price >= 1 ? 100 : 10_000)) / (price >= 1 ? 100 : 10_000);
+
 export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, openPositionsValue, soloMode = false, mine = NO_NAMES }: Props) {
   const sorted = useMemo(() => [...symbols].sort((a, b) => a.symbol.localeCompare(b.symbol)), [symbols]);
   // The reader's own names lead the list. Solo keeps them in this browser, so they are read after mount.
@@ -112,7 +115,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       if (!first) return;
       setSymbol(first.symbol);
       entryEdited.current = false;
-      setEntryPrice(baseCurrency.toUpperCase() !== 'USD' ? 0 : first.close);
+      setEntryPrice(baseCurrency.toUpperCase() !== 'USD' ? 0 : asMoney(first.close));
     };
     read();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, read);
@@ -152,7 +155,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
 
   // The radar names are USD-quoted: for a reader whose base is not USD the entry starts blank, so a
   // US-dollar close is never sized as if it were their own currency.
-  const [entryPrice, setEntryPrice] = useState<number | string>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (lead?.close ?? 0));
+  const [entryPrice, setEntryPrice] = useState<number | string>(baseCurrency.toUpperCase() !== 'USD' ? 0 : asMoney(lead?.close ?? 0));
   const [stopPrice, setStopPrice] = useState<number | string>('');
   const [targetPrice, setTargetPrice] = useState<number | string>('');
   const [accountSize, setAccountSize] = useState<number | string>(defaultAccountSize);
@@ -182,9 +185,9 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
   useEffect(() => {
     if (entryEdited.current || !ctx?.close) return;
     const pricedInAud = ctx.symbol.toUpperCase().endsWith('.AX');
-    if (pricedInAud && activeCurrency.toUpperCase() === 'AUD') setEntryPrice(ctx.close);
+    if (pricedInAud && activeCurrency.toUpperCase() === 'AUD') setEntryPrice(asMoney(ctx.close));
     else if (!ctx.symbol.includes('.') && activeCurrency.toUpperCase() === 'AUD' && audRate) {
-      setEntryPrice(Math.round(ctx.close * audRate.rate * 10_000) / 10_000);
+      setEntryPrice(asMoney(ctx.close * audRate.rate));
     }
   }, [activeCurrency, audRate, ctx]);
   const [capitalOnFile, setCapitalOnFile] = useState(hasCapitalOnFile);
@@ -252,7 +255,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
     if (nextCtx?.close) {
       const local = next.endsWith('.AX') && activeCurrency.toUpperCase() === 'AUD';
       const converted = !next.includes('.') && activeCurrency.toUpperCase() === 'AUD' && audRate;
-      setEntryPrice(local ? nextCtx.close : converted ? Math.round(nextCtx.close * audRate.rate * 10_000) / 10_000 : activeCurrency.toUpperCase() === 'USD' ? nextCtx.close : 0);
+      setEntryPrice(local ? asMoney(nextCtx.close) : converted ? asMoney(nextCtx.close * audRate.rate) : activeCurrency.toUpperCase() === 'USD' ? asMoney(nextCtx.close) : 0);
       setStopPrice('');
       setTargetPrice('');
     }

@@ -106,15 +106,22 @@ jobs:
           FREE_BRIEFING_PASS: hosted
           FREE_BRIEFING_STATE: ${{ runner.temp }}/free-briefing-state.json
           FREE_BRIEFING_DEADLINE_SECONDS: ${{ vars.FREE_BRIEFING_DEADLINE_SECONDS || '3000' }}
-          # The daily AI usage totals (ai_usage.py), when the Upstash pair is an Actions secret:
-          # counts only, never text. Unset, only the run summary carries them.
-          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
-          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
           # Hosted writers, when the founder has created their free keys. Absent, each reports
           # `no_key` and the chain moves on to the next.
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          # Langfuse tracing, metadata only (docs/langfuse-tracing.md). Unset, it is inert; it never
+          # fails the run. Only the two writing steps get the keys. The Redis pair lets it share the month's
+          # unit count with the app (failures only from 40k, nothing from 48k); absent, it counts alone.
+          # The same pair holds the daily AI usage totals (ai_usage.py, counts only, never text);
+          # absent, only the run summary carries them.
+          LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_TRACING_ENVIRONMENT: ${{ env.FREE_BRIEFING_SHADOW == '1' && 'shadow' || 'production' }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
         run: python -m workers.stock_scanner.free_evening_briefing
 
       - name: Start Lyra's own model
@@ -137,8 +144,15 @@ jobs:
           FREE_BRIEFING_PASS: local
           FREE_BRIEFING_STATE: ${{ runner.temp }}/free-briefing-state.json
           FREE_BRIEFING_DEADLINE_SECONDS: ${{ vars.FREE_BRIEFING_DEADLINE_SECONDS || '3000' }}
-          # The daily AI usage totals (ai_usage.py), when the Upstash pair is an Actions secret:
-          # counts only, never text. Unset, only the run summary carries them.
+          # Langfuse tracing, metadata only (docs/langfuse-tracing.md). Unset, it is inert; it never
+          # fails the run. Only the two writing steps get the keys. The Redis pair lets it share the month's
+          # unit count with the app (failures only from 40k, nothing from 48k); absent, it counts alone.
+          # The same pair holds the daily AI usage totals (ai_usage.py, counts only, never text);
+          # absent, only the run summary carries them.
+          LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_TRACING_ENVIRONMENT: ${{ env.FREE_BRIEFING_SHADOW == '1' && 'shadow' || 'production' }}
           UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
           UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
         run: python -m workers.stock_scanner.free_evening_briefing

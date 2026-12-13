@@ -1,0 +1,42 @@
+name: Langfuse smoke
+
+# HAND-STARTED ONLY. Proves Lyra's Langfuse tracing end to end, once, after the keys or the host
+# change: workers/stock_scanner/langfuse_smoke.py
+#   1. creates any missing score config from contracts/langfuse/score-configs.json (by name; one that
+#      exists is never edited or archived),
+#   2. sends ONE synthetic generation and its four scores through the real tracer (about 6 of the
+#      Hobby plan's 50,000 units a month), in the Langfuse environment "smoke",
+#   3. reads that trace back from Langfuse's public API, and fails if it never shows up.
+# Metadata only, like every trace: no prompt, no answer, nothing a reader wrote. Nothing is printed
+# but the host, the trace id, counts and names; never a key. See docs/langfuse-tracing.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: langfuse-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Send one trace and read it back
+        env:
+          LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_TRACING_ENVIRONMENT: smoke
+          # One trace and its scores, nothing more, even if something calls the tracer twice.
+          LANGFUSE_RUN_UNIT_CAP: '12'
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+        run: python -m workers.stock_scanner.langfuse_smoke

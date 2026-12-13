@@ -32,6 +32,9 @@ function billions(usdM: number): string {
 export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
   if (!ipo) return <DetailDrawer open={false} onClose={onClose} title="">{null}</DetailDrawer>;
 
+  // As the table: profit is known only from the filing figures, and unknown is not "Not yet".
+  const profitable = ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0;
+  const profitKnown = profitable || Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN);
   const est = ipo.modelEstimate;
   const ref = ipo.currentPrice ?? ipo.offerPrice;
 
@@ -84,7 +87,7 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
           <span className="text-ink-3">Net income</span>
           <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? formatCurrency(ipo.netIncomeUsdM) + 'M' : 'n/a'}</span>
           <span className="text-ink-3">Profitable</span>
-          <span className={`text-right ${ipo.profitable ? 'text-positive' : 'text-accent'}`}>{ipo.profitable ? 'Yes' : 'Not yet'}</span>
+          <span className={`text-right ${profitable ? 'text-positive' : profitKnown ? 'text-accent' : 'text-ink-title'}`}>{profitable ? 'Yes' : profitKnown ? 'Not yet' : 'n/a'}</span>
           <span className="text-ink-3">Employees</span>
           <span className="text-right text-ink-title">{ipo.employees ? formatNumber(ipo.employees, 0) : 'n/a'}</span>
         </div>

@@ -66,9 +66,8 @@ export function GlassPortfolioStack() {
                 x={cardX + 12}
                 y={73 + yOffset}
                 fontSize="12"
-                className="fill-ink"
+                className="fill-ink tabular-nums"
                 fontWeight="bold"
-                fontFamily="monospace"
               >
                 {holding.symbol}
               </text>
@@ -81,7 +80,7 @@ export function GlassPortfolioStack() {
                 fontSize="11"
                 style={{ fill: holding.color }}
                 fontWeight="bold"
-                fontFamily="monospace"
+                className="tabular-nums"
               >
                 ${(holding.value / 1000).toFixed(1)}k
               </text>

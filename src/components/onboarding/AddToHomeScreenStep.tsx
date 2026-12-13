@@ -86,7 +86,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
             onClick={onDone}
             className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
           >
-            <SquarePlus size={16} /> Open my console <ArrowRight size={15} />
+            <SquarePlus size={16} /> Open Lyra <ArrowRight size={15} />
           </button>
         </div>
       </div>
@@ -105,7 +105,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
           <h1 className="mt-4 text-[22px] font-semibold tracking-tight">Already on your Home Screen</h1>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
             {soloMode
-              ? 'You’re running Solo as an installed app - one tap away, full screen, with this device’s local console.'
+              ? 'You’re running Solo as an installed app - one tap away, full screen, with your book kept on this device.'
               : 'You’re running Lyra as an installed app - one tap away, full screen, and alerts can reach this phone.'}
           </p>
           <Image
@@ -120,7 +120,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
             onClick={onDone}
             className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
           >
-            <SquarePlus size={16} /> Open my console <ArrowRight size={15} />
+            <SquarePlus size={16} /> Open Lyra <ArrowRight size={15} />
           </button>
         </div>
       </div>
@@ -143,7 +143,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
             <BellRing size={13} className="mt-0.5 shrink-0" />
             <span>
               {soloMode
-                ? 'Solo does not send background alerts. Installing it gives you faster access to the in-console signals stored on this device.'
+                ? 'Solo does not send background alerts. Installing it gives you faster access to the signals stored on this device.'
                 : 'On iPhone, the alerts you just set up can only reach your phone once Lyra is on your Home Screen.'}
             </span>
           </p>
@@ -216,7 +216,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
             onClick={onDone}
             className="inline-flex w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
           >
-            <SquarePlus size={16} /> Done - open my console <ArrowRight size={15} />
+            <SquarePlus size={16} /> Done - open Lyra <ArrowRight size={15} />
           </button>
           <button type="button" onClick={onDone} className="min-h-[44px] text-[12px] text-ink-dim underline decoration-line-hair underline-offset-4 transition hover:text-ink-2">
             I&apos;ll do this later

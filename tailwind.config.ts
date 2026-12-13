@@ -10,6 +10,17 @@ import type { Config } from 'tailwindcss';
  * The pre-2026-08-02 "warm paper" palette was removed at v1.0.0; the real light palette
  * lives in lyra-tokens.css (light block), not here.
  */
+const SYSTEM_FONT = [
+  '-apple-system',
+  'BlinkMacSystemFont',
+  '"SF Pro Text"',
+  '"SF Pro Display"',
+  'system-ui',
+  '"Helvetica Neue"',
+  'Arial',
+  'sans-serif',
+];
+
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
@@ -73,23 +84,12 @@ const config: Config = {
         panel: '0.75rem',
         cell: '0.5rem',
       },
+      // Apple's system face everywhere. `mono` is the same stack on purpose: `font-mono` marks
+      // figures, which line up with tabular numerals (globals.css), not with a typewriter face.
+      // Real code blocks keep monospace (globals.css).
       fontFamily: {
-        // Apple-native UI face first (San Francisco on Safari/iOS/macOS) for a consistent, premium
-        // system look; the rest are graceful fallbacks on other platforms.
-        sans: [
-          '-apple-system',
-          'BlinkMacSystemFont',
-          'SF Pro Text',
-          'ui-sans-serif',
-          'system-ui',
-          'Segoe UI',
-          'Roboto',
-          'Helvetica Neue',
-          'Arial',
-          'sans-serif',
-        ],
-        // Apple's SF Mono first so tabular/terminal text stays crisp and on-brand, not Consolas.
-        mono: ['ui-monospace', 'SF Mono', 'SFMono-Regular', 'Menlo', 'Consolas', 'Liberation Mono', 'monospace'],
+        sans: SYSTEM_FONT,
+        mono: SYSTEM_FONT,
       },
     },
   },

@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     if (!guard.ok) return guard.response;
     if (guard.body?.asked !== true) return NextResponse.json({ ok: false, reason: 'on_request' });
 
-    const creds = resolveAiCredentials({ mode: 'free' }, { authenticated: false, aiIncluded: false, allowFreePool: true });
+    const creds = resolveAiCredentials({ mode: 'free' }, { authenticated: false, aiIncluded: false, allowFreePool: true, component: 'market_story' });
     if (creds.source !== 'free_pool') return NextResponse.json({ ok: false, reason: 'no_key' });
 
     const payload = await loadStoryPayload();

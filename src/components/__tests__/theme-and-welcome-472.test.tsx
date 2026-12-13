@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Row 472: a new visitor follows the device's light or dark setting until they choose one; a saved
- * choice always wins. Row 339: the welcome page's setup button keeps its near-black words at 4.5 to
+ * A new visitor gets light whatever the device is set to (founder, December 2026; this replaces row
+ * 472's follow-the-device rule); a saved choice always wins. Row 339: the welcome page's setup button keeps its near-black words at 4.5 to
  * 1 or better across its whole gradient (the blue end was 3.5 to 1).
  */
 import { cleanup, render, screen } from '@testing-library/react';
@@ -38,25 +38,18 @@ afterEach(() => {
   document.head.innerHTML = '';
 });
 
-describe('a new visitor follows the device until they choose (row 472)', () => {
-  it('opens dark, with Dark selected, on a device set to dark', async () => {
-    deviceSays('dark');
-    firstPaint();
-    expect(root().hasAttribute('data-theme')).toBe(false);
-    expect(getStoredTheme()).toBe('dark');
-    render(<ThemeToggle />);
-    expect(await screen.findByRole('button', { pressed: true })).toBeTruthy();
-    expect(pressed()).toBe('Dark');
-  });
-
-  it('opens light on a device set to light', () => {
-    deviceSays('light');
+describe('a new visitor gets light until they choose', () => {
+  it.each(['dark', 'light'] as const)('opens light, with Light selected, on a device set to %s', async (scheme) => {
+    deviceSays(scheme);
     firstPaint();
     expect(root().getAttribute('data-theme')).toBe('light');
     expect(getStoredTheme()).toBe('light');
+    render(<ThemeToggle />);
+    expect(await screen.findByRole('button', { pressed: true })).toBeTruthy();
+    expect(pressed()).toBe('Light');
   });
 
-  it('keeps a saved choice over the device, both ways', () => {
+  it('keeps a saved choice, both ways', () => {
     deviceSays('dark');
     window.localStorage.setItem(THEME_KEY, 'light');
     firstPaint();

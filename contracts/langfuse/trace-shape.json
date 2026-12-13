@@ -1,0 +1,298 @@
+{
+  "description": "The one Langfuse trace shape, shared by workers/stock_scanner/langfuse_trace.py (Python) and the app's TypeScript tracer under src/lib/ai/langfuse. Both test suites build the span attributes, score bodies, units and failure flag from these inputs and must match exactly. Inputs are snake_case; the TypeScript test maps them to its camelCase fields. A trace is metadata only: input_text and output_text appear in some inputs to prove that a prompt or an answer handed to the tracer never reaches an attribute.",
+  "generations": [
+    {
+      "case": "an ok chat answer with a guard pass: the prompt and answer handed in are not sent",
+      "input": {
+        "name": "chat.answer",
+        "component": "chat",
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "latency_ms": 1234.4,
+        "input_tokens": 900,
+        "output_tokens": 300,
+        "outcome": "ok",
+        "prompt_version": "chat@abc123def456",
+        "cost_usd": 0,
+        "session_id": "thread-42",
+        "tags": [
+          "beta"
+        ],
+        "metadata": {
+          "route": "/api/ai/chat",
+          "email": "a@b.com",
+          "cached": true,
+          "retries": 2,
+          "Bad Key": "x",
+          "chat_id": "123"
+        },
+        "scores": {
+          "guard_pass": true
+        },
+        "input_text": "My email is jo@example.com",
+        "output_text": "Call 0412 345 678"
+      },
+      "context": {
+        "environment": "production",
+        "release": "0.249.0"
+      },
+      "expected": {
+        "attributes": {
+          "langfuse.observation.type": "generation",
+          "langfuse.trace.name": "chat.answer",
+          "langfuse.trace.tags": [
+            "beta",
+            "component:chat",
+            "outcome:ok",
+            "provider:groq"
+          ],
+          "langfuse.environment": "production",
+          "langfuse.release": "0.249.0",
+          "langfuse.observation.model.name": "openai/gpt-oss-120b",
+          "langfuse.observation.level": "DEFAULT",
+          "langfuse.observation.metadata.component": "chat",
+          "langfuse.observation.metadata.provider": "groq",
+          "langfuse.observation.metadata.outcome": "ok",
+          "langfuse.observation.metadata.latency_ms": "1234",
+          "langfuse.trace.metadata.component": "chat",
+          "langfuse.trace.metadata.outcome": "ok",
+          "langfuse.observation.usage_details": "{\"input\":900,\"output\":300}",
+          "langfuse.observation.cost_details": "{\"total\":0}",
+          "langfuse.version": "chat@abc123def456",
+          "langfuse.observation.metadata.prompt_version": "chat@abc123def456",
+          "langfuse.session.id": "sess-07e73d10daa471c1",
+          "langfuse.observation.metadata.cached": "true",
+          "langfuse.observation.metadata.retries": "2",
+          "langfuse.observation.metadata.route": "/api/ai/chat"
+        },
+        "scores": [
+          {
+            "name": "guard_pass",
+            "value": 1,
+            "dataType": "BOOLEAN"
+          }
+        ],
+        "units": 3,
+        "failure": false
+      }
+    },
+    {
+      "case": "an errored worker write: prompt and answer never sent, bad scores dropped",
+      "input": {
+        "name": "daily_read.write",
+        "component": "daily_read",
+        "provider": "local",
+        "model": "gemma-4-12b",
+        "latency_ms": 0.5,
+        "input_tokens": null,
+        "output_tokens": 120,
+        "outcome": "error",
+        "reason": "connection",
+        "scores": {
+          "accuracy": 0.4,
+          "faithfulness": 1,
+          "zest": 1.5,
+          "guard_pass": "yes"
+        },
+        "input_text": "Reader jo.smith@example.com, user_id=abc-123, phone +61 412 345 678, key sk-lf-0123456789abcdef0123",
+        "output_text": "Ok"
+      },
+      "context": {
+        "environment": "production",
+        "release": "0.249.0"
+      },
+      "expected": {
+        "attributes": {
+          "langfuse.observation.type": "generation",
+          "langfuse.trace.name": "daily_read.write",
+          "langfuse.trace.tags": [
+            "component:daily_read",
+            "outcome:error",
+            "provider:local"
+          ],
+          "langfuse.environment": "production",
+          "langfuse.release": "0.249.0",
+          "langfuse.observation.model.name": "gemma-4-12b",
+          "langfuse.observation.level": "ERROR",
+          "langfuse.observation.metadata.component": "daily_read",
+          "langfuse.observation.metadata.provider": "local",
+          "langfuse.observation.metadata.outcome": "error",
+          "langfuse.observation.metadata.latency_ms": "1",
+          "langfuse.trace.metadata.component": "daily_read",
+          "langfuse.trace.metadata.outcome": "error",
+          "langfuse.observation.usage_details": "{\"output\":120}",
+          "langfuse.observation.status_message": "connection"
+        },
+        "scores": [
+          {
+            "name": "accuracy",
+            "value": 0.4,
+            "dataType": "NUMERIC"
+          },
+          {
+            "name": "faithfulness",
+            "value": 1,
+            "dataType": "NUMERIC"
+          }
+        ],
+        "units": 4,
+        "failure": true
+      }
+    },
+    {
+      "case": "odd inputs are made safe: blank name, unknown outcome, negative numbers, a reserved environment",
+      "input": {
+        "name": "",
+        "component": " scout ",
+        "provider": "openrouter",
+        "model": "meta/llama",
+        "latency_ms": -5,
+        "input_tokens": -1,
+        "output_tokens": 12.7,
+        "outcome": "weird",
+        "reason": "rate_limit",
+        "cost_usd": 1.234e-05
+      },
+      "context": {
+        "environment": "Langfuse-Prod",
+        "release": ""
+      },
+      "expected": {
+        "attributes": {
+          "langfuse.observation.type": "generation",
+          "langfuse.trace.name": "unknown",
+          "langfuse.trace.tags": [
+            "component:scout",
+            "outcome:error",
+            "provider:openrouter"
+          ],
+          "langfuse.environment": "default",
+          "langfuse.release": "unknown",
+          "langfuse.observation.model.name": "meta/llama",
+          "langfuse.observation.level": "ERROR",
+          "langfuse.observation.metadata.component": "scout",
+          "langfuse.observation.metadata.provider": "openrouter",
+          "langfuse.observation.metadata.outcome": "error",
+          "langfuse.observation.metadata.latency_ms": "0",
+          "langfuse.trace.metadata.component": "scout",
+          "langfuse.trace.metadata.outcome": "error",
+          "langfuse.observation.usage_details": "{\"output\":12}",
+          "langfuse.observation.cost_details": "{\"total\":0.00001234}",
+          "langfuse.observation.status_message": "rate_limit"
+        },
+        "scores": [],
+        "units": 2,
+        "failure": true
+      }
+    },
+    {
+      "case": "a fallback is a warning and a failure; a low judge score is a failure",
+      "input": {
+        "name": "ai_briefing.write",
+        "component": "ai_briefing",
+        "provider": "cloudflare",
+        "model": "@cf/google/gemma-4-26b-a4b-it",
+        "latency_ms": 20000,
+        "outcome": "fallback",
+        "scores": {
+          "zest": 0.2
+        }
+      },
+      "context": {
+        "environment": "production",
+        "release": "0.249.0"
+      },
+      "expected": {
+        "attributes": {
+          "langfuse.observation.type": "generation",
+          "langfuse.trace.name": "ai_briefing.write",
+          "langfuse.trace.tags": [
+            "component:ai_briefing",
+            "outcome:fallback",
+            "provider:cloudflare"
+          ],
+          "langfuse.environment": "production",
+          "langfuse.release": "0.249.0",
+          "langfuse.observation.model.name": "@cf/google/gemma-4-26b-a4b-it",
+          "langfuse.observation.level": "WARNING",
+          "langfuse.observation.metadata.component": "ai_briefing",
+          "langfuse.observation.metadata.provider": "cloudflare",
+          "langfuse.observation.metadata.outcome": "fallback",
+          "langfuse.observation.metadata.latency_ms": "20000",
+          "langfuse.trace.metadata.component": "ai_briefing",
+          "langfuse.trace.metadata.outcome": "fallback"
+        },
+        "scores": [
+          {
+            "name": "zest",
+            "value": 0.2,
+            "dataType": "NUMERIC"
+          }
+        ],
+        "units": 3,
+        "failure": true
+      }
+    }
+  ],
+  "scrub": [
+    {
+      "in": "mail me at Jo.Bloggs+lyra@mail.example.com.au today",
+      "out": "mail me at [email] today"
+    },
+    {
+      "in": "call 0412 345 678 or (02) 9876 5432",
+      "out": "call [phone] or [phone]"
+    },
+    {
+      "in": "ring +1 415-555-0123 after 5",
+      "out": "ring [phone] after 5"
+    },
+    {
+      "in": "market cap 1500000000 on 2026-12-13, up +12.5% to 0.5",
+      "out": "market cap 1500000000 on 2026-12-13, up +12.5% to 0.5"
+    },
+    {
+      "in": "chat_id: 987654321 and account id=ab_12",
+      "out": "chat_id: [id] and account id=[id]"
+    },
+    {
+      "in": "row 3f2b9c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e done",
+      "out": "row [id] done"
+    },
+    {
+      "in": "Authorization: Bearer abcdefgh12345678",
+      "out": "Authorization: [secret]"
+    },
+    {
+      "in": "key gsk_ABCDEFGHIJKLMNOPQRST used",
+      "out": "key [secret] used"
+    },
+    {
+      "in": "ab😀cd",
+      "max": 3,
+      "out": "ab😀..."
+    }
+  ],
+  "trace_ids": [
+    {
+      "in": "3F2B9C1E-4D5A-4B6C-8D7E-9F0A1B2C3D4E",
+      "out": "3f2b9c1e4d5a4b6c8d7e9f0a1b2c3d4e"
+    },
+    {
+      "in": "0123456789abcdef0123456789abcdef",
+      "out": "0123456789abcdef0123456789abcdef"
+    },
+    {
+      "in": "run-7",
+      "out": "b4c05df04575822cec8550e9491c58e1"
+    },
+    {
+      "in": "00000000000000000000000000000000",
+      "out": "84e0c0eafaa95a34c293f278ac52e45c"
+    },
+    {
+      "in": "",
+      "out": null
+    }
+  ]
+}

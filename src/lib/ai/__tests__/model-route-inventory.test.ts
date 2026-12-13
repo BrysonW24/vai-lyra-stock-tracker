@@ -49,6 +49,7 @@ import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { answerWith } from '@/lib/ai/answer';
 import { countPool } from '@/lib/ai/pool-tally';
 import type { AiProvider } from '@/lib/ai/gateway';
+import { AI_COMPONENT_IDS, type AiComponentId } from '@/lib/ai/components';
 
 /**
  * Who may be answered by a key Lyra pays for when the pool cannot answer.
@@ -65,21 +66,23 @@ interface Entry {
   resolvedIn: string[];
   /** What a reader sees when the pool cannot answer them. */
   whenPoolFails: string;
+  /** The component it is in the switch file (src/lib/ai/ai-components.json), whose mode decides who may answer. */
+  component: AiComponentId;
 }
 
 const INVENTORY: Record<string, Entry> = {
-  'src/app/api/ai/chat/route.ts': { payer: 'entitled', resolvedIn: ['src/app/api/ai/chat/route.ts'], whenPoolFails: 'the deterministic figures answer' },
-  'src/app/api/ai/explain-signal/route.ts': { payer: 'entitled', resolvedIn: ['src/app/api/ai/explain-signal/route.ts'], whenPoolFails: "the engine's rows, no prose" },
-  'src/app/api/ai/brief/route.ts': { payer: 'entitled', resolvedIn: ['src/app/api/ai/brief/route.ts'], whenPoolFails: 'the deterministic daily brief' },
-  'src/app/api/findings/genui/route.ts': { payer: 'never', resolvedIn: ['src/app/api/findings/genui/route.ts'], whenPoolFails: 'the default view built from the finding' },
-  'src/app/api/ai/market-story/route.ts': { payer: 'never', resolvedIn: ['src/app/api/ai/market-story/route.ts'], whenPoolFails: 'the story without model prose' },
-  'src/app/smart-money/page.tsx': { payer: 'never', resolvedIn: ['src/lib/smart-money-live.ts'], whenPoolFails: 'the sourced headlines' },
-  'src/app/api/community/ideas/brief/route.ts': { payer: 'never', resolvedIn: ['src/app/api/community/ideas/brief/route.ts'], whenPoolFails: "the card's template text" },
-  'src/app/api/ai/agent/route.ts': { payer: 'never', resolvedIn: ['src/app/api/ai/agent/route.ts'], whenPoolFails: 'a plain reason, no summary' },
-  'src/app/api/trading/paper-bot/route.ts': { payer: 'never', resolvedIn: ['src/lib/trading/proposal-credentials.ts'], whenPoolFails: 'no draft, a plain reason' },
-  'src/app/api/trading/paper-bot/command/route.ts': { payer: 'never', resolvedIn: ['src/lib/trading/proposal-credentials.ts'], whenPoolFails: 'no draft, a plain reason' },
-  'src/app/api/webhooks/telegram/route.ts': { payer: 'pool', resolvedIn: [], whenPoolFails: 'a figures-only reply' },
-  'src/app/api/circle/broadcast/route.ts': { payer: 'pool', resolvedIn: [], whenPoolFails: 'the read without model prose' },
+  'src/app/api/ai/chat/route.ts': { payer: 'entitled', resolvedIn: ['src/app/api/ai/chat/route.ts'], whenPoolFails: 'the deterministic figures answer', component: 'chat' },
+  'src/app/api/ai/explain-signal/route.ts': { payer: 'entitled', resolvedIn: ['src/app/api/ai/explain-signal/route.ts'], whenPoolFails: "the engine's rows, no prose", component: 'explain_signal' },
+  'src/app/api/ai/brief/route.ts': { payer: 'entitled', resolvedIn: ['src/app/api/ai/brief/route.ts'], whenPoolFails: 'the deterministic daily brief', component: 'daily_brief' },
+  'src/app/api/findings/genui/route.ts': { payer: 'never', resolvedIn: ['src/app/api/findings/genui/route.ts'], whenPoolFails: 'the default view built from the finding', component: 'findings_view' },
+  'src/app/api/ai/market-story/route.ts': { payer: 'never', resolvedIn: ['src/app/api/ai/market-story/route.ts'], whenPoolFails: 'the story without model prose', component: 'market_story' },
+  'src/app/smart-money/page.tsx': { payer: 'never', resolvedIn: ['src/lib/smart-money-live.ts'], whenPoolFails: 'the sourced headlines', component: 'smart_money' },
+  'src/app/api/community/ideas/brief/route.ts': { payer: 'never', resolvedIn: ['src/app/api/community/ideas/brief/route.ts'], whenPoolFails: "the card's template text", component: 'scout_brief' },
+  'src/app/api/ai/agent/route.ts': { payer: 'never', resolvedIn: ['src/app/api/ai/agent/route.ts'], whenPoolFails: 'a plain reason, no summary', component: 'research_analyst' },
+  'src/app/api/trading/paper-bot/route.ts': { payer: 'never', resolvedIn: ['src/lib/trading/proposal-credentials.ts'], whenPoolFails: 'no draft, a plain reason', component: 'trade_readiness' },
+  'src/app/api/trading/paper-bot/command/route.ts': { payer: 'never', resolvedIn: ['src/lib/trading/proposal-credentials.ts'], whenPoolFails: 'no draft, a plain reason', component: 'trade_readiness' },
+  'src/app/api/webhooks/telegram/route.ts': { payer: 'pool', resolvedIn: [], whenPoolFails: 'a figures-only reply', component: 'circle_chat' },
+  'src/app/api/circle/broadcast/route.ts': { payer: 'pool', resolvedIn: [], whenPoolFails: 'the read without model prose', component: 'circle_note' },
 };
 
 // --- 1. which routes reach a model --------------------------------------------------------------
@@ -237,6 +240,9 @@ describe("each route's key resolution says what the inventory says", () => {
       const calls = entry.resolvedIn.flatMap((file) => resolveCalls(texts.get(file) ?? ''));
       expect(calls.length, `${route}: no resolveAiCredentials call found`).toBeGreaterThan(0);
       for (const call of calls) expect(payerOf(call), `${route}: ${call}`).toBe(entry.payer);
+      // The switch decides only for a call that names its component; left out, the old rule applies.
+      expect(AI_COMPONENT_IDS, route).toContain(entry.component);
+      for (const call of calls) expect(call, `${route}: name component '${entry.component}'`).toMatch(new RegExp(`\\bcomponent\\s*:\\s*'${entry.component}'`));
     });
   }
 
