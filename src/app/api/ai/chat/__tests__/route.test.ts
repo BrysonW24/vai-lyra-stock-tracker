@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   chatMode: null as null | 'open' | 'paid' | 'byok',
   loadReaderCard: vi.fn(),
   quote: null as unknown,
+  /** Solo's close setups (src/lib/updates/solo-read.ts): the strong setups Solo's Updates lists. */
+  closeSetups: null as unknown,
 }));
 
 vi.mock('@/lib/api/ai-guard', () => ({
@@ -47,6 +49,7 @@ vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, 
 vi.mock('@/lib/ai/audit', () => ({ recordAiRun: mocks.recordAiRun, hashInput: () => 'hash' }));
 vi.mock('@/lib/twin/chat-memory', () => ({ loadRecentChatTurns: async () => [], appendChatTurns: async () => {} }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => mocks.quote }));
+vi.mock('@/lib/updates/solo-read', () => ({ soloCloseSetups: async () => mocks.closeSetups }));
 
 import { demoDashboardData } from '@/lib/demo-data';
 import { madeUpCard } from '@/lib/ai/__tests__/fixtures/context-card';
@@ -79,9 +82,20 @@ const failed = (reason: string, via: string) => ({ ok: false, reason, provider: 
 describe('POST /api/ai/chat with the free pool', () => {
   beforeEach(() => {
     mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [] } as DashboardData;
+    mocks.closeSetups = null;
     mocks.answerWith.mockReset();
     mocks.recordAiRun.mockReset();
     mocks.answerWith.mockResolvedValue({ ok: true, text: 'The scan is mixed today.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+  });
+
+  it('on Solo, answers "which are strong" from the close Updates lists, not only the sample names (row 560)', async () => {
+    // 13 Dec walk: Solo's Updates listed ADBE and SWKS; Ask Lyra said ADBE was the only one and that
+    // SWKS was not on the scan, because its signals are the few sample names repriced live.
+    mocks.closeSetups = { session: '2026-12-11', strong: [{ symbol: 'ADBE', score: 72 }, { symbol: 'SWKS', score: 66 }], covered: ['ADBE', 'SWKS'] };
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'ADBE is the only strong setup today.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+    const reply = await ask('Which strong setups are there today?');
+    expect(shown()).toContain('at the close of the US session of Friday 11 December 2026 - the same list Updates shows): ADBE score 72, SWKS score 66');
+    expect(reply).toMatchObject({ ok: true, text: 'The scan has 2 strong setups: ADBE, SWKS.' });
   });
 
   it('answers an anonymous reader from the pool and says who answered', async () => {

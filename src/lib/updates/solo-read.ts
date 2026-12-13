@@ -14,6 +14,22 @@ import { pricesOfListed } from '@/lib/scan-coverage';
 import { describeMove, formatMove, moveSide } from '@/lib/updates/flat-band';
 import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
 
+/**
+ * The strong setups at the close, as structured rows, so Ask Lyra on Solo answers "which names are
+ * strong?" from the same list Updates shows (row 560). Solo's chat otherwise sees only the sample
+ * names it reprices live, which on 13 Dec left SWKS out while Updates listed it.
+ */
+export interface CloseSetups {
+  /** The New York day of the session (YYYY-MM-DD). */
+  session: string;
+  strong: Array<{ symbol: string; score: number }>;
+  /** Every name the read computed a session for: what "on the scan" means on Solo's Updates. */
+  covered: string[];
+}
+
+/** Solo's read: the published shape, plus the setups behind its figures. */
+export type SoloRead = PublishedRead & { closeSetups?: CloseSetups };
+
 const TTL = 4 * 86_400;
 /** After a failed attempt, how long before the price source is asked about every name again. */
 const RETRY_AFTER = 300;
@@ -64,7 +80,14 @@ export function soloFigures(facts: SessionFacts): FigureBlock[] {
   ];
 }
 
-export function composeSoloRead(facts: SessionFacts): PublishedRead {
+export function closeSetupsOf(facts: SessionFacts): CloseSetups {
+  const strong = strongSetups(facts.rows, (row) => row.stock_signals[0]!.signal_status)
+    .map((row) => ({ symbol: row.symbol, score: Math.round(row.stock_signals[0]!.signal_score) }))
+    .sort((a, b) => b.score - a.score || a.symbol.localeCompare(b.symbol));
+  return { session: facts.session, strong, covered: facts.rows.map((row) => row.symbol).sort() };
+}
+
+export function composeSoloRead(facts: SessionFacts): SoloRead {
   return {
     kind: 'market_read',
     session: facts.session,
@@ -74,18 +97,20 @@ export function composeSoloRead(facts: SessionFacts): PublishedRead {
     prose: null,
     proseNote: null,
     writer: null,
+    closeSetups: closeSetupsOf(facts),
   };
 }
 
-let working: Promise<PublishedRead | null> | null = null;
+let working: Promise<SoloRead | null> | null = null;
 
-async function work(): Promise<PublishedRead | null> {
+async function work(): Promise<SoloRead | null> {
   const session = await currentSession();
   if (!session) return null;
   // v2: the figures' wording changed (a flat band, the word "flat"). A read kept under v1 carries
   // the old count and would otherwise be shown until its session is replaced.
-  const key = `solo-read:v2:${session}`;
-  const kept = await cacheGet<PublishedRead | { failed: true } | { behind: PublishedRead }>(key);
+  // v3: the read carries its close setups for Ask Lyra (row 560); a v2 read has none.
+  const key = `solo-read:v3:${session}`;
+  const kept = await cacheGet<SoloRead | { failed: true } | { behind: SoloRead }>(key);
   // A kept read is only good if it is for the session it is kept under. One that is not (kept by an
   // older build, or written while prices were behind) is worked out again, not shown for days.
   // A `behind` wrapper is this code's own short retry entry (below), good only for its few minutes.
@@ -102,11 +127,28 @@ async function work(): Promise<PublishedRead | null> {
 }
 
 /** The read of the newest completed US session, or null when its prices cannot be read. */
-export function loadSoloRead(): Promise<PublishedRead | null> {
+export function loadSoloRead(): Promise<SoloRead | null> {
   working ??= work()
     .catch(() => null)
     .finally(() => {
       working = null;
     });
   return working;
+}
+
+/**
+ * The close setups Updates shows on Solo, for Ask Lyra. A chat does not wait on a cold read of every
+ * name's prices: past `waitMs` it answers without them (the read keeps working for the next ask).
+ */
+export async function soloCloseSetups(waitMs = 1_500, load: () => Promise<SoloRead | null> = loadSoloRead): Promise<CloseSetups | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), waitMs);
+  });
+  try {
+    const read = await Promise.race([load().catch(() => null), late]);
+    return read?.closeSetups ?? null;
+  } finally {
+    clearTimeout(timer);
+  }
 }

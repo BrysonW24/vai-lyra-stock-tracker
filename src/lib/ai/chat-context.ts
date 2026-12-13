@@ -11,6 +11,8 @@ import type { MarketContextSnapshot } from '@/lib/market-context';
 import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { dataSourceWords } from '@/lib/data-source-words';
 import { strongSetups } from '@/lib/strong-setups';
+import type { CloseSetups } from '@/lib/updates/solo-read';
+import { sessionLabel } from '@/lib/updates/view';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
@@ -324,7 +326,21 @@ export function buildGrounding(
   now: Date,
   market?: MarketContextSnapshot,
   /** The reader's context card gives each holding's value and weight, so this block does not. */
-  { cardOwnsBook = false, screen = null, soloMode = false, timeZone }: { cardOwnsBook?: boolean; screen?: string | null; timeZone?: string; /** True on a deploy with no accounts backend: the same flag the header reads. */ soloMode?: boolean } = {},
+  {
+    cardOwnsBook = false,
+    screen = null,
+    soloMode = false,
+    timeZone,
+    closeSetups = null,
+  }: {
+    cardOwnsBook?: boolean;
+    screen?: string | null;
+    timeZone?: string;
+    /** True on a deploy with no accounts backend: the same flag the header reads. */
+    soloMode?: boolean;
+    /** Solo only: the strong setups at the last close, the list Solo's Updates shows (solo-read.ts). */
+    closeSetups?: CloseSetups | null;
+  } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
   const lines: string[] = [];
@@ -401,15 +417,26 @@ export function buildGrounding(
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
   // prime list below is a stricter subset; "which names are strong" is answered from THIS list.
-  const strong = strongSetups(data.signals, (s) => s.status).sort((a, b) => b.score - a.score);
-  lines.push(
-    strong.length > 0
-      ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
-      : 'STRONG SETUPS: none on the scan right now.',
-  );
+  // On Solo, Updates counts every listed name at the last close while these signals are the few
+  // sample names repriced live, so the list comes from the close Updates shows (row 560).
+  if (closeSetups) {
+    const day = sessionLabel(closeSetups.session);
+    lines.push(
+      closeSetups.strong.length > 0
+        ? `STRONG SETUPS (${closeSetups.strong.length}, every name the engine called a strong setup at the close of the US session of ${day} - the same list Updates shows): ${closeSetups.strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
+        : `STRONG SETUPS: none on the scan right now. (None at the close of the US session of ${day}, the same as Updates.)`,
+    );
+  } else {
+    const strong = strongSetups(data.signals, (s) => s.status).sort((a, b) => b.score - a.score);
+    lines.push(
+      strong.length > 0
+        ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
+        : 'STRONG SETUPS: none on the scan right now.',
+    );
+  }
 
   // Every scanned name, so "is NVDA covered?" is answered from the list and never from what fell outside the top eight.
-  const scannedSymbols = [...new Set(data.signals.map((s) => s.symbol))].sort().slice(0, 200);
+  const scannedSymbols = [...new Set([...data.signals.map((s) => s.symbol), ...(closeSetups?.covered ?? [])])].sort().slice(0, 200);
   if (scannedSymbols.length > 0) lines.push(`SCANNED SYMBOLS (${scannedSymbols.length}): ${scannedSymbols.join(', ')}. A name on this list IS on the scan; only a name missing from it is not covered.`);
 
   const prime = derivePrimeSetups(data.signals).prime;

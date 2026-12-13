@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.279.0] - 2026-12-13
+
+Solo's Ask Lyra names the same strong setups as Updates.
+
+### Changed
+
+- On Solo, Ask Lyra now answers "which names are strong setups?" from the same list the Updates page shows: every listed name at the last US close, with that session's date. Before, it saw only a few sample names, so on 13 December it called ADBE the only strong setup while Updates listed ADBE and SWKS.
+- Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.
+- If that list is still being worked out, the chat answers without it instead of making the reader wait.
+
 ## [0.269.0] - 2026-12-13
 
 The free writers report every model call to Langfuse.
@@ -5143,7 +5153,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
+[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.279.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0

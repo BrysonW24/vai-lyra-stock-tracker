@@ -30,6 +30,7 @@ import { guardAiRoute } from '@/lib/api/ai-guard';
 import { parseTradeLogIntent, detectSellLogIntent, detectPriceWithoutAmount } from '@/lib/trading/trade-intent';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
+import { soloCloseSetups } from '@/lib/updates/solo-read';
 
 type ChatMessage = ChatTurn;
 
@@ -377,6 +378,9 @@ export async function POST(request: NextRequest) {
     // Signed in: the same card a message is written from. A device-held book is its own authority.
     const card = authenticated && !soloContext ? await loadReaderCard() : null;
     const constraintsBlock = constraints ? buildConstraintsBlock(constraints, Boolean(card?.goal)) : '';
+    const soloMode = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    // Solo's Updates lists the strong setups of every listed name at the last close; the chat answers from that list.
+    const closeSetups = soloMode ? await soloCloseSetups() : null;
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -384,7 +388,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode: !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
