@@ -16,7 +16,7 @@
   "src/app/api/trades/route.ts": 2,
   "src/app/api/trading/paper-bot/route.ts": 1,
   "src/app/api/watchlist/route.ts": 3,
-  "src/app/api/webhooks/telegram/route.ts": 38,
+  "src/app/api/webhooks/telegram/route.ts": 36,
   "src/app/api/webhooks/whatsapp/route.ts": 3,
   "src/app/auth/login/page.tsx": 1,
   "src/app/commodities/page.tsx": 1,

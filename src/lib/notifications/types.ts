@@ -83,6 +83,7 @@ const NOTIFICATION_TYPE_ROSTER: Record<NotificationType, true> = {
   kill_switch_enabled: true,
   daily_digest: true,
   ai_briefing: true,
+  market_read: true,
   weekly_report: true,
   monthly_review: true,
   quarterly_review: true,

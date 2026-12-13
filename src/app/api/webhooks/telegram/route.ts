@@ -66,8 +66,7 @@ import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@
 import { CONNECT_UNAVAILABLE, proofOwner } from '@/lib/notifications/chat-proof';
 import { checkTelegramPairing, completeTelegramPairing, disconnectChat, pairedAccountForChat, type PairingOutcome } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
-import { accountReadsOn } from '@/lib/circle/account-reads';
-import { saveMarketReads } from '@/lib/preferences/market-reads';
+import { accountReadsOn, saveMarketReads } from '@/lib/preferences/market-reads';
 import { linkIdentity, unlinkChat } from '@/lib/people/link';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { appBaseUrl } from '@/lib/subscribe-server';
@@ -177,7 +176,8 @@ const NOT_ADVICE = 'Lyra is research software, not financial advice.';
 const NO_DATABASE = 'Lyra is running without a database here, so this chat could not be linked and nothing was stored.';
 
 function pairingPrompt(base: string): string {
-  return `This chat is not linked to a Lyra account. In Lyra, open Settings > Notifications and tap Connect Telegram - or get the evening AI briefing with no account at ${base}/subscribe.`;
+  const signup = subscriberBriefingIsOn() ? 'get the evening AI briefing' : 'ask for the evening AI briefing, which is not being sent yet,';
+  return `This chat is not linked to a Lyra account. In Lyra, open Settings > Notifications and tap Connect Telegram - or ${signup} with no account at ${base}/subscribe.`;
 }
 
 interface ReplyContext {
@@ -219,7 +219,7 @@ function pairingFailureReply(outcome: PairingOutcome | 'ready'): string {
 async function startReply(args: string, ctx: ReplyContext): Promise<string> {
   if (!args) {
     return [
-      `Hello - this is Lyra's bot. Get the evening AI briefing (what moved in AI for investors, checked against its sources) with no account at ${base(ctx)}/subscribe, or connect a Lyra account from Settings > Notifications.${subscriberBriefingIsOn() ? '' : ` ${BRIEFING_NOT_YET}`}`,
+      `Hello - this is Lyra's bot. ${subscriberBriefingIsOn() ? 'Get' : 'Ask for'} the evening AI briefing (what moved in AI for investors, checked against its sources) with no account at ${base(ctx)}/subscribe, or connect a Lyra account from Settings > Notifications.${subscriberBriefingIsOn() ? '' : ` ${BRIEFING_NOT_YET}`}`,
       NOT_ADVICE,
     ].join(' ');
   }

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { accountReadsOn } from '@/lib/circle/account-reads';
-import { marketReadsOf } from '@/lib/preferences/market-reads';
+import { accountReadsOn, marketReadsOf } from '@/lib/preferences/market-reads';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { chatProofAvailable, withProvenTelegram } from '@/lib/notifications/chat-proof';

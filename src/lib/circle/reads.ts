@@ -208,8 +208,11 @@ export async function writeNote(
   return text ? { text, model: written.model } : null;
 }
 
-const READER_FOCUS =
-  'This note is for one reader. Lead with what is listed under THIS READER when the figures have something to say about it; otherwise say what mattered most. Report only what happened: never say what anyone should do or expect.';
+const READER_FOCUS = [
+  'This note is for one reader.',
+  'Lead with what is listed under THIS READER when the figures have something to say about it; otherwise say what mattered most.',
+  'Report only what happened: never say what anyone should do or expect.',
+].join('\n');
 
 /** What one reader follows, and the names they hold that could be priced. Never who they are. */
 export interface NoteReader {

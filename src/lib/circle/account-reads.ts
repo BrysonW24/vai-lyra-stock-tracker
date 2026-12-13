@@ -19,22 +19,25 @@ import { actionKeyboard, readsStopRow } from '@/lib/notifications/telegram-actio
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
-import { marketReadsOf, saveMarketReads } from '@/lib/preferences/market-reads';
+import { accountReadsOn, marketReadsOf, saveMarketReads } from '@/lib/preferences/market-reads';
 import { normaliseProfile } from '@/lib/preferences/profile';
 import { dueSlots, type Due, type Slot } from '@/lib/preferences/schedule';
 import { withQuietHours } from '@/lib/preferences/schedule-settings';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { Headline, IpoListing } from '@/lib/world/news';
-import { NOT_ADVICE } from './commands';
+import { NOT_ADVICE } from './ui';
 import { budgetedWriter } from './personal-budget';
 import { composeRead, hasOwnNote, namesBlocks, noteInputs, ownNoteWriter, personalise, poolNoteWriter, writeOwnNote, type ComposedRead, type NoteWriter } from './reads';
 import type { CircleStore } from './store';
 
-export const accountReadsOn = (): boolean => process.env.ACCOUNT_READS_ENABLED?.trim() === '1';
-
 export const ANNOUNCEMENT =
-  'New: Lyra now sends a morning and an evening read here, at your message times, with your own names in it. The first one is your next message time. Turn them off with the button below, or under Settings > Notifications. Research, not advice.';
+  [
+    'New: Lyra now sends a morning and an evening read here, at your message times, with your own names in it.',
+    'The first one is your next message time.',
+    'Turn them off with the button below, or under Settings > Notifications.',
+    'Research, not advice.',
+  ].join('\n');
 
 export interface AccountReader {
   userId: string;

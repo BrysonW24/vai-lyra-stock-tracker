@@ -90,7 +90,7 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
     case 'noreads': {
       const saved = await saveMarketReads(client, userId, { on: false });
       if (saved) await recordMuted(client, userId, 'telegram', 'market_read');
-      return { text: saved ? `The morning and evening reads are off. Turn them back on here: ${ctx.base}/settings` : 'That could not be saved - try again in a minute.' };
+      return { text: saved ? `The morning and evening reads are off.\nTurn them back on here: ${ctx.base}/settings` : 'That could not be saved - try again in a minute.' };
     }
     case 'nodaily':
     case 'noweekly': {

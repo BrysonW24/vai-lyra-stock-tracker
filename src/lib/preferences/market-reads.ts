@@ -5,6 +5,9 @@
  */
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
+/** Whether the reads are being sent at all. Off unless exactly '1'. Kept here, apart from the sender, so a screen's route can ask without carrying the model code. */
+export const accountReadsOn = (): boolean => process.env.ACCOUNT_READS_ENABLED?.trim() === '1';
+
 export interface MarketReads {
   on: boolean;
   /** When they were told the reads exist: at connect, or by the one announcement. Null = not yet. */

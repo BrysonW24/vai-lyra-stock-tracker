@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 7 December 2026_
+_Last updated 14 December 2026_
 
 Lyra (Stock Momentum Radar) is research software for tracking US technology-stock momentum.
 It is **not a broker**, does not hold funds, and never places trades. This policy explains
@@ -32,6 +32,7 @@ page at `/privacy`.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent. Other users cannot see it;
   the people who run Lyra can, to run the service.
+- **The morning and evening read on Telegram:** If you connect Telegram and the morning and evening read is being sent, Lyra sends it at your message times: the markets, then the names you hold and watch with their moves. The note at the top may be written for you: the tickers you hold, with their moves, are then sent to the same free AI service that answers chat (Groq or Cloudflare), never your name. A copy is kept in your message history, and Lyra records whether the read is on and when you were told about it. Turn it off with the button under any read, or under Settings > Notifications.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
   which step you are on, what you tick at the one-time check-in, which take-a-look notes you were sent (14 days, once those are switched on), only if noticing is switched on, which tickers you ask about (14 days; one asked about often can show in
