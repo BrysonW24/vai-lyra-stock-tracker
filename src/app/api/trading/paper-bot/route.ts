@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { AiProvider } from '@/lib/ai/gateway';
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
 import type { OrderIntent } from '@/lib/trading/types';
-import { resolveAiCredentials } from '@/lib/ai/credentials';
-import { chargeHostedBudgetShared } from '@/lib/ai/budget-tracker';
+import { proposalCredentials } from '@/lib/trading/proposal-credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
@@ -20,6 +19,12 @@ interface PaperBotRequest {
   token?: unknown;
   ai?: { provider: AiProvider; apiKey: string; model?: string };
   tour?: boolean;
+}
+
+/** A proposal the engine could not make, in words the screen can show. */
+function proposalFailure(error: string | undefined, symbol: string): string {
+  if (error === 'unknown_symbol') return `Lyra has no scan for ${symbol.toUpperCase()} yet, so there is nothing to assess.`;
+  return error ?? 'error';
 }
 
 /** Build the signed claim for an intent at a given stage, bound to the caller and the tour flag. */
@@ -138,15 +143,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, ...run, token: proposedToken });
       }
 
-      if (!ai || !symbol) return NextResponse.json({ ok: false, reason: 'bad_request' });
-      const creds = resolveAiCredentials(ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded });
-      if (!creds.apiKey) return NextResponse.json({ ok: false, reason: 'no_key' });
-      // The hosted/shared key rides the house budget, like the paper-bot command route; a reader's own key spends their own quota.
-      if (creds.source !== 'user') {
-        const budget = await chargeHostedBudgetShared(creds.source, 800);
-        if (budget.decision === 'block') return NextResponse.json({ ok: false, reason: 'budget' });
-      }
-      const run = await proposeBotRun({ symbol, quantity: quantity && quantity > 0 ? quantity : 10, creds: { provider: creds.provider, apiKey: creds.apiKey, model: creds.model }, owner: flagOwner });
+      if (!symbol) return NextResponse.json({ ok: false, reason: 'bad_request' });
+      const creds = proposalCredentials(ai);
+      if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
+      // The pool's per-caller caps are charged inside the model door, against this caller's identity.
+      const run = await proposeBotRun({
+        symbol,
+        quantity: quantity && quantity > 0 ? quantity : 10,
+        creds: { provider: creds.provider, apiKey: creds.apiKey, model: creds.model, source: creds.source },
+        owner: flagOwner,
+        identity: caller,
+      });
+      // No verdict means no draft: say why in words, and issue nothing that could be approved.
+      if (run.status === 'error') return NextResponse.json({ ok: false, reason: proposalFailure(run.error, symbol) });
       await dispatchPaperBotNotification({ action: 'propose', symbol, run });
       // Only a genuine, risk-gate-passed proposal gets a capability; nothing else can be approved.
       const proposedToken = run.status === 'proposed' && run.intent ? signClaim(claimFor(run.intent, caller, 'proposed', false)) : undefined;

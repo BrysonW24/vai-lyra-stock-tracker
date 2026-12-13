@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.244.0] - 2026-12-13
+
+Scout reads, research summaries and paper-bot drafts on free open models.
+
+### Changed
+
+- The scout card AI read, the research summary on a ticker page and the paper bot draft now answer on Lyra's free open models, with no key of your own. A key you add still answers first.
+- If a free model's answer fails Lyra's checks, the next free model is asked once. If that fails too, you see the card's own text or a plain reason, never a paid model.
+- Research summaries and paper-bot drafts get the same prose checks as Ask Lyra: a figure missing from the evidence or a forecast is removed, and an answer left empty is refused.
+- The scout card AI button shows on every card with evidence, at 44px tall with 12px text.
+
 ## [0.242.0] - 2026-12-13
 
 Bounded world-event source discovery.
@@ -4911,7 +4922,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...HEAD
+[0.244.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.244.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0
 [0.240.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.239.0...v0.240.0

@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.244.0',
+    date: '2026-12-13',
+    title: 'Scout reads, research summaries and paper-bot drafts on free open models',
+    highlights: [
+      'The scout card AI read, the research summary on a ticker page and the paper bot draft now answer on Lyra\'s free open models, with no key of your own. A key you add still answers first.',
+      'If a free model\'s answer fails Lyra\'s checks, the next free model is asked once. If that fails too, you see the card\'s own text or a plain reason, never a paid model.',
+      'Research summaries and paper-bot drafts get the same prose checks as Ask Lyra: a figure missing from the evidence or a forecast is removed, and an answer left empty is refused.',
+      'The scout card AI button shows on every card with evidence, at 44px tall with 12px text.',
+    ],
+  },
+  {
     version: '0.242.0',
     date: '2026-12-13',
     title: 'Bounded world-event source discovery',

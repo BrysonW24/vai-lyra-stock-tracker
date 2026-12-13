@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { runPaperBotCommand } from '@/lib/trading/paper-bot-commands';
 import type { AiCreds } from '@/lib/ai/run-agent';
-import { resolveAiCredentials } from '@/lib/ai/credentials';
-import { chargeHostedBudgetShared } from '@/lib/ai/budget-tracker';
+import { proposalCredentials } from '@/lib/trading/proposal-credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { DEMO_OWNER } from '@/lib/trading/notifications-store';
 
@@ -23,17 +22,11 @@ export async function POST(req: NextRequest) {
   if (!guard.ok) return guard.response;
 
   const line = typeof guard.body.line === 'string' ? guard.body.line : '';
-  // Resolve the AI key the same way every AI route does; the server key only when authenticated.
-  const resolved = resolveAiCredentials(guard.body.ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded });
-
-  // Hosted/shared key rides the house budget (the AI 'propose' command was uncapped here);
-  // BYOK spends the user's own quota. A block short-circuits before the model call.
-  if (resolved.source !== 'user' && resolved.apiKey) {
-    const budget = await chargeHostedBudgetShared(resolved.source, 800);
-    if (budget.decision === 'block') return NextResponse.json({ ok: false, reason: 'budget' });
-  }
-
-  const creds: AiCreds = { provider: resolved.provider, apiKey: resolved.apiKey, model: resolved.model };
+  // The same resolution as the propose button: the reader's own key, else the free pool - never a
+  // key Lyra pays for. The pool's caps are charged in the model door, against guard.identity, and
+  // only when a command actually asks a model (`propose`); the other commands are engine-only.
+  const resolved = proposalCredentials(guard.body.ai);
+  const creds: AiCreds = { provider: resolved.provider, apiKey: resolved.apiKey, model: resolved.model, source: resolved.source };
   // identity scopes the pending-intent state (per-caller); flagOwner scopes the notification feed
   // (per signed-in user, else the shared demo bucket) so one user's flags never surface to another.
   const flagOwner = guard.authenticated ? guard.identity : DEMO_OWNER;
