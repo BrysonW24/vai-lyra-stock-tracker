@@ -30,6 +30,13 @@ describe('SwitchRow', () => {
     fireEvent.click(control);
     expect(change).toHaveBeenCalledWith(true);
   });
+
+  it('is blue when on, never green', () => {
+    render(<ul><SwitchRow name="Evening briefing" checked onChange={() => undefined} /></ul>);
+    const html = screen.getByRole('switch').outerHTML;
+    expect(html).toContain('bg-blue');
+    expect(html).not.toContain('bg-positive');
+  });
 });
 
 describe('TextField and SelectField', () => {

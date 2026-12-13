@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /*
- * Tailwind mirror of the LYRA DESIGN TOKENS - v1.2.0 (2026-12-13).
+ * Tailwind mirror of the LYRA DESIGN TOKENS - v1.3.0 (2026-12-14).
  * Source of truth: lyra-ux/TOKENS.md + src/styles/lyra-tokens.css (same version).
  * v1.1.0 THEMING: colours reference the token RGB-channel vars via
  * `rgb(var(--lyra-x-rgb) / <alpha-value>)` - this keeps opacity modifiers (bg-panel/60)
@@ -52,6 +52,10 @@ const config: Config = {
           DEFAULT: 'rgb(var(--lyra-accent-rgb) / <alpha-value>)',
           border: 'rgb(var(--lyra-accent-border-rgb) / <alpha-value>)',
           tint: 'rgb(var(--lyra-accent-tint-rgb) / <alpha-value>)',
+        },
+        teal: {
+          DEFAULT: 'rgb(var(--lyra-teal-rgb) / <alpha-value>)',
+          tint: 'rgb(var(--lyra-teal-tint-rgb) / <alpha-value>)',
         },
         positive: {
           DEFAULT: 'rgb(var(--lyra-positive-rgb) / <alpha-value>)',

@@ -13,14 +13,14 @@ import { brandButtonClass, ghostButtonClass, statLabelClass } from '@/lib/ui';
 
 const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-1.5 text-center';
 
-type ActionProps = { children: ReactNode; quiet?: boolean; className?: string } & (
+type ActionProps = { children: ReactNode; quiet?: boolean; /** Full width. */ wide?: boolean; className?: string } & (
   | { href: string; onClick?: never; type?: never; disabled?: never }
   | { href?: never; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }
 );
 
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
-export function Action({ children, quiet = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
-  const look = `${BUTTON} ${quiet ? ghostButtonClass : brandButtonClass} disabled:opacity-60 ${className}`;
+export function Action({ children, quiet = false, wide = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
+  const look = `${BUTTON} ${quiet ? ghostButtonClass : brandButtonClass} disabled:opacity-60 ${wide ? 'w-full' : ''} ${className}`;
   return href ? (
     <Link href={href} className={look}>
       {children}
@@ -104,13 +104,13 @@ export function PlainRow({
 export function SourceLine({
   source,
   href = '/account/how-it-works',
-  linkLabel = 'How it works',
 }: {
   /** Short, no full stop: "Prices: Yahoo Finance, read 9:41pm". */
   source?: string;
   href?: string;
-  linkLabel?: string;
 }) {
+  // The words are fixed: one disclaimer and one link name on every screen.
+  const linkLabel = 'How it works';
   return (
     <p className="text-xs leading-relaxed text-ink-3">
       {source ? `${source} · ` : ''}
@@ -127,15 +127,17 @@ export function SourceLine({
 /** Icons: Lucide only, one stroke weight, three sizes. */
 export const ICON = { stroke: 1.75, small: 16, body: 20, large: 24 } as const;
 
+/** The five Explore groups, as on the Explore menu. A tile's colour is its group, never a status. */
 const GROUP = {
-  markets: 'bg-blue-tint text-blue-info',
-  book: 'bg-positive-tint text-positive',
+  desk: 'bg-blue-tint text-blue-info',
+  discover: 'bg-positive-tint text-positive',
   research: 'bg-pending/10 text-pending',
-  learning: 'bg-accent-tint text-accent',
+  practice: 'bg-accent-tint text-accent',
+  learn: 'bg-teal-tint text-teal',
 } as const;
 
 /** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
-export function IconTile({ icon: Icon, group = 'markets' }: { icon: LucideIcon; group?: keyof typeof GROUP }) {
+export function IconTile({ icon: Icon, group = 'desk' }: { icon: LucideIcon; group?: keyof typeof GROUP }) {
   return (
     <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-cell ${GROUP[group]}`}>
       <Icon size={ICON.body} strokeWidth={ICON.stroke} />
@@ -144,13 +146,31 @@ export function IconTile({ icon: Icon, group = 'markets' }: { icon: LucideIcon; 
 }
 
 /** The score as a chip: green from the strong line, amber from the watch line, grey below. */
-export function ScoreChip({ score, strongAt = 75, watchAt = 60 }: { score: number | null; strongAt?: number; watchAt?: number }) {
-  const look =
-    score == null ? 'bg-well text-ink-2' : score >= strongAt ? 'bg-positive-tint text-positive' : score >= watchAt ? 'bg-accent-tint text-accent' : 'bg-well text-ink-2';
-  return (
+export function ScoreChip({
+  score,
+  strongAt = 75,
+  watchAt = 60,
+  word = false,
+}: {
+  score: number | null;
+  strongAt?: number;
+  watchAt?: number;
+  /** Adds "Strong" or "Watch" beside the chip; below the watch line there is no word. */
+  word?: boolean;
+}) {
+  const band = score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
+  const look = { strong: 'bg-positive-tint text-positive', watch: 'bg-accent-tint text-accent', none: 'bg-well text-ink-2' }[band];
+  const chip = (
     <span className={`inline-grid h-7 min-w-11 place-items-center rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
       <span className="sr-only">Score </span>
       {score == null ? '-' : Math.round(score)}
+    </span>
+  );
+  if (!word || band === 'none') return chip;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+      {chip}
+      {band === 'strong' ? 'Strong' : 'Watch'}
     </span>
   );
 }
@@ -326,6 +346,17 @@ export function CompareTable({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Nothing here yet: an icon tile, one line, one button. No headline above it. */
+export function EmptyState({ icon, line, action, group = 'desk' }: { icon: LucideIcon; line: string; action?: ReactNode; group?: keyof typeof GROUP }) {
+  return (
+    <div className="grid justify-items-center gap-3 px-4 py-8 text-center">
+      <IconTile icon={icon} group={group} />
+      <p className="text-base font-semibold text-ink">{line}</p>
+      {action}
     </div>
   );
 }

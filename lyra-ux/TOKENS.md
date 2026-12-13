@@ -1,8 +1,8 @@
 # Lyra Design Tokens
 
 ```
-version: 1.2.0
-date: 2026-12-13
+version: 1.3.0
+date: 2026-12-14
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
 ```
@@ -50,6 +50,8 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-negative` | `negative` | `#ff6b6b` | `#dc2626` | Red: loss, blocked, danger |
 | `--lyra-negative-soft` | `negative-soft` | `#f0758a` | `#be123c` | Softer red |
 | `--lyra-pending` | `pending` | `#8aa2ff` | `#4a41dd` | Violet: queued, pending, in-flight |
+| `--lyra-teal` | `teal` | `#5cc8dc` | `#0b6b82` | Teal: the Learn group's icon tile. A group colour, never a status |
+| `--lyra-teal-tint` | `teal-tint` | `#0c2a31` | `#dcf3f7` | Teal tint fill |
 | `--lyra-blue` | `blue` | `#1e63ff` | `#2563eb` | Primary blue |
 | `--lyra-blue-deep` | `blue-deep` | `#3b5bdb` | `#1d4ed8` | Deep blue |
 | `--lyra-blue-info` | `blue-info` | `#7fb0ff` | `#1d4ed8` | Info text blue |
@@ -94,6 +96,9 @@ language is the Model Lab's - panels on ground, subtle `line-strong` borders, `r
 chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 ## Changelog
+
+- **1.3.0 (2026-12-14)** - `teal` and `teal-tint`, for the fifth Explore group (Learn), as drawn on
+  the Explore menu the founder approved by eye.
 
 - **1.2.0 (2026-12-13)** - `--lyra-brand-gradient` and `--lyra-on-brand`: the landing page's gradient
   as one definition, for the screen kit's primary button. Founder, 13 Dec 2026, on the Ask mockup

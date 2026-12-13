@@ -32,7 +32,7 @@ export function PageHeader({ title, sub, backHref }: { title: string; sub?: stri
   );
 }
 
-/** A setting that is on or off: its name, at most one muted line, and the switch. */
+/** A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green means up. */
 export function SwitchRow({
   name,
   second,
@@ -52,7 +52,7 @@ export function SwitchRow({
         <span className="block text-base font-semibold text-ink">{name}</span>
         {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
       </span>
-      <Toggle checked={checked} onChange={onChange} label={name} disabled={disabled} largeTarget />
+      <Toggle checked={checked} onChange={onChange} label={name} disabled={disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
     </li>
   );
 }
@@ -236,8 +236,9 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-2xl"
+        className="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel"
       >
+        <span aria-hidden className="mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden" />
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id={id} className="text-xl font-bold tracking-tight text-ink">
             {title}
@@ -281,10 +282,10 @@ export function ConfirmSheet({
     <Sheet open={open} title={title} onClose={onClose}>
       <Notice kind="trouble" headline={loss} lines={lines} />
       <div className="mt-4 grid gap-2">
-        <Action quiet onClick={onConfirm} disabled={busy} className="font-semibold">
+        <Action quiet wide onClick={onConfirm} disabled={busy} className="font-semibold">
           {confirmLabel}
         </Action>
-        <Action quiet onClick={onClose}>
+        <Action quiet wide onClick={onClose}>
           Keep it
         </Action>
       </div>

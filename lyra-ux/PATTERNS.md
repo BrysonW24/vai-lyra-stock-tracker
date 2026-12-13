@@ -68,12 +68,46 @@ what it is; the rows under it explain it.
 
 Every piece is shown live at `/visual-library`, in light and dark.
 
-**Colour.** The gradient: the primary button, the Lyra mark, the reader's own chat bubble. Tints:
+**Colour.** The gradient: the primary button, the Lyra mark (the app icon: a white arrow on the
+gradient, never a letter), the reader's own chat bubble and the send button in Ask. Not page
+backgrounds, email strips, avatars, chart placeholders, "Undo" or anything that removes. A sheet may
+carry one gradient button; the page behind it is left as it is. Tints:
 score chips, tags, the selected chip, icon tiles (by group), notices. Green and red only ever mean
 up and down. Content cards stay white.
 
 **Icons.** Lucide only, stroke 1.75, sizes 16, 20 and 24. In a list an icon sits in a soft tinted
-tile coloured by group: markets blue, your book green, research violet, learning amber.
+tile coloured by its Explore group, as on the Explore menu: Desk blue, Discover green, Research
+violet, Practice amber, Learn teal. A tile's colour is its group, never a status.
+
+**Rulings (render review, 14 Dec 2026).**
+
+- Type sizes: 12, 14, 16, 20 and 34 only. 11, 17 and 24 are out; tab labels are 12. A mockup's phone
+  screen is a true 375 wide.
+- Company logos: the app shows the real logo (`TickerLogo`). Where there is none, and in every
+  mockup, the two letters sit on one neutral fill. Nobody picks a colour for a company. Names are
+  written as the exchange lists them ("NVIDIA Corporation").
+- Bottom bar: six tabs in this order: Home, Watchlist, Portfolio, Updates, Ask, Explore. The current
+  one is blue text, with no ring or fill. On a phone every page keeps the bar, inner pages too, with
+  the tab it belongs to lit; Account lights none. It is hidden only during first setup and behind an
+  open sheet. From 1024 wide the six move into the header.
+- Switch: blue when on, the border grey when off. Never green.
+- Sheet: card corners, a grab handle on a phone, a dim backdrop, full-width buttons (`Action wide`).
+- Two or three choices are `Segmented`, chart ranges included. `Chips` are for filters and days.
+- Score: green from 75, amber from 60, grey below; blue is never a score. `ScoreChip word` adds
+  "Strong" from 75 and "Watch" from 60, and no word below 60.
+- Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
+  "Research, not advice" and "How it works". Every page with figures has one.
+- Sample data: one mark, the amber "Sample" tag beside the page title.
+- `EmptyState`: icon tile, one line, one button. No headline above it.
+- A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
+  first, then the reason on its own line. Not green or red.
+- A bell, or add and remove, on a row is a quiet icon button at the row's right edge.
+- Bars are the meter. Node kinds take the group tints (blue, violet, teal), never green, red or amber.
+- Lock-screen cards, email and Telegram carry the mark and at most one gradient button; their
+  frames are not kit pieces.
+- Lanes draw light only: every piece is dark from the tokens.
+- Not built yet: the bottom bar, option card, step progress and Lyra's answer bubble are drawn in
+  the mockup `kit.html` and have no component.
 
 **Builder talk stays off the screen.** Where data is stored, how it is computed and what this build
 does not do never sit in the body of a screen: they go behind the how-it-works link. The same script

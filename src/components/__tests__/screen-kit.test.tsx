@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase } from 'lucide-react';
-import { Action, AppHeader, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
+import { Action, AppHeader, EmptyState, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 
 afterEach(cleanup);
 
@@ -72,8 +72,8 @@ describe('SourceLine', () => {
   });
 
   it('still says research, not advice with no source', () => {
-    const { container } = render(<SourceLine linkLabel="How the score works" />);
-    expect(container.textContent?.replace(/\s/g, ' ')).toBe('Research, not advice · How the score works');
+    const { container } = render(<SourceLine />);
+    expect(container.textContent?.replace(/\s/g, ' ')).toBe('Research, not advice · How it works');
   });
 });
 
@@ -111,9 +111,9 @@ describe('Notice', () => {
 
 describe('Tag and IconTile', () => {
   it('draws a label, and an icon hidden from screen readers', () => {
-    const { container } = render(<><Tag kind="good">Held</Tag><IconTile icon={Briefcase} group="book" /></>);
+    const { container } = render(<><Tag kind="good">Held</Tag><IconTile icon={Briefcase} group="learn" /></>);
     expect(screen.getByText('Held').className).toContain('text-positive');
-    expect(container.querySelector('[aria-hidden]')?.className).toContain('bg-positive-tint');
+    expect(container.querySelector('[aria-hidden]')?.className).toContain('bg-teal-tint');
   });
 });
 
@@ -153,5 +153,24 @@ describe('CompareTable', () => {
     render(<CompareTable caption="Seven names" names={['A', 'B', 'C', 'D', 'E', 'F', 'G']} rows={rows} />);
     expect(screen.getAllByRole('columnheader')).toHaveLength(6);
     expect(screen.getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['78', '61', '-', '-', '-', '-']);
+  });
+});
+
+describe('rulings from the render review', () => {
+  it('a score may carry its word: Strong from 75, Watch from 60, none below', () => {
+    const { container } = render(<><ScoreChip score={78} word /><ScoreChip score={64} word /><ScoreChip score={55} word /></>);
+    expect(container.textContent).toBe('Score 78StrongScore 64WatchScore 55');
+  });
+
+  it('an empty state is one line and one button', () => {
+    const { container } = render(<EmptyState icon={Briefcase} line="Nothing on your watchlist yet" action={<Action>Add a name</Action>} />);
+    expect(container.textContent).toBe('Nothing on your watchlist yetAdd a name');
+    expect(container.querySelector('h1, h2, h3')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('a wide action fills its row', () => {
+    render(<Action wide>Save</Action>);
+    expect(screen.getByRole('button').className).toContain('w-full');
   });
 });
