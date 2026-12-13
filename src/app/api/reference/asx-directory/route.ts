@@ -7,12 +7,13 @@ export const dynamic = 'force-dynamic';
 
 const MAX_DIRECTORY = 5000;
 const PRIVATE = { 'cache-control': 'private, no-store' };
+const SIGNED_PURPOSE = 'GET /api/reference/asx-directory';
 
 /** One signed weekly service read; the EODHD key and shared daily quota stay inside the app. */
 export async function GET(request: NextRequest) {
   const secret = publishSecret();
   if (!secret) return NextResponse.json({ ok: false, status: 'unavailable' }, { status: 503, headers: PRIVATE });
-  if (!verifySignature(secret, request.headers.get(SIGNATURE_HEADER), '').ok) {
+  if (!verifySignature(secret, request.headers.get(SIGNATURE_HEADER), SIGNED_PURPOSE).ok) {
     return NextResponse.json({ ok: false, status: 'unauthorized' }, { status: 401, headers: PRIVATE });
   }
   if (!asxFeedEnabled()) {
