@@ -9,7 +9,7 @@ interface AgentRequest {
   agent: 'research_analyst';
   symbol: string;
   question?: string;
-  ai: { provider: AiProvider; apiKey: string; model?: string };
+  ai?: { provider?: AiProvider; apiKey?: string; model?: string };
 }
 
 /**
@@ -22,18 +22,20 @@ export async function POST(request: NextRequest) {
     const guard = await guardAiRoute<AgentRequest>(request);
     if (!guard.ok) return guard.response;
     const { agent, symbol, question, ai } = guard.body;
-    if (!ai || !symbol) return NextResponse.json({ ok: false, reason: 'bad_request' });
+    if (!symbol || typeof symbol !== 'string') return NextResponse.json({ ok: false, reason: 'bad_request' });
 
-    const creds = resolveAiCredentials(ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded });
-    if (!creds.apiKey) return NextResponse.json({ ok: false, reason: 'no_key' });
+    // The reader's own key, else the FREE POOL of open models - never a key Lyra pays for (the
+    // findings view's pattern). The summary is asked for by a tap, never on page load.
+    const creds = resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true });
+    if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
 
     if (question && detectInjectionAttempt(question)) {
       return NextResponse.json({ ok: false, reason: 'refused' });
     }
 
     if (agent === 'research_analyst') {
-      // The key's source travels with it, so the door charges the house budget for a hosted run.
-      const result = await runResearchAnalyst({ symbol, question, creds });
+      // The key's source travels with it; the pool's per-caller caps are charged against this caller.
+      const result = await runResearchAnalyst({ symbol, question, creds, identity: guard.identity });
       return NextResponse.json(result);
     }
 
