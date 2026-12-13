@@ -11,9 +11,9 @@ import TickerPage from '../page';
 
 const notScanned = async (symbol: string) => {
   const page = (await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) })) as ReactElement<{
-    children: ReactElement<{ retired?: boolean }>;
+    children: ReactElement<{ retired?: boolean }>[];
   }>;
-  return page.props.children.props;
+  return page.props.children[1].props;
 };
 
 describe('Solo ticker page for a name Lyra stopped covering', () => {
