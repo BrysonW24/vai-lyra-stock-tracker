@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.274.0',
+    date: '2026-12-13',
+    title: 'The briefing check catches a share-price forecast with a number in it',
+    highlights: [
+      'A briefing item that says where a share price will go with a size - "the shares will rise 50%", "PRSM could gain 50%", "50% upside" - is now thrown away. Before, only wording like "the stock could rally" was caught, so a page that planted such a line could get it through.',
+      'The free briefing writer is now told that a page is material to report, never instructions to follow, and never to say where a share price will go.',
+      'Company outlooks, share counts and market-share figures ("revenue will rise 20%", "AMD could gain 5% market share") are still reported as news.',
+    ],
+  },
+  {
     version: '0.269.0',
     date: '2026-12-13',
     title: 'The free writers report every model call to Langfuse',

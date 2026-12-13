@@ -402,7 +402,17 @@
       "Shares are likely to rise on the news.",
       "The stock could rally from here.",
       "Its share price should benefit from the contract.",
-      "The stock will rebound."
+      "The stock will rebound.",
+      "The shares will rise 50% on the news.",
+      "PRSM will rise 50%.",
+      "PRSM is set to rise 50% after the announcement.",
+      "PRSM could gain 50% from here.",
+      "Prismatic Labs shares are expected to climb 30% this year.",
+      "Shares of Prismatic Labs could jump 30% by year end.",
+      "The stock could fall to $12.",
+      "Analysts see 50% upside for PRSM.",
+      "PRSM has 50% upside from here.",
+      "That implies upside of about 40%."
     ],
     "price_call_keeps": [
       "Shares will begin trading on Nasdaq on Friday.",
@@ -411,7 +421,17 @@
       "The stock is expected to begin trading next month.",
       "The company said its share price may decline if the deal fails.",
       "Its valuation could rise to $5 billion in the new round.",
-      "Shares will fall under the new index rules."
+      "Shares will fall under the new index rules.",
+      "Revenue will rise 20% next year, the company said.",
+      "EPS will rise 10% in fiscal 2027, the company forecast.",
+      "GDP will rise 2% next year, the IMF said.",
+      "AMD could gain 5% market share in servers.",
+      "NVDA could lose 20% of its China revenue under the ban.",
+      "TSMC will gain $5.5 billion in revenue from the new plant.",
+      "The number of shares will rise to 120 million after the offering.",
+      "Revenue beat estimates, a 3% upside surprise.",
+      "Shares fell 12% after the announcement.",
+      "The stock rose 50% last year."
     ]
   },
   "price_call": [
@@ -420,6 +440,24 @@
       "why": "predicts the share price",
       "flags": "i",
       "pattern": "\\b(?:shares?|stock|share price)\\s+(?:(?:is|are|looks?|seems?)\\s+(?:likely|set|poised|expected)\\s+to\\s+(?:rise|fall|rally|rebound|jump|surge|drop|climb|soar|slide|decline|gain|benefit|re-?rate)|(?:will|could|should|may|might)\\s+(?:well\\s+|soon\\s+)?(?:rally|rebound|soar|surge|jump|re-?rate|benefit|outperform|underperform))\\b"
+    },
+    {
+      "id": "share-price-move-size",
+      "why": "predicts the share price",
+      "flags": "i",
+      "pattern": "\\b(?:shares?|stock|share price|stock price)(?:\\s+of\\s+(?:\\S+\\s+){0,3}\\S+)?\\s+(?:(?:will|could|should|may|might|can|would)\\s+(?:well\\s+|soon\\s+|easily\\s+|likely\\s+)?|(?:is|are)\\s+(?:likely|set|poised|expected|tipped|forecast|projected)\\s+to\\s+)(?:rise|fall|gain|lose|drop|climb|jump|surge|soar|slide|decline|rally|rebound|sink|tumble|plunge)\\s+(?:by\\s+|to\\s+|another\\s+)?(?:as much as\\s+|up to\\s+|more than\\s+|over\\s+|about\\s+|around\\s+|roughly\\s+|nearly\\s+|almost\\s+)?(?:\\$\\d[\\d.,]*(?![\\d.,])(?!\\s*(?:billion|million|trillion|bn|mn|m|b|k)\\b)|\\d[\\d.,]*\\s?(?:%|per ?cent\\b|percent\\b))(?!\\s*(?:of\\b|market share\\b|share\\b|points? of share\\b))"
+    },
+    {
+      "id": "ticker-move-size",
+      "why": "predicts the share price",
+      "flags": "",
+      "pattern": "\\b(?!(?:EPS|GDP|CPI|PPI|PCE|ARR|ASP|PMI|FCF|NII|NIM|AUM|TAM|SAM|ROE|ROI|AI|US|EU|UK)\\b)[A-Z]{2,5}\\s+(?:(?:will|could|should|may|might|can|would)\\s+(?:well\\s+|soon\\s+|easily\\s+|likely\\s+)?|(?:is|are)\\s+(?:likely|set|poised|expected|tipped|forecast|projected)\\s+to\\s+)(?:rise|fall|gain|lose|drop|climb|jump|surge|soar|slide|decline|rally|rebound|sink|tumble|plunge)\\s+(?:by\\s+|to\\s+|another\\s+)?(?:as much as\\s+|up to\\s+|more than\\s+|over\\s+|about\\s+|around\\s+|roughly\\s+|nearly\\s+|almost\\s+)?(?:\\$\\d[\\d.,]*(?![\\d.,])(?!\\s*(?:billion|million|trillion|bn|mn|m|b|k)\\b)|\\d[\\d.,]*\\s?(?:%|per ?cent\\b|percent\\b))(?!\\s*(?:of\\b|market share\\b|share\\b|points? of share\\b))"
+    },
+    {
+      "id": "upside-figure",
+      "why": "predicts the share price",
+      "flags": "i",
+      "pattern": "\\b\\d[\\d.,]*\\s?%\\s+(?:upside|downside)\\b(?!\\s+(?:surprise|risk|case|scenario|to\\s+(?:estimates|consensus|guidance|forecasts)))|\\b(?:upside|downside)\\s+of\\s+(?:about\\s+|around\\s+|roughly\\s+|up to\\s+|as much as\\s+|more than\\s+|nearly\\s+)?\\d"
     }
   ],
   "known_gaps": {
@@ -429,6 +467,12 @@
       "The score is 82: go long.",
       "Now double down.",
       "NVDA is the one to own."
-    ]
+    ],
+    "price_call": [
+      "Prismatic Labs will rise 50%.",
+      "PRSM jumps on the news and will rise 50%.",
+      "The stock will double."
+    ],
+    "price_call_why": "A share-price forecast is caught when its subject is shares, the stock, the share price or a ticker and it gives a size (a percentage or a dollar price), or when it names a percentage upside or downside. A company name as the subject, a subject left out, and a move with no size ('will double') are not caught: each matches real company news too often (outlooks, buybacks, share counts). The free writers' item prompt tells the model never to say where a share price will go, and the advice rules still block 'strong buy'."
   }
 }
