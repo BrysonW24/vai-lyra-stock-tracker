@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.245.0',
+    date: '2026-12-13',
+    title: 'A weekly test of the free AI models on every app prompt',
+    highlights: [
+      'Every Monday the free models Lyra can use answer every app AI prompt against made-up facts. Each answer is checked by the app\'s own rules, and its speed, token count and dated list price are recorded. New free models found on Groq or Cloudflare are flagged for the founder to review; nothing is switched on by itself.',
+      'The model scorecard refuses a model that is not on the reviewed free list, or a remote address, unless spending is confirmed on purpose.',
+    ],
+  },
+  {
     version: '0.244.0',
     date: '2026-12-13',
     title: 'More of the AI writing on free open models',
