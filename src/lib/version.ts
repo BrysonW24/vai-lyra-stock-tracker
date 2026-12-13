@@ -33,6 +33,56 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.251.0',
+    date: '2026-12-13',
+    title: 'The chat guard stops plain trade instructions and lets refusals through',
+    highlights: [
+      'Answers that tell you to buy, sell or move your money (Sell Samsung now, move your money into Europe, wait for a dip and then buy) are stopped, and a forecast like will keep beating the US is removed.',
+      'A plain refusal such as I cannot give financial advice is no longer stopped as if it were advice.',
+      'A word or figure quoted from a headline, such as doubles or 1.6T, keeps its sentence when the headline itself says it.',
+    ],
+  },
+  {
+    version: '0.250.0',
+    date: '2026-12-13',
+    title: 'Plainer pages for someone new',
+    highlights: [
+      'Signed out, Updates and What\'s New open as a plain page with the logo, Create account and Sign in, not the app\'s rail, search and bottom bar.',
+      'A visitor with no account no longer sees the scan\'s holdings and watched counts on Home, and the holdings card says what it shows in plain words.',
+      'Account names one device PIN, and Clear local data has a panel of its own below Download a copy.',
+      'View and scan settings opens on the view switches on a phone and says a name is scanned or paused; Your Activity speaks of pages, and an old setup visit reads Setup.',
+    ],
+  },
+  {
+    version: '0.249.0',
+    date: '2026-12-13',
+    title: 'The content review runs on free models',
+    highlights: [
+      'A free twin of the nightly content review scores the newest market read on the same six pillars and rubric, using free models only, against the fact sheet its writer was given.',
+      'An agreement check scores eight reference pieces with written verdicts, so each free model is measured against them before its scores are trusted.',
+      'It is off until the founder switches it on, and the paid review stays off.',
+    ],
+  },
+  {
+    version: '0.248.0',
+    date: '2026-12-13',
+    title: 'Livelier free reads and briefing items',
+    highlights: [
+      'The free market read is asked for the story, not the table: at most four figures in the whole read and two in a sentence, sentences under twenty words, verbs that say who did what, and no filler words.',
+      'Briefing items are written like a wire report: the subject, a verb that moves, then the fact, with a concrete why-it-matters line and a specific risk.',
+      'Lively verbs like soared, popped, plunged and tumbled now have their direction checked against the facts, so colour reaches readers only when it points the right way.',
+    ],
+  },
+  {
+    version: '0.245.0',
+    date: '2026-12-13',
+    title: 'A weekly test of the free AI models on every app prompt',
+    highlights: [
+      'Every Monday the free models Lyra can use answer every app AI prompt against made-up facts. Each answer is checked by the app\'s own rules, and its speed, token count and dated list price are recorded. New free models found on Groq or Cloudflare are flagged for the founder to review; nothing is switched on by itself.',
+      'The model scorecard refuses a model that is not on the reviewed free list, or a remote address, unless spending is confirmed on purpose.',
+    ],
+  },
+  {
     version: '0.244.0',
     date: '2026-12-13',
     title: 'More of the AI writing on free open models',
