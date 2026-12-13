@@ -41,6 +41,7 @@ export type NotificationType =
   | 'kill_switch_enabled'
   | 'daily_digest'
   | 'ai_briefing'
+  | 'market_read'
   | 'weekly_report'
   | 'monthly_review'
   | 'quarterly_review'

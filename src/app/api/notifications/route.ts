@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { accountReadsOn } from '@/lib/circle/account-reads';
+import { marketReadsOf } from '@/lib/preferences/market-reads';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { chatProofAvailable, withProvenTelegram } from '@/lib/notifications/chat-proof';
@@ -223,8 +225,16 @@ export async function GET() {
     const server = createSupabaseServiceClient();
     const connected = await withProvenTelegram(server, user.id, channels || []);
 
+    // Only offered once the reads are being sent. A failed read hides the switch rather than guess it.
+    let marketReads: { on: boolean } | null = null;
+    if (accountReadsOn()) {
+      const { data: profileRow, error: profileError } = await supabase.from('preference_profiles').select('profile').eq('user_id', user.id).maybeSingle();
+      if (!profileError) marketReads = { on: marketReadsOf(profileRow?.profile).on };
+    }
+
     return NextResponse.json({
       ok: true,
+      marketReads,
       preferences: coercePrefs(prefRow as PreferenceRow | null, connected, activePushCount || 0),
       // Kept apart from the preferences, so a screen that saves them all back never writes it.
       snoozedUntil: runningSnooze(prefRow as PreferenceRow | null),

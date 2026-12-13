@@ -10,7 +10,7 @@ import { VersionBadge } from '@/components/VersionBadge';
 import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { ArtisticTradingView } from '@/components/ArtisticTradingView';
 import { PortfolioTile, BriefTile, AlertTile } from '@/components/FeatureTiles';
-import { briefingIsOn } from '@/lib/briefing-schedule';
+import { subscriberBriefingIsOn } from '@/lib/briefing-schedule';
 import { UltimateGoals } from '@/components/landing/UltimateGoals';
 import { ModelsShowcase } from '@/components/landing/ModelsShowcase';
 import { LegalLinks } from '@/components/LegalLinks';
@@ -141,7 +141,7 @@ export default async function WelcomePage() {
               <p className="mt-3 text-sm text-[#5A6B82]">
                 Just want the evening AI briefing?{' '}
                 <Link href="/subscribe" className="font-medium text-[#1E63FF] hover:underline">
-                  {briefingIsOn() ? 'Subscribe without an account' : 'Coming back soon. Tell me when it starts'}
+                  {subscriberBriefingIsOn() ? 'Subscribe without an account' : 'Coming back soon. Tell me when it starts'}
                 </Link>
                 .
               </p>

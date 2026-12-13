@@ -65,7 +65,9 @@ import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedb
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
 import { CONNECT_UNAVAILABLE, proofOwner } from '@/lib/notifications/chat-proof';
 import { checkTelegramPairing, completeTelegramPairing, disconnectChat, pairedAccountForChat, type PairingOutcome } from '@/lib/notifications/telegram-pairing';
-import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
+import { BRIEFING_NOT_YET, BRIEFING_WHEN, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
+import { accountReadsOn } from '@/lib/circle/account-reads';
+import { saveMarketReads } from '@/lib/preferences/market-reads';
 import { linkIdentity, unlinkChat } from '@/lib/people/link';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { appBaseUrl } from '@/lib/subscribe-server';
@@ -217,7 +219,7 @@ function pairingFailureReply(outcome: PairingOutcome | 'ready'): string {
 async function startReply(args: string, ctx: ReplyContext): Promise<string> {
   if (!args) {
     return [
-      `Hello - this is Lyra's bot. Get the evening AI briefing (what moved in AI for investors, checked against its sources) with no account at ${base(ctx)}/subscribe, or connect a Lyra account from Settings > Notifications.${briefingIsOn() ? '' : ` ${BRIEFING_NOT_YET}`}`,
+      `Hello - this is Lyra's bot. Get the evening AI briefing (what moved in AI for investors, checked against its sources) with no account at ${base(ctx)}/subscribe, or connect a Lyra account from Settings > Notifications.${subscriberBriefingIsOn() ? '' : ` ${BRIEFING_NOT_YET}`}`,
       NOT_ADVICE,
     ].join(' ');
   }
@@ -229,9 +231,9 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
     console.info(JSON.stringify({ at: 'telegram.webhook', event: 'subscribe', outcome }));
     switch (outcome) {
       case 'activated':
-        return `You're in. ${briefingIsOn() ? `Lyra's AI briefing arrives here ${BRIEFING_WHEN}` : `${BRIEFING_NOT_YET} It will cover`} - what moved in AI for investors, each item checked against the source it came from, your holdings first. Reply STOP any time to end it. Research, not advice.`;
+        return `You're in. ${subscriberBriefingIsOn() ? `Lyra's AI briefing arrives here ${BRIEFING_WHEN}` : `${BRIEFING_NOT_YET} It will cover`} - what moved in AI for investors, each item checked against the source it came from, your holdings first. Reply STOP any time to end it. Research, not advice.`;
       case 'already':
-        return `This chat is already subscribed to the evening briefing. ${briefingIsOn() ? '' : `${BRIEFING_NOT_YET} `}Reply STOP to end it.`;
+        return `This chat is already subscribed to the evening briefing. ${subscriberBriefingIsOn() ? '' : `${BRIEFING_NOT_YET} `}Reply STOP to end it.`;
       case 'unknown':
         return `That link is not one Lyra recognises, or it has already been used. Start again at ${ctx.base}/subscribe.`;
       default:
@@ -258,7 +260,11 @@ async function confirmConnect(code: string, chatId: string): Promise<string> {
   if (outcome === 'paired' && userId) await linkIdentity('telegram', chatId, userId);
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'pairing', outcome }));
   if (outcome !== 'paired') return pairingFailureReply(outcome);
-  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
+  // Told here, so no announcement follows. A save that fails only means one extra message.
+  const reads = accountReadsOn();
+  if (reads && userId) await saveMarketReads(client, userId, { toldAt: new Date().toISOString() });
+  const arrives = reads ? 'A morning and an evening read at your message times, and alerts on your names, will arrive in this chat.' : 'Lyra alerts for your account will arrive in this chat.';
+  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. ${arrives} Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
 }
 
 function base(ctx: ReplyContext): string {
@@ -346,7 +352,7 @@ async function statusReply(ctx: ReplyContext, paired: boolean, unreadable: boole
   const subscriptionLine = briefingUnreadable
     ? 'Evening briefing: could not be read right now - try again in a minute.'
     : subscription
-    ? `Evening briefing: ${briefingIsOn() ? 'on' : 'subscribed, not being sent yet'} (${topicLabels(subscription.topics)}${subscription.holdings.length ? `; holdings ${subscription.holdings.join(', ')}` : ''}). Reply STOP to end it.`
+    ? `Evening briefing: ${subscriberBriefingIsOn() ? 'on' : 'subscribed, not being sent yet'} (${topicLabels(subscription.topics)}${subscription.holdings.length ? `; holdings ${subscription.holdings.join(', ')}` : ''}). Reply STOP to end it.`
     : `Evening briefing: not subscribed from this chat - ${ctx.base}/subscribe.`;
   return [
     'Lyra status: webhook online.',
@@ -394,9 +400,9 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
       return paired ? 'Watchlist summaries are not wired for connected chats yet - open Lyra > Watchlist.' : `No watchlist to show. ${pairingPrompt(ctx.base)}`;
     case 'today':
       return paired
-        ? briefingIsOn()
-          ? 'The evening briefing and the daily digest arrive here on their own schedule; open Lyra > AI Briefing for the latest with sources.'
-          : 'The daily digest arrives here on its own schedule. The evening briefing is not being sent yet.'
+        ? accountReadsOn()
+          ? 'Your morning and evening read and your daily summary arrive here on their own schedule.'
+          : 'The daily digest arrives here on its own schedule.'
         : `No daily digest to show. ${pairingPrompt(ctx.base)}`;
     case 'mute':
       mutedChats.add(ctx.chatId);
