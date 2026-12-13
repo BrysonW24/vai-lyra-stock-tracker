@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.238.1] - 2026-12-13
+
+Describe and sort Settings and Trade Log tables.
+
+### Changed
+
+- Settings and Trade Log use described 12px table headings. Comparable names and dates can be sorted on request, while mixed-currency amounts and Undo stay in their original row.
+
 ## [0.238.0] - 2026-12-13
 
 Sourced signal figures and sortable tables.
@@ -4875,7 +4883,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.1...HEAD
+[0.238.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.0...v0.238.1
 [0.238.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...v0.238.0
 [0.237.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...v0.237.0
 [0.236.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...v0.236.0

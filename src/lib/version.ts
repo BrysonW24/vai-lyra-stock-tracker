@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.238.1',
+    date: '2026-12-13',
+    title: 'Describe and sort Settings and Trade Log tables',
+    highlights: [
+      'Settings and Trade Log use described 12px table headings. Comparable names and dates can be sorted on request, while mixed-currency amounts and Undo stay in their original row.',
+    ],
+  },
+  {
     version: '0.238.0',
     date: '2026-12-13',
     title: 'Sourced signal figures and sortable tables',
