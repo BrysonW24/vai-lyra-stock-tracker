@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.243.0] - 2026-12-13
+## [0.247.0] - 2026-12-13
 
 A shadow run for the free evening briefing.
 
@@ -14,6 +14,16 @@ A shadow run for the free evening briefing.
 
 - The free evening briefing can run as a shadow: it reads the feeds, opens the pages, writes each item with an open model and runs the briefing guard, then publishes nothing and sends nothing. The run summary shows the guard pass rate and every source and wording check as counts.
 - The free briefing asks free models only - the runner's own copy, Groq or Cloudflare. Any other route named in the model chain is left out before a page is opened, so it can never reach a paid model.
+
+## [0.243.0] - 2026-12-13
+
+Clearer score dates and fewer duplicate actions.
+
+### Changed
+
+- Finished-day scores now show their session date beside open-session prices in Home, Watchlist, Compare, Strategy Lab and the setup drawer.
+- An empty Portfolio offers one place to add holdings, and Findings uses a plain notice and a clear arrow.
+- Exchange, channel and source badges render locally, while tickers continue to use stored logos with a letter fallback.
 
 ## [0.242.0] - 2026-12-13
 
@@ -4920,7 +4930,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.247.0...HEAD
+[0.247.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.247.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0

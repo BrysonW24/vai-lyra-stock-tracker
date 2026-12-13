@@ -211,6 +211,10 @@ export interface WatchlistRow {
   /** A hand-added account name can have only its personal scan overlay, with no shared name-page score. */
   scanScoreOnly?: boolean;
   scoreDelta: number;
+  /** True while the session is open: the score is a finished day's, beside a live price (see scoredThrough). */
+  scoreOpen?: boolean;
+  /** The exchange session day (YYYY-MM-DD) that score was judged on; null when it could not be read. */
+  scoredThrough?: string | null;
   signalStatus: SignalStatus;
   triggerState: 'not_ready' | 'approaching' | 'triggered' | 'missed' | 'invalidated';
   targetSignalScore: number;
