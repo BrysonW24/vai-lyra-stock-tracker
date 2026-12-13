@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.250.0',
+    date: '2026-12-13',
+    title: 'Plainer pages for someone new',
+    highlights: [
+      'Signed out, Updates and What\'s New open as a plain page with the logo, Create account and Sign in, not the app\'s rail, search and bottom bar.',
+      'A visitor with no account no longer sees the scan\'s holdings and watched counts on Home, and the holdings card says what it shows in plain words.',
+      'Account names one device PIN, and Clear local data has a panel of its own below Download a copy.',
+      'View and scan settings opens on the view switches on a phone and says a name is scanned or paused; Your Activity speaks of pages, and an old setup visit reads Setup.',
+    ],
+  },
+  {
     version: '0.249.0',
     date: '2026-12-13',
     title: 'The content review runs on free models',

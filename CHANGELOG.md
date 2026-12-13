@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.250.0] - 2026-12-13
+
+Plainer pages for someone new.
+
+### Changed
+
+- Signed out, Updates and What's New open as a plain page with the logo, Create account and Sign in, not the app's rail, search and bottom bar.
+- A visitor with no account no longer sees the scan's holdings and watched counts on Home, and the holdings card says what it shows in plain words.
+- Account names one device PIN, and Clear local data has a panel of its own below Download a copy.
+- View and scan settings opens on the view switches on a phone and says a name is scanned or paused; Your Activity speaks of pages, and an old setup visit reads Setup.
+
 ## [0.249.0] - 2026-12-13
 
 The content review runs on free models.
@@ -4962,7 +4973,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.250.0...HEAD
+[0.250.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...v0.250.0
 [0.249.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...v0.249.0
 [0.248.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.245.0...v0.248.0
 [0.245.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...v0.245.0
