@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.237.0',
+    date: '2026-12-13',
+    title: 'Persist the signed ASX listing directory',
+    highlights: [
+      'The weekly reference list can save ASX names from the app\'s cached EODHD directory when the operator enables the signed handoff. Unavailable reads keep the last stored names.',
+    ],
+  },
+  {
     version: '0.236.0',
     date: '2026-12-13',
     title: 'Corroborated world events and clearer Trade Plan inputs',
