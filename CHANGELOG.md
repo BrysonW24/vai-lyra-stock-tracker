@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.291.0] - 2026-12-13
+
+New sentences start new lines, beginning with four notices.
+
+### Changed
+
+- The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.
+- The Updates link in the briefing notice no longer breaks its sentence in two on a phone.
+
 ## [0.281.0] - 2026-12-13
 
 Fewer wrong names and counts.
@@ -5244,7 +5253,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.291.0...HEAD
+[0.291.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.291.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0
