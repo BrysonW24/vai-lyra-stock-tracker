@@ -35,6 +35,18 @@ The weekly stock list writes again, and worker reads count every row.
 - A database set to send fewer than 1000 rows per response used to end every paged worker read after its first page, silently. A short page is now checked with a one-row read, and a capped server is read to the end with a warning.
 - The nightly component efficacy ledger read at most 20,000 outcomes and 20,000 scores, so once a table passed that its counts and win rates covered only part of the evidence. It now reads both tables to the end.
 
+## [0.254.0] - 2026-12-13
+
+Real filings, insider trades and news that names the right company.
+
+### Changed
+
+- A US company page now shows its insider Form 4 purchases and sales from the last 90 days, read from SEC EDGAR, each linked to its filing. A name SEC does not cover says so.
+- News and event rows on the Wire open the original article or event page, with when Lyra read it.
+- A ticker page links its price to the Yahoo Finance quote page and its month of prices to the price history.
+- Filings & Evidence lists what the scanned companies filed with SEC in the last 30 days, each opening the filing, in place of the example set.
+- A news story is filed only under the companies it names. Before, every story was filed under all 15 tracked names, so unrelated news showed as NVDA news.
+
 ## [0.253.0] - 2026-12-13
 
 Every free-model call is on the record.
@@ -5025,7 +5037,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...HEAD
 [0.259.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...v0.258.0
-[0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...v0.256.0
+[0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...v0.256.0
+[0.254.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...v0.254.0
 [0.253.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.251.0...v0.253.0
 [0.251.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.250.0...v0.251.0
 [0.250.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.249.0...v0.250.0

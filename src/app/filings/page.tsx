@@ -1,18 +1,29 @@
+import { after } from 'next/server';
 import { AppShell } from '@/components/AppShell';
 import { PageHeading } from '@/components/PageHeading';
 import { FilingsView } from '@/components/filings/FilingsView';
 import { getDashboardData } from '@/lib/data';
+import { readSecFilings } from '@/lib/sec/filings-live';
 
 export const metadata = { title: 'Filings & Evidence' };
+/** Room to finish reading SEC after the page has answered. */
+export const maxDuration = 60;
 
 export default async function FilingsPage() {
-  const data = await getDashboardData();
+  const [data, live] = await Promise.all([getDashboardData(), readSecFilings({ budgetMs: 4_000 })]);
+  if (live.pending) {
+    try {
+      after(() => readSecFilings({ budgetMs: 40_000 }));
+    } catch {
+      // Outside a request (a render in a test) there is no "after": the next view reads the rest.
+    }
+  }
 
   return (
     <AppShell data={data}>
       <PageHeading>Filings &amp; Evidence</PageHeading>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <FilingsView />
+        <FilingsView live={live} />
       </div>
     </AppShell>
   );
