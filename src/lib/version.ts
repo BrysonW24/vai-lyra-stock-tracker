@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.295.0',
+    date: '2026-12-13',
+    title: 'No Simple and Full switch in Explore',
+    highlights: [
+      'The Simple and Full switch is gone from the Explore menu, where it changed almost nothing you could see. It stays in the header on wider screens and in Settings, and still changes Home and your menu bar.',
+    ],
+  },
+  {
     version: '0.290.0',
     date: '2026-12-13',
     title: 'No AI trial: AI stays free for every account',

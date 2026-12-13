@@ -510,8 +510,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             })()}
 
             {/* The one switch between the calm front door and the full desk. Hidden on the
-                narrowest screens where the header has no room - the Explore drawer carries
-                it there instead. */}
+                narrowest screens where the header has no room - Settings carries it there. */}
             <span className="hidden sm:inline-flex">
               <ViewModeToggle mode={viewMode} />
             </span>
@@ -678,10 +677,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
               </span>
               <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-end max-sm:gap-0.5">
-                {/* Mobile home for the density switch - the header hides it under sm. */}
-                <span className="inline-flex sm:hidden">
-                  <ViewModeToggle mode={viewMode} />
-                </span>
+                {/* No Simple/Full switch here: it changes Home and the bar, and almost nothing in this
+                    menu. It lives in the header from 640px and in Settings on every screen. */}
                 {/* Customising the bar is a Full-view power: Simple pins its own bar and has
                     nothing to configure, which is the point of it. */}
                 {!isSimple && (
