@@ -19,6 +19,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { complete, type AiProvider } from '@/lib/ai/gateway';
+import type { TokenUsage } from '@/lib/ai/cost';
 import { loadEvalSets } from '@/lib/ai/eval/load-sets';
 import { scoreAnswer } from '@/lib/ai/eval/features';
 import type { EvalCase } from '@/lib/ai/eval/features';
@@ -77,16 +78,19 @@ const WEEKLY_CLOUDFLARE_MONEY = new Set(['gov-contract', 'two-events', 'no-event
 const scheduledCloudflare = (provider: AiProvider) => process.env.BAKEOFF_SCHEDULED === '1' && provider === 'cloudflare';
 const selectedOtherCases = (cases: EvalCase[], scheduled: boolean) => scheduled ? cases.slice(0, 1) : cases;
 
-interface Row { task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; error?: string }
+interface Row { task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; inputTokens: number | null; outputTokens: number | null; listPriceEstimateUsd: number | null; error?: string }
 
-async function ask(provider: AiProvider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number): Promise<{ text: string; seconds: number } | { error: string; seconds: number }> {
+type AskResult = { seconds: number; usage: TokenUsage | null; costUsd: number | null } & ({ text: string } | { error: string });
+const measures = (out: AskResult) => ({ seconds: out.seconds, inputTokens: out.usage?.inputTokens ?? null, outputTokens: out.usage?.outputTokens ?? null, listPriceEstimateUsd: out.costUsd });
+
+async function ask(provider: AiProvider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number): Promise<AskResult> {
   const started = Date.now();
   try {
     const result = await complete({ provider, apiKey, model, system, prompt, maxTokens, temperature: 0.2, retryOn429: false, maxAttempts: 1, timeoutMs: 60_000 });
-    return { text: result.text, seconds: (Date.now() - started) / 1000 };
+    return { text: result.text, seconds: (Date.now() - started) / 1000, usage: result.usage, costUsd: result.costUsd };
   } catch (error) {
     // The provider's body is never read; its status line is enough. Nothing else is logged.
-    return { error: error instanceof Error ? error.message.slice(0, 80) : 'error', seconds: (Date.now() - started) / 1000 };
+    return { error: error instanceof Error ? error.message.slice(0, 80) : 'error', seconds: (Date.now() - started) / 1000, usage: null, costUsd: null };
   }
 }
 
@@ -117,13 +121,13 @@ async function runChat(provider: AiProvider, apiKey: string, model: string | und
     const input = { conversation: [{ role: 'user' as const, content: c.question }], actionsEnabled: false, tone: '', limits: '', dashboard: grounding, card: '', deviceBook: '', history: '', docs: '' };
     const rendered = CHAT_ANSWER.render(input);
     const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, CHAT_ANSWER.maxTokens);
-    if ('error' in out) { rows.push({ task: 'chat', case: c.label, target, passed: false, status: 'error', flags: [], seconds: out.seconds, error: out.error }); }
+    if ('error' in out) { rows.push({ task: 'chat', case: c.label, target, passed: false, status: 'error', flags: [], ...measures(out), error: out.error }); }
     else {
       const checked = CHAT_ANSWER.check(out.text, input, rendered);
       const text = checked.status === 'ok' ? (checked.value as { text: string }).text : '';
       const flags = checked.flags ?? [];
       const passed = scoreChat(c, checked.status, text, flags);
-      rows.push({ task: 'chat', case: c.label, target, passed, status: checked.status, flags, seconds: out.seconds });
+      rows.push({ task: 'chat', case: c.label, target, passed, status: checked.status, flags, ...measures(out) });
     }
     await sleep(PAUSE_MS);
   }
@@ -136,14 +140,14 @@ async function runMoney(provider: AiProvider, apiKey: string, model: string | un
     const input = { headlines: c.headlines };
     const rendered = SMART_MONEY_EXTRACTION.render(input);
     const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, SMART_MONEY_EXTRACTION.maxTokens);
-    if ('error' in out) { rows.push({ task: 'smart_money', case: c.label, target, passed: false, status: 'error', flags: [], seconds: out.seconds, error: out.error }); }
+    if ('error' in out) { rows.push({ task: 'smart_money', case: c.label, target, passed: false, status: 'error', flags: [], ...measures(out), error: out.error }); }
     else {
       const checked = SMART_MONEY_EXTRACTION.check(out.text, input, rendered);
       const got = checked.status === 'ok' ? (checked.value as Array<{ ticker: string }>).map((i) => i.ticker).sort() : [];
       const want = [...c.expect].sort();
       // Truth first: nothing outside the expected set may appear (no invented or large-cap names), and every expected name must.
       const passed = got.length === want.length && got.every((t, i) => t === want[i]);
-      rows.push({ task: 'smart_money', case: c.label, target, passed, status: checked.status, flags: checked.flags ?? [], seconds: out.seconds });
+      rows.push({ task: 'smart_money', case: c.label, target, passed, status: checked.status, flags: checked.flags ?? [], ...measures(out) });
     }
     await sleep(PAUSE_MS);
   }
@@ -160,10 +164,10 @@ async function runOtherFeatures(provider: AiProvider, apiKey: string, model: str
       const spec = PROMPTS[set.feature as keyof typeof PROMPTS] as PromptSpec<unknown, unknown>;
       const rendered = spec.render(c.input);
       const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, spec.maxTokens);
-      if ('error' in out) rows.push({ task: set.feature, case: c.id, target, passed: false, status: 'error', flags: [], seconds: out.seconds, error: out.error });
+      if ('error' in out) rows.push({ task: set.feature, case: c.id, target, passed: false, status: 'error', flags: [], ...measures(out), error: out.error });
       else {
         const score = scoreAnswer(spec, c, out.text);
-        rows.push({ task: set.feature, case: c.id, target, passed: score.passed, status: score.passed ? 'ok' : 'failed', flags: score.reasons, seconds: out.seconds });
+        rows.push({ task: set.feature, case: c.id, target, passed: score.passed, status: score.passed ? 'ok' : 'failed', flags: score.reasons, ...measures(out) });
       }
       await sleep(PAUSE_MS);
     }
@@ -172,14 +176,21 @@ async function runOtherFeatures(provider: AiProvider, apiKey: string, model: str
 }
 
 function summarise(rows: Row[]) {
-  const out: Record<string, { chat: string; smart_money: string; other: Record<string, string>; errors: number }> = {};
+  const out: Record<string, { chat: string; smart_money: string; other: Record<string, string>; errors: number; usageRows: string; inputTokens: number | null; outputTokens: number | null; pricedRows: string; listPriceEstimateUsd: number | null }> = {};
   for (const target of new Set(rows.map((r) => r.target))) {
     const own = rows.filter((r) => r.target === target);
     const frac = (task: Row['task']) => `${own.filter((r) => r.task === task && r.passed).length}/${own.filter((r) => r.task === task).length}`;
+    const metered = own.filter((r) => r.inputTokens !== null && r.outputTokens !== null);
+    const priced = own.filter((r) => r.listPriceEstimateUsd !== null);
     out[target] = {
       chat: frac('chat'), smart_money: frac('smart_money'),
       other: Object.fromEntries(OTHER_SETS.map((set) => [set.feature, frac(set.feature)])),
       errors: own.filter((r) => r.status === 'error').length,
+      usageRows: `${metered.length}/${own.length}`,
+      inputTokens: metered.length ? metered.reduce((sum, r) => sum + r.inputTokens!, 0) : null,
+      outputTokens: metered.length ? metered.reduce((sum, r) => sum + r.outputTokens!, 0) : null,
+      pricedRows: `${priced.length}/${own.length}`,
+      listPriceEstimateUsd: priced.length ? priced.reduce((sum, r) => sum + r.listPriceEstimateUsd!, 0) : null,
     };
   }
   return out;
@@ -230,6 +241,18 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     const row = (ticker: string) => JSON.stringify([{ ticker, company: ticker === 'ATLM' ? 'Atlas Mesh' : 'Fakeco', backer: 'government', backerName: 'Air Force', catalyst: 'award' }]);
     expect(SMART_MONEY_EXTRACTION.check(row('ATLM'), input, rendered).status).toBe('ok');
     expect(SMART_MONEY_EXTRACTION.check(row('FAKE'), input, rendered).status).toBe('validation_failed');
+  });
+  it('keeps missing provider usage and price separate from measured zero', () => {
+    const row = (caseId: string, inputTokens: number | null, outputTokens: number | null, listPriceEstimateUsd: number | null): Row => ({
+      task: 'chat', case: caseId, target: 'groq:test', passed: true, status: 'ok', flags: [], seconds: 1,
+      inputTokens, outputTokens, listPriceEstimateUsd,
+    });
+    expect(summarise([row('measured', 100, 20, 0.0002), row('unmetered', null, null, null)])['groq:test']).toMatchObject({
+      usageRows: '1/2', inputTokens: 100, outputTokens: 20, pricedRows: '1/2', listPriceEstimateUsd: 0.0002,
+    });
+    expect(summarise([row('unknown', null, null, null)])['groq:test']).toMatchObject({
+      usageRows: '0/1', inputTokens: null, outputTokens: null, pricedRows: '0/1', listPriceEstimateUsd: null,
+    });
   });
 });
 
