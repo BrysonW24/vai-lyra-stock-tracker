@@ -21,8 +21,8 @@ what came back. This module turns that record into the scorecard the founder ask
       why      - it says what moved the session (led by, dragged, lifted - from the facts);
       watch    - it points at the names on the board (a ticker beside a setup word);
       plain    - short sentences (eighteen words or fewer on average);
-      lively   - verbs that move (jumped, slid, lagged, led), one every two sentences; the plain
-                 rose / fell / gained do not count - correct, and flat;
+      lively   - verbs that move (jumped, slid, lagged, led; wins, cuts, raises, launches), one
+                 every two sentences; the plain rose / fell / gained do not count - correct, and flat;
       clean    - no filler ("it is worth noting", "underscoring") and no stacked hedges.
     For a briefing item "why" is a real why-it-matters line and "watch" a real risks line.
     It is a proxy, deterministic and cheap, that catches the obvious failures: a read that recites,
@@ -97,7 +97,7 @@ _DRIVER_RE = re.compile(
     r"carri(?:ed)|carrying|behind the|accounted for)\b",
     re.IGNORECASE,
 )
-# Verbs that move - who did what, and how hard. The plain ones (rose, fell, gained, lost, added) are
+# Verbs that move - who did what, and how hard - in a market read and in company news. The plain ones (rose, fell, gained, lost, added) are
 # left out on purpose: they are correct and flat, and a read made only of them is a table in prose.
 _LIVELY_RE = re.compile(
     r"\b(?:surg(?:ed|es|ing)|jump(?:ed|s|ing)?|soar(?:ed|s|ing)?|rall(?:ied|ies|ying)|climb(?:ed|s|ing)?|"
@@ -106,7 +106,12 @@ _LIVELY_RE = re.compile(
     r"lagg(?:ed|ing)|lags?|dragg(?:ed|ing)|drags?|led|lead(?:s|ing)?|stall(?:ed|s|ing)?|"
     r"snap(?:ped|s|ping)?|bounc(?:ed|es|ing)|rebound(?:ed|s|ing)?|fad(?:ed|es|ing)|firm(?:ed|s|ing)|"
     r"crack(?:ed|s|ing)?|shed(?:s|ding)?|swung|swing(?:s|ing)?|shrugg(?:ed|ing)|hammer(?:ed|ing)|"
-    r"slip(?:ped|s|ping)?|sagg(?:ed|ing)|carri(?:ed|es)|carrying|buck(?:ed|ing)|outran|outpac(?:ed|ing))\b",
+    r"slip(?:ped|s|ping)?|sagg(?:ed|ing)|carri(?:ed|es)|carrying|buck(?:ed|ing)|outran|outpac(?:ed|ing)|"
+    # A company's news moves too: wins, cuts, raises, launches, buys, lands, signs, slashes.
+    r"wins?|won|winning|cut(?:s|ting)?|rais(?:es|ed|ing)|launch(?:es|ed|ing)?|buys?|bought|buying|"
+    r"land(?:s|ed|ing)?|sign(?:s|ed|ing)?|unveil(?:s|ed|ing)?|slash(?:es|ed|ing)?|hik(?:es|ed|ing)|"
+    r"boost(?:s|ed|ing)?|clinch(?:es|ed|ing)?|secur(?:es|ed|ing)|scrap(?:s|ped|ping)?|ax(?:es|ed|ing)|"
+    r"pour(?:s|ed|ing)?|ship(?:s|ped|ping)?|bet(?:s|ting)?|strik(?:es|ing)|struck|expand(?:s|ed|ing)?)\b",
     re.IGNORECASE,
 )
 # A setup word beside a ticker: the read is pointing at a name on the board.
