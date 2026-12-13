@@ -7,8 +7,12 @@ Three steps, each reported on its own line, never with a key in it:
   2. One synthetic generation and its four scores through the real tracer (langfuse_trace.Tracer),
      about 6 of the month's 50,000 units. Metadata only, like every trace: component "smoke", model
      "synthetic", no prompt and no answer.
-  3. Reads that trace back from the public API until it shows up (ingestion is asynchronous), up to
-     READ_ATTEMPTS tries.
+  3. Reads that generation back from the v2 observations API until it shows up (ingestion is
+     asynchronous): READ_ATTEMPTS tries, READ_WAIT_SECONDS apart, so at most 165 seconds of waiting.
+     Spans sent with x-langfuse-ingestion-version 4 go straight to Langfuse's events table, which is
+     what the v2 observations API reads. The legacy GET /api/public/traces/{id} reads the old traces
+     table and answers 404 on a v4 events-only project, so it is only a fallback for a Langfuse
+     without the v2 API.
 
 Every HTTP call is reported as its path, status and a short error class (never a body, never a
 header), with a key-shape check up front (swapped, quoted or mistyped keys) that never prints a key.
@@ -24,6 +28,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import urlsplit
@@ -33,8 +38,9 @@ import requests
 from workers.stock_scanner.langfuse_trace import Config, Tracer, auth_header, read_config
 
 CONFIGS_PATH = Path(__file__).resolve().parents[2] / "contracts" / "langfuse" / "score-configs.json"
-READ_ATTEMPTS = 9
-READ_WAIT_SECONDS = 10
+READ_ATTEMPTS = 12
+READ_WAIT_SECONDS = 15  # 11 waits x 15 s = 165 s at most
+OBSERVATIONS_PATH = "/api/public/v2/observations"
 TIMEOUT = (3.0, 10.0)
 SMOKE_SCORES = {"accuracy": 1.0, "faithfulness": 1.0, "zest": 1.0, "guard_pass": True}
 # Langfuse Cloud regions, asked (read-only) only when the configured host answers 401.
@@ -198,19 +204,40 @@ def ensure_score_configs(config: Config, get: Callable[..., Any], post: Callable
     return ok, created
 
 
-def read_back(config: Config, trace_id: str, get: Callable[..., Any], sleep: Callable[[float], Any]) -> dict[str, Any] | None:
-    """The trace as Langfuse stores it, or None when it never showed up."""
+def _iso(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def read_back(
+    config: Config, trace_id: str, get: Callable[..., Any], sleep: Callable[[float], Any], *, sent_at: datetime
+) -> dict[str, Any] | None:
+    """The smoke generation as Langfuse stores it, or None when it never showed up."""
+    params = {
+        "traceId": trace_id,
+        "fromStartTime": _iso(sent_at - timedelta(minutes=10)),
+        "toStartTime": _iso(sent_at + timedelta(minutes=30)),
+        "fields": "core,basic",
+        "limit": 10,
+    }
     for attempt in range(READ_ATTEMPTS):
         if attempt:
             sleep(READ_WAIT_SECONDS)
         try:
-            response = get(f"{config.base_url}/api/public/traces/{trace_id}", headers=_headers(config), timeout=TIMEOUT)
+            response = get(f"{config.base_url}{OBSERVATIONS_PATH}", params=params, headers=_headers(config), timeout=TIMEOUT)
+            status = getattr(response, "status_code", 0)
+            if status == 200:
+                rows = (response.json() or {}).get("data") or []
+                found = next((r for r in rows if isinstance(r, dict) and r.get("traceId") == trace_id), None)
+                if found is not None:
+                    return found
+            elif status == 404:
+                legacy = get(f"{config.base_url}/api/public/traces/{trace_id}", headers=_headers(config), timeout=TIMEOUT)
+                if getattr(legacy, "status_code", 0) == 200:
+                    body = legacy.json()
+                    if isinstance(body, dict) and body.get("id") == trace_id:
+                        return {"traceId": trace_id, "name": body.get("name"), "environment": body.get("environment"), "type": "TRACE"}
         except requests.RequestException:
             continue
-        if getattr(response, "status_code", 0) == 200:
-            body = response.json()
-            if isinstance(body, dict) and body.get("id") == trace_id:
-                return body
     return None
 
 
@@ -241,6 +268,7 @@ def main(
     out(f"langfuse-smoke: score configs {'ok' if configs_ok else 'FAILED'} (created: {', '.join(created) or 'none'})")
     report_calls()
 
+    sent_at = datetime.now(timezone.utc)
     delivery = Tracer(env=env, post=calls.post).emit_generation(
         name="smoke.check", component="smoke", provider="none", model="synthetic", latency_ms=1,
         input_tokens=1, output_tokens=1, outcome="ok", scores=SMOKE_SCORES, tags=["smoke"],
@@ -252,14 +280,13 @@ def main(
     if delivery.result != "sent":
         return 1
 
-    stored = read_back(config, delivery.trace_id, calls.get, sleep)
+    stored = read_back(config, delivery.trace_id, calls.get, sleep, sent_at=sent_at)
     reads = calls.take()
     if stored is None:
         last = f"; last read {reads[-1]}" if reads else ""
         out(f"langfuse-smoke: trace {delivery.trace_id} NOT readable after {READ_ATTEMPTS} tries{last}")
         return 1
-    scores = sorted(s.get("name", "?") for s in stored.get("scores") or [] if isinstance(s, dict))
-    out(f"langfuse-smoke: read back {stored.get('name')} in {stored.get('environment')}, scores: {', '.join(scores) or 'none yet'}")
+    out(f"langfuse-smoke: read back {stored.get('name')} ({stored.get('type')}) in {stored.get('environment')} after {len(reads)} read(s)")
     return 0 if configs_ok else 1
 
 
