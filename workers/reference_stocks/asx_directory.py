@@ -19,6 +19,7 @@ from workers.stock_scanner.app_client import SIGNATURE_HEADER, signature_header
 MAX_DIRECTORY = 5000
 PAGE_ROWS = 1000
 WRITE_ROWS = 100
+SIGNED_PURPOSE = "GET /api/reference/asx-directory"
 SYMBOL = re.compile(r"^[A-Z0-9-]{1,9}\.AX$")
 
 
@@ -52,7 +53,8 @@ def fetch_directory(base_url: str, secret: str, *, get: Callable[..., Any] = req
     try:
         response = get(
             f"{base_url.rstrip('/')}/api/reference/asx-directory",
-            headers={SIGNATURE_HEADER: signature_header(secret, int(clock()), "")}, timeout=60,
+            headers={SIGNATURE_HEADER: signature_header(secret, int(clock()), SIGNED_PURPOSE)},
+            timeout=60, allow_redirects=False,
         )
         body = response.json()
     except (requests.RequestException, ValueError) as exc:

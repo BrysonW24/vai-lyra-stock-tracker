@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 from workers.reference_stocks.asx_directory import (
-    DirectoryUnavailable, fetch_directory, persist_directory, validate_directory,
+    DirectoryUnavailable, SIGNED_PURPOSE, fetch_directory, persist_directory, validate_directory,
 )
 from workers.stock_scanner.app_client import SIGNATURE_HEADER, signature_header
 
@@ -76,8 +76,21 @@ def test_signed_fixed_app_read_returns_only_valid_asx_listings():
 
     assert fetch_directory("https://app.example/", SECRET, get=get, clock=lambda: 1700000000) == {"BHP.AX": "BHP Group"}
     assert calls[0][0] == "https://app.example/api/reference/asx-directory"
-    assert calls[0][1]["headers"] == {SIGNATURE_HEADER: signature_header(SECRET, 1700000000, "")}
+    assert calls[0][1]["headers"] == {SIGNATURE_HEADER: signature_header(SECRET, 1700000000, SIGNED_PURPOSE)}
     assert calls[0][1]["timeout"] == 60
+    assert calls[0][1]["allow_redirects"] is False
+
+
+def test_redirect_is_unavailable_without_a_followed_signed_request():
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append((url, kwargs))
+        return Response({}, 302)
+
+    with pytest.raises(DirectoryUnavailable, match="app_unavailable"):
+        fetch_directory("https://app.example", SECRET, get=get)
+    assert len(calls) == 1 and calls[0][1]["allow_redirects"] is False
 
 
 def test_disabled_or_missing_app_read_cannot_change_stored_rows():

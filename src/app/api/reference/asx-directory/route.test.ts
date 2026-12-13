@@ -12,6 +12,7 @@ import { GET } from './route';
 
 const SECRET = 'reference-directory-fixture-secret-32-chars';
 const URL = 'https://app.example/api/reference/asx-directory';
+const SIGNED_PURPOSE = 'GET /api/reference/asx-directory';
 const listing = { symbol: 'BHP.AX', name: 'BHP Group', exchange: 'ASX', currency: 'AUD' };
 
 function request(header?: string): NextRequest {
@@ -27,12 +28,14 @@ afterEach(() => vi.unstubAllEnvs());
 
 it('rejects unsigned and stale calls before the metered directory read', async () => {
   expect((await GET(request())).status).toBe(401);
-  expect((await GET(request(signatureHeader(SECRET, 1_700_000_000, '')))).status).toBe(401);
+  expect((await GET(request(signatureHeader(SECRET, 1_700_000_000, SIGNED_PURPOSE)))).status).toBe(401);
+  expect((await GET(request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), '')))).status).toBe(401);
+  expect((await GET(request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), 'GET /api/updates/publish')))).status).toBe(401);
   expect(source.directory).not.toHaveBeenCalled();
 });
 
 it('returns only the existing cached directory to a current signed service call', async () => {
-  const response = await GET(request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), '')));
+  const response = await GET(request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), SIGNED_PURPOSE)));
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   expect(await response.json()).toEqual({ ok: true, status: 'ready', stocks: [listing] });
@@ -40,7 +43,7 @@ it('returns only the existing cached directory to a current signed service call'
 });
 
 it('keeps the feed off and old rows untouched when disabled or unavailable', async () => {
-  const signed = () => request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), ''));
+  const signed = () => request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), SIGNED_PURPOSE));
   source.enabled.mockReturnValueOnce(false);
   expect(await (await GET(signed())).json()).toEqual({ ok: true, status: 'disabled', stocks: [] });
   expect(source.directory).not.toHaveBeenCalled();
@@ -54,5 +57,5 @@ it('keeps the feed off and old rows untouched when disabled or unavailable', asy
 
 it('refuses an oversized directory instead of truncating it into a partial exchange', async () => {
   source.directory.mockResolvedValueOnce(Array.from({ length: 5001 }, () => listing));
-  expect((await GET(request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), '')))).status).toBe(503);
+  expect((await GET(request(signatureHeader(SECRET, Math.floor(Date.now() / 1000), SIGNED_PURPOSE)))).status).toBe(503);
 });
