@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.245.0] - 2026-12-13
+
+A weekly test of the free AI models on every app prompt.
+
+### Changed
+
+- Every Monday the free models Lyra can use answer every app AI prompt against made-up facts. Each answer is checked by the app's own rules, and its speed, token count and dated list price are recorded. New free models found on Groq or Cloudflare are flagged for the founder to review; nothing is switched on by itself.
+- The model scorecard refuses a model that is not on the reviewed free list, or a remote address, unless spending is confirmed on purpose.
+
 ## [0.242.0] - 2026-12-13
 
 Bounded world-event source discovery.
@@ -4911,7 +4920,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.245.0...HEAD
+[0.245.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.245.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0
 [0.240.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.239.0...v0.240.0
