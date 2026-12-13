@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.294.0] - 2026-12-13
+
+The building blocks for simpler screens.
+
+### Changed
+
+- Groundwork for screens with far fewer words: one button style, a headline figure, a plain list row and a single small source line. No screen changes yet.
+
 ## [0.291.0] - 2026-12-13
 
 New sentences start new lines, beginning with four notices.
@@ -5253,7 +5261,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.291.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.294.0...HEAD
+[0.294.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.291.0...v0.294.0
 [0.291.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.291.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0

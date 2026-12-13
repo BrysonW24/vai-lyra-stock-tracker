@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // "New sentences, new lines" (lyra-ux/PATTERNS.md): finds reader copy that runs two sentences into
-// one string or one block of JSX text. Each join between two sentences counts once. The list in
-// tests/sentence-lines.json holds what was there when the rule arrived; it may only shrink.
+// one string or one block of JSX text. Each join between two sentences counts once. It also counts
+// builder talk in screen copy. tests/sentence-lines.json and tests/builder-talk.json hold what was
+// there when each rule arrived; a list may only shrink.
 // scripts/lib/__tests__/sentence-lines.test.mjs runs this over the tree in CI.
 //
 //   node scripts/check-sentence-lines.mjs            counts by area, and any file off the list
@@ -27,7 +28,17 @@ export const EXCLUDED = [
   /^src\/lib\/ai\/(prompts?|eval|evals|golden)(\/|[-.])/,
   /^src\/lib\/ai\/(system-prompt|chat-context|run-agent|user-context|card-grounding|tools\/index|guardrails\/injection)\.ts$/,
   /(^|\/)(prompt|prompts|golden|fixtures)(\/|\.tsx?$|-)/,
+  // Legal pages are documents, not notices: they stay out of both rules.
+  /^src\/app\/(privacy|terms|disclaimer|support)\//,
 ];
+
+export const BUILDER_LIST = path.join(ROOT, "tests/builder-talk.json");
+/** Words for whoever builds Lyra, not whoever reads it: where data is kept and how it is worked out. */
+const BUILDER = /\b(Supabase|Langfuse|Vercel|GitHub Actions|deterministic|this build|the worker|database|backend|server-side|server side|env(ironment)? var(iable)?s?|localStorage|deployment|migration|cron)\b/gi;
+/** Where that talk belongs: the how-it-works page and what draws it. */
+export const BUILDER_HOME = [/^src\/components\/HowLyraWorks\.tsx$/, /^src\/app\/account\/how-it-works\//];
+/** Only words in running text count: "supabase" as a mode name or an import is code. */
+export const builderWords = (text) => (/\S\s+\S+\s+\S/.test(text.trim()) ? (text.match(BUILDER) ?? []).length : 0);
 
 // An end mark, a space, a capital: "Vivacity.ai" and "$5.50" are one piece.
 const JOIN = /[a-z0-9)%"'’\]][.!?]["'’”)]? +(?=[A-Z"“])/g;
@@ -79,11 +90,11 @@ function jsxText(node, file) {
 }
 
 /** Every join in one file, with the line it starts on. */
-export function scanText(fileName, source) {
+export function scanText(fileName, source, measure = joins) {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, fileName.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const found = [];
   const note = (node, text) => {
-    const count = joins(text);
+    const count = measure(text);
     if (count) found.push({ line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, count, text: text.trim() });
   };
   const visit = (node, counted) => {
@@ -117,17 +128,24 @@ export function sourceFiles(root = ROOT) {
     .sort();
 }
 
-/** file -> joins, for every file that has any. */
-export function scanTree(root = ROOT) {
+/** file -> count, for every file that has any. */
+export function scanTree(root = ROOT, measure = joins, skip = []) {
   const counts = {};
   for (const name of sourceFiles(root)) {
-    const total = scanText(name, readFileSync(path.join(root, name), "utf8")).reduce((sum, hit) => sum + hit.count, 0);
+    if (skip.some((rule) => rule.test(name))) continue;
+    const total = scanText(name, readFileSync(path.join(root, name), "utf8"), measure).reduce((sum, hit) => sum + hit.count, 0);
     if (total) counts[name] = total;
   }
   return counts;
 }
 
-export const readList = () => (existsSync(LIST) ? JSON.parse(readFileSync(LIST, "utf8")) : {});
+export const readList = (list = LIST) => (existsSync(list) ? JSON.parse(readFileSync(list, "utf8")) : {});
+
+/** The two rules, each with its own list that may only shrink. */
+export const RULES = [
+  { name: "joined sentences", list: LIST, scan: (root) => scanTree(root), measure: joins },
+  { name: "builder talk", list: BUILDER_LIST, scan: (root) => scanTree(root, builderWords, BUILDER_HOME), measure: builderWords },
+];
 
 /** What differs from the list: more than allowed is a new break of the rule, less must be recorded. */
 export function compare(counts, list) {
@@ -161,24 +179,28 @@ export function byArea(counts) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [flag, target] = process.argv.slice(2);
-  if (flag === "--file") {
-    for (const hit of scanText(target, readFileSync(path.join(ROOT, target), "utf8"))) console.log(`${target}:${hit.line} (${hit.count}) ${hit.text.slice(0, 200)}`);
-  } else {
-    const counts = scanTree();
-    const { over, under } = compare(counts, readList());
+  let failed = false;
+  for (const rule of RULES) {
+    if (flag === "--file") {
+      for (const hit of scanText(target, readFileSync(path.join(ROOT, target), "utf8"), rule.measure)) console.log(`${target}:${hit.line} ${rule.name} (${hit.count}) ${hit.text.slice(0, 200)}`);
+      continue;
+    }
+    const counts = rule.scan(ROOT);
+    const { over, under } = compare(counts, readList(rule.list));
     if (flag === "--write") {
-      if (existsSync(LIST) && over.length) {
-        console.error("Not written: the list may only shrink. New joins:");
+      if (existsSync(rule.list) && over.length) {
+        console.error(`Not written: the ${rule.name} list may only shrink. New:`);
         for (const item of over) console.error(`  ${item.name}: ${item.now} (allowed ${item.allowed})`);
         process.exit(1);
       }
-      writeFileSync(LIST, `${JSON.stringify(counts, null, 2)}\n`);
+      writeFileSync(rule.list, `${JSON.stringify(counts, null, 2)}\n`);
     }
-    for (const area of byArea(counts)) console.log(`${area.name}: ${area.files} files, ${area.joins} joins`);
-    console.log(`all: ${Object.keys(counts).length} files, ${Object.values(counts).reduce((a, b) => a + b, 0)} joins`);
+    console.log(`${rule.name}: ${Object.keys(counts).length} files, ${Object.values(counts).reduce((a, b) => a + b, 0)}`);
+    for (const area of byArea(counts)) console.log(`  ${area.name}: ${area.files} files, ${area.joins}`);
     if (flag !== "--write" && (over.length || under.length)) {
+      failed = true;
       for (const item of [...over, ...under]) console.log(`  ${item.name}: ${item.now} (list says ${item.allowed})`);
-      process.exit(1);
     }
   }
+  if (failed) process.exit(1);
 }

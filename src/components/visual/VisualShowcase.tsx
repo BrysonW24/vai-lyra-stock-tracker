@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Action, HeadlineFigure, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
   ChangeList, DateRow, EvidenceDrawer, FigureTile, LevelBar, PartOfWholeBar,
@@ -46,6 +47,10 @@ export function VisualShowcase() {
       {frame('Change list', <ChangeList items={[{ name: 'NVDA', changePct: 2.3, asOf: now }, { name: 'AMD', changePct: -1.1, asOf: now }]} />)}
       {frame('Date row', <DateRow date="12 Dec" event="Example earnings date" names={['NVDA']} source="Example source" sourceHref="/welcome" />)}
       {frame('Evidence drawer', <EvidenceDrawer source="Example source" sourceHref="/welcome" readAt={now} computation="Illustrative score from five fabricated parts." />)}
+      {frame('Headline figure', <HeadlineFigure label="Price" value="$1,234,567.89" change="+2.3% today" tone="up" note="Example close, 11 Dec" />)}
+      {frame('Plain rows', <ul><PlainRow name="NVDA" value="+2.3%" tone="up" second="Example: score rose 6 to 70" href="/welcome" /><PlainRow name="Advanced Micro Devices" value="Unchanged" /></ul>)}
+      {frame('Actions', <div className="flex flex-wrap gap-2"><Action>Add a name</Action><Action quiet>Not now</Action></div>)}
+      {frame('Source line', <SourceLine source="Example prices, read 4:00pm" />)}
       {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
     </div>
   </main>;

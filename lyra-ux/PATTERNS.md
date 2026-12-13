@@ -25,8 +25,24 @@ not change, only the breaks. No sentence-shaped buttons.
 - Guard: `scripts/check-sentence-lines.mjs`, run by `scripts/lib/__tests__/sentence-lines.test.mjs`.
   `tests/sentence-lines.json` lists what was there when the rule arrived; it may only shrink. After
   converting a file, lower it with `node scripts/check-sentence-lines.mjs --write`.
+- Legal pages (privacy, terms, disclaimer, support) are documents and are not held to this rule.
+  A sent message (Telegram, email) takes the line breaks in its text.
 - Not scanned: tests, model prompts and eval cases, generated content, `version.ts`, comments, step
-  numbers, the Python workers and the static pages in `public/`.
+  numbers. The Python workers' messages and the static pages in `public/` are a later batch.
+
+## Screen kit
+
+Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an approved mockup.
+
+- `Action`: the one button style. One primary per screen at most; everything else is `quiet`. No
+  gradient, outline and text-link actions side by side.
+- `HeadlineFigure`: label, big number, change, one muted line.
+- `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+- `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+
+**Builder talk stays off the screen.** Where data is stored, how it is computed and what this build
+does not do never sit in the body of a screen: they go behind the how-it-works link. The same script
+counts them, with its own shrinking list (`tests/builder-talk.json`).
 
 ## Panels and cells
 
