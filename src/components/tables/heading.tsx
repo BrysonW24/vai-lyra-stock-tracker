@@ -57,11 +57,11 @@ export function sortedTableRows<T, K extends string>(
   }).map(({ row }) => row);
 }
 
-export function useTableSort<K extends string>() {
-  const [sort, setSort] = useState<TableSort<K>>(null);
+export function useTableSort<K extends string>(initial: TableSort<K> = null) {
+  const [sort, setSort] = useState<TableSort<K>>(initial);
   const toggle = (key: K) => setSort((current) => ({
     key,
     direction: current?.key === key && current.direction === 'ascending' ? 'descending' : 'ascending',
   }));
-  return { sort, toggle };
+  return { sort, toggle, clear: () => setSort(null) };
 }

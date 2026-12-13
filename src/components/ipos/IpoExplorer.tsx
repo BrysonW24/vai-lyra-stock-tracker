@@ -7,6 +7,7 @@ import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { DataMark } from '@/components/phone/DataLabel';
+import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import {
   compareIpoDates,
   ipoCategoryLabel,
@@ -83,6 +84,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const [statusFilter, setStatusFilter] = useState<IpoStatus | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<IpoCategory | 'all'>('all');
   const [sortKey, setSortKey] = useState<SortKey>('ipoDate');
+  const { sort: headingSort, toggle: toggleHeadingSort, clear: clearHeadingSort } = useTableSort<SortKey>();
   const [selected, setSelected] = useState<IpoCompany | null>(null);
   // The server cannot know the reader's zone: the first paint (server and client) is Sydney, the device zone replaces it after mount, so the order never hydrates differently.
   const [zone, setZone] = useState(DEFAULT_DAY_ZONE);
@@ -107,6 +109,18 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     // Real companies first, blank-check shells after them, each keeping the chosen order.
     return [...sorted.filter((i) => !isSpacUnit(i)), ...sorted.filter((i) => isSpacUnit(i))];
   }, [all, statusFilter, categoryFilter, sortKey, zone]);
+  // Keep blank-check shells after companies even when a desktop heading changes the order.
+  // The existing selector retains its calendar-aware soonest-first default.
+  const displayRows = useMemo(() => {
+    if (!headingSort) return rows;
+    const value = (ipo: IpoCompany, key: SortKey) => key === 'ipoDate'
+      ? /^\d{4}-\d{2}-\d{2}$/.test(ipo.ipoDate) ? ipo.ipoDate : null
+      : ipo[key];
+    return [
+      ...sortedTableRows(rows.filter((ipo) => !isSpacUnit(ipo)), headingSort, value),
+      ...sortedTableRows(rows.filter(isSpacUnit), headingSort, value),
+    ];
+  }, [rows, headingSort]);
 
   // Only sectors that have a deal in this set (row 637): a filter that returns nothing is not a choice.
   const SECTOR_ORDER: IpoCategory[] = ['mega_cap_platform', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech', 'uncategorised'];
@@ -263,7 +277,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'All sectors' : ipoCategoryLabel(c)}</option>)}
             </select>
-            <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={sortKey} onChange={(e) => { setSortKey(e.target.value as SortKey); clearHeadingSort(); }} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               <option value="valuationUsdM">Sort: Valuation</option>
               <option value="proceedsUsdM">Sort: Raised</option>
               {/* Live-synced rows don't carry return columns yet (the sync worker doesn't
@@ -289,21 +303,21 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           <table className="w-full text-left text-xs" data-ipo-table>
             <thead className="bg-chrome font-mono uppercase text-ink-3">
               <tr>
-                <th className="px-2 py-2 xl:px-3">Company</th>
-                <th className="px-2 py-2 xl:px-3">IPO Date</th>
-                <th className="px-2 py-2 xl:px-3">Status</th>
-                <th className="px-2 py-2 xl:px-3">Offer</th>
-                <th className="px-2 py-2 xl:px-3">Raised</th>
-                <th className="px-2 py-2 xl:px-3">Valuation</th>
-                <th className="px-2 py-2 xl:px-3">Return</th>
-                <th className="hidden px-2 py-2 xl:px-3 xl:table-cell">Revenue</th>
-                <th className="hidden px-2 py-2 xl:px-3 xl:table-cell">Growth</th>
-                <th className="hidden px-2 py-2 xl:px-3 xl:table-cell">Profit</th>
-                <th className="hidden px-2 py-2 xl:px-3 xl:table-cell">Sector</th>
+                <TableHeading label="Company" help="Company name; SPAC units stay after operating companies." className="px-2 py-2 xl:px-3" />
+                <TableHeading label="IPO Date" help="Scheduled or actual IPO date; missing dates sort last." className="px-2 py-2 xl:px-3" sortKey="ipoDate" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Status" help="Upcoming, priced or recently traded status." className="px-2 py-2 xl:px-3" />
+                <TableHeading label="Offer" help="Offer price when known; not a current market price." className="px-2 py-2 xl:px-3" />
+                <TableHeading label="Raised" help="Known proceeds in US dollars; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey="proceedsUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Valuation" help="Known valuation in US dollars; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey="valuationUsdM" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Return" help="Since-IPO return when tracked; missing figures sort last." className="px-2 py-2 xl:px-3" sortKey={withReturns.length ? 'returnSinceIpoPct' : undefined} sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Revenue" help="Reported revenue, when available." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
+                <TableHeading label="Growth" help="Reported revenue growth, when available; missing values sort last." className="hidden px-2 py-2 xl:px-3 xl:table-cell" sortKey="revenueGrowthPct" sort={headingSort} onSort={(key) => { setSortKey(key); toggleHeadingSort(key); }} />
+                <TableHeading label="Profit" help="Reported profitability, when known." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
+                <TableHeading label="Sector" help="Reported company sector." className="hidden px-2 py-2 xl:px-3 xl:table-cell" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((ipo) => (
+              {displayRows.map((ipo) => (
                 <tr key={ipo.symbol} className="cursor-pointer font-mono text-ink-title hover:bg-line/30" onClick={() => setSelected(ipo)}>
                   <td className="px-2 py-2 xl:px-3">
                     <div className="flex items-center gap-2">
