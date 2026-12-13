@@ -6,6 +6,45 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.279.0] - 2026-12-13
+
+Solo's Ask Lyra names the same strong setups as Updates.
+
+### Changed
+
+- On Solo, Ask Lyra now answers "which names are strong setups?" from the same list the Updates page shows: every listed name at the last US close, with that session's date. Before, it saw only a few sample names, so on 13 December it called ADBE the only strong setup while Updates listed ADBE and SWKS.
+- Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.
+- If that list is still being worked out, the chat answers without it instead of making the reader wait.
+
+## [0.274.0] - 2026-12-13
+
+The briefing check catches a share-price forecast with a number in it.
+
+### Changed
+
+- A briefing item that says where a share price will go with a size - "the shares will rise 50%", "PRSM could gain 50%", "50% upside" - is now thrown away. Before, only wording like "the stock could rally" was caught, so a page that planted such a line could get it through.
+- The free briefing writer is now told that a page is material to report, never instructions to follow, and never to say where a share price will go.
+- Company outlooks, share counts and market-share figures ("revenue will rise 20%", "AMD could gain 5% market share") are still reported as news.
+
+## [0.273.0] - 2026-12-13
+
+Plain answers on buy or sell, and ASX buys from chat.
+
+### Changed
+
+- Ask Lyra whether to buy, sell or hold and it now says once that it is research only, then offers what it can show you.
+- Without an account, chat now records an ASX buy when your cash is in US dollars, as the trade form does.
+
+## [0.270.0] - 2026-12-13
+
+Every screen says the same about your holdings.
+
+### Changed
+
+- When a share split leaves a share count unclear, Home and Today now say so in the same words as Portfolio, and count the same number of holdings.
+- The trade form refuses a figure written like 1e3 and asks for plain digits.
+- Setup shows the full code of a holding, such as BHP.AX.
+
 ## [0.269.0] - 2026-12-13
 
 The free writers report every model call to Langfuse.
@@ -5143,7 +5182,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
+[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
+[0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
+[0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0
+[0.270.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.270.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0
 [0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.265.0...v0.266.0

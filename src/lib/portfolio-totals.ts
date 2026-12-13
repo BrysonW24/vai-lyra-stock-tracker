@@ -91,11 +91,20 @@ export function totalsByCurrency(holdings: PortfolioHolding[]): CurrencyTotal[] 
   });
 }
 
-/** "1 holding not priced: BHP.AX", or null when everything has a price. */
+/** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
+export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
+  const names = holdings.filter((holding) => holding.splitUnclear).map((holding) => holding.symbol);
+  return names.length === 0 ? null : `Share count unclear after a split for ${names.join(', ')}. Left out of value, cost and gain`;
+}
+
+const notPricedNote = (holdings: PortfolioHolding[]): string | null => {
+  const missing = holdings.filter((holding) => !isPriced(holding) && !holding.splitUnclear).map((holding) => holding.symbol);
+  return missing.length === 0 ? null : `${missing.length} holding${missing.length === 1 ? '' : 's'} not priced: ${missing.join(', ')}`;
+};
+
+/** "1 holding not priced: BHP.AX" and/or the split sentence, or null when everything has a price. */
 export function unpricedNote(holdings: PortfolioHolding[]): string | null {
-  const missing = holdings.filter((holding) => !isPriced(holding)).map((holding) => holding.symbol);
-  if (missing.length === 0) return null;
-  return `${missing.length} holding${missing.length === 1 ? '' : 's'} not priced: ${missing.join(', ')}`;
+  return [notPricedNote(holdings), splitUnclearNote(holdings)].filter(Boolean).join('. ') || null;
 }
 
 /** Exchange rates for one day: how many US dollars one unit of each currency buys. USD is always 1. */
@@ -170,7 +179,8 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
     .filter((total) => total.currency !== currency && !converted.includes(total))
     .map((total) => `${formatCurrency(total.value, total.currency)} in ${total.currency} (no exchange rate applied)`);
   const usedRates = converted.map((total) => rateWords(total.currency, currency, fx as FxRates));
-  const left = [...others, unpricedNote(holdings)].filter(Boolean);
+  const left = [...others, notPricedNote(holdings)].filter(Boolean);
+  const unclear = splitUnclearNote(holdings);
   const coveredCurrencies = new Set([currency, ...converted.map((total) => total.currency)]);
   const covered = holdings.filter((holding) => isPriced(holding) && coveredCurrencies.has(currencyOf(holding)));
   // `holdings` stays the ones in the book's own currency: rankings and charts sort them by value, which
@@ -187,7 +197,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
     gainNote: gainNotes(covered),
     noGain: noGainWords(covered),
     doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
-    note: [inNote, left.length > 0 ? `Not in this total: ${left.join('; ')}` : null].filter(Boolean).join(' ') || null,
+    note: [inNote, left.length > 0 ? `Not in this total: ${left.join('; ')}${unclear ? '.' : ''}` : null, unclear && `${unclear}.`].filter(Boolean).join(' ') || null,
   };
 }
 

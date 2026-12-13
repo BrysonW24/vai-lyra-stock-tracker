@@ -48,7 +48,7 @@ export async function withSplits(
       if (!split || !note) return holding;
       changed = true;
       if (split.state === 'unknown') {
-        return { ...holding, marketValue: Number.NaN, unrealisedPnl: Number.NaN, unrealisedPnlPercent: Number.NaN, splitNote: note };
+        return { ...holding, marketValue: Number.NaN, unrealisedPnl: Number.NaN, unrealisedPnlPercent: Number.NaN, splitNote: note, splitUnclear: true };
       }
       const counted = inNewShares(holding.quantity, holding.averagePrice, split);
       const recent = nowMs - Date.parse(split.splits.at(-1)!.date) <= RECENT_MS;

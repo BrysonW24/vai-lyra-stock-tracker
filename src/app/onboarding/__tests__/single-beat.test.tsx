@@ -194,7 +194,7 @@ describe('answering one setup question later', () => {
     });
     window.history.replaceState(null, '', '/onboarding?beat=holdings');
     render(<OnboardingPage />);
-    expect(await screen.findByText('You already hold CBA. Change it in Portfolio.')).toBeTruthy();
+    expect(await screen.findByText('You already hold CBA.AX. Change it in Portfolio.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Shares of NVDA'), { target: { value: '5' } });
     fireEvent.click(await screen.findByText(/^continue$/i));
     await movedTo('watchlist');
