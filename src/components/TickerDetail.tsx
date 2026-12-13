@@ -13,6 +13,7 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
 import { FigureSource } from '@/components/FigureSource';
+import { SignalFigureSource } from '@/components/SignalFigureSource';
 import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
@@ -108,7 +109,11 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
               <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
-              <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
+              <div className="flex flex-wrap items-center justify-end gap-1 text-sm font-semibold md:text-base">
+                <span>{signal.score}/100</span>
+                <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
+                <SignalFigureSource id="A25" signal={signal} solo={solo} />
+              </div>
             </div>
             <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
@@ -163,15 +168,15 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
                     <span className="inline-flex items-center gap-1 text-ink-3">MACD Hist <MetricHelp moduleId="macd-histogram" /></span>
                     <span className="text-right text-ink-title">{formatNumber(signal.macdHistogram, 2)} {trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</span>
                     <span className="inline-flex items-center gap-1 text-ink-3">Volume ratio <MetricHelp moduleId="volume-confirmation" /></span>
-                    <span className="text-right text-ink-title">{formatNumber(signal.volumeRatio, 2)}x</span>
-                    <span className="inline-flex items-center gap-1 text-ink-3">60D low distance <MetricHelp moduleId="distance-from-low" /></span>
-                    <span className="text-right text-ink-title">{formatPercent(signal.distanceFromLow)}</span>
+                    <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">{formatNumber(signal.volumeRatio, 2)}x <SignalFigureSource id="A10" signal={signal} solo={solo} /></span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">{isStoredRead(signal, solo) ? '60-bar low distance' : '60D low distance'} <MetricHelp moduleId="distance-from-low" /></span>
+                    <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">{formatPercent(signal.distanceFromLow)} <SignalFigureSource id="A11" signal={signal} solo={solo} /></span>
                     <span className="inline-flex items-center gap-1 text-ink-3">MACD state <MetricHelp moduleId="macd" /></span>
                     <span className="text-right text-ink-title">{signal.macdState}</span>
                   </div>
                 </div>
                 <div>
-                  <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages <MetricHelp moduleId="moving-averages" /></p>
+                  <p className="inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages <MetricHelp moduleId="moving-averages" /> <SignalFigureSource id="A12" signal={signal} solo={solo} /></p>
                   <div className="mt-3 space-y-3">
                     <MetricBar label="20MA" value={signal.priceVsSma20} />
                     <MetricBar label="50MA" value={signal.priceVsSma50} />

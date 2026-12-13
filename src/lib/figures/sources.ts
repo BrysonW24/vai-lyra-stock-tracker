@@ -34,12 +34,57 @@ export const FIGURE_SOURCES: Record<string, FigureSourceText> = {
     how: 'Wilder RSI uses the daily closing prices. The change compares this RSI with the previous daily bar.',
     age: 'The data time is when Lyra read the available daily bars, which can remain unchanged between sessions.',
   },
+  A10: {
+    source: 'Yahoo Finance daily volume bars read by Lyra.',
+    how: 'The latest bar volume divided by the average of the last 20 daily bars. During an open session that bar is partial, so the ratio can understate a full day.',
+    age: 'The data time is when Lyra read the available daily bars; the current session can still be forming.',
+  },
+  A11: {
+    source: 'Yahoo Finance daily lows and closing prices read by Lyra.',
+    how: 'The closing price as a percentage above the lowest low of the last 60 daily bars.',
+    age: 'The data time is when Lyra read the available daily bars; the distance changes with price.',
+  },
+  A12: {
+    source: 'Yahoo Finance daily closing prices read by Lyra.',
+    how: 'The close compared with simple averages of the last 20, 50 and 200 daily closes, shown as signed percentages.',
+    age: 'The data time is when Lyra read the available daily bars; these averages change as bars arrive.',
+  },
+  A25: {
+    source: 'Lyra setup scores calculated from Yahoo Finance daily price and volume bars.',
+    how: 'The current score minus the score at the previous daily bar, in points. A missing previous score is displayed as zero change.',
+    age: 'The data time is when Lyra read the daily bars used for this calculation.',
+  },
 };
 
 export const STORED_HOURLY_RSI_SOURCE: FigureSourceText = {
   source: 'Lyra’s stored hourly market bars. The provider and read time were not stored with this RSI.',
   how: 'Wilder RSI uses the hourly closing prices from the last scanner run. The change compares adjacent hourly bars.',
   age: 'The candle time is the bar opening time, so it is not a source read time.',
+};
+
+export type SignalFigureId = 'A10' | 'A11' | 'A12' | 'A25';
+
+export const STORED_HOURLY_SIGNAL_SOURCES: Record<SignalFigureId, FigureSourceText> = {
+  A10: {
+    source: 'Lyra’s saved hourly market bars. The original provider and read time were not stored with this volume ratio.',
+    how: 'The saved hourly bar volume divided by the average of the last 20 hourly bars.',
+    age: 'The saved candle time is the bar opening time, not a source read time.',
+  },
+  A11: {
+    source: 'Lyra’s saved hourly market bars. The original provider and read time were not stored with this low-distance figure.',
+    how: 'The saved close as a percentage above the lowest low of the last 60 hourly bars, not 60 days.',
+    age: 'The saved candle time is the bar opening time, not a source read time.',
+  },
+  A12: {
+    source: 'Lyra’s saved hourly market bars. The original provider and read time were not stored with these averages.',
+    how: 'The saved close compared with simple averages of the last 20, 50 and 200 hourly closes.',
+    age: 'The saved candle time is the bar opening time, not a source read time.',
+  },
+  A25: {
+    source: 'Lyra’s saved scanner scores from hourly market bars. The original provider and read time were not stored with this change.',
+    how: 'The current saved score minus the previous saved scan score, in points. Scans may be more than an hour apart; a missing earlier score can be displayed as zero change.',
+    age: 'The saved candle time is the bar opening time, not a source read time.',
+  },
 };
 
 export function figureSourceText(id: string): FigureSourceText | null {

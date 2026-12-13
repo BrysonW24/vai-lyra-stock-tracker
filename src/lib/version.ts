@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.233.238',
+    date: '2026-12-13',
+    title: 'Signal figure sources follow the scored bars',
+    highlights: [
+      'Ticker and Radar detail explain the volume ratio, low distance, moving averages and score change beside their figures, using the daily or saved scan basis actually shown.',
+      'Saved scan notes say when the original provider and read time were not stored. Sample figures are identified as examples.',
+    ],
+  },
+  {
     version: '0.233.0',
     date: '2026-12-13',
     title: 'Solo setup skips unavailable alerts and phone forms read clearly',
