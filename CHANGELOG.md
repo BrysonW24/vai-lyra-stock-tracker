@@ -6,13 +6,23 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.241.0] - 2026-12-13
+## [0.242.0] - 2026-12-13
 
 Bounded world-event source discovery.
 
 ### Changed
 
 - Market Story has a disabled, hourly-cached link adapter for GDELT and Wikipedia Current Events. It only keeps matching claims from two independent original publishers with verified publication times; missing metadata leaves the Story unchanged.
+
+## [0.241.0] - 2026-12-13
+
+Consistent held shares and grouped research sources.
+
+### Changed
+
+- An unscored holding shows the same fractional share count as Portfolio and Trade Log, up to four decimal places.
+- Expert Home groups each setup row's sources and calculation basis behind a reachable control, with honest daily, saved-scan and sample states.
+- Radar detail explains the MACD source beside its value while retaining the separate volume, average and low-distance source disclosures.
 
 ## [0.240.0] - 2026-12-13
 
@@ -4901,7 +4911,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...HEAD
+[0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0
 [0.240.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.239.0...v0.240.0
 [0.238.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...v0.238.0

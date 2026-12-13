@@ -23,11 +23,21 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.241.0',
+    version: '0.242.0',
     date: '2026-12-13',
     title: 'Bounded world-event source discovery',
     highlights: [
       'Market Story has a disabled, hourly-cached link adapter for GDELT and Wikipedia Current Events. It only keeps matching claims from two independent original publishers with verified publication times; missing metadata leaves the Story unchanged.',
+    ],
+  },
+  {
+    version: '0.241.0',
+    date: '2026-12-13',
+    title: 'Consistent held shares and grouped research sources',
+    highlights: [
+      'An unscored holding shows the same fractional share count as Portfolio and Trade Log, up to four decimal places.',
+      'Expert Home groups each setup row\'s sources and calculation basis behind a reachable control, with honest daily, saved-scan and sample states.',
+      'Radar detail explains the MACD source beside its value while retaining the separate volume, average and low-distance source disclosures.',
     ],
   },
   {

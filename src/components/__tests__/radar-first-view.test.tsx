@@ -39,6 +39,7 @@ describe('the radar first view', () => {
     const line = container.querySelector('[data-first-view]')?.textContent ?? '';
     expect(line).toMatch(/Score runs from 0 to 100/);
     expect(line).toMatch(/Status is the engine's tag/);
+    expect(line).toContain('Explain gives the reasons and figure sources');
   });
 
   it('opens the full grid on More columns and remembers it', () => {

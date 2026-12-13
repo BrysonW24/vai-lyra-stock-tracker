@@ -26,6 +26,7 @@ import { IntelligenceTicker } from '@/components/IntelligenceTicker';
 import { Insight } from '@/components/Insight';
 import { MetricStrip } from '@/components/MetricStrip';
 import { SignalTable } from '@/components/SignalTable';
+import { HomeResearchFigureSource } from '@/components/HomeResearchFigureSource';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { LocalContextBar } from '@/components/LocalContextBar';
@@ -343,7 +344,8 @@ export default async function OverviewPage() {
               forcing sideways scrolling at 375px. Mirrors the SignalTable card shape. */}
           <div className="divide-y divide-line md:hidden">
             {strongSignals.map((signal) => (
-              <Link href={`/tickers/${signal.symbol}`} className="block px-3 py-2.5" key={signal.symbol}>
+              <div className="flex items-center gap-1 px-3 py-2.5" key={signal.symbol}>
+              <Link href={`/tickers/${signal.symbol}`} className="block min-w-0 flex-1" prefetch={false}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
@@ -360,6 +362,8 @@ export default async function OverviewPage() {
                   </div>
                 </div>
               </Link>
+              <HomeResearchFigureSource signal={signal} solo={soloMode} large />
+              </div>
             ))}
           </div>
           <div className="no-scrollbar hidden overflow-x-auto md:block">
@@ -385,7 +389,7 @@ export default async function OverviewPage() {
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-base font-semibold">{signal.score}</td>
-                    <td className={`px-3 py-2 ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
+                    <td className={`px-3 py-2 ${toneClass(signal.scoreDelta)}`}><span className="inline-flex items-center gap-1">{formatSignedNumber(signal.scoreDelta, 0)} <HomeResearchFigureSource signal={signal} solo={soloMode} /></span></td>
                     <td className="px-3 py-2">{formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)}</td>
                     <td className="px-3 py-2">{formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)}</td>
                     <td className="px-3 py-2">{formatNumber(signal.volumeRatio, 2)}x</td>
