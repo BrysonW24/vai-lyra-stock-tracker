@@ -40,7 +40,7 @@ test('welcome drawings at 375: every label inside its drawing, none under 12px',
 
 test('welcome at 375: the first hero button takes the full row', async ({ page }) => {
   await page.goto('/welcome');
-  const row = page.getByRole('link', { name: 'Look around first' }).locator('..');
+  const row = page.getByRole('button', { name: 'Look around first' }).locator('..');
   const first = row.locator(':scope > *').first();
   const widths = await Promise.all([row, first].map(async (el) => (await el.boundingBox())!.width));
   expect(widths[1]).toBeGreaterThanOrEqual(widths[0] - 1);
