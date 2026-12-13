@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.235.0',
+    date: '2026-12-13',
+    title: 'Touchable Briefing sources and a sourced ticker MACD',
+    highlights: [
+      'The Fun fact source in Briefing has a full 44px inline touch target on a phone.',
+      'The ticker MACD histogram explains which bars produced it and shows a read time when one is available. Stored and sample reads say what is known without inventing a provider time.',
+    ],
+  },
+  {
     version: '0.234.0',
     date: '2026-12-13',
     title: 'Same-run scan coverage and one plain glossary',

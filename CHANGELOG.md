@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.235.0] - 2026-12-13
+
+Touchable Briefing sources and a sourced ticker MACD.
+
+### Changed
+
+- The Fun fact source in Briefing has a full 44px inline touch target on a phone.
+- The ticker MACD histogram explains which bars produced it and shows a read time when one is available. Stored and sample reads say what is known without inventing a provider time.
+
 ## [0.234.0] - 2026-12-13
 
 Same-run scan coverage and one plain glossary.
@@ -4839,7 +4848,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...HEAD
+[0.235.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.235.0
 [0.234.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...v0.234.0
 [0.233.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.233.0
 [0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
