@@ -23,6 +23,7 @@ import { composeSystem, LYRA_GUARDRAILS, LYRA_IDENTITY } from '@/lib/ai/system-p
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { WorldRegion } from '@/lib/world/instruments';
+import { isPennyPrice, priceUsd } from '@/lib/preferences/penny';
 import { newsFactsText, type Headline, type IpoListing } from '@/lib/world/news';
 import { formatChange, notableHtml, regionHtml, regionsFor, sessionLabel, techPulseHtml, worldFactsText } from '@/lib/world/text';
 import { readIdFor } from './commands';
@@ -262,6 +263,37 @@ export function yourNamesHtml(holdings: ReadonlyArray<{ symbol: string; move: In
   return `💼 <b>${title}</b>\n${chips.join(' · ')}${unread ? `\n<i>${unread} could not be priced this time.</i>` : ''}`;
 }
 
+/** A scanned name's latest stored price, in its listing currency. */
+export interface ScannedPrice {
+  symbol: string;
+  price: number;
+  /** The trading day of that price, YYYY-MM-DD, when it is known. */
+  day: string | null;
+}
+
+export const MAX_PENNY_NAMES = 8;
+
+/**
+ * For someone who ticked penny stocks: the scanned names priced under US$5, cheapest first. A list of
+ * what is there and nothing else - an empty one is said, never padded, and an unreadable scan is said
+ * too. `audUsd` is US dollars per Australian dollar; without it an ASX price is not screened.
+ */
+export function pennyHtml(scanned: readonly ScannedPrice[] | null, audUsd?: number): string {
+  const title = '🪙 <b>Shares under US$5</b>';
+  if (!scanned) return `${title}\n<i>Lyra could not read share prices this time.</i>`;
+  const rates = { AUD: audUsd };
+  const found = scanned
+    .filter((name) => isPennyPrice(name.symbol, name.price, rates))
+    .map((name) => ({ ...name, usd: priceUsd(name.symbol, name.price, rates)! }))
+    .sort((a, b) => a.usd - b.usd || a.symbol.localeCompare(b.symbol));
+  if (!found.length) return `${title}\n<i>None of the names Lyra scans is under US$5 in its latest prices.</i>`;
+  const lines = found
+    .slice(0, MAX_PENNY_NAMES)
+    .map((name) => `• ${escapeHtml(name.symbol)} US$${name.usd.toFixed(2)}${name.day ? ` (${escapeHtml(sessionLabel(name.day))})` : ''}`);
+  const more = found.length - lines.length;
+  return `${title}\n${lines.join('\n')}${more > 0 ? `\n<i>and ${more} more.</i>` : ''}`;
+}
+
 /** Their names first, then what they have been asking about - added after, never instead. */
 export function namesBlocks(names: readonly string[], noticed: readonly string[], moveOf: (symbol: string) => InstrumentMove | null): string {
   const block = (symbols: readonly string[], title: string) => yourNamesHtml(symbols.map((symbol) => ({ symbol, move: moveOf(symbol) })), title);
@@ -284,7 +316,7 @@ function fit(parts: Array<{ html: string; drop: number }>): string {
  * One member's copy: the regions they follow first, their own names, then the rest. `member` null is
  * the copy for a group chat - nobody's names in it.
  */
-export function personalise(read: ComposedRead, member: Pick<CircleMember, 'topics'> | null, names: string = ''): string {
+export function personalise(read: ComposedRead, member: Pick<CircleMember, 'topics'> | null, names: string = '', penny: string = ''): string {
   const followed = new Set((member?.topics ?? []).map((topic) => TOPIC_REGION[topic]).filter(Boolean));
   const regions = [...read.regions].sort((a, b) => Number(followed.has(b.region)) - Number(followed.has(a.region)));
   const wantsIpos = !member || member.topics.length === 0 || member.topics.includes('ipos');
@@ -294,6 +326,7 @@ export function personalise(read: ComposedRead, member: Pick<CircleMember, 'topi
     { html: read.pulse, drop: 0 },
     ...regions.map((region) => ({ html: region.html, drop: region.region === 'macro' ? 4 : 0 })),
     { html: names, drop: 0 },
+    { html: penny, drop: 1 },
     { html: read.notable, drop: 3 },
     { html: wantsIpos ? read.ipos : '', drop: 5 },
     { html: read.news, drop: 6 },

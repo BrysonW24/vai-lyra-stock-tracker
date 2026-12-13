@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.287.0] - 2026-12-13
+
+Penny stocks have their own tick: shares under US$5.
+
+### Changed
+
+- Where you choose company sizes, in setup and when joining the Telegram circle, there is now a separate "Penny (under US$5 a share)" tick. It reads the share price, not the company value. "Micro" is now its own tick for companies worth under US$300 million. If you ticked the old "Penny / micro", you now have Micro only.
+- If you tick it, the radar opens with the shares under US$5 first and marks them, and your circle reads list the scanned names under US$5. When none are, the read says so.
+- The screen covers the names Lyra scans, and ASX prices are turned into US dollars at the day's rate. The briefing page is not ordered by it yet.
+
 ## [0.279.0] - 2026-12-13
 
 Solo's Ask Lyra names the same strong setups as Updates.
@@ -5182,7 +5192,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.287.0...HEAD
+[0.287.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.287.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0

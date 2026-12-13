@@ -11,9 +11,15 @@ import { normaliseAnswers, type Answers } from './floor';
 import choices from '../../../contracts/preferences/choices.json';
 import { DEFAULT_SCHEDULE, normaliseSchedule, type Schedule } from './schedule';
 
-export type CapTier = 'micro' | 'small' | 'mid' | 'large' | 'mega';
+/** 'penny' is a share price under US$5; the rest are bands of whole-company value. */
+export type CapTier = 'penny' | 'micro' | 'small' | 'mid' | 'large' | 'mega';
 
 export const CAP_TIERS = choices.capTiers as ReadonlyArray<{ id: CapTier; label: string; plain: string; minUsd: number; maxUsd: number | null }>;
+/** Everything a person can tick about size: the share-price tick first, then the company bands. */
+export const SIZE_TICKS: ReadonlyArray<{ id: CapTier; label: string; plain: string }> = [
+  ...(choices.priceTicks as ReadonlyArray<{ id: CapTier; label: string; plain: string }>),
+  ...CAP_TIERS,
+];
 export const SUBJECTS: readonly string[] = choices.subjects;
 export const REGIONS: readonly string[] = choices.regions;
 
@@ -70,7 +76,7 @@ export const EMPTY_PROFILE: PreferenceProfile = {
 };
 
 const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
-const TIER_IDS: ReadonlySet<string> = new Set(CAP_TIERS.map((tier) => tier.id));
+const TIER_IDS: ReadonlySet<string> = new Set(SIZE_TICKS.map((tier) => tier.id));
 
 const known = (raw: unknown, allowed: ReadonlySet<string>): string[] =>
   Array.isArray(raw) ? [...new Set(raw.filter((value): value is string => typeof value === 'string' && allowed.has(value)))] : [];

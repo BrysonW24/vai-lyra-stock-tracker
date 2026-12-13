@@ -3,6 +3,7 @@ import { getBriefings } from '@/lib/briefing-live';
 import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
 import { sendCircleRead } from '@/lib/circle/broadcast';
+import { getDashboardData } from '@/lib/data';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
 import { CircleStore, CircleStoreUnavailable, circleStoreConfigured } from '@/lib/circle/store';
 import { record } from '@/lib/messaging/ledger';
@@ -41,6 +42,13 @@ function updatesUrl(request: NextRequest): string {
   return `${(configured || request.nextUrl.origin).replace(/\/$/, '')}/updates`;
 }
 
+/** The scanner's own latest prices. Never the sample book: without a live read there is nothing to screen. */
+async function scannedPrices() {
+  const data = await getDashboardData();
+  if (data.mode !== 'supabase' || data.unavailable) return null;
+  return data.signals.map((signal) => ({ symbol: signal.symbol, price: signal.close, day: signal.priceDay ?? null }));
+}
+
 export async function POST(request: NextRequest) {
   const secret = publishSecret();
   if (!secret || !circleStoreConfigured()) return refuse('not_configured', 503);
@@ -71,6 +79,7 @@ export async function POST(request: NextRequest) {
         headlines: () => marketHeadlines(),
         ipos: () => ipoCalendar(),
         holdings: (symbols) => describeHoldings(symbols),
+        scannedPrices,
         circleOn: circleIsOn(config),
         groupChatId: config.groupChatId,
         updatesUrl: updatesUrl(request),

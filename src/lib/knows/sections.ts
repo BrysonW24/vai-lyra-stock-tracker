@@ -4,7 +4,7 @@
  * failed is `unavailable` - never an empty list, which would read as "Lyra holds nothing".
  */
 import type { KeptGroup } from '@/lib/knows/coverage';
-import { CAP_TIERS, NOTICED_DAYS, type PreferenceProfile } from '@/lib/preferences/profile';
+import { NOTICED_DAYS, SIZE_TICKS, type PreferenceProfile } from '@/lib/preferences/profile';
 import { WEEK } from '@/lib/preferences/schedule-settings';
 
 export type Home = 'account' | 'device';
@@ -235,7 +235,7 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
   };
   if (noticed === null) return unavailable(base);
   const { profile, capture } = noticed;
-  const sizes = profile?.capTiers.map((id) => CAP_TIERS.find((tier) => tier.id === id)?.label ?? id) ?? [];
+  const sizes = profile?.capTiers.map((id) => SIZE_TICKS.find((tier) => tier.id === id)?.label ?? id) ?? [];
   const lapses = (at: string) => new Date(Date.parse(at) + NOTICED_DAYS * 86_400_000).toISOString().slice(0, 10);
   const noticedFacts = (profile?.noticed ?? []).map((item) => ({
     label: `You asked about ${item.symbol}`,

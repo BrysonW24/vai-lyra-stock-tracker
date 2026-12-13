@@ -17,7 +17,8 @@ export type RequestKind = 'ticker' | 'coverage_tier' | FeedbackKind;
 export const REQUEST_LOGGED = 'Logged for the pilot, thank you. No date promised.';
 
 const TIER_PATTERNS: ReadonlyArray<[CapTier, RegExp]> = [
-  ['micro', /\b(?:penny|micro)(?:[ -]?caps?)?(?: stocks?)?\b/gi],
+  ['penny', /\bpenny(?:[ -]?caps?)?(?: stocks?)?\b/gi],
+  ['micro', /\bmicro(?:[ -]?caps?)?(?: stocks?)?\b/gi],
   ['small', /\bsmall[ -]?caps?\b/gi],
   ['mid', /\bmid[ -]?caps?\b/gi],
   ['mega', /\b(?:mega|ultra[ -]?large)[ -]?caps?\b/gi],
