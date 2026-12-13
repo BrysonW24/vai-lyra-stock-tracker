@@ -59,6 +59,12 @@ describe('POST /api/onboarding', () => {
     expect(writes[0].row.push_enabled).toBe(false);
   });
 
+  it('saves no hourly digest switch, which nothing sends, even when an older screen still posts one', async () => {
+    await send({ alerts: { strongSetupAlerts: true, dailyDigest: false, hourlyDigest: true } });
+    expect(columns('user_alert_preferences')).not.toContain('hourly_digest_enabled');
+    expect(writes[0].row).toMatchObject({ digest_enabled: false, frequency: 'daily' });
+  });
+
   it('refuses an empty body', async () => {
     expect((await send({})).ok).toBe(false);
     expect(writes).toEqual([]);

@@ -1,4 +1,4 @@
-# Get Lyra alerts on your phone - urgent pings + hourly summaries
+# Get Lyra alerts on your phone - urgent pings + daily summaries
 
 By the end of this walkthrough your phone buzzes when the scanner finds a strong setup, when a
 signal it previously flagged falls apart, or when a holding or watchlist stock moves through a

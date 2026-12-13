@@ -172,9 +172,8 @@ export async function POST(request: NextRequest) {
             theme_alerts: body.alerts.themeAlerts,
             watchlist_movement_alerts: body.alerts.watchlistMovementAlerts,
             portfolio_movement_alerts: body.alerts.portfolioMovementAlerts,
-            digest_enabled: Boolean(body.alerts.dailyDigest || body.alerts.hourlyDigest),
-            frequency: body.alerts.hourlyDigest ? 'hourly' : 'daily',
-            hourly_digest_enabled: body.alerts.hourlyDigest,
+            digest_enabled: Boolean(body.alerts.dailyDigest),
+            frequency: 'daily',
             weekly_digest_enabled: true,
             digest_time: body.alerts.digestTime || '08:00',
             updated_at: new Date().toISOString(),
@@ -284,10 +283,7 @@ async function readSavedAlerts(supabase: ServerClient, userId: string): Promise<
     orderApprovalAlerts: on(row.order_approval_alerts, DEFAULT_ALERTS.orderApprovalAlerts),
     macroAlerts: on(row.macro_alerts, DEFAULT_ALERTS.macroAlerts),
     themeAlerts: on(row.theme_alerts, DEFAULT_ALERTS.themeAlerts),
-    // Saved as one "digest on" flag plus the hourly flag; read back the same way, so saving what was
-    // read changes nothing.
     dailyDigest: on(row.digest_enabled, DEFAULT_ALERTS.dailyDigest),
-    hourlyDigest: on(row.hourly_digest_enabled, false),
     minSignalScore: toNumber(row.min_signal_score) ?? DEFAULT_ALERTS.minSignalScore,
     digestTime: typeof row.digest_time === 'string' && row.digest_time ? row.digest_time.slice(0, 5) : DEFAULT_ALERTS.digestTime,
   };

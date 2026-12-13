@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.282.0] - 2026-12-13
+
+The scout lists only its free sources, and memory limits hold everywhere.
+
+### Changed
+
+- The scout now lists 37 free sources. The 63 that needed a paid key or X access, and were never read, are gone, and How Lyra works counts the feeds from that list.
+- The limit of 40 remembered facts, and their one-year life, are now held by the database as well as the app.
+- The "Hourly digest" alert switch is gone: nothing ever sent an hourly digest. The daily digest is unchanged.
+- The nightly job no longer builds a score-component table that no screen or message read.
+
 ## [0.279.0] - 2026-12-13
 
 Solo's Ask Lyra names the same strong setups as Updates.
@@ -5182,7 +5193,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.282.0...HEAD
+[0.282.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.282.0
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0

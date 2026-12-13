@@ -79,6 +79,8 @@ echo "migrate-from-zero: asserting a chat buy keeps its fee and day, and undo re
 $PSQL -f scripts/trade-fee-day.sql
 echo "migrate-from-zero: asserting setup adds a ticker once under its lock and leaves lots alone (scripts/add-holdings-if-absent.sql)"
 $PSQL -f scripts/add-holdings-if-absent.sql
+echo "migrate-from-zero: asserting the reader-memory cap and expiry hold on a direct write (scripts/person-facts-limits.sql)"
+$PSQL -f scripts/person-facts-limits.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""

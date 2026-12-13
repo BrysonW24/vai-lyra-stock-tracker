@@ -68,7 +68,8 @@ export async function rememberFact(client: SupabaseClient, userId: string, raw: 
   if (held.value.length >= MAX_FACTS) return { ok: false, reason: 'full' };
 
   const { data, error } = await client.from('person_facts').insert({ user_id: userId, fact, source }).select(COLUMNS).single();
-  if (error) return failure(error);
+  // Migration 109 holds the same cap in the database: two tabs saving the 40th at once meet it there.
+  if (error) return /person_facts_full/.test(error.message ?? '') ? { ok: false, reason: 'full' } : failure(error);
   return { ok: true, value: toFact(data as Record<string, unknown>) };
 }
 
