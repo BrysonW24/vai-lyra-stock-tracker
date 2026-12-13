@@ -1,3 +1,4 @@
+import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
@@ -222,7 +223,7 @@ export function SimpleHome({
                 }
                 supportWraps
                 support={<span className="inline-flex flex-wrap items-center gap-1">
-                  <span>{statusLabel(signal.status)} - score {formatNumber(signal.score, 0)}, RSI {formatNumber(signal.rsi, 0)}</span>
+                  <span>{statusLabel(signal.status)} - score {formatNumber(signal.score, 0)}, RSI {formatNumber(signal.rsi, 0)} <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /></span>
                   <RsiFigureSource signal={signal} solo={data.mode !== 'supabase'} />
                 </span>}
                 figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
