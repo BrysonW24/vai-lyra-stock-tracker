@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.234.1',
+    date: '2026-12-13',
+    title: 'Groq model discovery joins the free bake-off',
+    highlights: [
+      'The weekly open-model review lists newly available Groq IDs alongside Cloudflare text models, with separate unavailable states and human free-tier review before any model is tested or served.',
+    ],
+  },
+  {
     version: '0.234.0',
     date: '2026-12-13',
     title: 'Open-model checks cover every app prompt',

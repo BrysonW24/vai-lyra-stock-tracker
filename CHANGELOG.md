@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.234.1] - 2026-12-13
+
+Groq model discovery joins the free bake-off.
+
+### Changed
+
+- The weekly open-model review lists newly available Groq IDs alongside Cloudflare text models, with separate unavailable states and human free-tier review before any model is tested or served.
+
 ## [0.234.0] - 2026-12-13
 
 Open-model checks cover every app prompt.
@@ -4838,7 +4846,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.1...HEAD
+[0.234.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.234.1
 [0.234.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...v0.234.0
 [0.233.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.233.0
 [0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0
