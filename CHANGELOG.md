@@ -35,6 +35,16 @@ Plain answers on buy or sell, and ASX buys from chat.
 - Ask Lyra whether to buy, sell or hold and it now says once that it is research only, then offers what it can show you.
 - Without an account, chat now records an ASX buy when your cash is in US dollars, as the trade form does.
 
+## [0.272.0] - 2026-12-13
+
+The Langfuse check says why it failed.
+
+### Changed
+
+- The hand-started Langfuse check now names each call it made, with the status that came back and a short reason (a wrong key, a wrong host, a rejected payload or a network error), so a failed run shows which one it was.
+- It checks the keys look like Langfuse keys (swapped, quoted or broken keys are named) and, when the host refuses them, asks the other Langfuse regions whether the keys belong there. It never prints a key, a header or a reply body.
+- It now reads the test trace back the way Langfuse stores it today, and waits up to about three minutes for it, so a working setup passes instead of timing out.
+
 ## [0.270.0] - 2026-12-13
 
 Every screen says the same about your holdings.
@@ -5185,7 +5195,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
-[0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0
+[0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.272.0...v0.273.0
+[0.272.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.272.0
 [0.270.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.270.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0

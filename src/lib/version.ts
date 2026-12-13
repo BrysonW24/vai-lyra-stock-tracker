@@ -52,6 +52,16 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.272.0',
+    date: '2026-12-13',
+    title: 'The Langfuse check says why it failed',
+    highlights: [
+      'The hand-started Langfuse check now names each call it made, with the status that came back and a short reason (a wrong key, a wrong host, a rejected payload or a network error), so a failed run shows which one it was.',
+      'It checks the keys look like Langfuse keys (swapped, quoted or broken keys are named) and, when the host refuses them, asks the other Langfuse regions whether the keys belong there. It never prints a key, a header or a reply body.',
+      'It now reads the test trace back the way Langfuse stores it today, and waits up to about three minutes for it, so a working setup passes instead of timing out.',
+    ],
+  },
+  {
     version: '0.270.0',
     date: '2026-12-13',
     title: 'Every screen says the same about your holdings',

@@ -61,7 +61,12 @@ The step that runs the job needs the Langfuse variables in its `env` (see `.gith
 
 `contracts/langfuse/score-configs.json` defines the four score configs: accuracy, faithfulness and zest (numeric 0 to 1), and guard_pass (boolean). Both test suites hold that file to the tracers' score names.
 
-`.github/workflows/langfuse-smoke.yml` is hand-started only. It creates any missing score config by name, sends one synthetic trace with its four scores (about 6 units) in the `smoke` environment, and reads that trace back from the public API. Run it once after the keys or the host change. A green run is the proof that tracing works.
+`.github/workflows/langfuse-smoke.yml` is hand-started only. It creates any missing score config by name, sends one synthetic trace with its four scores (about 6 units) in the `smoke` environment, and reads the generation back from the v2 observations API (`/api/public/v2/observations?traceId=...`): up to 12 tries 15 seconds apart, so at most 165 seconds of waiting. The tracers send with `x-langfuse-ingestion-version: 4`, which writes straight to Langfuse's events table; the legacy `GET /api/public/traces/{id}` reads the old traces table and answers 404 on a v4 events-only project such as this one, so the smoke uses it only as a fallback when the v2 API is missing. The scores are proven by the ingestion reply (accepted, no item rejected), because the v2 scores API is also unavailable in events-only mode. Run it once after the keys or the host change. A green run is the proof that tracing works.
+
+When it fails, each line under a step names one HTTP call: its path, the status and a short reason (`401 unauthorized`, `404 not found`, `payload rejected`, or a network error such as `ConnectionError`), and the count of items Langfuse turned down inside an accepted reply. It never prints a body, a header or a key. The `keys` line says whether the keys look like Langfuse keys: swapped, wrapped in quotes or holding a space are each named. It shows only the public key's last four characters, to match against the project's API keys page. After a 401, it asks the other Langfuse Cloud regions (read-only) and says which one accepts the keys, or that none does:
+
+- `the keys work on <host>`: the keys belong to a project in another region. Either set `LANGFUSE_BASE_URL` to that host, or create keys in the project at the configured host.
+- `no Langfuse Cloud region accepts these keys`: the pair is mistyped, revoked, or mixed from two projects. Copy both keys again from the same project's API keys page.
 
 ## Reading the traces
 
