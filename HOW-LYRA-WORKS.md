@@ -63,15 +63,13 @@ There is no "mode" flag. The presence of two env vars decides everything
 callers**; a user's own BYOK key always works, even signed-out. An anonymous visitor can never
 burn Lyra's key - a financial-DoS fence (`src/lib/ai/credentials.ts:56-91`).
 
-**Per-user AI entitlement (the trial).** Within a Community deployment that has a hosted key, the
-house key is not handed to *everyone* signed in - only to users who are **AI-included**: inside
-their **14-day free trial** (from account `created_at`) or holding a standing grant
-(`profiles.ai_included`, for the founder / a future paid tier). A signed-in user past their trial
-is **BYOK-only**, exactly like Solo - they keep the entire product (scan, portfolio, notifications)
-and just add their own key for chat. So "who Lyra pays for" is a per-user decision, not a
-deployment-wide one (`src/lib/ai/entitlement.ts`, gated in `resolveAiCredentials` via
-`guardAiRoute`). The scanner and notifications never need an AI key, so a lapsed trial costs the
-user nothing but the chat.
+**Per-user AI entitlement (no trial).** Every signed-in account is **AI-included**, for good: Lyra
+is a free app for friends, so there is no trial, no clock and nothing lapses (founder, 13 Dec 2026).
+Anonymous callers are never included, so a key Lyra pays for still needs a verified session, and
+every spend limit and guard still applies. Which components may use a paid key at all is set by the
+switch file (`src/lib/ai/ai-components.json`); today every component is `open`, so the free pool of
+open models answers everyone. A reader may still add their own key in Settings if they choose
+(`src/lib/ai/entitlement.ts`, gated in `resolveAiCredentials` via `guardAiRoute`).
 
 ```mermaid
 flowchart TD

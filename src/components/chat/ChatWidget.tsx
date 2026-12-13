@@ -102,10 +102,9 @@ interface AiRuntimeStatus {
   hostedOpenAi: boolean;
   hostedOpenAiModel: string;
   sharedGoogle: boolean;
-  // Per-user entitlement from /api/ai/status (2026-07-27 audit V5 fix). hostedAvailable = the
-  // deployment has a hosted key AND this user is entitled (inside trial or granted). Gating the chat
-  // on this instead of the deployment-level hostedOpenAi stops a lapsed-trial user seeing a
-  // working-looking chat that only errors on send. Optional: the anonymous status shape omits them.
+  // Per-user facts from /api/ai/status (2026-07-27 audit V5 fix). hostedAvailable = the deployment
+  // has a hosted key AND this caller is included (every signed-in account is, with no trial).
+  // Optional: the anonymous status shape omits them.
   hostedAvailable?: boolean;
   hostedKeyOnDeployment?: boolean;
   aiIncluded?: boolean;

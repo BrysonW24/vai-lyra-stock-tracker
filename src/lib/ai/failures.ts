@@ -8,7 +8,7 @@ export type AiFailureReason =
   | 'provider_rate_limited'
   | 'provider_unavailable'
   | 'empty_response'
-  // no_key: creds resolved to source:'none' (lapsed trial / no BYOK). budget: the hosted-key day
+  // no_key: creds resolved to source:'none' (no house key for this caller / no BYOK). budget: the hosted-key day
   // ceiling was hit. Both are returned by the AI routes and want their own 'add your key' / 'come
   // back tomorrow' copy rather than the generic 'error' fallback (2026-07-27 audit V5 fix).
   | 'no_key'
