@@ -9,7 +9,7 @@ export function CallRecordPanel({ rows }: { rows: CallRow[] | null }) {
     <div className="terminal-panel-soft rounded-panel p-3">
       <h2 className="text-xs font-semibold text-ink">Call record</h2>
       <p className="mt-1 text-[11px] text-ink-3">
-        Each exit, trim or wait call your home screen showed, and how the price moved 5, 20 and 60 trading days later. For you only. A price move is not a
+        What your home screen called for on your holdings (exits, trims and waits), and how each price moved 5, 20 and 60 trading days later. For you only. A price move is not a
         verdict on the call.
       </p>
       {rows === null ? (

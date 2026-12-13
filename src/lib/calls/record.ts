@@ -9,6 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CallRow } from '@/lib/calls/summary';
 import type { PortfolioAction, PortfolioActionKind } from '@/lib/portfolio-actions';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import type { PortfolioHolding } from '@/types/scanner';
 
 export type Call = 'exit' | 'trim' | 'wait';
@@ -105,4 +106,13 @@ export async function loadCalls(client: SupabaseClient | null, userId: string): 
     if (data.length < PAGE) break;
   }
   return rows;
+}
+
+/** `loadCalls` for the owner page: the record is one panel there, so no fault in it may take the page down. */
+export async function ownerCalls(userId: string): Promise<CallRow[] | null> {
+  try {
+    return await loadCalls(createSupabaseServiceClient(), userId);
+  } catch {
+    return null;
+  }
 }

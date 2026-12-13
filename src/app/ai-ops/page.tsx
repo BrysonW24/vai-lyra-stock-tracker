@@ -1,6 +1,6 @@
-import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/server';
+import { getSessionUser } from '@/lib/supabase/server';
 import { CallRecordPanel } from '@/components/ai-ops/CallRecordPanel';
-import { loadCalls } from '@/lib/calls/record';
+import { ownerCalls } from '@/lib/calls/record';
 import { isFounder } from '@/lib/auth/founder';
 import { loadRunHistory, HISTORY_DAYS } from '@/lib/ai/run-history';
 import { aggregateAiRuns } from '@/lib/ai/metrics';
@@ -67,7 +67,7 @@ export default async function AiOpsPage() {
   const breakers = providerBreakerStatus();
   const breakerEntries = Object.entries(breakers);
   // The founder's own calls only (the page is already founder-gated); null says the read failed.
-  const calls = await loadCalls(createSupabaseServiceClient(), user.id);
+  const calls = await ownerCalls(user.id);
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 p-4">
