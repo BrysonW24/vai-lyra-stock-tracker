@@ -45,7 +45,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
 
   await heading(/Choose your trading strategy/);
   await button('Continue').click();
-  await heading(/operating context/);
+  await heading(/Your money \(optional\)/);
   await expect(page.getByText('Setup · 6/6').first()).toBeVisible();
   await button('Continue').click();
   // Capital is Solo's last question: there is no unavailable Alerts step.

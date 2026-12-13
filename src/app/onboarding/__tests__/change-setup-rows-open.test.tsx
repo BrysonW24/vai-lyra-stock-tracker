@@ -157,7 +157,7 @@ describe('"Change my setup" rows (V5B-122)', () => {
   it('Money to invest opens on the saved figure and saves a changed one', async () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 25000 } });
     load('/onboarding?beat=capital&only=1');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Set your operating context.' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your money (optional)' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
     const cash = (await screen.findByLabelText(/^Cash available/)) as HTMLInputElement;
     expect(cash.value).toBe('25,000');

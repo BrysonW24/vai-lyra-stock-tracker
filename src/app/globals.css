@@ -65,6 +65,29 @@ textarea::placeholder {
   }
 }
 
+/* Setup's desktop action stays in one place while short questions change. Long
+   answers and errors grow the form and keep normal page scrolling; nothing is overlaid. */
+@media (min-width: 1024px) and (min-height: 700px) {
+  .setup-question-column {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 138px);
+  }
+
+  [data-setup-action-region],
+  [data-setup-action-region] > div,
+  [data-setup-action-region] > div > div:first-child,
+  [data-setup-action-region] [data-setup-form] {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+
+  [data-setup-action-region] [data-setup-primary] {
+    margin-top: auto !important;
+  }
+}
+
 /*
  * Dark glassmorphism base: a deep navy-charcoal canvas with soft ambient
  * aurora glows (electric blue / teal / violet) sitting behind frosted panels,

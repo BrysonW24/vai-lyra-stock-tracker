@@ -200,7 +200,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
   // wrap of compact option pills, so the whole step is visible at a glance and
   // nothing collapses, expands, or auto-scrolls out from under the user.
   return (
-    <div className="space-y-3">
+    <div data-setup-form className="space-y-3">
       {/* No "0/1" counter here (audit V4-018): the button below says how many answers are left. */}
       <p className="text-sm leading-snug text-ink-2">{subtitle}</p>
       {olderSetup && (
@@ -244,10 +244,19 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
         })}
       </div>
 
+      {/* Before the gate is answered the step is sparse - let the Lyra mark idle in
+          the empty space above the action. It unmounts the moment a branch fills the screen. */}
+      {!profile.tradedBefore && (
+        <div className="flex justify-center pt-10">
+          <LyraIdle caption="pick one to begin" />
+        </div>
+      )}
+
       <button
+        data-setup-primary
         onClick={onNext}
         disabled={!allAnswered}
-        className={`min-h-[44px] w-full rounded-cell border px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] transition ${
+        className={`min-h-[44px] w-full rounded-cell border px-4 py-2.5 text-sm font-semibold transition ${
           allAnswered
             ? // The same solid Continue every other setup step ends on (audit V4-089).
               'border-transparent bg-[image:var(--lyra-cta-gradient)] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] hover:brightness-110'
@@ -260,14 +269,6 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
             ? 'Choose an answer to continue'
             : `Answer ${activeQuestions.length - answeredCount} more to continue`}
       </button>
-
-      {/* Before the gate is answered the step is sparse - let the Lyra mark idle in
-          the empty space. It unmounts the moment a branch fills the screen. */}
-      {!profile.tradedBefore && (
-        <div className="flex justify-center pt-10">
-          <LyraIdle caption="pick one to begin" />
-        </div>
-      )}
     </div>
   );
 }
