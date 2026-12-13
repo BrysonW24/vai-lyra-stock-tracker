@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.248.0',
+    date: '2026-12-13',
+    title: 'Livelier free reads and briefing items',
+    highlights: [
+      'The free market read is asked for the story, not the table: at most four figures in the whole read and two in a sentence, sentences under twenty words, verbs that say who did what, and no filler words.',
+      'Briefing items are written like a wire report: the subject, a verb that moves, then the fact, with a concrete why-it-matters line and a specific risk.',
+      'Lively verbs like soared, popped, plunged and tumbled now have their direction checked against the facts, so colour reaches readers only when it points the right way.',
+    ],
+  },
+  {
     version: '0.246.0',
     date: '2026-12-13',
     title: 'A scorecard for the free writers',

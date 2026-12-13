@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.248.0] - 2026-12-13
+
+Livelier free reads and briefing items.
+
+### Changed
+
+- The free market read is asked for the story, not the table: at most four figures in the whole read and two in a sentence, sentences under twenty words, verbs that say who did what, and no filler words.
+- Briefing items are written like a wire report: the subject, a verb that moves, then the fact, with a concrete why-it-matters line and a specific risk.
+- Lively verbs like soared, popped, plunged and tumbled now have their direction checked against the facts, so colour reaches readers only when it points the right way.
+
 ## [0.246.0] - 2026-12-13
 
 A scorecard for the free writers.
@@ -4930,7 +4940,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.246.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.248.0...HEAD
+[0.248.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.246.0...v0.248.0
 [0.246.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.246.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
