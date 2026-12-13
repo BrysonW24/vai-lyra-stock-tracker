@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.237.0',
+    date: '2026-12-13',
+    title: 'Steady, readable setup actions',
+    highlights: [
+      'Desktop setup keeps Continue at a consistent baseline when the question fits and scrolls for longer answers or errors. The money question uses plain wording, and setup actions use sentence case.',
+    ],
+  },
+  {
     version: '0.236.0',
     date: '2026-12-13',
     title: 'Corroborated world events and clearer Trade Plan inputs',
