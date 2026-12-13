@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.234.0',
+    date: '2026-12-13',
+    title: 'Open-model checks cover every app prompt',
+    highlights: [
+      'The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare models for human review.',
+      'The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.',
+    ],
+  },
+  {
     version: '0.233.0',
     date: '2026-12-13',
     title: 'Solo setup skips unavailable alerts and phone forms read clearly',
