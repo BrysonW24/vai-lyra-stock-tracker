@@ -23,6 +23,7 @@ import { chargeFreeCaps, completeFromPool, freePoolAvailable, POOL_DEADLINE_MS, 
 import { detectInjectionAttempt, isolateExternalContent } from '@/lib/ai/guardrails/injection';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import { withTraceLabels } from '@/lib/ai/langfuse/labels';
+import { countAiOutcome } from '@/lib/ai/usage';
 import { composeSystem, LYRA_GUARDRAILS, LYRA_IDENTITY } from '@/lib/ai/system-prompt';
 import { demoDashboardData } from '@/lib/demo-data';
 import { buildLiveSignal } from '@/lib/live-signals';
@@ -288,7 +289,10 @@ export async function converse(
   const completion = await withTraceLabels({ component: 'circle_chat' }, () =>
     deps.complete({ system, prompt, maxTokens: MAX_ANSWER_TOKENS, temperature: 0.3 }, left),
   );
-  if (!completion.ok) return { text: figuresOnly(question, snapshot, holdingLines, 'busy'), outcome: 'figures', model: null };
+  if (!completion.ok) {
+    void countAiOutcome('circle_chat', 'pool', 'n/a', 'fell_figures');
+    return { text: figuresOnly(question, snapshot, holdingLines, 'busy'), outcome: 'figures', model: null };
+  }
 
   const answer = stripFeedbackLines(completion.text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim());
   // A model that wrote nothing but a FEEDBACK line was asked for nothing else: say where feedback goes.
@@ -298,6 +302,8 @@ export async function converse(
   // own figure echoed back costs a sentence, and an old one can never pass as today's.
   const guarded = guardProse(answer, [grounding]);
   if (!guarded.ok) {
+    const [provider = 'pool', ...rest] = completion.model.split(':');
+    void countAiOutcome('circle_chat', provider, rest.join(':') || 'unknown', 'guard_cut');
     return {
       text: "I drafted an answer that broke Lyra's research-only rules (a figure I could not back up, or advice), so I stopped it. Try asking what moved and by how much - I'll stick to the figures.",
       outcome: 'blocked',

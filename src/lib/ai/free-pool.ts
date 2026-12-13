@@ -37,6 +37,8 @@ import { complete, CircuitOpenError, ProviderHttpError, type AiCompleteResult } 
 import { classifyAiFailure, type AiFailureReason } from '@/lib/ai/failures';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 import { rateLimitShared } from '@/lib/ratelimit';
+import { countAiOutcome, failureLabel, recordAiCall } from '@/lib/ai/usage';
+import { currentTraceLabels } from '@/lib/ai/langfuse/labels';
 
 export type PoolProvider = 'cloudflare' | 'groq' | 'openrouter';
 
@@ -267,6 +269,9 @@ export async function completeFromPool(
       tried.push({ target: name, reason: 'out_of_time' });
       continue;
     }
+    // The feature, from the labels the caller set around the call for tracing; unnamed calls are `other`.
+    const component = currentTraceLabels()?.component?.trim() || 'other';
+    const callStarted = clock();
     try {
       const result = await complete({
         provider: target.provider,
@@ -284,13 +289,25 @@ export async function completeFromPool(
         timeoutMs: Math.min(ATTEMPT_TIMEOUT_MS, left),
         lane: 'pool',
       });
-      if (result.text.trim()) {
+      const answered = Boolean(result.text.trim());
+      // Not waited for, like cooling: the reader's answer does not hang on a telemetry write.
+      void recordAiCall({
+        component, provider: target.provider, model: target.model, ok: answered, ...(answered ? {} : { reason: 'empty_response' }),
+        latencyMs: clock() - callStarted, tokensIn: result.usage?.inputTokens, tokensOut: result.usage?.outputTokens,
+      });
+      if (answered) {
         await countPool('answered', nowMs);
+        // A model later in the chain answered: the first choice was cooling, out of time or failed.
+        if (tried.length > 0) void countAiOutcome(component, target.provider, target.model, 'fell_next');
         return { ok: true, result, tried: [...tried, { target: name, reason: 'ok' }], target: name };
       }
       tried.push({ target: name, reason: 'empty_response' });
     } catch (error) {
       const reason = error instanceof CircuitOpenError ? 'provider_unavailable' : classifyAiFailure(error);
+      // A breaker that is open made no call, so there is nothing to time.
+      if (!(error instanceof CircuitOpenError)) {
+        void recordAiCall({ component, provider: target.provider, model: target.model, ok: false, reason: failureLabel(error, reason), latencyMs: clock() - callStarted });
+      }
       tried.push({ target: name, reason });
       // Cooling is marked in this instance's memory at once and written to the shared store without
       // being waited for: the reader's answer does not hang on a bookkeeping write.

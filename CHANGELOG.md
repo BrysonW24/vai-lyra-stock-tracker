@@ -16,6 +16,16 @@ Solo's Ask Lyra names the same strong setups as Updates.
 - Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.
 - If that list is still being worked out, the chat answers without it instead of making the reader wait.
 
+## [0.277.0] - 2026-12-13
+
+Every app AI call counted: which model, how fast, what happened.
+
+### Changed
+
+- Each AI answer the app asks for now adds to a daily count per feature and model: calls, answers, failures, rate limits, time-outs, tokens and how long it took. Numbers and labels only, never the question or the answer, and a reader's own key is filed under one shared name.
+- The counts also say when the next free model had to answer, when an answer was cut by the checks and when the reader got the figures instead. They sit in the same daily rollup the nightly writers use, and /ai-ops shows the last seven days.
+- Counts are kept only where Lyra's shared store is set up. A failed count never slows or changes an answer.
+
 ## [0.275.0] - 2026-12-13
 
 The paid AI workers run only when the switch says paid.
@@ -5202,7 +5212,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
-[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.275.0...v0.279.0
+[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.277.0...v0.279.0
+[0.277.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.275.0...v0.277.0
 [0.275.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.275.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.272.0...v0.273.0

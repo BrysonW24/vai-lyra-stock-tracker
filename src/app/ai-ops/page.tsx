@@ -4,6 +4,8 @@ import { loadRunHistory, HISTORY_DAYS } from '@/lib/ai/run-history';
 import { aggregateAiRuns } from '@/lib/ai/metrics';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { loadPoolTally } from '@/lib/ai/pool-tally';
+import { loadAiUsage } from '@/lib/ai/usage';
+import { AiUsagePanel } from './AiUsagePanel';
 import { examLines } from '@/lib/messaging/exam-sittings';
 import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 
@@ -62,6 +64,7 @@ export default async function AiOpsPage() {
   const report = aggregateAiRuns(history.records);
   const span = history.scope === 'database' ? `in the last ${HISTORY_DAYS} days` : 'this process';
   const pool = await loadPoolTally();
+  const usage = await loadAiUsage(7);
   const breakers = providerBreakerStatus();
   const breakerEntries = Object.entries(breakers);
 
@@ -166,6 +169,8 @@ export default async function AiOpsPage() {
           </section>
         </>
       )}
+
+      <AiUsagePanel report={usage} />
 
       <Panel title="Free model pool, last 7 days (Sydney days)">
         {pool === null ? (
