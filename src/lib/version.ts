@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.304.0',
+    date: '2026-12-13',
+    title: 'A new Explore menu',
+    highlights: [
+      'Explore is rebuilt: a Search pages box on top, Your desk as six large rows, then every other page in four groups. A phone folds the groups with a count; a wider screen shows them open.',
+      'Every page has an icon again, on a soft tile coloured by its group.',
+      'Pages have plainer names in the menu, such as "Today\'s scan" for Signal Radar. Searching the old name still finds the page.',
+      'Settings, What\'s new and Send feedback sit at the foot of the menu. Stored data is now linked from Settings.',
+    ],
+  },
+  {
     version: '0.295.0',
     date: '2026-12-13',
     title: 'No Simple and Full switch in Explore',
