@@ -189,6 +189,9 @@ reason = f"Portfolio holding {symbol} moved {unrealised_pl_pct:.1f}% from cost b
 reason = f"Watchlist item {symbol} moved {move_pct:.1f}% from its add-time price, crossing {threshold:+d}%."         # alert_engine.py:114
 ```
 
+**The steps:** 5%, 10%, 15% and 20%, up and down. A holding always uses these; a watched name starts
+with them and keeps its own list once one is chosen. Each step of each name is told once in 30 days.
+
 **One subtlety to know:** portfolio price-move alerts measure from your **cost basis**;
 watchlist price-move alerts measure from the **add-time reference price** - two different
 baselines (`alert_engine.py:61 vs 105`). Watchlist alerts are **off by default**
