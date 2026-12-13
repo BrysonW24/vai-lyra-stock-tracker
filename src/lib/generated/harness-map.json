@@ -204,6 +204,7 @@
         "workers/stock_scanner/free_daily_read.py",
         "workers/stock_scanner/free_read.py",
         "workers/stock_scanner/open_model.py",
+        "workers/stock_scanner/ai_usage.py",
         "workers/stock_scanner/free_evening_briefing.py",
         "workers/stock_scanner/page_text.py",
         ".github/workflows/free-daily-read.yml",

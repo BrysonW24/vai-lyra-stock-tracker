@@ -36,6 +36,7 @@ from typing import Any, Callable, Mapping
 
 import requests
 
+from workers.stock_scanner import ai_usage
 from workers.stock_scanner.logger import get_logger
 
 LOGGER = get_logger("stock_scanner.open_model")
@@ -264,7 +265,25 @@ def _content_text(content: Any) -> str:
     return ""
 
 
-def complete(
+def complete(target: Target, **call: Any) -> Completion:
+    """One call to one target, on the record: `_complete` below does the call, then ai_usage writes
+    one line to the run summary and adds it to the day's total (latency, tokens, outcome - never the
+    text). Never raises."""
+    outcome = _complete(target, **call)
+    ai_usage.record(outcome)
+    return outcome
+
+
+def served_name(target: Target, reported: Any) -> str:
+    """The model's name as the reader should see it. A local server reports the weights file it
+    loaded (`/home/runner/.../model.gguf`), which names nothing; that becomes the chain's name."""
+    name = str(reported or "").strip()
+    if not name or name.startswith("/") or name.lower().endswith((".gguf", ".bin", ".safetensors")):
+        return target.model
+    return name
+
+
+def _complete(
     target: Target,
     *,
     system: str,
@@ -373,7 +392,7 @@ def complete(
             input_tokens=_count(usage.get("prompt_tokens")),
             output_tokens=_count(usage.get("completion_tokens")),
             seconds=seconds,
-            served_model=str(payload.get("model") or target.model),
+            served_model=served_name(target, payload.get("model")),
             timings=timings,
         )
         text = strip_thinking(_content_text(message.get("content")))
