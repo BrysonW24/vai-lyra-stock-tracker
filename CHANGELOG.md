@@ -8,12 +8,13 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.238.0] - 2026-12-13
 
-Open-model checks cover every app prompt.
+Sourced signal figures and sortable tables.
 
 ### Changed
 
-- The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare and Groq models for human review.
-- The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.
+- Ticker and Radar detail explain the volume ratio, low distance, moving averages and score change beside their figures, using the daily or saved scan basis actually shown.
+- Saved scan notes say when the original provider and read time were not stored. Sample figures are identified as examples.
+- Portfolio and Watchlist share described table headings and keyboard sorting for comparable values, with unknown readings last and the identifying and action cells held in place.
 
 ## [0.237.0] - 2026-12-13
 

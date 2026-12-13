@@ -25,10 +25,11 @@ export const RELEASES: Release[] = [
   {
     version: '0.238.0',
     date: '2026-12-13',
-    title: 'Open-model checks cover every app prompt',
+    title: 'Sourced signal figures and sortable tables',
     highlights: [
-      'The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare and Groq models for human review.',
-      'The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.',
+      'Ticker and Radar detail explain the volume ratio, low distance, moving averages and score change beside their figures, using the daily or saved scan basis actually shown.',
+      'Saved scan notes say when the original provider and read time were not stored. Sample figures are identified as examples.',
+      'Portfolio and Watchlist share described table headings and keyboard sorting for comparable values, with unknown readings last and the identifying and action cells held in place.',
     ],
   },
   {
