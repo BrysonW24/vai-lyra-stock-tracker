@@ -16,6 +16,15 @@ Solo's Ask Lyra names the same strong setups as Updates.
 - Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.
 - If that list is still being worked out, the chat answers without it instead of making the reader wait.
 
+## [0.275.0] - 2026-12-13
+
+The paid AI workers run only when the switch says paid.
+
+### Changed
+
+- The Daily Read, the AI Briefing and the Content Review use a model Lyra pays for. Each now runs only when the AI switch (src/lib/ai/ai-components.json) sets it to paid; otherwise the run is skipped with one plain line saying why.
+- All three are set to open and switched off today, so nothing changes until someone sets one to paid. The free read and the free briefing are not affected.
+
 ## [0.274.0] - 2026-12-13
 
 The briefing check catches a share-price forecast with a number in it.
@@ -5193,7 +5202,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
-[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
+[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.275.0...v0.279.0
+[0.275.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.275.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.272.0...v0.273.0
 [0.272.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.272.0

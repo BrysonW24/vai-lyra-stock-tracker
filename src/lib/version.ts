@@ -33,6 +33,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.275.0',
+    date: '2026-12-13',
+    title: 'The paid AI workers run only when the switch says paid',
+    highlights: [
+      'The Daily Read, the AI Briefing and the Content Review use a model Lyra pays for. Each now runs only when the AI switch (src/lib/ai/ai-components.json) sets it to paid; otherwise the run is skipped with one plain line saying why.',
+      'All three are set to open and switched off today, so nothing changes until someone sets one to paid. The free read and the free briefing are not affected.',
+    ],
+  },
+  {
     version: '0.274.0',
     date: '2026-12-13',
     title: 'The briefing check catches a share-price forecast with a number in it',
