@@ -6,6 +6,28 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.299.0] - 2026-12-13
+
+One Home, made of widgets you choose.
+
+### Changed
+
+- Home is one screen for everyone now. The Simple and Full switch no longer changes it: your book, the names you watch, setups, what moved and what is coming up are on, with the markets tape above them
+- Customise opens a list of everything Home can show. Add a widget, remove one, or move it up and down. Your choices are saved on this device
+- Every board from the old Full view is still there as a widget you can add, under plain names. If you had arranged the Full view, your order is kept
+- The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion
+- The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it
+- The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers
+
+## [0.296.0] - 2026-12-13
+
+Company logos are back.
+
+### Changed
+
+- Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.
+- Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.
+
 ## [0.295.0] - 2026-12-13
 
 No Simple and Full switch in Explore.
@@ -5263,7 +5285,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.299.0...HEAD
+[0.299.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.296.0...v0.299.0
+[0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
 [0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.295.0
 [0.290.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.290.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0

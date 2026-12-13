@@ -33,7 +33,7 @@ function TapeItem({ item, copy = false }: { item: IntelligenceItem; copy?: boole
       href="/intelligence"
       aria-hidden={copy || undefined}
       tabIndex={copy ? -1 : undefined}
-      className="inline-flex shrink-0 items-center gap-2 border-r border-line px-4 transition hover:bg-line/30"
+      className="inline-flex min-h-11 shrink-0 items-center gap-2 border-r border-line px-4 transition hover:bg-line/30"
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${SENTIMENT_DOT[item.sentiment]}`} />
       <TickerLogo symbol={item.tickers[0]} size={14} />
@@ -77,7 +77,7 @@ export function IntelligenceTicker({
       </div>
 
       {/* Scrolling track (items duplicated for a seamless loop) */}
-      <div className="no-scrollbar relative min-w-0 flex-1 overflow-hidden py-1.5 motion-reduce:overflow-x-auto">
+      <div className="no-scrollbar relative min-w-0 flex-1 overflow-hidden motion-reduce:overflow-x-auto">
         <div className="intel-track flex w-max items-center">
           {[...items, ...items].map((item, i) => (
             <TapeItem key={`${item.id}-${i}`} item={item} copy={i >= items.length} />

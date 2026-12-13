@@ -90,7 +90,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
             {item.change && <span className="text-xs text-ink-3">{item.change}</span>}
             {item.implication && <span className="text-xs text-ink-2">- {item.implication}</span>}
             {item.href && (
-              <a href={item.href} target="_blank" rel="noopener noreferrer" className="self-center text-ink-3 hover:text-ink-title" aria-label={`Open the ${item.label} source`}>
+              <a href={item.href} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 w-11 items-center justify-center self-center text-ink-3 hover:text-ink-title" aria-label={`Open the ${item.label} source`}>
                 <ArrowUpRight size={12} aria-hidden="true" />
               </a>
             )}
@@ -99,7 +99,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       </ul>
 
       {/* Scrolling track (items duplicated for a seamless loop) */}
-      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5 motion-reduce:hidden">
+      <div className="relative min-w-0 flex-1 overflow-hidden motion-reduce:hidden">
         <div className="macro-track flex w-max items-center">
           {[...items, ...items].map((item, i) =>
             item.href ? (
@@ -111,7 +111,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 title={item.source ? `Open ${item.source} source` : 'Open source'}
-                className="inline-flex shrink-0 items-baseline gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
               >
                 <span className="text-xs uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
                 {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}

@@ -100,7 +100,7 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
               target="_blank"
               rel="noopener noreferrer"
               title={`Open source for ${item.label}`}
-              className="inline-flex items-baseline gap-1.5 px-3 py-1.5 font-mono transition hover:bg-line/30"
+              className="inline-flex min-h-11 items-center gap-1.5 px-3 font-mono transition hover:bg-line/30"
             >
               <span className="text-xs uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
               <span className="text-xs font-semibold text-ink-title">{item.value}</span>
@@ -111,7 +111,7 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
       </ul>
 
       {/* Scrolling track (items duplicated for a seamless loop) */}
-      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5 motion-reduce:hidden">
+      <div className="relative min-w-0 flex-1 overflow-hidden motion-reduce:hidden">
         <div className="context-track flex w-max items-center">
           {[...items, ...items].map((item, i) => (
             <a
@@ -122,7 +122,7 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
               target="_blank"
               rel="noopener noreferrer"
               title={`Open source for ${item.label}`}
-              className="inline-flex shrink-0 items-baseline gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
             >
               <span className="text-xs uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
               <span className="text-xs font-semibold text-ink-title">{item.value}</span>
