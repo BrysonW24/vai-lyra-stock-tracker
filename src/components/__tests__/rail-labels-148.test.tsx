@@ -9,7 +9,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ 
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
 vi.mock('@/components/DemoConversionCta', () => ({ DemoConversionCta: () => null }));
-vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
 vi.mock('@/components/AlertStatusBadge', () => ({ AlertStatusBadge: () => null }));
 vi.mock('@/components/AccountMenu', () => ({ AccountMenu: () => null }));
 vi.mock('@/components/TickerQuickSearch', () => ({ TickerQuickSearch: () => null }));

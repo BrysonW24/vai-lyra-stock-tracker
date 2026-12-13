@@ -14,9 +14,8 @@ export const dynamic = 'force-dynamic';
  * whether the free pool of open models is on (`freeAvailable`) - that one is no secret, it is
  * what lets anyone chat without a key.
  *
- * For a SIGNED-IN user, `hostedAvailable` is now PER-USER: the deployment must have a hosted key
- * AND this user must be entitled (inside their free trial, or granted). A user past their trial
- * reads as BYOK - the same honest copy Solo gets - even on a deployment that pays for other users.
+ * For a SIGNED-IN user, `hostedAvailable` is whether the deployment has a hosted key: every signed-in
+ * account is included, with no trial and no lapse.
  *
  * Who would answer THIS caller is not reported here, because it depends on the provider they have
  * selected in the browser (the house may hold a key for one provider and not the other). The UI
@@ -39,8 +38,8 @@ export async function GET() {
     return NextResponse.json({ hostedAvailable: deploymentHasKey, freeAvailable, authenticated: false });
   }
 
-  // Per-user entitlement (trial or env-granted), from the verified session and the server env only.
-  const { included, granted, trialDaysLeft } = resolveHostedEntitlement(user, Date.now());
+  // Every signed-in account is included; `granted` only marks the owner's account (AI_INCLUDED_EMAILS).
+  const { included, granted } = resolveHostedEntitlement(user);
 
   return NextResponse.json({
     ...status,
@@ -52,7 +51,6 @@ export async function GET() {
     hostedKeyOnDeployment: deploymentHasKey,
     aiIncluded: included,
     granted,
-    trialDaysLeft,
     authenticated: true,
     breakers: providerBreakerStatus(),
   });

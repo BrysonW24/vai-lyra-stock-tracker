@@ -23,13 +23,40 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.293.0',
+    version: '0.303.0',
     date: '2026-12-13',
     title: 'Next steps under each answer, chosen for you',
     highlights: [
       'The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.',
       'They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.',
       'A new server step offers the same when the chat opens. The screen for that comes next.',
+    ],
+  },
+  {
+    version: '0.302.0',
+    date: '2026-12-13',
+    title: 'Chat answers stay inside their box',
+    highlights: [
+      'A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.',
+    ],
+  },
+  {
+    version: '0.295.0',
+    date: '2026-12-13',
+    title: 'No Simple and Full switch in Explore',
+    highlights: [
+      'The Simple and Full switch is gone from the Explore menu, where it changed almost nothing you could see. It stays in the header on wider screens and in Settings, and still changes Home and your menu bar.',
+    ],
+  },
+  {
+    version: '0.290.0',
+    date: '2026-12-13',
+    title: 'No AI trial: AI stays free for every account',
+    highlights: [
+      'There is no two-week AI trial any more. Every signed-in account keeps Lyra\'s AI for good, with no countdown and no end date',
+      'The welcome and "your 2 weeks of free AI are up" screens are gone, and AI settings no longer counts down days or says you will need a key',
+      'You can still add your own AI key in Settings if you want a model of your choice. You never need one to keep using Lyra',
+      'Signed-out visitors, Solo and every daily limit work as before',
     ],
   },
   {
