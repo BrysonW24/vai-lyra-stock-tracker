@@ -448,7 +448,7 @@ export function SignalTable({
       {firstView && (
         <p data-first-view className={`hidden border-b border-line px-3 py-2 text-xs text-ink-2 md:block`}>
           <span className="font-semibold text-ink">Score</span> runs from 0 to 100: higher means a beaten-down name showing an early turn.{' '}
-          <span className="font-semibold text-ink">Status</span> is the engine&apos;s tag for the setup. Explain gives the reasons;
+          <span className="font-semibold text-ink">Status</span> is the engine&apos;s tag for the setup. Explain gives the reasons and figure sources;
           More columns shows RSI, MACD, averages and the rest.
         </p>
       )}
