@@ -26,6 +26,11 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      # Signed read of the app's cached, metered EODHD directory. OFF until the operator enables
+      # this path and confirms the Production app has the matching publish secret.
+      REFERENCE_STOCKS_EODHD_DIRECTORY: ${{ vars.REFERENCE_STOCKS_EODHD_DIRECTORY || '0' }}
+      APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
+      UPDATES_PUBLISH_SECRET: ${{ secrets.UPDATES_PUBLISH_SECRET }}
       # Off until the founder confirms the ASX website terms: set the repository variable to 1 to use the ASX's own file.
       REFERENCE_STOCKS_ASX_FILE: ${{ vars.REFERENCE_STOCKS_ASX_FILE }}
     steps:
