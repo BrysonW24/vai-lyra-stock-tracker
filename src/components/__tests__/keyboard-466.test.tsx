@@ -129,7 +129,7 @@ describe('the Quick tour', () => {
   it('is a named dialog with focus on Next', () => {
     const dialog = open();
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('Welcome to your console');
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('Welcome to Lyra');
     expect(focused().textContent).toContain('Next');
   });
 

@@ -128,6 +128,8 @@ export interface CatalystRadarState {
   isEmpty: boolean;
   /** Days since the most recent catalyst in the list passed (0 while any are still upcoming). */
   stalenessDays: number;
+  /** Days since the list was curated: how old what the reader is looking at really is. */
+  curatedDaysAgo: number;
 }
 
 /**
@@ -139,7 +141,8 @@ export function catalystRadarState(now: Date, catalysts: Catalyst[] = CATALYSTS)
   const items = deriveCatalystRadar(now, catalysts);
   const latestDaysUntil = catalysts.reduce((max, c) => Math.max(max, daysUntil(c.date, now)), -Infinity);
   const stalenessDays = Number.isFinite(latestDaysUntil) && latestDaysUntil < 0 ? Math.abs(latestDaysUntil) : 0;
-  return { items, asOf: CATALYSTS_CURATED_AS_OF, isEmpty: items.length === 0, stalenessDays };
+  const curatedDaysAgo = Math.max(0, -daysUntil(CATALYSTS_CURATED_AS_OF, now));
+  return { items, asOf: CATALYSTS_CURATED_AS_OF, isEmpty: items.length === 0, stalenessDays, curatedDaysAgo };
 }
 
 /**

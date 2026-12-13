@@ -6,6 +6,29 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.281.0] - 2026-12-13
+
+Fewer wrong names and counts.
+
+### Changed
+
+- A headline that only uses a company name in an everyday phrase, such as apple juice or the Amazon rainforest, is no longer filed under that company
+- The catalyst radar says how many days ago its hand-kept list was updated
+- Settings counts only the names the scan reads, and says how many others are on file but not scanned
+- The IPO page no longer names a company as the largest raise or biggest ahead when it holds no figure for it
+
+## [0.280.0] - 2026-12-13
+
+The read-only demo opens the app, and a week of small faults is fixed.
+
+### Changed
+
+- "Try the read-only demo" now opens Lyra itself, not the setup questions, and the Updates tab keeps the tab bar.
+- Setup has "Skip setup" to leave at once. "Skip for now" still skips one question.
+- A long news summary no longer pushes the ticker page sideways.
+- Plainer words: "Lyra" where screens said "console", and Settings no longer names the database.
+- Today no longer shows $0.00 when nothing is saved, the watchlist says its not-scored note once, and the briefing's small links are easier to tap.
+
 ## [0.279.0] - 2026-12-13
 
 Solo's Ask Lyra names the same strong setups as Updates.
@@ -15,6 +38,35 @@ Solo's Ask Lyra names the same strong setups as Updates.
 - On Solo, Ask Lyra now answers "which names are strong setups?" from the same list the Updates page shows: every listed name at the last US close, with that session's date. Before, it saw only a few sample names, so on 13 December it called ADBE the only strong setup while Updates listed ADBE and SWKS.
 - Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.
 - If that list is still being worked out, the chat answers without it instead of making the reader wait.
+
+## [0.278.0] - 2026-12-13
+
+The second AI judge is checked too.
+
+### Changed
+
+- Once a month the weekly model test already measures its main judge, the free gpt-oss-120b, against 23 answers graded by hand. It now asks the second judge, the free qwen3.8-27b, the same 23, because that model is the one grading the main judge's own answers.
+- The report shows how often each judge agreed with the hand grades and how often the two agreed with each other. Each answer they split on is listed with its hand grade, so it is clear which one was right.
+- The check only runs when the test has room for all 23 under its request cap, so it never stops halfway.
+
+## [0.277.0] - 2026-12-13
+
+Every app AI call counted: which model, how fast, what happened.
+
+### Changed
+
+- Each AI answer the app asks for now adds to a daily count per feature and model: calls, answers, failures, rate limits, time-outs, tokens and how long it took. Numbers and labels only, never the question or the answer, and a reader's own key is filed under one shared name.
+- The counts also say when the next free model had to answer, when an answer was cut by the checks and when the reader got the figures instead. They sit in the same daily rollup the nightly writers use, and /ai-ops shows the last seven days.
+- Counts are kept only where Lyra's shared store is set up. A failed count never slows or changes an answer.
+
+## [0.275.0] - 2026-12-13
+
+The paid AI workers run only when the switch says paid.
+
+### Changed
+
+- The Daily Read, the AI Briefing and the Content Review use a model Lyra pays for. Each now runs only when the AI switch (src/lib/ai/ai-components.json) sets it to paid; otherwise the run is skipped with one plain line saying why.
+- All three are set to open and switched off today, so nothing changes until someone sets one to paid. The free read and the free briefing are not affected.
 
 ## [0.274.0] - 2026-12-13
 
@@ -34,6 +86,16 @@ Plain answers on buy or sell, and ASX buys from chat.
 
 - Ask Lyra whether to buy, sell or hold and it now says once that it is research only, then offers what it can show you.
 - Without an account, chat now records an ASX buy when your cash is in US dollars, as the trade form does.
+
+## [0.272.0] - 2026-12-13
+
+The Langfuse check says why it failed.
+
+### Changed
+
+- The hand-started Langfuse check now names each call it made, with the status that came back and a short reason (a wrong key, a wrong host, a rejected payload or a network error), so a failed run shows which one it was.
+- It checks the keys look like Langfuse keys (swapped, quoted or broken keys are named) and, when the host refuses them, asks the other Langfuse regions whether the keys belong there. It never prints a key, a header or a reply body.
+- It now reads the test trace back the way Langfuse stores it today, and waits up to about three minutes for it, so a working setup passes instead of timing out.
 
 ## [0.270.0] - 2026-12-13
 
@@ -5182,10 +5244,16 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
-[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...HEAD
+[0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
+[0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0
+[0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.278.0...v0.279.0
+[0.278.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.277.0...v0.278.0
+[0.277.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.275.0...v0.277.0
+[0.275.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.275.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
-[0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0
+[0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.272.0...v0.273.0
+[0.272.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.272.0
 [0.270.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.269.0...v0.270.0
 [0.269.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.267.0...v0.269.0
 [0.267.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...v0.267.0

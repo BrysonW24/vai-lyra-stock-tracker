@@ -5,10 +5,10 @@ export interface WelcomeEntry {
 
 /**
  * Choose the honest front-door action. Solo visitors set up once; the completion cookie then
- * turns the welcome CTA into a direct console entry instead of restarting onboarding.
+ * turns the welcome CTA into a direct way in instead of restarting onboarding.
  */
 export function getWelcomeEntry(supabaseConfigured: boolean, soloOnboarded: boolean): WelcomeEntry {
   if (supabaseConfigured) return { href: '/auth/signup', label: 'Create account' };
-  if (soloOnboarded) return { href: '/', label: 'Open my console' };
-  return { href: '/onboarding', label: 'Enter my console' };
+  if (soloOnboarded) return { href: '/', label: 'Open Lyra' };
+  return { href: '/onboarding', label: 'Set up Lyra' };
 }

@@ -9,7 +9,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
 
   await page.goto('/');
   await expect(page).toHaveURL(/\/welcome/);
-  await page.getByRole('link', { name: 'Enter my console' }).first().click();
+  await page.getByRole('link', { name: 'Set up Lyra' }).first().click();
   await expect(page).toHaveURL(/\/onboarding/);
 
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first();

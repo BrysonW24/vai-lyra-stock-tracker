@@ -213,7 +213,7 @@ export function EducationCarousel() {
       <p className="text-center text-[10px] leading-4 text-[#8190a0]">
         General education, not financial advice.{' '}
         <Link href="/onboarding?replay=1" className="font-semibold text-[#f3a33a] hover:underline">
-          Set up my console →
+          Set up Lyra →
         </Link>
       </p>
     </section>

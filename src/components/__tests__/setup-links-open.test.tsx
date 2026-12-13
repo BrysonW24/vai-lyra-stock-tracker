@@ -53,7 +53,7 @@ describe('links into setup that a finished account can reach', () => {
     expect(setupLinks().every(opensForAFinishedAccount)).toBe(true);
   });
 
-  it('"Set up my console" under the Learn carousel', () => {
+  it('"Set up Lyra" under the Learn carousel', () => {
     render(<EducationCarousel />);
     expect(setupLinks()).toEqual(['/onboarding?replay=1']);
   });

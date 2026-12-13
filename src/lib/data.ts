@@ -65,6 +65,7 @@ type TickerRecord = {
   category: string | null;
   exchange: string | null;
   is_active: boolean | null;
+  scan_enabled?: boolean | null;
   scan_timeframe?: string | null;
   /** The ticker's newest signal, embedded by the dashboard read (0 or 1 rows). */
   stock_signals?: SignalRecord[] | null;
@@ -270,6 +271,7 @@ function mapTickers(records: TickerRecord[]): TickerSetting[] {
     category: record.category ?? 'unknown',
     exchange: record.exchange ?? 'Unknown',
     isActive: record.is_active ?? true,
+    scanEnabled: record.scan_enabled ?? true,
   }));
 }
 

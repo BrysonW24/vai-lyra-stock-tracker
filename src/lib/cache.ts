@@ -105,6 +105,27 @@ export async function upstashCommand(cmd: (string | number)[]): Promise<unknown 
   return json.result ?? null;
 }
 
+/**
+ * Several Upstash commands in one round trip (the REST `/pipeline` endpoint). Returns each command's
+ * result in order, or null when Upstash is NOT configured. Throws on a transport error, like
+ * upstashCommand. Upstash still meters each command in the pipeline as one command.
+ */
+export async function upstashPipeline(commands: (string | number)[][]): Promise<unknown[] | null> {
+  const cfg = upstashConfig();
+  if (!cfg) return null;
+  if (commands.length === 0) return [];
+  const res = await fetch(`${cfg.url}/pipeline`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(commands),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`upstash ${res.status}`);
+  const json = (await res.json()) as Array<{ result?: unknown; error?: string }>;
+  return json.map((item) => (item.error ? null : (item.result ?? null)));
+}
+
 // --- In-process fallback backend -----------------------------------------------------------
 
 const MEMORY_MAX_ENTRIES = 500;

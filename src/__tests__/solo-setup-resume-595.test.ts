@@ -1,5 +1,5 @@
 /**
- * Row 595 (walk V9-S018): on Solo, the home card's "Set up my console" goes to /onboarding?resume=1.
+ * Row 595 (walk V9-S018): on Solo, the home card's "Set up Lyra" goes to /onboarding?resume=1.
  * A device can carry the onboarded cookie from one answered question while its setup is not done,
  * so the middleware lets that request through instead of bouncing it home. Plain /onboarding still
  * sends a set-up device home.
@@ -25,7 +25,7 @@ describe('Solo /onboarding with the onboarded cookie (row 595)', () => {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = orig.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   });
 
-  it('lets "Set up my console" (?resume=1) through to the questions', async () => {
+  it('lets "Set up Lyra" (?resume=1) through to the questions', async () => {
     const res = await middleware(req('/onboarding?resume=1', { lyra_onboarded: '1' }));
     expect(res.status).toBe(200);
     expect(res.headers.get('location')).toBeNull();

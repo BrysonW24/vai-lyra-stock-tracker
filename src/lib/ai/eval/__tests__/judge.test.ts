@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { agreement, agreesWith, parseVerdict, pickJudge, renderJudge, type JudgeVerdict } from '@/lib/ai/eval/judge';
+import { agreement, agreesWith, crossCheck, parseVerdict, pickJudge, renderJudge, type JudgeVerdict } from '@/lib/ai/eval/judge';
 import { judgeInput, loadCalibration, resolveCalibration } from '@/lib/ai/eval/judge-cases';
 import { scoreAnswer } from '@/lib/ai/eval/features';
 import type { PromptSpec } from '@/lib/ai/model';
@@ -74,6 +74,30 @@ describe('agreement with the hand labels', () => {
       byDimension: { answered: { agreed: 1, graded: 2 }, accurate: { agreed: 1, graded: 2 }, missing: { agreed: 1, graded: 1 }, zest: { agreed: 1, graded: 1 } },
       unreadable: 1,
     });
+  });
+});
+
+describe('the second judge checks the first', () => {
+  const human = { answered: true, accurate: false, hasMissing: null, zest: null } as const;
+  it('agrees only when both the answered and the accurate verdicts match, and ignores zest and missing', () => {
+    const result = crossCheck([
+      { id: 'same', human, first: verdict({ accurate: false, zest: 5 }), second: verdict({ accurate: false, zest: 1, missing: ['66'] }) },
+      { id: 'split', human, first: verdict({ accurate: true }), second: verdict({ accurate: false }) },
+      { id: 'answered-split', human, first: verdict({ answered: false }), second: verdict() },
+    ]);
+    expect(result).toMatchObject({ compared: 3, agreed: 1, rate: 0.333, unreadable: [] });
+    expect(result.disagreements.map((d) => d.id)).toEqual(['split', 'answered-split']);
+  });
+  it('puts the hand label beside each disagreement, so it is clear which judge was right', () => {
+    const [split] = crossCheck([{ id: 'split', human, first: verdict({ accurate: true }), second: verdict({ accurate: false }) }]).disagreements;
+    expect(split).toEqual({ id: 'split', first: { answered: true, accurate: true }, second: { answered: true, accurate: false }, human: { answered: true, accurate: false } });
+  });
+  it('leaves an unreadable reply out of the comparison and names it, rather than counting it either way', () => {
+    const result = crossCheck([
+      { id: 'lost', human, first: null, second: verdict() },
+      { id: 'also-lost', human, first: verdict(), second: null },
+    ]);
+    expect(result).toEqual({ compared: 0, agreed: 0, rate: null, disagreements: [], unreadable: ['lost', 'also-lost'] });
   });
 });
 

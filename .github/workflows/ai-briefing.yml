@@ -36,7 +36,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The switch file (src/lib/ai/ai-components.json) decides who answers each AI component. This
+  # workflow calls a model Lyra pays for, so it runs only when the switch sets evening_briefing to
+  # paid; otherwise this job logs why and the run below is skipped. Standard library only, so it
+  # asks before anything is installed.
+  switch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.switch.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Does the switch file let this paid run go?
+        id: switch
+        run: python3 -m workers.stock_scanner.ai_switch evening_briefing --title "AI Briefing"
+
   briefing:
+    needs: switch
+    if: needs.switch.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: Production

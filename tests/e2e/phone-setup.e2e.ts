@@ -27,7 +27,7 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
 
   await page.goto('/');
   await expect(page).toHaveURL(/\/welcome/);
-  await page.getByRole('link', { name: 'Enter my console' }).first().click();
+  await page.getByRole('link', { name: 'Set up Lyra' }).first().click();
   await expect(page).toHaveURL(/\/onboarding/);
 
   // The new step comes first in the page, so take the first match (see journeys.e2e.ts).

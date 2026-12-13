@@ -113,9 +113,9 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
 
         <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="font-mono text-2xl font-semibold leading-none text-ink">{cur(goal.equity)}</p>
+            <p className="font-mono text-2xl font-semibold leading-none text-ink">{isEmptyState ? '-' : cur(goal.equity)}</p>
             <p className="mt-1 text-[11px] text-ink-3">
-              {noGoal ? null : (
+              {noGoal ? (isEmptyState ? 'Nothing saved yet' : null) : (
                 <>
                   of <span className="text-ink-title">{cur(goal.target)}</span> target
                   {goal.returnKnown || !bookAlreadyDescribed ? ' · ' : null}

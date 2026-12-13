@@ -100,7 +100,7 @@ export default async function WelcomePage() {
                     lead: <><span className="text-[#1E63FF]">{supabaseConfigured ? 'Alerts' : 'Changes'}</span> worth your attention</>,
                     body: supabaseConfigured
                       ? 'strong setups and risk flags - delivered to your chosen channel.'
-                      : 'strong setups and risk flags - visible when you open the console.',
+                      : 'strong setups and risk flags - visible when you open Lyra.',
                   },
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-3">
@@ -153,7 +153,7 @@ export default async function WelcomePage() {
               // Solo deployment: say the quiet part out loud - it is the whole point of this build.
               <>
                 <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#5A6B82]">
-                  <ShieldCheck size={12} /> Solo build - no sign-in. First visit starts guided setup; after that, you enter your console directly.
+                  <ShieldCheck size={12} /> Solo build - no sign-in. First visit starts guided setup; after that, Lyra opens straight away.
                 </p>
                 <p className="mt-1 flex items-center gap-1.5 text-xs text-[#5A6B82]">
                   <ShieldCheck size={12} /> Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief.

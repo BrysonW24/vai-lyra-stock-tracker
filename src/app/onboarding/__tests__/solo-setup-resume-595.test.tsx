@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Row 595 (walk V9-S018): on Solo home the "New here?" card's "Set up my console" looked dead when
+ * Row 595 (walk V9-S018): on Solo home the "New here?" card's "Set up Lyra" looked dead when
  * this device already held a setup checkpoint: the button went to plain /onboarding, and an old
  * finished-phase checkpoint sent the page straight back home. The button now asks to resume
  * (?resume=1), and a checkpoint on a device whose setup is not marked done opens the questions:
@@ -67,11 +67,11 @@ afterEach(() => {
 
 
 
-describe('"Set up my console" on Solo (row 595)', () => {
+describe('"Set up Lyra" on Solo (row 595)', () => {
   it('asks to resume setup, so the middleware does not bounce it', async () => {
     configured = false;
     render(<GettingStartedBanner />);
-    const link = await screen.findByRole('link', { name: /Set up my console/ });
+    const link = await screen.findByRole('link', { name: /Set up Lyra/ });
     expect(link.getAttribute('href')).toBe('/onboarding?resume=1');
   });
 

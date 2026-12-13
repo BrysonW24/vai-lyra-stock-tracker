@@ -28,24 +28,40 @@ class Reply:
 
 
 class FakeLangfuse:
-    def __init__(self, existing=("accuracy",), readable_after: int = 1, configs_status: int = 200):
+    """Langfuse Cloud as it is now: v4 events-only, so the legacy trace endpoint never finds a trace
+    and only the v2 observations API sees what the tracer sent. legacy=True models an older Langfuse
+    that has no v2 API and serves the trace from the old endpoint."""
+
+    def __init__(self, existing=("accuracy",), readable_after: int = 1, configs_status: int = 200, legacy: bool = False):
         self.existing = list(existing)
         self.readable_after = readable_after
         self.configs_status = configs_status
+        self.legacy = legacy
         self.created: list[dict] = []
         self.spans: list[dict] = []
         self.trace_reads = 0
+        self.legacy_reads = 0
+        self.read_params: list[dict] = []
 
     def get(self, url, params=None, headers=None, timeout=None):
         if url.endswith("/api/public/score-configs"):
             rows = [{"name": n, "isArchived": False} for n in self.existing] + [{"name": "zest", "isArchived": True}]
             return Reply(self.configs_status, {"data": rows, "meta": {"totalPages": 1}})
-        if "/api/public/traces/" in url:
+        if url.endswith("/api/public/v2/observations"):
             self.trace_reads += 1
-            trace_id = url.rsplit("/", 1)[1]
+            self.read_params.append(dict(params or {}))
+            if self.legacy:
+                return Reply(404, {"message": "The observations v2 API is only available in a Langfuse v4 write mode."})
             if self.trace_reads < self.readable_after:
-                return Reply(404, {"message": "not found"})
-            return Reply(200, {"id": trace_id, "name": "smoke.check", "environment": "smoke", "scores": [{"name": n} for n in SCORE_NAMES]})
+                return Reply(200, {"data": [], "meta": {}})
+            rows = [{"id": "obs1", "traceId": (params or {}).get("traceId"), "type": "GENERATION", "name": "smoke.check", "environment": "smoke"}]
+            return Reply(200, {"data": rows, "meta": {}})
+        if "/api/public/traces/" in url:
+            self.legacy_reads += 1
+            trace_id = url.rsplit("/", 1)[1]
+            if not self.legacy or self.trace_reads < self.readable_after:
+                return Reply(404, {"message": "not available in Langfuse v4 events_only mode"})
+            return Reply(200, {"id": trace_id, "name": "smoke.check", "environment": "smoke", "scores": []})
         raise AssertionError(f"unexpected GET {url}")
 
     def post(self, url, data=None, json=None, headers=None, timeout=None):  # noqa: A002
@@ -96,7 +112,7 @@ def test_creates_only_the_missing_configs_sends_one_trace_and_reads_it_back():
     assert [c["name"] for c in fake.created] == ["faithfulness", "zest", "guard_pass"]
     assert len(fake.spans) == 1 and sleeps == [smoke.READ_WAIT_SECONDS] * 2
     assert any("score configs ok (created: faithfulness, zest, guard_pass)" in line for line in lines)
-    assert any("read back smoke.check in smoke" in line for line in lines)
+    assert any("read back smoke.check (GENERATION) in smoke after 3 read(s)" in line for line in lines)
 
 
 def test_the_smoke_trace_is_metadata_only_and_no_key_is_printed():
@@ -130,7 +146,7 @@ def test_a_network_error_reading_back_is_retried_not_raised():
     calls = {"n": 0}
 
     def flaky_get(url, **kw):
-        if "/api/public/traces/" in url and calls["n"] == 0:
+        if "/api/public/v2/observations" in url and calls["n"] == 0:
             calls["n"] += 1
             raise requests.ConnectionError("reset")
         return fake.get(url, **kw)
@@ -138,3 +154,166 @@ def test_a_network_error_reading_back_is_retried_not_raised():
     lines: list[str] = []
     code = smoke.main(env=KEYS, get=flaky_get, post=fake.post, sleep=lambda s: None, out=lines.append)
     assert code == 0
+
+
+# --- Diagnosis: every call says what came back, and no key is ever printed ---------------------
+
+# The tails are not hex on purpose: the printed trace id is random hex and must never match them.
+PUBLIC = "pk-lf-11111111-2222-3333-4444-55555555wxyz"
+SECRET = "sk-lf-99999999-8888-7777-6666-55555555qrst"
+REAL_SHAPED = {"LANGFUSE_BASE_URL": "https://jp.cloud.langfuse.com", "LANGFUSE_PUBLIC_KEY": PUBLIC, "LANGFUSE_SECRET_KEY": SECRET}
+
+
+class Refusing(FakeLangfuse):
+    """The configured host answers 401 to everything; one other region may own the keys."""
+
+    def __init__(self, home: str | None = None):
+        super().__init__()
+        self.home = home
+        self.region_asks: list[str] = []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        if url.endswith("/api/public/projects"):
+            host = url[: -len("/api/public/projects")]
+            self.region_asks.append(host)
+            if host == self.home:
+                return Reply(200, {"data": [{"id": "p1", "name": "Lyra"}]})
+            return Reply(401, {"message": "Invalid credentials"})
+        return Reply(401, {"message": "Invalid credentials"})
+
+    def post(self, url, data=None, json=None, headers=None, timeout=None):  # noqa: A002
+        return Reply(401, text='{"message": "Invalid credentials", "error": "Unauthorized"}')
+
+
+def _printed_no_key(lines):
+    printed = "\n".join(lines)
+    return PUBLIC not in printed and SECRET not in printed and SECRET[-4:] not in printed
+
+
+def test_a_refused_key_pair_prints_each_status_and_says_no_region_owns_it():
+    fake = Refusing(home=None)
+    code, lines, _ = run(fake, env=REAL_SHAPED)
+    assert code == 1
+    printed = "\n".join(lines)
+    assert "keys look right (public key ends ...wxyz, lengths 42 and 42)" in printed
+    assert "GET /api/public/score-configs -> 401 unauthorized" in printed
+    assert "POST /api/public/otel/v1/traces -> 401 unauthorized" in printed
+    assert "no Langfuse Cloud region accepts these keys" in lines[-1]
+    # The configured host is not asked twice; the other regions are each asked once.
+    assert "https://jp.cloud.langfuse.com" not in fake.region_asks
+    assert fake.region_asks == [h for h in smoke.CLOUD_HOSTS if h != "https://jp.cloud.langfuse.com"]
+    assert _printed_no_key(lines)
+
+
+def test_keys_from_another_region_are_named_as_such():
+    fake = Refusing(home="https://cloud.langfuse.com")
+    code, lines, _ = run(fake, env=REAL_SHAPED)
+    assert code == 1
+    assert "the keys work on https://cloud.langfuse.com (project Lyra), not on https://jp.cloud.langfuse.com" in lines[-1]
+    assert _printed_no_key(lines)
+
+
+def test_swapped_keys_are_called_out_without_printing_either_one():
+    env = dict(REAL_SHAPED, LANGFUSE_PUBLIC_KEY=SECRET, LANGFUSE_SECRET_KEY=PUBLIC)
+    code, lines, _ = run(Refusing(), env=env)
+    assert code == 1
+    assert any("SWAPPED" in line for line in lines)
+    assert "public key ends" not in "\n".join(lines)
+    assert _printed_no_key(lines)
+
+
+def test_quoted_or_broken_keys_are_called_out():
+    env = dict(REAL_SHAPED, LANGFUSE_PUBLIC_KEY=f'"{PUBLIC}"', LANGFUSE_SECRET_KEY="sk-lf-abc def")
+    _, lines, _ = run(Refusing(), env=env)
+    shape = next(line for line in lines if "keys " in line and "lengths" in line)
+    assert "LANGFUSE_PUBLIC_KEY does not start with pk-lf-" in shape
+    assert "LANGFUSE_PUBLIC_KEY is wrapped in quotes" in shape
+    assert "LANGFUSE_SECRET_KEY has a space or line break inside" in shape
+    assert "public key ends" not in shape
+
+
+def test_a_network_error_is_named_by_its_class_and_never_raised():
+    def down(url, *args, **kwargs):
+        raise requests.ConnectionError("no route")
+
+    lines: list[str] = []
+    code = smoke.main(env=REAL_SHAPED, get=down, post=down, sleep=lambda s: None, out=lines.append)
+    assert code == 1
+    printed = "\n".join(lines)
+    assert "GET /api/public/score-configs -> ConnectionError" in printed
+    assert "POST /api/public/otel/v1/traces -> ConnectionError" in printed
+    assert "region" not in printed  # no 401, so no region probe
+    assert _printed_no_key(lines)
+
+
+def test_items_rejected_inside_an_accepted_reply_are_counted_not_quoted():
+    class Picky(FakeLangfuse):
+        def post(self, url, data=None, json=None, headers=None, timeout=None):  # noqa: A002
+            if url.endswith("/api/public/otel/v1/traces"):
+                return Reply(200, text='{"partialSuccess": {"rejectedSpans": 1, "errorMessage": "bad attribute pk-lf-echo"}}')
+            if url.endswith("/api/public/ingestion"):
+                return Reply(207, text='{"successes": [], "errors": [{"id": "a", "status": 400, "message": "m"}, {"id": "b", "status": 400}]}')
+            return super().post(url, data=data, headers=headers, timeout=timeout)
+
+    code, lines, _ = run(Picky(existing=SCORE_NAMES), env=REAL_SHAPED)
+    assert code == 1
+    printed = "\n".join(lines)
+    assert "send_failed" in printed
+    assert "POST /api/public/otel/v1/traces -> 200 accepted, 1 span(s) rejected" in printed
+    assert "pk-lf-echo" not in printed and "bad attribute" not in printed
+
+
+def test_a_healthy_run_reports_the_calls_and_no_region_probe():
+    fake = FakeLangfuse(existing=SCORE_NAMES)
+    code, lines, _ = run(fake, env=REAL_SHAPED)
+    assert code == 0
+    printed = "\n".join(lines)
+    assert "keys look right" in printed
+    assert "GET /api/public/score-configs -> 200 accepted" in printed
+    assert "POST /api/public/otel/v1/traces -> 200 accepted" in printed
+    assert "region" not in printed
+    assert _printed_no_key(lines)
+
+
+# --- Read-back: the v2 observations API, because Langfuse Cloud is v4 events-only ------------------
+
+
+def test_an_events_only_langfuse_is_read_through_v2_observations_not_the_legacy_trace():
+    # The smoke run of 13 Dec 6:50pm: the trace was sent, but the legacy GET /api/public/traces/{id}
+    # answered 404 on every try because v4 writes go to the events table it does not read.
+    fake = FakeLangfuse(existing=SCORE_NAMES)
+    code, lines, _ = run(fake)
+    assert code == 0
+    assert fake.legacy_reads == 0
+    assert "read back smoke.check (GENERATION) in smoke after 1 read(s)" in lines[-1]
+
+
+def test_the_read_asks_for_that_trace_inside_a_window_around_the_send():
+    from datetime import datetime, timedelta, timezone
+
+    fake = FakeLangfuse(existing=SCORE_NAMES)
+    before = datetime.now(timezone.utc)
+    run(fake)
+    after = datetime.now(timezone.utc)
+    params = fake.read_params[0]
+    trace_id = fake.spans[0]["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["traceId"]
+    assert params["traceId"] == trace_id
+    start = datetime.fromisoformat(params["fromStartTime"].replace("Z", "+00:00"))
+    end = datetime.fromisoformat(params["toStartTime"].replace("Z", "+00:00"))
+    assert start <= before - timedelta(minutes=9) and end >= after + timedelta(minutes=29)
+    assert params["fromStartTime"].endswith("Z") and params["toStartTime"].endswith("Z")
+
+
+def test_a_langfuse_without_the_v2_api_falls_back_to_the_legacy_trace():
+    fake = FakeLangfuse(existing=SCORE_NAMES, legacy=True, readable_after=2)
+    code, lines, sleeps = run(fake)
+    assert code == 0 and fake.legacy_reads == 2 and sleeps == [smoke.READ_WAIT_SECONDS]
+    assert "read back smoke.check (TRACE) in smoke" in lines[-1]
+
+
+def test_the_wait_is_bounded_and_the_failure_names_the_last_read():
+    fake = FakeLangfuse(existing=SCORE_NAMES, readable_after=99)
+    code, lines, sleeps = run(fake)
+    assert code == 1
+    assert len(sleeps) == smoke.READ_ATTEMPTS - 1 and sum(sleeps) == 165
+    assert "NOT readable after 12 tries; last read GET /api/public/v2/observations -> 200 accepted" in lines[-1]

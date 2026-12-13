@@ -27,7 +27,9 @@ export async function AppShell({ viewMode, publicPage = false, ...props }: AppSh
   const user = process.env.FOUNDER_EMAILS && !solo ? await getSessionUser().catch(() => null) : null;
   // A public page (/updates, /whats-new) is read by people with no account: draw the shell without the
   // signed-in controls for them. The session is read only there, so other pages pay nothing for it.
-  const signedOut = publicPage && !solo && !(await getSessionUser().catch(() => null));
+  // Someone on the read-only demo is inside the app: taking the frame away on Updates lost their tab bar.
+  const demo = jar.get('lyra_demo')?.value === '1';
+  const signedOut = publicPage && !solo && !demo && !(await getSessionUser().catch(() => null));
   return (
     <DirectCallsProvider value={directCallsAllowed({ email: user?.email, solo })}>
       <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} showBriefingInExplore={briefingIsOn()} />
