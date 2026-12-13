@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+/** The pieces a redesigned screen is made of. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Briefcase } from 'lucide-react';
+import { Action, AppHeader, EmptyState, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
+
+afterEach(cleanup);
+
+describe('Action', () => {
+  it('is a button that runs its action, and a link when given somewhere to go', () => {
+    const run = vi.fn();
+    render(<><Action onClick={run}>Add a name</Action><Action quiet href="/watchlist">See all</Action></>);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a name' }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/watchlist');
+  });
+
+  it('has two looks only, both a full tap target', () => {
+    render(<><Action>Save</Action><Action quiet>Cancel</Action></>);
+    const [primary, quiet] = screen.getAllByRole('button');
+    expect(primary.className).toContain('--lyra-brand-gradient');
+    expect(quiet.className).not.toContain('gradient');
+    for (const button of [primary, quiet]) expect(button.className).toContain('min-h-11');
+  });
+
+  it('cannot be pressed while disabled', () => {
+    const run = vi.fn();
+    render(<Action onClick={run} disabled>Save</Action>);
+    fireEvent.click(screen.getByRole('button'));
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('HeadlineFigure', () => {
+  it('shows the label, number, change and one muted line, in that order', () => {
+    const { container } = render(<HeadlineFigure label="Price" value="$182.40" change="+1.2% today" tone="up" note="At the close, 12 Dec" />);
+    expect([...container.querySelectorAll('p, span')].map((part) => part.textContent)).toEqual(['Price', '$182.40+1.2% today', '$182.40', '+1.2% today', 'At the close, 12 Dec']);
+    expect(screen.getByText('+1.2% today').className).toContain('text-positive');
+  });
+
+  it('draws nothing for a change or note it was not given', () => {
+    const { container } = render(<HeadlineFigure label="Score" value="-" />);
+    expect(container.textContent).toBe('Score-');
+  });
+});
+
+describe('PlainRow', () => {
+  it('is a list item with the name, the value and an optional second line', () => {
+    render(<ul><PlainRow name="NVDA" value="-3.1%" tone="down" second="Score fell 8 to 61" /><PlainRow name="ADBE" value="Unchanged" /></ul>);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual(['NVDA-3.1%Score fell 8 to 61', 'ADBEUnchanged']);
+    expect(screen.getByText('-3.1%').className).toContain('text-negative-soft');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('opens its page when it has one', () => {
+    render(<ul><PlainRow name="NVDA" value="61" href="/tickers/NVDA" /></ul>);
+    expect(screen.getByRole('link', { name: /NVDA/ }).getAttribute('href')).toBe('/tickers/NVDA');
+  });
+});
+
+describe('SourceLine', () => {
+  it('is one line: the source, research not advice, and one link to how it works', () => {
+    const { container } = render(<SourceLine source="Prices: Yahoo Finance, read 9:41pm" />);
+    expect(container.querySelectorAll('p')).toHaveLength(1);
+    expect(container.textContent?.replace(/\s/g, ' ')).toBe('Prices: Yahoo Finance, read 9:41pm · Research, not advice · How it works');
+    expect(container.textContent).toContain('Research,\u00a0not\u00a0advice');
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe('/account/how-it-works');
+  });
+
+  it('still says research, not advice with no source', () => {
+    const { container } = render(<SourceLine />);
+    expect(container.textContent?.replace(/\s/g, ' ')).toBe('Research, not advice · How it works');
+  });
+});
+
+describe('ScoreChip', () => {
+  it('is green from 75, amber from 60, grey below, and says it is a score', () => {
+    const { container } = render(<><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><ScoreChip score={null} /></>);
+    const chips = [...container.querySelectorAll('span.inline-grid')];
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Score 78', 'Score 61', 'Score 34', 'Score -']);
+    expect(chips.map((chip) => /text-(positive|accent|ink-2)/.exec(chip.className)?.[1])).toEqual(['positive', 'accent', 'ink-2', 'ink-2']);
+  });
+});
+
+describe('TickerRow', () => {
+  it('shows the symbol, the company and one value', () => {
+    render(<ul><TickerRow symbol="NVDA" company="NVIDIA Corporation" value="$182.40" sub="+1.2%" tone="up" href="/tickers/NVDA" /></ul>);
+    const link = screen.getByRole('link');
+    expect(link.getAttribute('href')).toBe('/tickers/NVDA');
+    expect(link.textContent).toContain('NVDANVIDIA Corporation$182.40+1.2%');
+  });
+
+  it('shows the score chip in place of the value', () => {
+    render(<ul><TickerRow symbol="ADBE" value="$1" score={78} /></ul>);
+    expect(screen.getByRole('listitem').textContent).toContain('Score 78');
+    expect(screen.queryByText('$1')).toBeNull();
+  });
+});
+
+describe('Notice', () => {
+  it('puts each sentence on its own line and announces trouble at once', () => {
+    render(<><Notice headline="You are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Live data is unavailable right now." facts={['Last good read 9:41pm']} /></>);
+    expect([...screen.getByRole('status').querySelectorAll('span')].map((line) => line.textContent?.replace(/\s/g, ' '))).toEqual(['You are looking around.', 'A free account keeps your setup.']);
+    expect(screen.getByRole('alert').textContent).toContain('Last good read 9:41pm');
+  });
+});
+
+describe('Tag and IconTile', () => {
+  it('draws a label, and an icon hidden from screen readers', () => {
+    const { container } = render(<><Tag kind="good">Held</Tag><IconTile icon={Briefcase} group="learn" /></>);
+    expect(screen.getByText('Held').className).toContain('text-positive');
+    expect(container.querySelector('[aria-hidden]')?.className).toContain('bg-teal-tint');
+  });
+});
+
+describe('AppHeader', () => {
+  it('has the mark, search ticker and account, and nothing else', () => {
+    const search = vi.fn();
+    render(<AppHeader onSearch={search} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search ticker' }));
+    expect(search).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/account']);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+});
+
+describe('HeadlineRow and GroupLabel', () => {
+  it('shows the whole headline to two lines, its source below, under a named group', () => {
+    render(<><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Supplier lifts its outlook for next year after record orders" meta="Reuters · 2 hours ago" href="/news/1" /></ul></>);
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
+    const link = screen.getByRole('link');
+    expect(link.textContent).toBe('Supplier lifts its outlook for next year after record ordersReuters · 2 hours ago');
+    expect(link.firstElementChild?.className).toContain('line-clamp-2');
+  });
+});
+
+describe('CompareTable', () => {
+  const rows = [{ measure: 'Score', values: [{ text: '78', tone: 'up' as const }, { text: '61' }] }];
+
+  it('is a table with a name to a column and a measure to a row', () => {
+    render(<CompareTable caption="Two names compared" names={['NVDA', 'AMD']} rows={rows} />);
+    expect(screen.getByRole('table', { name: 'Two names compared' })).toBeTruthy();
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['NVDA', 'AMD']);
+    expect(screen.getByRole('rowheader').textContent).toBe('Score');
+    expect(screen.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['', '78', '61']);
+  });
+
+  it('stops at six names and shows a dash where a figure is missing', () => {
+    render(<CompareTable caption="Seven names" names={['A', 'B', 'C', 'D', 'E', 'F', 'G']} rows={rows} />);
+    expect(screen.getAllByRole('columnheader')).toHaveLength(6);
+    expect(screen.getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['78', '61', '-', '-', '-', '-']);
+  });
+});
+
+describe('rulings from the render review', () => {
+  it('a score may carry its word: Strong from 75, Watch from 60, none below', () => {
+    const { container } = render(<><ScoreChip score={78} word /><ScoreChip score={64} word /><ScoreChip score={55} word /></>);
+    expect(container.textContent).toBe('Score 78StrongScore 64WatchScore 55');
+  });
+
+  it('an empty state is one line and one button', () => {
+    const { container } = render(<EmptyState icon={Briefcase} line="Nothing on your watchlist yet" action={<Action>Add a name</Action>} />);
+    expect(container.textContent).toBe('Nothing on your watchlist yetAdd a name');
+    expect(container.querySelector('h1, h2, h3')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('a wide action fills its row', () => {
+    render(<Action wide>Save</Action>);
+    expect(screen.getByRole('button').className).toContain('w-full');
+  });
+});

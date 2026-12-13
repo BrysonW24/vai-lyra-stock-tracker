@@ -23,12 +23,28 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.308.0',
+    version: '0.317.0',
     date: '2026-12-14',
     title: 'Move alerts reach 20%',
     highlights: [
       'Lyra now tells you when a holding is 20% up or down from your cost, after the 5%, 10% and 15% steps.',
       'A name you add to your watchlist starts with the same steps, measured from the price when you added it.',
+    ],
+  },
+  {
+    version: '0.310.0',
+    date: '2026-12-13',
+    title: 'More building blocks: switches, fields and sheets',
+    highlights: [
+      'The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.309.0',
+    date: '2026-12-13',
+    title: 'The building blocks for simpler screens',
+    highlights: [
+      'Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.',
     ],
   },
   {
