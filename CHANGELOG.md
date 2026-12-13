@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.238.0] - 2026-12-13
+
+Persist the signed ASX listing directory.
+
+### Changed
+
+- The weekly reference list can save ASX names from the app's cached EODHD directory when the operator enables the signed handoff. Unavailable reads keep the last stored names.
+
 ## [0.237.0] - 2026-12-13
 
 Steady, readable setup actions.
@@ -4865,7 +4873,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.238.0...HEAD
+[0.238.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.237.0...v0.238.0
 [0.237.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...v0.237.0
 [0.236.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...v0.236.0
 [0.235.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.235.0
