@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.253.0] - 2026-12-13
+
+Mutes on your message log, and a digest that says who it reached.
+
+### Changed
+
+- Muting a name, or turning off the daily summary or weekly report, from the buttons under a Telegram message now shows on your message log against the message you muted from. The value says what went quiet - a ticker or a summary - never the words.
+- The nightly digest, the Friday weekly report and the monthly, quarterly and yearly reviews now log one line per reader: reached, already sent, held back by the router (with its reason), failed, or skipped and why (summary off, guide sent instead, slot already sent, settings unreadable, no review due). Each job ends on a tally, so a night of zero sends says why.
+
 ## [0.243.0] - 2026-12-13
 
 Clearer score dates and fewer duplicate actions.
@@ -4921,7 +4930,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.253.0...HEAD
+[0.253.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.253.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
 [0.241.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.240.0...v0.241.0

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -63,18 +64,38 @@ def log_dispatch_outcome(logger, job: str, user_id: str, result: DispatchResult,
     kind = classify_dispatch(result)
     labels = "".join(f" {key}={value}" for key, value in extra.items())
     # A dispatch that errored is a warning in the log; the rest are routine.
+    response = result.response or {}
+    # route_reason is the router's own fixed label for a held-back message ("daily digest disabled", "the day's
+    # 2 scheduled messages have gone"): the why behind outcome=suppressed. Never the message.
     (logger.warning if kind == "failed" else logger.info)(
-        "%s dispatch: user=%s%s outcome=%s ok=%s deduped=%s delivered_channels=%s error=%s",
+        "%s dispatch: user=%s%s outcome=%s ok=%s deduped=%s delivered_channels=%s suppressed_channels=%s route_reason=%s error=%s",
         job,
         user_id,
         labels,
         kind,
         result.ok,
         result.deduped,
-        (result.response or {}).get("deliveredChannels"),
+        response.get("deliveredChannels"),
+        response.get("suppressedChannels"),
+        response.get("routeReason"),
         result.error_message,
     )
     return kind
+
+
+def log_dispatch_skip(logger, job: str, user_id: str, reason: str, **extra: object) -> str:
+    """The line for a reader a job did NOT send to, in the same shape as log_dispatch_outcome, so one
+    grep for "dispatch: user=" lists every reader with what happened to them. `reason` is a fixed label
+    (prefs_unreadable, digest_off, slot_taken, ...), never message text; the reader is the opaque id."""
+    labels = "".join(f" {key}={value}" for key, value in extra.items())
+    logger.info("%s dispatch: user=%s%s outcome=skipped reason=%s", job, user_id, labels, reason)
+    return f"skipped:{reason}"
+
+
+def tally_outcomes(outcomes: Mapping[str, int]) -> str:
+    """One end-of-job line from the per-reader outcomes: `daily_digest reached=2, weekly_report
+    skipped:weekly_off=1`, or `none` when the job looked at no reader."""
+    return ", ".join(f"{key}={count}" for key, count in sorted(outcomes.items())) or "none"
 
 
 def alert_type_to_notification_type(alert_type: str) -> str:

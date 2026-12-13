@@ -954,7 +954,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `notification_engagements` | 4 | written, never read |
 | `notification_events` | 4 |  |
 | `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
-| `message_events` | 4 | only `delivered` is written; rated, muted and stopped have no writer yet |
+| `message_events` | 4 | `delivered` at each send; `rated`, `stopped` and `muted` from the Telegram webhook (a thumb, STOP, or a mute button: a name, the daily summary or the weekly report). A mute set on the web settings page is tied to no message and is not logged |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |

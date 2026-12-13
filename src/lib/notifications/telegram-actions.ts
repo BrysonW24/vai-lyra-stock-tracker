@@ -7,6 +7,7 @@
 import contract from '../../../contracts/feedback/telegram-feedback.json';
 import { pairedUserForChat } from '@/lib/notifications/telegram-pairing';
 import { accountAnswer, mutedNames, unmuteName } from '@/lib/notifications/telegram-account-replies';
+import { recordMuted } from '@/lib/messaging/log';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
 type Button = { text: string; callback_data?: string; url?: string };
@@ -67,6 +68,7 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
       const muted = [...new Set([...earlier, action.symbol])];
       const { error } = await client.from('user_alert_preferences').upsert({ user_id: userId, muted_symbols: muted, updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' });
       if (error) return { text: 'That could not be saved - try again in a minute.' };
+      await recordMuted(client, userId, 'telegram', action.symbol);
       return {
         text: `Alerts about ${action.symbol} are muted. /muted lists your muted names.`,
         keyboard: { inline_keyboard: [[{ text: 'Undo', callback_data: `${PREFIX}:u:${action.symbol}` }]] },
@@ -83,6 +85,7 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
     case 'noweekly': {
       const column = action.what === 'nodaily' ? 'digest_enabled' : 'weekly_digest_enabled';
       const { error } = await client.from('user_alert_preferences').upsert({ user_id: userId, [column]: false, updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' });
+      if (!error) await recordMuted(client, userId, 'telegram', action.what === 'nodaily' ? 'daily_digest' : 'weekly_report');
       return { text: error ? 'That could not be saved - try again in a minute.' : action.what === 'nodaily' ? 'The daily summary and the evening AI briefing are off.' : 'The weekly report is off.' };
     }
   }

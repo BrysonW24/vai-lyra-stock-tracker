@@ -51,7 +51,7 @@ export const REASONS: Record<NotificationType, { cause: 'rule' | 'schedule' | 'r
 
 export type MessageEventKind = 'delivered' | 'rated' | 'muted' | 'stopped';
 
-export async function recordMessageEvent(client: LogClient, event: { messageId: string; userId: string; kind: MessageEventKind; value?: 'up' | 'down' }): Promise<void> {
+export async function recordMessageEvent(client: LogClient, event: { messageId: string; userId: string; kind: MessageEventKind; value?: string }): Promise<void> {
   try {
     await client.from('message_events').insert({ message_id: event.messageId, user_id: event.userId, kind: event.kind, value: event.value ?? null });
   } catch {
@@ -67,6 +67,22 @@ export async function recordStopped(client: LogClient, userId: string, channel: 
     if (messageId) await recordMessageEvent(client, { messageId, userId, kind: 'stopped' });
   } catch {
     /* the log never gets in a STOP's way */
+  }
+}
+
+/**
+ * The reader muted something from a message's buttons: recorded against their latest message on this channel,
+ * the way a STOP is. The value says what went quiet - a ticker (`NVDA`) or a summary (`daily_digest`,
+ * `weekly_report`), never words. The mute is saved before this runs, and this never changes it.
+ */
+export async function recordMuted(client: LogClient, userId: string, channel: string, what: string): Promise<void> {
+  try {
+    const value = what.slice(0, 24);
+    const { data } = await client.from('message_log').select('id').eq('user_id', userId).eq('channel', channel).order('sent_at', { ascending: false }).limit(1).maybeSingle();
+    const messageId = (data as { id?: string } | null)?.id;
+    if (messageId && value) await recordMessageEvent(client, { messageId, userId, kind: 'muted', value });
+  } catch {
+    /* the log never gets in a mute's way */
   }
 }
 

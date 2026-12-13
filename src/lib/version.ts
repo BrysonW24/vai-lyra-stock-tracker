@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.253.0',
+    date: '2026-12-13',
+    title: 'Mutes on your message log, and a digest that says who it reached',
+    highlights: [
+      'Muting a name, or turning off the daily summary or weekly report, from the buttons under a Telegram message now shows on your message log against the message you muted from. The value says what went quiet - a ticker or a summary - never the words.',
+      'The nightly digest, the Friday weekly report and the monthly, quarterly and yearly reviews now log one line per reader: reached, already sent, held back by the router (with its reason), failed, or skipped and why (summary off, guide sent instead, slot already sent, settings unreadable, no review due). Each job ends on a tally, so a night of zero sends says why.',
+    ],
+  },
+  {
     version: '0.243.0',
     date: '2026-12-13',
     title: 'Clearer score dates and fewer duplicate actions',
