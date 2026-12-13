@@ -6,22 +6,33 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.234.1] - 2026-12-13
+## [0.236.0] - 2026-12-13
 
-Groq model discovery joins the free bake-off.
+Corroborated world events and clearer Trade Plan inputs.
 
 ### Changed
 
-- The weekly open-model review lists newly available Groq IDs alongside Cloudflare text models, with separate unavailable states and human free-tier review before any model is tested or served.
+- The Market Story can accept a world event only when two independent original publishers report the same claim with valid links and times; no outside feed is switched on yet.
+- Trade Plan gives each input its own phone row, names the prices and cash in plain words, and leads the worked result with one sizing sentence.
+
+## [0.235.0] - 2026-12-13
+
+Touchable Briefing sources and a sourced ticker MACD.
+
+### Changed
+
+- The Fun fact source in Briefing has a full 44px inline touch target on a phone.
+- The ticker MACD histogram explains which bars produced it and shows a read time when one is available. Stored and sample reads say what is known without inventing a provider time.
 
 ## [0.234.0] - 2026-12-13
 
-Open-model checks cover every app prompt.
+Same-run scan coverage and one plain glossary.
 
 ### Changed
 
-- The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare and Groq models for human review.
-- The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.
+- The scanner records how many active public names scored and how many had a recent price but too little indicator history. Provider failures and stale prices never count as price-only.
+- Radar, ticker pages, Updates, Settings and guided setup use the same completed scan record. Older or failed runs say coverage is unavailable, while Solo names its separate daily-session universe.
+- Education gives score, band, level and reading one plain glossary, linked from Learn the basics.
 
 ## [0.233.0] - 2026-12-13
 
@@ -4846,8 +4857,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.1...HEAD
-[0.234.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.234.1
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.236.0...HEAD
+[0.236.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.235.0...v0.236.0
+[0.235.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.234.0...v0.235.0
 [0.234.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.233.0...v0.234.0
 [0.233.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.232.0...v0.233.0
 [0.232.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.231.0...v0.232.0

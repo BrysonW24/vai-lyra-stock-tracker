@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 
 import { OnboardingState, calculateSetupCompleteness } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { scanCoverageText } from '@/lib/scan-coverage';
+import type { ScannerRun } from '@/types/scanner';
 
 interface SetupSummaryCardProps {
   state: OnboardingState;
@@ -14,15 +16,17 @@ interface SetupSummaryCardProps {
 
 export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCardProps) {
   const soloMode = !isSupabaseConfigured();
-  // The count the universe step states. Undefined until it arrives; null means it cannot be read.
-  const [scored, setScored] = useState<number | null | undefined>(undefined);
+  const [scanCoverage, setScanCoverage] = useState<ScannerRun['coverage'] | null>(null);
   useEffect(() => {
     if (soloMode) return;
     let live = true;
     fetch('/api/names-scored')
       .then((res) => res.json())
-      .then((body: { count?: number | null }) => live && setScored(body.count ?? null))
-      .catch(() => live && setScored(null));
+      .then((body: { coverage?: ScannerRun['coverage'] | null }) => {
+        if (!live) return;
+        setScanCoverage(body.coverage ?? null);
+      })
+      .catch(() => live && setScanCoverage(null));
     return () => {
       live = false;
     };
@@ -30,7 +34,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
   // Solo has no hourly scan: it scores a few names from daily prices when they can be read.
   const coverage = soloMode
     ? 'a few US tech names from daily prices · others price only'
-    : `${scored ? `${scored} ` : ''}US names, about twice an hour,${scored === null ? ' (count: data unavailable)' : ''} · yours priced on demand`;
+    : `${scanCoverageText(scanCoverage)} Your names are priced on demand.`;
   const completeness = calculateSetupCompleteness(state);
   const profile = state.profile;
   const beginnerLearningLabel = {

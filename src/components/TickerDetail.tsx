@@ -14,6 +14,7 @@ import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
 import { FigureSource } from '@/components/FigureSource';
 import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
+import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
@@ -161,7 +162,10 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
                       />
                     </span>
                     <span className="inline-flex items-center gap-1 text-ink-3">MACD Hist <MetricHelp moduleId="macd-histogram" /></span>
-                    <span className="text-right text-ink-title">{formatNumber(signal.macdHistogram, 2)} {trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</span>
+                    <span className="inline-flex flex-wrap items-center justify-end gap-1 text-right text-ink-title">
+                      {formatNumber(signal.macdHistogram, 2)} {trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}
+                      <MacdFigureSource signal={signal} solo={solo} />
+                    </span>
                     <span className="inline-flex items-center gap-1 text-ink-3">Volume ratio <MetricHelp moduleId="volume-confirmation" /></span>
                     <span className="text-right text-ink-title">{formatNumber(signal.volumeRatio, 2)}x</span>
                     <span className="inline-flex items-center gap-1 text-ink-3">60D low distance <MetricHelp moduleId="distance-from-low" /></span>

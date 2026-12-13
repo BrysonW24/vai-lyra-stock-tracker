@@ -27,11 +27,12 @@ describe('setup summary coverage', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('states the scored count on an account, without calling every name tech', async () => {
+  it('states one completed-run coverage record on an account', async () => {
     account.on = true;
-    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, count: 99 })));
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, count: 98, coverage: { listed: 100, scored: 90, priceOnly: 7 } })));
     const { container } = show();
-    expect(await screen.findByText(/99 US names, about twice an hour,/)).toBeTruthy();
+    expect(await screen.findByText(/Scored on the last completed scan: 90 of 100 listed names\. Prices only: 7\./)).toBeTruthy();
+    expect(container.textContent).not.toMatch(/98 US names/);
     expect(container.textContent).not.toMatch(/US tech/);
   });
 
@@ -39,6 +40,6 @@ describe('setup summary coverage', () => {
     account.on = true;
     vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
     show();
-    expect(await screen.findByText(/count: data unavailable/)).toBeTruthy();
+    expect(await screen.findByText(/Coverage counts are unavailable/)).toBeTruthy();
   });
 });

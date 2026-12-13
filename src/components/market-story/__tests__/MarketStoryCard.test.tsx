@@ -48,6 +48,22 @@ describe('MarketStoryCard', () => {
     expect(container.textContent).toContain('Nothing dated in the next two weeks for your names.');
   });
 
+  it('shows two original world-event links with each publisher and read time, outside the causal beat', async () => {
+    serve({ ...base, worldEvents: [{ headline: 'Country signs trade pact', origins: [
+      { publisherId: 'reuters', publisherGroup: 'thomson-reuters', publisherName: 'Reuters', originalUrl: 'https://www.reuters.com/world/pact', headline: 'Country signs trade pact', publishedAt: '2026-12-10T20:00:00Z', readAt: '2026-12-10T21:00:00Z' },
+      { publisherId: 'ap', publisherGroup: 'associated-press', publisherName: 'Associated Press', originalUrl: 'https://apnews.com/article/pact', headline: 'Country signs trade pact', publishedAt: '2026-12-10T20:10:00Z', readAt: '2026-12-10T21:20:00Z' },
+    ] }] });
+    render(<MarketStoryCard full />);
+    const agree = await screen.findByRole('region', { name: 'Where sources agree' });
+    expect(agree.textContent).toContain('2 independent sources reported');
+    expect(agree.querySelectorAll('a').length).toBe(2);
+    expect(agree.textContent).toContain('Reuters');
+    expect(agree.textContent).toContain('Associated Press');
+    expect(agree.textContent?.match(/Published/g)?.length).toBe(2);
+    expect(agree.textContent?.match(/Read/g)?.length).toBe(2);
+    expect(screen.getByRole('region', { name: 'Why' }).textContent).toContain('No company events read yet.');
+  });
+
   it('does not call a failed crossover read an empty market', async () => {
     serve({ ...base, crossoverStatus: 'unavailable' });
     const { container } = render(<MarketStoryCard />);

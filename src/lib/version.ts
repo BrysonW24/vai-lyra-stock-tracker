@@ -23,20 +23,31 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.234.1',
+    version: '0.236.0',
     date: '2026-12-13',
-    title: 'Groq model discovery joins the free bake-off',
+    title: 'Corroborated world events and clearer Trade Plan inputs',
     highlights: [
-      'The weekly open-model review lists newly available Groq IDs alongside Cloudflare text models, with separate unavailable states and human free-tier review before any model is tested or served.',
+      'The Market Story can accept a world event only when two independent original publishers report the same claim with valid links and times; no outside feed is switched on yet.',
+      'Trade Plan gives each input its own phone row, names the prices and cash in plain words, and leads the worked result with one sizing sentence.',
+    ],
+  },
+  {
+    version: '0.235.0',
+    date: '2026-12-13',
+    title: 'Touchable Briefing sources and a sourced ticker MACD',
+    highlights: [
+      'The Fun fact source in Briefing has a full 44px inline touch target on a phone.',
+      'The ticker MACD histogram explains which bars produced it and shows a read time when one is available. Stored and sample reads say what is known without inventing a provider time.',
     ],
   },
   {
     version: '0.234.0',
     date: '2026-12-13',
-    title: 'Open-model checks cover every app prompt',
+    title: 'Same-run scan coverage and one plain glossary',
     highlights: [
-      'The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare and Groq models for human review.',
-      'The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.',
+      'The scanner records how many active public names scored and how many had a recent price but too little indicator history. Provider failures and stale prices never count as price-only.',
+      'Radar, ticker pages, Updates, Settings and guided setup use the same completed scan record. Older or failed runs say coverage is unavailable, while Solo names its separate daily-session universe.',
+      'Education gives score, band, level and reading one plain glossary, linked from Learn the basics.',
     ],
   },
   {

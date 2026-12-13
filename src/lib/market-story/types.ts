@@ -3,7 +3,7 @@
  * reader's names, what is next. Every sentence is a stored FACT built by code from stored data; a
  * model never supplies a fact. A fact carries its origin, so every line can show where it came from.
  */
-export type FactKind = 'index_move' | 'regime' | 'cross_asset' | 'name_move' | 'name_read' | 'catalyst' | 'macro_release' | 'headline' | 'crossover';
+export type FactKind = 'index_move' | 'regime' | 'cross_asset' | 'name_move' | 'name_read' | 'catalyst' | 'macro_release' | 'headline' | 'crossover' | 'world_event';
 
 export type Beat = 'moved' | 'why' | 'agree' | 'yours' | 'next';
 
@@ -14,6 +14,9 @@ export interface FactSource {
   name: string;
   /** A web link, or an in-app path for Lyra's own pages. Null only for a fact with no page to open. */
   url: string | null;
+  /** Original-page timestamps, present for independently sourced world events. */
+  readAt?: string;
+  publishedAt?: string;
 }
 
 export interface Fact {

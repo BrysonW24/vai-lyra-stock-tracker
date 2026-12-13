@@ -107,6 +107,8 @@ export interface ScannerRun {
   portfolioOverlaysCreated: number;
   watchlistOverlaysCreated: number;
   alertsSent: number;
+  /** Counts from one successful public scanner run; absent for old, failed or skipped runs. */
+  coverage?: { listed: number; scored: number; priceOnly: number } | null;
   /** A newer scan has started and not finished: every figure above is from the last finished run. */
   scanning?: boolean;
 }

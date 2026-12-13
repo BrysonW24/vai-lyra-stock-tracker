@@ -44,4 +44,9 @@ describe('the unknown-ticker page (V4-078)', () => {
     expect(text).not.toMatch(/pilot|universe/i);
     expect(document.querySelector('input')).toBeTruthy();
   });
+  it('does not invent a coverage count when an older run has none', () => {
+    const text = render(<TickerNotScanned symbol="ZZZZ" examples={[]} />).container.textContent ?? '';
+    expect(text).toContain('Coverage counts are unavailable for the last completed scan.');
+    expect(text).not.toMatch(/score for the 0 names|scores 0 of/i);
+  });
 });
