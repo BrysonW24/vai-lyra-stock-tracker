@@ -37,3 +37,6 @@ tmp/
 playwright-report/
 test-results/
 bakeoff-ts-results.json
+
+# Shared agent context (main checkout only, never committed; see AGENTS.md)
+/AGENTS-SHARED.md
