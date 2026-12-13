@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.250.0  2026-12-13  Every free-model call is on the record
+0.253.0  2026-12-13  Every free-model call is on the record
 0.243.0  2026-12-13  Clearer score dates and fewer duplicate actions
 0.242.0  2026-12-13  Bounded world-event source discovery
 0.241.0  2026-12-13  Consistent held shares and grouped research sources

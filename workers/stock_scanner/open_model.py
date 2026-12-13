@@ -337,6 +337,8 @@ def _complete(
             status = int(getattr(response, "status_code", 0) or 0)
         except Exception as exc:  # noqa: BLE001 - "never raises": a network failure, or a key that cannot be put in a header
             LOGGER.warning("open model %s: could not be reached (%s)", provider.name, type(exc).__name__)
+            if isinstance(exc, requests.Timeout):
+                return Completion(None, target, reason="timeout", note=f"{provider.display} did not answer in time", seconds=time.monotonic() - started)
             return Completion(None, target, reason="connection", note=f"{provider.display} could not be reached", seconds=time.monotonic() - started)
         if status == 400 and extras and not _rejected_the_answer(response):
             # An endpoint that does not know a reasoning field refuses the whole request: ask again plainly.
