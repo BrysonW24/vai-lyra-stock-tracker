@@ -6,15 +6,17 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { NewsNote } from './build-facts';
 import { fetchNewsByDay, headlinesForStory, newsSince, payloadForStory, type NewsRow } from './load';
 import { readCrossovers } from './crossovers';
+import { readWorldEventCandidates } from './world-event-cache';
 
 /** Shared, server-owned source read for the default story and its optional explanation. */
 export async function loadStoryPayload() {
   const now = new Date();
-  const [data, snapshot, calendar, crossoverRead] = await Promise.all([
+  const [data, snapshot, calendar, crossoverRead, worldEventCandidates] = await Promise.all([
     getDashboardData(),
     getMarketContextLive().catch(() => null),
     getCalendarEventsLive(now).catch(() => null),
     readCrossovers(),
+    readWorldEventCandidates(),
   ]);
 
   let news: ReturnType<typeof headlinesForStory> = [];
@@ -44,5 +46,5 @@ export async function loadStoryPayload() {
     newsNotes = [{ kind: 'all' }];
   }
 
-  return payloadForStory({ now, data, snapshot, calendar, news, newsNotes, crossoverRead });
+  return payloadForStory({ now, data, snapshot, calendar, news, newsNotes, crossoverRead, worldEventCandidates });
 }
