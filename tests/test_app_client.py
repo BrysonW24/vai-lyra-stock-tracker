@@ -124,6 +124,34 @@ def test_fetch_facts_turns_every_refusal_into_a_short_safe_to_log_reason(respons
     assert (caught.value.reason, caught.value.status) == (reason, status)
 
 
+def test_fetch_facts_for_an_earlier_session_asks_with_the_session_and_returns_its_stored_facts():
+    earlier = {**FACTS_OK, "session": "2026-11-04", "published": False}
+    get = Getter(FakeResponse(payload=earlier))
+    facts = ac.fetch_facts("https://solo.example/", session="2026-11-04", get=get)
+    assert get.calls[0]["url"] == "https://solo.example/api/updates/facts" and get.calls[0]["params"] == {"session": "2026-11-04"}
+    assert facts.session == "2026-11-04" and facts.published is False and len(facts.rows) == 8
+
+
+def test_an_earlier_session_the_app_never_served_is_not_served():
+    with pytest.raises(ac.AppError) as caught:
+        ac.fetch_facts("https://solo.example", session="2026-11-03", get=Getter(FakeResponse(status=404, payload={"ok": False, "reason": "not_served"})))
+    assert (caught.value.reason, caught.value.status) == ("not_served", 404)
+
+
+def test_an_app_that_answers_a_different_session_has_not_served_the_one_asked_for():
+    """An app from before `?session=` ignores it and serves the newest session: never write that
+    under the earlier session's name."""
+    with pytest.raises(ac.AppError) as caught:
+        ac.fetch_facts("https://solo.example", session="2026-11-04", get=Getter(FakeResponse(payload=FACTS_OK)))
+    assert (caught.value.reason, caught.value.status) == ("not_served", 200)
+
+
+def test_a_held_deployment_answering_402_with_a_page_is_a_short_reason():
+    with pytest.raises(ac.AppError) as caught:
+        ac.fetch_facts("https://solo.example", session="2026-11-04", get=Getter(FakeResponse(status=402, payload=None)))
+    assert (caught.value.reason, caught.value.status) == ("unparsable", 402)
+
+
 # --- publish -------------------------------------------------------------------------------------
 
 

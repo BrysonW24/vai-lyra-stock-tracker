@@ -196,7 +196,8 @@ export interface PoolAttempt {
 }
 
 export type PoolOutcome =
-  | { ok: true; result: AiCompleteResult; tried: PoolAttempt[] }
+  /** `target` is the `provider:model` that answered - Lyra's own configuration, safe to log. */
+  | { ok: true; result: AiCompleteResult; tried: PoolAttempt[]; target: string }
   | { ok: false; reason: AiFailureReason; tried: PoolAttempt[] };
 
 export interface PoolRequest {
@@ -204,6 +205,24 @@ export interface PoolRequest {
   prompt: string;
   maxTokens: number;
   temperature?: number;
+  /**
+   * Start AFTER this `provider:model`: only the targets later in the chain are tried. Used to ask the
+   * next pool model once when the first one's answer failed its check. A name that is not in the
+   * chain (the configuration changed) leaves nothing after it, so nothing is tried.
+   */
+  after?: string;
+}
+
+/** The chain from the target after `after`, or the whole chain when no `after` is given. */
+function targetsAfter(targets: PoolTarget[], after: string | undefined): PoolTarget[] {
+  if (after === undefined) return targets;
+  const at = targets.findIndex((target) => `${target.provider}:${target.model}` === after);
+  return at < 0 ? [] : targets.slice(at + 1);
+}
+
+/** Whether a pool model with a key comes after `target` - so a retry would ask someone new. */
+export function poolHasTargetAfter(target: string): boolean {
+  return targetsAfter(poolTargets(), target).length > 0;
 }
 
 export function isReasoningModel(target: PoolTarget): boolean {
@@ -224,8 +243,11 @@ export async function completeFromPool(
   /** How long the pool may take in all. A caller that has already spent time elsewhere passes less. */
   deadlineMs: number = POOL_DEADLINE_MS,
 ): Promise<PoolOutcome> {
-  const targets = poolTargets();
-  if (targets.length === 0) return { ok: false, reason: 'no_key', tried: [] };
+  const configured = poolTargets();
+  if (configured.length === 0) return { ok: false, reason: 'no_key', tried: [] };
+  const targets = targetsAfter(configured, request.after);
+  // Nothing later in the chain: no provider was asked, so nothing is counted as a failed answer.
+  if (targets.length === 0) return { ok: false, reason: 'free_pool_exhausted', tried: [] };
 
   const tried: PoolAttempt[] = [];
   const startedAt = clock();
@@ -264,7 +286,7 @@ export async function completeFromPool(
       });
       if (result.text.trim()) {
         await countPool('answered', nowMs);
-        return { ok: true, result, tried: [...tried, { target: name, reason: 'ok' }] };
+        return { ok: true, result, tried: [...tried, { target: name, reason: 'ok' }], target: name };
       }
       tried.push({ target: name, reason: 'empty_response' });
     } catch (error) {

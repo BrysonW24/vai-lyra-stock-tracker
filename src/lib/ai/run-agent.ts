@@ -20,7 +20,7 @@ import type { EvidenceItem } from './tools';
 // Shared with the free-text prose guard (chat/brief). Kept digit-only here on purpose:
 // agent output is schema-validated JSON where prose.ts's spelled-figure stripping ("double",
 // "percent") would mangle legitimate field text; the structured path relies on numerals.
-import { groundedNumberTokens, splitSentences } from '@/lib/ai/guardrails/prose';
+import { groundedNumberTokens, guardProse, splitSentences } from '@/lib/ai/guardrails/prose';
 
 /**
  * Strip every sentence that contains a fabricated numeral (one absent from the grounding the
@@ -47,6 +47,11 @@ export interface AgentRunResult {
   ok: boolean;
   agent: AiAgentName;
   result?: unknown;
+  /**
+   * Why there is no result, as a code the reader's screen can word: an AiFailureReason (a model that
+   * could not answer, `failed_check` for an answer its check refused) or `no_evidence`. Never the
+   * check's own text - that stays in the usage row.
+   */
   error?: string;
   evidenceIds: string[];
   toolsUsed: AiToolName[];
@@ -99,6 +104,48 @@ function collectStrings(payload: unknown): string[] {
   return out;
 }
 
+/**
+ * The fields of each agent's answer a reader reads as sentences. Ids, the verdict and the confidence
+ * are not prose: the strict schema holds them.
+ */
+const PROSE_FIELDS: Partial<Record<AiAgentName, readonly string[]>> = {
+  research_analyst: ['summary', 'keyPoints'],
+  trade_readiness: ['reasons', 'missingEvidence'],
+};
+
+interface GuardedFields {
+  payload: unknown;
+  flags: string[];
+  /** Set when a field carried something no strip can repair (advice, an injection echo). */
+  blocked: string[];
+}
+
+/**
+ * guardProse on every prose field, the same guard chat and the brief run: a sentence with an invented
+ * figure (digits or spelled out, "doubled") or a forecast is removed, advice blocks. A field or list
+ * item the guard empties is left empty, so the strict schema after this refuses the answer - one that
+ * hinged on what was cut is not shown with a hole in it, the same rule as the figure strip above.
+ */
+function guardProseFields(agent: AiAgentName, payload: unknown, groundingText: string): GuardedFields {
+  const fields = PROSE_FIELDS[agent] ?? [];
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || fields.length === 0) return { payload, flags: [], blocked: [] };
+  const flags: string[] = [];
+  const blocked: string[] = [];
+  const guardOne = (text: string): string => {
+    const guarded = guardProse(text, [groundingText]);
+    flags.push(...guarded.strippedFigures.map(() => 'stripped:figure'), ...guarded.removedPredictions.map((why) => `prediction:${why}`));
+    if (!guarded.ok) blocked.push(...guarded.verdict.blockedReasons);
+    return guarded.ok ? guarded.text : '';
+  };
+  const out: Record<string, unknown> = { ...(payload as Record<string, unknown>) };
+  for (const field of fields) {
+    const value = out[field];
+    if (typeof value === 'string') out[field] = guardOne(value);
+    else if (Array.isArray(value)) out[field] = value.map((item) => (typeof item === 'string' ? guardOne(item) : item));
+  }
+  return { payload: out, flags, blocked: [...new Set(blocked)] };
+}
+
 /** Check a structured answer: no invented numeral, no advice or injection echo, the strict schema. */
 export function judgeAgentOutput(agent: AiAgentName, text: string, groundingText: string): Checked<unknown> {
   // Fabricated-number guard. The deterministic engine owns numbers; AI only explains. Numerals
@@ -133,11 +180,24 @@ export function judgeAgentOutput(agent: AiAgentName, text: string, groundingText
     }
   }
 
+  // The prose guard chat runs, on the fields a reader reads as sentences.
+  const prose = guardProseFields(agent, parsed, groundingText);
+  parsed = prose.payload;
+  if (prose.blocked.length > 0) {
+    guardrailBlock = [...new Set([...guardrailBlock, ...prose.blocked])];
+    refusalReason = refusalReason ?? `guardrail_block: ${prose.blocked.join('; ')}`;
+  }
+
   const validation = validateAgentOutput(agent, parsed);
   const citations = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>).citations : undefined;
   const citationCount = Array.isArray(citations) ? citations.length : 0;
-  // A figure that was cut out while the rest still passed is on the record too.
-  const flags = [...guardrailBlock, ...guardrailWarnings, ...(refusalReason === 'fabricated_number' ? ['stripped:number'] : [])];
+  // A figure or a forecast that was cut out while the rest still passed is on the record too.
+  const flags = [
+    ...guardrailBlock,
+    ...guardrailWarnings,
+    ...(refusalReason === 'fabricated_number' ? ['stripped:number'] : []),
+    ...prose.flags,
+  ];
   if (!guardrailBlock.length && validation.ok) return { status: 'ok', value: parsed, audited: text, flags, citations: citationCount };
   return {
     status: refusalReason ? 'refused' : 'validation_failed',
@@ -218,19 +278,27 @@ export const TRADE_READINESS: PromptSpec<TradeReadinessInput, unknown> = {
     judgeAgentOutput('trade_readiness', text, `${JSON.stringify(input.signalSnapshot)} ${input.evidence.map((e) => e.text).join(' ')}`),
 };
 
-async function runStructured<Input>(spec: PromptSpec<Input, unknown>, input: Input, creds: AiCreds, evidenceIds: string[]): Promise<AgentRunResult> {
+/**
+ * Who is asking, for the free pool's per-caller caps: the route's guard identity (a user id or the
+ * caller's address key). Without one every caller would share one bucket.
+ */
+const ANONYMOUS_CALLER = 'local';
+
+async function runStructured<Input>(spec: PromptSpec<Input, unknown>, input: Input, creds: AiCreds, evidenceIds: string[], identity: string): Promise<AgentRunResult> {
   const agent = spec.agent as AiAgentName;
   const toolsUsed = spec.tools ?? [];
-  const reply = await askModel(spec, input, { creds: { ...creds, source: creds.source ?? 'user' }, identity: 'local' });
+  // A structured answer from a smaller open model fails its schema more often than a large model's,
+  // so a pool answer that fails its check gets ONE more pool model (askModel never adds a paid key).
+  const reply = await askModel(spec, input, { creds: { ...creds, source: creds.source ?? 'user' }, identity, retryNextPoolModel: true });
   if (reply.ok) return { ok: true, agent, result: reply.value, evidenceIds, toolsUsed };
-  return { ok: false, agent, error: reply.reason, evidenceIds, toolsUsed };
+  return { ok: false, agent, error: reply.failed === 'check' ? 'failed_check' : reply.reason, evidenceIds, toolsUsed };
 }
 
 /**
  * research_analyst: retrieves evidence via the search_evidence tool, then returns a cited,
  * schema-valid summary ({ summary, keyPoints, citations, confidence }).
  */
-export async function runResearchAnalyst(params: { symbol: string; question?: string; creds: AiCreds }): Promise<AgentRunResult> {
+export async function runResearchAnalyst(params: { symbol: string; question?: string; creds: AiCreds; identity?: string }): Promise<AgentRunResult> {
   const agent: AiAgentName = 'research_analyst';
   const symbol = params.symbol.toUpperCase();
   const question = params.question?.trim() || `Summarise the momentum evidence for ${symbol}.`;
@@ -240,7 +308,7 @@ export async function runResearchAnalyst(params: { symbol: string; question?: st
     return { ok: false, agent, error: 'no_evidence', evidenceIds: [], toolsUsed: ['search_evidence'] };
   }
 
-  return runStructured(RESEARCH_ANALYST, { symbol, question, evidence }, params.creds, evidence.map((e) => e.id));
+  return runStructured(RESEARCH_ANALYST, { symbol, question, evidence }, params.creds, evidence.map((e) => e.id), params.identity ?? ANONYMOUS_CALLER);
 }
 
 /**
@@ -253,11 +321,12 @@ export async function runTradeReadiness(params: {
   symbol: string;
   signalSnapshot: Record<string, unknown>;
   creds: AiCreds;
+  identity?: string;
 }): Promise<AgentRunResult> {
   const agent: AiAgentName = 'trade_readiness';
   const symbol = params.symbol.toUpperCase();
 
   const evidence = (await executeTool(agent, 'search_evidence', { query: `${symbol} momentum thesis risk bottleneck`, limit: 6 })) as EvidenceItem[];
 
-  return runStructured(TRADE_READINESS, { symbol, signalSnapshot: params.signalSnapshot, evidence }, params.creds, evidence.map((e) => e.id));
+  return runStructured(TRADE_READINESS, { symbol, signalSnapshot: params.signalSnapshot, evidence }, params.creds, evidence.map((e) => e.id), params.identity ?? ANONYMOUS_CALLER);
 }

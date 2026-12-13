@@ -18,6 +18,9 @@ export type AiFailureReason =
   // share for the minute or the day.
   | 'free_pool_exhausted'
   | 'free_limit'
+  // failed_check: a model answered, but its answer did not pass the check for that call (the strict
+  // schema, or the prose guard), so it is not shown. The reason in detail stays in the usage row.
+  | 'failed_check'
   | 'error';
 
 const AI_FAILURE_REASONS = new Set<AiFailureReason>([
@@ -30,6 +33,7 @@ const AI_FAILURE_REASONS = new Set<AiFailureReason>([
   'budget',
   'free_pool_exhausted',
   'free_limit',
+  'failed_check',
   'error',
 ]);
 
@@ -74,6 +78,8 @@ export function aiFailureMessage(reason: AiFailureReason): string {
       return "You have used your free answers for now. A few more open up each minute, and the day's allowance resets at 11am Sydney time (10am in winter). Add your own model key in AI settings for more.";
     case 'budget':
       return "The shared AI allowance for today is used up. Add your own model key in AI settings for unlimited use, or try again tomorrow.";
+    case 'failed_check':
+      return "The model's answer did not pass Lyra's checks, so it is not shown. Try again in a moment.";
     default:
       return 'That did not go through. Try again; if it repeats, check your AI settings.';
   }

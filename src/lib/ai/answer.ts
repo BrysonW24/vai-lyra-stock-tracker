@@ -34,6 +34,11 @@ export interface AnswerRequest {
    * their provider's pace.
    */
   deadlineMs?: number;
+  /**
+   * On a free-pool answer: ask only the pool models after this `provider:model`. askModel() sets it
+   * for its one retry when a pool answer failed its check, so the same model is not asked twice.
+   */
+  poolAfter?: string;
 }
 
 const DEFAULT_ANSWER_BUDGET_MS = 45_000;
@@ -42,7 +47,8 @@ const DEFAULT_ANSWER_BUDGET_MS = 45_000;
 export type AnswerVia = 'user' | 'hosted' | 'free_pool' | 'none';
 
 export type Answer =
-  | { ok: true; text: string; provider: AiProvider; model: string; usage: TokenUsage | null; costUsd: number | null; via: AnswerVia }
+  /** `poolTarget` is set when the free pool answered: the `provider:model` in the chain that did. */
+  | { ok: true; text: string; provider: AiProvider; model: string; usage: TokenUsage | null; costUsd: number | null; via: AnswerVia; poolTarget?: string }
   | { ok: false; reason: AiFailureReason; provider: AiProvider; model: string; via: AnswerVia };
 
 /**
@@ -80,10 +86,21 @@ async function fromPool(creds: ResolvedAiCredentials, identity: string, request:
   if (!caps.ok) return { ok: false, reason: caps.reason, provider: creds.provider, model: 'n/a', via: 'free_pool' };
   // The pool gets what is left of the answer's time, never more than its own deadline. With too
   // little left it tries nobody and says it is out - the route then answers with the figures.
-  const outcome = await completeFromPool({ system: request.system, prompt: request.prompt, maxTokens: request.maxTokens, temperature: request.temperature }, Date.now(), Date.now, Math.min(POOL_DEADLINE_MS, left()));
+  const outcome = await completeFromPool(
+    {
+      system: request.system,
+      prompt: request.prompt,
+      maxTokens: request.maxTokens,
+      temperature: request.temperature,
+      ...(request.poolAfter !== undefined ? { after: request.poolAfter } : {}),
+    },
+    Date.now(),
+    Date.now,
+    Math.min(POOL_DEADLINE_MS, left()),
+  );
   if (!outcome.ok) return { ok: false, reason: outcome.reason, provider: creds.provider, model: 'n/a', via: 'free_pool' };
   const { text, provider, model, usage, costUsd } = outcome.result;
-  return { ok: true, text, provider, model, usage, costUsd, via: 'free_pool' };
+  return { ok: true, text, provider, model, usage, costUsd, via: 'free_pool', poolTarget: outcome.target };
 }
 
 /** Never throws: a failure is a reason the UI already knows how to explain. */

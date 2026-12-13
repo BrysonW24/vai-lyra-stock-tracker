@@ -2,7 +2,8 @@
 
 The free updates are written on a GitHub runner, but the app is the source of truth. The runner
 asks `GET /api/updates/facts` for the newest completed session's rows - in the shape `build_facts`
-reads - and sends what it wrote to `POST /api/updates/publish`, signed with the one secret it holds
+reads - or, with `?session=`, for an earlier session the app already served (to catch up a missed
+read), and sends what it wrote to `POST /api/updates/publish`, signed with the one secret it holds
 (UPDATES_PUBLISH_SECRET) over a timestamp and the exact body:
 
     x-lyra-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">
@@ -58,13 +59,16 @@ class AppError(RuntimeError):
         self.status = status
 
 
-def fetch_facts(base_url: str, *, get: Any = requests.get, sleep: Any = time.sleep, clock: Any = time.monotonic) -> Facts:
-    """The newest completed session's facts, waiting while the app computes them."""
+def fetch_facts(base_url: str, *, session: str | None = None, get: Any = requests.get, sleep: Any = time.sleep, clock: Any = time.monotonic) -> Facts:
+    """The newest completed session's facts, waiting while the app computes them - or, given
+    `session`, the facts the app already served for that earlier session (`?session=`). The app
+    never computes a past session: one it did not serve is AppError("not_served", 404). An app that
+    answers with a different session (one that predates `?session=`) counts as not serving it."""
     url = f"{base_url.rstrip('/')}/api/updates/facts"
     deadline = clock() + FACTS_WAIT_SECONDS
     while True:
         try:
-            response = get(url, timeout=TIMEOUT_SECONDS)
+            response = get(url, timeout=TIMEOUT_SECONDS) if session is None else get(url, params={"session": session}, timeout=TIMEOUT_SECONDS)
         except requests.RequestException as exc:
             raise AppError("connection") from exc
         if response.status_code == 202 and clock() < deadline:
@@ -79,6 +83,8 @@ def fetch_facts(base_url: str, *, get: Any = requests.get, sleep: Any = time.sle
         rows = payload.get("rows")
         if not isinstance(rows, list) or not rows:
             raise AppError("no_rows", response.status_code)
+        if session is not None and str(payload.get("session") or "") != session:
+            raise AppError("not_served", response.status_code)
         return Facts(
             session=str(payload.get("session") or ""),
             rows=rows,
