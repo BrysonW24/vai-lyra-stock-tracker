@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.261.0] - 2026-12-13
+
+One switch for who answers each AI feature, open models by default.
+
+### Changed
+
+- Every AI feature now answers on free open models by default: Ask Lyra, the daily brief, why a name scored what it did, the findings layout, research summaries, the paper bot, scout briefs, the market story, Smart Money and circle chat. A key Lyra pays for is no longer used behind them when the free models are busy - you get the feature's figures-only answer instead.
+- Each feature can be moved on its own to a paid model or to your own key, from one file. A key you add in Settings still answers first.
+
 ## [0.260.0] - 2026-12-13
 
 The AI checks run on every change, and the guardrails are locked.
@@ -5076,7 +5085,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.260.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.261.0...HEAD
+[0.261.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.260.0...v0.261.0
 [0.260.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.257.0...v0.258.0

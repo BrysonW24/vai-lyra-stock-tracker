@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   aiIncluded: false,
   poolOn: true,
   answerWith: vi.fn(),
+  /** This component's mode in the switch file (src/lib/ai/ai-components.json), when a test needs one it does not ship with. */
+  mode: null as null | 'open' | 'paid' | 'byok',
 }));
 
 vi.mock('@/lib/api/ai-guard', () => ({
@@ -25,6 +27,10 @@ vi.mock('@/lib/ai/free-pool', () => ({
   poolTargets: () => (mocks.poolOn ? [{ provider: 'groq', model: 'openai/gpt-oss-120b' }] : []),
 }));
 vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
+vi.mock('@/lib/ai/components', async (original) => {
+  const real = await original<typeof import('@/lib/ai/components')>();
+  return { ...real, componentMode: (id: Parameters<typeof real.componentMode>[0]) => mocks.mode ?? real.componentMode(id) };
+});
 
 import { POST } from '../route';
 
@@ -45,6 +51,7 @@ describe('POST /api/ai/brief and the free pool', () => {
     mocks.authenticated = false;
     mocks.aiIncluded = false;
     mocks.poolOn = true;
+    mocks.mode = null;
     mocks.answerWith.mockReset();
     mocks.answerWith.mockResolvedValue({ ok: true, text: 'Breadth was narrow: 1 name rose and 60 fell.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
     vi.unstubAllEnvs();
@@ -83,9 +90,15 @@ describe('POST /api/ai/brief and the free pool', () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-hosted');
     mocks.authenticated = true;
     mocks.aiIncluded = true;
+    // The house key answers an entitled reader only when the switch puts daily_brief on `paid`.
+    mocks.mode = 'paid';
     await call({ brief: BRIEF, ai: AI });
     // An automatic call on the house key has nothing behind it: if the house cannot answer, the
     // pool is not spent in its place.
     expect(mocks.answerWith.mock.calls[1][0]).toMatchObject({ source: 'hosted_openai', poolFallback: false });
+    // On `open` (what every component ships with) no key Lyra pays for answers: the open models wait for a tap.
+    mocks.mode = 'open';
+    expect(await call({ brief: BRIEF, ai: AI })).toEqual({ ok: false, reason: 'on_request' });
+    expect(mocks.answerWith).toHaveBeenCalledTimes(2);
   });
 });

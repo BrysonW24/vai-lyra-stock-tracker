@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, reason: 'refused' });
     }
     const asked = guard.body.asked === true;
-    const creds = resolveAiCredentials(ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded, allowFreePool: asked });
+    const creds = resolveAiCredentials(ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded, allowFreePool: asked, component: 'daily_brief' });
     if (creds.source === 'none') {
       // `on_request`: nobody is paying for this caller, but the free pool would answer a tap.
       return NextResponse.json({ ok: false, reason: !asked && freePoolAvailable() ? 'on_request' : 'no_key' });

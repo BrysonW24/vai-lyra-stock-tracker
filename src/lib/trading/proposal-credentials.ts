@@ -9,5 +9,5 @@ import { resolveAiCredentials, type ResolvedAiCredentials } from '@/lib/ai/crede
  * so the two ways of proposing cannot drift apart.
  */
 export function proposalCredentials(ai: { provider?: AiProvider; apiKey?: string; model?: string } | undefined): ResolvedAiCredentials {
-  return resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true });
+  return resolveAiCredentials(ai, { authenticated: false, aiIncluded: false, allowFreePool: true, component: 'trade_readiness' });
 }
