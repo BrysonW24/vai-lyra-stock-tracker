@@ -509,6 +509,7 @@ function mapWatchlist(
           ? { alertScanScore: Math.round(overlay.signal_score) } : {}),
         ...(!signal && overlay?.signal_score != null ? { scanScoreOnly: true } : {}),
         scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
+        ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
         // NULL target -> the stated default (60), matching the Solo builder. 0 means

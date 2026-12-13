@@ -256,6 +256,7 @@ export function buildLocalWatchlistRows(
         distanceToTarget,
         signalScore: signal?.score ?? 0,
         scoreDelta: signal?.scoreDelta ?? 0,
+        ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (signal?.status ?? 'no_signal') as SignalStatus,
         triggerState,
         targetSignalScore,

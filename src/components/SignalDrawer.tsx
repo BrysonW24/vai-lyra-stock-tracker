@@ -1,5 +1,7 @@
 'use client';
 
+import { AsOfMark } from '@/components/tickers/AsOfMark';
+import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { missingLine } from '@/lib/reading-words';
 import { risingNote } from '@/lib/prime-setups';
 import Link from 'next/link';
@@ -172,7 +174,9 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
 
   if (!snapshot) return null;
 
-  const signal: SignalRow = fresh?.signal ? { ...snapshot, ...fresh.signal } : snapshot;
+  const signal: SignalRow = fresh?.signal?.symbol === snapshot.symbol
+    ? { ...snapshot, ...fresh.signal, priceBehind: fresh.signal.priceBehind, scoredThrough: fresh.signal.scoredThrough }
+    : snapshot;
   const b = signal.scoreBreakdown;
 
   // Quick actions - the full interactive chart + the ticker page. Rendered both at the top (so a
@@ -208,6 +212,7 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
           <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
           <StatusBadge status={signal.status} signal={signal} />
           <span className={`font-mono text-[11px] max-md:text-xs ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
+          <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
           <SignalFigureSource id="A25" signal={signal} solo={solo} />
         </span>
       }
@@ -217,9 +222,11 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
 
       <p className="font-mono text-[10px] max-md:text-xs text-ink-dim">
         {fresh
-          ? `Refreshed ${new Date(fresh.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - live engine numbers`
-          : 'As of last page load - refreshing live numbers…'}
+          ? `Refreshed ${new Date(fresh.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${signal.priceFinal === false ? "price from the open session" : "latest engine read"}`
+          : 'Read on last page load. Checking for an update…'}
       </p>
+
+      <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
 
       {/* Quick actions up top so a strong setup opens straight into the chart / ticker page. */}
       {actionLinks}
@@ -230,7 +237,7 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
       <div className="space-y-2 rounded-cell border border-line-strong bg-panel p-3">
         <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">What makes the score</p>
         <p className="-mt-1 text-[10px] max-md:text-xs leading-snug text-ink-dim">
-          Points each factor added, out of its max - they sum to the {signal.score} score. Your live RSI / MACD / volume are below.
+          Points each factor added, out of its max - they sum to the {signal.score} score. RSI, MACD and volume are below.
         </p>
         {buildScoreBreakdown(b).map((c) => (
           <Bar key={c.label} label={c.label} value={c.value} max={c.max} pct={c.pct} />

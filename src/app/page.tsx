@@ -1,4 +1,5 @@
 import { bookTotals, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
@@ -359,6 +360,7 @@ export default async function OverviewPage() {
                   <div className="shrink-0 text-right font-mono">
                     <p className="text-base font-semibold leading-none text-ink">{signal.score}</p>
                     <p className={`text-[11px] ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</p>
+                    <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block" />
                   </div>
                 </div>
               </Link>
@@ -388,7 +390,10 @@ export default async function OverviewPage() {
                         {signal.symbol} <ArrowUpRight size={11} />
                       </Link>
                     </td>
-                    <td className="px-3 py-2 text-base font-semibold">{signal.score}</td>
+                    <td className="px-3 py-2 text-base font-semibold">
+                      {signal.score}
+                      <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" />
+                    </td>
                     <td className={`px-3 py-2 ${toneClass(signal.scoreDelta)}`}><span className="inline-flex items-center gap-1">{formatSignedNumber(signal.scoreDelta, 0)} <HomeResearchFigureSource signal={signal} solo={soloMode} /></span></td>
                     <td className="px-3 py-2">{formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)}</td>
                     <td className="px-3 py-2">{formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)}</td>
