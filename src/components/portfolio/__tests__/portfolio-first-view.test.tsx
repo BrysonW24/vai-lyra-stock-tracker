@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { cgtWords, FIRST_VIEW_HOLDING_COLUMNS, PortfolioView } from '@/components/portfolio/PortfolioView';
-import type { DashboardData } from '@/types/scanner';
+import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
@@ -16,10 +16,10 @@ afterEach(cleanup);
 
 // Bought about 11 and a half months before today, so the capital gains date is under 30 days away.
 const bought = new Date(Date.now() - 350 * 86_400_000).toISOString().slice(0, 10);
-const holding = {
+const holding: PortfolioHolding = {
   symbol: 'NVDA', quantity: 10, averagePrice: 100, currentPrice: 120, marketValue: 1200, unrealisedPnl: 200,
   unrealisedPnlPercent: 20, portfolioWeight: 100, signalScore: 50, scoreDelta: 0, signalStatus: 'no_signal',
-  actionState: 'hold', rsi: 50, macdState: 'flat', riskState: 'neutral', currency: 'USD', purchaseDate: bought,
+  actionState: 'hold', suggestedAction: 'Hold', rsi: 50, macdState: 'flat', riskState: 'neutral', currency: 'USD', purchaseDate: bought,
   explanation: { action: 'hold', triggeredBecause: [], missingConfirmation: [], riskNotes: [] },
 };
 const data = { generatedFrom: 'supabase', mode: 'supabase', portfolio: [holding], signals: [], latestRun: { timeframe: '1h' } } as unknown as DashboardData;
@@ -34,12 +34,12 @@ const headers = (container: HTMLElement) =>
 /** Row 418: value, gain and each holding in plain terms first; the detail behind More. */
 describe('the portfolio first view', () => {
   it('sorts raw gain percentages, leaves unknown cost last and describes each heading', () => {
-    const portfolio = [
+    const portfolio: PortfolioHolding[] = [
       { ...holding, symbol: 'NVDA', unrealisedPnlPercent: 20 },
       { ...holding, symbol: 'AMD', unrealisedPnlPercent: 9.8 },
       { ...holding, symbol: 'AAPL', averagePrice: Number.NaN, unrealisedPnlPercent: Number.NaN },
     ];
-    const { container } = render(<PortfolioView data={{ ...data, portfolio } as DashboardData} firstView />);
+    const { container } = render(<PortfolioView data={{ ...data, portfolio }} firstView />);
     const table = container.querySelector('[data-view="table"] table') as HTMLTableElement;
     const order = () => [...table.querySelectorAll('tbody tr td:first-child a')].map((link) => link.textContent?.trim());
     fireEvent.click(screen.getByRole('button', { name: 'Sort by Unrealised P/L' }));
