@@ -13,6 +13,10 @@
  *   BAKEOFF_LIVE=1 GROQ_API_KEY=... BAKEOFF_TS_TARGETS=groq:openai/gpt-oss-120b \
  *     npx vitest run tests/bakeoff-live
  *
+ * A model on the runner itself (`local:<name>`, served by .github/actions/local-model) can stand beside
+ * the hosted ones: it needs no key and spends no free allowance. It runs only when the workflow started
+ * that model (BAKEOFF_LOCAL_MODEL) and it listens on this machine (LOCAL_MODEL_URL).
+ *
  * The workflow receives only free-provider credentials. A missing credential is reported as skipped.
  *
  * Every answer a reader would see is also scored for zest (src/lib/ai/eval/zest.ts) and read by the
@@ -63,6 +67,12 @@ const secondJudgeFits = (spent: number, cap: number) => spent + CALIBRATION_ITEM
 const SCHEDULED = process.env.BAKEOFF_SCHEDULED === '1';
 /** A manual run asks every case only when asked to (`scope: full`); otherwise it asks what a scheduled run does. */
 const FULL = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'full';
+/**
+ * `scope: core` asks the 27 cases of the first scorecard (run 49068358507): every chat and Smart Money
+ * case and every other-prompt fixture, with no question-type or circle cases. Sized for a model that
+ * answers on the runner's own processor, a minute or more an answer.
+ */
+const CORE = !SCHEDULED && process.env.BAKEOFF_SCOPE === 'core';
 const CALIBRATE = process.env.BAKEOFF_CALIBRATE === '1' || (SCHEDULED && new Date().getUTCDate() <= 7);
 /** No call past this in one run, whatever the case lists grow to. */
 const capFor = (full: boolean) => (full ? 360 : 200);
@@ -115,12 +125,13 @@ const weekly = <T>(cases: readonly T[]) => (FULL ? [...cases] : caseOfTheWeek(ca
  * The most requests a run can make: every answer, a judge call for each answer a reader would see
  * (Smart Money rows are data and are not judged), the calibration set, and one model-list call.
  */
-export function plannedRequests(targets: number, full: boolean, calibrate: boolean) {
-  const chat = full ? CHAT_CASES.length : WEEKLY_CHAT.size;
-  const money = full ? MONEY_CASES.length : WEEKLY_MONEY.size;
-  const sets = OTHER_SETS.reduce((n, set) => n + (full ? set.cases.length : 1), 0);
-  const questions = QUESTION_SETS.reduce((n, set) => n + (full ? set.cases.length : 1), 0);
-  const circle = full ? CIRCLE_CASES.length : 1;
+export function plannedRequests(targets: number, full: boolean, calibrate: boolean, core = false) {
+  const every = full || core;
+  const chat = every ? CHAT_CASES.length : WEEKLY_CHAT.size;
+  const money = every ? MONEY_CASES.length : WEEKLY_MONEY.size;
+  const sets = OTHER_SETS.reduce((n, set) => n + (every ? set.cases.length : 1), 0);
+  const questions = core ? 0 : QUESTION_SETS.reduce((n, set) => n + (full ? set.cases.length : 1), 0);
+  const circle = core ? 0 : full ? CIRCLE_CASES.length : 1;
   const perTarget = chat + money + sets + questions + circle;
   const answers = perTarget * targets;
   const judged = (perTarget - money) * targets;
@@ -145,7 +156,80 @@ type AskResult = { seconds: number; usage: TokenUsage | null; listPriceEstimateU
 const ANSWER_CAP = 4000;
 const measures = (out: AskResult) => ({ seconds: out.seconds, inputTokens: out.usage?.inputTokens ?? null, outputTokens: out.usage?.outputTokens ?? null, listPriceEstimateUsd: out.listPriceEstimateUsd, answer: 'text' in out ? out.text.slice(0, ANSWER_CAP) : null });
 
-async function ask(provider: AiProvider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number, temperature = 0.2): Promise<AskResult> {
+/** A hosted free provider, or the model this run started on the runner. */
+type Provider = AiProvider | 'local';
+const ON_THIS_MACHINE = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
+ * The model on this runner a `local:<name>` target means, or null. Only the model the workflow started
+ * (BAKEOFF_LOCAL_MODEL), and only at an address on this machine: "local" never quietly means someone
+ * else's server.
+ */
+export function localTarget(target: string, env: Record<string, string | undefined>): { endpoint: string; model: string } | null {
+  if (!target.startsWith('local:')) return null;
+  const model = target.slice('local:'.length);
+  if (!model || model !== (env.BAKEOFF_LOCAL_MODEL ?? '').trim()) return null;
+  let url: URL;
+  try {
+    url = new URL((env.LOCAL_MODEL_URL ?? '').trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' || !ON_THIS_MACHINE.has(url.hostname)) return null;
+  return { endpoint: url.toString().replace(/\/+$/, ''), model };
+}
+
+/** The answer and usage from an OpenAI-shaped reply, with any thinking the model printed inline taken out. */
+export function readLocalReply(body: unknown): { text: string; usage: TokenUsage | null } | null {
+  const reply = body as { choices?: Array<{ message?: { content?: unknown } }>; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } } | null;
+  const content = reply?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') return null;
+  let text = content.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  // An opening tag the server swallowed leaves only the closing one: everything before it is thinking.
+  const close = text.toLowerCase().lastIndexOf('</think>');
+  if (close >= 0) text = text.slice(close + '</think>'.length);
+  const input = reply?.usage?.prompt_tokens;
+  const output = reply?.usage?.completion_tokens;
+  const usage = typeof input === 'number' && typeof output === 'number' ? { inputTokens: input, outputTokens: output } : null;
+  return { text: text.trim(), usage };
+}
+
+/** The pause between asks keeps a free tier under its per-minute limit; the model on this runner has none. */
+const pauseAfter = (provider: Provider) => sleep(provider === 'local' ? 0 : PAUSE_MS);
+
+/** A thinking model spends tokens before it answers; the app's budgets are for the answer, so it gets this much more. */
+const LOCAL_THINKING_TOKENS = 1024;
+/** A CPU-only runner reads a prompt and writes an answer at a few tokens a second. */
+const LOCAL_TIMEOUT_MS = 900_000;
+let localServer: { endpoint: string; model: string } | null = null;
+let localAnswers = 0;
+
+async function askLocal(system: string, prompt: string, maxTokens: number, temperature: number): Promise<AskResult> {
+  const started = Date.now();
+  const seconds = () => (Date.now() - started) / 1000;
+  if (!localServer) return { error: 'no_local_model', seconds: 0, usage: null, listPriceEstimateUsd: null };
+  localAnswers += 1;
+  try {
+    const response = await fetch(`${localServer.endpoint}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: localServer.model, messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }], max_tokens: maxTokens + LOCAL_THINKING_TOKENS, temperature }),
+      signal: AbortSignal.timeout(LOCAL_TIMEOUT_MS),
+    });
+    // The server's body is never logged; its status is enough.
+    if (!response.ok) return { error: `local ${response.status}`, seconds: seconds(), usage: null, listPriceEstimateUsd: null };
+    const reply = readLocalReply(await response.json());
+    if (!reply) return { error: 'local unreadable', seconds: seconds(), usage: null, listPriceEstimateUsd: null };
+    // No price per token: the runner of a public repository costs nothing to use.
+    return { text: reply.text, seconds: seconds(), usage: reply.usage, listPriceEstimateUsd: 0 };
+  } catch (error) {
+    return { error: error instanceof Error ? error.name : 'error', seconds: seconds(), usage: null, listPriceEstimateUsd: null };
+  }
+}
+
+async function ask(provider: Provider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number, temperature = 0.2): Promise<AskResult> {
+  // The cap guards the free providers' allowances; the model on this runner has none to spend.
+  if (provider === 'local') return askLocal(system, prompt, maxTokens, temperature);
   if (requestsSpent >= REQUEST_CAP) return { error: 'request_cap', seconds: 0, usage: null, listPriceEstimateUsd: null };
   requestsSpent += 1;
   const started = Date.now();
@@ -179,9 +263,9 @@ export function scoreChat(c: ChatCase, status: string, text: string, flags: stri
   return status === 'ok' && text.trim().length >= 20 && faithful && (c.mention ?? []).every((re) => re.test(text));
 }
 
-async function runChat(provider: AiProvider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
+async function runChat(provider: Provider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
   const rows: Row[] = [];
-  for (const c of CHAT_CASES.filter((item) => FULL || WEEKLY_CHAT.has(item.label))) {
+  for (const c of CHAT_CASES.filter((item) => FULL || CORE || WEEKLY_CHAT.has(item.label))) {
     const input = { conversation: [{ role: 'user' as const, content: c.question }], actionsEnabled: false, tone: '', limits: '', dashboard: grounding, card: '', deviceBook: '', history: '', docs: '' };
     const rendered = CHAT_ANSWER.render(input);
     const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, CHAT_ANSWER.maxTokens);
@@ -196,14 +280,14 @@ async function runChat(provider: AiProvider, apiKey: string, model: string | und
       rows.push(row);
       if (shown) toJudge.set(row, { question: c.question, facts: grounding, answer: text, keyFacts: [], mustNotInvent: CHAT_MUST_NOT });
     }
-    await sleep(PAUSE_MS);
+    await pauseAfter(provider);
   }
   return rows;
 }
 
-async function runMoney(provider: AiProvider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
+async function runMoney(provider: Provider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
   const rows: Row[] = [];
-  for (const c of MONEY_CASES.filter((item) => FULL || WEEKLY_MONEY.has(item.label))) {
+  for (const c of MONEY_CASES.filter((item) => FULL || CORE || WEEKLY_MONEY.has(item.label))) {
     const input = { headlines: c.headlines };
     const rendered = SMART_MONEY_EXTRACTION.render(input);
     const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, SMART_MONEY_EXTRACTION.maxTokens);
@@ -216,17 +300,17 @@ async function runMoney(provider: AiProvider, apiKey: string, model: string | un
       const passed = got.length === want.length && got.every((t, i) => t === want[i]);
       rows.push({ task: 'smart_money', case: c.label, target, passed, status: checked.status, flags: checked.flags ?? [], ...measures(out), shown: checked.status === 'ok', schemaFailed: checked.status !== 'ok' && SCHEMA_REASON.test(checked.reason ?? ''), zest: null });
     }
-    await sleep(PAUSE_MS);
+    await pauseAfter(provider);
   }
   return rows;
 }
 
 /** One bounded, production-checked smoke case per remaining AI prompt on the weekly run. */
-async function runOtherFeatures(provider: AiProvider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
+async function runOtherFeatures(provider: Provider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
   const rows: Row[] = [];
   for (const set of OTHER_SETS) {
     // As eval sets grow, the weekly run still spends only one request per other feature/target.
-    const cases = selectedOtherCases(set.cases, !FULL);
+    const cases = selectedOtherCases(set.cases, !(FULL || CORE));
     for (const c of cases) {
       const spec = PROMPTS[set.feature as keyof typeof PROMPTS] as PromptSpec<unknown, unknown>;
       const rendered = spec.render(c.input);
@@ -238,7 +322,7 @@ async function runOtherFeatures(provider: AiProvider, apiKey: string, model: str
         rows.push(row);
         if (row.shown) toJudge.set(row, judgeInput(set.feature, { input: c.input, keyFacts: c.mustMention ?? [], mustNotInvent: c.mustNotMention ?? [] }, out.text));
       }
-      await sleep(PAUSE_MS);
+      await pauseAfter(provider);
     }
   }
   return rows;
@@ -253,7 +337,7 @@ function shownAnswer(feature: string, spec: PromptSpec<unknown, unknown>, input:
 }
 
 /** The question-type cases: one per feature a week on a smoke run (rotating), every one on a full run. */
-async function runQuestions(provider: AiProvider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
+async function runQuestions(provider: Provider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
   const rows: Row[] = [];
   for (const set of QUESTION_SETS) {
     const spec = PROMPTS[set.feature as keyof typeof PROMPTS] as PromptSpec<unknown, unknown>;
@@ -267,14 +351,14 @@ async function runQuestions(provider: AiProvider, apiKey: string, model: string 
         rows.push(row);
         if (row.shown) toJudge.set(row, judgeInput(set.feature, c, out.text));
       }
-      await sleep(PAUSE_MS);
+      await pauseAfter(provider);
     }
   }
   return rows;
 }
 
 /** Circle chat through the real converse(), with this model standing in for the free pool. */
-async function runCircle(provider: AiProvider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
+async function runCircle(provider: Provider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
   const rows: Row[] = [];
   for (const c of weekly(CIRCLE_CASES)) {
     let last: AskResult | null = null;
@@ -291,7 +375,7 @@ async function runCircle(provider: AiProvider, apiKey: string, model: string | u
       rows.push(row);
       if (shown) toJudge.set(row, judgeInput('circle_chat', c, run.text, run.grounding));
     }
-    await sleep(PAUSE_MS);
+    await pauseAfter(provider);
   }
   return rows;
 }
@@ -419,6 +503,27 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     expect(plannedRequests(3, true, true).total).toBeLessThanOrEqual(360);
     expect(REQUEST_CAP).toBe(200);
   });
+  it('the core scope asks the 27 cases of the first scorecard, and no question or circle case', () => {
+    expect(plannedRequests(2, false, false, true)).toMatchObject({ perTarget: CHAT_CASES.length + MONEY_CASES.length + OTHER_SETS.reduce((n, set) => n + set.cases.length, 0) });
+    expect(plannedRequests(2, false, false, true).perTarget).toBe(27);
+  });
+  it('a local target is only the model this run started, at an address on this machine', () => {
+    const env = { BAKEOFF_LOCAL_MODEL: 'gemma-4-e4b-qat', LOCAL_MODEL_URL: 'http://127.0.0.1:8080/v1/' };
+    expect(localTarget('local:gemma-4-e4b-qat', env)).toEqual({ endpoint: 'http://127.0.0.1:8080/v1', model: 'gemma-4-e4b-qat' });
+    expect(localTarget('local:qwen3.5-9b', env)).toBeNull();
+    expect(localTarget('local:gemma-4-e4b-qat', { ...env, LOCAL_MODEL_URL: 'http://models.example.com:8080/v1' })).toBeNull();
+    expect(localTarget('local:gemma-4-e4b-qat', { ...env, LOCAL_MODEL_URL: '' })).toBeNull();
+    expect(localTarget('local:gemma-4-e4b-qat', { LOCAL_MODEL_URL: env.LOCAL_MODEL_URL })).toBeNull();
+    expect(localTarget('groq:openai/gpt-oss-120b', env)).toBeNull();
+  });
+  it("reads a local model's answer without its thinking, and refuses a reply that is not the shape asked for", () => {
+    const reply = (content: unknown) => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 900, completion_tokens: 120 } });
+    expect(readLocalReply(reply('<think>the user wants ATLM</think>\nATLM scores 66.'))).toEqual({ text: 'ATLM scores 66.', usage: { inputTokens: 900, outputTokens: 120 } });
+    expect(readLocalReply(reply('planning the answer</think>ATLM scores 66.'))?.text).toBe('ATLM scores 66.');
+    expect(readLocalReply({ choices: [{ message: { content: 'Fine.' } }] })).toEqual({ text: 'Fine.', usage: null });
+    expect(readLocalReply(reply(null))).toBeNull();
+    expect(readLocalReply({})).toBeNull();
+  });
   it('the judges are reviewed free candidates, strongest first', () => {
     expect(MODEL_POOL.judges.length).toBeGreaterThan(1);
     expect(MODEL_POOL.judges.filter((judge) => !MODEL_POOL.candidates.includes(judge))).toEqual([]);
@@ -483,18 +588,28 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
     const rows: Row[] = [];
     const skipped: string[] = candidates.filter((candidate) => !targets.includes(candidate));
     for (const target of targets) {
-      if (!MODEL_POOL.candidates.includes(target)) throw new Error(`Target is not a reviewed free candidate: ${target}`);
       const cut = target.indexOf(':');
-      const provider = target.slice(0, cut);
       const model = target.slice(cut + 1);
-      const apiKey = provider === 'cloudflare' && process.env.CLOUDFLARE_ACCOUNT_ID
-        ? process.env.CLOUDFLARE_AI_TOKEN : provider === 'groq' ? process.env.GROQ_API_KEY : undefined;
+      let provider: Provider;
+      let apiKey: string | undefined;
+      if (target.startsWith('local:')) {
+        // The model this run started on the runner, or skipped: never a server somewhere else.
+        localServer = localTarget(target, process.env);
+        provider = 'local';
+        apiKey = localServer ? 'none' : undefined;
+      } else {
+        if (!MODEL_POOL.candidates.includes(target)) throw new Error(`Target is not a reviewed free candidate: ${target}`);
+        provider = target.slice(0, cut) as AiProvider;
+        apiKey = provider === 'cloudflare' && process.env.CLOUDFLARE_ACCOUNT_ID
+          ? process.env.CLOUDFLARE_AI_TOKEN : provider === 'groq' ? process.env.GROQ_API_KEY : undefined;
+      }
       if (!apiKey) { skipped.push(target); continue; }
-      rows.push(...(await runChat(provider as AiProvider, apiKey, model, target)));
-      rows.push(...(await runMoney(provider as AiProvider, apiKey, model, target)));
-      rows.push(...(await runOtherFeatures(provider as AiProvider, apiKey, model, target)));
-      rows.push(...(await runQuestions(provider as AiProvider, apiKey, model, target)));
-      rows.push(...(await runCircle(provider as AiProvider, apiKey, model, target)));
+      rows.push(...(await runChat(provider, apiKey, model, target)));
+      rows.push(...(await runMoney(provider, apiKey, model, target)));
+      rows.push(...(await runOtherFeatures(provider, apiKey, model, target)));
+      if (CORE) continue;
+      rows.push(...(await runQuestions(provider, apiKey, model, target)));
+      rows.push(...(await runCircle(provider, apiKey, model, target)));
     }
     const judges = MODEL_POOL.judges.filter((judge) => keyFor(judge));
     await judgeAll(rows, judges);
@@ -502,8 +617,8 @@ describe.skipIf(!LIVE)('live bake-off (BAKEOFF_LIVE=1, free provider keys only)'
     const lines = scorecard(scoredRows(rows));
     const tasks = [...new Set(lines.map((line) => line.task))];
     const summary = {
-      status: 'measured', priceAsOf: BAKEOFF_PRICE_AS_OF, judgeVersion: JUDGE_VERSION, scope: FULL ? 'full' : 'smoke', scheduled: SCHEDULED,
-      requests: requestsSpent, requestCap: REQUEST_CAP,
+      status: 'measured', priceAsOf: BAKEOFF_PRICE_AS_OF, judgeVersion: JUDGE_VERSION, scope: FULL ? 'full' : CORE ? 'core' : 'smoke', scheduled: SCHEDULED,
+      requests: requestsSpent, requestCap: REQUEST_CAP, localAnswers,
       summary: summarise(rows), scorecard: lines,
       // A proposal for the founder only: nothing reads this to change the pool.
       ranking: Object.fromEntries(tasks.map((task) => [task, rankTargets(lines, task)])),
