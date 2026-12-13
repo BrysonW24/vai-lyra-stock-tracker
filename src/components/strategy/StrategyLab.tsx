@@ -16,6 +16,7 @@ import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { pageTitleClass } from '@/lib/ui';
 import { FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL } from '@/components/tables/fit';
+import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
 
@@ -28,10 +29,14 @@ interface ThresholdOverride {
   rsiMax?: number;
 }
 
+type MatchSortKey = 'ticker' | 'score' | 'rsi' | 'hist' | 'volume';
+const MATCH_HEADING = 'px-3 py-2 [&_button]:!min-h-[44px] [&_button]:!text-[12px]';
+
 export function StrategyLab({ signals }: StrategyLabProps) {
   const direct = useDirectCalls();
   const [selectedStrategyId, setSelectedStrategyId] = useState(PRESET_STRATEGIES[0].id);
   const [thresholds, setThresholds] = useState<ThresholdOverride>({});
+  const { sort: matchSort, toggle: toggleMatchSort } = useTableSort<MatchSortKey>();
 
   const selectedStrategy = getStrategyById(selectedStrategyId);
   if (!selectedStrategy) {
@@ -59,6 +64,15 @@ export function StrategyLab({ signals }: StrategyLabProps) {
   }
 
   const matches = matchStrategy(activeStrategy, signals);
+  const tableMatches = sortedTableRows(matches, matchSort, (signal, key) => {
+    switch (key) {
+      case 'ticker': return signal.symbol;
+      case 'score': return signal.score;
+      case 'rsi': return signal.rsi;
+      case 'hist': return signal.histDelta;
+      case 'volume': return signal.volumeRatio;
+    }
+  });
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
@@ -211,21 +225,22 @@ export function StrategyLab({ signals }: StrategyLabProps) {
 
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-[1100px] text-left text-xs">
+              <table className="min-w-[1100px] text-left text-[12px]">
+                <caption className="sr-only">Current names matching the selected strategy and their latest scan figures</caption>
                 <thead className="bg-chrome font-mono uppercase text-ink-3">
                   <tr>
-                    <th className={`px-3 py-2 ${FIXED_KEY_HEAD}`}>Ticker</th>
-                    <th className="px-3 py-2">Score</th>
-                    <th className="px-3 py-2">RSI</th>
-                    <th className="px-3 py-2">Hist Δ</th>
-                    <th className="px-3 py-2">Vol</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className={`px-3 py-2 ${FIXED_ACTION_HEAD}`}>Action</th>
+                    <TableHeading label="Ticker" help="Scanned name. Opens its name page." className={`${MATCH_HEADING} ${FIXED_KEY_HEAD}`} sortKey="ticker" sort={matchSort} onSort={toggleMatchSort} />
+                    <TableHeading label="Score" help="Latest setup score, followed by its change; sorts by the score itself." className={MATCH_HEADING} sortKey="score" sort={matchSort} onSort={toggleMatchSort} />
+                    <TableHeading label="RSI" help="Relative strength index from the latest scan, 0 to 100." className={MATCH_HEADING} sortKey="rsi" sort={matchSort} onSort={toggleMatchSort} />
+                    <TableHeading label="Hist Δ" help="Change in the MACD histogram since the prior scan." className={MATCH_HEADING} sortKey="hist" sort={matchSort} onSort={toggleMatchSort} />
+                    <TableHeading label="Vol" help="Trading volume compared with its recent average, shown as a multiple." className={MATCH_HEADING} sortKey="volume" sort={matchSort} onSort={toggleMatchSort} />
+                    <TableHeading label="Status" help="Current scan setup state for this name." className={MATCH_HEADING} />
+                    <TableHeading label="Action" help="Lyra's current scan action, separate from your own plan." className={`${MATCH_HEADING} ${FIXED_ACTION_HEAD}`} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {matches.length > 0 ? (
-                    matches.map((signal) => (
+                    tableMatches.map((signal) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={signal.symbol}>
                         <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
                           <Link href={`/tickers/${signal.symbol}`} className="inline-flex items-center gap-1">
