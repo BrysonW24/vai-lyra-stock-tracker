@@ -3,6 +3,7 @@ import type { MarketContextSnapshot } from '@/lib/market-context';
 import type { CalendarDataset } from '@/lib/calendar-live';
 import type { NewsNote, StoryCatalyst, StoryHeadline, StoryInputs, StorySignal, StorySnapshot } from './build-facts';
 import type { CrossoverRead } from './crossovers';
+import { ingestWorldEvents } from './world-events';
 
 /** What the server sends: StoryInputs with plain-JSON values. The reader's browser adds the zone and composes. */
 export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string; mode: DashboardData['mode'] };
@@ -200,6 +201,8 @@ export function payloadForStory(input: {
   news: StoryHeadline[];
   newsNotes?: NewsNote[];
   crossoverRead?: CrossoverRead;
+  /** Provider-neutral seam. No source adapter is configured or called by this function. */
+  worldEventCandidates?: unknown;
 }): StoryPayload {
   const { now, data, snapshot, calendar, news, newsNotes, crossoverRead } = input;
   const signedIn = data.mode === 'supabase' && !data.unavailable;
@@ -214,6 +217,7 @@ export function payloadForStory(input: {
     headlines: news,
     official: [],
     crossovers: crossoverRead?.crossovers ?? [],
+    worldEvents: ingestWorldEvents(input.worldEventCandidates, now),
     crossoverStatus: crossoverRead?.status ?? 'unconfigured',
     newsNotes: newsNotes ?? [],
     previousCloseAt: previousUsClose(now),
