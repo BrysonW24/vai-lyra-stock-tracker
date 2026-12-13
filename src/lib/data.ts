@@ -11,6 +11,7 @@ import { splitHistories, withSplits } from '@/lib/holding-splits-server';
 import { dayChangeOf } from '@/lib/day-change';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { pickLatestRun } from '@/lib/latest-run';
+import { readScanCoverage } from '@/lib/scan-coverage';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import { signalChangeLabel } from '@/lib/updates/signal-change-words';
@@ -154,6 +155,7 @@ type RunRecord = {
   portfolio_overlays_created: number | null;
   watchlist_overlays_created: number | null;
   alerts_sent: number | null;
+  payload?: Record<string, unknown> | null;
 };
 
 type AlertRecord = {
@@ -302,6 +304,7 @@ function mapRun(record: RunRecord | null): ScannerRun {
     portfolioOverlaysCreated: record.portfolio_overlays_created ?? 0,
     watchlistOverlaysCreated: record.watchlist_overlays_created ?? 0,
     alertsSent: record.alerts_sent ?? 0,
+    coverage: readScanCoverage(record.status, record.payload),
   };
 }
 

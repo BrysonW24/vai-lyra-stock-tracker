@@ -196,9 +196,9 @@ export function EducationCarousel() {
         </div>
 
         {atEnd ? (
-          <span className="inline-flex items-center rounded-md border border-[#1d7f55] bg-[#0d251b] px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#43d18b]">
-            Glossary below ↓
-          </span>
+          <a href="#glossary" className="inline-flex min-h-11 items-center rounded-md border border-line-strong bg-panel px-3 py-2 text-sm font-semibold text-accent underline-offset-2 hover:underline">
+            Open the glossary
+          </a>
         ) : (
           <button
             type="button"

@@ -34,13 +34,17 @@ def _candles(symbol: str, count: int = 90) -> list[Candle]:
 
 
 class _Provider:
-    def __init__(self, empty=(), broken=()):
+    def __init__(self, empty=(), broken=(), short=(), unpriced=()):
         self.empty, self.broken = set(empty), set(broken)
+        self.short, self.unpriced = set(short), set(unpriced)
 
     def fetch_ohlcv(self, symbol, timeframe, lookback_days):
         if symbol in self.broken:
             raise ConnectionError("rate limited")
-        return [] if symbol in self.empty else _candles(symbol)
+        if symbol in self.empty:
+            return []
+        candles = _candles(symbol, 2 if symbol in self.short or symbol in self.unpriced else 90)
+        return [replace(c, close=None) for c in candles] if symbol in self.unpriced else candles
 
 
 def _repo(user_ids=(), positions=()):
@@ -111,6 +115,54 @@ def test_one_ticker_failing_does_not_fail_the_scan(monkeypatch) -> None:
     assert _finished(repo)["status"] == "success"
     assert _finished(repo)["tickers_scanned"] == 2
     assert _finished(repo)["payload"]["symbols_failed"] == ["BBB"]
+
+
+def test_public_coverage_counts_only_same_run_usable_prices_without_scores(monkeypatch) -> None:
+    repo = _repo(user_ids=[FRIEND], positions=[_losing_position(FRIEND)])
+    _run(monkeypatch, repo, provider=_Provider(short=["BBB"], broken=["CCC"]))
+
+    finished = _finished(repo)
+    assert finished["status"] == "success"
+    assert finished["payload"]["scan_coverage"] == {
+        "version": 1,
+        "universe": "active_scan_tickers",
+        "listed_count": 3,
+        "scored_count": 1,
+        "price_only_count": 1,
+        "price_only_symbols": ["BBB"],
+    }
+    assert finished["payload"]["symbols_scanned"] == ["AAA"]
+    assert finished["payload"]["symbols_failed"] == ["CCC"]
+    assert FRIEND not in str(finished["payload"])
+
+
+def test_unpriced_and_empty_symbols_never_count_as_price_only(monkeypatch) -> None:
+    repo = _repo()
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, repo, provider=_Provider(unpriced=["BBB"], empty=["CCC"]))
+
+    assert _finished(repo)["status"] == "failed"
+    coverage = _finished(repo)["payload"]["scan_coverage"]
+    assert coverage["listed_count"] == 3
+    assert coverage["scored_count"] == 1
+    assert coverage["price_only_count"] == 0
+    assert coverage["price_only_symbols"] == []
+
+
+def test_recent_null_close_does_not_make_an_old_price_usable() -> None:
+    repo = _repo()
+    provider = MagicMock()
+    old, recent = _candles("BBB", 2)
+    provider.fetch_ohlcv.return_value = [
+        replace(old, candle_time=datetime.now(timezone.utc) - timedelta(days=14)),
+        replace(recent, close=None),
+    ]
+
+    scan = scanner._scan_ticker(repo, provider, base_settings(), Ticker(symbol="BBB", provider_symbol="BBB"))
+
+    assert scan.has_history is False
+    assert scan.signal is None and scan.not_scored
+    repo.save_candles.assert_not_called()
 
 
 def test_a_database_write_failing_for_one_ticker_is_isolated_too(monkeypatch) -> None:
@@ -243,7 +295,7 @@ def test_neither_the_log_nor_the_run_record_names_an_account_or_a_holding(monkey
     user_lines = [r.getMessage() for r in caplog.records if "user" in r.getMessage().lower()]
     assert user_lines  # the gate did log something
     assert not any(FRIEND in line or "CCC" in line for line in user_lines)
-    assert set(_finished(repo)["payload"]) == {"symbols_scanned", "symbols_failed", "symbols_not_scored"}
+    assert set(_finished(repo)["payload"]) == {"symbols_scanned", "symbols_failed", "symbols_not_scored", "scan_coverage"}
 
 
 def test_database_errors_are_stripped_of_ids_and_row_values() -> None:

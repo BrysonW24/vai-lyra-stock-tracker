@@ -3,6 +3,7 @@ import { LayoutGrid } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { PageHeading } from '@/components/PageHeading';
 import { SettingsPanel } from '@/components/SettingsPanel';
+import { ScanCoverageLine } from '@/components/ScanCoverageLine';
 import { ShortNavToggle } from '@/components/simple/ShortNavToggle';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { getDashboardData } from '@/lib/data';
@@ -20,6 +21,7 @@ export default async function SettingsPage() {
     <AppShell data={data}>
       <div className="pb-28 xl:pb-6">
         <PageHeading>Settings</PageHeading>
+        <ScanCoverageLine data={data} className="mb-3" />
         <SettingsPanel
           data={data}
           navigation={

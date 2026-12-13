@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.234.0',
+    date: '2026-12-13',
+    title: 'Same-run scan coverage and one plain glossary',
+    highlights: [
+      'The scanner records how many active public names scored and how many had a recent price but too little indicator history. Provider failures and stale prices never count as price-only.',
+      'Radar, ticker pages, Updates, Settings and guided setup use the same completed scan record. Older or failed runs say coverage is unavailable, while Solo names its separate daily-session universe.',
+      'Education gives score, band, level and reading one plain glossary, linked from Learn the basics.',
+    ],
+  },
+  {
     version: '0.233.0',
     date: '2026-12-13',
     title: 'Solo setup skips unavailable alerts and phone forms read clearly',
