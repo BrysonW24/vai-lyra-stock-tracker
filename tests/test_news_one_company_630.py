@@ -36,3 +36,15 @@ def test_a_name_inside_another_word_does_not_count():
     assert not mentions_company("Pineapple prices rise", "AAPL", "APPLE")
     assert mentions_company("ServiceNow raises guidance", "NOW", "SERVICENOW")
     assert mentions_company("Shares of $NVDA rose", "NVDA", "NVIDIA")
+
+
+def test_a_company_named_as_a_name_still_counts_when_its_name_is_also_a_word():
+    matches = map_news_to_tickers("Meta cuts prices on its headsets", "The company said demand was slower.", "reuters.com", NOW)
+    assert [ticker for ticker, _, _ in matches] == ["META"]
+
+
+def test_company_names_written_as_ordinary_words_do_not_count():
+    assert not mentions_company("Shoppers paid more for apple juice", "AAPL", "APPLE")
+    assert not mentions_company("Rain returns to the amazon basin", "AMZN", "AMAZON")
+    assert mentions_company("Amazon opens a new warehouse", "AMZN", "AMAZON")
+    assert mentions_company("PALO ALTO NETWORKS beats estimates", "PANW", "PALO ALTO")

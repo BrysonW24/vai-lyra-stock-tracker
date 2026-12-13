@@ -496,7 +496,8 @@
         "src/lib/request-holding-actions.ts",
         "src/lib/request-quote.ts",
         "src/app/api/holdings",
-        "src/lib/fundamentals-live.ts"
+        "src/lib/fundamentals-live.ts",
+        "src/lib/source-urls.ts"
       ],
       "chains": [
         "data-integrity"

@@ -60,11 +60,15 @@ def map_news_to_tickers(
 def mentions_company(text: str, symbol: str, company_name: str) -> bool:
     """True when the text names this company: its ticker as a whole word in capitals (NOW, SNOW and
     META are also ordinary words, so "now" or "snow" never count), or its company name as a whole word
-    in any case ("Snowflake", "SNOWFLAKE")."""
+    written as a name, starting with a capital ("Snowflake", "SNOWFLAKE", "Meta"). Several company
+    names are ordinary words too (meta, apple, amazon, snowflake), so "the meta trend" or "apple
+    prices" in lower case never count."""
     if symbol and re.search(rf"(?<![A-Za-z0-9]){re.escape(symbol)}(?![A-Za-z0-9])", text):
         return True
-    if company_name and re.search(rf"(?<![A-Za-z0-9]){re.escape(company_name.upper())}(?![A-Za-z0-9])", text.upper()):
-        return True
+    if company_name:
+        name = re.compile(rf"(?<![A-Za-z0-9]){re.escape(company_name)}(?![A-Za-z0-9])", re.IGNORECASE)
+        if any(found.group(0)[0].isupper() for found in name.finditer(text)):
+            return True
     return False
 
 
