@@ -322,7 +322,8 @@
       "paths": [
         "src/app/api/ai/",
         "src/app/api/memory/",
-        "src/app/ai-ops/"
+        "src/app/ai-ops/",
+        "src/lib/pilot-gates/"
       ],
       "chains": [
         "ai-quality"

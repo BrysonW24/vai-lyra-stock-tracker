@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.286.0',
+    date: '2026-12-13',
+    title: 'The operator can see where the pilot gates stand',
+    highlights: [
+      'A page for the operator shows the current numbers behind the first three pilot gates, or says there is not enough data yet',
+      'People used for testing can be marked so they are not counted as pilot readers',
+    ],
+  },
+  {
     version: '0.279.0',
     date: '2026-12-13',
     title: 'Solo\'s Ask Lyra names the same strong setups as Updates',
