@@ -42,8 +42,10 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
-      - name: Discover new Cloudflare models
+      - name: Discover new provider models
         continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: node scripts/discover-open-models.mjs
       - name: Run the cases
         env:

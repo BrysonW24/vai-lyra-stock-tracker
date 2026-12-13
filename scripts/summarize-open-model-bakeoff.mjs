@@ -20,11 +20,21 @@ export function renderSummary(results, discovery) {
   if (results?.skipped?.length) lines.push('', `Skipped reviewed endpoints: ${results.skipped.map(safe).join(', ')}.`);
   lines.push('', '### Newly listed Cloudflare models', '');
   if (!discovery) lines.push('Catalog discovery was unavailable; inspect its step before treating this week as checked.');
+  else if (discovery.cloudflareStatus === 'unavailable') lines.push('Cloudflare catalog discovery was unavailable this week.');
   else if (!discovery.candidates?.length) lines.push('None found in this catalog check.');
   else {
     lines.push(`${discovery.candidates.length} model listing(s) need human free-tier and task-fit review before any evaluation or pool change.`, '');
     for (const candidate of discovery.candidates.slice(0, 25)) lines.push(`- ${safe(candidate.name)}`);
     if (discovery.candidates.length > 25) lines.push(`- ${discovery.candidates.length - 25} more in the artifact`);
+  }
+  lines.push('', '### Newly listed Groq models', '');
+  if (!discovery?.groq || discovery.groq.status === 'no_credentials') lines.push('Groq model list was not checked because no credential was available.');
+  else if (discovery.groq.status !== 'checked') lines.push('Groq model list was unavailable this week.');
+  else if (!discovery.groq.candidates?.length) lines.push('None found in this model-list check.');
+  else {
+    lines.push(`${discovery.groq.candidates.length} model ID(s) need human free-tier and task-fit review before any evaluation or pool change.`, '');
+    for (const candidate of discovery.groq.candidates.slice(0, 25)) lines.push(`- ${safe(candidate.id)}`);
+    if (discovery.groq.candidates.length > 25) lines.push(`- ${discovery.groq.candidates.length - 25} more in the artifact`);
   }
   lines.push('', 'This run never promotes a model. Review the artifact and provider free limits before changing the pool.');
   return `${lines.join('\n')}\n`;

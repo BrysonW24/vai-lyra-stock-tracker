@@ -12,7 +12,7 @@ Open-model checks cover every app prompt.
 
 ### Changed
 
-- The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare models for human review.
+- The weekly free-model bake-off checks every app AI prompt against synthetic facts, reports each feature separately, and flags new Cloudflare and Groq models for human review.
 - The normal model scorecard rejects unreviewed hosted targets and remote endpoints unless explicit spend confirmation is supplied.
 
 ## [0.233.0] - 2026-12-13
