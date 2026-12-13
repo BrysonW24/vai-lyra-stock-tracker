@@ -50,6 +50,16 @@ describe('WatchTriggers in Solo', () => {
 
   it('says there is nothing rather than showing an empty table', () => {
     render(<WatchTriggers rows={[]} signals={[] as SignalRow[]} soloMode />);
-    expect(screen.getByText(/No names with a target price yet/)).toBeTruthy();
+    expect(screen.getByText('Not watching anything yet. Add a ticker above.')).toBeTruthy();
+  });
+
+  it('keeps a name saved with no price level on the list, with no level line', async () => {
+    const { addLocalWatchItem } = await import('@/lib/local-watchlist');
+    addLocalWatchItem({ symbol: 'BHP.AX' });
+    const { container } = render(<WatchTriggers rows={[]} signals={[] as SignalRow[]} soloMode simple />);
+    expect((await screen.findAllByText('BHP.AX')).length).toBeGreaterThan(0);
+    const row = container.querySelector('[data-watch-row]')!;
+    expect(row.querySelector('[data-level-gap]')).toBeNull();
+    expect(row.textContent).not.toMatch(/target|not ready/);
   });
 });

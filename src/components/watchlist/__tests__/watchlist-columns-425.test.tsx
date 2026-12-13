@@ -53,7 +53,7 @@ describe('the count tiles (V4-021)', () => {
   it('leads each Simple row with the price gap before Setup', () => {
     const item = { ...demoDashboardData.watchlist[0], targetBuyZone: 100, distanceToTarget: 3 };
     const { container } = render(<WatchTriggers rows={[item]} signals={demoDashboardData.signals} soloMode={false} simple />);
-    const row = container.querySelector('[data-watch-list] a')!;
+    const row = container.querySelector('[data-watch-list] [data-watch-row]')!;
     expect(row.querySelector('[data-level-gap]')?.textContent).toContain('above');
     expect(row.textContent!.indexOf('Level gap')).toBeLessThan(row.textContent!.indexOf('Setup'));
   });

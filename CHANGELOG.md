@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.298.0] - 2026-12-13
+
+Watchlist is one list, with far fewer words.
+
+### Changed
+
+- Watchlist now shows each name once, in one list: its logo and company name, price and today's move, setup score, and how far the price is from your level.
+- Adding a name is one line: the ticker, an optional price level and Add. The score to watch for and the note are behind More.
+- On Solo, a name saved with no price level now appears on the list with its price and score. Before, it showed only in a separate panel.
+- The explanations of the score, where the list is saved and how often it updates moved behind one small "How it works" line under the list.
+- On a phone each row now reads across the full width. Before, on Solo the level text wrapped one word to a line.
+
 ## [0.290.0] - 2026-12-13
 
 No AI trial: AI stays free for every account.
@@ -5255,7 +5267,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.298.0...HEAD
+[0.298.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.298.0
 [0.290.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.290.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0
 [0.280.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.280.0

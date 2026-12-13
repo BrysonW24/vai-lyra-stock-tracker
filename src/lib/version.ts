@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.298.0',
+    date: '2026-12-13',
+    title: 'Watchlist is one list, with far fewer words',
+    highlights: [
+      'Watchlist now shows each name once, in one list: its logo and company name, price and today\'s move, setup score, and how far the price is from your level.',
+      'Adding a name is one line: the ticker, an optional price level and Add. The score to watch for and the note are behind More.',
+      'On Solo, a name saved with no price level now appears on the list with its price and score. Before, it showed only in a separate panel.',
+      'The explanations of the score, where the list is saved and how often it updates moved behind one small "How it works" line under the list.',
+      'On a phone each row now reads across the full width. Before, on Solo the level text wrapped one word to a line.',
+    ],
+  },
+  {
     version: '0.290.0',
     date: '2026-12-13',
     title: 'No AI trial: AI stays free for every account',

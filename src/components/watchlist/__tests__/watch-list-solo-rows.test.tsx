@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-/** A Solo name added with no target is a row in "Your watch rules", not in the trigger table: it says so there (row 560). */
+/** A Solo name added with no target is a row on the one list, and says it is priced, not scored (row 560). The long note sits behind "How it works". */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
-import { LocalWatchRules } from '@/components/watchlist/LocalWatchRules';
+import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
+import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { outsideScan, SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => undefined }));
@@ -20,7 +21,7 @@ function device() {
   });
 }
 
-describe('Your watch rules on Solo', () => {
+describe('Solo names on the one list', () => {
   it('knows which names are outside the scan from one helper', () => {
     expect(outsideScan('cost')).toBe(true);
     expect(outsideScan(' NVDA ')).toBe(false);
@@ -29,16 +30,17 @@ describe('Your watch rules on Solo', () => {
   it('says a name added with no target price is priced but not scored', async () => {
     device();
     addLocalWatchItem({ symbol: 'COST' });
-    const { container } = render(<LocalWatchRules />);
+    const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
     await waitFor(() => expect(container.textContent).toContain('COST'));
-    expect(container.textContent).toContain(SOLO_NOT_SCORED_NOTE);
-    expect(container.textContent).toContain('priced, not scored');
+    expect(container.querySelector('[data-watch-row]')!.textContent).toContain('priced, not scored');
+    const source = render(<WatchlistSource bands="" cadence="" soloMode />);
+    expect(source.container.textContent).toContain(SOLO_NOT_SCORED_NOTE);
   });
 
   it('says nothing when every name is in the scan', async () => {
     device();
     addLocalWatchItem({ symbol: 'NVDA' });
-    const { container } = render(<LocalWatchRules />);
+    const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
     await waitFor(() => expect(container.textContent).toContain('NVDA'));
     expect(container.textContent).not.toContain('not scored');
   });
@@ -48,12 +50,14 @@ describe('Your watch rules on Solo', () => {
     addLocalWatchItem({ symbol: 'BHP.AX', targetBuyPrice: 50, targetSignalScore: 70 });
     const seen: unknown[] = [];
     window.addEventListener('lyra:watchlist-edit', (event) => seen.push((event as CustomEvent).detail), { once: true });
-    render(<LocalWatchRules signals={[{ symbol: 'BHP.AX', companyName: 'BHP Group' } as never]} />);
+    const { container } = render(<WatchTriggers rows={[]} signals={[{ symbol: 'BHP.AX', companyName: 'BHP Group' } as never]} soloMode simple />);
     const edit = await screen.findByRole('button', { name: 'Edit watch rule for BHP.AX' });
-    expect(edit.textContent).toContain('BHP Group');
-    expect(edit.textContent).toContain('A$56.10');
-    expect(edit.textContent).toContain('+1.5% today');
-    expect(edit.textContent).toContain('as of');
+    const row = container.querySelector('[data-watch-row]')!;
+    expect(row.textContent).toContain('BHP Group');
+    expect(row.textContent).toContain('A$56.10');
+    expect(row.textContent).toContain('+1.5% today');
+    expect(row.textContent).toContain('as of');
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/tickers/BHP.AX');
     fireEvent.click(edit);
     expect(seen).toMatchObject([{ symbol: 'BHP.AX', targetBuyPrice: 50, targetSignalScore: 70 }]);
   });

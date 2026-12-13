@@ -32,7 +32,6 @@ const OWN: Record<string, number> = {
   'components/research/ResearchQueueView.tsx': 1,
   'components/simple/SimpleBook.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
-  'components/watchlist/LocalWatchRules.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,
 };
 

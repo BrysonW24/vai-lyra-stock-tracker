@@ -13,7 +13,7 @@ import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TradePlanCard } from '@/components/plan/TradePlanCard';
 import { TradingViewChart } from '@/components/TradingViewChart';
-import { TriggerExplanations } from '@/components/watchlist/WatchTriggers';
+import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { scoreBandsText, SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { watchRuleReason } from '@/lib/watch-rule-reason';
 import type { WatchlistRow } from '@/types/scanner';
@@ -29,8 +29,9 @@ const nvda = {
 describe('V5B-035 the unmet gate comes first', () => {
   it('names price against the buy level before the engine volume note', () => {
     expect(watchRuleReason(nvda)).toBe('Price $132.82 is $12.82 above your $120.00. Score 60 meets your 60.');
-    render(<TriggerExplanations rows={[nvda]} signals={[]} soloMode={false} />);
-    const text = document.body.textContent ?? '';
+    // The reason sits behind each row's "More" on the one list.
+    render(<WatchTriggers rows={[nvda]} signals={[]} soloMode={false} simple />);
+    const text = document.querySelector('[data-watch-list] [data-watch-reason]')?.textContent ?? '';
     expect(text.indexOf('$12.82 above your $120.00')).toBeGreaterThan(-1);
     expect(text.indexOf('$12.82 above')).toBeLessThan(text.indexOf('Volume confirmation is weak'));
   });

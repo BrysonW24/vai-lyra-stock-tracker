@@ -43,6 +43,8 @@ export function AddWatchRuleForm() {
       const item = (event as CustomEvent<LocalWatchItem>).detail;
       if (!item?.symbol) return;
       setFormData((current) => ({ ...current, symbol: item.symbol, targetPrice: item.targetBuyPrice?.toString() ?? '', targetSignalScore: item.targetSignalScore?.toString() ?? '60', notes: item.notes ?? '' }));
+      // A saved score or note is behind "More": open it so an edit shows everything that is saved.
+      if (item.notes || (item.targetSignalScore != null && item.targetSignalScore !== WATCH_SCORE)) setMore(true);
       setErrors({});
       setStatus({ type: 'idle' });
       window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#watch-rule input[name="targetPrice"]')?.focus());
@@ -114,6 +116,7 @@ export function AddWatchRuleForm() {
     const score = formData.targetSignalScore.trim();
     if (score !== '' && !(Number.isFinite(Number(score)) && Number(score) >= 1 && Number(score) <= 100)) next.targetSignalScore = 'Score must be from 1 to 100. Leave it empty to use ' + WATCH_SCORE + '.';
     setErrors(next);
+    if (next.targetSignalScore) setMore(true);
     if (Object.keys(next).length > 0) return;
     const replaced = !isSupabaseConfigured() && loadLocalWatchlist().some((w) => w.symbol === formData.symbol.trim().toUpperCase());
     setStatus({ type: 'loading' });
@@ -214,6 +217,8 @@ export function AddWatchRuleForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-2">
+      {/* One line: the ticker, an optional price level and Add. The score and the note sit behind More. */}
+      <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-end gap-2">
       <label className="grid gap-1 relative">
         <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Ticker</span>
         <div className="relative">
@@ -266,13 +271,8 @@ export function AddWatchRuleForm() {
           </div>
         )}
       </label>
-      {errors.symbol && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.symbol}</p>}
-      
-      {/* Trigger thresholds - what turns this rule from 'watching' into 'triggered'. Both
-          optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
-      <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ({currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})</span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Price level ({currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})</span>
           <input
             className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="optional"
@@ -282,9 +282,28 @@ export function AddWatchRuleForm() {
             value={formData.targetPrice}
             onChange={handleChange}
           />
-          {priceNote && <span data-price-note className="text-[11px] leading-snug text-ink-2">{priceNote}</span>}
-          {errors.targetPrice && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</span>}
         </label>
+        <button
+          className="h-11 rounded-cell border border-accent-border bg-accent-tint px-4 text-sm font-semibold text-accent transition hover:brightness-110 disabled:opacity-50 sm:h-9"
+          type="submit"
+          disabled={status.type === 'loading'}
+        >
+          {status.type === 'loading' ? 'Adding...' : 'Add'}
+        </button>
+      </div>
+      {errors.symbol && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.symbol}</p>}
+      {priceNote && <p data-price-note className="text-[11px] leading-snug text-ink-2">{priceNote}</p>}
+      {errors.targetPrice && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</p>}
+
+      <button
+        type="button"
+        onClick={() => setMore((v) => !v)}
+        aria-expanded={more}
+        className="min-h-11 justify-self-start text-left text-sm text-blue-info"
+      >
+        {more ? 'Less' : 'More'}
+      </button>
+      <div className={more ? 'grid gap-2 sm:grid-cols-2' : 'hidden'}>
         <label className="grid gap-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me when the setup score reaches</span>
           <input
@@ -298,22 +317,6 @@ export function AddWatchRuleForm() {
           />
           {errors.targetSignalScore && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetSignalScore}</span>}
         </label>
-      </div>
-      <p className="text-[10px] leading-relaxed text-ink-dim">
-        {isSupabaseConfigured()
-          ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire at ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE}`
-          : `Your threshold is saved with the name. Left as-is it is ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE} This build sends no alerts.`}
-      </p>
-
-      <button
-        type="button"
-        onClick={() => setMore((v) => !v)}
-        aria-expanded={more}
-        className="min-h-[44px] text-left text-sm text-blue-info sm:hidden"
-      >
-        {more ? 'Hide' : 'Add'} a note (optional)
-      </button>
-      <div className={more ? 'grid gap-2' : 'hidden gap-2 sm:grid'}>
       <label className="grid gap-1">
         <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Note</span>
         <input
@@ -324,15 +327,10 @@ export function AddWatchRuleForm() {
           onChange={handleChange}
         />
       </label>
+        <p className="text-xs leading-relaxed text-ink-3 sm:col-span-2">
+          Left as-is the score is {WATCH_SCORE}. {SCORE_BANDS_SENTENCE}
+        </p>
       </div>
-
-      <button
-        className="mt-1 rounded-cell border border-accent-border bg-accent-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50"
-        type="submit"
-        disabled={status.type === 'loading'}
-      >
-        {status.type === 'loading' ? 'Adding...' : 'Add watch rule'}
-      </button>
       {status.message && (
         <p
           className={`mt-1 text-xs ${
