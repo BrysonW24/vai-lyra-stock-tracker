@@ -19,7 +19,7 @@ export interface ResolveOptions {
    */
   authenticated: boolean;
   /**
-   * Whether THIS user is entitled to Lyra's hosted key (inside their free trial, or granted) -
+   * Whether THIS user is entitled to Lyra's hosted key (every signed-in account is) -
    * see lib/ai/entitlement.ts. Only an authenticated AND included user gets the house key; an
    * authenticated-but-not-included user falls through to BYOK. A user's OWN key is unaffected.
    */
@@ -110,7 +110,7 @@ export function getAiRuntimeStatus() {
  * Next, an AUTHENTICATED and ENTITLED caller gets Lyra's hosted OpenAI key or the shared Google
  * key, exactly as before the free pool existed - the pool takes nothing away from anyone. When a
  * server key is used the model is PINNED server-side (the client cannot select an arbitrary,
- * expensive model on our key). Everyone else - signed out, past their trial, or on a deployment
+ * expensive model on our key). Everyone else - signed out, or on a deployment
  * with no house key - gets the FREE POOL of open models on a route that allows it: it costs
  * nothing, the caller cannot choose its provider or model, and it is capped per caller. With no
  * pool either, the caller resolves to `source: 'none'` and the route degrades gracefully.
@@ -139,8 +139,8 @@ export function resolveAiCredentials(
 
   const poolOpen = Boolean(opts.allowFreePool) && freePoolAvailable();
 
-  // A server key requires an authenticated session AND an AI-included entitlement (trial or
-  // granted). A signed-in user past their trial never reaches it, exactly like Solo.
+  // A server key requires an authenticated session AND an AI-included entitlement, which every
+  // signed-in account has (no trial). Anonymous and Solo callers never reach it.
   if (houseAllowed && opts.authenticated && opts.aiIncluded) {
     let house: ResolvedAiCredentials | null = null;
     if (provider === 'openai') {
