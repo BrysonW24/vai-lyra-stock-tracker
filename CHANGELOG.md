@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.260.0] - 2026-12-13
+
+The AI checks run on every change, and the guardrails are locked.
+
+### Changed
+
+- Every pull request now runs its own "evals" check: each saved good answer must still pass, each known-bad answer must still fail, and every guard and judge test must hold. No model is asked, so it uses no free allowance.
+- The guardrails are locked: a change to any of them fails that check unless the same change updates the lock, so a guard can only move where a person sees it move.
+
 ## [0.259.0] - 2026-12-13
 
 The free AI models are now graded on what a reader needs.
@@ -5034,7 +5043,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.260.0...HEAD
+[0.260.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.259.0...v0.260.0
 [0.259.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.258.0...v0.259.0
 [0.258.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.256.0...v0.258.0
 [0.256.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.254.0...v0.256.0

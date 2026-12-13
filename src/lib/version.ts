@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.260.0',
+    date: '2026-12-13',
+    title: 'The AI checks run on every change, and the guardrails are locked',
+    highlights: [
+      'Every pull request now runs its own "evals" check: each saved good answer must still pass, each known-bad answer must still fail, and every guard and judge test must hold. No model is asked, so it uses no free allowance.',
+      'The guardrails are locked: a change to any of them fails that check unless the same change updates the lock, so a guard can only move where a person sees it move.',
+    ],
+  },
+  {
     version: '0.259.0',
     date: '2026-12-13',
     title: 'The free AI models are now graded on what a reader needs',
