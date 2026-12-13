@@ -8,6 +8,9 @@ import { finishChatReply } from '@/lib/ai/chat-reply';
 import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
+import { nextSteps } from '@/lib/ai/next-steps';
+import { sanitiseSoloContext } from '@/lib/ai/solo-context';
+import { readerInterests } from '@/lib/ai/reader-interests';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
@@ -19,7 +22,6 @@ import {
   buildGrounding,
   buildSoloDeviceGrounding,
   type ChatProfile,
-  type SoloDeviceContext,
 } from '@/lib/ai/chat-context';
 import { buildHybridKnowledgeBlock } from '@/lib/knowledge/hybrid';
 import { getUserConstraints, buildConstraintsBlock } from '@/lib/ai/user-context';
@@ -51,72 +53,6 @@ const money = (n: number, currency = 'USD', digits = 2) =>
   currency === 'USD'
     ? `$${n.toLocaleString('en-US', { maximumFractionDigits: digits })}`
     : n.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: digits });
-
-const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
-const SOLO_CURRENCIES = new Set(['AUD', 'USD', 'GBP', 'EUR', 'CAD', 'NZD']);
-
-function boundedNumber(value: unknown, min: number, max: number): number | undefined {
-  const number = Number(value);
-  return Number.isFinite(number) && number >= min && number <= max ? number : undefined;
-}
-
-/** Treat browser-local context as hostile request input: whitelist fields, cap rows and ranges. */
-function sanitiseSoloContext(input: unknown): SoloDeviceContext | null {
-  if (!input || typeof input !== 'object') return null;
-  const raw = input as Record<string, unknown>;
-  // The reader kept their book on the device for this question: nothing else in the object is read.
-  if (raw.withheld === true) return { withheld: true, holdings: [], watchlist: [] };
-  const holdings = Array.isArray(raw.holdings)
-    ? raw.holdings
-        .slice(0, 30)
-        .map((item) => {
-          if (!item || typeof item !== 'object') return null;
-          const row = item as Record<string, unknown>;
-          const symbol = String(row.symbol ?? '').toUpperCase().trim();
-          const quantity = boundedNumber(row.quantity, 0.000001, 1_000_000_000);
-          const averageBuyPrice = boundedNumber(row.averageBuyPrice, 0, 100_000_000);
-          return SYMBOL_RE.test(symbol) && quantity !== undefined && averageBuyPrice !== undefined
-            ? { symbol, quantity, averageBuyPrice, ...(row.split === 'unchecked' || row.split === 'unclear' ? { split: row.split } : {}) }
-            : null;
-        })
-        .filter((item): item is SoloDeviceContext['holdings'][number] => item !== null)
-    : [];
-  const watchlist = Array.isArray(raw.watchlist)
-    ? raw.watchlist
-        .slice(0, 30)
-        .map((item) => {
-          if (!item || typeof item !== 'object') return null;
-          const row = item as Record<string, unknown>;
-          const symbol = String(row.symbol ?? '').toUpperCase().trim();
-          const targetBuyPrice = boundedNumber(row.targetBuyPrice, 0.000001, 100_000_000);
-          const level = row.level === 'adjusted' || row.level === 'before_split' || row.level === 'unavailable' ? row.level : null;
-          return SYMBOL_RE.test(symbol) ? { symbol, ...(targetBuyPrice ? { targetBuyPrice } : {}), ...(level ? { level } : {}) } : null;
-        })
-        .filter((item): item is SoloDeviceContext['watchlist'][number] => item !== null)
-    : [];
-
-  let capital: SoloDeviceContext['capital'];
-  if (raw.capital && typeof raw.capital === 'object') {
-    const source = raw.capital as Record<string, unknown>;
-    const currency = String(source.baseCurrency ?? '').toUpperCase().trim();
-    const primaryOutcome = String(source.primaryOutcome ?? '').trim().slice(0, 80);
-    capital = {
-      ...(SOLO_CURRENCIES.has(currency) ? { baseCurrency: currency } : {}),
-      ...(boundedNumber(source.cashAvailable, 0, 1_000_000_000_000) !== undefined
-        ? { cashAvailable: boundedNumber(source.cashAvailable, 0, 1_000_000_000_000) }
-        : {}),
-      ...(boundedNumber(source.monthlyContribution, 0, 1_000_000_000) !== undefined
-        ? { monthlyContribution: boundedNumber(source.monthlyContribution, 0, 1_000_000_000) }
-        : {}),
-      ...(boundedNumber(source.maxPositionSizePct, 0, 100) !== undefined
-        ? { maxPositionSizePct: boundedNumber(source.maxPositionSizePct, 0, 100) }
-        : {}),
-      ...(primaryOutcome ? { primaryOutcome } : {}),
-    };
-  }
-
-  return { holdings, watchlist, ...(capital ? { capital } : {}) };
-}
 
 /**
  * Grounded chat. Mirrors /api/ai/brief: BYOK key forwarded from the browser, never logged or
@@ -221,7 +157,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ...adviceRefusal(last.content, Boolean(soloContext?.withheld)) });
     }
 
-    const figuresReply = (data: Awaited<ReturnType<typeof getDashboardData>>, market: Awaited<ReturnType<typeof getMarketContextLive>> | null, usedUp = false) => {
+    // What can be tapped next: chosen by code from the reader's own names and subjects, never by the model.
+    const stepsAfter = async (scanned: string[], options: { general?: boolean; card?: Awaited<ReturnType<typeof loadReaderCard>> } = {}) => {
+      const interests = await readerInterests({ authenticated, soloContext, ...(options.card !== undefined ? { card: options.card } : {}) });
+      const steps = nextSteps({ ...interests, scanned, general: options.general, asked: messages.filter((m) => m.role === 'user').map((m) => m.content) });
+      return { suggestions: steps.map((step) => step.text), nextSteps: steps };
+    };
+
+    const figuresReply = async (data: Awaited<ReturnType<typeof getDashboardData>>, market: Awaited<ReturnType<typeof getMarketContextLive>> | null, usedUp = false) => {
       const ownSymbols = [...data.portfolio.map((holding) => holding.symbol), ...(soloContext?.holdings ?? []).map((holding) => holding.symbol)];
       const question = last?.role === 'user' ? last.content : '';
       return NextResponse.json({
@@ -235,7 +178,7 @@ export async function POST(request: NextRequest) {
           ownSymbols,
           usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
         ),
-        suggestions: [],
+        ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false })),
         figuresOnly: true,
       });
     };
@@ -428,28 +371,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, reason });
     }
 
+    const scanned = data.signals.map((signal) => signal.symbol);
     if (!completion.ok) {
-      const { action, suggestions } = completion.value ?? { action: null, suggestions: [] };
+      const { action } = completion.value ?? { action: null };
       // The model's wording was stopped, but the reader asked for this action in so many words:
       // offer it in the app's own words rather than leave them with a refusal. Only ever a
       // watchlist or portfolio entry - a buy the model proposed, with an amount the model chose,
       // is never offered after its advice was stopped.
       if (action && isOfferable(action) && last?.role === 'user' && explicitlyAsked(last.content, action)) {
-        return NextResponse.json({ ok: true, text: offerText(action), suggestions: [], action, answeredBy: completion.via });
+        return NextResponse.json({ ok: true, text: offerText(action), ...(await stepsAfter(scanned, { card })), action, answeredBy: completion.via });
       }
       return NextResponse.json({
         ok: true,
         text: 'I drafted an answer that tripped Lyra\'s research-only guardrails (an ungrounded figure or advice-style wording), so I stopped it. Ask me to explain the data behind your question and I\'ll ground every number in the latest scan.',
-        suggestions,
+        ...(await stepsAfter(scanned, { card })),
       });
     }
     const { action } = completion.value;
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
     const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
+    const next = await stepsAfter(scanned, { card });
     // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
     const finalText = removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text;
-    const suggestions = finished.suggestions;
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
     if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
@@ -462,7 +406,7 @@ export async function POST(request: NextRequest) {
       ]).catch(() => {});
     }
 
-    return NextResponse.json({ ok: true, text: finalText, suggestions, action, answeredBy: completion.via });
+    return NextResponse.json({ ok: true, text: finalText, ...next, action, answeredBy: completion.via });
   } catch (error) {
     console.error(
       JSON.stringify({

@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.297.0] - 2026-12-13
+## [0.312.0] - 2026-12-14
 
 Lyra keeps what you open, search and ask, with a switch to turn it off.
 
@@ -15,7 +15,44 @@ Lyra keeps what you open, search and ask, with a switch to turn it off.
 - With an account, Lyra now keeps the pages you open, your searches and your chat messages to make suggestions, unless you had switched that off. On Solo it keeps the tickers you open and search, in your browser.
 - A new switch under Account, Data and privacy turns it off at once, with a button to delete what was kept. You can also export it.
 - Tickers opened and searched are kept small: the newest 100, for up to 90 days.
+- Chat messages are capped too: your newest 200, and after 90 days only the newest 8.
 - Lyra now has plain words for what every scanned company does, such as chips, payments or cybersecurity, ready for the chat and screens to show.
+
+## [0.303.0] - 2026-12-13
+
+Next steps under each answer, chosen for you.
+
+### Changed
+
+- The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.
+- They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.
+- A new server step offers the same when the chat opens. The screen for that comes next.
+
+## [0.302.0] - 2026-12-13
+
+Chat answers stay inside their box.
+
+### Changed
+
+- A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.
+
+## [0.300.0] - 2026-12-13
+
+New sentences start new lines, beginning with four notices.
+
+### Changed
+
+- The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.
+- The Updates link in the briefing notice no longer breaks its sentence in two on a phone.
+
+## [0.296.0] - 2026-12-13
+
+Company logos are back.
+
+### Changed
+
+- Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.
+- Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.
 
 ## [0.295.0] - 2026-12-13
 
@@ -5274,8 +5311,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.297.0...HEAD
-[0.297.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.297.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.312.0...HEAD
+[0.312.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...v0.312.0
+[0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
+[0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
+[0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
 [0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.295.0
 [0.290.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.281.0...v0.290.0
 [0.281.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.280.0...v0.281.0

@@ -11,6 +11,23 @@ THESE shapes with TOKEN names - no ad-hoc hex, no new pattern without adding it 
 - **Three-panel desktop grid** where a surface has configure/execute/results roles; stacks
   vertically below `lg` in that order. Panels never scroll the page horizontally.
 
+## New sentences, new lines
+
+In every notice, status box, banner, card body, helper text and message, each sentence starts its
+own line. The first is the headline. Dates, references and counts go small and muted below. Words do
+not change, only the breaks. No sentence-shaped buttons.
+
+- Use `Sentences` (`src/components/Sentences.tsx`): pass `headline`, `lines` and `facts`, not one
+  joined string. `SentencesText` takes a string that arrives whole, from the server.
+- The last two words of a line are joined with a no-break space, so none strands at 320.
+- A notice that grows past two or three lines has too much in it: keep the headline and the trouble,
+  and move standing detail under the box.
+- Guard: `scripts/check-sentence-lines.mjs`, run by `scripts/lib/__tests__/sentence-lines.test.mjs`.
+  `tests/sentence-lines.json` lists what was there when the rule arrived; it may only shrink. After
+  converting a file, lower it with `node scripts/check-sentence-lines.mjs --write`.
+- Not scanned: tests, model prompts and eval cases, generated content, `version.ts`, comments, step
+  numbers, the Python workers and the static pages in `public/`.
+
 ## Panels and cells
 
 - **PanelCard**: `.terminal-panel rounded-panel` + `border-line-strong` when emphasis is needed;
