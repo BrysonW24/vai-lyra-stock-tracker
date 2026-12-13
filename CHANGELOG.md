@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.311.0] - 2026-12-14
+## [0.318.0] - 2026-12-14
 
 One Home, made of widgets you choose.
 
@@ -18,6 +18,32 @@ One Home, made of widgets you choose.
 - The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion
 - The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it
 - The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers
+
+## [0.310.0] - 2026-12-13
+
+More building blocks: switches, fields and sheets.
+
+### Changed
+
+- The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.
+
+## [0.309.0] - 2026-12-13
+
+The building blocks for simpler screens.
+
+### Changed
+
+- Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.
+
+## [0.303.0] - 2026-12-13
+
+Next steps under each answer, chosen for you.
+
+### Changed
+
+- The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.
+- They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.
+- A new server step offers the same when the chat opens. The screen for that comes next.
 
 ## [0.302.0] - 2026-12-13
 
@@ -5302,8 +5328,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.311.0...HEAD
-[0.311.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.311.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.318.0...HEAD
+[0.318.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.318.0
+[0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
 [0.295.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.290.0...v0.295.0

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Globe } from 'lucide-react';
 import type { EconomyRead } from '@/lib/economy/types';
 import { getEconomyRead } from '@/lib/economy/live';
 import { periodLabel } from '@/lib/economy/period';
@@ -7,7 +8,6 @@ import { VerdictChip } from '@/components/economy/VerdictChip';
 import { QUESTION_SHORT } from '@/components/economy/economy-format';
 
 const TITLE = "Australia's economy";
-const HINT = 'What the latest national figures mean together - not just the numbers.';
 
 /**
  * Simple view's economy block: the one-sentence read and four verdicts, then one link to the
@@ -16,7 +16,7 @@ const HINT = 'What the latest national figures mean together - not just the numb
 export function SimpleEconomy({ read }: { read: EconomyRead }) {
   if (read.empty) {
     return (
-      <SimpleSection title={TITLE} hint={HINT} href="/economy" linkLabel="Open">
+      <SimpleSection title={TITLE} icon={Globe} group="discover" href="/economy" linkLabel="Open">
         <SimpleEmpty>
           Lyra could not reach the ABS or the RBA just now. It will not show old or made-up figures in their place.
         </SimpleEmpty>
@@ -26,7 +26,7 @@ export function SimpleEconomy({ read }: { read: EconomyRead }) {
   return (
     <SimpleSection
       title={TITLE}
-      hint={HINT}
+      icon={Globe} group="discover"
       href="/economy"
       linkLabel="See what is behind it"
       // Monthly and quarterly national figures are never "live": say which period they are as of, and when some could not be read.
@@ -52,7 +52,7 @@ export async function SimpleEconomyLoader() {
 /** The placeholder while the read loads - same frame, no spinner, no shimmer. */
 export function SimpleEconomyPending() {
   return (
-    <SimpleSection title={TITLE} hint={HINT}>
+    <SimpleSection title={TITLE} icon={Globe} group="discover">
       <SimpleEmpty>Reading the latest ABS and RBA figures...</SimpleEmpty>
     </SimpleSection>
   );

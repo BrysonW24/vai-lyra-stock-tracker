@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Row 519, audit A2: Home says what moved, in three lines at most, from real scan reads only,
- * whether or not there are headlines (since 0.311.0 the headlines run on the news tape). The 13 Dec walk saw no "What moved" on Solo because the box was
+ * whether or not there are headlines (since 0.318.0 the headlines run on the news tape). The 13 Dec walk saw no "What moved" on Solo because the box was
  * headlines only and Solo has no news feed.
  */
 import type { ReactNode } from 'react';
@@ -54,7 +54,7 @@ describe('What moved without headlines (row 519, A2)', () => {
     const box = screen.getByText('What moved').closest('section, div') as HTMLElement;
     const list = document.querySelector('[data-movers]') as HTMLElement;
     expect(box).toBeTruthy();
-    const symbols = within(list).getAllByRole('link').map((link) => link.textContent?.split(' ')[0]);
+    const symbols = within(list).getAllByRole('link').map((link) => link.getAttribute('href')?.replace('/tickers/', ''));
     expect(symbols).toEqual(['BBB', 'DDD', 'EEE']);
     expect(list.textContent).toContain('Move to the last close');
   });

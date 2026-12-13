@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.311.0',
+    version: '0.318.0',
     date: '2026-12-14',
     title: 'One Home, made of widgets you choose',
     highlights: [
@@ -33,6 +33,32 @@ export const RELEASES: Release[] = [
       'The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion',
       'The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it',
       'The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers',
+    ],
+  },
+  {
+    version: '0.310.0',
+    date: '2026-12-13',
+    title: 'More building blocks: switches, fields and sheets',
+    highlights: [
+      'The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.309.0',
+    date: '2026-12-13',
+    title: 'The building blocks for simpler screens',
+    highlights: [
+      'Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.303.0',
+    date: '2026-12-13',
+    title: 'Next steps under each answer, chosen for you',
+    highlights: [
+      'The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.',
+      'They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.',
+      'A new server step offers the same when the chat opens. The screen for that comes next.',
     ],
   },
   {

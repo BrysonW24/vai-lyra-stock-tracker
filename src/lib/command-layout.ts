@@ -66,6 +66,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   'compact-feed': { label: 'Short list of scores', group: 'setups', wide: true },
   setup: { label: 'Finish setting up', group: 'setups' },
   insight: { label: 'Tip of the day', group: 'setups', wide: true },
+  'date-weather': { label: 'Date and weather', hint: 'your city, from Open-Meteo', group: 'setups' },
   'ai-offer': { label: 'About asking Lyra', group: 'setups', wide: true },
 };
 

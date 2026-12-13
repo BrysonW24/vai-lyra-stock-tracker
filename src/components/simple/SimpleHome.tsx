@@ -1,7 +1,8 @@
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowUpDown, Briefcase, CalendarDays, Eye, Landmark, Layers, Sprout, Target } from 'lucide-react';
+import { SourceLine, TickerRow } from '@/components/ScreenKit';
 import type { CommandSectionNode } from '@/components/CommandLayout';
 import type { DashboardData } from '@/types/scanner';
 import { GOV_AWARDS, type GovAward } from '@/lib/gov-awards';
@@ -9,18 +10,15 @@ import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme, ThemeMaturity } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
-import { formatNumber, relativeTime, statusLabel } from '@/lib/format';
+import { formatSignedNumber, relativeTime } from '@/lib/format';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
 import { DataLabel } from '@/components/phone/DataLabel';
-import { ListRow } from '@/components/phone/ListRow';
-import { TickerLogo } from '@/components/TickerLogo';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
-import { RsiFigureSource } from '@/components/RsiFigureSource';
 
 /**
  * The calm cards of Home, as widgets.
@@ -60,23 +58,6 @@ export function topMovers(data: DashboardData) {
     .slice(0, 3);
 }
 
-/** One scanned name in a list on this home: the setups and what moved draw it the same way. */
-function SignalListRow({ signal, support }: { signal: DashboardData['signals'][number]; support: ReactNode }) {
-  return (
-    <ListRow
-      leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
-      title={
-        <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="inline-flex min-h-11 items-center">
-          <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
-        </Link>
-      }
-      supportWraps
-      support={support}
-      figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
-    />
-  );
-}
-
 const SAMPLE_AWARD_IDS = new Set(GOV_AWARDS.map(({ id }) => id));
 
 const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
@@ -88,13 +69,11 @@ const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
   cooling: { term: 'Cooling', what: 'Interest and investment are slowing.' },
 };
 
-/** The one quiet way deeper, under the widgets. */
+/** The one small line under the widgets: that this is research, and the link to how it works. */
 export function HomeFootLink() {
   return (
     <div className="px-1 pt-1">
-      <Link href="/radar" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-2 transition hover:text-accent">
-        Explore everything Lyra tracks <ArrowRight size={14} aria-hidden />
-      </Link>
+      <SourceLine />
     </div>
   );
 }
@@ -148,7 +127,7 @@ export function homeWidgets({
     {
       id: 'book',
       node: (
-        <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
+        <SimpleSection title="Your book" icon={Briefcase} href="/portfolio" linkLabel="Open portfolio">
           <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
         </SimpleSection>
       ),
@@ -156,7 +135,7 @@ export function homeWidgets({
     {
       id: 'watching',
       node: (
-        <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
+        <SimpleSection title="Names you watch" icon={Eye} href="/watchlist" linkLabel="Open watchlist">
           <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
         </SimpleSection>
       ),
@@ -166,7 +145,8 @@ export function homeWidgets({
       node: (
         <SimpleSection
           title="Setups turning up"
-          hint="Beaten-down names showing an early turn, strongest first."
+          icon={Target}
+          group="research"
           href="/radar"
           linkLabel="Open radar"
           label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
@@ -176,15 +156,17 @@ export function homeWidgets({
           ) : setups.length === 0 ? (
             <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
           ) : (
-            <ul className="-mx-3 divide-y divide-line/70">
+            <ul>
               {setups.map((signal) => (
-                <SignalListRow
+                <TickerRow
                   key={signal.symbol}
-                  signal={signal}
-                  support={<span className="inline-flex flex-wrap items-center gap-1">
-                    <span>{statusLabel(signal.status)} - score {formatNumber(signal.score, 0)}, RSI {formatNumber(signal.rsi, 0)} <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /></span>
-                    <RsiFigureSource signal={signal} solo={data.mode !== 'supabase'} />
-                  </span>}
+                  symbol={signal.symbol}
+                  company={signal.companyName}
+                  score={signal.score}
+                  word
+                  note={<AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />}
+                  href={`/tickers/${signal.symbol}`}
+                  prefetch={false}
                 />
               ))}
             </ul>
@@ -198,18 +180,23 @@ export function homeWidgets({
       node: movers.length === 0 ? null : (
         <SimpleSection
           title="What moved"
-          hint="The biggest moves today among the names Lyra scans, up or down."
+          icon={ArrowUpDown}
+          group="discover"
+          sub={movers.some((signal) => signal.priceFinal === false) ? 'Moving in the session now' : 'Move to the last close'}
           href="/radar"
           linkLabel="Open radar"
         >
-          <ul className="-mx-3 divide-y divide-line/70" data-movers>
+          <ul data-movers>
             {movers.map((signal) => (
-              <SignalListRow
+              <TickerRow
                 key={signal.symbol}
-                signal={signal}
-                support={<span className="inline-flex flex-wrap items-center gap-1">
-                  <span>{signal.priceFinal === false ? 'Moving in the session now' : 'Move to the last close'} <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /></span>
-                </span>}
+                symbol={signal.symbol}
+                company={signal.companyName}
+                value={`${formatSignedNumber(signal.priceChange1d, 1)}%`}
+                tone={signal.priceChange1d > 0 ? 'up' : 'down'}
+                note={<AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />}
+                href={`/tickers/${signal.symbol}`}
+                prefetch={false}
               />
             ))}
           </ul>
@@ -219,7 +206,7 @@ export function homeWidgets({
     {
       id: 'coming-up',
       node: (
-        <SimpleSection title="Coming up" hint="The next dated event for a name in your book or watchlist." href="/calendar" linkLabel="Open calendar">
+        <SimpleSection title="Coming up" icon={CalendarDays} href="/calendar" linkLabel="Open calendar">
           {comingUpSlot ?? <p className="text-sm text-ink-2">Checking upcoming events…</p>}
         </SimpleSection>
       ),
@@ -231,7 +218,9 @@ export function homeWidgets({
       node: (
         <SimpleSection
           title="Where government money went"
-          hint="Recent records for the companies Lyra tracks. K means thousand, M million and B billion."
+          icon={Landmark}
+          group="discover"
+          sub="K thousand, M million, B billion"
           href="/awards"
           linkLabel="All awards"
           label={
@@ -290,7 +279,9 @@ export function homeWidgets({
       node: (
         <SimpleSection
           title="Small caps with government backing"
-          hint="Research notes on recorded awards and programmes, including older examples."
+          icon={Sprout}
+          group="discover"
+          sub="Research notes, older examples included"
           href="/small-caps"
           linkLabel="All small caps"
         >
@@ -340,7 +331,9 @@ export function homeWidgets({
       node: (
         <SimpleSection
           title="What is running right now"
-          hint={themes.length > 0 ? 'The ranking averages two analyst scores out of 100, one for momentum and one for money flowing in. Scores change when the research is revised.' : undefined}
+          icon={Layers}
+          group="discover"
+          sub={themes.length > 0 ? 'Average of two analyst scores out of 100' : undefined}
           chip={themes.length > 0 ? (
             <HelpDrawer
               title="What theme stages mean"

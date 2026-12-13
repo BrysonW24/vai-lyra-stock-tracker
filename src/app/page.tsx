@@ -30,6 +30,7 @@ import { SignalTable } from '@/components/SignalTable';
 import { HomeResearchFigureSource } from '@/components/HomeResearchFigureSource';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
+import { HomeDate } from '@/components/HomeDate';
 import { LocalContextBar } from '@/components/LocalContextBar';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { computeGoalProgress } from '@/lib/goal';
@@ -222,6 +223,7 @@ export default async function OverviewPage() {
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
     { id: 'ai-offer', node: <AiOfferCard /> },
     { id: 'insight', node: <Insight /> },
+    { id: 'date-weather', node: <section className="terminal-panel rounded-panel px-4 py-1"><LocalContextBar /></section> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
     calmWidget('economy'),
@@ -397,10 +399,10 @@ export default async function OverviewPage() {
             sourceData={data}
             market={marketContext}
             sections={sections}
-            leading={<LocalContextBar />}
+            leading={<HomeDate />}
           />
         ) : (
-          <CommandLayout sections={sections} leading={<LocalContextBar />} />
+          <CommandLayout sections={sections} leading={<HomeDate />} />
         )}
 
         <HomeFootLink />

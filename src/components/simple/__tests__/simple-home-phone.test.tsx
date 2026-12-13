@@ -94,24 +94,20 @@ describe('Simple home leads with the reader’s names', () => {
     expect(within(container).getByText('Make Lyra yours')).toBeTruthy();
   });
 
-  it('shows up to three names that are setting up, with the facts behind the status, a signed change, and no prefetch', () => {
-    const { container } = render(<AllWidgets {...props} />);
+  it('shows up to three names that are setting up, each with its score and word, a full-size link and no prefetch', () => {
+    render(<AllWidgets {...props} />);
     const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section') as HTMLElement;
     const rows = within(section).getAllByRole('listitem');
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.length).toBeLessThanOrEqual(3);
     expect(section.textContent).not.toContain('No Signal');
     for (const row of rows) {
-      expect(row.textContent).toMatch(/score \d+, RSI \d+/);
-      // The facts behind the status word wrap on a narrow phone; they are never cut.
-      const facts = [...row.querySelectorAll('span')].find((el) => /score \d+, RSI \d+/.test(el.textContent ?? '') && el.children.length === 0);
-      expect(facts?.className).not.toContain('truncate');
+      expect(row.textContent).toMatch(/Score \d+/);
       const link = row.querySelector('a');
-      expect(link?.className).toContain('min-h-11');
+      expect(link?.className).toContain('min-h-[52px]');
       expect(link?.getAttribute('data-prefetch')).toBe('false');
-      expect(row.querySelector('[data-figure]')).toBeTruthy();
     }
-    expect(container.querySelector('table')).toBeNull();
+    expect(section.querySelector('table')).toBeNull();
   });
 
   it('has no text under 12px, no cut figure, and 44px section links', () => {
@@ -119,7 +115,7 @@ describe('Simple home leads with the reader’s names', () => {
     const classes = [...container.querySelectorAll('[class]')].map((el) => el.getAttribute('class') ?? '').join(' ');
     expect(classes.match(/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/g) ?? []).toEqual([]);
     for (const figure of container.querySelectorAll('[data-figure]')) expect(figure.className).not.toMatch(/truncate|overflow-hidden/);
-    for (const name of [/Open radar/, /Open portfolio/, /Open calendar/, /All awards/, /Explore everything/]) {
+    for (const name of [/Open radar/, /Open portfolio/, /Open calendar/, /All awards/]) {
       for (const link of screen.getAllByRole('link', { name })) expect(link.className).toContain('min-h-11');
     }
   });

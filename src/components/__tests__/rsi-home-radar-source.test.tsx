@@ -34,24 +34,11 @@ const homeProps = (signal: SignalRow, mode: 'solo' | 'supabase' = 'supabase'): S
 });
 
 describe('A08 on Home and Radar', () => {
-  it('puts the Home RSI source control beside the score line, outside the ticker link', () => {
+  it('shows no RSI figure on Home, so no figure there is left without its source', () => {
     render(<AllWidgets {...homeProps(daily)} />);
-    const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section')!;
-    const control = within(section as HTMLElement).getByRole('button', { name: 'Where RSI comes from' });
-    expect(control.closest('a')).toBeNull();
-    expect(control.parentElement?.parentElement?.textContent).toContain('RSI');
-    fireEvent.click(control);
-    expect(screen.getByRole('note').className).toContain('fixed');
-    expect(screen.getByRole('note').textContent).toContain('Yahoo Finance daily price bars');
-    expect(screen.getByRole('note').textContent).toContain('Data time');
-  });
-
-  it('shows the stored hourly source on Home without inventing a provider read time', () => {
-    render(<AllWidgets {...homeProps(stored)} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Where RSI comes from' }));
-    const note = screen.getByRole('note');
-    expect(note.textContent).toContain('stored hourly market bars');
-    expect(note.textContent).not.toContain('Data time');
+    const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section') as HTMLElement;
+    expect(section.textContent).not.toContain('RSI');
+    expect(within(section).queryByRole('button', { name: 'Where RSI comes from' })).toBeNull();
   });
 
   it('keeps the Radar RSI source inside the existing column width and follows daily, stored, and sample modes', () => {
