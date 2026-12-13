@@ -23,11 +23,19 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.301.0',
+    version: '0.309.0',
     date: '2026-12-13',
     title: 'The building blocks for simpler screens',
     highlights: [
       'Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.302.0',
+    date: '2026-12-13',
+    title: 'Chat answers stay inside their box',
+    highlights: [
+      'A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.',
     ],
   },
   {
