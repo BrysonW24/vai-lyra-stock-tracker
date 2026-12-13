@@ -56,14 +56,19 @@ describe('tile labels on a phone', () => {
 
   it('Simulation Lab: no label or figure is cut, and sizing is two across under 400px', () => {
     const { container } = render(<SimulationLab portfolio={[]} signals={[]} />);
-    fireEvent.change(screen.getByLabelText('Trade amount (USD)'), { target: { value: '1000' } });
-    fireEvent.change(screen.getByLabelText('Entry price (USD)'), { target: { value: '50' } });
-    fireEvent.change(screen.getByLabelText('Stop loss (%)'), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('Target profit (%)'), { target: { value: '20' } });
+    for (const [label, value] of [
+      ['Trade amount (USD)', '1000'], ['Entry price (USD)', '50'],
+      ['Stop loss (%)', '10'], ['Target profit (%)', '20'],
+    ]) {
+      const input = screen.getByLabelText(label);
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    }
     expect(cutShort(container)).toEqual([]);
-    const sizing = screen.getByText('Target price', { selector: 'p' }).parentElement?.parentElement as Element;
-    expect(classesOf(sizing)).toEqual(expect.arrayContaining(['grid-cols-2', 'min-[400px]:grid-cols-3']));
-    expect(classesOf(sizing)).not.toContain('grid-cols-3');
+    const sizing = screen.getByText('Target price').closest('.grid');
+    expect(sizing).not.toBeNull();
+    expect(classesOf(sizing!)).toEqual(expect.arrayContaining(['grid-cols-2', 'min-[400px]:grid-cols-3']));
+    expect(classesOf(sizing!)).not.toContain('grid-cols-3');
   });
 
   it('Commodities: where a material comes from takes its own line, whole', () => {

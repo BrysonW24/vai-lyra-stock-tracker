@@ -28,7 +28,17 @@ export const SOLO_PRICE_SOURCE_NAME = 'Yahoo Finance prices';
 export function composeStory(input: StoryInputs): Story {
   const rename = (src: FactSource): FactSource => (input.solo && src.name === 'Lyra scan' ? { ...src, name: SOLO_PRICE_SOURCE_NAME } : src);
   const facts = buildFacts(input).map((f) => ({ ...f, source: rename(f.source), ...(f.moreSources ? { moreSources: f.moreSources.map(rename) } : {}) }));
-  const beats = BEATS.map((beat) => ({ beat, facts: facts.filter((f) => f.beat === beat), emptyNote: EMPTY_NOTES[beat] }));
+  const beats = BEATS.map((beat) => ({
+    beat,
+    facts: facts.filter((f) => f.beat === beat),
+    emptyNote: beat === 'agree' && input.crossoverStatus === 'unavailable'
+      ? 'Crossover signals could not be read just now.'
+      : beat === 'agree' && input.crossoverStatus === 'incomplete'
+        ? 'Stored crossover signals lack complete source links or read times.'
+      : beat === 'agree' && input.crossoverStatus === 'unconfigured'
+        ? 'The crossover source is unavailable in this mode.'
+        : EMPTY_NOTES[beat],
+  }));
   const seen = new Map<string, FactSource>();
   for (const f of facts) for (const src of [f.source, ...(f.moreSources ?? [])]) if (!seen.has(sourceKey(src))) seen.set(sourceKey(src), src);
   const sources = [...seen.values()];

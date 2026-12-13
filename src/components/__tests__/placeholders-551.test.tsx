@@ -45,7 +45,7 @@ const contrast = (a: Rgb, b: Rgb) => {
 const THEMES: Theme[] = ['dark', 'light'];
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 /** The colour token the app's one `::placeholder` rule names. */
-const placeholderToken = () => globalsCss.match(/::placeholder\s*\{[^}]*?color:\s*var\(--lyra-([a-z0-9-]+)\)/)?.[1];
+const placeholderToken = () => globalsCss.match(/(?:input|textarea)::placeholder\s*\{[^}]*?color:\s*var\(--lyra-([a-z0-9-]+)\)/)?.[1];
 
 describe('example text in a box', () => {
   it.each(THEMES)('%s: reads as an example, at 4.5 to 1 or more and under half of typed text', (theme) => {

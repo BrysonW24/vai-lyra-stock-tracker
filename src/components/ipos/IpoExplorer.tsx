@@ -65,8 +65,8 @@ interface IpoExplorerProps {
 /** The visible mark on every sample row and tile: no invented figure sits unmarked beside a real company name. */
 function ExampleChip() {
   return (
-    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs font-medium uppercase tracking-[0.08em] text-accent">
-      Example, made-up figures
+    <span data-example-mark className="inline-flex items-center gap-1 text-xs text-ink-2">
+      <DataMark kind="example" />, made-up figures
     </span>
   );
 }
@@ -234,11 +234,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
       <section className="terminal-panel overflow-hidden rounded-panel">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
           <div>
-            <h1 className="flex flex-wrap items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">
-              IPO radar - sorted by date
-              {/* A sample set is marked Example on its tiles and rows (row 496), so the heading adds only Stale. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">IPO Radar</h1>
+              {/* Mark the table heading too: a crop of its columns must not look like confirmed listings. */}
+              {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
               {source === 'stale' ? <DataMark kind="stale" /> : null}
-            </h1>
+            </div>
             <p className="mt-1 font-mono text-xs text-ink-3">
               Soonest first. Tap a row for the dense detail drawer. Research only - not advice.{' '}
               <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-dim'}>

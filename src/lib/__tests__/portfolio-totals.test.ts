@@ -72,7 +72,7 @@ describe('a loss in the goal subline', () => {
   // against the amount put in (board row 566), so "Down" carries what the minus sign did.
   it('says Down, never Up, with the amount put in', () => {
     const goal = computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0 });
-    expect(goal.subline).toMatch(/^Down 72\.24% on the \$5,000\.00 you put in\. /);
+    expect(goal.subline).toMatch(/^Down 72\.2% on the \$5,000\.00 you put in\. /);
     expect(goal.totalReturnDollars).toBe(-3611.9);
   });
 });

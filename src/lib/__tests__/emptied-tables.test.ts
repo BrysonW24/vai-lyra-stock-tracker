@@ -33,3 +33,19 @@ describe('live mode with empty tables', () => {
     expect((await getCalendarEventsLive()).source).toBe('sample');
   });
 });
+
+it('uses the latest source read of a displayable event for calendar freshness', async () => {
+  result = {
+    error: null,
+    data: [
+      { event_id: 'earnings-a', event_date: '2026-12-14', event_type: 'earnings', title: 'Earnings A',
+        source_name: 'Provider', read_at: '2026-12-12T10:00:00Z', created_at: '2026-07-17T00:00:00Z' },
+      { event_id: 'invalid', event_type: 'earnings', title: 'Invalid',
+        source_name: 'Provider', read_at: '2026-12-13T10:00:00Z' },
+    ],
+  };
+  expect((await getCalendarEventsLive()).updatedAt).toBe('2026-12-12T10:00:00.000Z');
+  result = { error: null, data: [{ event_id: 'b', event_date: '2026-12-15', event_type: 'macro',
+    title: 'Macro B', created_at: '2026-12-13T00:00:00Z' }] };
+  expect((await getCalendarEventsLive()).updatedAt).toBeNull();
+});

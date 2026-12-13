@@ -1,4 +1,5 @@
 import { Activity, BarChart3, TrendingUp, Gauge, LineChart, Check, Sparkles } from 'lucide-react';
+import { DataMark } from '@/components/phone/DataLabel';
 
 /**
  * Brand hero for the light premium landing/onboarding surface.
@@ -22,6 +23,7 @@ const CHECKS = ['RSI turning up from oversold', 'MACD histogram recovering', 'Vo
 export function BrandHeroGlass() {
   return (
     <div className="relative mx-auto w-full max-w-[420px] select-none" style={{ perspective: '1500px' }}>
+      <div className="absolute right-3 top-1 z-20"><DataMark kind="example" /></div>
       {/* Glowing plinth */}
       <div className="pointer-events-none absolute inset-x-10 bottom-3 h-24 rounded-[50%] bg-[#1E63FF]/25 blur-[40px]" />
       <div className="pointer-events-none absolute inset-x-20 bottom-7 h-14 rounded-[50%] bg-[#5BC8FF]/40 blur-[30px]" />
@@ -80,7 +82,7 @@ export function BrandHeroGlass() {
             </span>
           </div>
           <p className="mt-3 text-[13px] font-semibold text-[#0E1E3A]">Momentum Engine</p>
-          <p className="mt-0.5 text-xs leading-snug text-[#5A6B82]">Deterministic signal, scored about every 30 minutes</p>
+          <p className="mt-0.5 text-xs leading-snug text-[#5A6B82]">Example score based on momentum</p>
           <div className="mt-3 space-y-1.5">
             {CHECKS.map((c) => (
               <div key={c} className="flex items-start gap-1.5">
@@ -110,7 +112,7 @@ export function BrandHeroGlass() {
           style={{ transform: 'translateZ(55px)' }}
         >
           <p className="font-mono text-xs text-[#5A6B82]">Near trigger</p>
-          <p className="font-mono text-sm font-semibold text-[#1E63FF]">+6 today</p>
+          <p className="font-mono text-sm font-semibold text-[#1E63FF]">+6 points</p>
         </div>
       </div>
     </div>

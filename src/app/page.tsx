@@ -47,21 +47,26 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneCl
 import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { SimpleHome } from '@/components/simple/SimpleHome';
+import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
 
-export const metadata = { title: 'Home' };
+export const metadata = { title: { absolute: 'Home · Lyra' } };
+
+async function SimpleComingUpLoader({ data }: { data: Awaited<ReturnType<typeof getDashboardData>> }) {
+  const calendar = await getCalendarEventsLive();
+  return <SimpleComingUp data={data} events={calendar.events} source={calendar.source} />;
+}
 
 /**
  * SIMPLE VIEW - the calm front door (founder brief 2026-09-09: the dense desk is a wall,
  * "I'm not drawn to use it at the moment, and I think that's due to the complexity").
  *
- * Fetches only the five things this page shows, so the calm view is also the CHEAP view -
- * it does not pay for the dense Command's market context, twin affinity, paper account,
- * calendar or goal maths just to throw them away.
+ * Fetches the brief front-door data and streams the calendar in a separate slot,
+ * so a slow event read does not hold up the reader's names and news.
  */
 async function SimpleCommandPage() {
   const [data, intel, awards, setupStatus] = await Promise.all([
@@ -91,6 +96,7 @@ async function SimpleCommandPage() {
         newsSource={intel?.source ?? 'sample'}
         awards={awards?.awards ?? []}
         awardsSource={awards?.source ?? 'none'}
+        awardsFetchedAt={awards?.fetchedAt}
         govBackedCaps={govBackedCaps}
         themes={themes}
         themeCount={allThemes.length}
@@ -98,6 +104,11 @@ async function SimpleCommandPage() {
         economySlot={
           <Suspense fallback={<SimpleEconomyPending />}>
             <SimpleEconomyLoader />
+          </Suspense>
+        }
+        comingUpSlot={
+          <Suspense fallback={<p role="status" className="text-sm text-ink-2">Checking upcoming events…</p>}>
+            <SimpleComingUpLoader data={data} />
           </Suspense>
         }
       />
@@ -394,10 +405,10 @@ export default async function OverviewPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         {/* The page's one main heading (audit V4-154). Read out, not drawn. */}
-        <h1 className="sr-only">Command</h1>
+        <h1 className="sr-only">Home</h1>
         <ProductTour />
 
-        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner />}
+        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner waitForTour />}
 
         {soloMode ? (
           <SoloCommandLayout

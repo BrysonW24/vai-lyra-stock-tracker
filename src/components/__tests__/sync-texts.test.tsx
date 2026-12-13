@@ -16,11 +16,13 @@ const calendar = (source: 'live' | 'sample', updatedAt: string | null) =>
   render(<CalendarView signals={[]} events={[]} source={source} updatedAt={updatedAt} todayIso="2026-12-07" />).container.textContent!;
 
 describe('screens fed by a job that has stopped', () => {
-  it('the calendar names the day its newest event was added, never as a sync time, and no schedule', () => {
+  it('the calendar reports the recorded event source read and makes no schedule promise', () => {
     const text = calendar('live', '2026-10-26T22:10:00Z');
-    expect(text).toContain('Newest event added 2026-10-26');
+    expect(text).toContain('Latest event source read 2026-10-26');
     expect(text).not.toContain('Last synced');
     expect(text).not.toMatch(/nightly/i);
+    cleanup();
+    expect(calendar('live', null)).toContain('Event source read time not recorded');
     cleanup();
     expect(calendar('sample', null)).not.toMatch(/nightly|lights up/i);
   });

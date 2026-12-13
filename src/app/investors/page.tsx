@@ -22,7 +22,7 @@ export default async function InvestorsPage() {
         <section className="terminal-panel glass-hero rounded-panel p-3">
           <h1 className={pageTitleClass}>Investor Radar</h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
-            What elite managers disclosed in their latest 13F filings - new positions, adds, trims and exits across
+            What tracked managers disclosed in the last 13F filing held in this record - new positions, adds, trims and exits across
             every tracked book, read from the SEC filings themselves where we have them. A move into a small name is flagged on the move when there is one, and the Small caps held tile counts
             them (it reads 0 when no tracked book holds a small cap this quarter).
           </p>

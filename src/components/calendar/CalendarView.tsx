@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import {
@@ -18,26 +18,42 @@ import {
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 import { DataMark } from '@/components/phone/DataLabel';
 
+import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
+import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+
 interface CalendarViewProps {
+  ownSymbols?: string[];
+  solo?: boolean;
   signals: SignalRow[];
   /** Server-fetched set: the synced tables when configured, re-anchored sample otherwise. */
   events: CalendarEvent[];
   source: 'live' | 'sample';
-  /** When the newest row in view was written (ISO). Not a sync time: rows that are rewritten keep their first date. */
+  /** Latest stored source read for an event on the board (ISO). */
   updatedAt?: string | null;
   /** Server-computed ISO day so SSR and hydration agree on what "today" is. */
   todayIso: string;
 }
 
-export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso }: CalendarViewProps) {
+export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, ownSymbols, solo }: CalendarViewProps) {
   const [viewMode, setViewMode] = useState<'agenda' | 'month'>('agenda');
   const [filterType, setFilterType] = useState<string | null>(null);
-  const [showPortfolioOnly, setShowPortfolioOnly] = useState(false);
+  const [showPortfolioOnly, setShowPortfolioOnly] = useState(ownSymbols !== undefined || !!solo);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const today = new Date(todayIso + 'T00:00:00Z');
 
-  // Get portfolio symbols from signals for "my portfolio" context
-  const portfolioSymbols = new Set(signals.map((s) => s.symbol));
+  const [deviceSymbols, setDeviceSymbols] = useState<string[]>([]);
+  useEffect(() => {
+    if (!solo) return;
+    const sync = () => setDeviceSymbols([...loadLocalHoldings(), ...loadLocalWatchlist()].map((item) => item.symbol));
+    sync();
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
+    return () => {
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
+    };
+  }, [solo]);
+  const portfolioSymbols = new Set((solo ? deviceSymbols : ownSymbols ?? []).map((symbol) => symbol.toUpperCase()));
 
   // Filter events based on active filters
   const filteredEvents = allEvents.filter((event) => {
@@ -47,7 +63,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
     }
 
     // Filter by portfolio only
-    if (showPortfolioOnly && event.ticker !== null && !portfolioSymbols.has(event.ticker)) {
+    if (showPortfolioOnly && event.ticker !== null && !portfolioSymbols.has(event.ticker.toUpperCase())) {
       return false;
     }
 
@@ -156,14 +172,14 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
               }`}
             >
               {showPortfolioOnly ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
-              <span>My Events</span>
+              <span>My names</span>
             </button>
           </div>
 
           <div className="text-right text-xs text-ink-3">
             {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} upcoming
             <span className="block font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-dim">
-              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Newest event added ${updatedAt.slice(0, 10)}` : 'Sync date not recorded'}
+              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Latest event source read ${updatedAt.slice(0, 10)}` : 'Event source read time not recorded'}
             </span>
           </div>
         </div>

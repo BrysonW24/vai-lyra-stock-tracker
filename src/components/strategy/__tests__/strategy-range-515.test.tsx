@@ -37,4 +37,13 @@ describe('Strategy Lab RSI range', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/low must be under the high/);
     expect(low().value).toBe('30');
   });
+
+  it('refuses a fractional RSI without applying its integer part', () => {
+    render(<StrategyLab signals={demoDashboardData.signals} />);
+    fireEvent.change(low(), { target: { value: '25.5' } });
+    expect(low().value).toBe('25.5');
+    expect(screen.getByRole('alert').textContent).toMatch(/Whole numbers only.*Still using 30/);
+    fireEvent.blur(low());
+    expect(low().value).toBe('30');
+  });
 });

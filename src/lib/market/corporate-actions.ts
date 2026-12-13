@@ -7,6 +7,7 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { env } from '@/lib/env';
 import type { Split } from '@/lib/holding-splits';
+import { canReadAsxFeed, isAsxSymbol, readAsxActions } from './eodhd-asx';
 
 export interface Dividend {
   exDate: string;
@@ -23,6 +24,7 @@ export interface CorporateActions {
   source?: 'stored' | 'live';
   /** False when the dividends are the stored rows and the live read for splits failed. */
   splitsKnown?: boolean;
+  provider?: string;
 }
 
 const CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
@@ -144,6 +146,7 @@ async function readSplits(symbol: string, nowMs: number, fetchImpl: typeof fetch
  */
 export async function readActions(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<CorporateActions | null> {
   if (!SYMBOL_RE.test(symbol)) return null;
+  if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return readAsxActions(symbol, nowMs);
   const key = `actions:v2:${symbol}`;
   const kept = await cacheGet<CorporateActions>(key);
   if (kept) return kept;
@@ -209,6 +212,7 @@ export async function readHoldingActions(
 ): Promise<Record<string, HoldingActions | null>> {
   const entries = await Promise.all(
     [...new Set(symbols)].map(async (symbol) => {
+      if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return [symbol, await readAsxActions(symbol, nowMs)] as const;
       const actions = await readActions(symbol, nowMs, fetchImpl);
       if (!actions) return [symbol, null] as const;
       const lastSplit = actions.splits.at(-1)?.date;

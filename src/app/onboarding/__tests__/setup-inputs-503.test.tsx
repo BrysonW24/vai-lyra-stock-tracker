@@ -81,7 +81,7 @@ describe('money boxes (V5-022)', () => {
     expect(latest.cashAvailable).toBe(12.34);
     type('12.345');
     // It used to become 12,345.
-    expect(cash().value).toBe('12.34');
+    expect(cash().value).toBe('12.345');
     expect(latest.cashAvailable).toBe(12.34);
     expect(screen.getByRole('alert').textContent).toBe('Amounts go to two decimal places.');
     expect(cash().getAttribute('aria-invalid')).toBe('true');
@@ -95,9 +95,10 @@ describe('money boxes (V5-022)', () => {
   ])('refuses %s, leaves the box as it was, and says why', (typed, why) => {
     open({ baseCurrency: 'AUD', cashAvailable: 500 });
     type(typed);
-    expect(cash().value).toBe('500');
+    expect(cash().value).toBe(typed);
     expect(latest.cashAvailable).toBe(500);
     expect(screen.getByRole('alert').textContent).toBe(why);
+    expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('takes a pasted grouped figure, and groups the figure once the box is left', () => {
@@ -105,6 +106,7 @@ describe('money boxes (V5-022)', () => {
     type('12,345');
     expect(latest.cashAvailable).toBe(12345);
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(false);
     fireEvent.blur(cash());
     expect(cash().value).toBe('12,345');
   });
@@ -118,12 +120,14 @@ describe('money boxes (V5-022)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('the hint reads as a hint, and the sign in front follows the account currency', () => {
+  it('the hint reads as a hint, and every amount names the account currency', () => {
     const { container } = render(<Money start={{ baseCurrency: 'GBP' }} />);
     expect(cash().placeholder).toBe('e.g. 5000');
-    expect(container.textContent).toContain('£');
+    expect(container.textContent).toContain('GBP £');
     expect(container.textContent).not.toContain('$');
     expect(container.innerHTML).not.toContain('50,000');
+    fireEvent.change(screen.getByLabelText(/Account currency/), { target: { value: 'CAD' } });
+    expect(container.textContent).toContain('CAD $');
   });
 
   it('reads an edit the same way wherever it is used', () => {
@@ -208,6 +212,17 @@ describe('strategy step (V5-019, V5-021)', () => {
     expect(screen.getByRole('alert').textContent).toContain('Numbers only.');
     fireEvent.change(low(), { target: { value: '-5' } });
     expect(screen.getByRole('alert').textContent).toContain('Lowest allowed is 0.');
+  });
+
+  it('refuses a fraction in a whole-number RSI rule instead of silently truncating it', () => {
+    render(<Picker />);
+    advanced();
+    fireEvent.change(low(), { target: { value: '25.5' } });
+    expect(low().value).toBe('25.5');
+    expect(calls.some((call) => call.overrides.rsiMin === 25)).toBe(false);
+    expect(screen.getByRole('alert').textContent).toBe('Whole numbers only. Still using 30.');
+    fireEvent.blur(low());
+    expect(low().value).toBe('30');
   });
 
   it('puts the figure in force back when a box is left empty', () => {

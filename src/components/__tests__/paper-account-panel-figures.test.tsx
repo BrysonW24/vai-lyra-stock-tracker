@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { PaperAccountPanel } from '@/components/paper-bot/PaperAccountPanel';
+import { PaperAccountPanel, signedMoney } from '@/components/paper-bot/PaperAccountPanel';
 import type { Account } from '@/components/paper-bot/paper-bot-types';
 
 vi.mock('@/components/paper-bot/PaperAccountCharts', () => ({ PaperAccountCharts: () => null }));
@@ -33,6 +33,12 @@ const account: Account = {
 const props = { tourStep: 0, closing: null, onClosePosition: () => {}, onTourDismiss: () => {}, onTourReplay: () => {} };
 
 describe('PaperAccountPanel figures', () => {
+  it('rounds tiny positive and negative amounts to unsigned zero', () => {
+    expect(signedMoney(-0.001, 2)).toBe('$0.00');
+    expect(signedMoney(0.001, 2)).toBe('$0.00');
+    expect(signedMoney(-0.001)).toBe('$0');
+    expect(signedMoney(-0.01, 2)).toBe('-$0.01');
+  });
   it('shows cash free as 3,999, not 4,199, and signs a loss before the dollar sign', () => {
     const { container } = render(<PaperAccountPanel account={account} {...props} />);
     const text = container.textContent ?? '';

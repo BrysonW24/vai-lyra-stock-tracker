@@ -16,7 +16,7 @@ describe('welcome wording', () => {
   it('promises no hourly scan on Solo', () => {
     account.on = false;
     const shown = text();
-    expect(shown).toContain('a few US tech names from daily prices');
+    expect(shown).toContain('US tech names Lyra scores from daily prices');
     expect(shown).not.toMatch(/hourly|scanned US tech/i);
   });
 

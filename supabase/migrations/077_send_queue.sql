@@ -4,7 +4,7 @@
 --
 -- Only the workers write it (service role). A signed-in person can read their own rows. Deleting the
 -- account deletes them (cascade from profiles). person_id is for the one-record-per-person work and
--- stays null until that lands. The workers run as before while this is not applied.
+-- stays null until that lands. Before this migration was applied, workers continued without the queue.
 -- Idempotent + additive (safe to re-run).
 
 create table if not exists public.send_queue (

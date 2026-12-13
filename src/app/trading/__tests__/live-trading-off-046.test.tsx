@@ -22,7 +22,8 @@ describe('live trading, switched off (V4-046)', () => {
   it('shows the order as an example on a made-up ticker, keeps the demo banner and the gates', async () => {
     const html = renderToStaticMarkup(await TradingPage());
     expect(html).toContain('<h1 class="text-sm font-semibold text-ink">Live trading (switched off)</h1>');
-    expect(html).toContain('Example order - a made-up ticker, not a real company');
+    expect(html).toContain('data-mark="example"');
+    expect(html.replace(/<[^>]*>/g, '')).toContain('Example order - a made-up ticker, not a real company');
     expect(html).toContain('An example order for EXMPL, a made-up ticker');
     expect(html).toContain('Demo - not your account');
     expect(html).toContain('was BLOCKED by');

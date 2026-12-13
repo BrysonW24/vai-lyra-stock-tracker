@@ -6,6 +6,7 @@ import { ArrowUpRight, Info, ListFilter, Pin, Rows3, Search } from 'lucide-react
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SignalRow } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -24,11 +25,13 @@ import {
   WATCHLIST_CHANGED_EVENT,
 } from '@/lib/local-watchlist';
 import { stateLabel } from '@/lib/portfolio-actions';
+import { actionStateFacts } from '@/lib/action-state-facts';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
 import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 import { bySizeChoice, TIER_LABEL } from '@/lib/company-size';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
+import { RsiFigureSource } from '@/components/RsiFigureSource';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { CapTier } from '@/lib/preferences/profile';
 
@@ -122,7 +125,8 @@ export const FIRST_VIEW_COLUMNS: readonly ColumnName[] = ['ticker', 'company', '
 type FilterMode =
   | 'all'
   | 'strong'
-  | 'watchlist'
+  | 'forming'
+  | 'your_list'
   | 'portfolio'
   | 'weakening'
   | 'rsi_lt_50'
@@ -150,7 +154,8 @@ interface SignalTableProps {
 const filterLabels: Array<{ value: FilterMode; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'strong', label: 'Strong' },
-  { value: 'watchlist', label: 'Watchlist' },
+  { value: 'forming', label: 'Forming' },
+  { value: 'your_list', label: 'Your list' },
   { value: 'portfolio', label: 'Portfolio' },
   { value: 'weakening', label: 'Weakening' },
   { value: 'rsi_lt_50', label: 'RSI < 50' },
@@ -164,7 +169,8 @@ const filterLabels: Array<{ value: FilterMode; label: string }> = [
 const FILTER_GLOSS: Record<FilterMode, string> = {
   all: 'Every name Lyra scans.',
   strong: 'Names the engine tags Strong Setup.',
-  watchlist: 'Names the engine tags Watchlist Setup, plus the names on your own list.',
+  forming: 'Names the engine tags Watchlist Setup. These are not names you saved.',
+  your_list: 'Only the names you saved to your watchlist, whatever their setup status.',
   portfolio: 'Names you hold.',
   weakening: 'Names tagged Weakening, Invalidated or Overextended.',
   rsi_lt_50: 'Names with an RSI under 50. RSI runs from 0 to 100.',
@@ -298,7 +304,8 @@ export function SignalTable({
         }
 
         if (filter === 'strong') return signal.status === 'strong_setup';
-        if (filter === 'watchlist') return signal.status === 'watchlist_setup' || watchlistSet.has(signal.symbol);
+        if (filter === 'forming') return signal.status === 'watchlist_setup';
+        if (filter === 'your_list') return watchlistSet.has(signal.symbol);
         if (filter === 'portfolio') return portfolioSet.has(signal.symbol);
         if (filter === 'weakening') return signal.status === 'weakening' || signal.status === 'invalidated' || signal.status === 'overextended';
         if (filter === 'rsi_lt_50') return signal.rsi < 50;
@@ -387,11 +394,12 @@ export function SignalTable({
       </div>
 
       {!compact && (
-        <div role="group" aria-label="Filter the radar" className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 max-md:gap-2">
+        <div role="group" aria-label="Filter the radar" className="hidden gap-1 overflow-x-auto border-b border-line px-3 py-2 md:flex">
           {filterLabels.map((item) => (
             <button
               type="button"
               aria-pressed={filter === item.value}
+              title={FILTER_GLOSS[item.value]}
               className={[
                 'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs md:max-xl:min-h-11 md:max-xl:min-w-11 md:max-xl:px-3',
                 filter === item.value
@@ -405,6 +413,31 @@ export function SignalTable({
             </button>
           ))}
         </div>
+      )}
+      {!compact && (
+        <details className="border-b border-line md:hidden" data-mobile-filters>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 font-mono text-xs text-ink-title">
+            <ListFilter size={16} aria-hidden="true" /> Filter: {filterLabels.find((item) => item.value === filter)?.label}
+          </summary>
+          <div role="group" aria-label="Filter the radar on a phone" className="grid grid-cols-2 gap-2 px-3 pb-3">
+            {filterLabels.map((item) => (
+              <button
+                type="button"
+                aria-pressed={filter === item.value}
+                className={`min-h-11 rounded border px-3 py-2 text-left font-mono text-xs ${filter === item.value ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-3'}`}
+                onClick={() => setFilter(item.value)}
+                key={item.value}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+      {!compact && (
+        <p data-testid="radar-not-advice" className="border-b border-line px-3 py-2 text-xs text-ink-3">
+          Action words follow scanner states. Your direct-wording choice changes the words, not the scan. Use each reading with your own rules; this is research, not personal advice.
+        </p>
       )}
       {!compact && (
         <p data-filter-gloss className="border-b border-line px-3 py-2 text-xs text-ink-2 md:hidden">
@@ -482,7 +515,7 @@ export function SignalTable({
                   {signal.companyName}
                   {tiers.get(signal.symbol) && <span className="ml-1.5 text-[9px] text-ink-dim">{TIER_LABEL[tiers.get(signal.symbol)!.tier]}</span>}
                 </td>
-                <td className={rowPadding}>{formatCurrency(signal.close)}</td>
+                <td className={rowPadding}>{formatCurrency(signal.close)}<PriceAsOf stamp={signal.lastUpdated} symbol={signal.symbol} priceDay={signal.priceDay} priceFinal={signal.priceFinal} className="block" /></td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
                 <td className={`${rowPadding} ${cell('delta')} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
@@ -498,8 +531,18 @@ export function SignalTable({
                     <Info size={13} />
                   </button>
                 </td>
-                <td className={`${rowPadding} ${cell('action')} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
-                <td className={`${rowPadding} ${cell('rsi')}`}>{formatNumber(signal.rsi)}</td>
+                <td className={`${rowPadding} ${cell('action')} text-accent`}>
+                  <span>{stateLabel(signal.actionState, direct)}</span>
+                  <span className="mt-1 block whitespace-normal text-[10px] leading-snug text-ink-3">
+                    Scanner: {actionStateFacts(signal).status} · {actionStateFacts(signal).score} · {actionStateFacts(signal).change}
+                  </span>
+                </td>
+                <td className={`${dense ? 'py-2' : 'py-3'} px-1 ${cell('rsi')}`}>
+                  <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+                    {formatNumber(signal.rsi)}
+                    <RsiFigureSource signal={signal} solo={soloPersonalize || !isSupabaseConfigured()} />
+                  </span>
+                </td>
                 <td className={`${rowPadding} ${cell('rsiDelta')} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
                 <td className={`${rowPadding} ${cell('hist')}`}>{formatNumber(signal.macdHistogram, 2)}</td>
                 <td className={`${rowPadding} ${cell('histDelta')} ${toneClass(signal.histDelta)}`}>{trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</td>
@@ -549,6 +592,7 @@ export function SignalTable({
                 <span data-price className="shrink-0 font-mono tabular-nums text-ink-2">
                   <span className="sr-only">Price </span>
                   {formatCurrency(signal.close)}
+                  <PriceAsOf stamp={signal.lastUpdated} symbol={signal.symbol} priceDay={signal.priceDay} priceFinal={signal.priceFinal} className="block text-right" />
                 </span>
               </span>
             </span>
@@ -576,7 +620,7 @@ export function SignalTable({
       </div>
       </div>
 
-      <SignalDrawer signal={selected} onClose={closeSignal} />
+      <SignalDrawer signal={selected} onClose={closeSignal} solo={soloPersonalize || !isSupabaseConfigured()} />
     </section>
   );
 }

@@ -29,7 +29,7 @@ import os
 import re
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from .universe_source import DEFAULT_UA
@@ -50,7 +50,7 @@ def _strip_xsl(doc: str) -> str:
 def parse_form4_xml(text: str) -> dict:
     """Pure: one Form 4 XML -> {net_usd, buy_usd, sell_usd, n_transactions}. Unparseable or
     non-transactional documents produce zeros with n_transactions=0 (never a crash, never a guess)."""
-    out = {"net_usd": 0.0, "buy_usd": 0.0, "sell_usd": 0.0, "n_transactions": 0}
+    out = {"net_usd": 0.0, "buy_usd": 0.0, "sell_usd": 0.0, "n_transactions": 0, "transactions": []}
     try:
         # Strip default namespaces so element names match regardless of schema version.
         cleaned = re.sub(r'xmlns="[^"]+"', "", text, count=1)
@@ -79,6 +79,13 @@ def parse_form4_xml(text: str) -> dict:
             continue
         usd = shares * price
         out["n_transactions"] += 1
+        out["transactions"].append({
+            "date": tx.findtext("transactionDate/value"),
+            "side": "buy" if acq == "A" else "sell",
+            "shares": shares,
+            "price_usd": price,
+            "value_usd": round(usd, 2),
+        })
         if acq == "A":
             out["buy_usd"] += usd
             out["net_usd"] += usd
@@ -103,7 +110,10 @@ def fetch_form4_parsed(cik: int, accession: str, doc: str, cache_dir: str, *,
     if os.path.exists(path):
         try:
             with open(path, encoding="utf-8") as fh:
-                return json.load(fh)
+                cached = json.load(fh)
+            if cached_only or "transactions" in cached:
+                return cached
+            # Older caches stored only totals; refresh the immutable filing to show trades.
         except Exception:  # noqa: BLE001 - bad cache -> refetch
             pass
     if cached_only:
@@ -116,6 +126,7 @@ def fetch_form4_parsed(cik: int, accession: str, doc: str, cache_dir: str, *,
     except Exception:  # noqa: BLE001 - transient fetch failure: do NOT cache as empty
         return None
     parsed = parse_form4_xml(text)
+    parsed["read_at"] = datetime.now(timezone.utc).isoformat()
     try:
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(parsed, fh)
@@ -164,15 +175,29 @@ def sponsorship_features(cik: Optional[int], bundle: Optional[dict], cache_dir: 
     truncated = len(window) > max_docs
     net = 0.0
     read = 0
+    filings: list[dict] = []
+    details_complete = True
     for entry in window[:max_docs]:
         parsed = fetch_form4_parsed(cik, entry["accession"], entry.get("doc", ""), cache_dir, ua=ua)
         if parsed is None:
+            details_complete = False
             continue  # transient miss - skip, never fabricate
+        if "transactions" not in parsed:
+            details_complete = False  # older cached summaries did not retain trade details
         net += parsed["net_usd"]
         read += 1
+        if parsed.get("transactions"):
+            filings.append({
+                "filed": entry["filed"],
+                "url": FORM4_DOC_URL.format(cik=int(cik), accession_nodash=entry["accession"].replace("-", ""), doc=_strip_xsl(entry.get("doc", ""))),
+                "transactions": parsed["transactions"],
+                "read_at": parsed.get("read_at"),
+            })
     if read == 0:
         return None  # nothing could actually be read this run - unavailable beats a fake zero
     out = {"insider_net_buy_usd": round(net, 2), "form4_filings_90d": len(window)}
+    if details_complete:
+        out["recent_filings"] = filings
     if truncated:
         out["form4_read_truncated_to"] = max_docs
     return out

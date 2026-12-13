@@ -15,6 +15,7 @@ import {
 import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { pageTitleClass } from '@/lib/ui';
+import { FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL } from '@/components/tables/fit';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
 
@@ -213,20 +214,20 @@ export function StrategyLab({ signals }: StrategyLabProps) {
               <table className="min-w-[1100px] text-left text-xs">
                 <thead className="bg-chrome font-mono uppercase text-ink-3">
                   <tr>
-                    <th className="px-3 py-2">Ticker</th>
+                    <th className={`px-3 py-2 ${FIXED_KEY_HEAD}`}>Ticker</th>
                     <th className="px-3 py-2">Score</th>
                     <th className="px-3 py-2">RSI</th>
                     <th className="px-3 py-2">Hist Δ</th>
                     <th className="px-3 py-2">Vol</th>
                     <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Action</th>
+                    <th className={`px-3 py-2 ${FIXED_ACTION_HEAD}`}>Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {matches.length > 0 ? (
                     matches.map((signal) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={signal.symbol}>
-                        <td className="px-3 py-2 font-semibold text-ink">
+                        <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
                           <Link href={`/tickers/${signal.symbol}`} className="inline-flex items-center gap-1">
                             {signal.symbol} <ArrowUpRight size={11} />
                           </Link>
@@ -238,7 +239,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                         <td className="px-3 py-2">
                           <StatusBadge status={signal.status} />
                         </td>
-                        <td className="px-3 py-2 text-blue-focus">{stateLabel(signal.actionState, direct)}</td>
+                        <td className={`px-3 py-2 text-blue-focus ${FIXED_ACTION_CELL}`}>{stateLabel(signal.actionState, direct)}</td>
                       </tr>
                     ))
                   ) : (

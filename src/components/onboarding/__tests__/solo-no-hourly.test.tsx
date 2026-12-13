@@ -13,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const scanning = (symbols: string[] | null) => vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ symbols }) })));
+const scanning = (activeSymbols: string[] | null, symbols: string[] = ['NVDA']) => vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ activeSymbols, symbols }) })));
 const suggest = () => {
   const view = render(<TickerLookupInput onAdd={() => {}} />);
   const input = view.container.querySelector('input') as HTMLInputElement;
@@ -30,14 +30,14 @@ describe('the scanned dot on ticker suggestions', () => {
   it('is not drawn on Solo', () => {
     account.on = false;
     suggest();
-    expect(screen.queryByTitle('Scanned about twice an hour')).toBeNull();
+    expect(screen.queryByTitle('Enabled in the scan schedule at last check')).toBeNull();
   });
 
   it('is drawn on an account for a name the scan holds', async () => {
     account.on = true;
     scanning(['NVDA']);
     suggest();
-    expect(await screen.findByTitle('Scanned about twice an hour')).toBeTruthy();
+    expect(await screen.findByTitle('Enabled in the scan schedule at last check')).toBeTruthy();
   });
 
   it.each(['ABBN.SW', 'AXP', 'BILL', 'CHKP', 'CLSK', 'DT', 'EBAY', 'ISRG', 'MELI', 'MRCY', 'NUWE', 'SE', 'UPST'])(
@@ -52,7 +52,7 @@ describe('the scanned dot on ticker suggestions', () => {
       fireEvent.change(input, { target: { value: symbol } });
       const row = [...view.container.querySelectorAll('button span.font-mono')].find((node) => node.textContent === symbol);
       expect(row).toBeTruthy();
-      expect(row?.closest('button')?.querySelector('[title="Scanned about twice an hour"]')).toBeNull();
+      expect(row?.closest('button')?.querySelector('[title="Enabled in the scan schedule at last check"]')).toBeNull();
     },
   );
 
@@ -61,7 +61,15 @@ describe('the scanned dot on ticker suggestions', () => {
     scanning(null);
     suggest();
     await act(async () => {});
-    expect(screen.queryByTitle('Scanned about twice an hour')).toBeNull();
+    expect(screen.queryByTitle('Enabled in the scan schedule at last check')).toBeNull();
+  });
+
+  it('does not mark a just-disabled name even while its old score is cached', async () => {
+    account.on = true;
+    scanning([], ['NVDA']);
+    suggest();
+    await act(async () => {});
+    expect(screen.queryByTitle('Enabled in the scan schedule at last check')).toBeNull();
   });
 });
 

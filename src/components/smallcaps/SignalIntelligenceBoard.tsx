@@ -8,7 +8,7 @@ import { SIGNAL_KIND_LABEL, type SignalConvergence, type SignalKind, type Signal
 import { captureInteraction } from '@/lib/twin/capture';
 
 /**
- * Signal Intelligence Board - the "where attention belongs now" surface. Renders the deterministic
+ * Signal Intelligence Board renders the deterministic
  * cross-signal convergence engine: names where multiple INDEPENDENT signals line up, ranked by
  * conviction, each expandable into the exact data points behind it. This is the reasoning-over-the-
  * multitude layer made visible - dense, compact, signal-first. Research only.
@@ -34,7 +34,7 @@ const HELP_TERMS: HelpTerm[] = [
   { term: 'Convergence', what: 'When several INDEPENDENT signals (government backing, capital, institutional buying, bottleneck exposure, momentum) point at the same name in a window. Independent agreement is higher-conviction than one loud signal.' },
   { term: 'Conviction', what: 'A deterministic 0-100 score rewarding breadth (how many independent signal kinds align), the strength of the top data points, and disclosed backing. It is a research rank, never a buy signal.' },
   { term: 'Data point', what: 'One independent signal touching a name - a gov award, a capital commitment, a 13F move, a bottleneck, a momentum turn - scored by impact and recency.' },
-  { term: 'Live vs sample', what: 'Live signals come from a real-time feed (the scanner today; more feeds as they wire in). Sample signals are curated illustrative data. The board shows which is which so you never mistake one for the other.' },
+  { term: 'Signal sources', what: 'Market momentum comes from scanner scores. Other signals come from written research or are derived from that research, such as supply-chain exposure.' },
 ];
 
 function ConvergenceBar({ score }: { score: number }) {
@@ -56,7 +56,7 @@ function DataPointRow({ p }: { p: SignalDataPoint }) {
       </span>
       <span className="shrink-0 font-mono text-[8px] max-md:text-xs text-ink-dim">{p.date ?? '·'}</span>
       <span className={`shrink-0 rounded px-1 py-px font-mono text-[8px] max-md:text-xs ${p.freshness === 'live' ? 'bg-positive-tint text-positive' : 'bg-panel text-ink-dim'}`}>
-        {p.freshness === 'live' ? 'live' : 'smpl'}
+        {p.freshness === 'live' ? 'Market' : p.freshness === 'derived' ? 'Derived' : 'Written'}
       </span>
       <span className="numeric w-5 shrink-0 text-right font-mono text-[9px] max-md:text-xs font-semibold text-ink-title">{p.score}</span>
     </li>
@@ -80,21 +80,19 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
           title="How signal intelligence works"
           subtitle="Cross-signal convergence, scored deterministically"
           ariaLabel="How signal intelligence works"
-          intro="This board scans every independent signal across the universe and surfaces the names where several of them line up at once. Convergence of independent signals is the highest-conviction 'look here' event."
+          intro="This board ranks companies by how many independent signals point to them and how strong those signals are."
           terms={HELP_TERMS}
           footnote="Every score here is deterministic. The AI can explain a convergence but never invents one. Research only - nothing here is a buy or sell call."
         />
       </div>
-      <p className="text-[10px] max-md:text-xs leading-snug text-ink-3">
-        Worked out <LocalTime iso={generatedAt} />.
+      <p className="text-xs leading-snug text-ink-2">
+        Written research through June 2026 covers backing, capital, institutional buying and supply chains.
+        {' '}{stats.liveDataPoints > 0
+          ? `${stats.liveDataPoints} signals use market momentum from the scanner.`
+          : 'No market momentum signals in this ranking.'}
       </p>
-      <p className="text-[10px] max-md:text-xs leading-snug text-ink-2">
-        Where multiple independent signals line up right now - government backing, capital, institutional buying,
-        supply-chain bottlenecks and turning momentum - ranked by conviction. The most effective data points, first.
-      </p>
-      <p className="text-[10px] max-md:text-xs leading-snug text-ink-dim">
-        Conviction measures how strongly signals agree today - it is not a track record. No forward-return outcomes are
-        recorded for convergence yet, so a high score has no proven hit rate behind it. Research only.
+      <p className="text-xs leading-snug text-ink-3">
+        Conviction measures how strongly the available signals agree. Lyra has yet to record forward returns for these scores.
       </p>
 
       <div className="space-y-1.5">
@@ -131,7 +129,7 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
           </details>
         ))}
         {top.length === 0 && (
-          <p className="p-2 text-[11px] max-md:text-xs text-ink-2">No multi-signal convergence in the current data window.</p>
+          <p className="p-2 text-[11px] max-md:text-xs text-ink-2">No companies have multiple signals in the available data.</p>
         )}
       </div>
 
@@ -141,8 +139,11 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
         <span className="inline-flex items-center gap-1"><Wallet size={9} className="text-positive" /> institutional</span>
         <span className="inline-flex items-center gap-1"><Gauge size={9} className="text-accent" /> bottleneck</span>
         <span className="inline-flex items-center gap-1"><TrendingUp size={9} className="text-positive" /> momentum</span>
-        <span className="ml-auto">{stats.liveDataPoints} live of {stats.dataPoints}</span>
       </div>
+      <details className="text-xs text-ink-3">
+        <summary className="cursor-pointer max-md:min-h-11 max-md:py-3">Calculation time</summary>
+        <p>Worked out <LocalTime iso={generatedAt} />. This is when Lyra calculated the ranking.</p>
+      </details>
     </section>
   );
 }

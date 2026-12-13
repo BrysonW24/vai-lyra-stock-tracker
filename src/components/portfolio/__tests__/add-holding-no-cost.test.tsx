@@ -7,6 +7,7 @@ const configured = vi.hoisted(() => ({ value: false }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => configured.value, createSupabaseBrowserClient: () => null }));
 vi.mock('@/lib/account-save', () => ({ accountSave: async () => ({ json: async () => ({ ok: false, demo: true }) }) }));
+vi.mock('@/lib/request-quote', () => ({ requestTickerLookup: async () => new Response(JSON.stringify({ valid: true })) }));
 
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { loadLocalHoldings } from '@/lib/local-portfolio';

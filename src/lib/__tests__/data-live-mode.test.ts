@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Result = { data: unknown; error: unknown };
 const tables: Record<string, Result> = {};
 let userResult: { data: { user: { id: string } | null }; error: unknown };
+const recomputed = vi.hoisted(() => ({ score: null as number | null }));
 
 function query(table: string) {
   const result = () => tables[table] ?? { data: [], error: null };
@@ -21,7 +22,8 @@ function query(table: string) {
 
 const createSupabaseServerClient = vi.fn();
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
-vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: unknown) => signals }));
+vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: { score: number }[]) =>
+  recomputed.score == null ? signals : signals.map((signal) => ({ ...signal, score: recomputed.score })) }));
 const lookupMarketQuote = vi.fn();
 const readActions = vi.fn(async (_symbol: string): Promise<unknown> => ({ splits: [] }));
 vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({}), readActions: (symbol: string) => readActions(symbol) }));
@@ -41,6 +43,7 @@ const position = {
 };
 
 beforeEach(() => {
+  recomputed.score = null;
   for (const key of Object.keys(tables)) delete tables[key];
   userResult = { data: { user: { id: 'u1' } }, error: null };
   createSupabaseServerClient.mockReset().mockResolvedValue({
@@ -137,12 +140,26 @@ describe('getDashboardData in live mode', () => {
     expect(holding).toMatchObject({ scanned: true, currentPrice: 130, signalScore: 72, scoreDelta: 5, rsi: 44, macdState: 'improving' });
   });
 
+  it('keeps the account watch setup equal to its name page while naming a different alert scan score', async () => {
+    const now = new Date().toISOString();
+    recomputed.score = 73; // Daily-bar name-page recompute, separate from the worker's stored 1H score.
+    tables.stock_tickers = { data: [{ symbol: 'CBA.AX', company_name: 'CBA', is_active: true, scan_timeframe: '1h', stock_signals: [{ symbol: 'CBA.AX', timeframe: '1h', candle_time: now, signal_score: 61, signal_type: 'momentum_recovery_v1', signal_status: 'watchlist_setup', raw_payload: { close: 120 } }] }], error: null };
+    tables.watchlist_items = { data: [{ id: 'w1', symbol: 'CBA.AX', target_price: null, target_signal_score: 75, notes: null, is_active: true }], error: null };
+    tables.watchlist_signal_overlay = { data: [{ ...scoredOverlay(now), signal_score: 88, watchlist_trigger_state: 'triggered', watchlist_item_id: 'w1' }], error: null };
+    const data = await getDashboardData();
+    expect(data.signals[0].score).toBe(73);
+    expect(data.watchlist[0]).toMatchObject({ signalScore: 73, alertScanScore: 88, targetSignalScore: 75, triggerState: 'triggered' });
+    expect(data.watchlist[0].priceAsOf).toBe(now);
+    expect(data.watchlist[0].priceBarDay).toBeUndefined();
+  });
+
   it('values each lot of one name from its own overlay, not the first lot\'s', async () => {
+    const stamp = new Date().toISOString();
     const lotA = { ...position, id: 'lot-a', quantity: 10, average_buy_price: 100 };
     const lotB = { ...position, id: 'lot-b', quantity: 2, average_buy_price: 150 };
     tables.portfolio_positions = { data: [lotA, lotB], error: null };
     const overlay = (position_id: string, market_value: number, unrealised_pl: number, portfolio_weight_pct: number) => ({
-      ...scoredOverlay(new Date().toISOString()),
+      ...scoredOverlay(stamp),
       position_id,
       market_value,
       unrealised_pl,
@@ -155,6 +172,7 @@ describe('getDashboardData in live mode', () => {
       ['lot-a', 1300, 300, 83.3],
       ['lot-b', 260, -40, 16.7],
     ]);
+    expect(lots.every((lot) => lot.priceAsOf === stamp)).toBe(true);
   });
 
   it('a lot whose own overlay is old is valued from the price, not from that overlay', async () => {

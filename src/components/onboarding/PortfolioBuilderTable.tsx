@@ -7,6 +7,7 @@ import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/componen
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
+import Link from 'next/link';
 
 interface PortfolioBuilderTableProps {
   portfolio: PortfolioHolding[];
@@ -19,6 +20,8 @@ interface PortfolioBuilderTableProps {
    * from here: its row says so and asks for no figures.
    */
   held?: Set<string> | null;
+  /** Show the device's existing holdings separately from the rows this question saves. */
+  showSavedHoldings?: boolean;
 }
 
 function formatPrice(price?: number, currency?: string): string {
@@ -27,7 +30,8 @@ function formatPrice(price?: number, currency?: string): string {
   return `${sym}${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinue, held }: PortfolioBuilderTableProps) {
+export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinue, held, showSavedHoldings }: PortfolioBuilderTableProps) {
+  const savedSymbols = showSavedHoldings && held ? Array.from(held) : [];
   const isHeld = (symbol: string) => Boolean(held?.has(symbol.toUpperCase().trim()));
   const add = (r: TickerLookup) => {
     onChange([
@@ -51,6 +55,18 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
         Add what you own - type any ticker (US or ASX) and we&apos;ll pull it live. Quantity and average price are
         required for portfolio value{isSupabaseConfigured() ? ' and performance alerts' : ' and profit or loss'}.
       </p>
+
+      {savedSymbols.length > 0 && (
+        <section className="rounded-cell border border-line-strong bg-panel px-2.5 py-2" aria-label="Saved holdings">
+          <p className="text-xs font-semibold text-ink">Already in your portfolio</p>
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink">
+            {savedSymbols.map((symbol) => <li key={symbol}>{displaySymbol(symbol)}</li>)}
+          </ul>
+          <Link href="/portfolio" className="inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-2">
+            Edit saved holdings in Portfolio
+          </Link>
+        </section>
+      )}
 
       <TickerLookupInput onAdd={add} existing={portfolio.map((h) => h.symbol)} ctaLabel="Add" />
 
@@ -139,9 +155,9 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
             })}
           </div>
         </div>
-      ) : (
+      ) : savedSymbols.length === 0 ? (
         <p className="text-[11px] text-ink-dim">No holdings yet - add what you own, or skip and add them later.</p>
-      )}
+      ) : null}
 
       {!hideContinue && (
         <button

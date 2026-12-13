@@ -47,6 +47,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
   const action = ACTION_META[signal.actionState] ?? ACTION_META.watch;
   // The step-to-take words only where a direct call is allowed (row 609, check 8); a measured reading otherwise.
   const label = direct ? ({ buy_review: 'Buy · review', do_not_add: 'Do not add', hold: 'Hold' }[signal.actionState as 'hold'] ?? action.label) : action.label;
+  const showsRuleView = direct && label !== action.label;
   const breakdown = signal.scoreBreakdown;
   const triggered = signal.explanation?.triggeredBecause?.slice(0, 3) ?? [];
 
@@ -76,6 +77,17 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
           <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
         </span>
       </div>
+
+      {showsRuleView && (
+        <div className="space-y-0.5 text-xs text-ink-3">
+          <p>This is a view on your own rule, not personal advice.</p>
+          <p>
+            Why this label: the scanner marked this {signal.status.replaceAll('_', ' ')} at {signal.score}/100,
+            with a {formatSignedNumber(signal.scoreDelta, 0)} point change since the previous read.
+            The action wording follows that scanner state.
+          </p>
+        </div>
+      )}
 
       {ticker ? (
         <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-dim">

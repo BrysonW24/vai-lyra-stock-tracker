@@ -226,6 +226,39 @@ describe('the radar table', () => {
 });
 
 describe('the holdings table', () => {
+  it('keeps the ticker and Remove control visible when every column is opened', () => {
+    measureBoxAs(1161);
+    render(<PortfolioView data={bookData} />);
+    const table = screen.getByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: /Show \d+ more columns/ }));
+    const headings = headers(table);
+    expect(headings[0].textContent).toBe('Ticker');
+    expect(headings[headings.length - 1].textContent).toBe('Remove');
+    expect(classesOf(headings[0])).toContain('left-0');
+    expect(classesOf(headings[headings.length - 1])).toContain('right-0');
+    const cells = table.querySelectorAll('tbody tr:first-child td');
+    expect(classesOf(cells[0])).toContain('left-0');
+    expect(classesOf(cells[cells.length - 1])).toContain('right-0');
+  });
+  it.each([
+    [768, BOX_PX_AT_768, 9, false],
+    [830, BOX_PX_AT_768 + 62, 9, false],
+    [1280, 1161, 7, true],
+  ])('fits the Portfolio first view at %ipx and counts its hidden columns', (_viewport, px, hidden, held) => {
+    measureBoxAs(px);
+    render(<PortfolioView data={bookData} firstView />);
+    const table = screen.getByRole('table');
+    const box = px / ROOT_PX;
+    const visible = headers(table).filter((th) => showsFromRem(th) <= box).map((th) => th.textContent?.trim());
+    expect(showsFromRem(table.parentElement!)).toBeLessThanOrEqual(box);
+    expect(neededRem(table, box)).toBeLessThanOrEqual(box);
+    expect(visible).toContain('Avg Price');
+    expect(visible.includes('Held')).toBe(held);
+    expect(names(table)).toHaveLength(visible.length + hidden);
+    fireEvent.click(screen.getByRole('button', { name: `Show ${hidden} more columns` }));
+    expect(headers(table).every((th) => showsFromRem(th) === 0)).toBe(true);
+  });
+
   it('is never wider than its box, at 1280 or any other width', () => {
     render(<PortfolioView data={bookData} />);
     expectFitsEveryBox(screen.getByRole('table'));

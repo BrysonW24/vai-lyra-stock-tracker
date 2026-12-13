@@ -92,7 +92,28 @@ describe('ModelLab', () => {
     // Open the Outcome dropdown and find the Planned option.
     fireEvent.click(screen.getByRole('button', { name: 'Outcome' }));
     const planned = screen.getByRole('option', { name: /\+20% before -10%/ }) as HTMLButtonElement;
-    expect(planned.disabled).toBe(true);
+    expect(planned.disabled).toBe(false);
+    expect(planned.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(planned.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('Planned event model - not built yet');
+    planned.focus();
+    expect(document.activeElement).toBe(planned);
+    fireEvent.click(planned);
+    expect(screen.getByRole('button', { name: 'Outcome' }).textContent).toContain('Recovery score');
+  });
+
+  it('queued run steps explain when they open and refuse an early click', () => {
+    renderLab();
+    const queued = screen.getAllByRole('button').find((button) => button.textContent?.includes('Queued — opens when this step is reached')) as HTMLButtonElement;
+    expect(queued).toBeTruthy();
+    expect(queued.disabled).toBe(false);
+    expect(queued.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(queued.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('Queued — opens when this step is reached');
+    queued.focus();
+    expect(document.activeElement).toBe(queued);
+    fireEvent.click(queued);
+    expect(screen.queryByText('What this step did')).toBeNull();
   });
 
   it('pressing Run enters the honest execution view', () => {

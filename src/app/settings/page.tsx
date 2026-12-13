@@ -1,13 +1,14 @@
 import { cookies } from 'next/headers';
 import { LayoutGrid } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { ShortNavToggle } from '@/components/simple/ShortNavToggle';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { getDashboardData } from '@/lib/data';
 import { parseShortNav, parseViewMode, SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 
-export const metadata = { title: 'Strategy Rules' };
+export const metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
   const data = await getDashboardData();
@@ -18,6 +19,7 @@ export default async function SettingsPage() {
   return (
     <AppShell data={data}>
       <div className="pb-28 xl:pb-6">
+        <PageHeading>Settings</PageHeading>
         <SettingsPanel
           data={data}
           navigation={

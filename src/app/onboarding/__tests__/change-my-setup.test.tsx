@@ -18,6 +18,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 import OnboardingPage from '@/app/onboarding/page';
+import { ProductTour } from '@/components/ProductTour';
 
 const writes: string[] = [];
 
@@ -76,6 +77,10 @@ describe('/onboarding?replay=1', () => {
     expect(loadLocalHoldings().map((holding) => holding.symbol)).toEqual(['BHP.AX']);
     expect(writes).toEqual([]);
     expect(window.localStorage.getItem('lyra.onboarding.progress')).toBeNull();
+    expect(window.localStorage.getItem('lyra.tourSeen')).toBe('true');
+    cleanup();
+    render(<ProductTour />);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('offers the alerts question only where alerts are delivered', async () => {

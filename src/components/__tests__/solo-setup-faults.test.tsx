@@ -33,6 +33,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Solo setup', () => {
+  it('opens the beginner guide first without counting a reading link as an answered setup question', () => {
+    render(<SimpleSetup status={status} />);
+    const guide = screen.getByRole('link', { name: /Learn the basics \(5 min\)/i });
+    expect(guide.getAttribute('href')).toBe('/education');
+    expect(guide.closest('li')).toBe(screen.getAllByRole('listitem')[0]);
+    expect(screen.getByText('0 of 3 done')).toBeTruthy();
+  });
+
   it('ticks goal and risk once they are answered on this device', () => {
     saveOnboardingSummary({
       onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, riskComfort: 'conservative',

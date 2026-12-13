@@ -9,10 +9,11 @@ import { Search } from 'lucide-react';
 import { outsideScan, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
-import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
+import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency } from '@/lib/format';
+import { currencyForSymbol } from '@/lib/symbols';
 
 export function AddWatchRuleForm() {
   const router = useRouter();
@@ -37,6 +38,19 @@ export function AddWatchRuleForm() {
   // A level that would be thrown away is refused in words beside its box, never saved as no level.
   const [errors, setErrors] = useState<{ symbol?: string; targetPrice?: string; targetSignalScore?: string }>({});
 
+  useEffect(() => {
+    const edit = (event: Event) => {
+      const item = (event as CustomEvent<LocalWatchItem>).detail;
+      if (!item?.symbol) return;
+      setFormData((current) => ({ ...current, symbol: item.symbol, targetPrice: item.targetBuyPrice?.toString() ?? '', targetSignalScore: item.targetSignalScore?.toString() ?? '60', notes: item.notes ?? '' }));
+      setErrors({});
+      setStatus({ type: 'idle' });
+      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#watch-rule input[name="targetPrice"]')?.focus());
+    };
+    window.addEventListener(WATCHLIST_EDIT_EVENT, edit);
+    return () => window.removeEventListener(WATCHLIST_EDIT_EVENT, edit);
+  }, []);
+
   const query = formData.symbol.trim().toUpperCase();
   const suggestions = useUniverseSearch(query);
   // The price the app already reads for this name, shown beside the level field (V4-108).
@@ -49,7 +63,7 @@ export function AddWatchRuleForm() {
       let price: number | null = null;
       let currency: string | null = null;
       try {
-        const body = (await (await requestTickerLookup(query)).json()) as { valid?: boolean; price?: number | null; currency?: string | null };
+        const body = (await (await requestTickerLookup(query, isSupabaseConfigured())).json()) as { valid?: boolean; price?: number | null; currency?: string | null };
         if (body.valid && typeof body.price === 'number') {
           price = body.price;
           currency = body.currency ?? null;
@@ -70,7 +84,8 @@ export function AddWatchRuleForm() {
     if (quote.price === null) return `No price available for ${query} right now.`;
     const level = Number(formData.targetPrice);
     const now = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now (read ${when} Sydney time)`;
-    return Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+    const price = Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+    return !isSupabaseConfigured() && outsideScan(query) ? `${price} ${SOLO_NOT_SCORED_SHORT}` : price;
   })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
@@ -121,6 +136,23 @@ export function AddWatchRuleForm() {
       // watchlist instead of being silently dropped (the onboarding flow already did this;
       // this form was the surface that forgot - items entered here evaporated).
       if (!result.ok && result.demo) {
+        // The local store checks syntax only. Confirm the listing at submit time so a
+        // made-up name cannot receive a green saved message (or survive a reload).
+        // A valid listing outside Lyra's scan remains watchable without a score.
+        let lookup: { valid?: boolean; error?: string };
+        try {
+          const response = await requestTickerLookup(formData.symbol, false);
+          if (!response.ok) throw new Error('lookup unavailable');
+          lookup = (await response.json()) as typeof lookup;
+        } catch {
+          setStatus({ type: 'error', message: 'Could not check this ticker right now. Try again before saving.' });
+          return;
+        }
+        if (!lookup.valid) {
+          setErrors((current) => ({ ...current, symbol: lookup.error || 'No market listing found for this ticker.' }));
+          setStatus({ type: 'error', message: 'This ticker was not saved.' });
+          return;
+        }
         const saved = addLocalWatchItem({
           symbol: formData.symbol,
           targetBuyPrice: Number(formData.targetPrice) || undefined,
@@ -240,7 +272,7 @@ export function AddWatchRuleForm() {
           optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
       <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ($)</span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ({currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})</span>
           <input
             className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="optional"

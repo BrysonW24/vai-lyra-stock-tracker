@@ -102,7 +102,7 @@ export function NextBestActions({ signals, portfolio, watchlist, report = false 
           <Zap size={13} />
         </span>
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{report ? (portfolio.length === 0 && watchlist.length === 0 ? 'Setups Lyra found today' : 'Also in your data') : 'Next best actions'}</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{report ? (portfolio.length === 0 && watchlist.length === 0 ? 'Setups Lyra found today' : 'Also in your data') : 'What to watch'}</h2>
           <p className="text-[10px] text-ink-3">
             {report ? `${actions.length} ${actions.length === 1 ? 'item' : 'items'}, ranked by code.` : `Your top ${actions.length} ${actions.length === 1 ? 'priority' : 'priorities'} right now, ranked from your data.`}
           </p>

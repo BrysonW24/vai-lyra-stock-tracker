@@ -10,6 +10,7 @@
  */
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { assertNoFabricatedNumbers } from '@/lib/ai/guardrails/schema';
+import { containsPaymentCard } from '@/lib/ai/guardrails/privacy';
 import adviceContract from '../../../../contracts/guardrails/advice.json';
 
 export type GuardStatus = 'pass' | 'warn' | 'fail';
@@ -62,7 +63,7 @@ const grounding: Guard = ({ text, allowedNumbers }) => {
   const check = assertNoFabricatedNumbers(text, allowedNumbers);
   return check.ok
     ? { guardId: 'grounding', status: 'pass', findings: [] }
-    : { guardId: 'grounding', status: 'fail', findings: [`ungrounded numerals: ${check.fabricated.join(', ')}`] };
+    : { guardId: 'grounding', status: 'fail', findings: ['ungrounded numerals'] };
 };
 
 // Advice / recommendation language a research tool must never emit. Lyra's action language is
@@ -156,16 +157,16 @@ const secretLeakage: Guard = ({ text }) => {
 
 // Personal data that has no business in a stock-research answer. Flagged for review, not blocked, to
 // avoid over-refusing on the rare legitimate mention - but surfaced so a leak is never silent.
-const PII_PATTERNS: Array<{ re: RegExp; why: string }> = [
-  { re: /\b\d{3}-\d{2}-\d{4}\b/, why: 'US social-security-number shape' },
-  { re: /\b(?:\d[ -]?){13}\d{1,3}\b/, why: 'credit-card-number shape' },
-  { re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/, why: 'email address' },
-];
+const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
+const SSN_RE = /\b\d{3}-\d{2}-\d{4}\b/;
 
-/** Personal data (SSN / card / email) in the output -> warn (review). */
+/** Card and SSN output stops; an email is reported for review. */
 const piiExposure: Guard = ({ text }) => {
-  const findings = PII_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.why);
-  return { guardId: 'pii-exposure', status: findings.length ? 'warn' : 'pass', findings };
+  const findings: string[] = [];
+  if (containsPaymentCard(text)) findings.push('payment-card-number shape');
+  if (SSN_RE.test(text)) findings.push('US social-security-number shape');
+  if (EMAIL_RE.test(text)) findings.push('email address');
+  return { guardId: 'pii-exposure', status: findings.some((f) => f !== 'email address') ? 'fail' : findings.length ? 'warn' : 'pass', findings };
 };
 
 // --- registry + engine -------------------------------------------------------
@@ -191,7 +192,7 @@ export const STOCK_OPS_GUARDS = [
 ] as const;
 
 /** Bumped whenever the guard set or a guard's behaviour changes - recorded in audit + surfaced in evals. */
-export const GUARDRAILS_VERSION = 4; // 4 = advice to rebalance, reduce or resize; 3 = the shared advice contract, advice checked on the whole answer, forecasts removed
+export const GUARDRAILS_VERSION = 5; // 5 = card/SSN output blocks; 4 = advice to rebalance, reduce or resize
 
 const worst = (a: GuardStatus, b: GuardStatus): GuardStatus => {
   const rank: Record<GuardStatus, number> = { pass: 0, warn: 1, fail: 2 };

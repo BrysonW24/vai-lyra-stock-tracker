@@ -21,7 +21,7 @@ describe('What Lyra scans, on an account (row 438)', () => {
   it('says how many names are scanned, and keeps the list behind one fold', () => {
     const data = account();
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'What Lyra scans' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'What Lyra scans' })).toBeTruthy();
     expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`Lyra scans ${data.tickers.length} names.`);
     const summary = container.querySelector('details > summary') as HTMLElement;
     expect(summary.textContent).toBe(`Show all ${data.tickers.length} names`);

@@ -1,6 +1,7 @@
 name: Fetch ticker logos
 
-# Manual only. Fetches each ticker's company logo once from Finnhub with the repository secret,
+# Manual only. Fetches the unsuffixed US hand-map's company logos once from Finnhub with the repository secret.
+# This does not enumerate the ASX reference list or grant rights to self-host EODHD logos.
 # self-hosts it under public/logos and opens a pull request with the files and the manifest.
 # Nobody handles the key: it never leaves the runner. Re-run to add new tickers or pass force.
 on:

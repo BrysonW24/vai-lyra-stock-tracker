@@ -44,6 +44,10 @@ describe('notification settings, signed out', () => {
     const controls = controlsIn(settings);
     expect(controls.length).toBeGreaterThan(10);
     expect(controls.filter((control) => !control.matches(':disabled')).map((control) => control.textContent || control.getAttribute('aria-label'))).toEqual([]);
+    const switches = within(settings).getAllByRole('switch');
+    expect(switches).toHaveLength(11);
+    expect(switches.every((control) => control.getAttribute('aria-checked') === 'false')).toBe(true);
+    expect(switches.every((control) => !control.className.includes('bg-positive'))).toBe(true);
   });
 });
 
@@ -63,6 +67,7 @@ describe('notification settings, signed out, what the notice says', () => {
     const { container } = render(<PushNotificationSetup />);
     await screen.findByRole('status');
     expect(container.querySelector('[data-pills]')).toBeNull();
+    expect(screen.getAllByRole('switch').every((control) => control.getAttribute('aria-checked') === 'false')).toBe(true);
     for (const pill of ['Push off', 'Telegram off', 'WhatsApp off', 'Slack off']) expect(screen.queryByText(pill), pill).toBeNull();
   });
 });
@@ -77,12 +82,14 @@ describe('notification settings, before the first load has answered', () => {
     expect(settings.disabled).toBe(true);
     expect(controlsIn(settings).filter((control) => !control.matches(':disabled'))).toEqual([]);
     expect(container.querySelector('[data-pills]')).toBeNull();
+    expect(within(settings).getAllByRole('switch').every((control) => control.getAttribute('aria-checked') === 'false')).toBe(true);
     // Loading is not dimmed: only a screen that cannot be used is.
     expect(settings.className).not.toContain('opacity-60');
 
     answer(new Response(JSON.stringify({ ok: true, preferences: DEFAULT_NOTIFICATION_PREFERENCES, channels: [] })));
     await waitFor(() => expect(settings.disabled).toBe(false));
     expect(container.querySelector('[data-pills]')?.textContent).toContain('Telegram off');
+    expect(within(settings).getByRole('switch', { name: 'Instant alerts' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('keeps the controls off when the settings cannot be loaded, and says so at the top', async () => {
@@ -110,6 +117,7 @@ describe('notification settings on Solo, where there are no accounts', () => {
     expect(screen.queryByText(/Sign in to set up notifications/)).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Instant alerts' }).getAttribute('aria-checked')).toBe('true');
   });
 });
 
@@ -121,5 +129,6 @@ describe('notification settings, signed in', () => {
     await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
     expect(screen.queryByRole('status')).toBeNull();
     expect((screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement).disabled).toBe(false);
+    expect(screen.getByRole('switch', { name: 'Instant alerts' }).getAttribute('aria-checked')).toBe('true');
   });
 });

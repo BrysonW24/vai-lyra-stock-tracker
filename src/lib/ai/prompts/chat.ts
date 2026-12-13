@@ -1,7 +1,9 @@
 /** Chat answer: the reader's question over the deterministic dashboard. */
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
+import { maskPaymentCards } from '@/lib/ai/guardrails/privacy';
 import { guardWatchlistClaims, plainChips } from '@/lib/ai/watchlist-claims';
+import { guardStrongSetupClaims } from '@/lib/ai/strong-setup-claims';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
 
@@ -53,6 +55,18 @@ export interface ChatAnswer {
   text: string;
   suggestions: string[];
   action: ProposedAction | null;
+}
+
+/** Keep promotional stock language out of beginner answers opened from a page. */
+function plainBeginnerPageAnswer(text: string, input: ChatInput): { text: string; changed: boolean } {
+  if (!/\bSCREEN: the reader opened Ask Lyra from\b/.test(input.dashboard) || !/\bTONE:.*(?:plain|beginner|prior knowledge)/i.test(input.tone)) {
+    return { text, changed: false };
+  }
+  const revised = text
+    .replace(/\b(?:the most |most )?compelling stock ideas\b/gi, 'the names Lyra tracks')
+    .replace(/\bstock ideas\b/gi, 'tracked names')
+    .replace(/\bcompelling\b/gi, 'notable');
+  return { text: revised, changed: revised !== text };
 }
 
 const ACTION_VERBS: Record<string, ProposedAction['type']> = {
@@ -156,7 +170,7 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
 
 export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
   feature: 'chat',
-  promptVersion: 'chat-answer-v5',
+  promptVersion: 'chat-answer-v7',
   agent: 'portfolio_assistant',
   words: {
     conversation: 'reader',
@@ -182,7 +196,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
       input.actionsEnabled
         ? 'ACTIONS (enabled): ONLY when the user EXPLICITLY asks to add, track, watch, save, or log a specific stock/trade, you may PROPOSE one action by adding a line BEFORE the FOLLOW_UPS line. Forms: "ACTION: add_watchlist || SYMBOL", "ACTION: add_portfolio || SYMBOL", or "ACTION: log_trade || BUY || SYMBOL || AMOUNT". Use the real ticker and numeric dollar amount. Propose at most ONE action, and only the one they asked for. CRITICAL: you do NOT perform the action - the user confirms it via a button. So phrase your reply as an OFFER awaiting their confirmation. NEVER claim you have already added, saved, logged, or processed it. NEVER propose selling, ordering, money movement, or anything they did not explicitly request.'
         : 'You cannot take actions or change the user data; you explain and answer only.',
-      'NEXT STEPS: After your answer, add one final line in exactly this form: "FOLLOW_UPS: question one || question two || question three". Give 2-3 short, natural questions THIS user would most likely want to ask next, each fully answerable from the same dashboard data and specific (name the tickers or sections). Phrase them as the user would ask ("Why is...", "Compare...", "What about..."). Put nothing after that line. A follow-up may name a ticker only if the reader named it or holds it; otherwise say "a name on the scan". Never write an internal label with an underscore (such as watchlist_setup); use plain words (watchlist setup).',
+      'NEXT STEPS: After your answer, add one final line in exactly this form: "FOLLOW_UPS: question one || question two || question three". Give 2-3 short, natural questions THIS user would most likely want to ask next, each directly following from the question just asked and the answer you gave, fully answerable from the same dashboard data and specific (name the tickers or sections). Phrase them as the user would ask ("Why is...", "Compare...", "What about..."). Put nothing after that line. A follow-up may name a ticker only if the reader named it or holds it; otherwise say "a name on the scan". Never write an internal label with an underscore (such as watchlist_setup); use plain words (watchlist setup).',
       input.tone,
       input.limits
         ? 'PERSONALISATION: Read everything against YOUR PROFILE & CONSTRAINTS below and tie what you say to the stated goal, horizon and risk comfort. CHECK ideas against the constraints - flag when a name sits outside their risk comfort, when a setup would breach the max position size, or when something does not fit the available cash - but do NOT prescribe a trade: never state how many shares to buy or a dollar amount to put in, and never tell them to buy, sell, hold or size a position (that is the NOT ADVICE rule, and it wins). Describe the fit and let them decide.'
@@ -192,7 +206,9 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
       input.docs || false,
     ]);
     const history = input.conversation.map((m) => `${m.role === 'user' ? 'User' : 'Lyra'}: ${m.content}`).join('\n');
-    return { system, prompt: `${history}\nLyra:` };
+    // The same shared model boundary serves BYOK and the free pool. Keep accidental card data
+    // out of both without changing the reader's stored conversation or grounded scan.
+    return { system: maskPaymentCards(system).text, prompt: maskPaymentCards(`${history}\nLyra:`).text };
   },
   check(text, input, rendered) {
     const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled, readerSymbols(input));
@@ -202,6 +218,8 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     // injection echo still block. Suggestion chips are user-voice questions, not factual claims.
     const guarded = guardProse(answer, [rendered.system, rendered.prompt]);
     const listed = guarded.ok ? guardWatchlistClaims(guarded.text, rendered.system) : null;
+    const strong = listed ? guardStrongSetupClaims(listed.text, rendered.system, input.conversation.at(-1)?.content ?? '') : null;
+    const plain = plainBeginnerPageAnswer(strong?.text ?? listed?.text ?? guarded.text, input);
     if (!guarded.ok) {
       return {
         status: 'refused',
@@ -213,12 +231,14 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     }
     return {
       status: 'ok',
-      value: { text: listed?.text ?? guarded.text, suggestions: plainChips(suggestions), action },
-      audited: listed?.text ?? guarded.text,
+      value: { text: plain.text, suggestions: plainChips(suggestions), action },
+      audited: plain.text,
       flags: [
         ...guarded.verdict.warnings,
         ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
-        ...guarded.strippedFigures.map((f) => `stripped:${f}`),
+        ...(strong?.corrected ? ['strong_setup_count'] : []),
+        ...(plain.changed ? ['beginner_page_hype'] : []),
+        ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],
     };

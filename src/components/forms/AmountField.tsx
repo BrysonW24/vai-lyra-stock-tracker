@@ -15,6 +15,8 @@ export interface AmountRange {
   unit?: '$' | '%' | '';
   /** False for a price: a box only, no slider. */
   slider?: boolean;
+  /** Counts such as months cannot have a fractional part. */
+  integer?: boolean;
 }
 
 const show = (value: number, unit: AmountRange['unit']) => {
@@ -32,6 +34,7 @@ export function amountProblem(value: number, range: AmountRange): string | null 
     return null;
   }
   if (!Number.isFinite(value) || value < min || value > max) return `Enter a figure between ${show(min, unit)} and ${show(max, unit)}.`;
+  if (range.integer && !Number.isInteger(value)) return 'Enter a whole number.';
   return null;
 }
 
@@ -50,7 +53,7 @@ interface AmountFieldProps extends AmountRange {
  * never goes under the smallest figure that makes sense. The label is tied to the box; the slider
  * has its own name for a screen reader.
  */
-export function AmountField({ id, label, value, onChange, min, max, step, unit = '', slider = true, error }: AmountFieldProps) {
+export function AmountField({ id, label, value, onChange, min, max, step, unit = '', slider = true, integer = false, error }: AmountFieldProps) {
   const [text, setText] = useState(Number.isFinite(value) ? String(value) : '');
 
   // The slider (or a reset from outside) moved the figure: the box follows. Typing is left alone.
@@ -76,8 +79,8 @@ export function AmountField({ id, label, value, onChange, min, max, step, unit =
         <input
           id={id}
           type="number"
-          inputMode="decimal"
-          step="any"
+          inputMode={integer ? 'numeric' : 'decimal'}
+          step={integer ? 1 : 'any'}
           value={text}
           onChange={(event) => {
             setText(event.target.value);

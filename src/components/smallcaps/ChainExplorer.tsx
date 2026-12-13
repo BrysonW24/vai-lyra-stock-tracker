@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Network } from 'lucide-react';
 import { ValueChainMap } from '@/components/smallcaps/ValueChainMap';
 import { captureInteraction } from '@/lib/twin/capture';
@@ -35,11 +35,19 @@ interface ChainExplorerProps {
 
 export function ChainExplorer({ chains, verticals, followTheme, focusSymbol }: ChainExplorerProps) {
   const [selected, setSelected] = useState<string>(followTheme ?? verticals[0]?.slug ?? '');
+  const [expanded, setExpanded] = useState(false);
+  const previousFocus = useRef(focusSymbol);
 
   // Selecting a shortlist name above snaps the explorer to that name's vertical.
   useEffect(() => {
     if (followTheme && chains[followTheme]) setSelected(followTheme);
   }, [followTheme, chains]);
+
+  // The first chain is available on demand. A later shortlist selection reveals its trace.
+  useEffect(() => {
+    if (previousFocus.current && focusSymbol && previousFocus.current !== focusSymbol) setExpanded(true);
+    previousFocus.current = focusSymbol;
+  }, [focusSymbol]);
 
   const chain = chains[selected];
   const focused: ValueChain | undefined =
@@ -78,6 +86,7 @@ export function ChainExplorer({ chains, verticals, followTheme, focusSymbol }: C
                 type="button"
                 onClick={() => {
                   setSelected(v.slug);
+                  setExpanded(true);
                   captureInteraction({ eventType: 'drawer_open', entityType: 'theme', entityId: v.slug });
                 }}
                 className={`inline-flex items-center gap-1 max-md:min-h-11 rounded-full border px-2 py-0.5 font-mono text-[9px] max-md:text-xs transition ${
@@ -93,14 +102,27 @@ export function ChainExplorer({ chains, verticals, followTheme, focusSymbol }: C
             );
           })}
         </div>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="small-cap-chain-map"
+          onClick={() => setExpanded((open) => !open)}
+          className="mt-2 inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-3 text-xs text-ink-title hover:border-line-hair"
+        >
+          {expanded ? 'Hide value chain' : `Show ${chain?.themeName ?? 'selected'} value chain`}
+        </button>
       </div>
 
-      {focused ? (
-        <ValueChainMap chain={focused} />
-      ) : (
-        <section className="terminal-panel rounded-panel p-3">
-          <p className="text-[11px] max-md:text-xs text-ink-2">No chain is mapped for this vertical yet.</p>
-        </section>
+      {expanded && (
+        <div id="small-cap-chain-map">
+          {focused ? (
+            <ValueChainMap chain={focused} />
+          ) : (
+            <section className="terminal-panel rounded-panel p-3">
+              <p className="text-[11px] max-md:text-xs text-ink-2">No chain is mapped for this vertical yet.</p>
+            </section>
+          )}
+        </div>
       )}
     </section>
   );

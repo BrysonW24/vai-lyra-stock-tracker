@@ -57,7 +57,6 @@ import {
   Target,
   LayoutGrid,
   X,
-  Activity,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -66,6 +65,7 @@ import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
+import { DataMark } from '@/components/phone/DataLabel';
 import { BrandLogo } from '@/components/BrandLogo';
 import { DataUnavailable, needsLiveData } from '@/components/DataUnavailable';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
@@ -93,7 +93,7 @@ type NavBucketId = 'desk' | 'discover' | 'research' | 'practice' | 'learn';
 
 const navItems: NavItem[] = [
   // YOUR DESK - what you own and act on
-  { href: '/', label: 'Command', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Setups turning up, and how your book is doing' },
+  { href: '/', label: 'Home', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Setups turning up, and how your book is doing' },
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name, from your own numbers' },
@@ -135,9 +135,8 @@ const navItems: NavItem[] = [
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
   { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn' },
   { href: '/education', label: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Strategy Rules', short: 'Rules', icon: SlidersHorizontal, bucket: 'learn' },
+  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'Your view, navigation and the names Lyra scans' },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
-  { href: '/usage', label: 'Your Activity', short: 'Activity', icon: Activity, bucket: 'learn' },
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn' },
   { href: '/models', label: 'Models', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
 ];
@@ -188,6 +187,7 @@ function rampColor(index: number): string {
 }
 
 export interface AppShellProps {
+  showBriefingInExplore?: boolean;
   data: DashboardData;
   children: ReactNode;
   /**
@@ -205,7 +205,7 @@ export interface AppShellProps {
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false, showBriefingInExplore = true }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -253,9 +253,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
   // Simple view folds the menu; the page you are on is never hidden behind the fold. The short
   // bar's "Research" promises every other page one tap away, so it is not folded.
   const foldMenu = isSimple && !short;
-  const activeInMore = navItems.some((item) => item.bucket !== 'desk' && isActive(item.href));
+  const exploreItems = showBriefingInExplore ? navItems : navItems.filter(({ href }) => href !== '/briefing');
+  const activeInMore = exploreItems.some((item) => item.bucket !== 'desk' && isActive(item.href));
   const moreShown = moreTools || activeInMore;
-  const moreCount = navItems.filter((item) => item.bucket !== 'desk').length;
+  const moreCount = exploreItems.filter((item) => item.bucket !== 'desk').length;
   const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
 
   const phoneHrefs = short ? primaryHrefs : !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
@@ -396,11 +397,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5">
-            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center md:flex ${TAP}`}>
+          {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
+                compact logo, a smaller gap and the time alone in the scan chip make room for it. */}
+          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5 md:max-lg:gap-2">
+            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center md:hidden">
+            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center lg:hidden">
               <BrandLogo size={24} />
             </Link>
             <TickerQuickSearch />
@@ -415,7 +418,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
-                DEMO
+                DEMO <DataMark kind="sample" />
               </span>
             ) : data.unavailable ? (
               <span
@@ -444,24 +447,23 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     }`}
                   >
                     <span className={`inline-flex h-2 w-2 rounded-full ${failed ? 'bg-negative' : 'bg-accent'}`} />
+                    {!failed && data.latestRun.finishedAt ? <DataMark kind="stale" /> : null}
                     {!data.latestRun.finishedAt
                       ? 'No scan yet'
                       : failed
                       ? `Scan ${data.latestRun.status.toUpperCase()}`
-                      : `Stale · ${hoursAgo >= 24 ? `${Math.round(hoursAgo / 24)}d` : `${Math.round(hoursAgo)}h`} ago`}
+                      : `${hoursAgo >= 24 ? `${Math.round(hoursAgo / 24)}d` : `${Math.round(hoursAgo)}h`} ago`}
                   </span>
                 );
               }
               return (
                 <span
-                  title={`Live · Last scan ${ago(data.latestRun.finishedAt)} · Scans about every 30 minutes. ${ACCOUNT_BARS_NOTE}`}
+                  title={`Alert scan finished ${ago(data.latestRun.finishedAt)}. Prices show their own source read times. ${ACCOUNT_BARS_NOTE} Scans about every 30 minutes.`}
                   className="hidden items-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1.5 text-[11px] font-medium text-positive sm:flex"
                 >
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-positive" />
-                  </span>
-                  Scanned {/* Held width: the time arrives after load and must not push the header along. */}
+                  <span className="inline-flex h-2 w-2 rounded-full bg-positive" />
+                  <span className="sm:max-lg:hidden">Scanned</span>
+                  {/* Held width: the time arrives after load and must not push the header along. */}
                   <span className="inline-block min-w-[5.25rem] whitespace-nowrap">{ago(data.latestRun.finishedAt)}</span>
                 </span>
               );
@@ -478,19 +480,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <>
             <AlertStatusBadge />
 
-            {/* Live Wire shortcut - signals first; the live feed is one tap from anywhere.
-                Green pulse = signals are live. Sits to the right of the Live alert control. */}
+            {/* Live Wire shortcut - the feed is one tap from anywhere. The icon has no
+                status dot: a green dot looked like another unread notice on a phone. */}
             <Link
               href="/wire"
               title="Live Wire - the live signal feed"
               aria-label="Live Wire"
-              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9"
+              className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
-              <span className="absolute right-1.5 top-1.5 flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
-              </span>
             </Link>
               </>
             )}
@@ -503,7 +501,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className="relative hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
+              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -514,7 +512,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {signedOut ? (
               <Link
                 href="/auth/login"
-                className="inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent sm:min-h-9"
+                className={`inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent sm:min-h-9 ${TAP}`}
               >
                 Sign in
               </Link>
@@ -526,7 +524,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={CHANGE_SETUP_HREF}
               title="Change my setup"
               aria-label="Change my setup"
-              className="hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
+              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
             >
               <Wand2 size={16} />
             </Link>
@@ -628,7 +626,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
             <div
-              className="flex items-center gap-2 border-b border-line px-4 py-3"
+              className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:flex-nowrap"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
               {customizing ? <Pin size={16} className="text-accent" /> : <LayoutGrid size={16} className="text-accent" />}
@@ -636,7 +634,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <span className="hidden text-[11px] text-ink-3 sm:inline">
                 {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
               </span>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-end max-sm:gap-0.5">
                 {/* Mobile home for the density switch - the header hides it under sm. */}
                 <span className="inline-flex sm:hidden">
                   <ViewModeToggle mode={viewMode} />
@@ -647,7 +645,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <button
                   type="button"
                   onClick={() => setCustomizing((c) => !c)}
-                  className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:px-3 max-sm:text-xs ${
+                  className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:text-xs ${
                     customizing
                       ? 'border-accent-border bg-accent-tint text-accent'
                       : 'border-line-strong bg-panel text-ink-2 hover:text-ink'
@@ -671,7 +669,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
               {customizing ? (
                 <NavCustomizer
-                  items={navItems}
+                  items={exploreItems}
                   buckets={NAV_BUCKETS}
                   value={primaryHrefs}
                   min={MIN_PRIMARIES}
@@ -704,7 +702,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                       </div>
                       {/* Simple view's six: one row each, with a line on what the page is for. */}
                       <div className={foldMenu && bucket.id === 'desk' ? 'grid gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
-                        {navItems
+                        {exploreItems
                           .filter((item) => item.bucket === bucket.id)
                           .map((item) => {
                             const active = isActive(item.href);

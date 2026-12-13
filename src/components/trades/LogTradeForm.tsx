@@ -12,14 +12,20 @@ type Errors = Partial<Record<FieldName | 'form', string>>;
  * trade list update through the same path, with the same Undo. Shares and price are recorded as typed.
  * Each problem is written beside the field it belongs to; the store itself refuses an oversell.
  */
-export function LogTradeForm({ onLogged }: { onLogged?: () => void }) {
+export function LogTradeForm({
+  onLogged,
+  isTradeUndone,
+}: {
+  onLogged?: () => void;
+  isTradeUndone?: (id: string) => boolean;
+}) {
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [symbol, setSymbol] = useState('');
   const [shares, setShares] = useState('');
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ id: string; message: string } | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -54,7 +60,10 @@ export function LogTradeForm({ onLogged }: { onLogged?: () => void }) {
       setErrors(Object.keys(refused).length > 0 ? refused : { form: 'Could not log this. Check the ticker is one Lyra can read.' });
       return;
     }
-    setDone(`Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}. Undo it from the list below.`);
+    setDone({
+      id: log.id,
+      message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}. Undo it from the list below.`,
+    });
     setShares('');
     setPrice('');
     onLogged?.();
@@ -112,9 +121,9 @@ export function LogTradeForm({ onLogged }: { onLogged?: () => void }) {
           {errors.form}
         </p>
       )}
-      {done && (
+      {done && !isTradeUndone?.(done.id) && (
         <p role="status" className="text-[11px] text-positive">
-          {done}
+          {done.message}
         </p>
       )}
     </form>

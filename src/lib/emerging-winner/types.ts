@@ -119,6 +119,13 @@ export interface EmergingWinnerResult {
   timing_state: string;
   timing: EWTiming;
   risks: string[];
+  /** Open-market Form 4 transactions read by the live worker, omitted in older predictions. */
+  insider_filings?: {
+    filed: string;
+    url: string;
+    read_at: string | null;
+    transactions: { date: string | null; side: 'buy' | 'sell'; shares: number; price_usd: number; value_usd: number }[];
+  }[] | null;
 }
 
 export interface EmergingWinnerQueue {

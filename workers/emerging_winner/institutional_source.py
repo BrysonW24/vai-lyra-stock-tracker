@@ -40,7 +40,10 @@ def load_changes(client: Any) -> dict[str, float]:
     if client is None:
         return {}
     try:
-        rows = client.table("investor_filings").select("manager_id,period_end,positions").order("period_end", desc=True).limit(1000).execute().data or []
+        from workers.stock_scanner.supabase_repo import every_row
+        rows = every_row(lambda: client.table("investor_filings")
+                         .select("manager_id,period_end,positions")
+                         .order("period_end", desc=True).order("manager_id"))
     except Exception:  # noqa: BLE001 - not applied or offline
         return {}
     return changes_by_symbol(rows)

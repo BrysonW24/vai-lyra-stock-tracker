@@ -137,7 +137,7 @@ curl http://localhost:3000/api/health
 
 | Area | Why not |
 |---|---|
-| Real hourly scanning | The Python worker (`npm run worker:scan`) needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` to persist results. In production it runs hourly via the GitHub Actions workflow `.github/workflows/hourly-stock-scanner.yml` |
+| Scheduled scanning | The Python worker (`npm run worker:scan`) needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` to persist results. In production it is scheduled at 17 and 47 minutes past the hour via the GitHub Actions workflow `.github/workflows/hourly-stock-scanner.yml` |
 | Your own ticker list | Tickers live in the database; demo mode shows the built-in demo set |
 | Sign-in / accounts | Auth is Supabase-backed; without Supabase the app runs open with no login |
 | Telegram / web-push alerts | Need bot tokens and VAPID keys respectively |

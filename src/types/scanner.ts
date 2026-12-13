@@ -82,6 +82,8 @@ export interface SignalRow {
   priceBehind?: boolean;
   /** The exchange's session day (YYYY-MM-DD) of the bar the score was read from, where the read knows it. Row 639. */
   scoredDay?: string | null;
+  /** Exchange day of the latest price bar, which can be newer than the scored bar. */
+  priceDay?: string | null;
   explanation: SignalExplanation;
   summary: {
     rsi: string;
@@ -172,6 +174,10 @@ export interface PortfolioHolding {
   scanned?: boolean;
   /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
   priceAsOf?: string | null;
+  priceBarDay?: string | null;
+  priceFinal?: boolean;
+  priceSessionDate?: string;
+  priceSource?: string;
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
@@ -198,6 +204,10 @@ export interface WatchlistRow {
   dayChangePct?: number | null;
   distanceToTarget: number;
   signalScore: number;
+  /** The worker's stored score used by an account watch alert when it differs from the name-page score. */
+  alertScanScore?: number;
+  /** A hand-added account name can have only its personal scan overlay, with no shared name-page score. */
+  scanScoreOnly?: boolean;
   scoreDelta: number;
   signalStatus: SignalStatus;
   triggerState: 'not_ready' | 'approaching' | 'triggered' | 'missed' | 'invalidated';
@@ -209,6 +219,10 @@ export interface WatchlistRow {
   scanned?: boolean;
   /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
   priceAsOf?: string | null;
+  priceBarDay?: string | null;
+  priceFinal?: boolean;
+  priceSessionDate?: string;
+  priceSource?: string;
   rsi: number;
   macdHistogram: number;
   volumeRatio: number;

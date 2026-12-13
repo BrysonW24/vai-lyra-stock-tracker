@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { requestTickerLookup } from '@/lib/request-quote';
+import { currencyForSymbol } from '@/lib/symbols';
+import { dayInWords } from '@/lib/local-day';
 import { formatCurrency, formatNumber } from '@/lib/format';
 
 /** What the reader holds of this name: the account's rows (from the server) or this browser's own book. */
@@ -25,6 +27,8 @@ interface Lookup {
   price?: number | null;
   currency?: string | null;
   name?: string | null;
+  sessionDate?: string;
+  source?: string;
 }
 
 /**
@@ -53,18 +57,18 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
   useEffect(() => {
     if (!owned) return;
     let live = true;
-    requestTickerLookup(symbol)
+    requestTickerLookup(symbol, accountLots.length > 0)
       .then((res) => res.json())
       .then((body: Lookup) => live && setQuote(body))
       .catch(() => live && setQuote({ valid: false }));
     return () => {
       live = false;
     };
-  }, [symbol, owned]);
+  }, [symbol, owned, accountLots.length]);
 
   if (!owned) return null;
   const price = quote?.valid && typeof quote.price === 'number' && quote.price > 0 ? quote.price : null;
-  const currency = quote?.currency ?? 'USD';
+  const currency = currencyForSymbol(symbol, quote?.currency);
   const value = price === null ? null : price * owned.quantity;
   const gainPct = price !== null && owned.averagePrice > 0 ? (price / owned.averagePrice - 1) * 100 : null;
   return (
@@ -74,7 +78,7 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
         {formatNumber(owned.quantity)} shares at an average of {formatCurrency(owned.averagePrice, currency)}.
         {price !== null && value !== null ? (
           <>
-            {' '}Now {formatCurrency(price, currency)} - worth {formatCurrency(value, currency)}
+            {' '}{quote?.sessionDate ? `At the close on ${dayInWords(quote.sessionDate)}` : 'Now'} {formatCurrency(price, currency)} - worth {formatCurrency(value, currency)}
             {gainPct !== null ? `, ${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}% on your cost` : ''}.
           </>
         ) : quote === null ? (
@@ -84,7 +88,7 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
         )}
       </p>
       <p className="mt-1 text-[12px] leading-5 text-ink-2">
-        Lyra does not score {symbol} (it is outside the names it scans), so there is no score, RSI or chart here. The price is the exchange&apos;s quote.
+        Lyra does not score {symbol} (it is outside the names it scans), so there is no score, RSI or chart here. {quote?.source ? `Source: ${quote.source}.` : 'The price is the exchange’s quote.'}
       </p>
     </div>
   );

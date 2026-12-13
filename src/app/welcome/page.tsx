@@ -10,7 +10,7 @@ import { VersionBadge } from '@/components/VersionBadge';
 import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { ArtisticTradingView } from '@/components/ArtisticTradingView';
 import { PortfolioTile, BriefTile, AlertTile } from '@/components/FeatureTiles';
-import { ExchangeStrip } from '@/components/ExchangeStrip';
+import { briefingIsOn } from '@/lib/briefing-schedule';
 import { UltimateGoals } from '@/components/landing/UltimateGoals';
 import { ModelsShowcase } from '@/components/landing/ModelsShowcase';
 import { LegalLinks } from '@/components/LegalLinks';
@@ -19,8 +19,7 @@ import { getWelcomeEntry } from '@/lib/welcome-entry';
 import { WELCOME_DARK_CSS } from './welcome-theme';
 
 export const metadata: Metadata = {
-  // absolute: the landing page opts out of the root "%s · Lyra" template (no double brand).
-  title: { absolute: `${BRAND_NAME} - see the setup first` },
+  title: { absolute: `Welcome · ${BRAND_NAME}` },
   description: 'US tech signals - scored, explained, and overlaid on your book.',
 };
 
@@ -70,13 +69,12 @@ export default async function WelcomePage() {
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)',
         }}
       >
-        {/* Top bar - classic Vivacity.ai mark + Lyra product lockup, version badge on the right */}
+        {/* Top bar - classic Vivacity.ai mark + Lyra product lockup */}
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BrandLogo size={34} />
             <span className="text-[17px] font-semibold tracking-tight text-[#0E1E3A]">{BRAND_NAME}</span>
           </div>
-          <VersionBadge variant="light" showDate />
         </header>
 
         {/* Hero */}
@@ -86,7 +84,7 @@ export default async function WelcomePage() {
               See the setup<br /><span className="bg-gradient-to-r from-[#1E63FF] to-[#5BC8FF] bg-clip-text text-transparent">before everyone else.</span>
             </h1>
             <p className="mt-4 max-w-md text-base leading-relaxed text-[#5A6B82]">
-              A deterministic console for US tech that finds <span className="font-medium text-[#1E63FF]">beaten-down names turning up</span> - not breakouts - scored, explained, and personal to your book.
+              Lyra watches US tech shares that have fallen and are starting to recover. It scores those moves and explains what changed.
             </p>
 
             {/* Glassmorphic value props on light - frosted white */}
@@ -94,8 +92,8 @@ export default async function WelcomePage() {
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
               <ul className="relative space-y-3">
                 {[
-                  { icon: Gauge, lead: <>The <span className="text-[#1E63FF]">maths</span> makes the call</>, body: 'every setup scored on RSI, MACD, trend & volume.' },
-                  { icon: Wallet, lead: <>Your <span className="text-[#1E63FF]">book</span>, in context</>, body: 'your holdings and watchlist overlaid on every signal.' },
+                  { icon: Gauge, lead: <>The <span className="text-[#1E63FF]">maths</span> makes the call</>, body: 'the score uses price momentum, trend and trading volume.' },
+                  { icon: Wallet, lead: <>Your <span className="text-[#1E63FF]">holdings</span>, in context</>, body: 'see which market changes affect your holdings and watchlist.' },
                   { icon: Newspaper, lead: <><span className="text-[#1E63FF]">Clarity</span>, whenever you open it</>, body: "what's setting up, why it matters, what to watch." },
                   {
                     icon: BellRing,
@@ -124,19 +122,26 @@ export default async function WelcomePage() {
               </Link>
               {/* Deferred onboarding: see the app first, answer the setup beats after -
                   Simple view's checklist carries them (founder brief, 2026-09-09). */}
-              <ExploreFirstLink />
+              {supabaseConfigured ? (
+                <a href="/api/demo" className="inline-flex min-h-11 items-center rounded-md border border-[#0E1E3A]/10 px-4 text-sm font-medium">
+                  Try the read-only demo
+                </a>
+              ) : <ExploreFirstLink />}
               {supabaseConfigured && (
-                <Link href="/auth/login" className="inline-flex items-center gap-2 rounded-md border border-[#0E1E3A]/10 bg-white/70 px-5 py-3 text-sm font-medium text-[#0E1E3A] backdrop-blur transition hover:border-[#1E63FF]/30">
+                <Link href="/auth/login" className="inline-flex min-h-11 items-center px-2 text-sm font-medium underline underline-offset-4">
                   Sign in
                 </Link>
               )}
             </div>
             {supabaseConfigured && (
+              <p className="mt-2 text-xs text-[#5A6B82]">Demo access is read-only; example figures are labelled where shown. An account saves your own setup.</p>
+            )}
+            {supabaseConfigured && (
               // The lightest way in: the evening AI briefing on Telegram or by email, no account at all.
               <p className="mt-3 text-sm text-[#5A6B82]">
                 Just want the evening AI briefing?{' '}
                 <Link href="/subscribe" className="font-medium text-[#1E63FF] hover:underline">
-                  Subscribe with one link - no account needed
+                  {briefingIsOn() ? 'Subscribe without an account' : 'Coming back soon. Tell me when it starts'}
                 </Link>
                 .
               </p>
@@ -187,9 +192,8 @@ export default async function WelcomePage() {
           <div className="mb-7 min-w-0">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#1E63FF]">Why {BRAND_NAME}</p>
             <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0E1E3A] md:text-3xl">The market, made <span className="text-[#1E63FF]">readable</span>.</h2>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5A6B82]">Deterministic signals, your book overlaid, explained in plain English - the maths makes the call.</p>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5A6B82]">See what changed in the market and how it relates to your holdings.</p>
           </div>
-          <ExchangeStrip />
           <div className="grid items-stretch gap-5 lg:grid-cols-[1.35fr_1fr]">
             <ArtisticTradingView />
             <div id="lyra-tiles" className="grid scroll-mt-6 content-between gap-4">
@@ -217,6 +221,7 @@ export default async function WelcomePage() {
             <LegalLinks className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]" />
             <Link href={setupHref} className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]">{setupLabel}</Link>
           </div>
+          <VersionBadge variant="light" showDate />
           <p>© {new Date().getFullYear()} {BRAND_NAME}. Research software, not a broker.</p>
           <div className="flex items-center gap-2">
             <span className="text-xs uppercase tracking-[0.14em] text-[#5A6772]">Built by</span>

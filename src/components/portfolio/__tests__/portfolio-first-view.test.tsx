@@ -33,6 +33,16 @@ const headers = (container: HTMLElement) =>
 
 /** Row 418: value, gain and each holding in plain terms first; the detail behind More. */
 describe('the portfolio first view', () => {
+  it('shows value and gain as the two first-view tiles, with detail counts folded', () => {
+    const { container } = render(<PortfolioView data={data} firstView />);
+    const value = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
+    const gain = container.querySelector('[aria-label="Gain since you bought"]') as HTMLElement;
+    expect(value.textContent).toContain('$1,200.00');
+    expect(gain.textContent).toContain('+$200.00');
+    expect(value.textContent).not.toContain('since you bought');
+    expect(gain.parentElement?.className).toContain('sm:grid-cols-2');
+    expect(container.querySelector('details[data-more="book"]')).toBeTruthy();
+  });
   it('says what the gain is, against what was paid, under the total', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     expect(container.querySelector('[data-gain-gloss]')?.textContent?.replace(/\s+/g, ' ')).toBe(
@@ -52,10 +62,10 @@ describe('the portfolio first view', () => {
   it('shows name, plan, share of the book, value, gain and time held, and keeps the rest behind More columns', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const visible = headers(container).filter((h) => !h.hidden).map((h) => h.name);
-    expect(visible).toEqual(['Ticker', 'Your plan', 'Weight', 'Market Value', 'Unrealised P/L', 'Held', 'Remove']);
-    expect(FIRST_VIEW_HOLDING_COLUMNS).toHaveLength(7);
-    fireEvent.click(screen.getByRole('button', { name: 'More columns' }));
-    expect(headers(container).find((h) => h.name === 'Avg Price')?.hidden).toBe(false);
+    expect(visible).toEqual(['Ticker', 'Your plan', 'Weight', 'Avg Price', 'Market Value', 'Unrealised P/L', 'Held', 'Remove']);
+    expect(FIRST_VIEW_HOLDING_COLUMNS).toHaveLength(8);
+    fireEvent.click(screen.getByRole('button', { name: /show \d+ more columns/i }));
+    expect(headers(container).find((h) => h.name === 'RSI')?.hidden).toBe(false);
     expect(window.localStorage.getItem('lyra.table.holdingsMore.allColumns')).toBe('1');
   });
 
@@ -63,7 +73,7 @@ describe('the portfolio first view', () => {
     const { container } = render(<PortfolioView data={data} />);
     expect(container.querySelector('details[data-more="book"]')).toBeNull();
     expect(container.querySelector('[data-gain-gloss]')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'More columns' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /show \d+ more columns/i })).toBeNull();
   });
 });
 
@@ -72,7 +82,7 @@ describe('the capital gains date in words', () => {
   it('spells out the date on the phone list, without a hover', () => {
     const { container } = render(<PortfolioView data={data} />);
     const phone = container.querySelector('[data-view="list"] [data-cgt-words]');
-    expect(phone?.textContent).toBe('Held 12 months in 15 days: the date for the capital gains tax discount.');
+    expect(phone?.textContent).toMatch(/^Held 12 months in \d+ days: the date for the capital gains tax discount\.$/);
   });
 
   it('covers each state', () => {

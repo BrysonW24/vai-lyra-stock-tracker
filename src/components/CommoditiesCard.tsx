@@ -1,3 +1,4 @@
+import { SampleNote } from '@/components/SampleNote';
 import { COMMODITIES } from '@/lib/commodities';
 
 /**
@@ -13,8 +14,8 @@ export function CommoditiesCard() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Commodities</p>
           <p className="mt-0.5 text-[10px] text-ink-2">Key raw materials, where they come from, and the AI-buildout angle</p>
         </div>
-        <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent">Sample notes</span>
       </div>
+      <SampleNote label="Illustrative commentary">Source countries are reference data. The commentary is an example.</SampleNote>
       <div className="divide-y divide-line">
         {COMMODITIES.map((c) => (
           <div key={c.name} className="px-3 py-2">

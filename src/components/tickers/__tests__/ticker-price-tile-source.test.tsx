@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The ticker page's price tile keeps its source line (register figure A01) and its read time inside the tile (row 517 + 521). */
+/** The ticker page's price tile keeps its source line and available data timestamp inside the tile (rows 517 + 521). */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
@@ -8,14 +8,15 @@ afterEach(cleanup);
 
 const NOW = new Date('2026-12-10T20:45:00Z');
 
-describe('the price tile carries its source and read time', () => {
-  it('tapping the info button inside the tile shows where the price comes from and when it was read', () => {
+describe('the price tile carries its source and available data time', () => {
+  it('tapping the info button inside the tile identifies the price source and the snapshot time', () => {
     const { container } = render(<TickerPriceTile symbol="NVDA" close={180.5} stamp="2026-12-09T21:00:00Z" now={NOW} />);
     const tile = container.firstElementChild as HTMLElement;
     fireEvent.click(screen.getByRole('button', { name: 'Where the price comes from' }));
     expect(tile.contains(screen.getByRole('note'))).toBe(true);
     expect(screen.getByRole('note').textContent).toContain('Yahoo Finance');
-    expect(screen.getByRole('note').textContent).toContain('Read.');
+    expect(screen.getByRole('note').textContent).toContain('Data time.');
+    expect(screen.getByRole('note').textContent).not.toContain('Read.');
   });
 
   it('shows the session the price is from beside the source button, in the same tile', () => {

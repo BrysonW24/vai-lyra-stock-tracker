@@ -80,7 +80,7 @@ describe('"Set up my console" on Solo (row 595)', () => {
     window.history.replaceState(null, '', '/onboarding?resume=1');
     saveOnboardingProgress({ state: createInitialOnboardingState('full_setup'), currentStep: 8, phase: 'homescreen', savedAt: '2026-12-01T00:00:00Z' });
     render(<OnboardingPage />);
-    expect(await screen.findByText('Setup · 1/7')).toBeTruthy();
+    expect(await screen.findByText('Setup · 1')).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy();
   });
@@ -90,7 +90,7 @@ describe('"Set up my console" on Solo (row 595)', () => {
     window.history.replaceState(null, '', '/onboarding?resume=1');
     saveOnboardingProgress({ state: createInitialOnboardingState('full_setup'), currentStep: 4, phase: 'questionnaire', savedAt: '2026-12-01T00:00:00Z' });
     render(<OnboardingPage />);
-    expect(await screen.findByText('Setup · 3/7')).toBeTruthy();
+    expect(await screen.findByText('Setup · 3/6')).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
   });
 

@@ -16,7 +16,7 @@
  */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_LOCK_DIR, HEARTBEAT_MS, commandFor, dequeue, enqueue, heartbeat, queuePosition, release, tryAcquire } from './lib/test-slot.mjs';
+import { DEFAULT_LOCK_DIR, HEARTBEAT_MS, commandFor, dequeue, enqueue, heartbeat, queuePosition, recordGroup, release, tryAcquire } from './lib/test-slot.mjs';
 
 const lockDir = process.env.LYRA_SLOT_DIR || DEFAULT_LOCK_DIR;
 const staleMs = Number(process.env.LYRA_SLOT_STALE_MIN || 5) * 60_000;
@@ -53,6 +53,7 @@ console.error(`[test-slot] ${cmd.maxMs ? `ends after ${cmd.maxMs / 60_000} min` 
 const beat = setInterval(() => heartbeat(lockDir), HEARTBEAT_MS);
 // detached = the child leads its own process group, so one kill reaches npm/node/vitest children too.
 const child = spawn(cmd.file, cmd.args, { stdio: 'inherit', detached: true, env: { ...process.env, ...cmd.env } });
+recordGroup(lockDir, child.pid);
 // A separate watcher ends the command's group (and frees the slot) if this wrapper is ever SIGKILLed or crashes.
 const watcher = spawn(process.execPath, [fileURLToPath(new URL('./lib/slot-watch.mjs', import.meta.url)), String(process.pid), String(child.pid), lockDir], { stdio: 'ignore', detached: true });
 watcher.unref();

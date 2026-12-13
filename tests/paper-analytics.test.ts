@@ -24,11 +24,14 @@ describe('trade analytics', () => {
     expect(a.expectancy).toBe(25);
   });
 
-  it('treats a scratch (0) as a non-win', () => {
-    const a = computeTradeAnalytics([0, 20]);
+  it('keeps a breakeven close neutral while counting it in the win-rate denominator', () => {
+    const a = computeTradeAnalytics([0, 20, -10]);
+    expect(a.closedTrades).toBe(3);
     expect(a.wins).toBe(1);
     expect(a.losses).toBe(1);
-    expect(a.winRate).toBe(50);
+    expect(a.winRate).toBe(33.33);
+    expect(a.avgLoss).toBe(10);
+    expect(a.expectancy).toBe(3.33);
   });
 
   it('close round-trip realises P/L into the account summary', async () => {

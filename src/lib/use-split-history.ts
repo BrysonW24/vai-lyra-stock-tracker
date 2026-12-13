@@ -17,7 +17,7 @@ export function useSplitHistory(symbols: string[]): (symbol: string) => SplitHis
     let live = true;
     const names = key.split(',');
     const batches = Array.from({ length: Math.ceil(names.length / BATCH) }, (_, i) => names.slice(i * BATCH, (i + 1) * BATCH).join(','));
-    void Promise.all(batches.map(requestHoldingActions)).then((answers) => {
+    void Promise.all(batches.map((batch) => requestHoldingActions(batch))).then((answers) => {
       // A batch that failed leaves its names unanswered, which reads as unavailable.
       if (live) setRead({ key, actions: Object.assign({}, ...answers) as ActionsBySymbol });
     });

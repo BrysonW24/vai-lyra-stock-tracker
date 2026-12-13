@@ -4,6 +4,7 @@ import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
+import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { bookOf, bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -17,9 +18,9 @@ import { planStatus, type PlanRead } from '@/lib/holding-plans';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, toneClass, scanTimeframe } from '@/lib/format';
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
-import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
+import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
@@ -27,7 +28,7 @@ import { EmptyState } from '@/components/phone/EmptyState';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
+import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL, type ShowFrom } from '@/components/tables/fit';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
 // (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
@@ -57,10 +58,10 @@ type ColumnName = keyof typeof COLUMNS;
 
 /**
  * The portfolio's first view (row 418): each holding by name, your plan, what it is worth, the gain
- * or loss, its share of the book and how long it has been held. What was paid, quantity, price, the
+ * or loss, its share of the book, what was paid and how long it has been held. Quantity, current price, the
  * signal, RSI, MACD, risk and action wait behind More columns.
  */
-export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'value', 'pnl', 'held', 'remove'];
+export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'avg', 'value', 'pnl', 'held', 'remove'];
 
 /**
  * The capital gains tax date in words a reader sees without hovering (row 419): the discount date
@@ -83,9 +84,7 @@ function formatShortDate(iso: string): string {
 }
 
 /** Fractional shares are valid; never round a real position down to the visually-false "0". */
-function formatQuantity(value: number): string {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 4 });
-}
+const formatQuantity = formatShares;
 
 /**
  * Client portfolio view. In demo mode it overlays the user's locally-saved holdings
@@ -96,7 +95,7 @@ function formatQuantity(value: number): string {
 export const UNDO_MS = 8000;
 const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
 
-export function PortfolioView({ data, firstView: startShort = false }: { data: DashboardData; firstView?: boolean }) {
+export function PortfolioView({ data, firstView: startShort = false, showDividends = false }: { data: DashboardData; firstView?: boolean; showDividends?: boolean }) {
   const router = useRouter();
   const demo = data.generatedFrom !== 'supabase';
   // Prefer the explicit mode (audit V2) over re-deriving Solo from isSupabaseConfigured(): 'solo'
@@ -110,6 +109,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
   const pendingRef = useRef<{ holding: PortfolioHolding; timer: ReturnType<typeof setTimeout> } | null>(null);
   const holdings = useMemo(() => (pending ? book.filter((h) => !sameHolding(h, pending)) : book), [book, pending]);
   // Solo's book lives in this browser, so there is nothing to show until it has been read.
+  const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
   const [bookRead, setBookRead] = useState(!soloMode);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   const [lastTrade, setLastTrade] = useState('-');
@@ -119,9 +119,12 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
   // The detail is one choice away and remembered on this device; the portfolio page opens on the first view.
   const [moreColumns, setMoreColumns] = useAllColumns('holdingsMore');
   const firstView = startShort && !moreColumns;
+  const showAll = startShort ? moreColumns : allColumns;
   const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
+  const firstViewColumns = FIRST_VIEW_HOLDING_COLUMNS.map((name) => COLUMNS[name][1]);
+  const shortHidden = COLUMN_FROMS.length - firstViewColumns.length + (hiddenColumns(firstViewColumns, tableBoxRem) ?? 0);
   const shown = (name: ColumnName) =>
-    firstView && !FIRST_VIEW_HOLDING_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], allColumns && !firstView);
+    firstView && !FIRST_VIEW_HOLDING_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], showAll);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
   const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${shown(name)}`;
   const cell = (name: ColumnName) => `px-3 py-2 ${shown(name)}`;
@@ -140,6 +143,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
   useEffect(() => {
     function sync() {
       const local = loadLocalHoldings();
+      if (soloMode) setSavedHoldings(local);
       // Solo's local book is authoritative even when it is empty. Falling back to the sample
       // portfolio after a user removes/undoes their final holding makes fictitious positions
       // reappear and then leak into the AI's answer.
@@ -237,13 +241,17 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
   // More than one currency and the day's rate: one combined figure in the account's currency, said with the rate and its day.
   const converted = totals.length > 1 && data.fx ? bookOf(data, holdings) : null;
   const together = converted;
+  const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && quotes[holding.symbol]?.split?.state === 'unknown';
+  const unresolvedNames = holdings.filter(splitUnresolved).map((holding) => holding.symbol);
   const money = (pick: (t: CurrencyTotal) => number) =>
-    totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
+    totals.length === 0 ? formatCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
   const reading = useSoloPricesReading();
   const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
   const pricesPending = holdings.some(waitingFor);
-  const notPriced = pricesPending ? null : unpricedNote(holdings);
+  const pendingSymbols = new Set(holdings.filter(waitingFor).map((holding) => holding.symbol));
+  const pendingCosts = savedHoldings.filter((holding) => pendingSymbols.has(holding.symbol));
+  const notPriced = pricesPending ? null : unpricedNote(holdings.filter((holding) => !splitUnresolved(holding)));
   // Strong, Risky and the scan timeframe describe scanned names; a book of price-only names has none.
   const anyScanned = holdings.some((h) => h.scanned !== false && !h.retired);
   const noCost = gainNotes(holdings);
@@ -324,28 +332,57 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
       )}
       {bookRead && !empty && (
       <div className="space-y-2">
+        <div className={startShort ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : ''}>
         <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
           <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
           <div className="numeric mt-0.5 min-h-8 break-words font-mono text-2xl font-semibold text-ink">{pricesPending ? readingPrices : money((t) => t.value)}</div>
+          {pendingCosts.length > 0 && (
+            <div className="mt-2 space-y-1 text-xs text-ink-2">
+              <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
+              <ul>
+                {pendingCosts.map((holding) => {
+                  const amount = holding.quantity * holding.averageBuyPrice + (holding.brokerageFee ?? 0);
+                  const currency = quotes[holding.symbol]?.currency ?? (holding.symbol.endsWith('.AX') ? 'AUD' : null);
+                  const cost = holding.averageBuyPrice <= 0 || !Number.isFinite(amount) ? NO_COST
+                    : currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
+                  return <li key={holding.symbol}>{holding.symbol}: {cost}</li>;
+                })}
+              </ul>
+            </div>
+          )}
           {!pricesPending && together && Number.isFinite(together.value) && (
             <p className="mt-0.5 text-[13px] text-ink-2" data-testid="book-together">
               Together <span className="numeric font-mono font-semibold">{formatCurrency(together.value, together.currency)}</span>
               {together.note ? ` - ${together.note}` : ''}
             </p>
           )}
-          {!pricesPending && sinceBought.map((line) => (
+          {!startShort && !pricesPending && sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
               <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span>{line.known ? ' since you bought' : ''}
               {sinceBought.length > 1 ? ` (${line.currency})` : ''}
             </p>
           ))}
-          {startShort && !pricesPending && sinceBought.some((line) => line.known) && (
+        </section>
+        {startShort && (
+        <section className="terminal-panel rounded-cell p-3" aria-label="Gain since you bought">
+          <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Gain since you bought</p>
+          {pricesPending ? readingPrices : sinceBought.length > 0 ? sinceBought.map((line) => (
+            <p key={line.currency} className={`numeric mt-0.5 break-words font-mono text-2xl font-semibold ${line.tone}`}>
+              {line.text}{sinceBought.length > 1 ? ` (${line.currency})` : ''}
+            </p>
+          )) : <p className="mt-0.5 text-sm text-ink-2">{noGainWords(holdings)}</p>}
+          {!pricesPending && sinceBought.some((line) => line.known) && (
             <p data-gain-gloss className="mt-1 text-xs text-ink-3">
               That is the gain or loss on the {costBasisText(totals.filter((t) => Number.isFinite(t.pnl)), formatCurrency)} you paid, if you
               sold today, before tax. Prices only, no dividends.
             </p>
           )}
         </section>
+        )}
+        </div>
+        {!pricesPending && unresolvedNames.length > 0 && (
+          <p className="px-1 text-xs text-accent">Share count unclear after a split for {unresolvedNames.join(', ')}. Left out of value, cost and gain.</p>
+        )}
         {notPriced && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         {noCost && !pricesPending && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{noCost}</p>}
         {holdings.some((h) => h.splitNote) && !pricesPending && (
@@ -408,10 +445,10 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                   onClick={() => setMoreColumns(!moreColumns)}
                   className={`hidden h-8 shrink-0 items-center gap-2 rounded-cell border px-2 text-[11px] transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
                 >
-                  {moreColumns ? 'Fewer columns' : 'More columns'}
+                  {moreColumns ? 'Show fewer columns' : `Show ${shortHidden} more columns`}
                 </button>
               )}
-              {holdings.length > 0 && !firstView && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
+              {holdings.length > 0 && !startShort && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
               {/* From a tablet up the form is below the whole table; on a phone it already follows the list. */}
               <a
                 href="#add-holding"
@@ -433,16 +470,17 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
               {soloMode && holdings.some((holding) => holding.scanned === false) && (
                 <p className="border-b border-line px-3 py-2 font-mono text-[11px] text-ink-3">
                   Names outside Lyra&apos;s scan are priced but not scored on Solo. With an account, Lyra scores names you add
-                  within about 30 minutes (the scan runs twice an hour), when it can read their price history.
+                  after a successful scan, when it can read their price history. Scheduled scans are attempted twice an hour;
+                  the score shown uses daily bars and alerts use the scan&apos;s stored bars.
                 </p>
               )}
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
               <div ref={tableBox} className={FIT_BOX}>
               <div data-view="table" className={`relative ${TABLE_FROM} overflow-x-auto`}>
-                <table className={`w-full table-fixed text-left text-xs ${allColumns && !firstView ? 'min-w-[108rem]' : ''}`}>
+                <table className={`w-full table-fixed text-left text-xs ${showAll ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
-                      <th className={head('ticker')}>Ticker</th>
+                      <th className={`${head('ticker')} ${FIXED_KEY_HEAD}`}>Ticker</th>
                       <th className={head('plan')}>Your plan</th>
                       <th className={head('weight')}>Weight</th>
                       <th className={head('qty')}>Qty</th>
@@ -457,13 +495,13 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                       <th className={head('macd')}>MACD</th>
                       <th className={head('risk')}>Risk</th>
                       <th className={head('action')}>Action</th>
-                      <th className={`${head('remove')} text-right`}><span className="sr-only">Remove</span></th>
+                      <th className={`${head('remove')} text-right ${FIXED_ACTION_HEAD}`}><span className="sr-only">Remove</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {holdings.map((holding) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
-                        <td className="px-3 py-2 font-semibold text-ink">
+                        <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
                           <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
                             <TickerLogo symbol={holding.symbol} size={16} />
                             {holding.symbol} <ArrowUpRight size={11} />
@@ -489,9 +527,9 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                         <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
                         <td className={cell('current')}>
                           {formatCurrency(holding.currentPrice, holding.currency)}
-                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} className="block" />}
+                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
-                        <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
+                        <td className="px-3 py-2">{splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
                           {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
                         </td>
@@ -535,7 +573,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                         <td className={cell('macd')}>{holding.macdState}</td>
                         <td className={cell('risk')}>{holding.riskState.replaceAll('_', ' ')}</td>
                         <td className={`${cell('action')} text-accent`}>{holding.scanned === false ? '-' : holding.suggestedAction}</td>
-                        <td className="px-2 py-2 text-right">
+                        <td className={`px-2 py-2 text-right ${FIXED_ACTION_CELL}`}>
                           <button
                             type="button"
                             onClick={() => handleRemove(holding)}
@@ -572,7 +610,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                       ) : (
                         <>
                       <p className="font-mono text-[11px] max-md:text-xs text-ink-3">
-                        Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
+                        Weight {weightText(holding)} | {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
                       </p>
                       <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px] max-md:text-xs">
                         <p className={gainTone(holding)}>{hasCost(holding) ? `${formatPercent(holding.unrealisedPnlPercent)} on cost${splitCaveat(holding)}` : NO_COST}</p>
@@ -661,6 +699,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
           )}
         </aside>
       </section>
+      {showDividends && <DividendsPanel data={{ mode: data.mode, portfolio: holdings }} />}
     </div>
   );
 }

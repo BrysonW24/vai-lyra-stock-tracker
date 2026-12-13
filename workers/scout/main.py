@@ -26,7 +26,7 @@ from workers.scout.outcomes import load_attach_exceptions, load_stoplist, stamp_
 from workers.scout.providers import ScoutItem, demo_items, fetch_source
 from workers.scout.sources import active_sources, gated_sources, load_sources
 from workers.stock_scanner.config import Settings
-from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
 logger = logging.getLogger(__name__)
 
@@ -186,17 +186,17 @@ def _load_recent_unmapped(repo: SupabaseRepository, days: int = WINDOW_DAYS) -> 
     arbitrary rows and the degradation would be both silent and random."""
     try:
         since = (datetime.now(tz=timezone.utc) - timedelta(days=days)).isoformat()
-        result = (
-            repo.client.table("scout_items")
+        rows = every_row(
+            lambda: repo.client.table("scout_items")
             .select("id, source_id, source_kind, url, title, summary, published_at")
             .eq("unmapped", True)
             .gte("created_at", since)
             .order("created_at", desc=True)
-            .limit(WINDOW_LIMIT)
-            .execute()
+            .order("id"),
+            WINDOW_LIMIT,
         )
         items: list[ScoutItem] = []
-        for row in result.data or []:
+        for row in rows:
             published = None
             if row.get("published_at"):
                 try:

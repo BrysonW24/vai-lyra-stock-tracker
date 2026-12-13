@@ -173,7 +173,7 @@ export function CalculatorsView() {
     cagrEnd: field('cagr-end', 'End Value', cagrEnd, setCAGREnd, { min: 100, max: 500000, step: 500, unit: '$', most: 100_000_000 }),
     cagrYears: field('cagr-years', 'Years', cagrYears, setCAGRYears, { min: 1, max: 50, step: 1, unit: '' }),
     dcaAmount: field('dca-amount', 'Periodic Amount', dcaAmount, setDcaAmount, { min: 100, max: 10000, step: 100, unit: '$', most: 100_000_000 }),
-    dcaPeriods: field('dca-periods', 'Periods (months)', dcaPeriods, setDcaPeriods, { min: 1, max: 120, step: 1, unit: '' }),
+    dcaPeriods: field('dca-periods', 'Periods (months)', dcaPeriods, setDcaPeriods, { min: 1, max: 120, step: 1, unit: '', integer: true }),
     dcaCurrentPrice: field('dca-current-price', 'Current Price', dcaCurrentPrice, setDcaCurrentPrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
     dcaAveragePrice: field('dca-average-price', 'Average Price Paid', dcaAveragePrice, setDcaAveragePrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
     profitEntry: field('profit-entry', 'Entry Price', profitEntry, setProfitEntry, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
@@ -206,7 +206,7 @@ export function CalculatorsView() {
   // Deterministic price path: straight interpolation from average to current price, so the same
   // inputs always give the same answer.
   const dcaOk = ok('dcaAmount', 'dcaPeriods', 'dcaCurrentPrice', 'dcaAveragePrice');
-  const dcaPrices = Array.from({ length: dcaOk ? Math.round(dcaPeriods) : 0 }, (_, i) => {
+  const dcaPrices = Array.from({ length: dcaOk ? dcaPeriods : 0 }, (_, i) => {
     const t = dcaPeriods > 1 ? i / (dcaPeriods - 1) : 0;
     return dcaAveragePrice + t * (dcaCurrentPrice - dcaAveragePrice);
   });
@@ -343,7 +343,7 @@ export function CalculatorsView() {
                 </div>
                 <div>
                   <p className="text-xs text-ink-3">Yield on Cost</p>
-                  <p className="mt-1 text-lg font-semibold text-positive">{formatPercent(divResult.yieldOnCost, 2)}</p>
+                  <p className="mt-1 text-lg font-semibold text-positive">{formatPercent(divResult.yieldOnCost)}</p>
                 </div>
               </div>
               <div>
@@ -471,7 +471,7 @@ export function CalculatorsView() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <p className="text-xs text-ink-3">CAGR</p>
-                  <p className="mt-1 text-lg font-semibold text-ink">{formatPercent(cagrResult.cagr, 2)}</p>
+                  <p className="mt-1 text-lg font-semibold text-ink">{formatPercent(cagrResult.cagr)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-ink-3">Doubling Time</p>
@@ -538,7 +538,7 @@ export function CalculatorsView() {
               <div>
                 <p className="text-xs text-ink-3">Gain/Loss</p>
                 <p className={`mt-1 text-lg font-semibold ${dcaResult.gainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
-                  {formatCurrency(dcaResult.gainLoss)} {formatSignedPercent(dcaResult.gainLossPercent, 2)}
+                  {formatCurrency(dcaResult.gainLoss)} {formatSignedPercent(dcaResult.gainLossPercent)}
                 </p>
               </div>
             </div>

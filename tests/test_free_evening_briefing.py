@@ -201,7 +201,7 @@ class Published:
         return self.answer
 
 
-def _main(monkeypatch, *, held=None, recent_error=None, feeds=None, publish=None, env=None):
+def _main(monkeypatch, *, held=None, recent_error=None, feeds=None, publish=None, write=kept, env=None):
     for name in ("LYRA_APP_URL", "UPDATES_PUBLISH_SECRET", "OPEN_MODEL_CHAIN", "FREE_BRIEFING_REHEARSAL", "FREE_BRIEFING_REPLACE", "FREE_BRIEFING_CHECK", "FREE_BRIEFING_MAX_ITEMS", "GITHUB_OUTPUT"):
         monkeypatch.delenv(name, raising=False)
     for name, value in (env or {}).items():
@@ -223,7 +223,7 @@ def _main(monkeypatch, *, held=None, recent_error=None, feeds=None, publish=None
         feeds=lambda: feed_list,
         fetch_feed=lambda src: [entry("Nvidia GPU news", f"https://{src.id}.example/1"), entry("Nvidia GPU deal covered", "https://c.example/covered")],
         get_page=page,
-        write=kept,
+        write=write,
         publish_fn=publish,
     )
     return code, asked, publish
@@ -240,6 +240,25 @@ def test_main_publishes_tonights_briefing_once_with_lyras_own_model_by_default(m
     assert body["writer"] == {"provider": "local", "model": "gemma-4-e4b-qat"}
     for secret_or_text in ("s" * 40, "https://", "Nvidia said", "data centre"):
         assert secret_or_text not in caplog.text, "the log is public: counts and reasons only"
+
+
+def test_no_checked_item_leaves_the_evening_open_for_a_later_attempt(monkeypatch):
+    def rejected(article, chain, **_):
+        return ItemOutcome(None, "removed", ("figure not in source",)), [(chain[0].spec, "removed")]
+
+    code, _asked, published = _main(monkeypatch, env={"UPDATES_PUBLISH_SECRET": "s" * 40}, write=rejected)
+    assert code == 1
+    assert published.calls == []
+
+
+def test_app_dropping_every_item_reports_an_unpublished_evening(monkeypatch):
+    published = Published(answer={"ok": True, "date": "2026-11-19", "items": 0, "dropped": 2, "stored": False})
+    code, _asked, published = _main(monkeypatch, env={"UPDATES_PUBLISH_SECRET": "s" * 40}, publish=published)
+    assert code == 1
+    assert len(published.calls) == 1
+    already = Published(answer={"ok": True, "date": "2026-11-19", "already": True})
+    code, _asked, _published = _main(monkeypatch, env={"UPDATES_PUBLISH_SECRET": "s" * 40}, publish=already)
+    assert code == 0
 
 
 def test_main_does_nothing_when_tonight_has_its_briefing_unless_rehearsing_or_replacing(monkeypatch):

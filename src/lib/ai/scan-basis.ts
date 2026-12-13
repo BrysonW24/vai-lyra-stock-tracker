@@ -5,6 +5,8 @@
  * for data that is an hourly scan scored on daily bars.
  */
 
+import { validTimezone } from '@/lib/timezone';
+
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 /** "28 minutes ago", "3 hours ago", "2 days ago"; null for a time that cannot be read or is in the future by more than a minute. */
@@ -21,10 +23,20 @@ export function ageWords(iso: string | null | undefined, now: Date): string | nu
 }
 
 /** The scan's age and basis, as one grounding line. */
-export function scanBasisLine(finishedAt: string | null | undefined, now: Date): string {
+export function scanBasisLine(finishedAt: string | null | undefined, now: Date, timeZone?: string): string {
   const age = ageWords(finishedAt, now);
+  const zone = validTimezone(timeZone);
+  const at = age && finishedAt && zone
+    ? new Intl.DateTimeFormat('en-AU', {
+        timeZone: zone, year: 'numeric', month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true,
+      }).format(new Date(finishedAt))
+    : null;
+  const date = at && zone
+    ? ` Prices and scores were last read at ${at} (${zone}). When asked when those figures were read, use this timestamp.`
+    : '';
   return age
-    ? `LAST SCAN: ${age}. Scores are worked out on daily bars; every price and score here is as of that scan - it is not real-time and not live.`
+    ? `LAST SCAN: ${age}.${date} Scores are worked out on daily bars; every price and score here is as of that scan - it is not real-time and not live.`
     : 'LAST SCAN: time not known. Scores are worked out on daily bars; every price and score here is as of the last scan - it is not real-time and not live. Never give a time for it.';
 }
 
@@ -123,7 +135,10 @@ export function screenLine(path: string | null): string {
   if (!path) return '';
   const ticker = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(path);
   const label = ticker ? `the page for ${ticker[1]!.toUpperCase()}` : SCREENS.find(([re]) => re.test(path))?.[1];
+  const tradeLog = path === '/trades'
+    ? ' The Trade log is the reader’s own record of buys and sells they logged through Lyra, newest first, with the trade date, symbol, share count, cash out, fill price, status and Undo. An empty log says no trades have been logged yet. It is for tracking and research, not brokerage. Explain "fill price" as the price recorded for each share and "cash out" as the cash change including any fee when those labels matter. Do not claim to see their entries unless trade history is present in the context.'
+    : '';
   return label
-    ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market. Explain any term like regime, VIX or RSI in a few plain words, and keep to short paragraphs.`
+    ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market.${tradeLog} If the reader is new, first explain this page in plain words and what they can do here. Explain any term you use, including regime, VIX or RSI, in a few plain words; avoid those market terms when the question is only about this page. Keep to short paragraphs.`
     : '';
 }

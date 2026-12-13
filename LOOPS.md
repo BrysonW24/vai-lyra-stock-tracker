@@ -982,7 +982,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `hype_scores` | 7 |  |
 | `ipos` | 7 |  |
 | `news_items` | 7 |  |
-| `ticker_news_map` | 7 |  |
+| `ticker_news_map` | 7 | Legacy lookup before the first published snapshot. |
+| `news_tag_snapshot` | 7 | Singleton latest 120 articles and ticker tags, published atomically by the opt-in intelligence worker. |
 | `valuation_metrics` | 7 | written, never read |
 | `chat_turns` | 8 |  |
 | `person_facts` | 8 | written and shown to the reader; no answer reads it yet |

@@ -27,6 +27,7 @@ import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
 import { whoAnswers } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
+import { isTypedPair } from '@/lib/trading/trade-intent';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
@@ -55,9 +56,11 @@ function quoteTime(iso: string): string {
 }
 
 /** What Confirm will write to the trade log, said before it is pressed. */
-export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null): string {
-  if (action.typedShares && action.typedPrice) {
-    const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
+export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null, entered?: { shares: number; price: number } | null): string {
+  const shares = action.typedShares ?? entered?.shares;
+  const price = action.typedPrice ?? entered?.price;
+  if (shares && price && isTypedPair(shares, price)) {
+    const base = `Records ${figure(shares, 4)} shares at $${figure(price)}`;
     // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one (migration 093).
     const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
     const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
@@ -65,11 +68,17 @@ export function willRecord(action: ProposedAction, held?: { purchaseDate?: strin
     const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayInWords(held!.purchaseDate!)}, so that holding keeps its earlier date.` : '';
     return `${base}${fee}, ${day}.${note}`;
   }
-  const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
-  return action.estShares && action.estPrice
-    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}${action.estPriceAsOf ? ` (${action.estPriceSource ? `${action.estPriceSource} quote` : 'quote'}, ${quoteTime(action.estPriceAsOf)})` : ''}. The price is checked again when you confirm.`
-    : `${amount}. The share count is worked out from the price when you confirm.`;
+  const reference = action.estShares && action.estPrice && action.estPriceSource && action.estPriceAsOf && !Number.isNaN(Date.parse(action.estPriceAsOf))
+    ? ` Quote reference: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)} (${action.estPriceSource}, ${quoteTime(action.estPriceAsOf)}). This is not the recorded fill.`
+    : '';
+  return `Enter the shares and actual fill price you paid before confirming. The record will use those entries with today's date.${reference}`;
 }
+
+const positiveDraft = (value?: string): number | null => {
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value?.trim() ?? '')) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -81,8 +90,8 @@ interface ChatMessage {
   undoId?: string;
   /** The share count and price the log took, once a trade is confirmed. */
   recorded?: { shares: number; price: number };
-  qty?: number;
-  price?: number;
+  qty?: string;
+  price?: string;
   /** No model wrote this reply: it is the engine's own figures, printed when the free pool could not answer. */
   figuresOnly?: boolean;
   /** The hosted model could not answer, so Lyra's free model did - said under the reply, since the sheet promised otherwise. */
@@ -309,13 +318,13 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const soloMode = !isSupabaseConfigured();
   // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
   const visitor = !soloMode && runtime != null && runtime.authenticated === false;
-  const checkingRuntime = ai != null && !ai.apiKey?.trim() && runtime == null;
-  // Answers come from the free pool when the reader has no key of their own and no house key
-  // answers them first. whoAnswers() mirrors the server's resolver case for case - including the
-  // one where the house holds a key for the OTHER provider and the free pool answers instead.
-  const usingFree = ai != null && !ai.apiKey?.trim() && whoAnswers(runtime, ai.provider) === 'free';
-  // A no-account reader decides whether their device-held book goes to the free model.
-  const bookChoice = usingFree && soloMode;
+  const checkingRuntime = ai != null && (ai.mode === 'free' || !ai.apiKey?.trim()) && runtime == null;
+  const freeOnly = ai?.mode === 'free';
+  const hasOwnKey = !freeOnly && Boolean(ai?.apiKey?.trim());
+  const answerer = freeOnly ? (runtime?.freeAvailable ? 'free' : 'none') : whoAnswers(runtime, ai?.provider);
+  const usingFree = !hasOwnKey && answerer === 'free';
+  const figuresAvailable = runtime != null && !hasOwnKey && answerer === 'none';
+  const bookChoice = soloMode && (usingFree || figuresAvailable);
   const bookWithheld = bookChoice && !shareBook;
   const categories = bookWithheld || visitor ? BOOK_FREE_CATEGORIES : CATEGORIES;
   const chooseShareBook = (value: boolean) => {
@@ -326,24 +335,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     if (!value && messages.length > 0) newChat();
   };
 
-  // Connected when the user has a browser key, or the selected provider is backed by a server key
-  // AND this user is entitled to it. We gate on the PER-USER hostedAvailable (deployment key +
-  // trial/grant), not the deployment-level hostedOpenAi/sharedGoogle: a lapsed-trial user on a paid
-  // deployment must fall to the "connect a model" state, not a working-looking chat that errors on
-  // send (2026-07-27 audit V5 fix). While still checking (runtime === null) treat openai/google as
-  // optimistically connected so the UI renders immediately - the spinner handles the loading UX.
-  const connected =
-    ai != null &&
-    (!!ai.apiKey?.trim() ||
-      runtime?.freeAvailable === true ||
-      (!soloMode &&
-        ai.provider === 'openai' &&
-        (runtime?.hostedAvailable || runtime === null)) ||
-      (!soloMode &&
-        ai.provider === 'google' &&
-        (runtime?.hostedAvailable ||
-          runtime === null ||
-          process.env.NEXT_PUBLIC_LYRA_FREE_AI === '1')));
+  const connected = ai != null && (hasOwnKey || runtime != null);
 
   const send = async (text: string) => {
     const trimmed = text.trim();
@@ -380,12 +372,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         : undefined;
       // Turns that logged a trade stay on screen but are not sent, unless the reader has their own
       // key, an account, or has switched on "Include my book". The route applies the same rule.
-      const tradesShared = Boolean(ai.apiKey?.trim()) || runtime?.authenticated === true || (soloMode && !bookWithheld);
-      bumpAiUsage();
+      const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
+      if (!figuresAvailable) bumpAiUsage();
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -430,6 +422,28 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     const msg = messages[i];
     if (!msg.action || msg.actionStatus === 'running' || msg.actionStatus === 'done') return;
     const { type, symbol } = msg.action;
+    const quantity = Number(msg.qty);
+    const averageBuyPrice = Number(msg.price);
+    const tradeShares = msg.action.typedShares ?? positiveDraft(msg.qty);
+    const tradePrice = msg.action.typedPrice ?? positiveDraft(msg.price);
+    if (type === 'log_trade' && (!tradeShares || !tradePrice || !isTypedPair(tradeShares, tradePrice))) {
+      setMessages((m) => m.map((x, j) => j === i
+        ? { ...x, actionStatus: 'failed', actionError: 'Enter the shares and actual fill price you paid before confirming.' }
+        : x));
+      return;
+    }
+    if (type === 'add_portfolio' && (
+      !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(msg.qty?.trim() ?? '') ||
+      !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(msg.price?.trim() ?? '') ||
+      !Number.isFinite(quantity) || quantity <= 0 ||
+      !Number.isFinite(averageBuyPrice) || averageBuyPrice <= 0
+    )) {
+      setMessages((m) => m.map((x, j) => j === i
+        ? { ...x, actionStatus: 'failed', actionError: 'Enter a quantity and buy price greater than zero.' }
+        : x));
+      return;
+    }
+
     setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'running' } : x)));
     try {
       const endpoint = type === 'add_watchlist' ? '/api/watchlist' : type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
@@ -437,8 +451,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         type === 'add_watchlist'
           ? { symbol }
           : type === 'add_portfolio'
-            ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
-            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
+            ? { symbol, quantity, averageBuyPrice }
+            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares, price: tradePrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
@@ -454,12 +468,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
         } else if (type === 'add_portfolio') {
-          outcome = addLocalHolding({ symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 })
+          outcome = addLocalHolding({ symbol, quantity, averageBuyPrice })
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
         } else {
           let refused: string | undefined;
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares ?? undefined, price: tradePrice ?? undefined, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
           outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price } } : { actionStatus: 'failed', actionError: refused };
         }
@@ -501,7 +515,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ground/70 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ground/70 p-3 backdrop-blur-sm sm:items-stretch sm:justify-end sm:p-0"
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       onClick={onClose}
     >
@@ -510,7 +524,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Lyra copilot chat"
-        className="flex h-[78vh] max-h-[680px] w-full max-w-md flex-col overflow-hidden rounded-panel border border-line-strong bg-panel-deep shadow-2xl sm:h-[70vh]"
+        className="flex h-[78vh] max-h-[680px] w-full max-w-md flex-col overflow-hidden rounded-panel border border-line-strong bg-panel-deep shadow-2xl sm:h-screen sm:max-h-screen sm:max-w-[440px] sm:rounded-none sm:ml-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -577,25 +591,6 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       ? "I can read the live signals, prime setups, catalysts and the macro picture. Your own book stays on this device unless you switch on Include my book below. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
                       : "I can read your holdings, watchlist, live signals, prime setups and catalysts. Pick a topic below or ask your own - I'll only answer from what's on your dashboard."}
                   </p>
-                  {usingFree && (
-                    <details className="rounded-cell border border-line px-3 py-2 text-xs leading-relaxed text-ink-3">
-                      <summary className="cursor-pointer font-semibold text-ink-2">
-                        A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ' How this works'}
-                      </summary>
-                      <p className="mt-1.5">
-                      Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
-                      {bookChoice
-                        ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on below; switching it off starts a new chat.'
-                        : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
-                      Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
-                      <Link href="/account/ai" onClick={onClose} className="font-semibold text-pending underline-offset-2 hover:underline">
-                        AI settings
-                      </Link>{' '}
-                      to use a model of your choice.
-                      </p>
-                    </details>
-                  )}
-
                   {saved.length > 0 && (
                     <div className="space-y-1.5">
                       <p className="px-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-dim">Saved</p>
@@ -663,6 +658,25 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       })}
                     </div>
                   </div>
+                  {usingFree && (
+                    <details className="rounded-cell border border-line px-3 py-2 text-xs leading-relaxed text-ink-3">
+                      <summary className="cursor-pointer font-semibold text-ink-2">
+                        A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ' How this works'}
+                      </summary>
+                      <p className="mt-1.5">
+                      Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
+                      {bookChoice
+                        ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on below; switching it off starts a new chat.'
+                        : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
+                      Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
+                      <Link href="/account/ai" onClick={onClose} className="font-semibold text-pending underline-offset-2 hover:underline">
+                        AI settings
+                      </Link>{' '}
+                      to use a model of your choice.
+                      </p>
+                    </details>
+                  )}
+
                 </div>
               )}
 
@@ -700,17 +714,25 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                             {m.action.type === 'add_portfolio' && (
                               <div className="mt-1.5 flex items-center gap-1.5">
                                 <label className="text-xs uppercase tracking-wide text-ink-dim">Qty</label>
-                                <input type="number" inputMode="decimal" min={1} defaultValue={m.qty ?? 10} onChange={(e) => { const v = Math.max(1, Number(e.target.value) || 1); setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, qty: v } : x))); }} className="min-h-[44px] w-16 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                                <input aria-label="Quantity" type="text" inputMode="decimal" value={m.qty ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, qty: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-16 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
                                 <label className="text-xs uppercase tracking-wide text-ink-dim">Buy $</label>
-                                <input type="number" inputMode="decimal" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                                <input aria-label="Buy price" type="text" inputMode="decimal" value={m.price ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, price: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
                               </div>
                             )}
-                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null)}</p>}
-                            <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
+                            {m.action.type === 'log_trade' && !m.action.typedShares && !m.action.typedPrice && (
+                              <div className="mt-1.5 flex items-center gap-1.5">
+                                <label className="text-xs uppercase tracking-wide text-ink-dim">Shares</label>
+                                <input aria-label="Trade shares" type="text" inputMode="decimal" value={m.qty ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, qty: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                                <label className="text-xs uppercase tracking-wide text-ink-dim">Fill $</label>
+                                <input aria-label="Trade fill price" type="text" inputMode="decimal" value={m.price ?? ''} onChange={(e) => { const value = e.target.value; setMessages((mm) => mm.map((x, j) => j === i ? { ...x, price: value, actionStatus: 'proposed', actionError: undefined } : x)); }} disabled={m.actionStatus === 'running'} className="min-h-[44px] w-24 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
+                              </div>
+                            )}
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null, positiveDraft(m.qty) && positiveDraft(m.price) ? { shares: positiveDraft(m.qty)!, price: positiveDraft(m.price)! } : null)}</p>}
+                            <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
-                            {m.actionStatus === 'failed' && <span className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
+                            {m.actionStatus === 'failed' && <span role="alert" className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
                           </>
                         )}
                         {m.actionStatus === 'done' && (
@@ -786,6 +808,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
             {/* Composer */}
             <div className="border-t border-line px-3 py-2.5">
+              {figuresAvailable && <p className="mb-1.5 text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && (
                 <label className="mb-1.5 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs leading-snug text-ink-2">
                   <input

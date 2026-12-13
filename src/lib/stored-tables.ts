@@ -9,12 +9,15 @@ export interface StoredTableSpec {
   source: string;
   /** Column that says when a row was written or read. */
   readAt: string;
+  rowProvenance?: boolean;
+  sourceLabel?: string;
   columns: { key: string; label: string }[];
 }
 
 export const STORED_TABLES: StoredTableSpec[] = [
   {
     table: 'market_events',
+    rowProvenance: true,
     title: 'Market events',
     about: 'Index and theme moves worth a look, from stored world-session prices. Each row keeps the figures it used.',
     source: "Lyra's market-events job, from the stored prices of each exchange session",
@@ -29,6 +32,8 @@ export const STORED_TABLES: StoredTableSpec[] = [
   },
   {
     table: 'event_risks',
+    rowProvenance: true,
+    sourceLabel: 'Source feed',
     title: 'Event risks',
     about: 'How close a name is to a scheduled event, worked out by rule (elevated, moderate or low).',
     source: "Lyra's event-risk job, from the events calendar",
@@ -41,6 +46,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
   },
   {
     table: 'fundamental_snapshots',
+    rowProvenance: true,
     title: 'Fundamentals snapshots',
     about: 'Company size, growth and margins as last stored. Money figures are in US dollars (market cap in billions, the rest in millions).',
     source: "Lyra's fundamentals job",
@@ -55,6 +61,8 @@ export const STORED_TABLES: StoredTableSpec[] = [
   },
   {
     table: 'valuation_metrics',
+    rowProvenance: true,
+    sourceLabel: 'Source feed',
     title: 'Valuation figures',
     about: 'Ratios worked out from the fundamentals by rule, with a rich, fair or cheap flag. Research only.',
     source: "Lyra's valuation job, from the fundamentals snapshots",
@@ -69,7 +77,7 @@ export const STORED_TABLES: StoredTableSpec[] = [
   },
 ];
 
-export type StoredRow = Record<string, string | number | null>;
+export type StoredRow = Record<string, string | number | string[] | null>;
 export interface StoredTableData {
   spec: StoredTableSpec;
   rows: StoredRow[];
@@ -98,8 +106,14 @@ export async function getStoredTables(): Promise<StoredTableData[]> {
   return Promise.all(
     STORED_TABLES.map(async (spec): Promise<StoredTableData> => {
       try {
-        const columns = [...new Set([...spec.columns.map((c) => c.key), spec.readAt])].join(',');
-        const { data, error } = await supabase.from(spec.table).select(columns).order(spec.readAt, { ascending: false }).limit(LIMIT);
+        const columns = [...new Set([...spec.columns.map((c) => c.key), spec.readAt, ...(spec.rowProvenance ? ['source_name', 'source_url', 'read_at'] : []), ...(spec.table === 'event_risks' ? ['source_event_ids'] : [])])].join(',');
+        let { data, error } = await supabase.from(spec.table).select(columns).order(spec.readAt, { ascending: false }).limit(LIMIT);
+        if (error && spec.rowProvenance && ['PGRST204', '42703'].includes(error.code) &&
+            /source_name|source_url|read_at|source_event_ids/.test(error.message)) {
+          ({ data, error } = await supabase.from(spec.table)
+            .select([...new Set([...spec.columns.map((c) => c.key), spec.readAt])].join(','))
+            .order(spec.readAt, { ascending: false }).limit(LIMIT));
+        }
         if (error || !data) return { spec, rows: [], readAt: null, unavailable: true };
         const rows = data as unknown as StoredRow[];
         return { spec, rows, readAt: newestRead(rows, spec.readAt), unavailable: false };

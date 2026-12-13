@@ -81,12 +81,17 @@ def run_fundamentals_worker(settings: Settings, repo: SupabaseRepository) -> dic
                     continue
 
                 # Persist snapshot to Supabase
-                snap_count = _persist_snapshot(repo, fundamentals, snapshot_date)
+                source = {
+                    "source_name": "Finnhub company profile and metrics",
+                    "source_url": "https://finnhub.io/docs/api/company-basic-financials",
+                    "read_at": datetime.now(timezone.utc).isoformat(),
+                }
+                snap_count = _persist_snapshot(repo, fundamentals, snapshot_date, source)
                 snapshots_persisted += snap_count
 
                 # Compute and persist valuation metrics
                 metrics = compute_valuation(fundamentals)
-                metrics_count = _persist_valuation_metrics(repo, metrics, snapshot_date)
+                metrics_count = _persist_valuation_metrics(repo, metrics, snapshot_date, source)
                 metrics_persisted += metrics_count
 
                 # Report what actually landed. This line used to claim "snapshot + metrics persisted"
@@ -156,6 +161,7 @@ def _persist_snapshot(
     repo: SupabaseRepository,
     fundamentals,
     snapshot_date: datetime,
+    source: dict[str, str] | None = None,
 ) -> int:
     """
     Persist fundamental snapshot to Supabase.
@@ -189,9 +195,11 @@ def _persist_snapshot(
             "ev_to_revenue": fundamentals.ev_to_revenue,
             "eps_growth": fundamentals.eps_growth,
             "snapshot_date": snapshot_date.isoformat(),
-            "source_name": "Finnhub company profile and metrics",
-            "source_url": "https://finnhub.io/docs/api/company-basic-financials",
-            "read_at": datetime.now(timezone.utc).isoformat(),
+            **(source or {
+                "source_name": "Finnhub company profile and metrics",
+                "source_url": "https://finnhub.io/docs/api/company-basic-financials",
+                "read_at": datetime.now(timezone.utc).isoformat(),
+            }),
         }
 
         upsert_with_provenance(repo.client, "fundamental_snapshots", record, "symbol,snapshot_date")
@@ -207,6 +215,7 @@ def _persist_valuation_metrics(
     repo: SupabaseRepository,
     metrics,
     snapshot_date: datetime,
+    source: dict[str, str] | None = None,
 ) -> int:
     """
     Persist valuation metrics to Supabase.
@@ -230,12 +239,14 @@ def _persist_valuation_metrics(
             "growth_durability_flag": metrics.growth_durability_flag,
             "quality_score": metrics.quality_score,
             "computed_at": snapshot_date.isoformat(),
+            **(source or {
+                "source_name": "Finnhub company profile and metrics",
+                "source_url": "https://finnhub.io/docs/api/company-basic-financials",
+                "read_at": datetime.now(timezone.utc).isoformat(),
+            }),
         }
 
-        repo.client.table("valuation_metrics").upsert(
-            record,
-            on_conflict="symbol,snapshot_date",
-        ).execute()
+        upsert_with_provenance(repo.client, "valuation_metrics", record, "symbol,snapshot_date")
 
         return 1
 

@@ -29,5 +29,5 @@ async function lookup(request: NextRequest, symbol: string) {
     return NextResponse.json({ valid: false, error: 'Too many lookups - wait a moment.' }, { status: 429 });
   }
   const raw = normaliseSymbol(symbol);
-  return NextResponse.json(await lookupMarketQuote(raw));
+  return NextResponse.json(await lookupMarketQuote(raw), { headers: { 'cache-control': 'private, no-store' } });
 }

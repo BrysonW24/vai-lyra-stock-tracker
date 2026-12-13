@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { missingLine } from '@/lib/reading-words';
 import { ChevronDown } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
-import { StatusBadge } from '@/components/StatusBadge';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
@@ -14,14 +13,16 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
 import { FigureSource } from '@/components/FigureSource';
+import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
-import { ActionStateChip } from '@/components/ActionStateChip';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
 interface TickerDetailProps {
   signal: SignalRow;
   /** The price chart. Rendered after the plain read, so price, score and meaning come first. */
   chart?: ReactNode;
+  /** The reader's holding or watch rule, when there is one. */
+  book?: ReactNode;
   /** Live-or-sample news + calendar context, resolved server-side by the page. */
   intel: Omit<TickerIntelProps, 'signal'>;
 }
@@ -77,8 +78,9 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) {
   const solo = intel.pageMode === 'solo';
+  const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
   return (
     <section className="space-y-3">
       <div className="terminal-panel rounded-panel px-3 py-3">
@@ -86,11 +88,6 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
-              <StatusBadge status={signal.status} />
-              <ActionStateChip actionState={signal.actionState} className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent" />
-              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">
-                {signal.lifecycleState.replaceAll('_', ' ')}
-              </span>
               <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
               <ShareButton
                 title={`${signal.symbol} on Lyra`}
@@ -100,17 +97,17 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </div>
             <p className="mt-1 text-sm text-ink-3">{signal.companyName}</p>
             <p className="mt-2 max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
-              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
+              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. {signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
-            <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} sample={signal.sample === true} />
+            <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} priceDay={signal.priceDay ?? signal.scoredDay} daily={signal.scoredOn === 'daily'} final={signal.priceFinal !== false} sample={signal.sample === true} />
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p><FigureSource id="A03" label="the daily move" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
-              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(solo ? signal.priceChange1d : signal.priceChange1h)}`}>{solo ? '' : `${formatSignedPercent(signal.priceChange1h)} / `}{formatSignedPercent(signal.priceChange1d)}</p>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{hasHourlyMove ? '1H / 1D' : '1D'}</p><FigureSource id="A03" label="the price movement" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
+              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(hasHourlyMove ? signal.priceChange1h : signal.priceChange1d)}`}>{hasHourlyMove ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}{formatSignedPercent(signal.priceChange1d)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
             <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
@@ -119,9 +116,12 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
         </div>
       </div>
 
+      {chart}
+      {book}
+
       <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
         <TickerInsightsPanel signal={signal} {...intel} />
-        <SetupScorecard signal={signal} />
+        <SetupScorecard signal={signal} solo={solo} />
       </div>
 
       <section className="terminal-panel rounded-panel p-4">
@@ -133,8 +133,6 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
       </section>
 
       <OutcomeHistoryPanel signalType={signal.signalType} signalStatus={signal.status} />
-
-      {chart}
 
       <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-0 [&::-webkit-details-marker]:hidden">
@@ -152,7 +150,16 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
                   <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
                     <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
-                    <span className="text-right text-ink-title">{formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</span>
+                    <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">
+                      {formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}
+                      <FigureSource
+                        id="A08"
+                        label="RSI"
+                        asOf={signal.scoredOn === 'daily' && signal.sample !== true ? signal.lastUpdated : null}
+                        sample={signal.sample === true}
+                        sourceText={isStoredRead(signal, solo) ? STORED_HOURLY_RSI_SOURCE : undefined}
+                      />
+                    </span>
                     <span className="inline-flex items-center gap-1 text-ink-3">MACD Hist <MetricHelp moduleId="macd-histogram" /></span>
                     <span className="text-right text-ink-title">{formatNumber(signal.macdHistogram, 2)} {trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</span>
                     <span className="inline-flex items-center gap-1 text-ink-3">Volume ratio <MetricHelp moduleId="volume-confirmation" /></span>

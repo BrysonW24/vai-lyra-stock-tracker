@@ -7,6 +7,7 @@ import { EXPLAIN_SIGNAL } from './explain-signal';
 import { FINDINGS_VIEW } from './findings-view';
 import { SCOUT_BRIEF } from './scout-brief';
 import { SMART_MONEY_EXTRACTION } from './smart-money';
+import { MARKET_STORY } from './market-story';
 
 export const PROMPTS = {
   chat: CHAT_ANSWER,
@@ -17,4 +18,5 @@ export const PROMPTS = {
   research_analyst: RESEARCH_ANALYST,
   trade_readiness: TRADE_READINESS,
   smart_money: SMART_MONEY_EXTRACTION,
+  market_story: MARKET_STORY,
 } as const satisfies Record<string, Pick<PromptSpec<never, unknown>, 'feature' | 'promptVersion'>>;

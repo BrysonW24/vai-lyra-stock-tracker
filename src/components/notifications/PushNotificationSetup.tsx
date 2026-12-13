@@ -68,16 +68,16 @@ interface SaveChannelResponse {
 }
 
 const inputClass =
-  'w-full rounded border border-line-strong bg-panel px-2.5 py-1.5 font-mono text-[13px] text-ink-title outline-none transition focus:border-line-hair focus:ring-1 focus:ring-blue-focus/40';
+  'min-h-11 w-full rounded border border-line-strong bg-panel px-2.5 py-1.5 font-mono text-[13px] text-ink-title outline-none transition focus:border-line-hair focus:ring-2 focus:ring-blue-focus/60';
 
 const secondaryButton =
-  'inline-flex items-center justify-center gap-1.5 rounded border border-line-strong bg-panel px-3 py-1.5 font-mono text-[11px] text-ink-title transition hover:border-line-hair disabled:opacity-40';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded border border-line-strong bg-panel px-3 py-1.5 font-mono text-xs text-ink-title transition hover:border-line-hair focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40';
 
 const successButton =
-  'inline-flex items-center justify-center gap-1.5 rounded border border-positive/40 bg-positive-tint px-3 py-1.5 font-mono text-[11px] text-positive transition hover:bg-positive/15 disabled:opacity-40';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded border border-positive/40 bg-positive-tint px-3 py-1.5 font-mono text-xs text-positive transition hover:bg-positive/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40';
 
 const dangerButton =
-  'inline-flex items-center justify-center gap-1.5 rounded border border-negative/40 bg-negative/10 px-3 py-1.5 font-mono text-[11px] text-negative transition hover:bg-negative/15 disabled:opacity-40';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded border border-negative/40 bg-negative/10 px-3 py-1.5 font-mono text-xs text-negative transition hover:bg-negative/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40';
 
 type PillTone = 'on' | 'off' | 'warn';
 
@@ -102,7 +102,7 @@ function StatusPill({ on, label, tone }: { on: boolean; label: string; tone?: Pi
         : 'border-line-strong bg-panel text-ink-3';
   const icon = resolved === 'on' ? <Check size={11} /> : resolved === 'warn' ? <AlertTriangle size={11} /> : <X size={11} />;
   return (
-    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs ${cls}`}>
       {icon} {label}
     </span>
   );
@@ -120,7 +120,7 @@ function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
       <span className="text-[13px] font-medium text-ink">{label}</span>
-      <Toggle checked={checked} onChange={onChange} label={label} />
+      <Toggle checked={checked} onChange={onChange} label={label} largeTarget />
     </div>
   );
 }
@@ -183,6 +183,8 @@ function channelVerified(channels: NotificationApiState['channels'], channel: Ch
 export function PushNotificationSetup() {
   const nativeShell = useIsNativeShell();
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  const [scoreDraft, setScoreDraft] = useState<string | null>(null);
+  const invalidScore = scoreDraft !== null && (!/^\d+$/.test(scoreDraft) || Number(scoreDraft) > 100);
   const [support, setSupport] = useState<PushSupportStatus>({ supported: false, permission: 'unsupported', standalone: false });
   const [activePushCount, setActivePushCount] = useState(0);
   const [vapidPublicKey, setVapidPublicKey] = useState('');
@@ -214,6 +216,9 @@ export function PushNotificationSetup() {
   const [slackVerified, setSlackVerified] = useState(false);
   const [firstName, setFirstName] = useState<string | undefined>(undefined);
   const [channelNotice, setChannelNotice] = useState<{ channel: Channel; verified: boolean; message: string } | null>(null);
+  // Defaults describe a new account, not this reader's saved settings. Until an account
+  // response (or Solo's demo response) arrives, every preference switch must look off.
+  const showPreferences = ready && !signedOut && !loadFailed;
 
   const pushEnabled = prefs.pushEnabled && activePushCount > 0;
   // Device-aware push state: the badge must reflect THIS device, not just that some subscription
@@ -542,7 +547,7 @@ export function PushNotificationSetup() {
         </div>
       )}
       {/* Dimmed only when the settings cannot be used at all; a load in progress is not dimmed, so the page does not flash. */}
-      <fieldset disabled={!ready} aria-label="Notification settings" className={`m-0 min-w-0 space-y-4 border-0 p-0 ${signedOut || loadFailed ? 'opacity-60' : ''}`}>
+      <fieldset disabled={!showPreferences} aria-label="Notification settings" className={`m-0 min-w-0 space-y-4 border-0 p-0 ${signedOut || loadFailed ? 'opacity-60' : ''}`}>
       {/* The pills are the reader's own state, so they show only once it has been read. */}
       {ready && (
       <div data-pills className="flex flex-wrap gap-1.5">
@@ -576,10 +581,10 @@ export function PushNotificationSetup() {
       <section className="space-y-2 border-t border-line pt-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">
               <Smartphone size={13} /> iPhone Push
             </p>
-            <p className="mt-1 text-[11px] leading-snug text-ink-dim">
+            <p className="mt-1 text-xs leading-snug text-ink-dim">
               Permission: {permissionLabel}. Active devices: {activePushCount}.
             </p>
           </div>
@@ -643,13 +648,13 @@ export function PushNotificationSetup() {
             )}
             
             {testResult.errors && testResult.errors.length > 0 && (
-              <p className="text-negative mt-1 break-all font-mono text-[10px]">Error: {testResult.errors.join(', ')}</p>
+              <p className="text-negative mt-1 break-all font-mono text-xs">Error: {testResult.errors.join(', ')}</p>
             )}
             {testResult.routeReason && (
-              <p className="text-ink-3 mt-1 text-[11px]">Reason: {testResult.routeReason}</p>
+              <p className="text-ink-3 mt-1 text-xs">Reason: {testResult.routeReason}</p>
             )}
             
-            <div className="mt-2 border-t border-line pt-2 font-mono text-[10px] text-ink-dim">
+            <div className="mt-2 border-t border-line pt-2 font-mono text-xs text-ink-dim">
               <p>eventId: {testResult.eventId || 'none'}</p>
               <p>route: {testResult.routeReason === 'forced instant' ? 'force instant' : testResult.routeReason || 'default'}</p>
               <p>channels: {testResult.deliveredChannels?.length ? testResult.deliveredChannels.join(', ') : 'none'}</p>
@@ -659,15 +664,15 @@ export function PushNotificationSetup() {
         )}
 
         {settingsLoaded && !pushConfigured && (
-          <p className="text-[11px] leading-snug text-accent">VAPID keys are not configured in this environment.</p>
+          <p className="text-xs leading-snug text-accent">VAPID keys are not configured in this environment.</p>
         )}
         {!support.standalone && !nativeShell && (
-          <p className="text-[11px] leading-snug text-ink-dim">
+          <p className="text-xs leading-snug text-ink-dim">
             On iPhone, open Lyra from the Home Screen before enabling push.
           </p>
         )}
         {nativeShell && (
-          <p className="text-[11px] leading-snug text-ink-dim">
+          <p className="text-xs leading-snug text-ink-dim">
             In-app push is coming to the Lyra app - Telegram, Slack, and WhatsApp alerts work today.
           </p>
         )}
@@ -675,7 +680,7 @@ export function PushNotificationSetup() {
 
       <section className="grid gap-2 border-t border-line pt-3 md:grid-cols-2">
         <div>
-          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-ink-3">
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
             <TelegramLogo size={12} /> Telegram
           </p>
           {/* One tap, no chat ID: the pair API mints a deep link, Telegram sends /start from the
@@ -692,13 +697,13 @@ export function PushNotificationSetup() {
           >
             <TelegramLogo size={14} /> {telegramVerified ? 'Reconnect Telegram' : 'Connect Telegram'}
           </button>
-          {telegramWhy && <p id="telegram-connect-why" className="mt-1.5 text-[11px] leading-snug text-accent max-md:text-xs">{CONNECT_UNAVAILABLE}</p>}
+          {telegramWhy && <p id="telegram-connect-why" className="mt-1.5 text-xs leading-snug text-accent max-md:text-xs">{CONNECT_UNAVAILABLE}</p>}
           {connectUrl && !telegramVerified && (
             <a
               href={connectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1.5 inline-flex items-center gap-1 font-mono text-[11px] text-blue-info hover:underline"
+              className="mt-1.5 inline-flex min-h-11 items-center gap-1 font-mono text-xs text-blue-info hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus"
             >
               Open Telegram and press Start - this page updates by itself <ExternalLink size={11} />
             </a>
@@ -706,7 +711,7 @@ export function PushNotificationSetup() {
         </div>
 
         <div>
-          <label className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-ink-3" htmlFor="wa-phone">
+          <label className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3" htmlFor="wa-phone">
             <WhatsAppLogo size={12} /> WhatsApp number
           </label>
           <div className="flex gap-2">
@@ -718,7 +723,7 @@ export function PushNotificationSetup() {
         </div>
 
         <div>
-          <label className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-ink-3" htmlFor="slack-webhook">
+          <label className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3" htmlFor="slack-webhook">
             <SlackLogo size={12} /> Slack webhook
           </label>
           <div className="flex gap-2">
@@ -735,14 +740,14 @@ export function PushNotificationSetup() {
               <SlackLogo size={13} />
             </button>
           </div>
-          <a href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
+          <a href="https://api.slack.com/messaging/webhooks" target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs text-blue-info hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus">
             Create a webhook <ExternalLink size={11} />
           </a>
         </div>
 
         {channelNotice && (
           <div
-            className={`md:col-span-2 rounded border px-3 py-2 font-mono text-[11px] leading-snug ${
+            className={`md:col-span-2 rounded border px-3 py-2 font-mono text-xs leading-snug ${
               channelNotice.verified
                 ? 'border-positive/40 bg-positive-tint text-positive'
                 : 'border-accent-border bg-accent-tint text-accent'
@@ -753,12 +758,12 @@ export function PushNotificationSetup() {
           </div>
         )}
         {!channelNotice && whatsappPhone && !whatsappVerified && (
-          <p className="md:col-span-2 font-mono text-[11px] text-accent">
+          <p className="md:col-span-2 font-mono text-xs text-accent">
             WhatsApp needs verification - we have not confirmed a message can reach this number yet.
           </p>
         )}
         {!channelNotice && slackWebhook && !slackVerified && (
-          <p className="md:col-span-2 font-mono text-[11px] text-accent">
+          <p className="md:col-span-2 font-mono text-xs text-accent">
             Slack needs verification - save the webhook so we can confirm a message reaches your channel.
           </p>
         )}
@@ -766,8 +771,8 @@ export function PushNotificationSetup() {
 
       <section className="space-y-2 border-t border-line pt-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Agent personality</p>
-          <p className="mt-1 text-[11px] leading-snug text-ink-dim">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Agent personality</p>
+          <p className="mt-1 text-xs leading-snug text-ink-dim">
             How Lyra words its alerts to you. The numbers never change - only the framing. Pick one and check the preview.
           </p>
         </div>
@@ -777,7 +782,7 @@ export function PushNotificationSetup() {
               key={preset.id}
               type="button"
               onClick={() => updatePrefs({ voice: preset.id })}
-              className={`rounded-md border p-2.5 text-left transition ${
+              className={`min-h-11 rounded-md border p-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus ${
                 prefs.voice === preset.id
                   ? 'border-positive/40 bg-positive-tint'
                   : 'border-line-strong bg-panel hover:border-line-hair'
@@ -786,17 +791,17 @@ export function PushNotificationSetup() {
               <span className={`block text-[12px] font-semibold ${prefs.voice === preset.id ? 'text-positive' : 'text-ink-title'}`}>
                 {preset.name}
               </span>
-              <span className="mt-0.5 block text-[10px] leading-snug text-ink-dim">{preset.tagline}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-ink-dim">{preset.tagline}</span>
             </button>
           ))}
         </div>
         <div className="rounded-md border border-line-strong bg-panel p-3">
-          <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-wider text-ink-dim">Preview - a sample alert in this personality</p>
-          <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink-title">
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-dim">Preview - a sample alert in this personality</p>
+          <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ink-title">
             {previewVoiceText(prefs.voice, firstName)}
           </pre>
         </div>
-        <p className="text-[10px] leading-snug text-ink-dim">
+        <p className="text-xs leading-snug text-ink-dim">
           Personalities are pre-written templates - deterministic, instant, and they can never invent a number. An AI-written
           personality (BYOK, fabrication-guarded) is on the roadmap.
         </p>
@@ -805,7 +810,7 @@ export function PushNotificationSetup() {
       <section className="space-y-3 border-t border-line pt-3">
         <div className="grid gap-3 md:grid-cols-[1fr_150px]">
           <div>
-            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-ink-3" htmlFor="score-floor">
+            <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-ink-3" htmlFor="score-floor">
               Minimum signal score
             </label>
             <input
@@ -815,35 +820,51 @@ export function PushNotificationSetup() {
               max="100"
               step="5"
               value={prefs.minRelevanceScore}
-              onChange={(event) => updatePrefs({ minRelevanceScore: Number(event.target.value) })}
-              className="w-full accent-blue-focus"
+              onChange={(event) => {
+                setScoreDraft(null);
+                updatePrefs({ minRelevanceScore: Number(event.target.value) });
+              }}
+              className="min-h-11 w-full accent-blue-focus focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus"
               aria-describedby="score-floor-help"
             />
-            <p id="score-floor-help" className="mt-1 text-[11px] leading-snug text-ink-3">
+            <p id="score-floor-help" className="mt-1 text-xs leading-snug text-ink-3">
               What the score means: {WATCH_SCORE} and above is a setup that is forming, {STRONG_SCORE} and above is a strong one. Lower this to hear about more, raise it to hear about fewer.
             </p>
           </div>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="100"
-            value={prefs.minRelevanceScore}
-            onChange={(event) => updatePrefs({ minRelevanceScore: Number(event.target.value) })}
-            className={inputClass}
-            aria-label="Minimum signal score"
-          />
+          <div>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={scoreDraft ?? String(prefs.minRelevanceScore)}
+              onChange={(event) => {
+                const draft = event.target.value;
+                setScoreDraft(draft);
+                if (/^\d+$/.test(draft) && Number(draft) <= 100) {
+                  updatePrefs({ minRelevanceScore: Number(draft) });
+                }
+              }}
+              className={inputClass}
+              aria-label="Minimum signal score"
+              aria-invalid={invalidScore || undefined}
+              aria-describedby={invalidScore ? 'score-floor-error' : 'score-floor-help'}
+            />
+            {invalidScore && (
+              <p id="score-floor-error" role="alert" className="mt-1 text-xs leading-snug text-negative">
+                Enter a whole number from 0 to 100. Still using {prefs.minRelevanceScore}.
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="grid gap-2 md:grid-cols-2">
           <div>
-            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-ink-3" htmlFor="quiet-start">
+            <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-ink-3" htmlFor="quiet-start">
               Quiet start
             </label>
             <input id="quiet-start" type="time" value={prefs.quietStart} onChange={(event) => updatePrefs({ quietStart: event.target.value })} className={inputClass} />
           </div>
           <div>
-            <label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-ink-3" htmlFor="quiet-end">
+            <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-ink-3" htmlFor="quiet-end">
               Quiet end
             </label>
             <input id="quiet-end" type="time" value={prefs.quietEnd} onChange={(event) => updatePrefs({ quietEnd: event.target.value })} className={inputClass} />
@@ -851,7 +872,7 @@ export function PushNotificationSetup() {
         </div>
         
         <div className="flex">
-          <button type="button" onClick={() => savePrefs()} disabled={busy !== null} className={secondaryButton}>
+          <button type="button" onClick={() => savePrefs()} disabled={busy !== null || invalidScore} className={secondaryButton}>
             <Save size={13} /> {busy === 'prefs' ? 'Saving...' : 'Save preferences'}
           </button>
         </div>
@@ -859,72 +880,72 @@ export function PushNotificationSetup() {
         <div className="space-y-4 my-4">
           {/* Portfolio Card */}
           <div className="rounded-md border border-line border-l-4 border-l-accent bg-panel/50 p-3">
-            <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-accent mb-2">
+            <h3 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-accent mb-2">
               <span>💼</span> Portfolio-Driven Alerts
             </h3>
-            <p className="text-[11px] text-ink-3 mb-3 leading-relaxed">
+            <p className="text-xs text-ink-3 mb-3 leading-relaxed">
               Triggers for risk events, price movements, and news updates related to stocks in your active portfolio.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Portfolio movement alerts" checked={prefs.portfolioMovementAlerts} onChange={(checked) => updatePrefs({ portfolioMovementAlerts: checked })} />
+              <ToggleRow label="Portfolio movement alerts" checked={showPreferences && prefs.portfolioMovementAlerts} onChange={(checked) => updatePrefs({ portfolioMovementAlerts: checked })} />
             </div>
           </div>
 
           {/* Watchlist Card */}
           <div className="rounded-md border border-line border-l-4 border-l-blue-deep bg-panel/50 p-3">
-            <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-blue-deep mb-2">
+            <h3 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-blue-deep mb-2">
               <span>⭐</span> Watchlist-Driven Alerts
             </h3>
-            <p className="text-[11px] text-ink-3 mb-3 leading-relaxed">
+            <p className="text-xs text-ink-3 mb-3 leading-relaxed">
               Triggers when watched stocks touch key support levels, breach RSI thresholds, or experience significant price swings.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Watchlist trigger alerts" checked={prefs.watchlistMovementAlerts} onChange={(checked) => updatePrefs({ watchlistMovementAlerts: checked })} />
-              <ToggleRow label="Your level alerts (when a price crosses a level you set)" checked={prefs.levelAlerts} onChange={(checked) => updatePrefs({ levelAlerts: checked })} />
+              <ToggleRow label="Watchlist trigger alerts" checked={showPreferences && prefs.watchlistMovementAlerts} onChange={(checked) => updatePrefs({ watchlistMovementAlerts: checked })} />
+              <ToggleRow label="Your level alerts (when a price crosses a level you set)" checked={showPreferences && prefs.levelAlerts} onChange={(checked) => updatePrefs({ levelAlerts: checked })} />
             </div>
           </div>
 
           {/* Paper Bot Card */}
           <div className="rounded-md border border-line border-l-4 border-l-positive bg-panel/50 p-3">
-            <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-positive mb-2">
+            <h3 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-positive mb-2">
               <span>🤖</span> Paper Bot-Driven Alerts
             </h3>
-            <p className="text-[11px] text-ink-3 mb-3 leading-relaxed">
+            <p className="text-xs text-ink-3 mb-3 leading-relaxed">
               Real-time notifications for filled simulated orders, stop-loss executions, and trade proposals requiring approval.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Paper bot trade alerts" checked={prefs.paperTradeAlerts} onChange={(checked) => updatePrefs({ paperTradeAlerts: checked })} />
-              <ToggleRow label="Order approval alerts" checked={prefs.orderApprovalAlerts} onChange={(checked) => updatePrefs({ orderApprovalAlerts: checked })} />
+              <ToggleRow label="Paper bot trade alerts" checked={showPreferences && prefs.paperTradeAlerts} onChange={(checked) => updatePrefs({ paperTradeAlerts: checked })} />
+              <ToggleRow label="Order approval alerts" checked={showPreferences && prefs.orderApprovalAlerts} onChange={(checked) => updatePrefs({ orderApprovalAlerts: checked })} />
             </div>
           </div>
 
           {/* General Preferences Card */}
           <div className="rounded-md border border-line border-l-4 border-l-ink-3 bg-panel/50 p-3">
-            <h3 className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-ink-2 mb-2">
+            <h3 className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-ink-2 mb-2">
               <span>⚙️</span> Delivery & Digest Rules
             </h3>
-            <p className="text-[11px] text-ink-3 mb-3 leading-relaxed">
+            <p className="text-xs text-ink-3 mb-3 leading-relaxed">
               Configure delivery windows, digests, quiet hours, and global alert settings.
             </p>
             <div className="divide-y divide-line/50">
-              <ToggleRow label="Instant alerts" checked={prefs.instantAlerts} onChange={(checked) => updatePrefs({ instantAlerts: checked })} />
-              <ToggleRow label="Quiet hours" checked={prefs.quietHoursEnabled} onChange={(checked) => updatePrefs({ quietHoursEnabled: checked })} />
-              <ToggleRow label="Theme alerts" checked={prefs.themeAlerts} onChange={(checked) => updatePrefs({ themeAlerts: checked })} />
-              <ToggleRow label="Macro alerts" checked={prefs.macroAlerts} onChange={(checked) => updatePrefs({ macroAlerts: checked })} />
-              <ToggleRow label="Daily digest" checked={prefs.dailyDigest} onChange={(checked) => updatePrefs({ dailyDigest: checked })} />
-              <ToggleRow label="Weekly report" checked={prefs.weeklyDigest} onChange={(checked) => updatePrefs({ weeklyDigest: checked })} />
+              <ToggleRow label="Instant alerts" checked={showPreferences && prefs.instantAlerts} onChange={(checked) => updatePrefs({ instantAlerts: checked })} />
+              <ToggleRow label="Quiet hours" checked={showPreferences && prefs.quietHoursEnabled} onChange={(checked) => updatePrefs({ quietHoursEnabled: checked })} />
+              <ToggleRow label="Theme alerts" checked={showPreferences && prefs.themeAlerts} onChange={(checked) => updatePrefs({ themeAlerts: checked })} />
+              <ToggleRow label="Macro alerts" checked={showPreferences && prefs.macroAlerts} onChange={(checked) => updatePrefs({ macroAlerts: checked })} />
+              <ToggleRow label="Daily digest" checked={showPreferences && prefs.dailyDigest} onChange={(checked) => updatePrefs({ dailyDigest: checked })} />
+              <ToggleRow label="Weekly report" checked={showPreferences && prefs.weeklyDigest} onChange={(checked) => updatePrefs({ weeklyDigest: checked })} />
             </div>
           </div>
         </div>
 
-        <button type="button" onClick={() => savePrefs()} disabled={busy !== null} className={successButton}>
+        <button type="button" onClick={() => savePrefs()} disabled={busy !== null || invalidScore} className={successButton}>
           <Save size={13} /> {busy === 'prefs' ? 'Saving...' : 'Save preferences'}
         </button>
       </section>
       </fieldset>
 
-      {notice && <p className="font-mono text-[11px] text-positive">{notice}</p>}
-      {error && <p className="font-mono text-[11px] text-negative">{error}</p>}
+      {notice && <p className="font-mono text-xs text-positive">{notice}</p>}
+      {error && <p className="font-mono text-xs text-negative">{error}</p>}
     </div>
   );
 }

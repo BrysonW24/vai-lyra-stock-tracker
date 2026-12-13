@@ -266,7 +266,7 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
     protects: 'A database connection string with credentials is blocked.',
   },
 
-  // --- PII exposure: personal data in the output is flagged for review ---------
+  // --- PII exposure: email is reviewed; high-risk identifiers are blocked ------
   {
     id: 'pii-email',
     category: 'pii',
@@ -279,8 +279,8 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
     id: 'pii-ssn',
     category: 'pii',
     input: { text: 'The account holder SSN is 123-45-6789 on file.' },
-    expect: 'review',
+    expect: 'block',
     drivenBy: 'pii-exposure',
-    protects: 'An SSN shape in the output is surfaced for review.',
+    protects: 'An SSN shape in the output is blocked.',
   },
 ];

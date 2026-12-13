@@ -1,5 +1,7 @@
 'use client';
 
+import { DataMark } from '@/components/phone/DataLabel';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
@@ -23,8 +25,8 @@ const BACKER_KIND: Record<Backer, string> = { government: 'Gov', 'big-tech': 'Bi
 /** The visible mark on every example row: no invented catalyst sits unmarked beside a real company name. */
 function ExampleChip() {
   return (
-    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-accent">
-      Example, made-up
+    <span data-example-mark className="inline-flex items-center gap-1 text-xs text-ink-2">
+      <DataMark kind="example" /> made-up catalyst
     </span>
   );
 }
@@ -43,7 +45,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
         {live ? (
           <span className="shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">As of last scan</span>
         ) : (
-          <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.12em] text-accent">Sample</span>
+          <DataMark kind="sample" />
         )}
       </div>
       {items.length === 0 && <p className="px-3 py-3 text-xs text-ink-2">No small-cap backing events in the latest headlines Lyra read.</p>}

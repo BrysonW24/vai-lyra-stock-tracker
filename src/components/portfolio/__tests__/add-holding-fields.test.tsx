@@ -10,7 +10,11 @@ import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { holdingProblems } from '@/components/forms/checks';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
-const hoisted = vi.hoisted(() => ({ account: false }));
+const hoisted = vi.hoisted(() => ({ account: false, listing: 'valid' as 'valid' | 'invalid' | 'unavailable' }));
+vi.mock('@/lib/request-quote', () => ({ requestTickerLookup: async () => {
+  if (hoisted.listing === 'unavailable') throw new Error('lookup unavailable');
+  return new Response(JSON.stringify({ valid: hoisted.listing === 'valid' }));
+} }));
 vi.mock('@/lib/supabase/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
   isSupabaseConfigured: () => hoisted.account,
@@ -21,6 +25,7 @@ let writes: string[] = [];
 beforeEach(() => {
   writes = [];
   hoisted.account = false;
+  hoisted.listing = 'valid';
   installMemoryStorage();
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method && init.method !== 'GET') writes.push(url);
@@ -43,6 +48,31 @@ const errorOf = (placeholder: string) => {
 const stored = () => JSON.parse(window.localStorage.getItem('lyra.portfolio.holdings') ?? '[]') as Array<{ symbol: string; quantity: number }>;
 
 describe('add holding, wrong entries', () => {
+  it('names an unknown Solo listing beside its ticker and leaves the book unchanged', async () => {
+    hoisted.listing = 'invalid';
+    render(<AddHoldingForm />);
+    type('Ticker', 'ZZZZQ');
+    type('Quantity', '5');
+    type('Average buy price', '12');
+    add();
+    await waitFor(() => expect(errorOf('Ticker')).toBe('No market listing found for this ticker.'));
+    expect(box('Ticker').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(box('Ticker'));
+    expect(stored()).toEqual([]);
+    expect(document.body.textContent).not.toMatch(/storage permissions/i);
+  });
+
+  it('does not save a holding when the listing check is unavailable', async () => {
+    hoisted.listing = 'unavailable';
+    render(<AddHoldingForm />);
+    type('Ticker', 'NVDA');
+    type('Quantity', '5');
+    type('Average buy price', '12');
+    add();
+    expect(await screen.findByText('Could not check this ticker right now. Try again before saving.')).toBeTruthy();
+    expect(stored()).toEqual([]);
+  });
+
   it('says what is wrong under each box, and saves nothing', async () => {
     render(<AddHoldingForm />);
     type('Ticker', 'ZZ ZZ');

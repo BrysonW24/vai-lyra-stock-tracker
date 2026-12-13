@@ -160,16 +160,32 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const [botInterest, setBotInterest] = useState(false);
   const [agentActions, setAgentActions] = useState(false);
   const [serverDeleteBusy, setServerDeleteBusy] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<string | null>(null);
   const [privacyNote, setPrivacyNote] = useState<string | null>(null);
+  const deleteOpenerRef = useRef<HTMLButtonElement>(null);
+  const deleteInputRef = useRef<HTMLInputElement>(null);
+  const deleteOpen = deleteConfirmation !== null;
+  useEffect(() => {
+    if (deleteOpen) deleteInputRef.current?.focus();
+  }, [deleteOpen]);
   const [clearOpen, setClearOpen] = useState(false);
   const closeClear = useCallback(() => setClearOpen(false), []);
   // Export and delete act on an account; a reader with no session has none to export or delete.
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const canChangeAiSettings = soloMode || signedIn === true;
   useEffect(() => {
-    const supabase = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
-    if (!supabase) return;
+    if (!isSupabaseConfigured()) return;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setSignedIn(false);
+      return;
+    }
     let live = true;
-    supabase.auth.getSession().then(({ data }) => live && setSignedIn(Boolean(data.session))).catch(() => undefined);
+    supabase.auth.getSession().then(({ data }) => {
+      if (live) setSignedIn(Boolean(data.session));
+    }).catch(() => {
+      if (live) setSignedIn(false);
+    });
     return () => {
       live = false;
     };
@@ -356,7 +372,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   // DELETE /api/account (lib/person-data: every store, then the account). Honest backing for the
   // privacy promise, distinct from the local-only wipe above.
   async function deleteServerAccount() {
-    if (!window.confirm(DELETE_ACCOUNT_PROMPT)) return;
+    if (deleteConfirmation !== 'DELETE' || serverDeleteBusy) return;
     setServerDeleteBusy(true);
     setPrivacyNote(null);
     try {
@@ -364,23 +380,25 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (res.ok && data.ok) {
         clearAllLocalData();
+        setDeleteConfirmation(null);
         setPrivacyNote('Your account and what it held were deleted. Signing you out...');
         setTimeout(() => { window.location.href = '/'; }, 1600);
-      } else {
-        setPrivacyNote(data.error || 'Could not delete server data. Please try again.');
+        return;
       }
+      setPrivacyNote(data.error || 'Could not delete server data. Please try again.');
     } catch {
       setPrivacyNote('Could not reach the server. Please try again.');
-    } finally {
-      setServerDeleteBusy(false);
     }
+    setServerDeleteBusy(false);
   }
 
   return (
     <div className="space-y-2.5">
       <div className="terminal-panel rounded-panel px-3 py-2.5">
         <h1 className={pageTitleClass}>{sectionHeader.title}</h1>
-        {section === 'ai' && !statusSettled ? null : <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{sectionHeader.subtitle}</p>}
+        {(section !== 'ai' || (statusSettled && canChangeAiSettings)) && (
+          <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{sectionHeader.subtitle}</p>
+        )}
       </div>
 
       <div className={section === 'account' ? 'grid gap-2.5 lg:grid-cols-2' : 'space-y-2.5'}>
@@ -537,7 +555,20 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         </Panel>
         )}
 
-        {section === 'ai' && (
+        {section === 'ai' && !canChangeAiSettings && (
+          <Panel icon={BrainCircuit} title="AI assistance" subtitle="">
+            {signedIn === null ? (
+              <p role="status" className="text-sm text-ink-2">Checking your sign-in…</p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-ink-2">Sign in to change AI settings on this site.</p>
+                <a href="/auth/login" className={`${buttonPrimary} min-h-11`}>Sign in</a>
+              </div>
+            )}
+          </Panel>
+        )}
+
+        {section === 'ai' && canChangeAiSettings && (
         <div id="ai-settings" className="scroll-mt-4">
           <Panel
             icon={BrainCircuit}
@@ -753,7 +784,8 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         )}
 
         {section === 'account' && (
-        <Panel icon={Trash2} title="Data &amp; privacy" subtitle="See it, keep it, or delete it - your call.">
+        <>
+        <Panel icon={ShieldCheck} title="Data &amp; privacy" subtitle="See what Lyra keeps and download a copy.">
           <div className="space-y-3">
             <p className="text-xs leading-relaxed text-ink-2">
               {soloMode
@@ -770,28 +802,81 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
               </button>
               {isSupabaseConfigured() && signedIn && (
-                <>
-                  <a
-                    href="/api/account/export"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint"
-                  >
-                    <ClipboardPaste size={13} /> Export my data
-                  </a>
-                  <button
-                    type="button"
-                    onClick={deleteServerAccount}
-                    disabled={serverDeleteBusy}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
-                  >
-                    <Trash2 size={13} /> {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
-                  </button>
-                </>
+                <a
+                  href="/api/account/export"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint"
+                >
+                  <ClipboardPaste size={13} /> Export my data
+                </a>
               )}
             </div>
-            {privacyNote && <p className="text-[11px] leading-snug text-accent">{privacyNote}</p>}
             {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
           </div>
         </Panel>
+        {isSupabaseConfigured() && signedIn && (
+          <Panel icon={Trash2} title="Danger zone" subtitle="Permanently delete your Lyra account and its data.">
+            <button
+              type="button"
+              ref={deleteOpenerRef}
+              aria-expanded={deleteOpen}
+              disabled={serverDeleteBusy}
+              onClick={() => {
+                if (deleteOpen) deleteInputRef.current?.focus();
+                else setDeleteConfirmation('');
+              }}
+              className="inline-flex min-h-11 items-center rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
+            >
+              Review account deletion
+            </button>
+            {deleteOpen && (
+              <form
+                className="mt-3 space-y-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void deleteServerAccount();
+                }}
+              >
+                <p id="account-delete-effects" className="text-sm leading-relaxed text-ink-2">{DELETE_ACCOUNT_PROMPT}</p>
+                <label className="block max-w-xs space-y-1">
+                  <span className="block text-sm font-medium text-ink">Type DELETE to confirm</span>
+                  <input
+                    ref={deleteInputRef}
+                    value={deleteConfirmation}
+                    onChange={(event) => setDeleteConfirmation(event.target.value)}
+                    aria-describedby="account-delete-effects"
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={serverDeleteBusy}
+                    className="min-h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-sm text-ink"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={serverDeleteBusy}
+                    onClick={() => {
+                      setDeleteConfirmation(null);
+                      setPrivacyNote(null);
+                      deleteOpenerRef.current?.focus();
+                    }}
+                    className="min-h-11 rounded-cell border border-line-strong bg-panel px-3 text-xs font-medium text-ink disabled:opacity-40"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={deleteConfirmation !== 'DELETE' || serverDeleteBusy}
+                    className="min-h-11 rounded-cell border border-negative/40 bg-negative/10 px-3 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
+                  >
+                    {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
+                  </button>
+                </div>
+              </form>
+            )}
+            {privacyNote && <p role="status" className="mt-2 text-sm leading-snug text-ink-2">{privacyNote}</p>}
+          </Panel>
+        )}
+        </>
         )}
       </div>
 

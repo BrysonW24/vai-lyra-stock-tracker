@@ -7,52 +7,36 @@
  *
  * node scripts/lib/slot-watch.mjs <wrapperPid> <groupPid> <lockDir>
  */
-import fs from 'node:fs';
-import path from 'node:path';
+import { groupAlive, pidAlive, releaseOrphan } from './test-slot.mjs';
 
 const [wrapperArg, groupArg, lockDir] = process.argv.slice(2);
 const wrapper = Number(wrapperArg);
 const group = Number(groupArg);
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
-};
-const groupAlive = () => {
-  try {
-    process.kill(-group, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
-};
 
 if (!(wrapper > 0 && group > 1 && lockDir)) process.exit(2);
 
-const timer = setInterval(() => {
-  if (!groupAlive()) process.exit(0); // the command ended normally
-  if (alive(wrapper)) return;
+function signalGroup(signal) {
   try {
-    process.kill(-group, 'SIGTERM');
+    process.kill(-group, signal);
   } catch {
-    /* gone */
+    /* already gone */
   }
-  setTimeout(() => {
-    try {
-      process.kill(-group, 'SIGKILL');
-    } catch {
-      /* gone */
-    }
-    try {
-      const info = JSON.parse(fs.readFileSync(path.join(lockDir, 'info.json'), 'utf8'));
-      if (info.pid === wrapper) fs.rmSync(lockDir, { recursive: true, force: true });
-    } catch {
-      /* not ours to free */
-    }
-    process.exit(0);
-  }, 5000);
-  clearInterval(timer);
-}, 2000);
+}
+
+let terminateAt = null;
+let killed = false;
+const timer = setInterval(() => {
+  if (!groupAlive(group)) {
+    releaseOrphan(lockDir, wrapper, group);
+    clearInterval(timer);
+    return;
+  }
+  if (pidAlive(wrapper)) return;
+  if (terminateAt === null) {
+    terminateAt = Date.now();
+    signalGroup('SIGTERM');
+  } else if (!killed && Date.now() - terminateAt >= 5000) {
+    killed = true;
+    signalGroup('SIGKILL');
+  }
+}, 250);

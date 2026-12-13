@@ -8,6 +8,7 @@ Entry point: run_intelligence_worker(settings, repo).
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Any
 
@@ -92,8 +93,13 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
         # scores for shape, but writes nothing.
         persisted_count = 0
         hype_count = 0
+        save_failures: list[str] = []
+        snapshot_enabled = os.getenv("ENABLE_NEWS_TAG_SNAPSHOT") == "true"
         if provider.is_live:
-            persisted_count = _persist_news_to_supabase(repo, scored_items)
+            if snapshot_enabled and fetch_errors:
+                save_failures.append("news tag snapshot kept: provider fetch incomplete")
+            else:
+                persisted_count = _persist_news_to_supabase(repo, scored_items, save_failures, snapshot=snapshot_enabled)
             hype_count = _compute_and_persist_hype(repo, all_news)
         elif repo.enabled:
             logger.info("demo news provider (no FINNHUB_API_KEY) - fetched for shape, NOT persisted to live tables")
@@ -105,12 +111,19 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
         # (v0.42.0): this worker kept the pre-fix shape - persist helpers swallow, status
         # goes success - and could report a green night while writing zero rows. Only holds
         # for a LIVE provider: a demo run deliberately persists nothing (see above).
-        if repo.enabled and provider.is_live and len(scored_items) > 0 and persisted_count == 0:
+        if repo.enabled and provider.is_live and len(scored_items) > 0 and persisted_count == 0 and not snapshot_enabled:
             summary["status"] = "failed"
             summary["error"] = (
                 f"fetched {len(all_news)} news items but persisted 0 - every write was "
                 "rejected (see the warnings above for the database error)"
             )
+            logger.error(summary["error"])
+            return summary
+
+        # Part of the night saved and part did not: stored either way, but not a success, and the count says how much.
+        if save_failures:
+            summary["status"] = "failed"
+            summary["error"] = f"{len(save_failures)} save step(s) failed after {persisted_count} news items were stored: {save_failures[0]}"
             logger.error(summary["error"])
             return summary
 
@@ -180,9 +193,32 @@ def _score_news_items(
     return scored
 
 
+# One upsert of thousands of rows runs past the database's statement timeout (57014) and writes none of
+# them (row 630: news_items had 5,583 rows a day, ticker_news_map had none, ever). A small chunk finishes
+# well inside it. A chunk that fails is counted, the rest still go, and the run is then marked failed.
+NEWS_UPSERT_CHUNK = 200
+
+
+def _save_in_chunks(rows: list[dict[str, Any]], save: Any, label: str, failures: list[str], size: int = NEWS_UPSERT_CHUNK) -> int:
+    """Calls `save(chunk)` for each chunk of `size` rows; returns rows saved. A failed chunk adds one line to `failures`."""
+    saved = 0
+    for start in range(0, len(rows), size):
+        chunk = rows[start : start + size]
+        try:
+            result = save(chunk)
+            saved += len(result.data) if getattr(result, "data", None) is not None else len(chunk)
+        except Exception as error:  # noqa: BLE001 - one bad chunk must not lose the rest, and must not be hidden
+            failures.append(f"{label}: {len(chunk)} rows from {start} not saved ({error})")
+            logger.error(failures[-1])
+    return saved
+
+
 def _persist_news_to_supabase(
     repo: SupabaseRepository,
     scored_items: list[dict[str, Any]],
+    failures: list[str] | None = None,
+    *,
+    snapshot: bool = False,
 ) -> int:
     """
     Persist scored news items to Supabase.
@@ -191,6 +227,7 @@ def _persist_news_to_supabase(
     """
     if not repo.enabled or not scored_items:
         return 0
+    failures = failures if failures is not None else []
 
     try:
         client = repo.client
@@ -217,9 +254,26 @@ def _persist_news_to_supabase(
             articles[(item["headline"], item["source"])] = record
         records = list(articles.values())
 
+        if snapshot:
+            tickers_by_article: dict[tuple, set[str]] = {}
+            for item in scored_items:
+                key = (item["headline"], item["source"])
+                tickers_by_article.setdefault(key, set()).add(item["ticker"])
+            batch = [{**article, "tickers": sorted(tickers_by_article[key])} for key, article in articles.items()]
+            result = client.rpc("publish_news_tag_snapshot", {"batch": batch}).execute()
+            if type(result.data) is not int or result.data < 0:
+                raise RuntimeError("invalid snapshot publish acknowledgement")
+            logger.info("Published bounded news tag snapshot (%d new articles)", result.data)
+            return result.data
+
         if records:
-            result = client.table("news_items").upsert(records, on_conflict="headline,source").execute()
-            logger.info(f"Persisted {len(result.data)} news items to Supabase")
+            saved = _save_in_chunks(
+                records,
+                lambda chunk: client.table("news_items").upsert(chunk, on_conflict="headline,source", ignore_duplicates=True).execute(),
+                "news_items",
+                failures,
+            )
+            logger.info(f"Persisted {saved} of {len(records)} news items to Supabase")
 
             # Build ticker_news_map
             ticker_news: dict[tuple, dict] = {}
@@ -237,15 +291,20 @@ def _persist_news_to_supabase(
 
             if ticker_news:
                 ticker_rows = list(ticker_news.values())
-                client.table("ticker_news_map").upsert(
+                # Each row has one (ticker, headline, source) - deduped above - and never a news_id or symbol,
+                # so the other unique index, (news_id, symbol), sees only NULLs and cannot clash.
+                tagged = _save_in_chunks(
                     ticker_rows,
-                    on_conflict="ticker,headline,source",
-                ).execute()
-                logger.info(f"Persisted {len(ticker_news)} ticker_news_map entries")
+                    lambda chunk: client.table("ticker_news_map").upsert(chunk, on_conflict="ticker,headline,source", ignore_duplicates=True).execute(),
+                    "ticker_news_map",
+                    failures,
+                )
+                logger.info(f"Persisted {tagged} of {len(ticker_rows)} ticker_news_map entries")
 
-            return len(records)
+            return saved
         return 0
     except Exception as e:
+        failures.append(f"news_items: persistence stopped before all batches completed ({e})")
         logger.error(f"Failed to persist news to Supabase: {e}")
         return 0
 

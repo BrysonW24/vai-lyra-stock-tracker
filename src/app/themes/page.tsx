@@ -2,6 +2,7 @@ import { SampleNote } from '@/components/SampleNote';
 import { AppShell } from '@/components/AppShell';
 import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { getDashboardData } from '@/lib/data';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { getCapitalEvents, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 
 export const metadata = { title: 'World Radar' };
@@ -33,7 +34,7 @@ export default async function ThemesPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <SampleNote label="Written research, not a live feed">
-          Theme scores, bottlenecks and capital news were written up to June 2026. Only the momentum part of a company
+          Theme scores, bottlenecks and capital news were written up to {RESEARCH_AS_OF}. Only the momentum part of a company
           score comes from the scanner.
         </SampleNote>
         <ThemeRadar themes={themes} topBySlug={topBySlug} latestEventBySlug={latestEventBySlug} />

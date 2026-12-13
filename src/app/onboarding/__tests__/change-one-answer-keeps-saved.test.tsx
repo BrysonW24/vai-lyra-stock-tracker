@@ -11,6 +11,7 @@ import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { createInitialOnboardingState, DEFAULT_ALERTS } from '@/lib/onboarding';
+import { saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 
 let configured = false;
@@ -299,14 +300,37 @@ describe('Alerts when the saved choices cannot be read', () => {
 });
 
 describe('one question from "Change my setup"', () => {
-  it('ends after the picked question instead of walking on to the next', async () => {
-    saveLocalHoldings([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]);
+  const savedHolding = { symbol: 'NVDA', quantity: 8, averageBuyPrice: 105.5, purchaseDate: '2025-03-05', brokerageFee: 4.5, notes: 'Long-term' };
+
+  it('shows the saved holding and keeps it when continuing without additions', async () => {
+    saveLocalHoldings([savedHolding]);
     open('holdings');
-    await screen.findByText('Adding a ticker you already hold replaces its shares and price.');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const saved = await screen.findByRole('region', { name: 'Saved holdings' });
+    expect(saved.textContent).toContain('NVDA');
+    expect(screen.queryByText(/No holdings yet/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Edit saved holdings in Portfolio' }).getAttribute('href')).toBe('/portfolio');
+    expect(screen.queryByLabelText('Shares of NVDA')).toBeNull();
+
+    await pressContinue();
+    expect(window.location.search).toBe('?beat=holdings&only=1');
+    expect(loadLocalHoldings()).toEqual([savedHolding]);
+    expect(writes.filter(({ url }) => url === '/api/portfolio')).toEqual([]);
+  });
+
+  it('skips the replay without saving an edited draft or changing the saved holding', async () => {
+    saveLocalHoldings([savedHolding]);
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), portfolio: [{ symbol: 'MSFT', quantity: 2, averageBuyPrice: 300 }] },
+      currentStep: 5,
+      phase: 'questionnaire',
+      savedAt: '2026-12-11T00:00:00Z',
+    });
+    open('holdings');
+    fireEvent.change(await screen.findByLabelText('Shares of MSFT'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(window.location.search).toBe('?beat=holdings&only=1');
-    expect(loadLocalHoldings().map((holding) => holding.symbol)).toEqual(['BHP.AX']);
+    expect(loadLocalHoldings()).toEqual([savedHolding]);
+    expect(writes.filter(({ url }) => url === '/api/portfolio')).toEqual([]);
   });
 });

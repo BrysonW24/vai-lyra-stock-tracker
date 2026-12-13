@@ -37,6 +37,13 @@ class _FakeQuery:
     def limit(self, n):
         return self
 
+    def order(self, *a, **k):
+        return self
+
+    def range(self, start, end):
+        self._range = (start, end)
+        return self
+
     def upsert(self, record, on_conflict=None):
         self._op = "upsert"
         self._payload = record
@@ -44,7 +51,9 @@ class _FakeQuery:
 
     def execute(self):
         if self._op == "select":
-            return _FakeResult(self._db.rows.get(self._name, []))
+            rows = self._db.rows.get(self._name, [])
+            start, end = getattr(self, "_range", (0, len(rows) - 1))
+            return _FakeResult(rows[start:end + 1])
         self._db.log.append((self._op, self._name, self._payload))
         return _FakeResult(None)
 

@@ -154,12 +154,25 @@ describe('answering one setup question later', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it.each(['profile', 'capital', 'alerts', 'holdings', 'watchlist'])('Solo %s: keeps the book on this device', async (beat) => {
+  it.each(['profile', 'capital', 'holdings', 'watchlist'])('Solo %s: keeps the book on this device', async (beat) => {
     configured = false;
     saveLocalHoldings([{ symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 }]);
     saveLocalWatchlist([{ symbol: 'AMD' }]);
     await answer(beat);
     await saved(beat);
+    expect(loadLocalHoldings().map((h) => h.symbol)).toEqual(['CBA.AX']);
+    expect(loadLocalWatchlist().map((w) => w.symbol)).toEqual(['AMD']);
+  });
+
+  it('an old Solo Alerts link exits to the no-delivery information without changing the book', async () => {
+    configured = false;
+    saveLocalHoldings([{ symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 }]);
+    saveLocalWatchlist([{ symbol: 'AMD' }]);
+    window.history.replaceState(null, '', '/onboarding?beat=alerts');
+    render(<OnboardingPage />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/account/notifications'));
+    expect(screen.queryByText(/Continue without notifications/i)).toBeNull();
+    expect(writes()).toEqual([]);
     expect(loadLocalHoldings().map((h) => h.symbol)).toEqual(['CBA.AX']);
     expect(loadLocalWatchlist().map((w) => w.symbol)).toEqual(['AMD']);
   });
@@ -182,11 +195,13 @@ describe('answering one setup question later', () => {
     window.history.replaceState(null, '', '/onboarding?beat=holdings');
     render(<OnboardingPage />);
     expect(await screen.findByText('You already hold CBA. Change it in Portfolio.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Shares of NVDA'), { target: { value: '5' } });
     fireEvent.click(await screen.findByText(/^continue$/i));
     await movedTo('watchlist');
     const book = loadLocalHoldings();
     expect(book.find((h) => h.symbol === 'CBA.AX')).toMatchObject({ quantity: 3, averageBuyPrice: 90 });
     expect(book.map((h) => h.symbol)).toEqual(['CBA.AX', 'NVDA']);
+    expect(book.find((h) => h.symbol === 'NVDA')).toMatchObject({ quantity: 5, averageBuyPrice: 100 });
   });
 
   it('goes on to each next question and goes home only after the last', async () => {

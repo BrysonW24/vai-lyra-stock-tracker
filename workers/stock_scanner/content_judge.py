@@ -370,11 +370,15 @@ def reviewed_ids(client: Any, since: datetime, owner: str | None) -> set[str]:
     """Generations this job has already reviewed. Only reviews owned like this job's own count: a
     signed-in account can insert ai_runs rows under its own id (migration 019), and a forged
     "review" must not be able to suppress a real one."""
-    owned = client.table("ai_runs").select("user_id,input_payload").eq("agent_name", JOB_NAME)
-    owned = owned.eq("user_id", owner) if owner else owned.is_("user_id", "null")
-    result = owned.gte("created_at", since.isoformat()).order("created_at", desc=True).limit(1000).execute()
+    from .supabase_repo import every_row
+    def query():
+        owned = client.table("ai_runs").select("user_id,input_payload").eq("agent_name", JOB_NAME)
+        owned = owned.eq("user_id", owner) if owner else owned.is_("user_id", "null")
+        return owned.gte("created_at", since.isoformat()).order("created_at", desc=True).order("id")
+
+    rows = every_row(query)
     ids = set()
-    for row in result.data or []:
+    for row in rows:
         payload = row.get("input_payload")
         if row.get("user_id") == owner and isinstance(payload, dict) and payload.get("generation_id"):
             ids.add(str(payload["generation_id"]))

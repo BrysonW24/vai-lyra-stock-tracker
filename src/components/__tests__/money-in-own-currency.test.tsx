@@ -18,16 +18,28 @@ const plan = (baseCurrency: string) =>
   render(<TradePlanCard symbols={[symbol]} defaultAccountSize={5000} baseCurrency={baseCurrency} defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
 
 describe('trade plan for a signed-in reader', () => {
-  it('does not size a US-dollar close as Australian dollars', () => {
-    const { container } = plan('AUD');
-    const entry = container.querySelector('input[type="number"]') as HTMLInputElement;
-    expect(Number(entry.value)).toBe(0);
-    expect(screen.getByText(/Enter an AUD-converted/)).toBeTruthy();
+  it.each([
+    ['missing', { audPerUsd: null, rateSession: null }],
+    ['stale', { audPerUsd: 1.5, rateSession: '2020-01-01' }],
+  ])('keeps the entry blank when the rate is %s', async (_case, body) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body))));
+    plan('AUD');
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('');
+    expect(screen.getByText(/No current exchange rate was available/)).toBeTruthy();
+  });
+
+  it('converts the USD close with a dated rate before sizing in AUD', async () => {
+    const session = new Date().toISOString().slice(0, 10);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: session }))));
+    plan('AUD');
+    await waitFor(() => expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('199.23'));
+    expect(screen.getByText(/USD closes use 1.5 AUD per USD/).textContent).toContain(`Yahoo Finance, ${session}`);
   });
 
   it('still starts a USD reader on the close', () => {
-    const { container } = plan('USD');
-    expect(Number((container.querySelector('input[type="number"]') as HTMLInputElement).value)).toBe(132.82);
+    plan('USD');
+    expect((screen.getByRole('textbox', { name: /^Entry/ }) as HTMLInputElement).value).toBe('132.82');
   });
 });
 

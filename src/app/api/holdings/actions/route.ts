@@ -24,5 +24,5 @@ export async function POST(request: NextRequest) {
     .filter((symbol) => /^[A-Z0-9.\-]{1,12}$/.test(symbol));
 
   const retired = await Promise.all(symbols.map(isRetired));
-  return NextResponse.json({ actions: await readHoldingActions(symbols.filter((_, index) => !retired[index])) });
+  return NextResponse.json({ actions: await readHoldingActions(symbols.filter((_, index) => !retired[index])) }, { headers: { 'cache-control': 'private, no-store' } });
 }

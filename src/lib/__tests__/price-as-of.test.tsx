@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { priceAsOf } from '@/lib/price-as-of';
+import { priceAsOf, watchPriceAsOf } from '@/lib/price-as-of';
 
 // Thursday 10 Dec 2026, 15:45 in New York (20:45Z).
 const NOW = new Date('2026-12-10T20:45:00Z');
@@ -28,7 +28,27 @@ describe('priceAsOf (row 517)', () => {
   });
 });
 
+describe('watchPriceAsOf (row 643)', () => {
+  it('shows the same US quote instant on both reader clocks with the New York session context', () => {
+    expect(watchPriceAsOf('2026-12-10T20:42:00Z', 'NVDA', 'Australia/Sydney', NOW)?.label)
+      .toBe('Fri 11 Dec 07:42 Sydney (15:42 New York market time)');
+    expect(watchPriceAsOf('2026-12-10T20:42:00Z', 'NVDA', 'America/New_York', NOW)?.label)
+      .toBe('Thu 10 Dec 15:42 New York');
+  });
+  it('keeps the ASX close session and source instead of calling the bar stamp a live read', () => {
+    const html = renderToStaticMarkup(<PriceAsOf stamp="2026-12-10T05:10:00Z" symbol="CBA.AX" sessionDate="2026-12-10" source="Yahoo" readerZone="America/New_York" now={NOW} />);
+    expect(html).toContain('ASX close');
+    expect(html).toContain('Yahoo');
+    expect(html).not.toContain('New York market time');
+  });
+});
+
 describe('PriceAsOf', () => {
+  it('uses the price bar day when the source was read on the following day', () => {
+    const html = renderToStaticMarkup(<PriceAsOf stamp="2026-12-11T20:45:00Z" symbol="NVDA" priceDay="2026-12-10" priceFinal now={new Date('2026-12-11T20:46:00Z')} />);
+    expect(html).toContain('as of close, Thu 10 Dec');
+    expect(html).not.toContain('Fri 11 Dec');
+  });
   it('shows "as of close, Wed 9 Dec" and flags a stale figure', () => {
     expect(renderToStaticMarkup(<PriceAsOf stamp="2026-12-09T21:00:00Z" symbol="NVDA" now={NOW} />)).toContain('as of close, Wed 9 Dec');
     const stale = renderToStaticMarkup(<PriceAsOf stamp="2026-12-03T21:00:00Z" symbol="NVDA" now={NOW} />);

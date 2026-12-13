@@ -77,8 +77,8 @@ describe('row 474', () => {
     const { container } = render(<MacroContextStrip data={data} />);
     const cash = [...container.querySelectorAll('span')].filter((n) => n.textContent === 'Cash rate')[0].parentElement!;
     const asx = [...container.querySelectorAll('span')].filter((n) => n.textContent === 'ASX 200')[0].parentElement!;
-    expect(cash.textContent).toContain('sample');
-    expect(asx.textContent).not.toContain('sample');
+    expect(cash.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
+    expect(asx.querySelector('[data-mark]')).toBeNull();
     expect(screen.queryByText('Partial')).toBeNull();
   });
 });

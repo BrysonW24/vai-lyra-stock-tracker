@@ -6,7 +6,7 @@
 --
 -- The app writes it with the signed-in session (src/app/api/preferences/route.ts), so RLS holds each
 -- person to their own row. Deleting the account deletes it (cascade from profiles). Everything that
--- reads it works before this is applied: a missing table reads as no choice made.
+-- reads it tolerated the table being absent before application: a missing table read as no choice made.
 -- Idempotent + additive (safe to re-run).
 
 create table if not exists public.preference_profiles (

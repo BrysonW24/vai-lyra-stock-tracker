@@ -4,10 +4,11 @@ import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { UltimateGoals } from '@/components/landing/UltimateGoals';
 
 describe('welcome page copy is true (row 623)', () => {
-  it('says how often the signal is scored, not "scored live"', () => {
+  it('labels the illustrated score without a live claim', () => {
     const html = renderToStaticMarkup(<BrandHeroGlass />);
     expect(html).not.toContain('scored live');
-    expect(html).toContain('scored about every 30 minutes');
+    expect(html).toContain('Example score based on momentum');
+    expect(html).not.toContain('+6 today');
   });
 
   it('leads the AI card with what is free, keeps own-key as the option and the privacy line', () => {

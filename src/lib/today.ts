@@ -5,14 +5,16 @@
  */
 import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
+import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
-import { bookTotals, isPriced, unpricedNote } from '@/lib/portfolio-totals';
+import { bookTotals, isPriced, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
+import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
 
 export interface TodayLine {
-  id: 'changed' | 'ahead' | 'overseas' | 'needs';
+  id: 'market' | 'changed' | 'levels' | 'ahead' | 'overseas' | 'needs';
   label: string;
   text: string;
   /** Further facts, one per row. */
@@ -30,11 +32,13 @@ export interface TodayInput {
   /** Every watched name, including those with no price level. */
   watchedSymbols: string[];
   signals: SignalRow[];
+  quotes?: LocalQuotes;
   events: CalendarEvent[];
   calendarSource: 'live' | 'sample';
   calendarUnavailable?: boolean;
   baseCurrency?: string;
   cash?: number;
+  fx?: FxRates | null;
   riskComfort?: string | null;
   maxPositionPct?: number | null;
   /** The overseas session in one sentence. No feed supplies it yet, so the line is not drawn. */
@@ -45,19 +49,35 @@ export interface TodayInput {
 /** Figures older than this are not "today": covers a weekend plus one holiday. */
 const STALE_DAYS = 4;
 
-const sydneyDate = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(at);
+const sydneyDate = (at: Date) => localDayIso(at);
 const shortDate = (isoDay: string) =>
   new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${isoDay}T00:00:00Z`));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The newest bar behind the reader's names, or null when none of them are scored. */
 function figuresAt(input: TodayInput): Date | null {
-  const mine = new Set([...input.holdings.map((h) => h.symbol), ...input.watchedSymbols]);
-  const times = input.signals
-    .filter((s) => mine.has(s.symbol))
-    .map((s) => Date.parse(s.lastUpdated))
+  const times = [...input.holdings, ...input.watchlist]
+    .map((row) => Date.parse(row.priceAsOf ?? ''))
     .filter(Number.isFinite);
   return times.length ? new Date(Math.max(...times)) : null;
+}
+
+function current(at: string | null | undefined, now: Date): boolean {
+  const time = Date.parse(at ?? '');
+  return Number.isFinite(time) && time <= now.getTime() && now.getTime() - time <= STALE_DAYS * 86_400_000;
+}
+
+function marketLine(input: TodayInput): TodayLine {
+  const base = { id: 'market' as const, label: 'Market read', href: '/radar' };
+  const read = input.signals.filter((s) => input.mode === 'demo' || !s.sample);
+  if (!read.length) return { ...base, text: 'No market scan is available right now.' };
+  const dated = read.map((s) => Date.parse(s.lastUpdated)).filter(Number.isFinite);
+  const at = dated.length ? new Date(Math.max(...dated)) : null;
+  return {
+    ...base,
+    text: `${input.mode === 'demo' ? 'Example scan' : 'Lyra scan'} covers ${plural(read.length, 'name')}${at ? `, latest read ${shortDate(sydneyDate(at))}` : ', with no dated read'}.`,
+    note: 'Coverage of Lyra-scored names, not the whole market or a live exchange session.',
+  };
 }
 
 function changedLine(input: TodayInput, at: Date | null): TodayLine {
@@ -65,18 +85,24 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const { holdings } = input;
   if (holdings.length === 0) return { ...base, text: 'No holdings added yet.' };
 
-  const book = bookTotals(holdings, input.baseCurrency ?? 'USD', input.cash ?? 0);
+  const book = bookTotals(holdings, input.baseCurrency ?? 'USD', input.cash ?? 0, input.fx ?? null);
   const bySymbol = new Map(input.signals.map((s) => [s.symbol, s]));
   const moves = holdings.flatMap((h) => {
     const signal = bySymbol.get(h.symbol);
     // A sample row's move is not this reader's day, outside the demo tour.
-    if (!signal || (signal.sample && input.mode !== 'demo') || !Number.isFinite(signal.priceChange1d)) return [];
-    return [{ symbol: h.symbol, pct: signal.priceChange1d }];
+    if (signal && (input.mode === 'demo' || !signal.sample) && current(signal.lastUpdated, input.now) && Number.isFinite(signal.priceChange1d)) {
+      return [{ symbol: h.symbol, pct: signal.priceChange1d }];
+    }
+    const quote = input.mode === 'solo' ? input.quotes?.[h.symbol] : undefined;
+    if (h.scanned === false && current(quote?.asOf, input.now) && Number.isFinite(quote?.changePercent)) {
+      return [{ symbol: h.symbol, pct: quote!.changePercent as number }];
+    }
+    return [];
   });
   const largest = [...moves].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))[0];
   const up = moves.filter((m) => m.pct > 0).length;
   const down = moves.filter((m) => m.pct < 0).length;
-  const worth = book.holdings.length > 0 ? `${formatCurrency(book.value, book.currency)} in ${plural(book.holdings.length, 'holding')}.` : '';
+  const worth = book.valued.length > 0 ? `${formatCurrency(book.value, book.currency)} in ${plural(book.valued.length, 'holding')}.` : '';
   const move = largest
     ? `${up} up, ${down} down. Largest move: ${largest.symbol} ${formatSignedPercent(largest.pct)}.`
     : 'No day change is available for these names.';
@@ -85,7 +111,7 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
 }
 
 function aheadLine(input: TodayInput): TodayLine {
-  const base = { id: 'ahead' as const, label: 'Today and tonight', href: '/calendar' };
+  const base = { id: 'ahead' as const, label: 'Next dated event', href: '/calendar' };
   // The bundled sample calendar may only appear on the sample book.
   if (input.calendarSource === 'sample' && input.mode !== 'demo') return { ...base, text: 'This setup has no event calendar.' };
   if (input.calendarUnavailable) return { ...base, text: 'The calendar could not be read.' };
@@ -98,16 +124,34 @@ function aheadLine(input: TodayInput): TodayLine {
     .sort((a, b) => a.date.localeCompare(b.date));
   const name = (e: CalendarEvent) => (e.ticker && !e.title.includes(e.ticker) ? `${e.ticker}: ${e.title}` : e.title);
   const due = relevant.filter((e) => e.date === today);
-  if (due.length > 0) return { ...base, text: name(due[0]), more: due.slice(1, 3).map(name) };
+  if (due.length > 0) return { ...base, text: `${shortDate(today)}: ${name(due[0])}`, more: due.slice(1, 3).map((e) => `${shortDate(e.date)}: ${name(e)}`) };
   const next = relevant[0];
   return { ...base, text: next ? `Nothing scheduled. Next: ${name(next)}, ${shortDate(next.date)}.` : 'Nothing scheduled for your names.' };
+}
+
+function levelsLine(input: TodayInput): TodayLine {
+  const base = { id: 'levels' as const, label: 'Your price levels', href: '/watchlist' };
+  if (!input.watchlist.length) return { ...base, text: 'No saved price levels yet.' };
+  const checked = input.watchlist
+    .filter((w) => !w.levelUnchecked && w.targetBuyZone != null && w.targetBuyZone > 0 && Number.isFinite(w.currentPrice) && current(w.priceAsOf, input.now))
+    .map((w) => ({ row: w, gap: ((w.currentPrice - (w.targetBuyZone as number)) / (w.targetBuyZone as number)) * 100 }))
+    .sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap));
+  const closest = checked[0];
+  if (!closest) return { ...base, text: 'No dated, split-checked price level can be compared.' };
+  const { row, gap } = closest;
+  const day = row.priceBarDay ?? row.priceSessionDate ?? sydneyDate(new Date(row.priceAsOf as string));
+  return {
+    ...base,
+    text: `${row.symbol} is ${Math.abs(gap).toFixed(1)}% ${gap > 0 ? 'above' : gap < 0 ? 'below' : 'at'} your ${formatCurrency(row.targetBuyZone as number, currencyForSymbol(row.symbol))} level.`,
+    note: `Price session ${shortDate(day)}. Closest of ${plural(checked.length, 'comparable level')}.`,
+  };
 }
 
 /** Levels and limits that have been reached. */
 export function reachedFacts(input: TodayInput): string[] {
   const t = thresholdsForRisk(input.riskComfort, input.maxPositionPct);
   const levels = input.watchlist
-    .filter((w) => w.targetBuyZone != null && Number.isFinite(w.currentPrice) && w.currentPrice <= w.targetBuyZone)
+    .filter((w) => !w.levelUnchecked && w.targetBuyZone != null && current(w.priceAsOf, input.now) && Number.isFinite(w.currentPrice) && w.currentPrice <= w.targetBuyZone)
     .map((w) => {
       const cur = currencyForSymbol(w.symbol);
       return `${w.symbol} is ${formatCurrency(w.currentPrice, cur)}, at or below the ${formatCurrency(w.targetBuyZone as number, cur)} level you set.`;
@@ -132,13 +176,14 @@ function needsLine(input: TodayInput, at: Date | null): TodayLine {
   const base = { id: 'needs' as const, label: 'Needs you', href: '/portfolio' };
   if (input.holdings.length === 0 && input.watchedSymbols.length === 0) return { ...base, text: 'Nothing to check yet.', href: '/watchlist' };
 
-  const stale = input.mode !== 'demo' && (!at || input.now.getTime() - at.getTime() > STALE_DAYS * 86_400_000);
+  const unread = input.mode !== 'demo' && [...input.holdings, ...input.watchlist].some((row) => !current(row.priceAsOf, input.now));
   // Weights are unknown across two currencies, so the size limit was never checked.
   const mixed = new Set(input.holdings.filter(isPriced).map((h) => h.currency ?? 'USD')).size > 1;
   const gaps = [
     unpricedNote(input.holdings),
     mixed ? 'The size limit is not checked across two currencies' : null,
-    stale ? (at ? `Prices stop at ${shortDate(sydneyDate(at))}, so this is not current` : 'No scored prices for your names') : null,
+    unread ? (at ? `Some prices are missing or older than ${shortDate(sydneyDate(new Date(input.now.getTime() - STALE_DAYS * 86_400_000)))}` : 'No dated prices for your names') : null,
+    input.watchlist.some((row) => row.levelUnchecked) ? 'Some saved levels could not be checked against share splits' : null,
   ].filter(Boolean);
   const note = gaps.length ? gaps.join('. ') : undefined;
   const facts = reachedFacts(input);
@@ -156,7 +201,7 @@ export function buildTodayLines(input: TodayInput): TodayLine[] {
   }
   const at = figuresAt(input);
   const overseas: TodayLine[] = input.overseas ? [{ id: 'overseas', label: 'Overseas', text: input.overseas, href: '/economy' }] : [];
-  return [changedLine(input, at), aheadLine(input), ...overseas, needsLine(input, at)];
+  return [marketLine(input), changedLine(input, at), levelsLine(input), aheadLine(input), ...overseas, needsLine(input, at)];
 }
 
 /** The cockpit's rows, restated as facts: same order and thresholds, no instruction. */

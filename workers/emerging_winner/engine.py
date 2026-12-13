@@ -66,6 +66,7 @@ class EmergingWinnerResult:
     timing_state: str
     timing: dict            # Model 6 shadow annotation (temporal + network); never steers ranking
     risks: list[str]
+    insider_filings: list[dict] | None
 
     def to_dict(self) -> dict:
         return {
@@ -98,6 +99,7 @@ class EmergingWinnerResult:
             "timing_state": self.timing_state,
             "timing": self.timing,
             "risks": self.risks,
+            "insider_filings": self.insider_filings,
         }
 
 
@@ -185,6 +187,7 @@ def run_engine(symbol: str, features: dict, *, generated_at: str | None = None) 
         timing_state=tn.timing_state,
         timing=tn.to_dict(),
         risks=risks,
+        insider_filings=(features.get("sponsorship") or {}).get("recent_filings", [] if (features.get("sponsorship") or {}).get("form4_filings_90d") == 0 else None),
     )
 
 

@@ -85,6 +85,9 @@ jobs:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # Type-check regenerates these files. Compare the committed copies first so drift cannot pass CI.
+      - name: Committed release files match their sources
+        run: npm test -- scripts/lib/__tests__/release-files.test.mjs
       - name: Type-check
         run: npm run type-check
       - name: Lint
@@ -157,6 +160,10 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/lyra_zero
         run: node scripts/check-app-columns.mjs
+      - name: Verify bounded news snapshot and atomic publish
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/lyra_zero
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/news-tag-snapshot.sql
 
   # Nothing blocks a push to main here (no branch protection - the flow is direct push behind a
   # local pre-push gate), so a red CI on main has to reach a person some other way. It did not:

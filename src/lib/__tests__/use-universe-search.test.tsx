@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
+
 function List({ query }: { query: string }) {
   const found = useUniverseSearch(query, 5);
   return (

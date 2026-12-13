@@ -108,12 +108,12 @@ describe('the short bar keeps its promise', () => {
 });
 
 describe('Full view keeps the whole map', () => {
-  it('shows every group with no fold and no extra lines, and calls the first page Command', () => {
+  it('shows every group with no fold and no extra lines, and calls the first page Home', () => {
     const { menu, pages, hrefs } = openMenu('full');
     expect(within(menu).queryByRole('button', { name: /More tools/ })).toBeNull();
     for (const name of ['Your desk', 'Discover', 'Research', 'Practice', 'Learn & set up']) expect(within(menu).getByText(name)).toBeTruthy();
     expect(hrefs().length).toBeGreaterThan(40);
-    expect(pages()[0].textContent).toBe('Command');
+    expect(pages()[0].textContent).toBe('Home');
     expect(within(menu).queryByText('What you own and how it is doing')).toBeNull();
   });
 });

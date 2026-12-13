@@ -71,7 +71,11 @@ class _Query:
         return self
 
     def order(self, column, desc=False):
-        self._order = (column, desc)
+        self._orders = getattr(self, "_orders", []) + [(column, desc)]
+        return self
+
+    def range(self, start, end):
+        self._range = (start, end)
         return self
 
     def limit(self, count):
@@ -109,11 +113,13 @@ class _Query:
                 continue
             rows.append(row)
         # Like PostgREST: filter, then order, then cut to the limit.
-        if getattr(self, "_order", None):
-            column, desc = self._order
+        for column, desc in reversed(getattr(self, "_orders", [])):
             rows.sort(key=lambda r: str(r.get(column) or ""), reverse=desc)
         if getattr(self, "_limit", None) is not None:
             rows = rows[: self._limit]
+        if getattr(self, "_range", None) is not None:
+            start, end = self._range
+            rows = rows[start:end + 1]
         return SimpleNamespace(data=rows)
 
 

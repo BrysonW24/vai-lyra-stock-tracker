@@ -5,7 +5,7 @@
  * had no title of their own, and a dozen screens had no main heading. One pattern now: the page
  * sets its own words, the layout adds " · Lyra", and each screen has one h1 saying the same words.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +18,16 @@ vi.mock('next/navigation', () => ({
   },
   redirect: vi.fn(),
 }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/font/google', () => new Proxy({}, { get: () => () => ({ className: '', variable: '' }) }));
+// Heading coverage should not wait on the live USAspending retry path under CI load.
+vi.mock('@/lib/ingestion/usaspending', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ingestion/usaspending')>()),
+  resolveGovAwards: async () => ({
+    awards: [], source: 'none', fetchedAt: '', liveAwardCount: 0,
+    recipientsQueried: 0, recipientsSucceeded: 0, recipientsWithAwards: 0, readStatus: 'complete',
+  }),
+}));
 // The shell is the menu and top bar; a page's own heading is what is read here.
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
@@ -83,6 +92,12 @@ describe('one main heading a screen', () => {
 
   it.each([
     ['/account/how-it-works', () => import('@/app/account/how-it-works/page')],
+    ['/awards', () => import('@/app/awards/page')],
+    ['/calendar', () => import('@/app/calendar/page')],
+    ['/intelligence', () => import('@/app/intelligence/page')],
+    ['/radar', () => import('@/app/radar/page')],
+    ['/settings', () => import('@/app/settings/page')],
+    ['/story', () => import('@/app/story/page')],
     ['/calculators', () => import('@/app/calculators/page')],
     ['/charts', () => import('@/app/charts/page')],
     ['/comparison', () => import('@/app/comparison/page')],
@@ -95,8 +110,8 @@ describe('one main heading a screen', () => {
     ['/wire', () => import('@/app/wire/page')],
   ] as const)('%s has exactly one, and it says what the tab says', async (_route, load) => {
     const page = (await load()) as unknown as { metadata: Meta; default: (props: object) => ReactNode | Promise<ReactNode> };
-    render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);
+    const view = render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
+    expect(within(view.container).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);
   });
 
   it('/education still has one main heading after the beginner walkthrough opens', async () => {
@@ -106,5 +121,35 @@ describe('one main heading a screen', () => {
     // The walkthrough's own title is a section heading under the page's.
     expect(screen.getByRole('heading', { level: 2, name: 'Learn the basics' })).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);
+  });
+});
+
+describe('rows 599, 603, 604 and 606', () => {
+  it('/radar does not say its own name twice: the table under the heading has a different label', async () => {
+    const page = (await import('@/app/radar/page')) as unknown as { default: (props: object) => ReactNode | Promise<ReactNode> };
+    const { container } = render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
+    const said = [...container.querySelectorAll('h1, h2, h3, p')].map((el) => (el.textContent ?? '').trim()).filter((t) => t.toLowerCase() === 'signal radar');
+    expect(said).toEqual(['Signal Radar']);
+  });
+
+  it('the first page is Home in its tab, its heading, the menu and the visit log, never Command', async () => {
+    const home = await import('@/app/page');
+    expect(titleOf(home.metadata)).toEqual({ absolute: 'Home · Lyra' });
+    const { surfaceLabelFor, SURFACE_LABELS } = await import('@/lib/surfaces');
+    expect(surfaceLabelFor('/')).toBe('Home');
+    expect(Object.values(SURFACE_LABELS)).not.toContain('Command');
+  });
+
+  it('the privacy page, the terms and the support page show one Last updated date', async () => {
+    const { LEGAL_UPDATED, POLICY } = await import('@/app/privacy/policy-date');
+    expect(POLICY.updated).toBe(LEGAL_UPDATED);
+    const shown: string[] = [];
+    for (const load of [() => import('@/app/privacy/page'), () => import('@/app/terms/page'), () => import('@/app/support/page')]) {
+      const page = (await load()) as unknown as { default: () => ReactNode | Promise<ReactNode> };
+      const view = render(<>{await page.default()}</>);
+      shown.push(/Last updated ([^\n]*?\d{4})/.exec(view.container.textContent ?? '')?.[1] ?? 'none');
+      view.unmount();
+    }
+    expect(shown).toEqual([LEGAL_UPDATED, LEGAL_UPDATED, LEGAL_UPDATED]);
   });
 });

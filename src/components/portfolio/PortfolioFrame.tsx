@@ -5,6 +5,7 @@ import { formatCurrency, formatPercent } from '@/lib/format';
 import { compareWithIndex, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
 import { isPriced, splitsUnchecked } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
+import { PartOfWholeBar, StateFrame } from '@/components/visual/SharedVisuals';
 
 interface Market {
   audPerUsd: number | null;
@@ -51,7 +52,7 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
     };
   }, []);
 
-  if (market === null) return null;
+  if (market === null) return <StateFrame title="Your portfolio as a whole" state={{ kind: 'loading' }}>{null}</StateFrame>;
   const known = market === 'unreadable' ? null : market;
   const { totalAud, byName, byTheme, byCurrency, leftOut } = spread(holdings, known?.audPerUsd ?? null);
   const compared = known ? compareWithIndex(holdings, known.indices) : [];
@@ -70,9 +71,15 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
             {unchecked && <span className="text-accent"> - {unchecked === 'pending' ? 'Checking splits' : `split unchecked for ${uncheckedNames}, so this may be off`}</span>}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <Shares title="By name" rows={byName} pending={unchecked === 'pending'} />
+            <div>
+              <p className="text-xs uppercase tracking-[0.12em] text-ink-3">By name</p>
+              {unchecked !== 'pending' && <PartOfWholeBar currency="AUD" parts={byName.map((row) => ({ label: row.name, value: totalAud * row.percent / 100 }))} />}
+            </div>
             <Shares title="By theme" rows={byTheme} pending={unchecked === 'pending'} />
-            <Shares title="By currency" rows={byCurrency} pending={unchecked === 'pending'} />
+            <div>
+              <p className="text-xs uppercase tracking-[0.12em] text-ink-3">By currency</p>
+              {unchecked !== 'pending' && <PartOfWholeBar currency="AUD" parts={byCurrency.map((row) => ({ label: row.name, value: totalAud * row.percent / 100 }))} />}
+            </div>
           </div>
           <p className="mt-2 text-[12px] text-ink-3">A company can sit in more than one theme.</p>
         </>

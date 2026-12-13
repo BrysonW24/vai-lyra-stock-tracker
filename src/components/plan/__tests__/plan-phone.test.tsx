@@ -66,6 +66,11 @@ describe('the symbol list', () => {
 });
 
 describe('the plan, in plain words', () => {
+  it('opens the Capital question when cash is missing', () => {
+    card({ hasCapitalOnFile: false });
+    expect(screen.getByRole('link', { name: 'guided setup' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
+  });
+
   it('explains stop, target, risk % and max pos % under the boxes', () => {
     card();
     expect(screen.getByText(/Stop is the price below your entry where this plan ends at a loss\. Target is the price above it where the plan ends at a gain\./)).toBeTruthy();
@@ -160,3 +165,17 @@ describe('trade plan text on a phone', () => {
   });
 });
 
+
+it('keeps the typed decimal and refuses unfinished optional numbers before copying a plan', () => {
+  card();
+  const stop = screen.getByLabelText('Stop') as HTMLInputElement;
+  const copy = screen.getByRole('button', { name: 'Copy these numbers' }) as HTMLButtonElement;
+  fireEvent.change(stop, { target: { value: '400.' } });
+  expect(stop.value).toBe('400.');
+  expect(stop.getAttribute('aria-invalid')).toBe('true');
+  expect(copy.disabled).toBe(true);
+  fireEvent.change(stop, { target: { value: '400.250' } });
+  expect(stop.value).toBe('400.250');
+  expect(stop.getAttribute('aria-invalid')).toBeNull();
+  expect(copy.disabled).toBe(false);
+});

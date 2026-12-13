@@ -11,6 +11,8 @@ interface OperatorProfileFormProps {
   onNext: () => void;
   /** What the button says once everything is answered. */
   nextLabel?: string;
+  /** This question was opened from an already completed setup. */
+  revisiting?: boolean;
 }
 
 type QKey =
@@ -169,7 +171,7 @@ export function riskLine(risk: string | undefined): string {
   return `${name}: Lyra flags a holding for review at ${a(fall)} ${fall}% fall or ${a(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
 }
 
-export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue' }: OperatorProfileFormProps) {
+export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue', revisiting = false }: OperatorProfileFormProps) {
   // Only reveal the branch once the gate question is answered.
   const branchQuestions =
     profile.tradedBefore === 'yes' ? EXPERIENCED_QUESTIONS : profile.tradedBefore === 'no' ? BEGINNER_QUESTIONS : [];
@@ -183,6 +185,13 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
     ? 'No jargon - these just tailor Lyra to how you like to learn.'
     : 'So Lyra can match its reads to your style.';
 
+  // An older setup kept only three answers (row 300): say why style, goal and timeframe are asked again.
+  const olderSetup =
+    revisiting &&
+    profile.tradedBefore === 'yes' &&
+    Boolean(profile.experienceLevel) &&
+    (!profile.investingStyle || !profile.primaryGoal || !profile.preferredTimeframe);
+
   const selectOption = (qKey: QKey, value: string) => {
     onChange({ ...profile, [qKey]: value } as OperatorProfile);
   };
@@ -194,6 +203,11 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
     <div className="space-y-3">
       {/* No "0/1" counter here (audit V4-018): the button below says how many answers are left. */}
       <p className="text-sm leading-snug text-ink-2">{subtitle}</p>
+      {olderSetup && (
+        <p className="text-xs leading-snug text-ink-3">
+          Your earlier setup kept only some answers, so please pick your style, goal and time frame again.
+        </p>
+      )}
 
       <div className="space-y-2">
         {activeQuestions.map((q) => {
@@ -212,7 +226,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
                       aria-pressed={selected}
                       // One chosen look for every question: a solid fill, white text and a tick
                       // (audit V4-088). It was a different pale colour on a pale tint per question.
-                      className={`inline-flex items-center gap-1.5 rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-sm:min-h-[44px] ${
+                      className={`inline-flex items-center gap-1.5 rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-lg:min-h-[44px] ${
                         selected
                           ? 'border-blue-deep bg-blue-deep font-semibold text-white'
                           : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'

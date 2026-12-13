@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Row 543: the four stored tables have a read-only screen with their source and read time. */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { StoredTables } from '@/components/data/StoredTables';
 import { STORED_TABLES, newestRead, type StoredTableData } from '@/lib/stored-tables';
@@ -20,7 +20,7 @@ describe('row 543', () => {
   it('shows rows, an empty state and an unavailable state, each with its source', () => {
     const [events, risks, fundamentals, valuation] = STORED_TABLES;
     const tables: StoredTableData[] = [
-      { spec: events, rows: [{ session_date: '2026-12-10', subject: 'Nasdaq 100', region: 'us', direction: 'down', move_pct: -1.8, detected_at: '2026-12-11T01:00:00Z' }], readAt: '2026-12-11T01:00:00Z', unavailable: false },
+      { spec: events, rows: [{ session_date: '2026-12-10', subject: 'Nasdaq 100', region: 'us', direction: 'down', move_pct: -1.8, source_name: 'Exchange fixture', source_url: 'https://example.com/original', detected_at: '2026-12-11T01:00:00Z' }], readAt: '2026-12-11T01:00:00Z', unavailable: false },
       { spec: risks, rows: [], readAt: null, unavailable: false },
       { spec: fundamentals, rows: [], readAt: null, unavailable: true },
       { spec: valuation, rows: [], readAt: null, unavailable: false },
@@ -28,9 +28,27 @@ describe('row 543', () => {
     const { container } = render(<StoredTables tables={tables} />);
     const text = container.textContent ?? '';
     expect(text).toContain('Nasdaq 100');
+    expect(screen.getByRole('link', { name: /Exchange fixture/ }).getAttribute('href')).toBe('https://example.com/original');
     expect(text).toContain('Nothing stored here yet');
     expect(text).toContain('cannot be read just now');
-    expect(text.match(/Source:/g)?.length).toBe(4);
+    expect(text.match(/Source:/g)?.length).toBe(5);
     expect(text).toMatch(/Newest row read .* time\./);
+  });
+
+  it('shows derived feed provenance and keeps historical rows visible without a source', () => {
+    const [, risks, , valuation] = STORED_TABLES;
+    const tables: StoredTableData[] = [
+      { spec: risks, rows: [
+        { symbol: 'NVDA', risk_date: '2026-12-13', event_risk: 'elevated', computed_at: '2026-12-13T01:00:00Z', source_name: 'Finnhub calendar documentation', source_url: 'https://finnhub.io/docs/api/earnings-calendar', read_at: '2026-12-13T00:00:00Z', source_event_ids: ['earnings-NVDA'] },
+        { symbol: 'AMD', risk_date: '2026-12-12', event_risk: 'low', computed_at: '2026-12-12T01:00:00Z', source_name: null, source_url: null, read_at: null, source_event_ids: null },
+      ], readAt: '2026-12-13T01:00:00Z', unavailable: false },
+      { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 20, price_to_sales: 5, valuation_flag: 'fair', rule_of_40: 30, computed_at: '2026-12-13T01:00:00Z', source_name: 'Finnhub documentation', source_url: 'https://finnhub.io/docs/api/company-basic-financials', read_at: '2026-12-13T00:00:00Z' }], readAt: '2026-12-13T01:00:00Z', unavailable: false },
+    ];
+    const { container } = render(<StoredTables tables={tables} />);
+    expect(screen.getAllByRole('columnheader', { name: 'Source feed' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /Finnhub calendar documentation/ }).getAttribute('href')).toBe('https://finnhub.io/docs/api/earnings-calendar');
+    expect(container.textContent).toContain('Events earnings-NVDA');
+    expect(container.textContent).toContain('AMD');
+    expect(container.textContent).toContain('Source unspecified');
   });
 });

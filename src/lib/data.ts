@@ -1,5 +1,5 @@
 import { demoDashboardData } from '@/lib/demo-data';
-import { applyLiveSignals } from '@/lib/live-signals';
+import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -434,7 +434,9 @@ function mapPortfolio(
         suggestedAction: scanned ? suggestion : 'Price only',
         scanned,
         currency: currencyForSymbol(position.symbol, quote?.currency),
-        priceAsOf: signal?.lastUpdated ?? null,
+        priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
+        ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
+        ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
@@ -496,7 +498,13 @@ function mapWatchlist(
         dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes.get(item.symbol)?.changePercent),
         distanceToTarget:
           reading?.state === 'as_set' ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' ? distance : Number.NaN,
-        signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
+        // The Setup column follows the same recomputed signal as the name page. The
+        // owner's stored overlay still decides the alert, so expose that score too
+        // when its scan basis differs instead of silently showing one as the other.
+        signalScore: Math.round(signal?.score ?? overlay?.signal_score ?? 0),
+        ...(signal && overlay?.signal_score != null && Math.round(overlay.signal_score) !== Math.round(signal.score)
+          ? { alertScanScore: Math.round(overlay.signal_score) } : {}),
+        ...(!signal && overlay?.signal_score != null ? { scanScoreOnly: true } : {}),
         scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
@@ -505,7 +513,9 @@ function mapWatchlist(
         // never set (2026-08-14 audit).
         targetSignalScore: item.target_signal_score ?? DEFAULT_TARGET_SIGNAL_SCORE,
         scanned,
-        priceAsOf: signal?.lastUpdated ?? null,
+        priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
+        ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
+        ...(!scanned && quotes.get(item.symbol)?.sessionDate ? { priceSessionDate: quotes.get(item.symbol)?.sessionDate, priceSource: quotes.get(item.symbol)?.source } : {}),
         rsi: signal?.rsi ?? readings?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? readings?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? readings?.volumeRatio ?? Number.NaN,
@@ -680,7 +690,7 @@ function unavailableDashboard(): DashboardData {
   };
 }
 
-export async function getDashboardData(): Promise<DashboardData> {
+export async function getDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
   const supabase = await createSupabaseServerClient();
@@ -688,7 +698,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     // Solo mode still uses the public market snapshot, but it must never inherit the
     // sample user's private-looking portfolio, watchlist, alert history, or overlay
     // counts. Client surfaces layer this device's real local data over these signals.
-    const signals = await applyLiveSignals(demoDashboardData.signals, 'demo');
+    const signals = await applyLiveSignals(demoDashboardData.signals, 'demo', history);
     return buildSoloMarketDashboard(demoDashboardData, signals);
   }
 
@@ -737,7 +747,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     // (fresh deploy, pre-first-scan, retention wipe) used to render fully-authored demo
     // rows under the green LIVE badge and feed the wire "live" change rows derived from
     // them (2026-08-14 audit). Empty is the truth; surfaces carry the empty state.
-    const liveSignals = await applyLiveSignals(signals);
+    const liveSignals = await applyLiveSignals(signals, 'db', history);
     const signalsBySymbol = new Map(liveSignals.map((signal) => [signal.symbol, signal]));
 
     // Live path: signal changes are derived from live signals or honestly EMPTY. The old

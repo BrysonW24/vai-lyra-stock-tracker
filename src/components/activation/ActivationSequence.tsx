@@ -122,7 +122,7 @@ export function ActivationSequence({ mode = 'outro', onDone }: { mode?: 'intro' 
             </h2>
             <p className="text-base md:text-lg text-ink-2 mb-8 leading-relaxed">
               {mode === 'intro'
-                ? 'A couple of minutes to tailor Lyra to you - your market, your book, and how you want to be alerted.'
+                ? 'A couple of minutes to tailor Lyra to your market and your book.'
                 : "Your scanner is active. We'll surface what changes, what matters and what deserves review."}
             </p>
 

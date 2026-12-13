@@ -4,7 +4,7 @@
  */
 
 export const SURFACE_LABELS: Record<string, string> = {
-  '/': 'Command',
+  '/': 'Home',
   '/portfolio': 'Portfolio',
   '/holdings': 'Edit holdings',
   '/watchlist': 'Watchlist',
@@ -42,7 +42,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/track-record': 'Track Record',
   '/calculators': 'Calculators',
   '/education': 'Education',
-  '/settings': 'Strategy Rules',
+  '/settings': 'Settings',
   '/saved': 'Saved',
   '/whats-new': "What's New",
   '/tickers': 'Ticker detail',
@@ -64,7 +64,7 @@ const prettify = (seg: string) =>
     .replace(/^\//, '')
     .split('-')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ') || 'Command';
+    .join(' ') || 'Home';
 
 /** Human label for a surface key, falling back to a prettified segment. */
 export function surfaceLabelFor(pathnameOrKey: string): string {

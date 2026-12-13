@@ -6,7 +6,7 @@ export function proseCheck(text: string, grounding: string[]): Checked<string> {
   const guarded = guardProse(text, grounding);
   const flags = [
     ...guarded.verdict.warnings,
-    ...guarded.strippedFigures.map((figure) => `stripped:${figure}`),
+    ...guarded.strippedFigures.map(() => 'stripped:figure'),
     ...guarded.removedPredictions.map((why) => `prediction:${why}`),
   ];
   if (guarded.ok) return { status: 'ok', value: guarded.text, audited: guarded.text, flags };

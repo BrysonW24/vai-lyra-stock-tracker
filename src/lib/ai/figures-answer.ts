@@ -48,9 +48,10 @@ const MAX_BRIEF_LINES = 4;
  * Why there is no written answer. `used_up`: the day's free allowance is spent. `unavailable`: the
  * providers are busy, down or misconfigured - the reader is told the truth either way.
  */
-export type FiguresReason = 'used_up' | 'unavailable';
+export type FiguresReason = 'used_up' | 'unavailable' | 'not_configured';
 
 export const FIGURES_ONLY_LEADS: Record<FiguresReason, string> = {
+  not_configured: "A model is unavailable here. These figures come from Lyra’s scan.",
   used_up: "Lyra's free answers are used up for the moment, so here are the engine's own figures without commentary.",
   unavailable: "Lyra's free model could not answer just now, so here are the engine's own figures without commentary.",
 };
@@ -112,6 +113,6 @@ export function figuresOnlyAnswer(
       lines.push('- No live figures are available right now.');
     }
   }
-  lines.push(FIGURES_ONLY_CLOSE);
+  if (reason !== 'not_configured') lines.push(FIGURES_ONLY_CLOSE);
   return lines.join('\n');
 }

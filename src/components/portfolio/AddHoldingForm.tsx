@@ -12,6 +12,7 @@ import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { holdingProblems, type HoldingFields } from '@/components/forms/checks';
+import { requestTickerLookup } from '@/lib/request-quote';
 
 const FIELD = 'h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all max-md:h-11 max-md:text-base';
 const LABEL = 'text-[10px] uppercase tracking-[0.14em] text-ink-3 max-md:text-xs';
@@ -46,6 +47,7 @@ export function AddHoldingForm() {
   const [activeIdx, setActiveIdx] = useState(-1);
   // Nothing is marked wrong before the first try to add. After it, each sentence clears as its box is fixed.
   const [tried, setTried] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   // A name already in the book: ask whether the new shares are added to it or replace it.
   const [pending, setPending] = useState<{ held: number } | null>(null);
@@ -62,7 +64,7 @@ export function AddHoldingForm() {
     if (!noCost && !found.brokerageFee && badInput.current.brokerageFee && formData.brokerageFee.trim() === '') found.brokerageFee = 'Fees cannot be below 0. Enter the amount, or leave it empty.';
     return found;
   };
-  const problems = tried ? check() : {};
+  const problems = tried ? { ...check(), ...(lookupError ? { symbol: lookupError } : {}) } : {};
   const cls = (name: keyof HoldingFields, base = FIELD) => (problems[name] ? `${base} ${FIELD_INVALID_CLASS}` : base);
 
   const query = formData.symbol.trim().toUpperCase();
@@ -72,6 +74,7 @@ export function AddHoldingForm() {
   function pickSuggestion(sym: string) {
     const upper = sym.toUpperCase();
     setFormData((prev) => ({ ...prev, symbol: upper }));
+    setLookupError(null);
     setFocused(false);
     setActiveIdx(-1);
   }
@@ -119,6 +122,22 @@ export function AddHoldingForm() {
 
       if (!result.ok) {
         if (result.demo) {
+          // Solo's local store checks syntax only. Confirm a market listing before saving.
+          try {
+            const lookupResponse = await requestTickerLookup(formData.symbol, false);
+            if (!lookupResponse.ok) throw new Error('lookup unavailable');
+            const lookup = (await lookupResponse.json()) as { valid?: boolean; error?: string };
+            if (!lookup.valid) {
+              setLookupError(lookup.error || 'No market listing found for this ticker.');
+              setTried(true);
+              setStatus({ type: 'idle' });
+              form.current?.querySelector<HTMLInputElement>('[name="symbol"]')?.focus();
+              return;
+            }
+          } catch {
+            setStatus({ type: 'error', message: 'Could not check this ticker right now. Try again before saving.' });
+            return;
+          }
           // Demo mode (no Supabase): persist locally so the holding shows in the book.
           const feeInput = noCost ? Number.NaN : parseFloat(formData.brokerageFee);
           const typedQuantity = Number(formData.quantity);
@@ -196,6 +215,7 @@ export function AddHoldingForm() {
             value={formData.symbol}
             onChange={(e) => {
               setFormData((prev) => ({ ...prev, symbol: e.target.value.toUpperCase() }));
+              setLookupError(null);
             }}
             onFocus={() => setFocused(true)}
             onBlur={() => window.setTimeout(() => setFocused(false), 150)}

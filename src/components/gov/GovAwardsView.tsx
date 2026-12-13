@@ -92,7 +92,15 @@ function RegionSection({ title, flag, awards, readAt = null }: { title: string; 
 }
 
 /** Provenance line under the live list. */
-function ProvenanceBadge({ fetchedAt, liveAwardCount }: { fetchedAt: string; liveAwardCount: number }) {
+type ReadStatus = 'complete' | 'partial' | 'failed';
+
+function ProvenanceBadge({ fetchedAt, liveAwardCount, readStatus, recipientsSucceeded, recipientsQueried }: {
+  fetchedAt: string;
+  liveAwardCount: number;
+  readStatus?: ReadStatus;
+  recipientsSucceeded: number;
+  recipientsQueried: number;
+}) {
   return (
     <p className="flex flex-wrap items-center gap-1.5 border-t border-line pt-1.5 font-mono text-[10px] leading-snug text-ink-3">
       <span className="inline-flex items-center gap-1 rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 text-positive">
@@ -101,23 +109,34 @@ function ProvenanceBadge({ fetchedAt, liveAwardCount }: { fetchedAt: string; liv
       </span>
       {/* The age is worked out on the server and again in the browser, so the two can differ. */}
       <span suppressHydrationWarning>{liveAwardCount} live federal award{liveAwardCount === 1 ? '' : 's'} · synced {relativeTime(fetchedAt)}.</span>
+      {readStatus === 'partial' && <span>{recipientsSucceeded} of {recipientsQueried} company searches succeeded; some awards may be missing.</span>}
       <span className="text-ink-dim">Research context, never advice.</span>
     </p>
   );
 }
 
 /** Audit V4-059: with no live awards the page says what will appear and where from, and shows no made-up rows. */
-function NoLiveAwards({ fetchedAt }: { fetchedAt: string }) {
+function NoLiveAwards({ fetchedAt, readStatus, recipientsSucceeded, recipientsQueried }: {
+  fetchedAt: string;
+  readStatus?: ReadStatus;
+  recipientsSucceeded: number;
+  recipientsQueried: number;
+}) {
   return (
     <div data-testid="awards-empty" className="space-y-1.5 rounded-cell border border-line bg-panel p-3 text-xs leading-relaxed text-ink-3">
-      <p className="font-semibold text-ink">No live awards yet</p>
+      <p className="font-semibold text-ink">{readStatus === 'failed' ? 'Awards could not be checked' : 'No live awards yet'}</p>
       <p>
         This page will list federal contract awards to companies on Lyra&apos;s watchlist, pulled from USAspending.gov, the
         US government&apos;s public spending record. Each row links to the award&apos;s own record there.
       </p>
       <p>Australian awards from AusTender and GrantConnect are not connected yet.</p>
       {fetchedAt && (
-        <p suppressHydrationWarning className="font-mono text-[10px] text-ink-dim">Last checked {relativeTime(fetchedAt)}: nothing matched.</p>
+        <p suppressHydrationWarning className="font-mono text-[10px] text-ink-dim">
+          {readStatus === 'complete' && <>Last checked {relativeTime(fetchedAt)}: nothing matched.</>}
+          {readStatus === 'failed' && <>Last attempted {relativeTime(fetchedAt)}: USAspending could not be read. No award records are available.</>}
+          {readStatus === 'partial' && <>Last attempted {relativeTime(fetchedAt)}: {recipientsSucceeded} of {recipientsQueried} company searches succeeded, with no matches in those results. Some searches failed.</>}
+          {!readStatus && <>Last attempted {relativeTime(fetchedAt)}. No award records are available.</>}
+        </p>
       )}
     </div>
   );
@@ -134,12 +153,18 @@ export function GovAwardsView({
   awards,
   fetchedAt = '',
   liveAwardCount = 0,
+  readStatus,
+  recipientsSucceeded = 0,
+  recipientsQueried = 0,
 }: {
   awards?: GovAward[];
   /** Kept for callers; only live rows are shown whatever it says. */
   source?: GovAwardsProvenance;
   fetchedAt?: string;
   liveAwardCount?: number;
+  readStatus?: ReadStatus;
+  recipientsSucceeded?: number;
+  recipientsQueried?: number;
 }) {
   // Only live USAspending rows are shown. The curated examples named real companies with made-up figures (V4-059).
   const live = (awards ?? []).filter(isLiveAward).sort((a, b) => b.date.localeCompare(a.date));
@@ -161,9 +186,9 @@ export function GovAwardsView({
       {live.length > 0 && <RegionSection title="Live: United States, from USAspending" flag="🇺🇸" awards={live} readAt={fetchedAt || null} />}
 
       {live.length > 0 ? (
-        <ProvenanceBadge fetchedAt={fetchedAt} liveAwardCount={liveAwardCount || live.length} />
+        <ProvenanceBadge fetchedAt={fetchedAt} liveAwardCount={liveAwardCount || live.length} readStatus={readStatus} recipientsSucceeded={recipientsSucceeded} recipientsQueried={recipientsQueried} />
       ) : (
-        <NoLiveAwards fetchedAt={fetchedAt} />
+        <NoLiveAwards fetchedAt={fetchedAt} readStatus={readStatus} recipientsSucceeded={recipientsSucceeded} recipientsQueried={recipientsQueried} />
       )}
     </section>
   );

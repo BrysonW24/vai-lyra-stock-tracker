@@ -46,7 +46,7 @@ describe('the shared advice contract, on the app side', () => {
       expect(() => new RegExp(entry.pattern, entry.flags)).not.toThrow();
       expect(entry.pattern).not.toMatch(/\(\?<|\(\?P|\(\?i/);
     }
-    expect(GUARDRAILS_VERSION).toBe(4);
+    expect(GUARDRAILS_VERSION).toBe(5);
   });
 });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { bumpAiUsage } from '@/lib/usage-store';
 import { AiGeneratedLabel } from '@/components/AiGeneratedLabel';
@@ -30,6 +30,16 @@ export function BriefAiNarration({ brief, marketBrief }: { brief: DailyBrief; ma
   const [phase, setPhase] = useState<Phase>('idle');
   // Read when the button is offered, and again at the moment of the tap.
   const [bookStaysHome, setBookStaysHome] = useState(false);
+  const briefRef = useRef(brief);
+  const marketBriefRef = useRef(marketBrief);
+  briefRef.current = brief;
+  marketBriefRef.current = marketBrief;
+
+  // A no-key Solo probe only asks whether a free tap is offered. Changing the device-held book
+  // cannot change that answer, so do not repeat the POST when only personal lines change.
+  const aiForProbe = loadAi();
+  const noKeySoloProbe = !isSupabaseConfigured() && !aiForProbe.apiKey?.trim();
+  const automaticInputKey = JSON.stringify(noKeySoloProbe ? marketBrief : brief);
 
   const request = useCallback(
     (asked: boolean, isCancelled: () => boolean = () => false, announce: boolean = asked) => {
@@ -38,13 +48,17 @@ export function BriefAiNarration({ brief, marketBrief }: { brief: DailyBrief; ma
       // card does not flash a promise and then swap it for a button.
       if (announce) setPhase('loading');
       bumpAiUsage();
-      // An automatic call is answered by the reader's own key or a hosted entitlement, as it always
-      // was. A tap is answered by the free model, which sees the book only if they chose that.
-      const sent = asked ? briefForFreeModel(brief, marketBrief, { soloMode: !isSupabaseConfigured(), shareBook: loadShareBook() }) : brief;
+      const ai = loadAi();
+      const soloMode = !isSupabaseConfigured();
+      // A no-key Solo capability probe carries market facts only, even before a tap. BYOK and
+      // signed-in automatic answers keep their existing full-brief behavior.
+      const sent = asked
+        ? briefForFreeModel(briefRef.current, marketBriefRef.current, { soloMode, shareBook: loadShareBook() })
+        : soloMode && !ai.apiKey?.trim() ? marketBriefRef.current : briefRef.current;
       fetch('/api/ai/brief', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ brief: sent, ai: loadAi(), asked }),
+        body: JSON.stringify({ brief: sent, ai, asked }),
       })
         .then((res) => res.json())
         .then((data: { ok?: boolean; text?: string; reason?: string }) => {
@@ -64,7 +78,7 @@ export function BriefAiNarration({ brief, marketBrief }: { brief: DailyBrief; ma
           if (!isCancelled()) setPhase(asked ? 'unavailable' : 'idle');
         });
     },
-    [brief, marketBrief],
+    [],
   );
 
   useEffect(() => {
@@ -82,7 +96,7 @@ export function BriefAiNarration({ brief, marketBrief }: { brief: DailyBrief; ma
     return () => {
       cancelled = true;
     };
-  }, [request]);
+  }, [request, automaticInputKey]);
 
   if (text) {
     return (

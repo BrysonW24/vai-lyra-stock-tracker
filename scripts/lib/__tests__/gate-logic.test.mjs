@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   versionFrom,
@@ -100,6 +101,24 @@ describe('check-migrations: table-shape-collision detection (the SQL parser)', (
 });
 
 describe('check-schema-drift: NOT-NULL parser (parseMigrationSchema)', () => {
+  it('treats market event details as nullable after migration 097 (row 650)', () => {
+    const migrations = [
+      '080_market_events.sql',
+      '095_source_provenance.sql',
+      '097_market_events_kinds.sql',
+    ].map((name) => readFileSync(new URL(`../../../supabase/migrations/${name}`, import.meta.url), 'utf8'));
+    const detailColumns = ['direction', 'move_pct', 'threshold_pct', 'strength'];
+    const before = parseMigrationSchema(migrations.slice(0, 2).join('\n'));
+    const after = parseMigrationSchema(migrations.join('\n'));
+
+    for (const column of detailColumns) {
+      expect(before.notNull.get('market_events').has(column)).toBe(true);
+      expect(after.tables.get('market_events').has(column)).toBe(true);
+      expect(after.notNull.get('market_events').has(column)).toBe(false);
+    }
+    expect(after.notNull.get('market_events').has('session_date')).toBe(true);
+  });
+
   it('marks a column declared NOT NULL (and a primary key) but not a plain column', () => {
     const { tables, notNull } = parseMigrationSchema(
       'create table foo (\n id uuid primary key,\n user_id uuid not null,\n note text\n);',

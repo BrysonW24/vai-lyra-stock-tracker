@@ -28,7 +28,7 @@ describe('coverage wording per mode', () => {
     account.on = false;
     const shown = render(<WelcomeHero onChoosePath={() => {}} />).container.textContent;
     expect(shown).toContain('beside the names Lyra scores');
-    expect(shown).toContain(SOLO_SCORED);
+    expect(shown).toContain('US tech names Lyra scores from daily prices');
     expect(shown).not.toMatch(/major US tech|momentum changes/i);
   });
 

@@ -62,13 +62,14 @@ describe('the top bar on a phone', () => {
         <p>page</p>
       </AppShellClient>,
     );
-    // Shown from 640px up only; on a phone the account menu carries it.
+    // Shown from 768px up only (row 641: from 640 it squeezed the search out); below that the menu carries it.
     expect(byLabel("What's new").className).toMatch(/(^| )hidden( |$)/);
-    expect(byLabel("What's new").className).toContain('sm:grid');
-    const logo = [...document.querySelectorAll<HTMLElement>('[aria-label="Lyra home"]')].find((el) => el.className.includes('md:hidden'))!;
+    expect(byLabel("What's new").className).toContain('md:grid');
+    const logo = [...document.querySelectorAll<HTMLElement>('[aria-label="Lyra home"]')].find((el) => el.className.includes('lg:hidden'))!;
     expect(logo.className).toContain('min-w-11');
     expect(logo.className).toContain('min-h-11');
     expect(byLabel('Account menu').className).toMatch(/(^| )h-11 w-11( |$)/);
+    expect(byLabel('Live Wire').querySelector('.bg-positive')).toBeNull();
   });
 
   it('"Guided setup" is now "Change my setup" and opens the replay address, not a dead link', () => {
@@ -101,6 +102,7 @@ describe('the unseen-release dot on a phone', () => {
     );
     const dot = await screen.findByTestId('unseen-release-dot');
     expect(byLabel('Account menu').contains(dot)).toBe(true);
+    expect(byLabel('Account menu').getAttribute('aria-description')).toContain('New release notes');
     // Phone only: from 640px the megaphone carries its own dot.
     expect(dot.className).toContain('sm:hidden');
     fireEvent.click(byLabel('Account menu'));

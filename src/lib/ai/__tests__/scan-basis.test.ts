@@ -4,6 +4,8 @@ import { buildGrounding } from '../chat-context';
 import { ageWords, claimsRealTime, cleanScreen, removeRealTimeClaims, scanBasisFallback, scanBasisLine, scanBasisSentence, screenLine, splitSentences } from '../scan-basis';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoMarketContext } from '@/lib/market-context';
+import { CHAT_ANSWER } from '../prompts/chat';
+import { deriveTone } from '../chat-context';
 
 const NOW = new Date('2026-12-11T01:00:00Z');
 
@@ -14,6 +16,16 @@ describe('the scan age and basis are facts in the grounding', () => {
     expect(text).toContain('LAST SCAN: 28 minutes ago.');
     expect(text).toMatch(/daily bars/);
     expect(text).toMatch(/not real-time and not live/);
+  });
+  it('gives Ask Lyra the Home scan instant in the reader’s zone', () => {
+    const finishedAt = '2026-12-11T00:32:00Z';
+    const data = { ...demoDashboardData, latestRun: { ...demoDashboardData.latestRun, finishedAt } };
+    expect(buildGrounding(data, NOW, undefined, { timeZone: 'Australia/Sydney' }))
+      .toMatch(/11 Dec 2026.*11:32 am \(Australia\/Sydney\)/);
+    expect(scanBasisLine(finishedAt, NOW, 'America/New_York'))
+      .toMatch(/10 Dec 2026.*7:32 pm \(America\/New_York\)/);
+    expect(scanBasisLine(finishedAt, NOW, 'bad/zone')).not.toContain('Prices and scores were last read');
+    expect(scanBasisLine('2026-12-11T05:00:00Z', NOW, 'Australia/Sydney')).toContain('time not known');
   });
   it('never invents a time when it is not known', () => {
     expect(scanBasisLine('nonsense', NOW)).toContain('time not known');
@@ -102,7 +114,25 @@ describe('the chat is given the screen it was opened from', () => {
     const text = buildGrounding(demoDashboardData, NOW, undefined, { screen: '/trades' });
     expect(text).toContain('opened Ask Lyra from the Trade log');
     expect(text).toMatch(/"This screen" and "this page" mean that page/);
-    expect(text).toMatch(/Explain any term like regime, VIX or RSI/);
+    expect(text).toMatch(/Explain any term you use, including regime, VIX or RSI/);
+  });
+  it('grounds the beginner Trade log question in the actual page and explains its labels', () => {
+    const dashboard = buildGrounding(demoDashboardData, NOW, { ...demoMarketContext, source: 'sample' }, { screen: '/trades', soloMode: true });
+    const rendered = CHAT_ANSWER.render({
+      conversation: [{ role: 'user', content: "I'm new. What is this screen?" }],
+      actionsEnabled: false,
+      tone: deriveTone({ experienceLevel: 'beginner' }),
+      limits: '', dashboard, card: '', deviceBook: '', history: '', docs: '',
+    });
+    expect(rendered.prompt).toContain("I'm new. What is this screen?");
+    expect(rendered.system).toContain('opened Ask Lyra from the Trade log');
+    expect(rendered.system).toContain('own record of buys and sells');
+    expect(rendered.system).toContain('An empty log says no trades have been logged yet');
+    expect(rendered.system).toContain('fill price" as the price recorded for each share');
+    expect(rendered.system).toContain('first explain this page in plain words');
+    expect(rendered.system).toContain('Do not claim to see their entries unless trade history is present');
+    expect(rendered.system).toContain('For a list, start each item on its own line');
+    expect(rendered.system).toContain('market strip on screen is SAMPLE data');
   });
   it('names a ticker page, and accepts only a plain app path', () => {
     expect(screenLine('/tickers/nvda')).toContain('the page for NVDA');

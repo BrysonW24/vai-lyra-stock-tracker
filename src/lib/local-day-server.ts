@@ -1,3 +1,4 @@
+import 'server-only';
 import { validTimezone } from '@/lib/timezone';
 
 /** The zone a signed-in reader saved under notification settings; null for a signed-out reader or a failed read. */

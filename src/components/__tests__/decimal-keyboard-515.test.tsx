@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Row 515 (C1): every number box on these forms asks a phone for the decimal keyboard. */
+/** Row 515 (C1): numeric fields request a keyboard suited to the values they accept. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,17 +31,22 @@ describe('decimal keyboard on number boxes', () => {
   });
 
   it('goal target editor', () => {
-    const { container } = render(<GoalTargetEditor currentTarget={null} />);
+    render(<GoalTargetEditor currentTarget={null} />);
     fireEvent.click(screen.getByRole('button', { name: /set your target/i }));
-    const boxes = numberBoxes(container);
-    expect(boxes).toHaveLength(1);
-    expect(boxes[0].getAttribute('inputmode')).toBe('decimal');
+    expect(screen.getByRole('textbox', { name: 'Goal target amount' }).getAttribute('inputmode')).toBe('decimal');
   });
 
   it('simulation lab', () => {
-    const { container } = render(<SimulationLab portfolio={[]} signals={[]} />);
-    const boxes = numberBoxes(container);
-    expect(boxes.length).toBeGreaterThan(3);
-    for (const box of boxes) expect(box.getAttribute('inputmode')).toBe('decimal');
+    render(<SimulationLab portfolio={[]} signals={[]} />);
+    for (const label of [
+      'Available cash', 'Trade amount (USD)', 'Entry price (USD)', 'Stop loss (%)',
+      'Target profit (%)', 'Bull move (%)', 'Bear move (%)', 'Monthly target (%)',
+      'Assumed win rate (%)',
+    ]) {
+      expect(screen.getByLabelText(label).getAttribute('inputmode')).toBe('decimal');
+    }
+    for (const label of ['Holding period (days)', 'Number of months']) {
+      expect(screen.getByLabelText(label).getAttribute('inputmode')).toBe('numeric');
+    }
   });
 });

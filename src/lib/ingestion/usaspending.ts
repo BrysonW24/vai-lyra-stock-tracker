@@ -7,8 +7,8 @@
  *
  * Design for a serverless, always-on host (Vercel + cron): every call is CACHED (default 6h - federal
  * award data is slow-moving), each attempt is time-bounded and RETRIED on transient failure, and the
- * whole thing DEGRADES SAFELY - any error or empty result returns no live awards, and the caller
- * (resolveGovAwards) falls back to the curated sample. Nothing here is on the request hot path
+ * whole thing DEGRADES SAFELY - errors return no awards for that recipient and are counted separately
+ * from successful empty reads. Nothing here is on the request hot path
  * without the cache in front of it. Research context, never advice.
  */
 import { withRetry } from '@/lib/ai/resilience';
@@ -147,10 +147,18 @@ export function normaliseAward(row: UsaspendingRow, entry: WatchlistRecipient): 
 
 /**
  * Fetch the top federal CONTRACT awards for one watchlist recipient. Time-bounded + retried on a
- * transient failure; returns [] on a permanent error, an HTTP error, or no results (the caller then
- * falls back to the sample for that ticker). Never throws.
+ * transient failure; returns [] on a permanent error, an HTTP error, or no results. Never throws.
  */
 export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options: FetchAwardsOptions = {}): Promise<GovAward[]> {
+  return (await readAwardsForRecipient(entry, options)).awards;
+}
+
+interface RecipientRead {
+  awards: GovAward[];
+  succeeded: boolean;
+}
+
+async function readAwardsForRecipient(entry: WatchlistRecipient, options: FetchAwardsOptions = {}): Promise<RecipientRead> {
   const fetchImpl = options.fetchImpl ?? ((url, init) => fetch(url, init) as unknown as ReturnType<FetchImpl>);
   const lookbackDays = options.lookbackDays ?? 730;
   const limit = options.limit ?? 3;
@@ -192,14 +200,15 @@ export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options
       },
       { policy: { maxAttempts: 3, baseDelayMs: 300, maxDelayMs: 2000 }, ...(options.retrySleep ? { sleep: options.retrySleep } : {}) },
     );
-    const rows = Array.isArray(data.results) ? data.results : [];
-    return rows
+    if (!Array.isArray(data.results)) return { awards: [], succeeded: false };
+    const awards = data.results
       .filter((r) => (r['Award Amount'] ?? 0) > 0 && isSameRecipient(r['Recipient Name'] ?? '', entry.recipient))
       .filter((r) => !NAMESAKE_UEIS.has(r['Recipient UEI'] ?? ''))
       .slice(0, limit)
       .map((r) => normaliseAward(r, entry));
+    return { awards, succeeded: true };
   } catch {
-    return [];
+    return { awards: [], succeeded: false };
   }
 }
 
@@ -207,6 +216,7 @@ export interface LiveGovAwards {
   awards: GovAward[];
   fetchedAt: string;
   recipientsQueried: number;
+  recipientsSucceeded: number;
   recipientsWithAwards: number;
 }
 
@@ -221,13 +231,15 @@ export async function fetchLiveGovAwardsUncached(options: FetchAwardsOptions = {
   const CONCURRENCY = 4;
   const awards: GovAward[] = [];
   let recipientsWithAwards = 0;
+  let recipientsSucceeded = 0;
 
   for (let i = 0; i < watchlist.length; i += CONCURRENCY) {
     const batch = watchlist.slice(i, i + CONCURRENCY);
-    const results = await Promise.all(batch.map((entry) => fetchAwardsForRecipient(entry, options)));
-    for (const recipientAwards of results) {
-      if (recipientAwards.length > 0) recipientsWithAwards += 1;
-      awards.push(...recipientAwards);
+    const results = await Promise.all(batch.map((entry) => readAwardsForRecipient(entry, options)));
+    for (const result of results) {
+      if (result.succeeded) recipientsSucceeded += 1;
+      if (result.awards.length > 0) recipientsWithAwards += 1;
+      awards.push(...result.awards);
     }
   }
 
@@ -235,6 +247,7 @@ export async function fetchLiveGovAwardsUncached(options: FetchAwardsOptions = {
     awards: awards.sort((a, b) => b.date.localeCompare(a.date)),
     fetchedAt: now.toISOString(),
     recipientsQueried: watchlist.length,
+    recipientsSucceeded,
     recipientsWithAwards,
   };
 }
@@ -250,7 +263,7 @@ export const GOV_AWARDS_CACHE_TTL_SECONDS = 6 * 60 * 60;
 export async function fetchLiveGovAwards(options: FetchAwardsOptions = {}): Promise<LiveGovAwards> {
   // With an injected fetchImpl (tests) skip the cache entirely for determinism.
   if (options.fetchImpl) return fetchLiveGovAwardsUncached(options);
-  return cached('ingestion:gov-awards:usaspending:v3', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
+  return cached('ingestion:gov-awards:usaspending:v4', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
 }
 
 /**
@@ -275,7 +288,9 @@ export interface ResolvedGovAwards {
   fetchedAt: string;
   liveAwardCount: number;
   recipientsQueried: number;
+  recipientsSucceeded: number;
   recipientsWithAwards: number;
+  readStatus: 'complete' | 'partial' | 'failed';
 }
 
 /**
@@ -288,12 +303,15 @@ export async function resolveGovAwards(options: FetchAwardsOptions = {}): Promis
   const merged = live.awards;
   const liveAwardCount = live.awards.length;
   const source: GovAwardsProvenance = liveAwardCount === 0 ? 'none' : 'live';
+  const readStatus = live.recipientsSucceeded === live.recipientsQueried ? 'complete' : live.recipientsSucceeded === 0 ? 'failed' : 'partial';
   return {
     awards: merged,
     source,
     fetchedAt: live.fetchedAt,
     liveAwardCount,
     recipientsQueried: live.recipientsQueried,
+    recipientsSucceeded: live.recipientsSucceeded,
     recipientsWithAwards: live.recipientsWithAwards,
+    readStatus,
   };
 }

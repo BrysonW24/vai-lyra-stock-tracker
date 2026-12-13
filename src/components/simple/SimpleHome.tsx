@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
-import type { GovAward } from '@/lib/gov-awards';
+import { GOV_AWARDS, type GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
-import type { Theme } from '@/lib/world-radar';
+import type { Theme, ThemeMaturity } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
 import { formatNumber, relativeTime, statusLabel } from '@/lib/format';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
@@ -16,10 +16,13 @@ import { ListRow } from '@/components/phone/ListRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import { SimpleBook } from '@/components/simple/SimpleBook';
+import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { SourceFavicon } from '@/components/SourceFavicon';
+import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
+import { RsiFigureSource } from '@/components/RsiFigureSource';
 
 /**
  * SIMPLE VIEW - the calm front door.
@@ -33,18 +36,29 @@ import { SourceFavicon } from '@/components/SourceFavicon';
  * as data, sample rows only on the demo tour under a label, and a live surface with no
  * feed says so instead of inventing one.
  *
- * Order (audit V4-013): what Lyra is for comes first - the names turning up - then the reader's own
- * book and the names they watch (audit V5-027). Setup is one line until opened. Type and tap targets follow the phone standard.
+ * Order: the reader's own names, what moved, then a dated event for a saved name.
+ * Broader discovery is available under Explore more.
  */
 
 /** The names setting up now, strong setups first, then by score. A name with no signal is not one. */
 function topSetups(data: DashboardData) {
   const rank = (status: string) => (status === 'strong_setup' ? 0 : 1);
   return data.signals
-    .filter((signal) => (signal.status === 'strong_setup' || signal.status === 'watchlist_setup') && Number.isFinite(signal.score))
+    .filter((signal) => !signal.sample && (signal.status === 'strong_setup' || signal.status === 'watchlist_setup') && Number.isFinite(signal.score))
     .sort((a, b) => rank(a.status) - rank(b.status) || b.score - a.score)
     .slice(0, 3);
 }
+
+const SAMPLE_AWARD_IDS = new Set(GOV_AWARDS.map(({ id }) => id));
+
+const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
+  early: { term: 'Early', what: 'The theme is taking shape and evidence is still limited.' },
+  emerging: { term: 'Emerging', what: 'The first signs of adoption or investment are visible.' },
+  accelerating: { term: 'Accelerating', what: 'Evidence of adoption and investment is building.' },
+  crowded: { term: 'Crowded', what: 'Many investors already favour the theme, leaving it more exposed if sentiment turns.' },
+  'bubble-risk': { term: 'Bubble risk', what: 'Expectations may have run ahead of the evidence.' },
+  cooling: { term: 'Cooling', what: 'Interest and investment are slowing.' },
+};
 
 const LINK = 'inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent underline-offset-2 hover:underline';
 
@@ -71,6 +85,7 @@ export interface SimpleHomeProps {
   newsSource: 'live' | 'sample' | 'unavailable';
   awards: GovAward[];
   awardsSource: GovAwardsProvenance;
+  awardsFetchedAt?: string;
   /** Small caps whose backing profile names a government body. */
   govBackedCaps: LifecycleCandidate[];
   /** Top themes by authored research score, highest first. */
@@ -83,6 +98,7 @@ export interface SimpleHomeProps {
    * wrapped in Suspense so a slow ABS/RBA answer streams in without holding up the rest.
    */
   economySlot?: ReactNode;
+  comingUpSlot?: ReactNode;
 }
 
 export function SimpleHome({
@@ -91,77 +107,48 @@ export function SimpleHome({
   newsSource,
   awards,
   awardsSource,
+  awardsFetchedAt,
   govBackedCaps,
   themes,
   themeCount,
   setupStatus,
   economySlot,
+  comingUpSlot,
 }: SimpleHomeProps) {
   const isDemo = data.mode === 'demo';
   // Sample rows may only render on the demo tour (standing honesty rule).
-  const showNews = newsSource === 'live' || isDemo;
+  // An empty live feed has no event to report on the first screen.
+  const showNews = news.length > 0 && (newsSource === 'live' || isDemo);
   const shownNews = showNews ? news.slice(0, 3) : [];
 
   const setups = topSetups(data);
+  const awardCheckDate = awardsFetchedAt && (awardsSource === 'live' || awardsSource === 'none')
+    ? awardDate(awardsFetchedAt)
+    : null;
+  const latestAwards = [...awards]
+    .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
+    .slice(0, 3);
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-28 min-[1100px]:max-w-6xl xl:pb-6">
       {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
       <h1 className="sr-only">Home</h1>
       <AlertsMutedNotice alerts={setupStatus.alerts} />
-      <SimpleSetup status={setupStatus} />
-
-      {/* Two columns from 1100px (audit V4-151): the book and the economy on the left, news and the rest on the right. */}
+      {/* Two columns from 1100px: own names on the left, news and the next event on the right. */}
       <div className="space-y-3 min-[1100px]:grid min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-3 min-[1100px]:space-y-0">
       <div data-column="book" className="min-w-0 space-y-3">
-      <SimpleSection
-        title="Setups turning up"
-        hint="Beaten-down names showing an early turn, strongest first."
-        href="/radar"
-        linkLabel="Open radar"
-        label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
-      >
-        {data.unavailable ? (
-          <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>
-        ) : setups.length === 0 ? (
-          <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
-        ) : (
-          <ul className="-mx-3 divide-y divide-line/70">
-            {setups.map((signal) => (
-              <ListRow
-                key={signal.symbol}
-                href={`/tickers/${signal.symbol}`}
-                leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
-                title={
-                  <>
-                    <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
-                  </>
-                }
-                supportWraps
-                support={`${statusLabel(signal.status)} - score ${formatNumber(signal.score, 0)}, RSI ${formatNumber(signal.rsi, 0)}`}
-                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
-              />
-            ))}
-          </ul>
-        )}
+      <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
+        <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
       </SimpleSection>
 
       <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
-        <SimpleBook data={data} />
+        <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
       </SimpleSection>
 
-      <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
-        <SimpleWatching data={data} />
-      </SimpleSection>
-
-      <AroundTheMarket id="market-today" title="The market today">
-        <MarketStoryCard />
-        {economySlot}
-      </AroundTheMarket>
       </div>
       <div data-column="news" className="min-w-0 space-y-3">
 
-      {(showNews || newsSource !== 'sample') && (
+      {showNews && (
       <SimpleSection
         title="What moved"
         hint="Headlines on the names and themes Lyra tracks."
@@ -205,10 +192,55 @@ export function SimpleHome({
       </SimpleSection>
       )}
 
+      <SimpleSection title="Coming up" hint="The next dated event for a name in your book or watchlist." href="/calendar" linkLabel="Open calendar">
+        {comingUpSlot ?? <p className="text-sm text-ink-2">Checking upcoming events…</p>}
+      </SimpleSection>
+
+      <AroundTheMarket id="more-on-home" title="Explore more">
+        <SimpleSetup status={setupStatus} />
+      <SimpleSection
+        title="Setups turning up"
+        hint="Beaten-down names showing an early turn, strongest first."
+        href="/radar"
+        linkLabel="Open radar"
+        label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
+      >
+        {data.unavailable ? (
+          <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>
+        ) : setups.length === 0 ? (
+          <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
+        ) : (
+          <ul className="-mx-3 divide-y divide-line/70">
+            {setups.map((signal) => (
+              <ListRow
+                key={signal.symbol}
+                leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
+                title={
+                  <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="inline-flex min-h-11 items-center">
+                    <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
+                  </Link>
+                }
+                supportWraps
+                support={<span className="inline-flex flex-wrap items-center gap-1">
+                  <span>{statusLabel(signal.status)} - score {formatNumber(signal.score, 0)}, RSI {formatNumber(signal.rsi, 0)}</span>
+                  <RsiFigureSource signal={signal} solo={data.mode !== 'supabase'} />
+                </span>}
+                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
+              />
+            ))}
+          </ul>
+        )}
+      </SimpleSection>
+
+      <AroundTheMarket id="market-today" title="The market today">
+        <CardErrorBoundary><MarketStoryCard /></CardErrorBoundary>
+        {economySlot}
+      </AroundTheMarket>
+
       <AroundTheMarket id="government-and-themes" title="Government money and themes">
       <SimpleSection
         title="Where government money went"
-        hint="Awarded contracts and grants - public record, straight from the source."
+        hint="Recent records for the companies Lyra tracks. K means thousand, M million and B billion."
         href="/awards"
         linkLabel="All awards"
         label={
@@ -217,47 +249,59 @@ export function SimpleHome({
           )
         }
       >
-        {awards.length === 0 ? (
-          <SimpleEmpty>No awards on file yet. Nothing is shown rather than an invented one.</SimpleEmpty>
+        {awardCheckDate && (
+          <p className="mb-1 text-xs text-ink-2">USAspending check <time dateTime={awardsFetchedAt}>{awardCheckDate}</time></p>
+        )}
+        {latestAwards.length === 0 ? (
+          <SimpleEmpty>No award records available.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {awards.slice(0, 3).map((award) => (
-              <li key={award.id} className="py-2.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-base font-medium leading-snug text-ink-title">
-                    {nameCase(award.recipient)}
-                  </span>
-                  <span className="shrink-0 whitespace-nowrap font-mono text-base font-semibold tabular-nums text-accent">
-                    {awardAmount(award)}
-                  </span>
-                </div>
-                {/* The award's OWN description - what the money is actually for. The `why`
-                    field is a templated sentence that reads identically on every row, so
-                    five of them stacked up is noise, not information. */}
-                <p className="mt-0.5 break-words text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-                  <span>{award.agency}</span>
-                  {awardDate(award.date) && <span>{awardDate(award.date)}</span>}
-                  {award.tickers.length > 0 && (
-                    <span className="font-mono font-semibold text-ink">{award.tickers.join(' ')}</span>
-                  )}
-                </p>
-              </li>
-            ))}
+            {latestAwards.map((award) => {
+              const dateLabel = awardDate(award.date);
+              const sample = awardsSource === 'sample' || (awardsSource === 'mixed' && SAMPLE_AWARD_IDS.has(award.id));
+              return (
+                <li key={award.id} className="py-2.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 text-base font-medium leading-snug text-ink-title">
+                      {nameCase(award.recipient)}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-base font-semibold tabular-nums text-accent">
+                      {awardAmount(award)}
+                    </span>
+                  </div>
+                  {/* The award's OWN description - what the money is actually for. The `why`
+                      field is a templated sentence that reads identically on every row, so
+                      five of them stacked up is noise, not information. */}
+                  <p className="mt-0.5 break-words text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
+                    <span>{award.agency}</span>
+                    {sample ? <span>Example award</span> : <span>{award.source.name}</span>}
+                    {dateLabel ? (
+                      <>
+                        <time dateTime={award.date}>{dateLabel}</time>
+                        <span suppressHydrationWarning>{relativeTime(award.date)}</span>
+                      </>
+                    ) : <span>Award date unavailable</span>}
+                    {award.tickers.length > 0 && (
+                      <span className="font-mono font-semibold text-ink">{award.tickers.join(' ')}</span>
+                    )}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </SimpleSection>
 
       <SimpleSection
-        title="Small caps riding that money"
-        hint="Smaller names with a government body already backing them."
+        title="Small caps with government backing"
+        hint="Research notes on recorded awards and programmes, including older examples."
         href="/small-caps"
         linkLabel="All small caps"
       >
         {govBackedCaps.length === 0 ? (
           <SimpleEmpty>
-            No small cap currently shows government backing on record. Nothing is listed rather than
-            stretching the definition to fill the block.
+            No small-cap government backing in the research notes.
           </SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
@@ -297,7 +341,14 @@ export function SimpleHome({
 
       <SimpleSection
         title="What is running right now"
-        hint="Research themes, strongest first. Analyst-scored - updated with content releases, not with the market tick."
+        hint={themes.length > 0 ? 'The ranking averages two analyst scores out of 100, one for momentum and one for money flowing in. Scores change when the research is revised.' : undefined}
+        chip={themes.length > 0 ? (
+          <HelpDrawer
+            title="What theme stages mean"
+            terms={Object.values(THEME_STAGES)}
+            footnote="Stages describe the research view of adoption and investor interest."
+          />
+        ) : undefined}
         href="/themes"
         linkLabel={`All ${themeCount} themes`}
       >
@@ -317,9 +368,12 @@ export function SimpleHome({
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-base font-medium text-ink-title">{theme.name}</span>
-                      <span className="whitespace-nowrap text-xs uppercase tracking-[0.1em] text-ink-2">{theme.maturity}</span>
+                      <span className="text-xs text-ink-2">{THEME_STAGES[theme.maturity].term}</span>
+                      <span className="ml-auto font-mono text-xs tabular-nums text-ink-2">
+                        {(theme.momentum + theme.capitalFlow) / 2}/100
+                      </span>
                     </span>
-                    <span className="mt-0.5 block text-sm leading-snug text-ink-2">{theme.thesis}</span>
+                    <span className="mt-0.5 block truncate text-sm leading-snug text-ink-2">{theme.thesis}</span>
                   </span>
                 </Link>
               </li>
@@ -327,6 +381,7 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
+      </AroundTheMarket>
       </AroundTheMarket>
       </div>
       </div>

@@ -3,6 +3,10 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { APP_VERSION, RELEASES } from '@/lib/version';
+import { readerReleases } from '@/lib/release-reader';
+
+/** What a reader sees: no train names, row numbers, PR numbers or CI items (row 438). */
+const READER_RELEASES = readerReleases(RELEASES);
 
 /**
  * The single, authoritative product-updates timeline - generated straight from RELEASES in
@@ -22,8 +26,8 @@ export function ProductUpdatesTimeline() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return RELEASES;
-    return RELEASES.filter((r) =>
+    if (!q) return READER_RELEASES;
+    return READER_RELEASES.filter((r) =>
       [`v${r.version}`, r.title, ...r.highlights].join(' ').toLowerCase().includes(q),
     );
   }, [query]);
@@ -49,7 +53,7 @@ export function ProductUpdatesTimeline() {
             aria-label="Search updates"
             className="w-full bg-transparent text-[13px] text-ink-title outline-none placeholder:text-ink-dim"
           />
-          <span className="shrink-0 font-mono text-[10px] text-ink-dim">{filtered.length}/{RELEASES.length}</span>
+          <span className="shrink-0 font-mono text-[10px] text-ink-dim">{filtered.length}/{READER_RELEASES.length}</span>
         </div>
       </div>
 

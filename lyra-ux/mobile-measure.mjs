@@ -11,8 +11,10 @@ export const CONTROL_FLOOR_PX = 28;
 /** Running copy: a paragraph or list item long enough to be read rather than glanced at. */
 export const BODY_FLOOR_PX = 14;
 
-export function measureMobile({ textFloor, tapFloor, controlFloor, bodyFloor }) {
+export function measureMobile({ textFloor, tapFloor, controlFloor, bodyFloor, selector = 'body', includeInlineLinks = false }) {
   const doc = document.documentElement;
+  const scope = document.querySelector(selector);
+  if (!scope) throw new Error(`Measurement scope not found: ${selector}`);
   const clean = (t) => (t ?? '').replace(/\s+/g, ' ').trim();
   const visible = (el) => {
     if (el.closest('details:not([open])') && !el.closest('summary')) return false;
@@ -31,7 +33,7 @@ export function measureMobile({ textFloor, tapFloor, controlFloor, bodyFloor }) 
     `${el.tagName.toLowerCase()} "${clean(el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder')).slice(0, 44)}"`;
 
   const small = [];
-  for (const el of document.body.querySelectorAll('*')) {
+  for (const el of scope.querySelectorAll('*')) {
     if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'OPTION'].includes(el.tagName)) continue;
     const own = clean([...el.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join(' '));
     if (!own || !visible(el)) continue;
@@ -43,7 +45,7 @@ export function measureMobile({ textFloor, tapFloor, controlFloor, bodyFloor }) 
   }
 
   const smallBody = [];
-  for (const el of document.body.querySelectorAll('p, li')) {
+  for (const el of scope.querySelectorAll('p, li')) {
     const text = clean(el.textContent);
     if (text.length < 80 || el.querySelector('p, li, div') || !visible(el) || el.closest('footer')) continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
@@ -52,28 +54,42 @@ export function measureMobile({ textFloor, tapFloor, controlFloor, bodyFloor }) 
 
   const tiny = [];
   const short = [];
-  const controls = document.querySelectorAll(
-    'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=switch]',
+  let targetCount = 0;
+  const controls = scope.querySelectorAll(
+    'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=link]',
   );
   for (const el of controls) {
-    if (!visible(el)) continue;
+    if (!visible(el) || el.matches(':disabled, [aria-disabled=true]')) continue;
     // WCAG 2.5.8: a link inside a sentence is exempt.
-    if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') {
+    if (!includeInlineLinks && el.tagName === 'A' && getComputedStyle(el).display === 'inline') {
       const para = el.closest('p, li, td');
       if (para && clean(para.textContent).length > clean(el.textContent).length + 12) continue;
     }
-    // A control wrapped in a label is tapped through the label.
-    const box = (el.tagName === 'INPUT' && el.closest('label')) || el;
-    const r = box.getBoundingClientRect();
+    targetCount += 1;
     const textLink = el.tagName === 'A' && getComputedStyle(el).display === 'inline';
     const tick = el.type === 'checkbox' || el.type === 'radio';
-    if (!textLink && !tick && r.height < controlFloor - 0.5) short.push(`${Math.round(r.height)}px ${describe(el)}`);
-    // The transparent hit-area pseudo-element (globals.css) takes the tap too.
-    const after = getComputedStyle(box, '::after');
-    const hit = after.content !== 'none' && after.position === 'absolute';
-    const w = Math.max(r.width, hit ? parseFloat(after.width) || 0 : 0);
-    const h = Math.max(r.height, hit ? parseFloat(after.height) || 0 : 0);
-    if (w < tapFloor - 0.5 || h < tapFloor - 0.5) tiny.push(`${Math.round(w)}x${Math.round(h)} ${describe(el)}`);
+    const drawn = (el.tagName === 'INPUT' && el.closest('label')) || el;
+    const rect = drawn.getBoundingClientRect();
+    if (!textLink && !tick && rect.height < controlFloor - 0.5) short.push(`${Math.round(rect.height)}px ${describe(el)}`);
+    // Measure each target independently. A label linked by for/id activates the input too.
+    const labels = tick && el.labels ? [...el.labels].filter(visible) : [];
+    const sizes = [el, ...labels].flatMap((target) => {
+      const style = getComputedStyle(target);
+      const after = getComputedStyle(target, '::after');
+      const sizes = [];
+      if (style.pointerEvents !== 'none') {
+        const { width: w, height: h } = target.getBoundingClientRect();
+        sizes.push({ w, h });
+      }
+      // The app also uses transparent pseudo-elements as touch targets.
+      if (!['none', 'normal'].includes(after.content) && after.position === 'absolute' && after.pointerEvents !== 'none') {
+        sizes.push({ w: parseFloat(after.width) || 0, h: parseFloat(after.height) || 0 });
+      }
+      return sizes;
+    });
+    if (sizes.every(({ w, h }) => w < tapFloor - 0.5 || h < tapFloor - 0.5)) {
+      tiny.push(`${sizes.map(({ w, h }) => `${Math.round(w)}x${Math.round(h)}`).join(' or ') || 'no hit area'} ${describe(el)}`);
+    }
   }
 
   const overflow = doc.scrollWidth - doc.clientWidth;
@@ -103,6 +119,7 @@ export function measureMobile({ textFloor, tapFloor, controlFloor, bodyFloor }) 
     wide,
     smallCount: small.length,
     small: [...new Set(small)].slice(0, 15),
+    targetCount,
     tapCount: tiny.length,
     tap: [...new Set(tiny)].slice(0, 25),
     shortCount: short.length,

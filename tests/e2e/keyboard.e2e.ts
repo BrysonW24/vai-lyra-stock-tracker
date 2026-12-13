@@ -100,6 +100,22 @@ test('the Quick tour: Tab stays inside the card and Escape skips it', async ({ p
   await expect(dialog).toHaveCount(0);
 });
 
+test('saving an edited holding plan returns focus to its Edit button', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]));
+    window.localStorage.setItem('lyra.holding.plans', JSON.stringify([{ symbol: 'BHP.AX', reason: 'iron ore', level: 40, reviewDate: null }]));
+  });
+  await page.goto('/portfolio');
+  const opener = page.getByRole('button', { name: 'Edit plan for BHP.AX' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const reason = page.getByRole('textbox', { name: 'Why you own it' });
+  await expect(reason).toBeFocused();
+  await reason.fill('iron ore and copper');
+  await page.getByRole('button', { name: 'Save plan' }).click();
+  await expect(opener).toBeFocused();
+});
+
 test('on the radar, after the skip link the Tab order stays in the page and reaches a ticker link', async ({ page }) => {
   await page.goto('/radar');
   await page.keyboard.press('Tab'); // skip link

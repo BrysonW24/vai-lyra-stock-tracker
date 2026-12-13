@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { getDashboardData } from '@/lib/data';
 
@@ -13,6 +14,7 @@ export default async function StoryPage() {
   const data = await getDashboardData();
   return (
     <AppShell data={data}>
+      <PageHeading>Today in the market</PageHeading>
       <MarketStoryCard full />
     </AppShell>
   );

@@ -10,7 +10,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialOnboardingState } from '@/lib/onboarding';
-import { saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { loadOnboardingProgress, saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { buildConstraintsBlock, missingAnswers } from '@/lib/ai/user-context';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 const sent = (url: string) => calls.filter((call) => call.url === url);
-const counter = () => screen.getByText(/^Setup · \d+\/\d+$/).textContent;
+const counter = () => screen.getByText(/^Setup · \d+(?:\/\d+)?$/).textContent;
 
 /** Presses "Skip for now" until the page goes home; returns the counter shown on each screen. */
 async function skipEverything(): Promise<string[]> {
@@ -89,7 +89,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
   it('opens on the first question: no reveal, no feature tour, no path picker', async () => {
     render(<OnboardingPage />);
     expect(await screen.findByRole('button', { name: 'Skip for now' })).toBeTruthy();
-    expect(counter()).toBe('Setup · 1/7');
+    expect(counter()).toBe('Setup · 1');
     const text = document.body.textContent ?? '';
     expect(text).not.toMatch(/Set up my console|Build your command centre|Quick start|Paper Bot|Models that earn/);
   });
@@ -97,7 +97,7 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
   it('is seven screens, each a question with Skip for now, and skipping the last lands home', async () => {
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Setup · 1/7', 'Setup · 2/7', 'Setup · 3/7', 'Setup · 4/7', 'Setup · 5/7', 'Setup · 6/7', 'Setup · 7/7']);
+    expect(seen).toEqual(['Setup · 1', 'Setup · 2/7', 'Setup · 3/7', 'Setup · 4/7', 'Setup · 5/7', 'Setup · 6/7', 'Setup · 7/7']);
     expect(replace).toHaveBeenCalledWith('/');
   });
 
@@ -136,7 +136,45 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     saveOnboardingProgress({ state: createInitialOnboardingState('full_setup'), currentStep: 1, phase: 'primer', savedAt: '2026-12-10T00:00:00Z' });
     render(<OnboardingPage />);
     await screen.findByRole('button', { name: 'Skip for now' });
-    expect(counter()).toBe('Setup · 1/7');
+    expect(counter()).toBe('Setup · 1');
+  });
+});
+
+describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
+  it('counts six applicable questions and goes home after Capital without writing alert choices', async () => {
+    configured = false;
+    const existingAlerts = JSON.stringify({ mode: 'quiet', modeChosen: true });
+    window.localStorage.setItem('lyra.alertPrefs', existingAlerts);
+    render(<OnboardingPage />);
+    const seen = await skipEverything();
+    expect(seen).toEqual(['Setup · 1', 'Setup · 2/6', 'Setup · 3/6', 'Setup · 4/6', 'Setup · 5/6', 'Setup · 6/6']);
+    expect(screen.queryByText('Review your notification options.')).toBeNull();
+    expect(loadOnboardingSummary()?.skipped).toEqual(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital']);
+    expect(sent('/api/onboarding').every((call) => call.body.alerts === undefined)).toBe(true);
+    expect(window.localStorage.getItem('lyra.alertPrefs')).toBe(existingAlerts);
+  });
+
+  it('resumes an old Alerts cursor on Capital with the saved answers intact', async () => {
+    configured = false;
+    const state = createInitialOnboardingState('full_setup');
+    state.profile = { ...state.profile, tradedBefore: 'yes' };
+    state.alerts = { ...state.alerts!, dailyDigest: true };
+    saveOnboardingProgress({ state, currentStep: 8, phase: 'questionnaire', savedAt: '2026-12-10T00:00:00Z' });
+    render(<OnboardingPage />);
+    await waitFor(() => expect(counter()).toBe('Setup · 6/6'));
+    expect(screen.getByRole('heading', { name: 'Set your operating context.' })).toBeTruthy();
+    expect(loadOnboardingProgress()?.state.profile?.tradedBefore).toBe('yes');
+    expect(loadOnboardingProgress()?.state.alerts?.dailyDigest).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(counter()).toBe('Setup · 5/6'));
+  });
+
+  it('sends an old Solo Alerts deep link to notification information', async () => {
+    configured = false;
+    window.history.replaceState(null, '', '/onboarding?beat=alerts&only=1');
+    render(<OnboardingPage />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/account/notifications'));
+    expect(screen.queryByRole('heading', { name: 'Review your notification options.' })).toBeNull();
   });
 });
 

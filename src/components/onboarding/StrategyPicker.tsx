@@ -35,6 +35,7 @@ interface StrategyPickerProps {
   value: StrategyValue;
   onChange: (value: StrategyValue) => void;
   onNext?: () => void;
+  beginner?: boolean;
 }
 
 // Keyed by the strategy's actual display NAME (strat.name). 'Oversold Recovery' is the flagship
@@ -117,7 +118,7 @@ function recommendStrategyId(o: StrategyOverrides): string {
   return 'momentum-recovery';
 }
 
-export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps) {
+export function StrategyPicker({ value, onChange, onNext, beginner = false }: StrategyPickerProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const list = getStrategyList();
   const selectedStrategy = getStrategyById(value.strategyId);
@@ -126,8 +127,11 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
     return <div className="text-ink-3">Strategy not found</div>;
   }
 
-  const answeredProfile = PROFILE_QUESTIONS.filter((q) => Boolean(value.overrides[q.key])).length;
-  const profileComplete = answeredProfile === PROFILE_QUESTIONS.length;
+  const questions = beginner
+    ? PROFILE_QUESTIONS.map((q) => q.key === 'approach' ? { ...q, options: q.options.filter((o) => o.value !== 'day') } : q)
+    : PROFILE_QUESTIONS;
+  const answeredProfile = questions.filter((q) => Boolean(value.overrides[q.key])).length;
+  const profileComplete = answeredProfile === questions.length;
   // One answer is not enough to call anything a match, and none at all certainly is not.
   const hasMatch = answeredProfile >= 2;
 
@@ -135,7 +139,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
   // in the step so the SELECTED pills form one continuous blue->orange sweep.
   const profileOffsets: number[] = [];
   let profileAcc = 0;
-  for (const q of PROFILE_QUESTIONS) {
+  for (const q of questions) {
     profileOffsets.push(profileAcc);
     profileAcc += q.options.length;
   }
@@ -167,7 +171,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
 
       {/* Plain operating-profile questions */}
       <div className="space-y-2">
-        {PROFILE_QUESTIONS.map((q, qi) => {
+        {questions.map((q, qi) => {
           const current = value.overrides[q.key] as string | undefined;
           return (
             <div key={q.key}>
@@ -183,7 +187,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
                       onClick={() => handleProfileChange(q.key, o.value)}
                       aria-pressed={sel}
                       style={sel ? gradientSelectedStyle(t) : undefined}
-                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-sm:min-h-[44px] ${
+                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-lg:min-h-[44px] ${
                         sel
                           ? ''
                           : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'
@@ -256,7 +260,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
                     <p className={`text-sm font-semibold ${sel ? 'text-accent' : 'text-ink'}`}>{strat.name}</p>
                     <p className="mt-1 text-[11px] leading-4 text-ink-2">{PLAIN_SUMMARY[strat.name] ?? strat.description}</p>
                     <p className="mt-1.5 font-mono text-[10px] text-ink-3">
-                      Win rate not measured yet · {RISK_LABEL[strat.riskLevel] ?? strat.riskLevel}
+                      {beginner ? '' : 'Win rate not measured yet · '}{RISK_LABEL[strat.riskLevel] ?? strat.riskLevel}
                     </p>
                   </button>
                 );
@@ -269,7 +273,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
             </div>
             {renderThresholdControls(selectedStrategy, value.overrides, handleOverrideChange)}
 
-            <div className="grid gap-2 sm:grid-cols-3">
+            {!beginner && <div className="grid gap-2 sm:grid-cols-3">
               {[
                 ['Win rate', 'Not measured yet', 'text-ink-3'],
                 ['Avg return', 'Not measured yet', 'text-ink-3'],
@@ -280,11 +284,11 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
                   <p className={`mt-1 font-mono text-sm font-semibold tabular-nums ${tone}`}>{val}</p>
                 </div>
               ))}
-            </div>
-            <p className="text-[10px] leading-4 text-ink-3">
+            </div>}
+            {!beginner && <p className="text-[10px] leading-4 text-ink-3">
               No backtest has run on this strategy yet, so Lyra shows no win rate, return or drawdown for
               it rather than a made-up one. Its measured record appears once there is one.
-            </p>
+            </p>}
           </div>
         )}
       </section>
@@ -349,12 +353,6 @@ function buildRuleSummary(strategy: Strategy, overrides: StrategyOverrides): str
 }
 
 /**
- * Number entry that behaves the way people expect: you can clear it and type
- * freely, leading zeros are stripped live ("025" -> "25"), and the value is
- * clamped to range on commit. Avoids the controlled-number-input quirk where a
- * stray leading zero sticks because the parsed value did not change.
- */
-/**
  * A number box that says what it did. It used to change 999 to 100 and -5 to 1 without a word, drop
  * letters silently, and take a low RSI above the high one (audit V5-021). A refused entry leaves the
  * rule as it was and says why under the box.
@@ -392,6 +390,7 @@ export function NumberField({
    */
   const judge = (text: string): { n: number } | { why: string; onLeave: boolean } | null => {
     if (text === '' || text === '.') return null;
+    if (!decimal && text.includes('.')) return { why: 'Whole numbers only.', onLeave: false };
     const n = decimal ? parseFloat(text) : parseInt(text, 10);
     if (Number.isNaN(n)) return null;
     if (max !== undefined && n > max) return { why: `Highest allowed is ${max}.`, onLeave: false };

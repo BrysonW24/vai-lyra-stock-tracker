@@ -57,6 +57,15 @@ describe('the setup ticker box (V5B-013)', () => {
     expect(screen.queryByText(/Not in our list/)).toBeNull();
   });
 
+  it('asks which BHP listing to add even before the reference search answers', () => {
+    render(<Holdings />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: 'BHP' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText(/BHP is listed in more than one place/).textContent).toMatch(/BHP \(NYSE, USD\).*BHP\.AX \(ASX, AUD\)/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('says what Add will do for a ticker it has no match for, not that it is missing', () => {
     render(<Watchlist />);
     fireEvent.focus(box());
@@ -80,6 +89,20 @@ describe('the setup ticker box (V5B-013)', () => {
     expect(priceAsOfLabel(null)).toBe('');
     expect(priceAsOfLabel('not a time')).toBe('');
     expect(priceAsOfLabel('2026-12-09T05:00:00.000Z')).toBe('as of 9 Dec');
+  });
+
+  it('labels the lookup, announces a duplicate, and clears its draft', async () => {
+    render(<WatchlistBuilder watchlist={[{ symbol: 'CBA.AX', alertPcts: [] }]} onChange={() => {}} onNext={() => {}} />);
+    expect(box().getAttribute('aria-label')).toBe('Ticker or company name');
+    fireEvent.change(box(), { target: { value: 'CBA.AX' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('CBA.AX is already added.'));
+    expect((box() as HTMLInputElement).value).toBe('');
+  });
+
+  it('names US dollars in a watchlist that can also hold Australian prices', () => {
+    render(<WatchlistBuilder watchlist={[{ symbol: 'NVDA', lastPrice: 132.82, currency: 'USD', alertPcts: [] }]} onChange={() => {}} onNext={() => {}} />);
+    expect(document.querySelector('[data-price]')?.textContent).toBe('US$132.82');
   });
 });
 
@@ -110,5 +133,12 @@ describe('the money step on a phone or tablet (V5B-063)', () => {
     const note = container.querySelector('[data-sim-note]') as HTMLElement;
     expect(note.textContent).toBe('Run what-if scenarios with trade amounts.');
     expect(note.className).not.toMatch(/\btruncate\b/);
+  });
+
+  it('lays out max position choices two per row on a narrow phone', () => {
+    render(<Money />);
+    const choices = screen.getByRole('button', { name: '5%' }).parentElement;
+    expect(choices?.className).toContain('grid-cols-2');
+    expect(choices?.className).toContain('sm:grid-cols-4');
   });
 });

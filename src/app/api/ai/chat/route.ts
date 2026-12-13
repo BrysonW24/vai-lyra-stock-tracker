@@ -160,17 +160,21 @@ export async function POST(request: NextRequest) {
   try {
     const guard = await guardAiRoute<ChatRequest>(request);
     if (!guard.ok) return guard.response;
-    const { body, authenticated, aiIncluded } = guard;
+    const { body, authenticated } = guard;
     const { messages, ai, profile, agentActions } = body;
     const soloContext = sanitiseSoloContext(body.soloContext);
     const readerZone = validZone(body.timezone) ?? DEFAULT_ZONE;
     const screen = cleanScreen(body.screen);
 
-    if (!ai) return NextResponse.json({ ok: false, reason: 'disabled' });
+    if (!ai || ai.mode === 'off') return NextResponse.json({ ok: false, reason: 'disabled' });
     if (!Array.isArray(messages) || messages.length === 0) return NextResponse.json({ ok: false, reason: 'empty' });
 
-    const creds = resolveAiCredentials(ai, { authenticated, aiIncluded, allowFreePool: true });
-    if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
+    const freeOnly = ai.mode === 'free';
+    const creds = resolveAiCredentials(freeOnly ? { ...ai, apiKey: '' } : ai, {
+      authenticated,
+      aiIncluded: guard.aiIncluded && !freeOnly,
+      allowFreePool: true,
+    });
     // The house budget (a hosted key) and the free caps (the pool) are charged where the model is
     // actually called - askModel() below - so a refused or deterministic reply costs nothing.
 
@@ -208,6 +212,31 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const figuresReply = (data: Awaited<ReturnType<typeof getDashboardData>>, market: Awaited<ReturnType<typeof getMarketContextLive>> | null, usedUp = false) => {
+      const ownSymbols = [...data.portfolio.map((holding) => holding.symbol), ...(soloContext?.holdings ?? []).map((holding) => holding.symbol)];
+      const question = last?.role === 'user' ? last.content : '';
+      return NextResponse.json({
+        ok: true,
+        // The brief leans on the market backdrop: with no live capture it is sample data, and sample
+        // data is never printed as today's figures.
+        text: figuresOnlyAnswer(
+          question,
+          data,
+          market?.source === 'live' ? buildDailyBrief(data, market) : null,
+          ownSymbols,
+          usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
+        ),
+        suggestions: [],
+        figuresOnly: true,
+      });
+    };
+
+    if (creds.source === 'none') {
+      const data = await getDashboardData();
+      if (data.unavailable || data.mode === 'demo') return NextResponse.json({ ok: false, reason: 'provider_unavailable' });
+      return figuresReply(data, null);
+    }
+
     const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
 
     // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
@@ -235,13 +264,16 @@ export async function POST(request: NextRequest) {
 
     if (explicitTrade) {
       if (authenticated) recordQuestionSignal(last.content);
-      // Preview the live quote + remaining cash so the confirm card shows exactly what is being
-      // approved (shares, fill price, cash left), not a blind dollar amount. Best-effort: the server
-      // re-prices on confirm regardless, so a failed preview just falls back to the plain proposal.
+      // A quote is reference context for an amount-only request. The reader must enter the shares
+      // and actual fill price before confirmation; neither save path may turn a later quote into
+      // an undisclosed fill.
       const quote = await lookupMarketQuote(explicitTrade.symbol).catch(() => null);
       // No confirm card for a retired name: there is no price it could be logged at.
       if (quote?.retired) {
         return NextResponse.json({ ok: true, text: `${explicitTrade.symbol}: ${quote.error} Nothing was logged.`, suggestions: ['Show my portfolio'] });
+      }
+      if (quote?.sessionDate && !(explicitTrade.shares && explicitTrade.price)) {
+        return NextResponse.json({ ok: true, text: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.', suggestions: [] });
       }
       const userConstraints = await getUserConstraints().catch(() => null);
       const cash = userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null;
@@ -278,14 +310,11 @@ export async function POST(request: NextRequest) {
       const proposal = typed
         ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
         : null;
-      const detail = price
-        ? ` That is about ${estShares} shares at ${money(price, tradeCurrency)}${estCashAfter !== undefined ? `, leaving ${money(estCashAfter, baseCurrency)} cash` : ''}.`
-        : '';
       return NextResponse.json({
         ok: true,
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
-          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} The price is checked again when you confirm, and the card shows the price and time it used.`,
+          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}. Enter the shares and actual fill price you paid on the card before confirming. A quote, when available with its source and time, is reference only.`,
         // With the book kept on the device the model cannot see it, so no chip may lead to a question about it.
         suggestions: soloContext?.withheld
           ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]
@@ -354,7 +383,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, soloMode: !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode: !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY) }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -370,22 +399,7 @@ export async function POST(request: NextRequest) {
       // `via` is the fence that gave this outcome - the pool also catches a house key that could
       // not answer, so the source the request started with is not the test.
       if (completion.via === 'free_pool' && POOL_FALLBACK_REASONS.has(reason)) {
-        const ownSymbols = [...data.portfolio.map((holding) => holding.symbol), ...(soloContext?.holdings ?? []).map((holding) => holding.symbol)];
-        const question = last?.role === 'user' ? last.content : '';
-        return NextResponse.json({
-          ok: true,
-          // The brief leans on the market backdrop: with no live capture it is sample data, and sample
-          // data is never printed as today's figures.
-          text: figuresOnlyAnswer(
-            question,
-            data,
-            market.source === 'live' ? buildDailyBrief(data, market) : null,
-            ownSymbols,
-            reason === 'free_pool_exhausted' ? 'used_up' : 'unavailable',
-          ),
-          suggestions: [],
-          figuresOnly: true,
-        });
+        return figuresReply(data, market, reason === 'free_pool_exhausted');
       }
       return NextResponse.json({ ok: false, reason });
     }

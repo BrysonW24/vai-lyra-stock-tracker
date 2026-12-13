@@ -9,6 +9,7 @@ import { buildSmallCapResearchBackend } from '@/lib/small-cap-research';
 import { bucketSmallCaps, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import { buildEmergenceShortlist, buildLifecycleCandidates, stageDistribution } from '@/lib/small-cap-lifecycle';
 import { traceThemeChain, companyChainPosition, type ValueChain, type CompanyChainPosition } from '@/lib/value-chain';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { buildSignalIntelligence } from '@/lib/signal-intelligence';
 
 export const metadata = { title: 'Small Caps' };
@@ -22,7 +23,12 @@ export default async function SmallCapsPage() {
   // shortlist name is focused client-side).
   const shortlist = buildEmergenceShortlist(momentumBySymbol, 8);
   const distribution = stageDistribution(buildLifecycleCandidates(momentumBySymbol));
-  const intel = buildSignalIntelligence(momentumBySymbol);
+  // Solo can retain authored scanner rows when a market read fails. Those scores must
+  // never enter the board as market momentum.
+  const marketMomentumBySymbol = Object.fromEntries(
+    data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.score]),
+  );
+  const intel = buildSignalIntelligence(marketMomentumBySymbol);
   const chainsByTheme: Record<string, ValueChain> = {};
   for (const theme of getThemes()) {
     const chain = traceThemeChain(theme.slug);
@@ -54,7 +60,7 @@ export default async function SmallCapsPage() {
     <AppShell data={data}>
       <div className="space-y-4 pb-28 xl:pb-6">
         <SampleNote label="Written research, not a live feed">
-          Backing, capital and supply-chain facts here were written up to June 2026. Only the momentum part of a score
+          Backing, capital and supply-chain facts here were written up to {RESEARCH_AS_OF}. Only the momentum part of a score
           comes from the scanner.
         </SampleNote>
         <section className="terminal-panel glass-hero rounded-panel p-3">
@@ -80,7 +86,7 @@ export default async function SmallCapsPage() {
           </div>
         </section>
 
-        {/* Signal intelligence: where independent signals converge right now (reasoning over the multitude). */}
+        {/* Signal intelligence: convergence across written research and available market momentum. */}
         <SignalIntelligenceBoard convergence={intel.convergence} stats={intel.stats} generatedAt={intel.generatedAt} />
 
         {/* Flagship: the narrow select/watch/invest shortlist + end-to-end value-chain trace. */}

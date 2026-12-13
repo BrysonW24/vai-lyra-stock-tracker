@@ -38,7 +38,7 @@ describe('/settings on Solo', () => {
     expect(scored.length).toBeGreaterThan(0);
     expect(rest).toBeGreaterThan(0);
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${scored.length} names scored daily in this build`);
+    expect(screen.getByRole('heading', { level: 2, name: `${scored.length} names scored daily in this build` }).textContent).toBe(`${scored.length} names scored daily in this build`);
     const first = container.querySelector('table') as HTMLTableElement;
     expect(first.closest('details')).toBeNull();
     expect(rowsIn(first)).toHaveLength(scored.length);
@@ -86,7 +86,7 @@ describe('/settings on an account', () => {
   it('lists every name in one table, headed What Lyra scans, behind one fold', () => {
     const data: DashboardData = { ...demoDashboardData, mode: 'supabase' };
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What Lyra scans');
+    expect(screen.getByRole('heading', { level: 2, name: 'What Lyra scans' }).textContent).toBe('What Lyra scans');
     const folds = container.querySelectorAll('details');
     expect(folds).toHaveLength(1);
     expect(folds[0].open).toBe(false);

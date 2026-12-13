@@ -4,7 +4,7 @@ import { getDashboardData } from '@/lib/data';
 import { getEconomyRead } from '@/lib/economy/live';
 
 export const metadata = {
-  title: 'Australian Economy',
+  title: "Australia's economy",
   description: 'What the latest ABS and RBA figures mean together - growth, living standards, jobs, inflation and rates.',
 };
 

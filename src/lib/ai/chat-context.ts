@@ -324,7 +324,7 @@ export function buildGrounding(
   now: Date,
   market?: MarketContextSnapshot,
   /** The reader's context card gives each holding's value and weight, so this block does not. */
-  { cardOwnsBook = false, screen = null, soloMode = false }: { cardOwnsBook?: boolean; screen?: string | null; /** True on a deploy with no accounts backend: the same flag the header reads. */ soloMode?: boolean } = {},
+  { cardOwnsBook = false, screen = null, soloMode = false, timeZone }: { cardOwnsBook?: boolean; screen?: string | null; timeZone?: string; /** True on a deploy with no accounts backend: the same flag the header reads. */ soloMode?: boolean } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
   const lines: string[] = [];
@@ -351,7 +351,7 @@ export function buildGrounding(
   }
   // Where the data comes from, said from the same words the header uses, so the two cannot disagree.
   lines.push(dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).chatLine);
-  lines.push(scanBasisLine(data.latestRun?.finishedAt, now));
+  lines.push(scanBasisLine(data.latestRun?.finishedAt, now, timeZone));
   const where = screenLine(screen);
   if (where) lines.push(where);
 

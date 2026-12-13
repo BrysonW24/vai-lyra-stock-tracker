@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+/** V4-066 / row 637: empty books open on useful, truthfully sourced context. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/charts', useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/lib/supabase/client', async (original) => ({ ...(await original<typeof import('@/lib/supabase/client')>()), isSupabaseConfigured: () => true }));
+
+import { ChartsView } from '@/components/charts/ChartsView';
+import { ChartsTabs } from '@/components/charts/ChartsTabs';
+import { demoDashboardData } from '@/lib/demo-data';
+
+afterEach(cleanup);
+
+describe('Charts first tab', () => {
+  it('opens live Economy context for a signed-out hosted reader with no holdings, while keeping the honest book card available', () => {
+    render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase', portfolio: [], watchlist: [] }} />);
+    expect(screen.getByRole('button', { name: 'Economy' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Economy page' }).getAttribute('href')).toBe('/economy');
+    expect(screen.queryByText(/Book \$0\.00/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
+    expect(screen.getByTestId('charts-empty-book')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add your first holding' })).toBeTruthy();
+  });
+
+  it('opens Portfolio when there are holdings', () => {
+    render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase' }} />);
+    expect(screen.getByRole('button', { name: 'Portfolio' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Composition')).toBeTruthy();
+  });
+
+  it('opens the marked sample Markets board only in the demo tour', () => {
+    render(<ChartsView data={{ ...demoDashboardData, mode: 'demo', portfolio: [], watchlist: [] }} />);
+    expect(screen.getByRole('button', { name: 'Markets' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByText('Sample').length).toBeGreaterThan(0);
+  });
+
+  it('follows a device book becoming populated until the reader chooses a tab', () => {
+    const { rerender } = render(<ChartsTabs portfolio={<p>My book</p>} pageMode="solo" defaultTab="Economy" />);
+    expect(screen.getByRole('button', { name: 'Economy' }).getAttribute('aria-pressed')).toBe('true');
+    rerender(<ChartsTabs portfolio={<p>My book</p>} pageMode="solo" defaultTab="Portfolio" />);
+    expect(screen.getByRole('button', { name: 'Portfolio' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Commodities' }));
+    rerender(<ChartsTabs portfolio={<p>My book</p>} pageMode="solo" defaultTab="Economy" />);
+    expect(screen.getByRole('button', { name: 'Commodities' }).getAttribute('aria-pressed')).toBe('true');
+  });
+});

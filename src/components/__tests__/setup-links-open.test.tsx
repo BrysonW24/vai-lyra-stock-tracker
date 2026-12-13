@@ -61,6 +61,6 @@ describe('links into setup that a finished account can reach', () => {
   it('"guided setup" in the trade plan, shown when no cash figure is saved', () => {
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }));
     render(<TradePlanCard symbols={[{ symbol: 'NVDA', close: 132.82 } as never]} defaultAccountSize={5000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile={false} />);
-    expect(setupLinks()).toEqual(['/onboarding?replay=1']);
+    expect(setupLinks()).toEqual(['/onboarding?beat=capital&only=1']);
   });
 });

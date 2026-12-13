@@ -140,6 +140,7 @@ export async function POST(request: NextRequest) {
     if (!quote.valid || !quote.symbol || !quote.price || quote.price <= 0) {
       return NextResponse.json({ ok: false, error: quote.error || `No market price found for ${rawSymbol}.` }, { status: 400 });
     }
+    if (quote.sessionDate && !typed) return NextResponse.json({ ok: false, error: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.' }, { status: 400 });
     const symbol = quote.symbol.toUpperCase();
 
     const ticker = await ensureTicker(symbol, quote, supabase);

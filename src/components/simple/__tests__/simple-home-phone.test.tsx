@@ -15,6 +15,7 @@ import { demoDashboardData } from '@/lib/demo-data';
 import type { GovAward } from '@/lib/gov-awards';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { DashboardData } from '@/types/scanner';
+import { PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 
 const quotes: { current: LocalQuotes } = { current: {} };
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => quotes.current }));
@@ -77,20 +78,17 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('Simple home leads with what Lyra is for', () => {
-  it('puts the setups first, then the book, with setup folded to one line', () => {
+describe('Simple home leads with the reader’s names', () => {
+  it('orders watched names, book and coming up before broader discovery when news is empty', () => {
     const { container } = render(<SimpleHome {...props} />);
     const headings = [...container.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings.slice(0, 2)).toEqual(['Setups turning up', 'Your book']);
-    const setup = container.querySelector('details');
-    expect(setup?.hasAttribute('open')).toBe(false);
-    expect(setup?.querySelector('summary')?.textContent).toContain('Make Lyra yours');
-    expect(setup?.querySelector('summary')?.textContent).toContain('0 of 3 done');
-    expect(setup?.querySelector('summary')?.className).toContain('min-h-11');
-    // The setups block sits above the book in the document, and the folded setup is one line above both.
-    const first = screen.getByRole('heading', { name: 'Setups turning up' });
-    const book = screen.getByRole('heading', { name: 'Your book' });
-    expect(first.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(headings.slice(0, 3)).toEqual(['Names you watch', 'Your book', 'Coming up']);
+    const more = container.querySelector('details[data-fold="more-on-home"]') as HTMLDetailsElement;
+    expect(more.open).toBe(false);
+    expect(more.querySelector('summary')?.textContent).toContain('Explore more');
+    expect(more.querySelector('summary')?.className).toContain('min-h-11');
+    expect(within(more).getByRole('heading', { name: 'Setups turning up' })).toBeTruthy();
+    expect(within(more).getByText('Make Lyra yours')).toBeTruthy();
   });
 
   it('shows up to three names that are setting up, with the facts behind the status, a signed change, and no prefetch', () => {
@@ -118,7 +116,7 @@ describe('Simple home leads with what Lyra is for', () => {
     const classes = [...container.querySelectorAll('[class]')].map((el) => el.getAttribute('class') ?? '').join(' ');
     expect(classes.match(/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/g) ?? []).toEqual([]);
     for (const figure of container.querySelectorAll('[data-figure]')) expect(figure.className).not.toMatch(/truncate|overflow-hidden/);
-    for (const name of [/Open radar/, /Open portfolio/, /All news/, /All awards/, /Explore everything/]) {
+    for (const name of [/Open radar/, /Open portfolio/, /Open calendar/, /All awards/, /Explore everything/]) {
       expect(screen.getByRole('link', { name }).className).toContain('min-h-11');
     }
   });
@@ -154,13 +152,11 @@ describe('awards read as sentences, with a date and whose dollars', () => {
   });
 });
 
-describe('an empty news block says what happens next', () => {
-  it('links to Live Wire as a 44px target', () => {
+describe('an empty live news feed on first Home', () => {
+  it('does not draw an empty What moved card', () => {
     render(<SimpleHome {...props} />);
-    const link = screen.getByRole('link', { name: /Open Live Wire/ });
-    expect(link.getAttribute('href')).toBe('/wire');
-    expect(link.className).toContain('min-h-11');
-    expect(screen.queryByText('No news synced yet.')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'What moved' })).toBeNull();
+    expect(screen.queryByText(/No headlines yet/)).toBeNull();
   });
 });
 
@@ -173,6 +169,8 @@ describe('nothing is stated before it is known (V4-127)', () => {
       </>,
     );
     expect(html).toContain('data-skeleton');
+    expect(html).toContain('Loading your book');
+    expect(html).toContain('role="status"');
     expect(html).not.toContain('No holdings yet');
     expect(html).not.toContain('of 3 done');
     expect(html).not.toContain('$0.00');
@@ -190,6 +188,7 @@ describe('nothing is stated before it is known (V4-127)', () => {
     store([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]);
     const { container, rerender } = render(<SimpleBook data={solo} />);
     expect(container.querySelector('[data-skeleton]')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Reading prices for your book');
     expect(container.textContent).not.toMatch(/\$0\.00|not priced|No holdings/i);
 
     quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' } };
@@ -197,6 +196,44 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(container.querySelector('[data-skeleton]')).toBeNull();
     expect(container.textContent).toContain('A$773.00');
     expect(container.textContent).toContain('BHP.AX');
+  });
+});
+
+describe('a dated prior Solo quote during refresh (V5-064)', () => {
+  const BHP = { symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 };
+
+  it('shows a same-symbol prior price and date separately, then clears it on a successful read', () => {
+    store([BHP]);
+    quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', asOf: '2026-12-10T05:00:00Z', splitsRead: 'ok' } };
+    const { rerender } = render(<SimpleBook data={solo} />);
+    expect(screen.getAllByText('A$773.00').length).toBeGreaterThan(0);
+
+    act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
+    expect(screen.getByText(/BHP.AX: last known A\$77.30 per share; refreshing/)).toBeTruthy();
+    expect(screen.getByTestId('price-as-of').textContent).toContain('as of');
+    expect(screen.queryByText('A$773.00')).toBeNull();
+    expect(screen.getByText('Prior prices are not in the current book total.')).toBeTruthy();
+
+    quotes.current = { 'BHP.AX': { price: 80, currency: 'AUD', asOf: '2026-12-11T05:00:00Z', splitsRead: 'ok' } };
+    rerender(<SimpleBook data={solo} />);
+    expect(screen.getAllByText('A$800.00').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/last known A\$77.30/)).toBeNull();
+  });
+
+  it('keeps the dated prior price on failure and never lends it to a different symbol', () => {
+    store([BHP]);
+    quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', asOf: '2026-12-10T05:00:00Z', splitsRead: 'ok' } };
+    const { rerender } = render(<SimpleBook data={solo} />);
+    act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
+    quotes.current = { 'BHP.AX': { currency: 'AUD', splitsRead: 'failed' } };
+    rerender(<SimpleBook data={solo} />);
+    expect(screen.getByText(/BHP.AX: last known A\$77.30 per share; latest read failed/)).toBeTruthy();
+    expect(screen.getByTestId('price-as-of').textContent).toContain('as of');
+    expect(screen.queryByText('A$773.00')).toBeNull();
+
+    store([{ symbol: 'CBA.AX', quantity: 1, averageBuyPrice: 100 }]);
+    act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
+    expect(screen.queryByText(/BHP.AX: last known/)).toBeNull();
   });
 });
 

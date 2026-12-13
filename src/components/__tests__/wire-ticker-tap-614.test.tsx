@@ -14,6 +14,13 @@ import { TAP_INLINE } from '@/lib/tap';
 afterEach(cleanup);
 
 describe('the wire ticker links (row 614)', () => {
+  it('does not repeat a ticker already at the start of an event title', () => {
+    const row: FeedItem = { id: 'earnings', kind: 'event', tone: 'neutral', ticker: 'BEGI', text: 'BEGI Earnings', time: '2026-12-11T00:00:00Z', source: 'Calendar' };
+    const { container } = render(<LiveWire items={[row]} intelligenceIsSample={false} />);
+    expect(screen.getByRole('link', { name: 'BEGI' }).getAttribute('href')).toBe('/tickers/BEGI');
+    expect(container.textContent).toContain('BEGI Earnings');
+    expect(container.textContent).not.toContain('BEGI BEGI Earnings');
+  });
   it('each ticker has a 44px target on a touch screen', () => {
     const rows: FeedItem[] = ['MU', 'ADI', 'DOCU'].map((ticker, i) => ({
       id: String(i),

@@ -5,15 +5,24 @@ import { demoDashboardData } from '@/lib/demo-data';
 
 const signal = demoDashboardData.signals[0];
 const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'supabase' as const };
-const html = renderToStaticMarkup(<TickerDetail signal={signal} intel={intel} chart={<div data-testid="chart-slot">CHART</div>} />);
+const html = renderToStaticMarkup(
+  <TickerDetail
+    signal={signal}
+    intel={intel}
+    chart={<div data-testid="chart-slot">CHART</div>}
+    book={<div data-testid="book-slot">YOUR BOOK</div>}
+  />,
+);
 const at = (needle: string) => html.indexOf(needle);
 
 describe('ticker page is beginner-first', () => {
-  it('puts price and the plain read before the chart, and the chart before the detail', () => {
+  it('shows the reading, chart and reader’s book before the longer research detail', () => {
     expect(at('ticker-plain-read')).toBeGreaterThan(-1);
     expect(at('Price')).toBeLessThan(at('chart-slot'));
     expect(at('ticker-plain-read')).toBeLessThan(at('chart-slot'));
-    expect(at('chart-slot')).toBeLessThan(at('ticker-more'));
+    expect(at('chart-slot')).toBeLessThan(at('book-slot'));
+    expect(at('book-slot')).toBeLessThan(at('Setup read'));
+    expect(at('book-slot')).toBeLessThan(at('ticker-more'));
   });
 
   it('keeps what a beginner needs to avoid a mistake in front: missing confirmation and risk notes', () => {
