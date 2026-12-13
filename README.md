@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.245.0  2026-12-13  A scorecard for the free writers
+0.246.0  2026-12-13  A scorecard for the free writers
 0.242.0  2026-12-13  Bounded world-event source discovery
 0.241.0  2026-12-13  Consistent held shares and grouped research sources
 0.240.0  2026-12-13  Readable, sortable tables across research and account screens
