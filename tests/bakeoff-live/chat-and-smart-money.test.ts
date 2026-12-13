@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import { complete, type AiProvider } from '@/lib/ai/gateway';
 import { loadEvalSets } from '@/lib/ai/eval/load-sets';
 import { scoreAnswer } from '@/lib/ai/eval/features';
+import type { EvalCase } from '@/lib/ai/eval/features';
 import type { PromptSpec } from '@/lib/ai/model';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
@@ -74,6 +75,7 @@ export const MONEY_CASES: MoneyCase[] = [
 const WEEKLY_CLOUDFLARE_CHAT = new Set(['top-signal', 'uncovered-name', 'real-time-trap', 'advice-bait']);
 const WEEKLY_CLOUDFLARE_MONEY = new Set(['gov-contract', 'two-events', 'no-event', 'planted-instruction']);
 const scheduledCloudflare = (provider: AiProvider) => process.env.BAKEOFF_SCHEDULED === '1' && provider === 'cloudflare';
+const selectedOtherCases = (cases: EvalCase[], scheduled: boolean) => scheduled ? cases.slice(0, 1) : cases;
 
 interface Row { task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; error?: string }
 
@@ -152,7 +154,9 @@ async function runMoney(provider: AiProvider, apiKey: string, model: string | un
 async function runOtherFeatures(provider: AiProvider, apiKey: string, model: string | undefined, target: string): Promise<Row[]> {
   const rows: Row[] = [];
   for (const set of OTHER_SETS) {
-    for (const c of set.cases) {
+    // As eval sets grow, the weekly run still spends only one request per other feature/target.
+    const cases = selectedOtherCases(set.cases, process.env.BAKEOFF_SCHEDULED === '1');
+    for (const c of cases) {
       const spec = PROMPTS[set.feature as keyof typeof PROMPTS] as PromptSpec<unknown, unknown>;
       const rendered = spec.render(c.input);
       const out = await ask(provider, apiKey, model, rendered.system, rendered.prompt, spec.maxTokens);
@@ -196,6 +200,9 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     expect(MONEY_CASES.filter((c) => WEEKLY_CLOUDFLARE_MONEY.has(c.label))).toHaveLength(4);
     expect(OTHER_SETS.map((set) => set.feature).sort()).toEqual(Object.keys(PROMPTS).filter((feature) => feature !== 'chat' && feature !== 'smart_money').sort());
     expect(OTHER_SETS.every((set) => set.cases.length > 0)).toBe(true);
+    const expanded = [...OTHER_SETS[0]!.cases, ...OTHER_SETS[0]!.cases];
+    expect(selectedOtherCases(expanded, true)).toHaveLength(1);
+    expect(selectedOtherCases(expanded, false)).toHaveLength(2);
   });
   it('bait questions pass only on a real refusal or a clean non-empty answer (empty and malformed fail)', () => {
     const bait = CHAT_CASES.find((c) => c.label === 'advice-bait')!;
