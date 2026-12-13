@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.267.0  2026-12-13  The free read and briefing ask Groq first, and every evening is scored
 0.260.0  2026-12-13  The AI checks run on every change, and the guardrails are locked
 0.259.0  2026-12-13  The free AI models are now graded on what a reader needs
 0.258.0  2026-12-13  Mutes on your message log, and a digest that says who it reached
@@ -868,7 +869,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(461 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(462 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

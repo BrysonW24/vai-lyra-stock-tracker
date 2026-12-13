@@ -82,7 +82,7 @@ from workers.stock_scanner.fun_facts import fact_for
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
 from workers.stock_scanner.page_text import PageText, fetch_page
-from workers.stock_scanner.run_score import report, score_briefing
+from workers.stock_scanner.run_score import page_chain, report, score_briefing
 from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
 
 LOGGER = get_logger("stock_scanner.free_evening_briefing")
@@ -182,6 +182,7 @@ class Tally:
     reasons: Counter[str] = field(default_factory=Counter)
     writers: Counter[str] = field(default_factory=Counter)  # provider:model -> pages it answered
     deferred: int = 0  # pages the hosted pass set aside for Lyra's own model
+    chain: Counter[tuple[str, str]] = field(default_factory=Counter)  # (chain outcome, provider:model) -> pages
 
     @property
     def removed(self) -> int:
@@ -361,6 +362,7 @@ class SetAside:
     article: Article
     covered: tuple[str, ...]
     reason: str
+    last: str = ""  # provider:model the hosted pass tried last on it
 
 
 def article_from_page(candidate: Candidate, page: PageText) -> Article:
@@ -404,12 +406,13 @@ def write_items(
         for spec, reason in tried:
             LOGGER.info("writer %s: %s", spec, reason)
         if set_aside is not None and outcome.outcome not in _DECIDED:
-            set_aside.append(SetAside(article, tuple(sorted(covered_before)), outcome.outcome))
+            set_aside.append(SetAside(article, tuple(sorted(covered_before)), outcome.outcome, tried[-1][0] if tried else ""))
             tally.deferred += 1
             if story:
                 seen_stories.add(story)
             continue
         tally.outcomes[outcome.outcome] += 1
+        tally.chain.update(page_chain(outcome.outcome, tried))
         for category in outcome.categories:
             tally.reasons[category] += 1
         if outcome.completion is not None and outcome.completion.ok:
@@ -438,11 +441,15 @@ def write_set_aside(
     for index, page in enumerate(pages):
         if len(written) >= max_items or clock() >= deadline:
             tally.outcomes["not_reached"] += len(pages) - index
+            for left in pages[index:]:
+                tally.chain.update(page_chain(left.reason, [(left.last, left.reason)] if left.last else []))
             return
         outcome, tried = write(page.article, chain, covered=set(page.covered), universe=universe, rate_limit_wait=RATE_LIMIT_WAIT_SECONDS)
         for spec, reason in tried:
             LOGGER.info("writer %s: %s", spec, reason)
         tally.outcomes[outcome.outcome] += 1
+        # The hosted writers failed this page before Lyra's own model got it.
+        tally.chain.update(page_chain(outcome.outcome, tried, after_failure=True))
         for category in outcome.categories:
             tally.reasons[category] += 1
         if outcome.completion is not None and outcome.completion.ok:
@@ -469,6 +476,7 @@ def save_state(path: str, *, day: date, started_at: float, written: list[Written
                 "article": {"url": page.article.url, "final_url": page.article.final_url, "title": page.article.title, "text": page.article.text, "source": page.article.source},
                 "covered": list(page.covered),
                 "reason": page.reason,
+                "last": page.last,
             }
             for page in pages
         ],
@@ -476,6 +484,7 @@ def save_state(path: str, *, day: date, started_at: float, written: list[Written
             "feeds": tally.feeds, "feeds_failed": tally.feeds_failed, "entries": tally.entries, "candidates": tally.candidates,
             "opened": tally.opened, "not_opened": tally.not_opened, "deferred": tally.deferred,
             "outcomes": dict(tally.outcomes), "reasons": dict(tally.reasons), "writers": dict(tally.writers),
+            "chain": [[outcome, spec, n] for (outcome, spec), n in sorted(tally.chain.items())],
         },
     }
     with open(path, "w", encoding="utf-8") as handle:
@@ -506,12 +515,13 @@ def load_state(path: str) -> State | None:
                 return None
             writer = parse_chain(entry["writer"])[0] if entry.get("writer") else None
             written.append(Written(item, entry["grounding"], writer))
-        pages = [SetAside(Article(**page["article"]), tuple(page["covered"]), page["reason"]) for page in raw["set_aside"]]
+        pages = [SetAside(Article(**page["article"]), tuple(page["covered"]), page["reason"], str(page.get("last") or "")) for page in raw["set_aside"]]
         counts = raw["tally"]
         tally = Tally(
             feeds=counts["feeds"], feeds_failed=counts["feeds_failed"], entries=counts["entries"], candidates=counts["candidates"],
             opened=counts["opened"], not_opened=counts["not_opened"], deferred=counts["deferred"],
             outcomes=Counter(counts["outcomes"]), reasons=Counter(counts["reasons"]), writers=Counter(counts["writers"]),
+            chain=Counter({(str(outcome), str(spec)): int(n) for outcome, spec, n in counts.get("chain", [])}),
         )
         return State(date.fromisoformat(raw["day"]), float(raw["started_at"]), str(raw["recent_note"]), written, pages, tally)
     except (OSError, ValueError, KeyError, TypeError, IndexError):
@@ -744,6 +754,7 @@ def main(
             for page in pages or []:
                 # Nobody left to ask: the page ends as the hosted writers left it.
                 tally.outcomes[page.reason] += 1
+                tally.chain.update(page_chain(page.reason, [(page.last, page.reason)] if page.last else []))
     LOGGER.info(
         "%d pages opened (%d would not open), outcomes %s, guard reasons %s, %d items written, %.0fs so far",
         tally.opened,
@@ -758,7 +769,7 @@ def main(
         # wrote nothing is a result to read, not a failure to page anyone about.
         summary = shadow_summary(today, tally, recent_note=recent_note, chain=chain, left_out=left_out, seconds=clock() - started)
         write_summary(summary, os.environ.get("GITHUB_STEP_SUMMARY"))
-        report(score_briefing([entry.item for entry in written], tally.outcomes, tally.writers), logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
+        report(score_briefing([entry.item for entry in written], tally.outcomes, tally.writers, tally.chain), logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
         LOGGER.info(
             "shadow for %s: judged=%d kept=%d removed=%d skipped=%d opened=%d - nothing published, nothing sent",
             today.isoformat(),
@@ -792,7 +803,7 @@ def main(
     if answer.get("stored") is not True and answer.get("already") is not True:
         LOGGER.error("the app kept no checked briefing items - no briefing was stored")
         return 1
-    report(score_briefing([entry.item for entry in written], tally.outcomes, tally.writers), logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
+    report(score_briefing([entry.item for entry in written], tally.outcomes, tally.writers, tally.chain), logger=LOGGER, summary_path=os.environ.get("GITHUB_STEP_SUMMARY"))
     return 0
 
 

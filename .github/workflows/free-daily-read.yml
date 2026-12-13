@@ -90,6 +90,10 @@ jobs:
           UPDATES_PUBLISH_SECRET: ${{ secrets.UPDATES_PUBLISH_SECRET }}
           OPEN_MODEL_CHAIN: ${{ vars.OPEN_MODEL_CHAIN || 'groq:openai/gpt-oss-120b,local:gemma-4-e4b-qat' }}
           FREE_READ_PASS: hosted
+          # The daily AI usage totals (ai_usage.py), when the Upstash pair is an Actions secret:
+          # counts only, never text. Unset, only the run summary carries them.
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
           # Hosted writers, when the founder has created their free keys. Absent, each reports
           # `no_key` and the chain moves on to the next.
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -115,6 +119,10 @@ jobs:
           UPDATES_PUBLISH_SECRET: ${{ secrets.UPDATES_PUBLISH_SECRET }}
           OPEN_MODEL_CHAIN: ${{ vars.OPEN_MODEL_CHAIN || 'groq:openai/gpt-oss-120b,local:gemma-4-e4b-qat' }}
           FREE_READ_PASS: local
+          # The daily AI usage totals (ai_usage.py), when the Upstash pair is an Actions secret:
+          # counts only, never text. Unset, only the run summary carries them.
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
         run: python -m workers.stock_scanner.free_daily_read
 
       - name: Keepalive (reset the 60-day cron auto-disable clock)

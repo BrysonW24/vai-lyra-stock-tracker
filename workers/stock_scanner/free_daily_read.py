@@ -53,7 +53,7 @@ from workers.stock_scanner.daily_read import build_facts, build_sheet, figure_se
 from workers.stock_scanner.free_read import narrate_open
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
-from workers.stock_scanner.run_score import RunScore, report, score_read
+from workers.stock_scanner.run_score import RunScore, count_chain, report, score_read
 
 LOGGER = get_logger("stock_scanner.free_daily_read")
 
@@ -109,8 +109,19 @@ def chain_for_pass(chain: list[Target], run_pass: str) -> list[Target]:
     return hosted if run_pass == "hosted" else local if run_pass == "local" else chain
 
 
-def compose_scored_read(facts: Any, session: str, facts_hash: str, chain: list[Any], *, rehearsal: bool, replace: bool) -> tuple[dict[str, Any], list[tuple[str, str]], RunScore]:
-    """compose_read, and the run's score (run_score.py) on the read as it would go out."""
+def compose_scored_read(
+    facts: Any,
+    session: str,
+    facts_hash: str,
+    chain: list[Any],
+    *,
+    rehearsal: bool,
+    replace: bool,
+    after_failure: bool = False,
+    final: bool = True,
+) -> tuple[dict[str, Any], list[tuple[str, str]], RunScore]:
+    """compose_read, and the run's score (run_score.py) on the read as it would go out.
+    `after_failure`: the hosted pass already failed this read; `final`: no later pass will try."""
     sheet = build_sheet(facts)
     narration, tried = narrate_open(sheet, chain) if chain else (None, [])
     prose = narration.text if narration and narration.text else None
@@ -133,7 +144,7 @@ def compose_scored_read(facts: Any, session: str, facts_hash: str, chain: list[A
         "rehearsal": rehearsal,
         "replace": replace,
     }
-    return read, tried, score_read(narration, tried)
+    return read, tried, score_read(narration, tried, after_failure=after_failure, final=final)
 
 
 def needs_read(published: bool, *, rehearsal: bool, replace: bool) -> bool:
@@ -236,7 +247,14 @@ def main() -> int:
         LOGGER.info("no hosted writer in the chain - Lyra's own model writes this read")
         write_outputs({"local_needed": "true"}, os.environ.get("GITHUB_OUTPUT"))
         return 0
-    read, tried, score = compose_scored_read(facts, facts_payload.session, facts_payload.hash, asked, rehearsal=rehearsal, replace=replace)
+    # Lyra's own model runs in the local pass only because the hosted writers in the chain wrote
+    # nothing; the hosted pass is not the last word while Lyra's own model is still to come.
+    after_failure = run_pass == "local" and bool(split_chain(chain)[0])
+    final = not (run_pass == "hosted" and has_local)
+    read, tried, score = compose_scored_read(
+        facts, facts_payload.session, facts_payload.hash, asked,
+        rehearsal=rehearsal, replace=replace, after_failure=after_failure, final=final,
+    )
     for spec, reason in tried:
         LOGGER.info("writer %s: %s", spec, reason)
     LOGGER.info("read composed: prose=%s, figure blocks=%d, %.0fs so far", read["prose"] is not None, len(read["figures"]), time.monotonic() - started)
@@ -245,6 +263,7 @@ def main() -> int:
         write_outputs({"local_needed": "true" if local_needed else "false"}, os.environ.get("GITHUB_OUTPUT"))
         if local_needed:
             LOGGER.info("no hosted writer wrote a read the guard passed - nothing published yet; Lyra's own model writes it next")
+            count_chain(score.chain)  # what the hosted writers did; the read's score waits for the local pass
             return 0
 
     try:
