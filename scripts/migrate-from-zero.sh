@@ -79,6 +79,10 @@ echo "migrate-from-zero: asserting a chat buy keeps its fee and day, and undo re
 $PSQL -f scripts/trade-fee-day.sql
 echo "migrate-from-zero: asserting setup adds a ticker once under its lock and leaves lots alone (scripts/add-holdings-if-absent.sql)"
 $PSQL -f scripts/add-holdings-if-absent.sql
+echo "migrate-from-zero: asserting recent views and searches are capped and pruned (scripts/recent-tickers-prune.sql)"
+$PSQL -f scripts/recent-tickers-prune.sql
+echo "migrate-from-zero: asserting stored chat turns are capped (scripts/chat-turns-prune.sql)"
+$PSQL -f scripts/chat-turns-prune.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""

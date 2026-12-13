@@ -23,11 +23,33 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.307.0',
-    date: '2026-12-13',
+    version: '0.313.0',
+    date: '2026-12-14',
     title: 'Stored data says how each move was measured',
     highlights: [
       'The market events table has a Measured column, so a name 15% under its 20-session high no longer reads as a 15% fall in one day.',
+    ],
+  },
+  {
+    version: '0.312.0',
+    date: '2026-12-14',
+    title: 'Lyra keeps what you open, search and ask, with a switch to turn it off',
+    highlights: [
+      'With an account, Lyra now keeps the pages you open, your searches and your chat messages to make suggestions, unless you had switched that off. On Solo it keeps the tickers you open and search, in your browser.',
+      'A new switch under Account, Data and privacy turns it off at once, with a button to delete what was kept. You can also export it.',
+      'Tickers opened and searched are kept small: the newest 100, for up to 90 days.',
+      'Chat messages are capped too: your newest 200, and after 90 days only the newest 8.',
+      'Lyra now has plain words for what every scanned company does, such as chips, payments or cybersecurity, ready for the chat and screens to show.',
+    ],
+  },
+  {
+    version: '0.303.0',
+    date: '2026-12-13',
+    title: 'Next steps under each answer, chosen for you',
+    highlights: [
+      'The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.',
+      'They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.',
+      'A new server step offers the same when the chat opens. The screen for that comes next.',
     ],
   },
   {

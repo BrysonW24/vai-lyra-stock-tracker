@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isTickerSymbol } from '@/lib/recent-tickers';
+import { captureOn } from '@/lib/twin/consent';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /**
  * Attention-capture ingest for the digital trading twin (Phase 0). Fire-and-forget: it ALWAYS
  * returns 200 so a capture never disrupts the UI. Two gates before anything is written:
  *   1. the caller must be signed in (RLS owner), and
- *   2. the user must have opted in (user_settings.twin_capture_enabled) - default off.
+ *   2. the user must not have switched it off (user_settings.twin_capture_enabled, lib/twin/consent).
  * Only a short slug vocabulary + a symbol/slug id + small typed meta are stored. No free text, no PII.
  */
 
 const EVENT_TYPES = new Set([
   'ticker_open',
+  'ticker_search',
   'theme_open',
   'convergence_expand',
   'drawer_open',
@@ -51,6 +54,8 @@ export async function POST(request: NextRequest) {
 
     const eventType = typeof body.eventType === 'string' ? body.eventType : '';
     if (!EVENT_TYPES.has(eventType)) return skipped('invalid-event-type');
+    // A search is kept as the symbol it landed on, never as typed words.
+    if (eventType === 'ticker_search' && !isTickerSymbol(body.entityId)) return skipped('invalid-symbol');
 
     const supabase = await createSupabaseServerClient();
     if (!supabase) return skipped('no-supabase');
@@ -59,13 +64,13 @@ export async function POST(request: NextRequest) {
     const user = userData.user;
     if (!user) return skipped('unauthenticated');
 
-    // Consent gate: opt-in only. A missing/false flag means no capture.
-    const { data: settings } = await supabase
+    // The reader's switch. Off, or unreadable, means nothing is kept.
+    const { data: settings, error: settingsError } = await supabase
       .from('user_settings')
       .select('twin_capture_enabled')
       .eq('user_id', user.id)
       .maybeSingle();
-    if (!settings?.twin_capture_enabled) return skipped('capture-disabled');
+    if (settingsError || !captureOn(settings)) return skipped('capture-disabled');
 
     const entityType = typeof body.entityType === 'string' && ENTITY_TYPES.has(body.entityType) ? body.entityType : null;
 

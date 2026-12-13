@@ -25,6 +25,7 @@ import {
   withoutAiKey,
 } from '@/lib/account';
 import { DELETE_ACCOUNT_PROMPT } from '@/lib/account-delete-prompt';
+import { KeepActivitySwitch } from '@/components/account/KeepActivitySwitch';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
@@ -782,9 +783,10 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
           <div className="space-y-3">
             <p className="text-xs leading-relaxed text-ink-2">
               {soloMode
-                ? `Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser. It has no account or cloud copy. ${SOLO_TRADE_SENT} Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored. Behavioural “twin” capture is off.`
-                : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - visible only to you, never sold. Behavioural “twin” capture stays off until you opt in.'}
+                ? `Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser. It has no account or cloud copy. ${SOLO_TRADE_SENT} Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored.`
+                : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - never sold.'}
             </p>
+            {(soloMode || signedIn) && <KeepActivitySwitch />}
             <div className="flex flex-wrap gap-2">
               {soloMode && <DownloadCopyButton />}
               {isSupabaseConfigured() && signedIn && (
