@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.266.0',
+    date: '2026-12-13',
+    title: 'Groundwork for a tuned free writer',
+    highlights: [
+      'Lyra can now turn the free writers\' own work into training files for a tuned open model: only answers that passed every check with nothing cut, from openly licensed models, never a reader\'s words and never a paid model\'s output, split by day so a model is never tested on a day it learned from.',
+      'Nothing is trained yet: better prompts and better open models come first, and a tuned model only takes a job if it beats them on a held-out test. The plan is in lyra-evals/FINE-TUNE-PLAN.md.',
+    ],
+  },
+  {
     version: '0.244.0',
     date: '2026-12-13',
     title: 'More of the AI writing on free open models',

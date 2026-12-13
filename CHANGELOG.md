@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.266.0] - 2026-12-13
+
+Groundwork for a tuned free writer.
+
+### Changed
+
+- Lyra can now turn the free writers' own work into training files for a tuned open model: only answers that passed every check with nothing cut, from openly licensed models, never a reader's words and never a paid model's output, split by day so a model is never tested on a day it learned from.
+- Nothing is trained yet: better prompts and better open models come first, and a tuned model only takes a job if it beats them on a held-out test. The plan is in lyra-evals/FINE-TUNE-PLAN.md.
+
 ## [0.244.0] - 2026-12-13
 
 More of the AI writing on free open models.
@@ -4933,7 +4942,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.266.0...HEAD
+[0.266.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.244.0...v0.266.0
 [0.244.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.243.0...v0.244.0
 [0.243.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.242.0...v0.243.0
 [0.242.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.241.0...v0.242.0
