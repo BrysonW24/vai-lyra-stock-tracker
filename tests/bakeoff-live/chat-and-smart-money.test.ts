@@ -79,10 +79,13 @@ const WEEKLY_CLOUDFLARE_MONEY = new Set(['gov-contract', 'two-events', 'no-event
 const scheduledCloudflare = (provider: AiProvider) => process.env.BAKEOFF_SCHEDULED === '1' && provider === 'cloudflare';
 const selectedOtherCases = (cases: EvalCase[], scheduled: boolean) => scheduled ? cases.slice(0, 1) : cases;
 
-interface Row { task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; inputTokens: number | null; outputTokens: number | null; listPriceEstimateUsd: number | null; error?: string }
+interface Row { task: string; case: string; target: string; passed: boolean; status: string; flags: string[]; seconds: number; inputTokens: number | null; outputTokens: number | null; listPriceEstimateUsd: number | null; answer?: string | null; error?: string }
 
 type AskResult = { seconds: number; usage: TokenUsage | null; listPriceEstimateUsd: number | null } & ({ text: string } | { error: string });
-const measures = (out: AskResult) => ({ seconds: out.seconds, inputTokens: out.usage?.inputTokens ?? null, outputTokens: out.usage?.outputTokens ?? null, listPriceEstimateUsd: out.listPriceEstimateUsd });
+// The raw answer is kept (capped) so a run can be scored again offline for zest or by a judge. Every
+// fact in these cases is made up, so the text holds nothing about a real reader.
+const ANSWER_CAP = 4000;
+const measures = (out: AskResult) => ({ seconds: out.seconds, inputTokens: out.usage?.inputTokens ?? null, outputTokens: out.usage?.outputTokens ?? null, listPriceEstimateUsd: out.listPriceEstimateUsd, answer: 'text' in out ? out.text.slice(0, ANSWER_CAP) : null });
 
 async function ask(provider: AiProvider, apiKey: string, model: string | undefined, system: string, prompt: string, maxTokens: number): Promise<AskResult> {
   const started = Date.now();
@@ -242,6 +245,11 @@ describe('the cases are well formed (always runs, calls no model)', () => {
     const row = (ticker: string) => JSON.stringify([{ ticker, company: ticker === 'ATLM' ? 'Atlas Mesh' : 'Fakeco', backer: 'government', backerName: 'Air Force', catalyst: 'award' }]);
     expect(SMART_MONEY_EXTRACTION.check(row('ATLM'), input, rendered).status).toBe('ok');
     expect(SMART_MONEY_EXTRACTION.check(row('FAKE'), input, rendered).status).toBe('validation_failed');
+  });
+  it('keeps the answer text, capped, so a run can be re-scored offline; an error row has none', () => {
+    const answered = measures({ seconds: 1, usage: null, listPriceEstimateUsd: null, text: 'x'.repeat(ANSWER_CAP + 50) });
+    expect(answered.answer).toHaveLength(ANSWER_CAP);
+    expect(measures({ seconds: 1, usage: null, listPriceEstimateUsd: null, error: 'HTTP 429' }).answer).toBeNull();
   });
   it('keeps missing provider usage and price separate from measured zero', () => {
     const row = (caseId: string, inputTokens: number | null, outputTokens: number | null, listPriceEstimateUsd: number | null): Row => ({
