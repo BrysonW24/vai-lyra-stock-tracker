@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.270.0',
+    date: '2026-12-13',
+    title: 'Every screen says the same about your holdings',
+    highlights: [
+      'When a share split leaves a share count unclear, Home and Today now say so in the same words as Portfolio, and count the same number of holdings.',
+      'The trade form refuses a figure written like 1e3 and asks for plain digits.',
+      'Setup shows the full code of a holding, such as BHP.AX.',
+    ],
+  },
+  {
     version: '0.269.0',
     date: '2026-12-13',
     title: 'The free writers report every model call to Langfuse',

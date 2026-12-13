@@ -253,9 +253,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   // Unpriced rows are left out of the totals, and currencies are shown side by side.
   const totals = totalsByCurrency(holdings);
   // More than one currency and the day's rate: one combined figure in the account's currency, said with the rate and its day.
-  const converted = totals.length > 1 && data.fx ? bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, holdings) : null;
+  const converted = totals.length > 1 && data.fx ? bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, holdings.filter((holding) => !holding.splitUnclear)) : null;
   const together = converted;
-  const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && quotes[holding.symbol]?.split?.state === 'unknown';
+  const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && Boolean(holding.splitUnclear);
   const unresolvedNames = holdings.filter(splitUnresolved).map((holding) => holding.symbol);
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');

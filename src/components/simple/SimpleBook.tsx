@@ -8,7 +8,7 @@ import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
-import { bookOf, isPriced, NO_COST, hasCost, splitCaveat } from '@/lib/portfolio-totals';
+import { bookOf, isPriced, NO_COST, hasCost, splitCaveat, splitUnclearNote } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 import { EmptyState } from '@/components/phone/EmptyState';
@@ -169,7 +169,9 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   // ("1 holding not priced") is left to the other currencies.
   const unpriced = soloMode ? holdings.filter((h) => !isPriced(h)) : [];
   const reading = unpriced.filter((h) => !h.retired && !visibleQuotes[h.symbol]);
-  const failed = unpriced.filter((h) => !h.retired && visibleQuotes[h.symbol]);
+  // A share count that cannot be told across a split is not a failed price read, and Portfolio says so too.
+  const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && visibleQuotes[h.symbol]);
+  const unclear = soloMode ? splitUnclearNote(holdings) : null;
   const retired = unpriced.filter((h) => h.retired);
   const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, soloMode ? holdings.filter(isPriced) : holdings);
   // With no price at all there is no total: zero would be a figure nobody read.
@@ -215,6 +217,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
       {retired.length > 0 && (
         <p className="text-sm text-accent">No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>
       )}
+      {unclear && <p className="text-sm text-accent">{unclear}.</p>}
       {book.gainNote && <p className="text-sm text-accent">{book.gainNote}</p>}
 
       <ul className="-mx-3 divide-y divide-line/70">
@@ -227,13 +230,13 @@ export function SimpleBook({ data }: { data: DashboardData }) {
             supportWraps
             support={
               <>
-                {splitCaveat(h) ? 'Gain not checked for a share split' : h.retired ? 'No longer covered, not priced' : h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
+                {h.splitUnclear ? 'Share count unclear after a split' : splitCaveat(h) ? 'Gain not checked for a share split' : h.retired ? 'No longer covered, not priced' : h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
                 {isPriced(h) && <PriceAsOf stamp={h.priceAsOf} symbol={h.symbol} sessionDate={h.priceSessionDate} priceDay={h.priceBarDay} priceFinal={h.priceFinal} source={h.priceSource} className="block" />}
               </>
             }
             figures={[
-              { figure: { kind: 'currency', value: h.marketValue, currency: h.currency ?? 'USD' }, missing: reading.includes(h) ? 'Reading price' : 'Not priced', label: 'Value' },
-              { figure: { kind: 'percent', value: hasCost(h) ? h.unrealisedPnlPercent : null }, missing: NO_COST, label: 'Gain', tone: h.splitCheck ? 'neutral' : undefined },
+              { figure: { kind: 'currency', value: h.marketValue, currency: h.currency ?? 'USD' }, missing: h.splitUnclear ? 'Share count unclear' : reading.includes(h) ? 'Reading price' : 'Not priced', label: 'Value' },
+              { figure: { kind: 'percent', value: hasCost(h) ? h.unrealisedPnlPercent : null }, missing: !hasCost(h) ? NO_COST : h.splitUnclear ? 'Share count unclear' : h.splitCheck === 'pending' ? 'Checking splits' : 'Not priced', label: 'Gain', tone: h.splitCheck ? 'neutral' : undefined },
             ]}
           />
         ))}
