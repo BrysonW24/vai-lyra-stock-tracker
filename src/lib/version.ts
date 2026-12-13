@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.250.0',
+    version: '0.252.0',
     date: '2026-12-13',
     title: 'A calmer phone bar and Simple screens that show what moved',
     highlights: [
@@ -31,6 +31,7 @@ export const RELEASES: Release[] = [
       'Simple Home lists the three biggest moves among the names Lyra scans when there are no live headlines, and each Simple watchlist row leads with a bar showing where the price sits against your level.',
       'Plainer words: MACD Histogram in full, no "console" in app copy, and /transparency names what was measured instead of the old action words. A queued Model Lab step says it starts when the run reaches it.',
       'Today says so in words when market data could not be read, using the shared screen frame, which now has an unavailable state.',
+      'The example chart on the welcome page carries the same Example mark as every other example in Lyra, instead of its own "Illustrative" chip.',
     ],
   },
   {
