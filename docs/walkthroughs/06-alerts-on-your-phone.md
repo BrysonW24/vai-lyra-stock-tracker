@@ -105,7 +105,7 @@ You know it worked when: `npm run doctor` prints "Web Push VAPID keys present" i
 
 ### 2b - enable push in the app
 
-1. Sign in and open **Account** (`/account`), then the **Notifications** panel.
+1. Sign in and open **Account** (`/account`), then **Notifications**.
 2. On iPhone: first add Lyra to your Home Screen (Share -> Add to Home Screen) and open it from
    there - iOS only allows web push for installed web apps, and the panel tells you so.
 3. Click **Enable push** and accept the browser's permission prompt.

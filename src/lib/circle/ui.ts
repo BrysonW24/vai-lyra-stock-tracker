@@ -90,6 +90,7 @@ export function privacyText(ownerNames: readonly string[]): string {
     "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
     `- Feedback: what you send with /feedback and a reason you tap under a read - your own words or the reason's label, with your first name. ${ownersLabel(ownerNames)} ${ownerNames.length > 1 ? 'see' : 'sees'} those, and nothing else you write here. A reply to a read is a question for me, and only you see the answer.`,
     '- Your question, our recent messages and the market figures it needs (including your tickers, never your name) are sent to the free AI service that writes the answer (Groq or Cloudflare, running open-source models). Cloudflare says it does not keep them; Groq keeps logs for up to 30 days and does not train on them.',
+    '- For the note at the top of your read, the topics you follow and the tickers you hold, with their moves, go to the same service, never your name.',
     '',
     'Other members never see your chat, your tickers or your feedback. /leave deletes your record, your chat, your /tickers requests and your 👍/👎; feedback notes you sent stay with the owners.',
   ].join('\n');

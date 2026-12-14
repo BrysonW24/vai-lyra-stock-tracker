@@ -20,13 +20,13 @@ const type = (label: string | RegExp, value: string) => fireEvent.change(screen.
 const submit = () => fireEvent.submit(document.querySelector('form')!);
 
 describe('sign up', () => {
-  it('names every box, with the PIN rule in its label, and calls the account a Lyra account', () => {
+  it('names every box, with the PIN rule in the PIN box\'s name', () => {
     render(<AuthForm mode="signup" />);
     expect(screen.getByLabelText('First name')).toBeTruthy();
     expect(screen.getByLabelText('Last name')).toBeTruthy();
     expect(screen.getByLabelText('Email')).toBeTruthy();
     expect(screen.getByLabelText('PIN (6 digits, numbers only)')).toBeTruthy();
-    expect(document.body.textContent).toContain('Create your Lyra account');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Create your account');
     expect(document.body.textContent).not.toContain('operator');
   });
 
@@ -70,15 +70,56 @@ describe('sign up', () => {
   });
 });
 
+describe('after signing up', () => {
+  it('asks the reader to check their email, with one way on', async () => {
+    signUp.mockResolvedValue({ error: null });
+    render(<AuthForm mode="signup" />);
+    type('First name', 'Ana');
+    type('Last name', 'Lee');
+    type('Email', 'ana@example.com');
+    type(/PIN/, '123456');
+    submit();
+    expect(await screen.findByText('Check your email.')).toBeTruthy();
+    expect(document.body.textContent).toContain('ana@example.com');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(document.querySelector('form')).toBeNull();
+    // A mistyped address has a way back to the form, with what was typed still there.
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('ana@example.com');
+  });
+});
+
 describe('sign in', () => {
-  it('says there is no PIN reset yet, in the open', () => {
+  it('says there is no PIN reset yet, one tap away', () => {
     render(<AuthForm mode="login" />);
-    expect(document.body.textContent).toContain('Sign in to Lyra');
-    expect(document.body.textContent).toContain('Forgot your PIN? Lyra cannot reset a PIN by email yet.');
+    const row = screen.getByText('Forgot your PIN?').closest('details')!;
+    expect(row.open).toBe(false);
+    fireEvent.click(screen.getByText('Forgot your PIN?'));
+    expect(row.open).toBe(true);
+    // The note keeps its last words together with no-break spaces, so compare on plain ones.
+    expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain('Lyra cannot reset a PIN by email yet.');
+  });
+
+  it('sends the email and PIN, and puts a wrong pair under the PIN box', async () => {
+    signInWithPassword.mockResolvedValue({ error: { message: 'Invalid login credentials' } });
+    render(<AuthForm mode="login" />);
+    type('Email', 'ana@example.com');
+    type(/PIN/, '123456');
+    submit();
+    const line = await screen.findByText('That email and PIN do not match.');
+    expect(screen.getByLabelText(/PIN/).getAttribute('aria-describedby')).toBe(line.id);
+    expect(signInWithPassword).toHaveBeenCalledWith({ email: 'ana@example.com', password: '123456' });
+  });
+
+  it('explains a confirmation link that failed, until the next try', () => {
+    render(<AuthForm mode="login" linkProblem={['That link did not work.', 'It may have expired or been used.']} />);
+    expect(screen.getByText('That link did not work.')).toBeTruthy();
+    submit();
+    expect(screen.queryByText('That link did not work.')).toBeNull();
   });
 
   it('plain wording for a wrong email or PIN', () => {
-    expect(plainAuthError('Invalid login credentials', 'login')).toBe('That email and PIN do not match. Check both, or create an account if you are new.');
+    expect(plainAuthError('Invalid login credentials', 'login')).toBe('That email and PIN do not match.');
     expect(plainAuthError('Email not confirmed', 'login')).toMatch(/Confirm your email first/);
   });
 });
