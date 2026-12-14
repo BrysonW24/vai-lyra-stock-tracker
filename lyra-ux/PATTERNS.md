@@ -175,6 +175,10 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - `SwitchRow` is the renders' .srow: the name 16px medium, the muted line cut to one line. `icon`
   puts a 36px tile first, as the alerts sheet's "Send to" rows; `action` puts a word ("Connect")
   where the switch goes.
+- `WhoCard` is the top card of the Account pages (account-hub.html): the reader's icon in a 56px
+  circle, the name 20px bold, one muted line under it. On Profile, `action` ("Change icon") takes the
+  name's place and the form follows as `children`. The icon is 14px because that is what the
+  approved render paints: its `.av` asks for 28px, but its `.who span` rule wins.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

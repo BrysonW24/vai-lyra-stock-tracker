@@ -2,7 +2,7 @@
 /** The two Home pieces from mockup revision 3: the mover pair and the offer card. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MoverPair, OfferCard, type Mover } from '@/components/ScreenKitCards';
+import { MoverPair, OfferCard, WhoCard, type Mover } from '@/components/ScreenKitCards';
 
 afterEach(cleanup);
 
@@ -93,5 +93,35 @@ describe('OfferCard', () => {
     expect(x.className).toContain('rounded-control');
     expect(x.className).toContain('text-ink-2');
     expect(x.className).not.toContain('rounded-full');
+  });
+});
+
+describe('WhoCard, as account-hub.html and account-profile.html draw it', () => {
+  it('puts the icon in a 56px circle, the name 20px bold and the muted line under it', () => {
+    render(<WhoCard avatar="🦎" name="Sam" status="Signed in" />);
+    const icon = screen.getByText('🦎');
+    expect(icon.className).toContain('h-[56px] w-[56px]');
+    expect(icon.className).toContain('rounded-full border border-line-strong bg-well');
+    expect(icon.className).toContain('text-sub');
+    const name = screen.getByText('Sam');
+    expect(name.className).toContain('text-title font-bold leading-[1.15] tracking-[-0.01em]');
+    expect(screen.getByText('Signed in').className).toContain('text-sub text-ink-3');
+    expect(icon.parentElement?.className).toContain('p-[16px]');
+  });
+
+  it("puts Profile's action beside the icon and the form under it, in the same card", () => {
+    const change = vi.fn();
+    const { container } = render(
+      <WhoCard avatar="🦎" action={{ label: 'Change icon', onClick: change }}>
+        <p>Name field</p>
+      </WhoCard>,
+    );
+    const go = screen.getByRole('button', { name: 'Change icon' });
+    expect(go.className).toContain('text-blue-info');
+    expect(go.className).toContain('min-h-11');
+    fireEvent.click(go);
+    expect(change).toHaveBeenCalledOnce();
+    expect(container.firstElementChild?.lastElementChild?.textContent).toBe('Name field');
+    expect(container.textContent).not.toContain('Signed in');
   });
 });

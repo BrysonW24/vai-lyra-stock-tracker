@@ -6,7 +6,7 @@ import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Action, ICON, kitLabelClass } from '@/components/ScreenKit';
+import { Action, ICON, kitLabelClass, TextAction } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
 export type Mover = {
@@ -143,5 +143,44 @@ export function OfferCard({
       </div>
       {under ? <p className="mt-[12px] text-center text-xs text-ink-3">{under}</p> : null}
     </section>
+  );
+}
+
+/**
+ * The top card of the Account pages, as account-hub.html draws it: the reader's icon in a 56px circle,
+ * then their name large and one muted line under it ("Signed in"). On Profile the line beside the icon
+ * is the action that changes it ("Change icon"), and the card goes on with the form as `children`.
+ * The icon is 14px, as the approved render paints it: its own rule asks for 28px, but the render's
+ * `.who span` rule wins over it.
+ */
+export function WhoCard({
+  avatar,
+  name,
+  status,
+  action,
+  children,
+}: {
+  /** The reader's icon, an emoji such as the lizard every new account starts with. */
+  avatar: string;
+  name?: string;
+  /** One muted line under the name: "Signed in", "This device". */
+  status?: string;
+  /** In place of the name, as Profile draws "Change icon". */
+  action?: { label: string; href?: string; onClick?: () => void };
+  /** The rest of the card, under the who line: Profile's form. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="terminal-panel rounded-card">
+      <div className="flex items-center gap-[12px] p-[16px]">
+        <span className="grid h-[56px] w-[56px] shrink-0 place-items-center rounded-full border border-line-strong bg-well text-sub">{avatar}</span>
+        <div className="min-w-0">
+          {name ? <p className="break-words text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{name}</p> : null}
+          {status ? <p className="text-sub text-ink-3">{status}</p> : null}
+          {action ? <TextAction label={action.label} href={action.href} onClick={action.onClick} /> : null}
+        </div>
+      </div>
+      {children}
+    </div>
   );
 }
