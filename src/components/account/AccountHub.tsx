@@ -6,12 +6,23 @@ import { Bell, Clock, Eye, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, 
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { loadProfile } from '@/lib/account';
+import { loadDeviceProfile } from '@/lib/preferences/device';
+import { getStoredTheme } from '@/lib/theme';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
  * The one list behind the account button. Each row opens one short screen. A row carries a value only
- * when this device already knows it: the hub asks the server for nothing but the session.
+ * when this device already knows it: the hub asks the server for nothing but the session. So AI,
+ * Notifications and Messages show no value here; their own screens read them.
  */
+/** "7:00, 18:00": the morning and evening times as the render writes them, a slot that is off left out. */
+export function messageTimes(morning: string | null, evening: string | null): string {
+  return [morning, evening]
+    .filter((time): time is string => Boolean(time))
+    .map((time) => time.replace(/^0(?=\d:)/, ''))
+    .join(', ');
+}
+
 type Row = { name: string; href: string; icon: LucideIcon; value?: string };
 
 /** A card's tile colour says which of the three lists a row is in. It is never a status. */
@@ -29,6 +40,10 @@ export function AccountHub() {
   const router = useRouter();
   const soloMode = !isSupabaseConfigured();
   const [profile, setProfile] = useState<{ name: string; avatar: string; currency: string }>({ name: '', avatar: '🦎', currency: '' });
+  // Values this device holds. The times are only this device's own on Solo; an account keeps its times
+  // on the server, and the list makes no request for them.
+  const [theme, setTheme] = useState('');
+  const [times, setTimes] = useState('');
   // 'unknown' until the read lands, so nobody is told "Not signed in" before it is known.
   const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
 
@@ -36,6 +51,11 @@ export function AccountHub() {
     const read = () => {
       const saved = loadProfile();
       setProfile({ name: saved.displayName, avatar: saved.avatarEmoji || '🦎', currency: saved.baseCurrency });
+      setTheme(getStoredTheme() === 'dark' ? 'Dark' : 'Light');
+      if (!isSupabaseConfigured()) {
+        const { morning, evening } = loadDeviceProfile().schedule;
+        setTimes(messageTimes(morning, evening));
+      }
     };
     read();
     window.addEventListener('storage', read);
@@ -80,7 +100,7 @@ export function AccountHub() {
           { name: 'Profile', href: '/account/profile', icon: User, value: profile.currency },
           { name: 'AI', href: '/account/ai', icon: Sparkles },
           { name: soloMode ? 'Notification limits' : 'Notifications', href: '/account/notifications', icon: Bell },
-          { name: 'Message times', href: '/account/schedule', icon: Clock },
+          { name: 'Message times', href: '/account/schedule', icon: Clock, value: times },
         ]}
       />
       <Card
@@ -96,7 +116,7 @@ export function AccountHub() {
         label="More"
         group="practice"
         rows={[
-          { name: 'Appearance', href: '/settings', icon: Sun },
+          { name: 'Appearance', href: '/settings', icon: Sun, value: theme },
           { name: 'Advanced', href: '/account/advanced', icon: SlidersHorizontal },
         ]}
       />

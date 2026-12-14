@@ -58,6 +58,25 @@ describe('the Account list', () => {
     expect(screen.getByText('This device only')).toBeTruthy();
     expect(within(container).queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
+
+  it('shows the theme and, on Solo, the message times this device keeps', () => {
+    configured = false;
+    window.localStorage.setItem('lyra-theme', 'dark');
+    window.localStorage.setItem('lyra.preferences.v1', JSON.stringify({ schedule: { morning: '07:00', evening: '18:00' } }));
+    render(<AccountHub />);
+    expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Dark')).toBeTruthy();
+    expect(within(screen.getByRole('link', { name: /Message times/ })).getByText('7:00, 18:00')).toBeTruthy();
+  });
+
+  it('asks the server for nothing but the session, so an account shows no times it has not read', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    render(<AccountHub />);
+    expect(screen.getByRole('link', { name: /Message times/ }).textContent).toBe('Message times');
+    expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Light')).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('the way back', () => {
