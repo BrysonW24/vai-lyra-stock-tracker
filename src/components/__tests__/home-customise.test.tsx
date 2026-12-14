@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Home's Customise sheet (0.318.0; founder, 13 Dec: "give the user the power to customize"). Renders
+ * Home's Customise sheet (14 Dec; founder, 13 Dec: "give the user the power to customize"). Renders
  * the real frame and presses the real buttons: remove, add, reorder and reset, saved on the device.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';

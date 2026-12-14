@@ -40,7 +40,7 @@ describe('Solo home', () => {
       removeItem: (key: string) => void stored.delete(key),
     });
     Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage });
-    // These cards are widgets the reader has added to Home (off until then since 0.318.0).
+    // These cards are widgets the reader has added to Home (off until then since 14 Dec).
     stored.set('lyra.commandLayout.v2', JSON.stringify({ order: ['goal-cockpit', 'next-best', 'portfolio-exposure'], hidden: [], seen: ['goal-cockpit', 'next-best', 'portfolio-exposure'] }));
     // Bought far above today's price, so the card is past the loss line.
     addLocalHolding({ symbol: demoDashboardData.signals[0].symbol, quantity: 10, averageBuyPrice: 100000 });

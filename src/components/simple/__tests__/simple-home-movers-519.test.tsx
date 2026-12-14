@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Row 519, audit A2: Home says what moved, in three lines at most, from real scan reads only,
- * whether or not there are headlines (since 0.318.0 the headlines run on the news tape). The 13 Dec walk saw no "What moved" on Solo because the box was
+ * whether or not there are headlines (since the widget Home the headlines run on the news tape). The 13 Dec walk saw no "What moved" on Solo because the box was
  * headlines only and Solo has no news feed.
  */
 import type { ReactNode } from 'react';
