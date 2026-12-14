@@ -290,6 +290,9 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.342.0  2026-12-15  Building blocks for the new Home
+0.341.0  2026-12-15  Tidier Watchlist and Portfolio rows
+0.340.0  2026-12-15  The setup count appears once
 0.339.0  2026-12-14  One setup row when you are signed in
 0.338.0  2026-12-14  One setup row on Home
 0.337.0  2026-12-14  A green note after creating an account
@@ -800,7 +803,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(509 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(512 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
