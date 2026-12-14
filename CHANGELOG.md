@@ -6,6 +6,43 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.326.0] - 2026-12-14
+
+Morning and evening reads for connected Telegram accounts.
+
+### Changed
+
+- An account with Telegram connected can get a morning and an evening read at its own message times, with the names it holds and watches. It starts when it is switched on.
+- Turn it off with the button under any read, or under Settings > Notifications.
+- Each person in the circle can get a note written for them, within a daily budget.
+- The bot and the sign-up page no longer give a send time for an evening briefing that nobody is being sent.
+
+## [0.325.0] - 2026-12-14
+
+A simpler sign in and create account.
+
+### Changed
+
+- Sign in and create account have far fewer words, and follow your light or dark setting.
+- A wrong email or PIN is said under the box, and after creating an account the page asks you to check your email.
+
+## [0.324.0] - 2026-12-14
+
+Account is one list.
+
+### Changed
+
+- The account page is now one list. Each row opens one short screen with a way back, instead of two rows of tabs above every screen.
+- Your profile, your data and the device lock each have a screen of their own.
+
+## [0.323.0] - 2026-12-14
+
+How updates are numbered.
+
+### Changed
+
+- No change to what you see or do: each update now gets its version number just before it goes live.
+
 ## [0.322.0] - 2026-12-14
 
 A preview of Lyra on your phone.
@@ -5333,7 +5370,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.322.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.326.0...HEAD
+[0.326.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.325.0...v0.326.0
+[0.325.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.324.0...v0.325.0
+[0.324.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.323.0...v0.324.0
+[0.323.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.322.0...v0.323.0
 [0.322.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.317.0...v0.322.0
 [0.317.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.317.0
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
