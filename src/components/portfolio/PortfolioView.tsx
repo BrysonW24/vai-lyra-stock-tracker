@@ -5,7 +5,7 @@ import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -21,7 +21,8 @@ import { lastCloseWords, sharedCloseDay } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, toneClass, scanTimeframe } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, formatWholeCurrency, toneClass, scanTimeframe } from '@/lib/format';
+import { RISK_READ } from '@/lib/portfolio-actions';
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
@@ -301,7 +302,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && Boolean(holding.splitUnclear);
   const unresolvedNames = holdings.filter(splitUnresolved).map((holding) => holding.symbol);
   const money = (pick: (t: CurrencyTotal) => number) =>
-    totals.length === 0 ? formatCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
+    totals.length === 0 ? formatWholeCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatWholeCurrency(pick(t), t.currency)).join(' + ');
   // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
   const reading = useSoloPricesReading();
   const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
@@ -330,7 +331,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       currency: t.currency,
       known,
       tone: known && !doubted ? toneClass(t.pnl) : 'text-ink-3',
-      text: known ? `${sign}${formatCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : noGainWords(holdings),
+      text: known ? `${sign}${formatWholeCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : noGainWords(holdings),
     };
   });
   const gridStats: Array<[string, string, string]> = [
@@ -428,7 +429,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           )}
           {!pricesPending && together && Number.isFinite(together.value) && (
             <p className="mt-0.5 text-sm text-ink-2" data-testid="book-together">
-              Together <span className="numeric font-mono font-semibold">{formatCurrency(together.value, together.currency)}</span>
+              Together <span className="numeric font-mono font-semibold">{formatWholeCurrency(together.value, together.currency)}</span>
               {together.note ? ` - ${together.note}` : ''}
             </p>
           )}
@@ -615,13 +616,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                   const words = cgt ? cgtWords(cgt) : null;
                   const priced = !waitingFor(holding) && !splitUnresolved(holding);
-                  const weight = weightText(holding);
+                  const weight = rowWeightText(holding);
                   const paid = hasCost(holding) && !holding.splitUnclear ? costOf(holding) : Number.NaN;
                   const facts: Fact[] = [];
                   if (waitingFor(holding)) facts.push({ text: 'Reading price', tone: 'muted' });
                   else {
                     if (splitUnresolved(holding)) facts.push({ text: 'Share count unclear', tone: 'muted' });
-                    facts.push({ text: weight.includes('%') ? `${weight} of book` : weight });
+                    facts.push({ text: weight });
                     if (!hasCost(holding)) facts.push({ text: NO_COST, tone: 'muted' });
                     else if (!Number.isFinite(holding.unrealisedPnlPercent)) facts.push({ text: 'gain not read yet', tone: 'muted' });
                     else {
@@ -637,7 +638,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       company={nameLines(holding.symbol)}
                       href={`/tickers/${holding.symbol}`}
                       prefetch={false}
-                      value={priced ? formatCurrency(holding.marketValue, holding.currency) : undefined}
+                      value={priced ? formatWholeCurrency(holding.marketValue, holding.currency) : undefined}
                       // The render's order: the figures, then the plan and the flag as tags. The plan in full,
                       // the cost, the dates and the buttons wait in the opened row, outside the ticker's link.
                       below={
@@ -646,7 +647,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       {(tag || flagged) && (
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           {tag && <Tag kind={tag.kind}>{tag.text}</Tag>}
-                          {flagged && <Tag kind="caution">{holding.riskState.replaceAll('_', ' ')}</Tag>}
+                          {flagged && <Tag kind="caution">{RISK_READ[holding.riskState]}</Tag>}
                         </div>
                       )}
                       {holding.splitNote && !holding.splitUnclear && <p className="mt-1 text-sm leading-5 text-ink-3" data-split-short>Split after you bought</p>}
@@ -657,7 +658,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             You hold {formatQuantity(holding.quantity)}
                             {hasCost(holding) ? ` at ${formatCurrency(holding.averagePrice, holding.currency)}` : ''}
                           </p>
-                          {Number.isFinite(paid) && <p className="numeric">Paid {formatCurrency(paid, holding.currency)}</p>}
+                          {Number.isFinite(paid) && <p className="numeric">Paid {formatWholeCurrency(paid, holding.currency)}</p>}
                           {Number.isFinite(holding.currentPrice) && (
                             <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />
                           )}

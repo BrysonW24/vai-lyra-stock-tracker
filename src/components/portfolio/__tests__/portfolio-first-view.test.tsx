@@ -57,8 +57,9 @@ describe('the portfolio first view', () => {
   it('leads with the value and then the gain, with the detail counts folded', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
     const total = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
-    expect(total.textContent!.indexOf('$1,200.00')).toBeGreaterThan(-1);
-    expect(total.textContent!.indexOf('+$200.00')).toBeGreaterThan(total.textContent!.indexOf('$1,200.00'));
+    // Whole dollars, as the render draws book money.
+    expect(total.textContent!.indexOf('$1,200')).toBeGreaterThan(-1);
+    expect(total.textContent!.indexOf('+$200')).toBeGreaterThan(total.textContent!.indexOf('$1,200'));
     expect(total.textContent).toContain('since you bought');
     expect(container.querySelector('[data-book-stats]')?.closest('details')?.open).toBe(false);
   });

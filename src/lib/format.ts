@@ -51,6 +51,16 @@ export function formatCurrency(value: number, currency = 'USD'): string {
 }
 
 /**
+ * Book money in whole dollars, as the approved Portfolio render draws it ("$10,078", "Paid $2,404").
+ * A price per share keeps its cents through formatCurrency. Under half a dollar reads as $0, never -$0.
+ */
+export function formatWholeCurrency(value: number, currency = 'USD'): string {
+  if (!Number.isFinite(value)) return '-';
+  const whole = Math.round(value);
+  return (whole === 0 ? 0 : whole).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+/**
  * Compact currency for tight chips: $13,137.60 -> $13.1K, $1,234,567 -> $1.2M.
  * Small values keep full precision so prices still read normally.
  */

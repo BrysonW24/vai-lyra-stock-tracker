@@ -5,7 +5,7 @@
     "The count line now tags how many names are near your level and how many are strong, a score of 75 or more.",
     "Adding a name shows two boxes, Ticker and Price level, with the setup score to watch for and a note behind More.",
     "One line under each list says which close the prices are from and links to the part of How it works that explains it.",
-    "Portfolio rows read share of the book and gain since bought, then your plan as a short tag, with your plan in full, what you paid and Add plan in the opened row.",
+    "Portfolio rows read their value in whole dollars, share of the book and gain since bought, then your plan and any flag as short tags, with your plan in full, what you paid and Add plan in the opened row.",
     "How it works has a new section, Your watchlist and portfolio, holding the notes that used to sit in folds on both screens."
   ]
 }

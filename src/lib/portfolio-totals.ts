@@ -282,3 +282,14 @@ export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | '
   const own = holding.currencyWeight;
   return own !== undefined && Number.isFinite(own) ? `${formatPercent(own)} of ${holding.currency ?? 'USD'}` : formatPercent(holding.portfolioWeight);
 }
+
+/**
+ * A phone row's share in the render's whole percent: "44% of book", or "62% of AUD" in a book held in
+ * two currencies, where each currency's holdings are shares of their own total.
+ */
+export function rowWeightText(holding: Parameters<typeof weightText>[0]): string {
+  if (holding.splitCheck) return weightText(holding);
+  const own = holding.currencyWeight;
+  if (own !== undefined && Number.isFinite(own)) return `${formatPercent(own, 0)} of ${holding.currency ?? 'USD'}`;
+  return Number.isFinite(holding.portfolioWeight) ? `${formatPercent(holding.portfolioWeight, 0)} of book` : weightText(holding);
+}

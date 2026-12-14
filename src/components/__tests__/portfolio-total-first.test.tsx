@@ -22,6 +22,7 @@ describe('portfolio headline', () => {
   it('shows the total, then the change since purchase', () => {
     render(<PortfolioView data={data} />);
     const panel = screen.getByRole('region', { name: 'Portfolio total' });
-    expect(panel.textContent).toMatch(/Total value\$1,200\.00\+\$200\.00 \(\+20\.0%\) since you bought/);
+    // Book money in whole dollars, as the approved render draws it (portfolio.html, 15 Dec).
+    expect(panel.textContent).toMatch(/Total value\$1,200\+\$200 \(\+20\.0%\) since you bought/);
   });
 });
