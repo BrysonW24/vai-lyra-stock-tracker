@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const SCREENS = ['/account/profile', '/account/ai', '/account/notifications', '/account/schedule', '/account/data', '/account/knows', '/account/messages', '/settings', '/account/advanced'];
-const listed = (container: HTMLElement) => [...container.querySelectorAll('nav a')].map((link) => link.getAttribute('href'));
+const listed = (container: HTMLElement) => [...container.querySelectorAll('section[aria-label] a')].map((link) => link.getAttribute('href'));
 
 describe('the Account list', () => {
   it('reaches every screen once, and offers sign out to a signed in reader', async () => {

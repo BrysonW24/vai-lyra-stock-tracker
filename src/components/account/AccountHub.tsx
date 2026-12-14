@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Action, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { Bell, Clock, Eye, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
+import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { loadProfile } from '@/lib/account';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -11,17 +12,16 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
  * The one list behind the account button. Each row opens one short screen. A row carries a value only
  * when this device already knows it: the hub asks the server for nothing but the session.
  */
-type Row = { name: string; href: string; value?: string };
+type Row = { name: string; href: string; icon: LucideIcon; value?: string };
 
-function Card({ label, rows }: { label: string; rows: Row[] }) {
+/** A card's tile colour says which of the three lists a row is in. It is never a status. */
+function Card({ label, group, rows }: { label: string; group: 'desk' | 'discover' | 'practice'; rows: Row[] }) {
   return (
-    <nav aria-label={label} className="terminal-panel rounded-panel px-4">
-      <ul>
-        {rows.map((row) => (
-          <PlainRow key={row.href} name={row.name} value={row.value ?? ''} href={row.href} />
-        ))}
-      </ul>
-    </nav>
+    <ListCard label={label}>
+      {rows.map((row) => (
+        <PlainRow key={row.href} name={row.name} value={row.value} href={row.href} icon={row.icon} group={group} chevron />
+      ))}
+    </ListCard>
   );
 }
 
@@ -70,33 +70,34 @@ export function AccountHub() {
   return (
     <div className="mx-auto max-w-xl space-y-3">
       <PageHeader title={soloMode ? 'Solo settings' : 'Account'} />
-      <div className="terminal-panel rounded-panel px-4">
-        <ul>
-          <PlainRow name={`${profile.avatar} ${name}`} value={status} />
-        </ul>
-      </div>
+      <ListCard>
+        <PlainRow name={`${profile.avatar} ${name}`} value={status} />
+      </ListCard>
       <Card
         label="Your settings"
+        group="desk"
         rows={[
-          { name: 'Profile', href: '/account/profile', value: profile.currency },
-          { name: 'AI', href: '/account/ai' },
-          { name: soloMode ? 'Notification limits' : 'Notifications', href: '/account/notifications' },
-          { name: 'Message times', href: '/account/schedule' },
+          { name: 'Profile', href: '/account/profile', icon: User, value: profile.currency },
+          { name: 'AI', href: '/account/ai', icon: Sparkles },
+          { name: soloMode ? 'Notification limits' : 'Notifications', href: '/account/notifications', icon: Bell },
+          { name: 'Message times', href: '/account/schedule', icon: Clock },
         ]}
       />
       <Card
         label="Your data"
+        group="discover"
         rows={[
-          { name: 'Data and privacy', href: '/account/data' },
-          { name: 'What Lyra knows', href: '/account/knows' },
-          { name: 'Messages', href: '/account/messages' },
+          { name: 'Data and privacy', href: '/account/data', icon: ShieldCheck },
+          { name: 'What Lyra knows', href: '/account/knows', icon: Eye },
+          { name: 'Messages', href: '/account/messages', icon: Mail },
         ]}
       />
       <Card
         label="More"
+        group="practice"
         rows={[
-          { name: 'Appearance', href: '/settings' },
-          { name: 'Advanced', href: '/account/advanced' },
+          { name: 'Appearance', href: '/settings', icon: Sun },
+          { name: 'Advanced', href: '/account/advanced', icon: SlidersHorizontal },
         ]}
       />
       {!soloMode && session === 'in' ? (
