@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RadarList } from '@/components/radar/RadarList';
+import { demoDashboardData } from '@/lib/demo-data';
+import type { SignalRow, SignalStatus } from '@/types/scanner';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: () => {}, refresh, replace: () => {} }),
+  usePathname: () => '/radar',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+beforeEach(() => {
+  installMemoryStorage();
+  refresh.mockClear();
+});
+afterEach(cleanup);
+
+const base = demoDashboardData.signals[0];
+const row = (symbol: string, score: number, status: SignalStatus, extra: Partial<SignalRow> = {}): SignalRow => ({
+  ...base,
+  symbol,
+  companyName: `${symbol} Inc`,
+  score,
+  status,
+  scoreDelta: 0,
+  rsi: 55,
+  histDelta: -0.1,
+  distanceFromLow: 20,
+  priceVsSma200: -5,
+  volumeRatio: 1,
+  sample: false,
+  scoredOn: 'daily',
+  lastUpdated: '2026-12-13T22:05:00Z',
+  ...extra,
+});
+
+/** Eight names, highest score first: two strong, one forming, two weakening or worse. */
+const SIGNALS: SignalRow[] = [
+  row('HHH', 91, 'strong_setup', { scoreDelta: 2 }),
+  row('GGG', 84, 'strong_setup', { rsi: 44 }),
+  row('FFF', 66, 'watchlist_setup', { scoreDelta: 9 }),
+  row('EEE', 52, 'no_signal'),
+  row('DDD', 47, 'no_signal', { scoreDelta: 8 }),
+  row('CCC', 40, 'weakening'),
+  row('BBB', 35, 'no_signal'),
+  row('AAA', 22, 'overextended'),
+];
+
+const draw = (props: Partial<Parameters<typeof RadarList>[0]> = {}) =>
+  render(
+    <RadarList
+      signals={SIGNALS}
+      groups={{ HHH: 'Semiconductors' }}
+      portfolioSymbols={[]}
+      watchlistSymbols={['EEE']}
+      solo={false}
+      readAt="2026-12-13T22:05:00Z"
+      readToday
+      {...props}
+    />,
+  );
+
+const tickers = (container: HTMLElement) => [...container.querySelectorAll('a[href^="/tickers/"]')].map((link) => link.getAttribute('href'));
+const gradients = () => document.querySelectorAll('[class*="lyra-brand-gradient"]').length;
+
+describe("Today's scan, drawn to its render", () => {
+  it('opens on the six best scores, each row going to its ticker page, and Show all lists the rest', () => {
+    const { container } = draw();
+    expect(screen.getByRole('heading', { level: 1, name: "Today's scan" })).toBeTruthy();
+    expect(screen.getByText('Every scanned name, by score')).toBeTruthy();
+    expect(screen.getByText('Scanned today')).toBeTruthy();
+    expect(screen.getByText('2 strong · 1 forming')).toBeTruthy();
+    expect(tickers(container)).toEqual(['/tickers/HHH', '/tickers/GGG', '/tickers/FFF', '/tickers/EEE', '/tickers/DDD', '/tickers/CCC']);
+    // Company and group share the second line; a name with no group shows its company alone.
+    expect(screen.getByText('HHH Inc · Semiconductors')).toBeTruthy();
+    expect(screen.getByText('GGG Inc')).toBeTruthy();
+    expect(container.textContent).toContain('Prices: Yahoo Finance, scanned');
+    expect(gradients()).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
+    expect(tickers(container)).toHaveLength(8);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+  });
+
+  it('keeps the engine tags and the reader lists apart, and says so when nothing matches', () => {
+    const { container } = draw();
+    const chips = screen.getByRole('group', { name: 'Which names' });
+    expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Forming', 'Your list', 'Portfolio']);
+
+    fireEvent.click(within(chips).getByRole('button', { name: 'Forming' }));
+    expect(tickers(container)).toEqual(['/tickers/FFF']);
+    fireEvent.click(within(chips).getByRole('button', { name: 'Your list' }));
+    expect(tickers(container)).toEqual(['/tickers/EEE']);
+
+    fireEvent.click(within(chips).getByRole('button', { name: 'Portfolio' }));
+    expect(tickers(container)).toEqual([]);
+    expect(screen.getByText('No names match')).toBeTruthy();
+    expect(screen.getByText("Nothing in your portfolio is in today's scan.")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
+    expect(tickers(container)).toHaveLength(8);
+    expect(within(chips).getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('filters and sorts in one sheet, where Show is the one gradient button', () => {
+    const { container } = draw();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
+    expect(within(sheet).getAllByRole('button').filter((button) => button.closest('[role="group"]')?.getAttribute('aria-label') === 'Show only').map((chip) => chip.textContent)).toEqual([
+      'Any', 'Selling has eased', 'Momentum turning up', 'Near its 60-day low', 'Above its 200-day average', 'Score up 8 or more', 'Weakening',
+    ]);
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Weakening' }));
+    expect(gradients()).toBe(1);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show 2 names' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(tickers(container)).toEqual(['/tickers/CCC', '/tickers/AAA']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    const again = screen.getByRole('dialog', { name: 'Filter and sort' });
+    fireEvent.click(within(again).getByRole('button', { name: 'Score up 8 or more' }));
+    fireEvent.click(within(again).getByRole('button', { name: 'Ticker, A to Z' }));
+    fireEvent.click(within(again).getByRole('button', { name: 'Show 2 names' }));
+    // Up 8 counts a rise of exactly 8; the list is in ticker order.
+    expect(tickers(container)).toEqual(['/tickers/DDD', '/tickers/FFF']);
+  });
+
+  it('marks built-in examples once, with no scan count and no price source', () => {
+    const { container } = draw({ signals: SIGNALS.map((signal) => ({ ...signal, sample: true })), readAt: null, readToday: false });
+    expect(screen.getByText('Sample data')).toBeTruthy();
+    expect(screen.getByText('No live scan is connected.')).toBeTruthy();
+    expect(screen.queryByText('Scanned today')).toBeNull();
+    expect(container.textContent).not.toContain('Yahoo Finance');
+    expect(container.querySelectorAll('[data-mark="sample"]')).toHaveLength(0);
+  });
+
+  it('badges a single example row inside a live list', () => {
+    const { container } = draw({ signals: SIGNALS.map((signal) => (signal.symbol === 'GGG' ? { ...signal, sample: true } : signal)) });
+    expect(screen.queryByText('Sample data')).toBeNull();
+    expect(container.querySelectorAll('[data-mark="sample"]')).toHaveLength(1);
+  });
+
+  it('says a failed read under the heading, draws nothing in its place, and Try again reloads', () => {
+    const { container } = draw({ signals: [], unavailable: true, readAt: null, readToday: false });
+    expect(screen.getByRole('heading', { level: 1, name: "Today's scan" })).toBeTruthy();
+    expect(screen.getByText('Data unavailable')).toBeTruthy();
+    expect(screen.getByText("Lyra could not read today's scan.")).toBeTruthy();
+    expect(tickers(container)).toEqual([]);
+    expect(screen.queryByText('No names match')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});

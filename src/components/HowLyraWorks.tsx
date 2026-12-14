@@ -87,6 +87,10 @@ export function HowLyraWorks() {
           weakens it. It is a dip / early-turn read: a high score means &quot;beaten-down name
           turning up&quot;, not a breakout to new highs.
         </p>
+        <p>
+          Today&apos;s scan works each score out on daily bars, while an alert sent during the day reads
+          hourly bars, so the two can show different scores for the same name.
+        </p>
       </Section>
 
       <Section icon={ListChecks} title="3. What gets sent (the ranking)">

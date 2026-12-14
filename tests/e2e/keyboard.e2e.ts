@@ -121,9 +121,8 @@ test('on the radar, after the skip link the Tab order stays in the page and reac
   await page.goto('/radar');
   await page.keyboard.press('Tab'); // skip link
   await page.keyboard.press('Enter');
-  // The radar has a filter bar (search, sort, column and density buttons, the filter chips) before its
-  // first row, so the count is about 20, not 12; the point is that none of those stops is back in the
-  // header or the rail, and that a row is reached at all.
+  // The radar has a back link and five status chips before its first row; the point is that none of
+  // those stops is back in the header or the rail, and that a row is reached at all.
   const outside: string[] = [];
   const presses = await tabUntil(
     page,
