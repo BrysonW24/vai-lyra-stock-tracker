@@ -3,6 +3,7 @@ import { dayChangeSince, type InstrumentMove, type RegionMoves, type WorldSnapsh
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
 import { panelClass, panelSoftClass } from '@/lib/ui';
+import { OpeningRow } from '@/components/ScreenKitForms';
 import { WorldThemes } from './WorldThemes';
 
 /**
@@ -113,7 +114,9 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
+  const summary = pulse.level !== 'unknown' ? `${pulse.down5d} of ${pulse.count} tech names and gauges down over five days` : undefined;
   return (
+    <OpeningRow name="World markets" second={summary}>
     <section className="space-y-3" aria-labelledby="world-board-title">
       <div className="space-y-1">
         <h2 id="world-board-title" className="text-sm font-semibold text-ink">
@@ -161,6 +164,7 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
 
       {snapshot.missing.length ? <p className="text-[11px] text-ink-3">Not read this time: {snapshot.missing.join(', ')}.</p> : null}
     </section>
+    </OpeningRow>
   );
 }
 
