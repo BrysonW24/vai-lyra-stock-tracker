@@ -195,6 +195,8 @@ export interface PortfolioHolding {
 }
 
 export interface WatchlistRow {
+  /** The account's row, for edit and remove. Absent in Solo and the demo. */
+  id?: string;
   symbol: string;
   companyName: string;
   category: string;

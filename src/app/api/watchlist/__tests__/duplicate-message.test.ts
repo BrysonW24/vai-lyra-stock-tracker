@@ -5,7 +5,14 @@ import { NextRequest } from 'next/server';
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
-    from: () => ({ insert: () => ({ select: () => ({ single: async () => ({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } }) }) }) }),
+    from: () => ({
+      insert: () => ({ select: () => ({ single: async () => ({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } }) }) }),
+      // No switched-off row to bring back: the name is being watched now.
+      update: () => {
+        const none = { eq: () => none, select: () => none, maybeSingle: async () => ({ data: null, error: null }) };
+        return none;
+      },
+    }),
   }),
 }));
 vi.mock('@/lib/supabase/ticker', () => ({ ensureTickerExists: async (s: string) => ({ ok: true, symbol: s }) }));

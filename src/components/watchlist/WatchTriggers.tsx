@@ -9,6 +9,7 @@ import { EmptyState, ScoreChip, Tag } from '@/components/ScreenKit';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
+import { useRouter } from 'next/navigation';
 import { LevelBar } from '@/components/visual/SharedVisuals';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
 import { dayChangeOf, NO_DAY_CHANGE } from '@/lib/day-change';
@@ -97,28 +98,53 @@ function useTriggerRows({ rows, signals, soloMode }: Props): { rows: Row[]; item
   };
 }
 
-function editLocalItem(item: LocalWatchItem) {
+/** What Edit level hands the form: a device name, or an account row with its id. */
+function editItem(item: LocalWatchItem & { id?: string }) {
   window.dispatchEvent(new CustomEvent(WATCHLIST_EDIT_EVENT, { detail: item }));
-  document.getElementById('watch-rule')?.scrollIntoView({ block: 'nearest' });
+  document.getElementById('watch-rule')?.scrollIntoView?.({ block: 'nearest' });
 }
 
-/** Solo only: change or remove a name saved on this device. */
-function LocalActions({ item }: { item: LocalWatchItem }) {
+/** Change or remove a watched name. */
+function RowActions({ item, onRemove, busy, error }: { item: LocalWatchItem & { id?: string }; onRemove: () => void; busy?: boolean; error?: string }) {
   return (
-    <div className="flex items-center gap-1">
-      <button type="button" onClick={() => editLocalItem(item)} aria-label={`Edit watch rule for ${item.symbol}`} className="inline-flex min-h-11 items-center rounded-cell px-2 text-xs text-accent hover:underline">
+    <div className="flex flex-wrap items-center gap-1">
+      <button type="button" onClick={() => editItem(item)} aria-label={`Edit watch rule for ${item.symbol}`} className="inline-flex min-h-11 items-center rounded-cell px-2 text-xs text-accent hover:underline">
         Edit level
       </button>
       <button
         type="button"
         aria-label={`Stop watching ${item.symbol}`}
-        onClick={() => removeLocalWatchItem(item.symbol)}
+        onClick={onRemove}
+        disabled={busy}
         className="flex min-h-11 min-w-11 items-center justify-center rounded-cell p-1 text-ink-dim transition-colors hover:bg-negative/10 hover:text-negative"
       >
         <X size={12} />
       </button>
+      {error && <p role="alert" className="text-xs text-negative">{error}</p>}
     </div>
   );
+}
+
+/** An account row's actions: Remove switches the row off by its id and reads the page again. */
+function AccountRowActions({ id, item }: { id: string; item: LocalWatchItem & { id?: string } }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function remove() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const response = await fetch('/api/watchlist', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      const result = (await response.json()) as { ok: boolean; error?: string };
+      if (result.ok) router.refresh();
+      else setError(result.error || 'Could not remove it, try again.');
+    } catch {
+      setError('Could not remove it, try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <RowActions item={item} onRemove={() => void remove()} busy={busy} error={error} />;
 }
 
 /** Your own rule first (price, then score); the engine's confirmation note is context after it. */
@@ -170,7 +196,15 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 
 export function WatchTriggers(props: Props) {
   const { rows: watchlist, items, loading } = useTriggerRows(props);
-  const localItem = (symbol: string) => items.find((item) => item.symbol === symbol);
+  /** The row's Edit level and Remove: a device name in Solo, an account row with an id. */
+  function actionsFor(item: Row) {
+    const local = items.find((saved) => saved.symbol === item.symbol);
+    if (local) return <RowActions item={local} onRemove={() => removeLocalWatchItem(local.symbol)} />;
+    const id = item.id;
+    if (!id) return null;
+    const rule = { id, symbol: item.symbol, targetBuyPrice: item.targetBuyZone ?? undefined, targetSignalScore: item.targetSignalScore, notes: item.notes };
+    return <AccountRowActions id={id} item={rule} />;
+  }
   const { sort: tableSort, toggle: toggleTableSort } = useTableSort<'ticker' | 'day' | 'gap'>();
   const tableRows = sortedTableRows(watchlist, tableSort, (item, key) => {
     switch (key) {
@@ -258,7 +292,7 @@ export function WatchTriggers(props: Props) {
                         type="button"
                         aria-expanded={isOpen}
                         aria-controls={detailId}
-                        aria-label={`${isOpen ? 'Hide' : 'Show'} ${localItem(item.symbol) ? 'RSI, MACD, volume, notes, Edit level and Remove' : 'RSI, MACD, volume and notes'} for ${item.symbol}`}
+                        aria-label={`${isOpen ? 'Hide' : 'Show'} ${actionsFor(item) ? 'RSI, MACD, volume, notes, Edit level and Remove' : 'RSI, MACD, volume and notes'} for ${item.symbol}`}
                         onClick={() => setOpen((current) => (current.includes(item.symbol) ? current.filter((s) => s !== item.symbol) : [...current, item.symbol]))}
                         className="grid h-11 w-11 place-items-center rounded-cell text-ink-3 transition hover:bg-line/40 hover:text-ink"
                       >
@@ -277,7 +311,7 @@ export function WatchTriggers(props: Props) {
                       {item.levelNote && <p className="mt-2 whitespace-normal font-sans text-xs leading-5 text-accent">{item.levelNote}</p>}
                       {!item.levelNote && <div className="mt-2"><Reason item={item} /></div>}
                       {item.notes && !item.watchOnly && <p className="mt-1 whitespace-normal break-words font-sans text-xs leading-5 text-ink-3">{item.notes}</p>}
-                      {localItem(item.symbol) && <LocalActions item={localItem(item.symbol)!} />}
+                      {actionsFor(item)}
                     </td>
                   </tr>
                 </Fragment>
@@ -289,7 +323,6 @@ export function WatchTriggers(props: Props) {
 
       <ul data-watch-list className={props.simple ? '' : 'md:hidden'}>
         {watchlist.map((item) => {
-          const local = localItem(item.symbol);
           const currency = currencyForSymbol(item.symbol);
           const scanned = item.scanned !== false;
           const barReady = item.targetBuyZone !== null && !item.levelUnchecked && Number.isFinite(item.currentPrice) && Number.isFinite(item.distanceToTarget);
@@ -350,7 +383,7 @@ export function WatchTriggers(props: Props) {
                     {!item.watchOnly && !item.levelUnchecked && <p className="text-xs text-ink-2">{mobileTriggerText(item)}</p>}
                     {!item.levelNote && <Reason item={item} />}
                     {item.notes && !item.watchOnly && <p className="break-words text-xs leading-5 text-ink-3">{item.notes}</p>}
-                    {local && <LocalActions item={local} />}
+                    {actionsFor(item)}
                   </div>
                 </details>
               </div>
