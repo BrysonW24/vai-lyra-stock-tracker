@@ -81,6 +81,7 @@ describe('after signing up', () => {
     submit();
     expect(await screen.findByText('Check your email.')).toBeTruthy();
     expect(document.body.textContent).toContain('ana@example.com');
+    expect(screen.getByText('Check your email.').closest('[role="status"]')!.className).toContain('bg-positive-tint');
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     expect(document.querySelector('form')).toBeNull();
     // A mistyped address has a way back to the form, with what was typed still there.

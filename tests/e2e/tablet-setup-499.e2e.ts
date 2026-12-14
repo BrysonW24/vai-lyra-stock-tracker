@@ -44,27 +44,17 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
   await expect(caveat).toHaveCount(0);
 });
 
-test('Full Home hides the tablet banner until the tour closes', async ({ page }) => {
+test('Home holds the setup row until the tour closes, then its controls are full size', async ({ page }) => {
   await asReturningVisitor(page);
   await page.context().addCookies([{ name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' }]);
   await page.goto('/');
   const tour = page.getByRole('dialog', { name: 'Welcome to Lyra' });
-  const heading = page.getByText(/New here\? Let.s get you oriented/);
+  const row = page.locator('summary').filter({ hasText: 'Finish setting up' });
   await expect(tour).toBeVisible();
-  await expect(heading).toHaveCount(0);
+  await expect(row).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(tour).toHaveCount(0);
-  await expect(heading).toBeVisible();
-  const banner = page.locator('section').filter({ has: heading });
-  const copy = banner.getByText(/Set up Lyra to make these signals personal/);
-  const copyBox = (await copy.boundingBox())!;
-  const box = (await banner.boundingBox())!;
-  expect(copyBox.width).toBeGreaterThan(box.width * 0.8);
-  const links = banner.getByRole('link');
-  await expect(links).toHaveCount(2);
-  for (const link of await links.all()) {
-    const action = (await link.boundingBox())!;
-    expect(action.y).toBeGreaterThanOrEqual(copyBox.y + copyBox.height);
-    expect(action.x + action.width).toBeLessThanOrEqual(box.x + box.width);
-  }
+  await expect(row).toBeVisible();
+  await row.click();
+  await checkTargets(row.locator('xpath=..').locator('a:visible, button:visible'), 4);
 });

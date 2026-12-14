@@ -127,7 +127,7 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
 
       {sentTo ? (
         <>
-          <Notice headline="Check your email." lines={[`Tap the link we sent to ${sentTo}.`, 'Then sign in with your PIN.', 'Not there in a minute? Look in junk.']} />
+          <Notice kind="good" headline="Check your email." lines={[`Tap the link we sent to ${sentTo}.`, 'Then sign in with your PIN.', 'Not there in a minute? Look in junk.']} />
           <div className="mt-auto grid gap-2">
             <Action wide href="/auth/login">
               Sign in

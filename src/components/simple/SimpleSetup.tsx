@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Check, ArrowRight, ChevronDown } from 'lucide-react';
 import type { SetupStatus } from '@/lib/setup-status';
 import type { Beat } from '@/lib/onboarding-beat';
@@ -13,7 +13,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SKELETON } from '@/components/phone/Figure';
 
 /**
- * "Make Lyra yours" (rows 514, 523, 451; founder, 11 Dec). Setup asks every question up front, each
+ * "Finish setting up" (rows 514, 523, 451; founder, 11 Dec). Setup asks every question up front, each
  * with "Skip for now". What was skipped is listed here with what answering it unlocks, and a count
  * of what is done. Each row opens that one question and comes back home; every question also stays
  * in Change my setup.
@@ -31,10 +31,26 @@ interface Item {
   done: boolean;
 }
 
-export function SimpleSetup({ status }: { status: SetupStatus }) {
+export function SimpleSetup({
+  status,
+  footer,
+  onHide,
+  visitor = false,
+  guide,
+}: {
+  status: SetupStatus;
+  /** Shown under the row, open or closed, and on its own once setup is done. */
+  footer?: ReactNode;
+  /** Home's own copy of the row can be put away. */
+  onHide?: () => void;
+  /** Not signed up yet, on a Lyra with accounts: alerts cannot be set, so they are not counted. */
+  visitor?: boolean;
+  /** The beginner walkthrough, for someone who has not set up or says they have never traded. */
+  guide?: { label: string; href: string };
+}) {
   // Solo has no backend to send anything from, so it must not offer alerts.
   const soloMode = !isSupabaseConfigured();
-  const [local, setLocal] = useState<{ holdings: number; watch: number; profile: boolean; skipped: Beat[] | null } | null>(null);
+  const [local, setLocal] = useState<{ holdings: number; watch: number; profile: boolean; skipped: Beat[] | null; onboarded: boolean } | null>(null);
   useEffect(() => {
     const sync = () => {
       const answers = loadOnboardingSummary();
@@ -43,6 +59,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
         watch: loadLocalWatchlist().length,
         profile: Boolean(answers && (answers.experienceLevel || answers.riskComfort || answers.tradedBefore === 'no')),
         skipped: answers?.skipped ?? null,
+        onboarded: Boolean(answers?.onboarded),
       });
     };
     sync();
@@ -66,7 +83,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
       label: 'Add what you own',
       unlocks: 'The AI reads your actual positions instead of guessing.',
       href: beat('holdings'),
-      done: status.hasPortfolio || (local?.holdings ?? 0) > 0,
+      done: status.hasPortfolio || (!status.signedIn && (local?.holdings ?? 0) > 0),
       always: true,
     },
     {
@@ -74,7 +91,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
       label: 'Add names to watch',
       unlocks: soloMode ? 'Lyra scores them next to what you own.' : 'You get told when one of them sets up.',
       href: beat('watchlist'),
-      done: status.hasWatchlist || (local?.watch ?? 0) > 0,
+      done: status.hasWatchlist || (!status.signedIn && (local?.watch ?? 0) > 0),
       always: true,
     },
     {
@@ -118,12 +135,12 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
       always: true,
     },
   ];
-  const items: Item[] = all.filter((i) => (i.always || skipped !== null) && (!soloMode || i.id !== 'alerts'));
+  const items: Item[] = all.filter((i) => (i.always || skipped !== null) && (i.id !== 'alerts' || (!soloMode && !visitor)));
 
   const doneCount = items.filter((i) => i.done).length;
   // Solo keeps the answers in this browser. Until they have been read, a count would say
   // "0 of 3 done" to someone who finished setup long ago (phone standard 3a).
-  if (soloMode && local === null) {
+  if (!status.signedIn && local === null) {
     return (
       <div aria-busy="true" className="flex min-h-11 items-center justify-between gap-3 rounded-panel border border-line px-4">
         <span data-skeleton className={`block h-4 w-32 ${SKELETON}`} />
@@ -133,13 +150,30 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
     );
   }
   // Fully set up: the block disappears rather than lingering as a green wall.
-  if (doneCount === items.length) return null;
+  if (doneCount === items.length) {
+    if (!footer && !guide) return null;
+    // Setup is done, but the walkthrough and the account line stay reachable.
+    return (
+      <div className="overflow-hidden rounded-panel border border-line bg-panel">
+        {guide ? (
+          <Link href={guide.href} className="flex min-h-11 items-center px-4 text-sm font-medium text-ink-title underline-offset-2 hover:underline">
+            {guide.label}
+          </Link>
+        ) : null}
+        {footer}
+      </div>
+    );
+  }
+
+  // Someone who has not been through setup yet starts it; everyone else changes it.
+  const fresh = !status.signedIn && !local?.onboarded;
 
   // One line until the reader opens it: the home page leads with the market, not with admin.
   return (
-    <details className="group overflow-hidden rounded-panel border border-accent-border/50 bg-accent-tint/40">
+    <div className="overflow-hidden rounded-panel border border-accent-border/50 bg-accent-tint/40">
+    <details className="group">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
-        <span className="text-base font-semibold text-ink-title">Make Lyra yours</span>
+        <span className="text-base font-semibold text-ink-title">Finish setting up</span>
         <span className="flex shrink-0 items-center gap-2 text-ink-2">
           <span className="font-mono text-xs tabular-nums">
             {doneCount} of {items.length} done
@@ -153,15 +187,27 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
 
       <ul className="mt-3 divide-y divide-line/70 border-t border-line/70">
         <li>
-          <Link href="/education" className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
+          <Link href={guide?.href ?? '/education'} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
             <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
             <span className="min-w-0 flex-1">
-              <span className="block text-base font-medium text-ink-title">Learn the basics (5 min)</span>
+              <span className="block text-base font-medium text-ink-title">{guide?.label ?? 'Learn the basics (5 min)'}</span>
               <span className="block text-sm leading-snug text-ink-2">Start with the plain-English investing guide.</span>
             </span>
             <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
           </Link>
         </li>
+        {status.signedIn ? (
+          <li>
+            <Link href="/paper-bot" className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
+              <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-medium text-ink-title">Try the Paper Bot</span>
+                <span className="block text-sm leading-snug text-ink-2">The AI proposes practice trades for you.</span>
+              </span>
+              <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+            </Link>
+          </li>
+        ) : null}
         {items.map((item) => (
           <li key={item.id}>
             {item.done ? (
@@ -185,12 +231,21 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
           </li>
         ))}
       </ul>
-      <Link
-        href={CHANGE_SETUP_HREF}
-        className="flex min-h-11 items-center border-t border-line/70 px-4 text-sm font-medium text-accent underline-offset-2 hover:underline"
-      >
-        Change my setup
-      </Link>
+      <div className="flex items-center justify-between gap-3 border-t border-line/70 px-4">
+        <Link
+          href={fresh ? '/onboarding?resume=1' : CHANGE_SETUP_HREF}
+          className="flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline"
+        >
+          {fresh ? 'Set up Lyra' : 'Change my setup'}
+        </Link>
+        {onHide ? (
+          <button type="button" onClick={onHide} className="min-h-11 px-1 text-sm text-ink-3 underline-offset-2 hover:underline">
+            Hide this
+          </button>
+        ) : null}
+      </div>
     </details>
+    {footer}
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * A tiny snapshot of what the user chose in onboarding, saved on finish so the command
  * centre can personalise itself instead of nagging "New here?" forever. Browser-local;
- * demo-mode only (Supabase users get the server-backed SetupChecklist).
+ * demo-mode only (Supabase users get the server-backed setup row).
  */
 import type { CapitalContext, OperatorProfile, StrategySelection } from '@/lib/onboarding';
 import type { Beat } from '@/lib/onboarding-beat';
@@ -22,7 +22,7 @@ export interface OnboardingSummary {
   strategy?: StrategySelection;
   /**
    * The setup questions passed with "Skip for now" and not answered since (rows 514, 523, 451).
-   * Home lists them under "Make Lyra yours". Absent on a setup finished before skipping existed.
+   * Home lists them under "Finish setting up". Absent on a setup finished before skipping existed.
    */
   skipped?: Beat[];
 }
@@ -62,7 +62,7 @@ export function saveOnboardingSummary(summary: OnboardingSummary): boolean {
   }
 }
 
-/** A question skipped on the first run has now been answered: it leaves the "Make Lyra yours" list. */
+/** A question skipped on the first run has now been answered: it leaves the "Finish setting up" list. */
 export function markSetupAnswered(beat: Beat): void {
   const summary = loadOnboardingSummary();
   if (!summary?.skipped?.includes(beat)) return;

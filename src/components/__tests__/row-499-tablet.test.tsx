@@ -32,12 +32,11 @@ describe('row 499 tablet onboarding', () => {
     }
   });
 
-  it('holds the new-here banner until the quick tour closes', async () => {
+  it('holds the setup row until the quick tour closes', async () => {
     render(<><ProductTour /><GettingStartedBanner waitForTour /></>);
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.queryByText(/New here\? Let.s get you oriented/)).toBeNull();
+    expect(screen.queryByText('Finish setting up')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }));
-    const heading = await screen.findByText(/New here\? Let.s get you oriented/);
-    expect(heading.closest('div.flex')?.className).toContain('lg:flex-row');
+    expect((await screen.findByText('Finish setting up')).closest('summary')?.className).toContain('min-h-11');
   });
 });
