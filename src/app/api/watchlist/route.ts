@@ -46,6 +46,12 @@ const demoResponse = () =>
     { status: 200 },
   );
 
+/** A database or runtime message is for the log, never for the reader. */
+const plain = (sentence: string, detail: unknown) => {
+  console.error('api/watchlist', detail);
+  return sentence;
+};
+
 const unauthenticated = () =>
   NextResponse.json({ ok: false, error: 'Sign in to save your watchlist.' }, { status: 401 });
 
@@ -157,22 +163,25 @@ export async function POST(request: NextRequest) {
     }
 
     if (error) {
-      let friendlyError = error.message || 'Failed to add watchlist item';
+      let friendlyError: string;
       if (error.message?.includes('unique') || error.code === '23505') {
         friendlyError = `Ticker "${symbol}" is already in your watchlist. Nothing was changed: your earlier rule is kept. Remove it first to set a new one.`;
       } else if (error.message?.includes('foreign key') || error.code === '23503') {
         friendlyError = `Ticker "${symbol}" is not supported or could not be initialised.`;
+      } else {
+        friendlyError = plain('Could not add that name, try again.', error);
       }
       return NextResponse.json({ ok: false, error: friendlyError }, { status: 400 });
     }
 
     return NextResponse.json({ ok: true, data });
   } catch (err) {
-    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });
   }
 }
 
 /** Change a watched name's level, score or note. Nothing else on the row is touched. */
+// A left-out field resets (score to the default, note and level cleared): the form always sends all three.
 export async function PATCH(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -207,14 +216,14 @@ export async function PATCH(request: NextRequest) {
       .maybeSingle();
 
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message || 'Failed to save the watch rule' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: plain('Could not save that change, try again.', error) }, { status: 400 });
     }
     if (!data) {
       return NextResponse.json({ ok: false, error: 'That name is no longer on your watchlist.' }, { status: 404 });
     }
     return NextResponse.json({ ok: true, data });
   } catch (err) {
-    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });
   }
 }
 
@@ -239,11 +248,11 @@ export async function DELETE(request: NextRequest) {
       .eq('user_id', user.id);
 
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message || 'Failed to remove watchlist item' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: plain('Could not remove that name, try again.', error) }, { status: 400 });
     }
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });
   }
 }

@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 
 type Row = Record<string, unknown> & { id: string; user_id: string; symbol: string; is_active: boolean };
 let rows: Row[] = [];
+let failWith: string | null = null;
 
 /** A table with the one rule that matters here: (user_id, symbol) is unique, switched off or not. */
 vi.mock('@/lib/supabase/server', () => ({
@@ -23,6 +24,7 @@ vi.mock('@/lib/supabase/server', () => ({
       update: (values: Record<string, unknown>) => {
         const wanted: Array<[string, unknown]> = [];
         const run = () => {
+          if (failWith) return { data: null, error: { message: failWith } };
           const found = rows.filter((r) => wanted.every(([key, value]) => r[key] === value));
           found.forEach((r) => Object.assign(r, values));
           return { data: found[0] ?? null, error: null };
@@ -50,6 +52,7 @@ const call = async (handler: (request: NextRequest) => Promise<Response>, method
 
 beforeEach(() => {
   rows = [];
+  failWith = null;
 });
 
 describe('an account watch row', () => {
@@ -78,6 +81,15 @@ describe('an account watch row', () => {
     await call(PATCH, 'PATCH', { id: 'row-1', targetPrice: '' });
     expect(rows[0].target_price).toBeNull();
     expect((await call(PATCH, 'PATCH', { id: 'row-1', targetPrice: '-1' })).status).toBe(400);
+  });
+
+  it('never passes a database message to the reader', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    failWith = 'invalid input syntax for type uuid: "x"';
+    const result = await call(PATCH, 'PATCH', { id: 'x', targetPrice: '9' });
+    expect(result.error).toBe('Could not save that change, try again.');
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it('does not edit a removed row or another reader’s row', async () => {
