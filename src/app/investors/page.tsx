@@ -5,7 +5,7 @@ import { getInvestorsLive } from '@/lib/investor-filings';
 import { getSmallCapCompanies, getThemes } from '@/lib/world-radar';
 import { pageTitleClass } from '@/lib/ui';
 
-export const metadata = { title: 'Investor Radar' };
+export const metadata = { title: 'Well-known investors' };
 
 export default async function InvestorsPage() {
   const data = await getDashboardData();
@@ -20,7 +20,7 @@ export default async function InvestorsPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <section className="terminal-panel glass-hero rounded-panel p-3">
-          <h1 className={pageTitleClass}>Investor Radar</h1>
+          <h1 className={pageTitleClass}>Well-known investors</h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
             What tracked managers disclosed in the last 13F filing held in this record - new positions, adds, trims and exits across
             every tracked book, read from the SEC filings themselves where we have them. A move into a small name is flagged on the move when there is one, and the Small caps held tile counts

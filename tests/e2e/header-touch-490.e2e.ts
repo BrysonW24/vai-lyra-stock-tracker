@@ -38,7 +38,7 @@ test('fine pointer desktop keeps compact controls and the full search hint', asy
     await page.goto('/');
     await expect(page.getByRole('textbox', { name: 'Search a ticker' })).toHaveAttribute('placeholder', 'Search a ticker - e.g. NVDA');
     expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
-    const wire = await page.getByRole('link', { name: 'Live Wire' }).boundingBox();
+    const wire = await page.getByRole('link', { name: 'Latest news' }).boundingBox();
     expect(wire?.height).toBeLessThan(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   } finally {

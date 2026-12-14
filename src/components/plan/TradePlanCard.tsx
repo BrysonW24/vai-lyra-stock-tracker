@@ -307,7 +307,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-lg font-semibold text-ink">Trade Plan</h1>
+        <h1 className="text-lg font-semibold text-ink">Plan a trade</h1>
         <p className="mt-1 text-xs text-ink-3">
           Sizing, cost, and expectancy for one name against your real capital. Research only - this is math from your own
           numbers, never a recommendation to place a trade.

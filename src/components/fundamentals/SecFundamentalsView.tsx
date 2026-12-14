@@ -90,7 +90,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
   return (
     <div className="space-y-3 pb-20 md:pb-0">
       <div className="space-y-1">
-        <h1 className={pageTitleClass}>Fundamentals</h1>
+        <h1 className={pageTitleClass}>Company figures</h1>
         <p className="text-xs leading-relaxed text-ink-muted">
           Latest annual figures from SEC EDGAR, in US dollars, as each company filed them
           {oldestRead ? <>. Read from SEC <LocalDay iso={oldestRead} /> or later</> : ''}. Every row names its fiscal year and filing date.

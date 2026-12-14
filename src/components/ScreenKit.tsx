@@ -137,10 +137,10 @@ const GROUP = {
 } as const;
 
 /** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
-export function IconTile({ icon: Icon, group = 'desk' }: { icon: LucideIcon; group?: keyof typeof GROUP }) {
+export function IconTile({ icon: Icon, group = 'desk', small = false }: { icon: LucideIcon; group?: keyof typeof GROUP; /** For a one-line menu row. */ small?: boolean }) {
   return (
-    <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-cell ${GROUP[group]}`}>
-      <Icon size={ICON.body} strokeWidth={ICON.stroke} />
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-cell ${small ? 'h-7 w-7' : 'h-9 w-9'} ${GROUP[group]}`}>
+      <Icon size={small ? ICON.small : ICON.body} strokeWidth={ICON.stroke} />
     </span>
   );
 }

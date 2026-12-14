@@ -10,7 +10,6 @@ import { DualLauncher } from '@/components/DualLauncher';
 import { RatingPrompt } from '@/components/RatingPrompt';
 import { DemoConversionCta } from '@/components/DemoConversionCta';
 import {
-  ArrowLeftRight,
   BarChart3,
   Banknote,
   Bell,
@@ -19,10 +18,8 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   Calculator,
-  ChevronDown,
   Coins,
   Trophy,
-  Award,
   FileText,
   Gem,
   HeartPulse,
@@ -57,7 +54,10 @@ import {
   Target,
   LayoutGrid,
   X,
-  type LucideIcon,
+  Compass,
+  Search,
+  TrendingUp,
+  Building2,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -77,6 +77,7 @@ import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { captureInteraction } from '@/lib/twin/capture';
 import { NavCustomizer } from '@/components/NavCustomizer';
 import { getPrimaryHrefs, setPrimaryHrefs, clearPrimaryHrefs, sanitizePrimaries } from '@/lib/nav-prefs';
+import { ExploreMenu, type ExploreBucket, type ExploreItem } from '@/components/ExploreMenu';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -88,72 +89,72 @@ import { dataSourceWords } from '@/lib/data-source-words';
 // daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
 // tap away in the grouped Explore drawer, so the ~30 research surfaces stop shouting at once. The
 // cockpit-led Command page owns the first screen; Explore is the door to the depth behind it.
-type NavItem = { href: string; label: string; short: string; icon: LucideIcon; bucket: NavBucketId; primary?: boolean; /** One line on what the page is for, shown in Simple view's menu. */ gloss?: string };
-type NavBucketId = 'desk' | 'discover' | 'research' | 'practice' | 'learn';
+// `label` is the plain name the Explore menu shows; `was` is the name the page had before, kept so a
+// search for it still finds the page. `menu: false` keeps a page off the Explore rows (it is reached
+// from the menu's foot, from Settings, or by its address) while a bar that pinned it still works.
+type NavItem = ExploreItem & { primary?: boolean; menu?: false };
 
 const navItems: NavItem[] = [
   // YOUR DESK - what you own and act on
-  { href: '/', label: 'Home', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Setups turning up, and how your book is doing' },
+  { href: '/', label: 'Home', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Your book and what is setting up' },
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
-  { href: '/plan', label: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name, from your own numbers' },
-  { href: '/trades', label: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged through Lyra' },
-  { href: '/twin', label: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about how you trade' },
+  { href: '/plan', label: 'Plan a trade', was: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name' },
+  { href: '/trades', label: 'Your trades', was: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged through Lyra' },
+  { href: '/twin', label: 'How you trade', was: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about you' },
   // DISCOVER - find the next opportunity
-  { href: '/radar', label: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },
-  { href: '/small-caps', label: 'Small Caps', short: 'SmCaps', icon: Microscope, bucket: 'discover' },
-  { href: '/emerging-winners', label: 'Emerging Winners', short: 'Winners', icon: Award, bucket: 'discover' },
-  { href: '/themes', label: 'World Radar', short: 'Themes', icon: Globe, bucket: 'discover' },
-  { href: '/smart-money', label: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
-  { href: '/investors', label: 'Investor Radar', short: 'Funds', icon: Landmark, bucket: 'discover' },
-  { href: '/ipos', label: 'IPO Radar', short: 'IPOs', icon: Rocket, bucket: 'discover' },
+  { href: '/radar', label: "Today's scan", was: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },
+  { href: '/small-caps', label: 'Small companies', was: 'Small Caps', short: 'SmCaps', icon: Microscope, bucket: 'discover' },
+  { href: '/emerging-winners', label: 'Rising names', was: 'Emerging Winners', short: 'Winners', icon: TrendingUp, bucket: 'discover' },
+  { href: '/themes', label: 'Themes', was: 'World Radar', short: 'Themes', icon: Globe, bucket: 'discover' },
+  { href: '/smart-money', label: 'Government and big-tech backing', was: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
+  { href: '/investors', label: 'Well-known investors', was: 'Investor Radar', short: 'Funds', icon: Landmark, bucket: 'discover' },
+  { href: '/ipos', label: 'New listings', was: 'IPO Radar', short: 'IPOs', icon: Rocket, bucket: 'discover' },
   { href: '/calendar', label: 'Calendar', short: 'Calendar', icon: CalendarDays, bucket: 'discover' },
-  { href: '/wire', label: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
-  { href: '/findings', label: 'Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
+  { href: '/wire', label: 'Latest news', was: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
+  { href: '/findings', label: 'What Lyra found', was: 'Opportunity Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
   // RESEARCH - dig into the evidence
   { href: '/briefing', label: BRIEFING_NAV_LABEL, short: 'Brief', icon: Radio, bucket: 'research' },
   { href: '/updates', label: 'Updates', short: 'Updates', icon: Sunrise, bucket: 'research' },
-  { href: '/intelligence', label: 'Intelligence', short: 'Intel', icon: Newspaper, bucket: 'research' },
-  { href: '/filings', label: 'Filings & Evidence', short: 'Filings', icon: FileText, bucket: 'research' },
-  { href: '/fundamentals', label: 'Fundamentals', short: 'Fundies', icon: BarChart3, bucket: 'research' },
-  { href: '/supply-chain', label: 'Supply Chain', short: 'Chain', icon: Workflow, bucket: 'research' },
-  { href: '/comparison', label: 'Comparison Lab', short: 'Compare', icon: GitCompare, bucket: 'research' },
+  { href: '/intelligence', label: 'News that matters', was: 'Intelligence', short: 'Intel', icon: Newspaper, bucket: 'research' },
+  { href: '/filings', label: 'Company filings', was: 'Filings & Evidence', short: 'Filings', icon: FileText, bucket: 'research' },
+  { href: '/fundamentals', label: 'Company figures', was: 'Fundamentals', short: 'Fundies', icon: BarChart3, bucket: 'research' },
+  { href: '/supply-chain', label: 'Who supplies whom', was: 'Supply Chain', short: 'Chain', icon: Workflow, bucket: 'research' },
+  { href: '/comparison', label: 'Compare names', was: 'Comparison Lab', short: 'Compare', icon: GitCompare, bucket: 'research' },
   { href: '/charts', label: 'Charts', short: 'Charts', icon: PieChart, bucket: 'research' },
-  { href: '/graph', label: 'Investigation Graph', short: 'Graph', icon: Network, bucket: 'research' },
-  { href: '/awards', label: 'Gov Awards', short: 'Awards', icon: ScrollText, bucket: 'research' },
-  { href: '/flows', label: 'Capital Flows', short: 'Flows', icon: ArrowLeftRight, bucket: 'research' },
+  { href: '/graph', label: 'Connections map', was: 'Investigation Graph', short: 'Graph', icon: Network, bucket: 'research' },
+  { href: '/awards', label: 'Government contracts', was: 'Gov Awards', short: 'Awards', icon: ScrollText, bucket: 'research' },
+  { href: '/flows', label: 'Insiders and expansion', was: 'Capital Flows', short: 'Flows', icon: Building2, bucket: 'research' },
   { href: '/commodities', label: 'Commodities', short: 'Commod', icon: Gem, bucket: 'research' },
   { href: '/economy', label: 'Australian Economy', short: 'Economy', icon: HeartPulse, bucket: 'research' },
-  { href: '/data', label: 'Stored data', short: 'Data', icon: BarChart3, bucket: 'research', gloss: 'Market events, event risks, fundamentals and valuation figures, as stored' },
+  { href: '/data', label: 'Stored data', short: 'Data', icon: BarChart3, bucket: 'research', gloss: 'Market events, event risks, fundamentals and valuation figures, as stored', menu: false },
   // PRACTICE - test ideas with no real money
-  { href: '/paper-bot', label: 'Paper Bot', short: 'Paper Bot', icon: Bot, bucket: 'practice', primary: true },
-  { href: '/simulation', label: 'Simulation Lab', short: 'Simulate', icon: Calculator, bucket: 'practice' },
-  { href: '/strategy-lab', label: 'Strategy Lab', short: 'Strategy', icon: FlaskConical, bucket: 'practice' },
-  { href: '/track-record', label: 'Track Record', short: 'Record', icon: Trophy, bucket: 'practice' },
+  { href: '/paper-bot', label: 'Practice account', was: 'Paper Bot', short: 'Paper Bot', icon: Bot, bucket: 'practice', primary: true },
+  { href: '/simulation', label: 'What-if tests', was: 'Simulation Lab', short: 'Simulate', icon: Calculator, bucket: 'practice' },
+  { href: '/strategy-lab', label: 'Test a rule', was: 'Strategy Lab', short: 'Strategy', icon: FlaskConical, bucket: 'practice' },
+  { href: '/track-record', label: 'How past signals did', was: 'Track Record', short: 'Record', icon: Trophy, bucket: 'practice' },
   { href: '/calculators', label: 'Calculators', short: 'Calc', icon: Coins, bucket: 'practice' },
   // LEARN & SET UP
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
-  { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn' },
-  { href: '/education', label: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'Your view, navigation and the names Lyra scans' },
+  { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn', menu: false },
+  { href: '/education', label: 'Guides', was: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
+  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'Your view, navigation and the names Lyra scans', menu: false },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
-  { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn' },
-  { href: '/models', label: 'Models', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
+  { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn', menu: false },
+  { href: '/models', label: 'AI models', was: 'Model Lab', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
 ];
 
 // The phone bar: the screens a trader opens every day, one tap each, plus Ask and Explore. A bar
 // the reader customised in Full view is theirs and is used instead. Desktop keeps its own rail.
 const PHONE_NAV_HREFS = ['/', '/watchlist', '/portfolio', '/updates'];
 
-// Each job gets a Lyra accent - the drawer reads in colour, not a grey wall, and the colour codes the
-// job so the eye learns "amber = my desk, blue = discover, violet = research, green = practice".
-// Expressed as token vars (nearest token per lyra-ux/TOKENS.md) so the shell carries no ad-hoc hex.
-const NAV_BUCKETS: { id: NavBucketId; label: string; blurb: string; color: string }[] = [
-  { id: 'desk', label: 'Your desk', blurb: 'What you own and act on', color: 'var(--lyra-accent)' },
-  { id: 'discover', label: 'Discover', blurb: 'Find the next opportunity', color: 'var(--lyra-blue-info)' },
-  { id: 'research', label: 'Research', blurb: 'Dig into the evidence', color: 'var(--lyra-pending)' },
-  { id: 'practice', label: 'Practice', blurb: 'Test ideas with no real money', color: 'var(--lyra-positive)' },
-  { id: 'learn', label: 'Learn & set up', blurb: 'Get better, tune the rules', color: 'var(--lyra-negative-soft)' },
+// The menu's groups. Each has its own tint (ExploreMenu) so the eye learns the group by colour.
+const NAV_BUCKETS: (ExploreBucket & { blurb: string; color: string })[] = [
+  { id: 'desk', label: 'Your desk', icon: Gauge, blurb: 'What you own and act on', color: 'var(--lyra-blue-info)' },
+  { id: 'discover', label: 'Discover', icon: Compass, blurb: 'Find the next opportunity', color: 'var(--lyra-positive)' },
+  { id: 'research', label: 'Research', icon: Search, blurb: 'Dig into the evidence', color: 'var(--lyra-pending)' },
+  { id: 'practice', label: 'Practice', icon: FlaskConical, blurb: 'Test ideas with no real money', color: 'var(--lyra-accent)' },
+  { id: 'learn', label: 'Learn', icon: GraduationCap, blurb: 'Get better, tune the rules', color: 'var(--lyra-ink-2)' },
 ];
 
 const NAV_BY_HREF = new Map(navItems.map((item) => [item.href, item]));
@@ -219,12 +220,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
   // is one of the drawer's surfaces (not a primary), so you always know you are "inside" Explore.
   const [exploreOpen, setExploreOpen] = useState(false);
   const [customizing, setCustomizing] = useState(false);
-  // Simple view's menu opens on the six desk pages; the rest wait under "More tools" (audit V4-033).
-  const [moreTools, setMoreTools] = useState(false);
   const closeExplore = () => {
     setExploreOpen(false);
     setCustomizing(false);
-    setMoreTools(false);
   };
 
   // The user's own bottom-bar layout. Null until loaded from storage, so SSR and the first client paint
@@ -250,13 +248,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
     return name ? { ...item, label: name, short: name } : item;
   };
   const exploreName = short ? 'Research' : 'Explore';
-  // Simple view folds the menu; the page you are on is never hidden behind the fold. The short
-  // bar's "Research" promises every other page one tap away, so it is not folded.
-  const foldMenu = isSimple && !short;
   const exploreItems = showBriefingInExplore ? navItems : navItems.filter(({ href }) => href !== '/briefing');
-  const activeInMore = exploreItems.some((item) => item.bucket !== 'desk' && isActive(item.href));
-  const moreShown = moreTools || activeInMore;
-  const moreCount = exploreItems.filter((item) => item.bucket !== 'desk').length;
+  // The menu is the same in Simple and Full view: every page, under its plain name.
+  const menuItems = exploreItems.filter((item) => item.menu !== false).map(named);
   const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
 
   const phoneHrefs = short ? primaryHrefs : !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
@@ -527,8 +521,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 status dot: a green dot looked like another unread notice on a phone. */}
             <Link
               href="/wire"
-              title="Live Wire - the live signal feed"
-              aria-label="Live Wire"
+              title="Latest news - the live signal feed"
+              aria-label="Latest news"
               className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
@@ -665,21 +659,17 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           <button type="button" tabIndex={-1} aria-label={`Close ${exploreName}`} className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeExplore} />
           <div
             ref={explorePanelRef}
-            className="glass-chrome relative ml-auto flex h-full w-full max-w-md flex-col border-l border-line shadow-2xl"
+            className="relative ml-auto flex h-full w-full max-w-md flex-col border-l border-line bg-ground shadow-2xl"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
             <div
-              className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:flex-nowrap"
+              className="flex items-center gap-2 px-4 py-3"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
-              {customizing ? <Pin size={16} className="text-accent" /> : <LayoutGrid size={16} className="text-accent" />}
-              <h2 className="text-sm font-semibold text-ink">{customizing ? 'Customise your bar' : exploreName}</h2>
-              <span className="hidden text-[11px] text-ink-3 sm:inline">
-                {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
-              </span>
-              <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-end max-sm:gap-0.5">
-                {/* No Simple/Full switch here: it changes the bar, and almost nothing in this
-                    menu. It lives in the header from 640px and in Settings on every screen. */}
+              {!customizing && <BrandLogo size={32} />}
+              <h2 className="text-2xl font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
+              {customizing && <span className="hidden text-xs text-ink-3 sm:inline">Drag to reorder, add or remove</span>}
+              <div className="ml-auto flex items-center gap-2">
                 {/* Customising the bar is a Full-view power: Simple pins its own bar and has
                     nothing to configure, which is the point of it. */}
                 {!isSimple && (
@@ -701,13 +691,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                   type="button"
                   onClick={closeExplore}
                   aria-label="Close"
-                  className="grid h-8 w-8 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink max-sm:h-11 max-sm:w-11"
+                  className="grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-ink-2 transition hover:text-ink"
                 >
-                  <X size={16} />
+                  <X size={18} />
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1">
               {customizing ? (
                 <NavCustomizer
                   items={exploreItems}
@@ -720,82 +710,17 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                   isDefault={customPrimaries === null}
                 />
               ) : (
-                <div className="space-y-4">
-                  {/* Phones have no floating pill, so feedback is reached from here. */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeExplore();
-                      openLauncher('feedback');
-                    }}
-                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel text-sm text-ink-2 xl:hidden"
-                  >
-                    <Megaphone size={15} className="text-accent" /> Send feedback
-                  </button>
-                  {NAV_BUCKETS.filter((bucket) => !foldMenu || bucket.id === 'desk' || moreShown).map((bucket) => (
-                    <div key={bucket.id}>
-                      <div className="mb-1.5 flex items-center gap-2">
-                        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: bucket.color }} />
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] max-sm:text-xs max-sm:tracking-[0.1em]" style={{ color: bucket.color }}>
-                          {bucket.label}
-                        </p>
-                        <p className="truncate text-[10px] text-ink-dim max-sm:text-xs max-sm:text-ink-3">{bucket.blurb}</p>
-                      </div>
-                      {/* Simple view's six: one row each, with a line on what the page is for. */}
-                      <div className={foldMenu && bucket.id === 'desk' ? 'grid gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
-                        {exploreItems
-                          .filter((item) => item.bucket === bucket.id)
-                          .map((item) => {
-                            const active = isActive(item.href);
-                            const onBar = primaryHrefs.includes(item.href);
-                            const gloss = foldMenu ? item.gloss : undefined;
-                            return (
-                              <Link
-                                key={item.href}
-                                href={item.href}
-                                onClick={closeExplore}
-                                aria-current={active ? 'page' : undefined}
-                                className={`flex items-center gap-2 rounded-cell border px-2.5 py-2 text-[12px] transition max-sm:min-h-11 ${
-                                  active
-                                    ? 'border-accent-border bg-accent-tint text-accent'
-                                    : 'border-line bg-panel-deep text-ink-2 hover:border-line-strong hover:bg-panel'
-                                }`}
-                              >
-                                <item.icon
-                                  size={15}
-                                  className="shrink-0"
-                                  style={active ? undefined : { color: bucket.color, opacity: 0.9 }}
-                                />
-                                {gloss ? (
-                                  <span className="min-w-0">
-                                    <span className="block text-sm font-semibold text-ink">{named(item).label}</span>
-                                    <span className="block text-xs leading-snug text-ink-2">{gloss}</span>
-                                  </span>
-                                ) : (
-                                  <span className="truncate">{named(item).label}</span>
-                                )}
-                                {/* A pin marks a page on your own bar. Simple view pins its own, so it shows none. */}
-                                {onBar && !active && !isSimple && <Pin size={11} className="ml-auto shrink-0 text-accent" />}
-                              </Link>
-                            );
-                          })}
-                      </div>
-                      {foldMenu && bucket.id === 'desk' && !activeInMore && (
-                        <button
-                          type="button"
-                          aria-expanded={moreTools}
-                          onClick={() => setMoreTools((open) => !open)}
-                          className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-cell border border-line-strong bg-panel px-3 text-sm font-semibold text-ink"
-                        >
-                          <span>
-                            More tools <span className="font-normal text-ink-2">({moreCount})</span>
-                          </span>
-                          <ChevronDown size={16} aria-hidden className={`shrink-0 text-ink-3 transition ${moreTools ? 'rotate-180' : ''}`} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <ExploreMenu
+                  items={menuItems}
+                  buckets={NAV_BUCKETS}
+                  isActive={isActive}
+                  pinned={isSimple ? [] : primaryHrefs}
+                  onNavigate={closeExplore}
+                  onFeedback={() => {
+                    closeExplore();
+                    openLauncher('feedback');
+                  }}
+                />
               )}
             </div>
           </div>

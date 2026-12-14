@@ -5,7 +5,7 @@ import { getDashboardData } from '@/lib/data';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { getCapitalEvents, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 
-export const metadata = { title: 'World Radar' };
+export const metadata = { title: 'Themes' };
 
 export default async function ThemesPage() {
   const data = await getDashboardData();

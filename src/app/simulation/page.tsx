@@ -3,7 +3,7 @@ import { PageHeading } from '@/components/PageHeading';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Simulation Lab' };
+export const metadata = { title: 'What-if tests' };
 
 export default async function SimulationPage() {
   const data = await getDashboardData();
@@ -14,7 +14,7 @@ export default async function SimulationPage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Simulation Lab</PageHeading>
+      <PageHeading>What-if tests</PageHeading>
       <SimulationLab
         portfolio={data.portfolio}
         signals={data.signals}
