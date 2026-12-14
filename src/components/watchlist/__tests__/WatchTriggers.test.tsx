@@ -59,7 +59,7 @@ describe('WatchTriggers in Solo', () => {
     addLocalWatchItem({ symbol: 'BHP.AX' });
     const { container } = render(<WatchTriggers rows={[]} signals={[] as SignalRow[]} soloMode simple />);
     expect((await screen.findAllByText('BHP.AX')).length).toBeGreaterThan(0);
-    const row = container.querySelector('[data-watch-row]')!;
+    const row = container.querySelector('[data-watch-list] > li')!;
     expect(row.querySelector('[data-level-gap]')).toBeNull();
     expect(row.textContent).not.toMatch(/target|not ready/);
   });

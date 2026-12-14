@@ -55,7 +55,7 @@ describe('the count line (V4-021)', () => {
   it('leads each Simple row with the price gap before Setup', () => {
     const item = { ...demoDashboardData.watchlist[0], targetBuyZone: 100, distanceToTarget: 3 };
     const { container } = render(<WatchTriggers rows={[item]} signals={demoDashboardData.signals} soloMode={false} simple />);
-    const row = container.querySelector('[data-watch-list] [data-watch-row]')!;
+    const row = container.querySelector('[data-watch-list] > li')!;
     expect(row.querySelector('[data-level-gap]')?.textContent).toContain('above');
     expect(row.textContent!.indexOf('above your')).toBeLessThan(row.textContent!.indexOf('Score '));
   });
