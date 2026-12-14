@@ -224,12 +224,19 @@ export function Chips<T extends string>({
 }
 
 /** A row that opens to show one or two more lines. */
-export function OpeningRow({ name, children, open }: { name: string; children: ReactNode; open?: boolean }) {
+export function OpeningRow({ name, children, open, second }: { name: string; children: ReactNode; open?: boolean; /** A line under the name while closed. */ second?: string }) {
   return (
     <li className="border-b border-line last:border-b-0">
       <details open={open} className="group">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
-          {name}
+          {second ? (
+            <span className="min-w-0 py-2">
+              <span className="block">{name}</span>
+              <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open:hidden">{second}</span>
+            </span>
+          ) : (
+            name
+          )}
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
