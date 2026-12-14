@@ -3,7 +3,7 @@ import { SmallCapsList } from '@/components/smallcaps/SmallCapsList';
 import { getDashboardData } from '@/lib/data';
 import { buildSmallCapsView, type SmallCapsView } from '@/lib/small-caps-view';
 
-export const metadata = { title: 'Small Caps' };
+export const metadata = { title: 'Small companies' };
 
 /**
  * The written research is compiled into the app, so it is read here, on the server. A failed read of

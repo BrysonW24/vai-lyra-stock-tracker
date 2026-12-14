@@ -1670,26 +1670,26 @@
   {
    "id": "C18",
    "screen": "/small-caps",
-   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:61 (Momentum cell) and StoryDrawer.tsx:149",
-   "loader_or_api": "page passes momentumBySymbol from getDashboardData signals; scoreCompany (src/lib/world-radar.ts:253-261)",
+   "component": "src/components/smallcaps/SmallCapName.tsx (Price momentum, one of the six parts of an opened name), worded by buildSmallCapDetail in src/lib/small-caps-view.ts",
+   "loader_or_api": "page passes today's scan to buildSmallCapDetail; marketMomentum keeps real rows only (small-caps-view.ts); scoreCompany (src/lib/world-radar.ts:289-308)",
    "writer": "static src/lib/generated/theme-companies.json + scanner stock_signals",
    "outside_source": "yfinance via scanner",
    "unit_currency": "0-100 score",
-   "max_age_and_labelled": "Labelled \"written up to June 2026; only the momentum part of a score comes from the scanner\" (small-caps/page.tsx:56-58)",
-   "missing_stale_failed_behaviour": "Name not scanned -> momentum silently set to 50 (world-radar.ts:261, small-cap-lifecycle.ts:377)",
-   "status": "BROKEN",
-   "evidence": "0 of the 30 small/micro theme companies are in the live scan (/api/names-scored 99 symbols vs theme-companies.json small/micro set), so every small-cap Momentum shows the placeholder 50 as if measured, and the SampleNote claim that momentum comes from the scanner is false for this page.",
+   "max_age_and_labelled": "The list says \"Written research to June 2026\", \"Not a live feed.\" and \"Scores are research scores, not today's scan.\" (SmallCapsList.tsx:55)",
+   "missing_stale_failed_behaviour": "Name not scanned -> \"Not measured\", and the research score leaves momentum out (world-radar.ts:289-308). Failed read of the scan -> \"Data unavailable\".",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "15 Dec 2026 (PR #1015): the board cell that showed a silent 50 went with SmallCapDiscovery and StoryDrawer. Read: momentumMeasured gates both the figure and the total, and small-caps-screens.test.tsx checks \"Not measured\" and \"Data unavailable\". Not re-run against live data. Earlier verdict BROKEN: 0 of the 30 small/micro theme companies are in the live scan (/api/names-scored 99 symbols vs theme-companies.json small/micro set), so every small-cap Momentum shows the placeholder 50 as if measured, and the SampleNote claim that momentum comes from the scanner is false for this page.",
    "files": [
-    "src/components/smallcaps/SmallCapDiscovery.tsx",
-    "src/components/smallcaps/StoryDrawer.tsx",
+    "src/components/smallcaps/SmallCapName.tsx",
+    "src/lib/small-caps-view.ts",
     "src/lib/world-radar.ts",
     "src/lib/generated/theme-companies.json"
    ]
   },
   {
    "id": "C19",
-   "screen": "/small-caps",
-   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:144-146 (Research backend Vol and Tech cells)",
+   "screen": "GET /api/small-caps/research (no longer drawn on /small-caps)",
+   "component": "Not drawn on any screen since 15 Dec 2026 (PR #1015), which replaced the /small-caps board. Was: src/components/smallcaps/SmallCapDiscovery.tsx:144-146 (Research backend Vol and Tech cells)",
    "loader_or_api": "buildSmallCapResearchBackend (src/lib/small-cap-research.ts:169-182); public GET /api/small-caps/research",
    "writer": "scanner stock_signals (none match)",
    "outside_source": "yfinance",
@@ -1697,16 +1697,16 @@
    "max_age_and_labelled": "No age; header says \"Official spend, filings, buyer-volume and technical markers are blended\"",
    "missing_stale_failed_behaviour": "No signal -> technicalScore 50, buyerVolumeScore 45 shown as numbers",
    "status": "BROKEN",
-   "evidence": "Live /api/small-caps/research: all 30 candidates have technicalScore 50 and buyerVolumeScore 45 (defaults at small-cap-research.ts:170,178); paperBot.reason \"Not covered by the live signal scanner yet\". Screen shows \"Vol 45 Tech 50\" with no \"not measured\" label.",
+   "evidence": "Live /api/small-caps/research: all 30 candidates have technicalScore 50 and buyerVolumeScore 45 (defaults at small-cap-research.ts:170,178); paperBot.reason \"Not covered by the live signal scanner yet\". Screen shows \"Vol 45 Tech 50\" with no \"not measured\" label. 15 Dec 2026 (PR #1015): no longer on screen; the public API still returns these values unchanged.",
    "files": [
-    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/app/api/small-caps/research/route.ts",
     "src/lib/small-cap-research.ts"
    ]
   },
   {
    "id": "C20",
-   "screen": "/small-caps",
-   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:144 (Gov cell) and sourceHighlights",
+   "screen": "GET /api/small-caps/research (no longer drawn on /small-caps)",
+   "component": "Not drawn on any screen since 15 Dec 2026 (PR #1015), which replaced the /small-caps board. Was: src/components/smallcaps/SmallCapDiscovery.tsx:144 (Gov cell) and sourceHighlights",
    "loader_or_api": "small-cap-research.ts:143-167 governmentHighlights/governmentScore",
    "writer": "static GOV_AWARDS sample (src/lib/gov-awards.ts:36 GOV_AWARDS_SAMPLE = true) + static SMART_MONEY sample",
    "outside_source": "none (curated sample)",
@@ -1714,17 +1714,17 @@
    "max_age_and_labelled": "Not labelled sample on the candidate",
    "missing_stale_failed_behaviour": "n/a",
    "status": "BROKEN",
-   "evidence": "Live: POWL governmentScore 100 with sourceHighlights \"USAspending: Multi-year award for AI training clusters...\" and \"data.gov.au: Sovereign quantum + AI compute capability grants\" - these are illustrative sample awards matched by THEME, not awards to Powell. The API payload carries no sample flag; theme matching (line 148) attaches other recipients' awards to the company.",
+   "evidence": "Live: POWL governmentScore 100 with sourceHighlights \"USAspending: Multi-year award for AI training clusters...\" and \"data.gov.au: Sovereign quantum + AI compute capability grants\" - these are illustrative sample awards matched by THEME, not awards to Powell. The API payload carries no sample flag; theme matching (line 148) attaches other recipients' awards to the company. 15 Dec 2026 (PR #1015): no longer on screen; the public API still returns these values unchanged.",
    "files": [
-    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/app/api/small-caps/research/route.ts",
     "src/lib/small-cap-research.ts",
     "src/lib/gov-awards.ts"
    ]
   },
   {
    "id": "C21",
-   "screen": "/small-caps",
-   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:160-161 (research total score)",
+   "screen": "GET /api/small-caps/research (no longer drawn on /small-caps)",
+   "component": "Not drawn on any screen since 15 Dec 2026 (PR #1015), which replaced the /small-caps board. Was: src/components/smallcaps/SmallCapDiscovery.tsx:160-161 (research total score)",
    "loader_or_api": "small-cap-research.ts:230-243",
    "writer": "mix of C18-C20 inputs",
    "outside_source": "as above",
@@ -1732,16 +1732,16 @@
    "max_age_and_labelled": "as C19",
    "missing_stale_failed_behaviour": "as C19",
    "status": "BROKEN",
-   "evidence": "totalScore = 0.18*technical + 0.18*buyerVolume + 0.18*gov + ... ; with technical 50 / volume 45 defaults and sample gov points, 54% of the weight is placeholder or sample for all 30 names (live POWL total 70).",
+   "evidence": "totalScore = 0.18*technical + 0.18*buyerVolume + 0.18*gov + ... ; with technical 50 / volume 45 defaults and sample gov points, 54% of the weight is placeholder or sample for all 30 names (live POWL total 70). 15 Dec 2026 (PR #1015): no longer on screen; the public API still returns these values unchanged.",
    "files": [
-    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/app/api/small-caps/research/route.ts",
     "src/lib/small-cap-research.ts"
    ]
   },
   {
    "id": "C22",
-   "screen": "/small-caps",
-   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:242 (\"1 live / 8 mapped\")",
+   "screen": "GET /api/small-caps/research (no longer drawn on /small-caps)",
+   "component": "Not drawn on any screen since 15 Dec 2026 (PR #1015), which replaced the /small-caps board. Was: src/components/smallcaps/SmallCapDiscovery.tsx:242 (\"1 live / 8 mapped\")",
    "loader_or_api": "small-cap-research.ts sources list",
    "writer": "static",
    "outside_source": "n/a",
@@ -1749,16 +1749,16 @@
    "max_age_and_labelled": "none",
    "missing_stale_failed_behaviour": "n/a",
    "status": "READ-ONLY-CHECKED",
-   "evidence": "Live sources: only finnhub marked live-now; but no candidate field uses Finnhub data (all scanner-derived cells are defaults), so \"1 live\" overstates.",
+   "evidence": "Live sources: only finnhub marked live-now; but no candidate field uses Finnhub data (all scanner-derived cells are defaults), so \"1 live\" overstates. 15 Dec 2026 (PR #1015): no longer on screen; the public API still returns these values unchanged.",
    "files": [
-    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/app/api/small-caps/research/route.ts",
     "src/lib/small-cap-research.ts"
    ]
   },
   {
    "id": "C23",
    "screen": "/small-caps",
-   "component": "src/components/smallcaps/EmergenceShortlist.tsx (stage distribution, emergence)",
+   "component": "src/components/smallcaps/SmallCapName.tsx (Stage line in the evidence of an opened name), from buildLifecycleCandidates via src/lib/small-caps-view.ts. The stage counts and emergence ranking are no longer drawn.",
    "loader_or_api": "buildEmergenceShortlist / stageDistribution (src/lib/small-cap-lifecycle.ts:374-414)",
    "writer": "static research json + momentum default 50",
    "outside_source": "none live",
@@ -1766,9 +1766,10 @@
    "max_age_and_labelled": "Written-research note",
    "missing_stale_failed_behaviour": "momentum default 50 feeds stageFor (line 222-229) - \"scaling\" needs momentum >=60, so no small cap can reach it",
    "status": "READ-ONLY-CHECKED",
-   "evidence": "Same root cause as C18: lifecycle stage and emergence for all 30 names use neutral momentum 50.",
+   "evidence": "Same root cause as C18: lifecycle stage and emergence for all 30 names use neutral momentum 50. 15 Dec 2026 (PR #1015): the shortlist and stage counts are gone; the opened name shows the stage, which still takes neutral momentum 50 for an unscanned name (small-cap-lifecycle.ts:377), so no small cap can show Scaling.",
    "files": [
-    "src/components/smallcaps/EmergenceShortlist.tsx",
+    "src/components/smallcaps/SmallCapName.tsx",
+    "src/lib/small-caps-view.ts",
     "src/lib/small-cap-lifecycle.ts"
    ]
   },

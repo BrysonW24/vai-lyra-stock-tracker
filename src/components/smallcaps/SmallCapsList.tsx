@@ -22,7 +22,8 @@ export function SmallCapsList({ rows, themes, failed = false }: { rows: SmallCap
   const router = useRouter();
   const [choice, setChoice] = useState(ALL);
   const [open, setOpen] = useState(false);
-  const header = <PageHeader title="Small Caps" sub="Small companies, by theme" backHref="/" />;
+  // The heading is the menu's name, as on main, until the founder rules on the render's "Small Caps".
+  const header = <PageHeader title="Small companies" sub="Small companies, by theme" backHref="/" />;
 
   if (failed) {
     return (

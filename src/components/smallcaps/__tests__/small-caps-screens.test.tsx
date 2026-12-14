@@ -98,7 +98,7 @@ describe('the small company research, picked out for the screens', () => {
 describe('/small-caps', () => {
   it('opens on the dated notice, the shortlist count, the chips and the top five names', () => {
     render(<SmallCapsList rows={ROWS} themes={THEMES} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Small Caps');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Small companies');
     expect(screen.getByText('Small companies, by theme')).toBeTruthy();
     expect(screen.getByText('Written research to June 2026')).toBeTruthy();
     expect(screen.getByText("Scores are research scores, not today's scan.")).toBeTruthy();
@@ -141,7 +141,7 @@ describe('/small-caps', () => {
 
   it('says a failed read under its heading and offers Try again', () => {
     render(<SmallCapsList rows={[]} themes={[]} failed />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Small Caps');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Small companies');
     expect(screen.getByText('Data unavailable')).toBeTruthy();
     expect(screen.getByText('Lyra could not read the small company research.')).toBeTruthy();
     expect(screen.queryByText('On the shortlist')).toBeNull();
