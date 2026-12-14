@@ -30,6 +30,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  // Here, not in a test: a failed assertion must not leave a stub behind for the next one.
+  vi.unstubAllGlobals();
 });
 
 const SCREENS = ['/account/profile', '/account/ai', '/account/notifications', '/account/schedule', '/account/data', '/account/knows', '/account/messages', '/settings', '/account/advanced'];
@@ -51,12 +53,23 @@ describe('the Account list', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
-  it('says on Solo that this is one device, with no sign out', () => {
+  it('is titled Account on Solo too, its header reads This device, and there is no sign out', () => {
     configured = false;
     const { container } = render(<AccountHub />);
     expect(listed(container)).toEqual(SCREENS);
-    expect(screen.getByText('This device only')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Account');
+    // With no name saved, the header is "This device" once, not twice.
+    expect(screen.getAllByText(/This device/)).toHaveLength(1);
+    expect(screen.queryByText(/Solo settings|This device only/)).toBeNull();
     expect(within(container).queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+
+  it('puts This device under the name a Solo reader saved', () => {
+    configured = false;
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam' }));
+    render(<AccountHub />);
+    expect(screen.getByText(/Sam/)).toBeTruthy();
+    expect(screen.getByText('This device')).toBeTruthy();
   });
 
   it('shows the theme and, on Solo, the message times this device keeps', () => {
@@ -68,6 +81,19 @@ describe('the Account list', () => {
     expect(within(screen.getByRole('link', { name: /Message times/ })).getByText('7:00, 18:00')).toBeTruthy();
   });
 
+  it('leaves out a Solo time whose slot has no days, as the times screen schedules nothing there', () => {
+    configured = false;
+    const keep = (schedule: object) => window.localStorage.setItem('lyra.preferences.v1', JSON.stringify({ schedule }));
+    keep({ morning: '07:00', evening: '18:00', morningDays: [], days: [1, 2, 3, 4, 5] });
+    render(<AccountHub />);
+    expect(within(screen.getByRole('link', { name: /Message times/ })).getByText('18:00')).toBeTruthy();
+    cleanup();
+
+    keep({ morning: '07:00', evening: '18:00', morningDays: [], days: [] });
+    render(<AccountHub />);
+    expect(screen.getByRole('link', { name: /Message times/ }).textContent).toBe('Message times');
+  });
+
   it('asks the server for nothing but the session, so an account shows no times it has not read', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
@@ -75,7 +101,6 @@ describe('the Account list', () => {
     expect(screen.getByRole('link', { name: /Message times/ }).textContent).toBe('Message times');
     expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Light')).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
   });
 });
 

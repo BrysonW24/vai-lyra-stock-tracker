@@ -228,6 +228,32 @@ describe('the gaps the screen builds found (14 Dec)', () => {
     expect(container.querySelector('.font-mono')).toBeNull();
   });
 
+  it('draws an icon row as the render does: 52px high, a 36px tile and a 16px name, with or without a second line', () => {
+    render(
+      <ListCard label="Account">
+        <PlainRow name="Profile" href="/account/profile" icon={Briefcase} chevron />
+        <PlainRow name="Notifications" second="Telegram and email" href="/settings/notifications" icon={Briefcase} chevron />
+      </ListCard>,
+    );
+    for (const [link, name] of screen.getAllByRole('link').map((link, index) => [link, ['Profile', 'Notifications'][index]] as const)) {
+      // By pixels: the root is 15px, so h-9 and text-base would paint 33.75px and 15px.
+      expect(link.className).toContain('min-h-[52px]');
+      expect(link.querySelector('span.h-\\[36px\\].w-\\[36px\\]')).not.toBeNull();
+      expect(link.querySelector('span.h-7')).toBeNull();
+      expect(screen.getByText(name).className).toContain('text-[16px]');
+    }
+  });
+
+  it('keeps a row with no icon at 44px and a 14px name', () => {
+    render(
+      <ul>
+        <PlainRow name="Cash" value="$10.00" />
+      </ul>,
+    );
+    expect(screen.getByRole('listitem').firstElementChild?.className).toContain('min-h-11');
+    expect(screen.getByText('Cash').className).toContain('text-sm');
+  });
+
   it('has a good notice for something that worked', () => {
     render(<Notice kind="good" headline="Check your email." />);
     const note = screen.getByRole('status');

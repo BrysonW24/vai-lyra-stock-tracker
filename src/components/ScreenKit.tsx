@@ -80,7 +80,10 @@ export function PlainRow({
   tone?: keyof typeof TONE;
   second?: string;
   href?: string;
-  /** An icon tile before the name, coloured by its Explore group, as in the Account hub. */
+  /**
+   * An icon tile before the name, coloured by its Explore group. The row is then the Account hub
+   * render's: 52px high, a 36px tile and a 16px name.
+   */
   icon?: LucideIcon;
   group?: keyof typeof GROUP;
   /** The arrow at the end of a row that opens a page. */
@@ -89,7 +92,8 @@ export function PlainRow({
   const text = (
     <>
       <span className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 break-words text-sm font-semibold text-ink">{name}</span>
+        {/* 16px by pixels: on the 15px root, `text-base` paints 15px. */}
+        <span className={`min-w-0 break-words font-semibold text-ink ${icon ? 'text-[16px] leading-6' : 'text-sm'}`}>{name}</span>
         {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
       </span>
       {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
@@ -98,14 +102,14 @@ export function PlainRow({
   const inside =
     icon || chevron ? (
       <>
-        {icon ? <IconTile icon={icon} group={group} small={!second} /> : null}
+        {icon ? <IconTile icon={icon} group={group} row /> : null}
         <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
         {chevron ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
       </>
     ) : (
       text
     );
-  const look = `flex min-h-11 border-b border-line py-1.5 last:border-b-0 ${icon || chevron ? 'items-center gap-3' : 'flex-col justify-center'}`;
+  const look = `flex ${icon ? 'min-h-[52px]' : 'min-h-11'} border-b border-line py-1.5 last:border-b-0 ${icon || chevron ? 'items-center gap-3' : 'flex-col justify-center'}`;
   return (
     <li>
       {href ? (
@@ -159,9 +163,22 @@ const GROUP = {
 } as const;
 
 /** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
-export function IconTile({ icon: Icon, group = 'desk', small = false }: { icon: LucideIcon; group?: keyof typeof GROUP; /** For a one-line menu row. */ small?: boolean }) {
+export function IconTile({
+  icon: Icon,
+  group = 'desk',
+  small = false,
+  row = false,
+}: {
+  icon: LucideIcon;
+  group?: keyof typeof GROUP;
+  /** For a one-line menu row. */
+  small?: boolean;
+  /** PlainRow's tile: the render's 36px. The root is 15px, so `h-9` would paint 33.75px. */
+  row?: boolean;
+}) {
+  const box = small ? 'h-7 w-7' : row ? 'h-[36px] w-[36px]' : 'h-9 w-9';
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-cell ${small ? 'h-7 w-7' : 'h-9 w-9'} ${GROUP[group]}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-cell ${box} ${GROUP[group]}`}>
       <Icon size={small ? ICON.small : ICON.body} strokeWidth={ICON.stroke} />
     </span>
   );

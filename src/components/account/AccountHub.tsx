@@ -7,19 +7,21 @@ import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { loadProfile } from '@/lib/account';
 import { loadDeviceProfile } from '@/lib/preferences/device';
+import type { Schedule } from '@/lib/preferences/schedule';
 import { getStoredTheme } from '@/lib/theme';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
- * The one list behind the account button. Each row opens one short screen. A row carries a value only
- * when this device already knows it: the hub asks the server for nothing but the session. So AI,
- * Notifications and Messages show no value here; their own screens read them.
+ * "7:00, 18:00": the morning and evening times as the render writes them. A slot with no time or no
+ * days is left out, as the times screen says nothing is scheduled for it.
  */
-/** "7:00, 18:00": the morning and evening times as the render writes them, a slot that is off left out. */
-export function messageTimes(morning: string | null, evening: string | null): string {
-  return [morning, evening]
-    .filter((time): time is string => Boolean(time))
-    .map((time) => time.replace(/^0(?=\d:)/, ''))
+export function messageTimes({ morning, evening, morningDays, days }: Pick<Schedule, 'morning' | 'evening' | 'morningDays' | 'days'>): string {
+  const slots: Array<[string | null, number[]]> = [
+    [morning, morningDays],
+    [evening, days],
+  ];
+  return slots
+    .flatMap(([time, slotDays]) => (time && slotDays.length > 0 ? [time.replace(/^0(?=\d:)/, '')] : []))
     .join(', ');
 }
 
@@ -36,6 +38,11 @@ function Card({ label, group, rows }: { label: string; group: 'desk' | 'discover
   );
 }
 
+/**
+ * The one list behind the account button. Each row opens one short screen. A row carries a value only
+ * when this device already knows it: the hub asks the server for nothing but the session. So AI,
+ * Notifications and Messages show no value here; their own screens read them.
+ */
 export function AccountHub() {
   const router = useRouter();
   const soloMode = !isSupabaseConfigured();
@@ -52,10 +59,7 @@ export function AccountHub() {
       const saved = loadProfile();
       setProfile({ name: saved.displayName, avatar: saved.avatarEmoji || '🦎', currency: saved.baseCurrency });
       setTheme(getStoredTheme() === 'dark' ? 'Dark' : 'Light');
-      if (!isSupabaseConfigured()) {
-        const { morning, evening } = loadDeviceProfile().schedule;
-        setTimes(messageTimes(morning, evening));
-      }
+      if (!isSupabaseConfigured()) setTimes(messageTimes(loadDeviceProfile().schedule));
     };
     read();
     window.addEventListener('storage', read);
@@ -84,12 +88,14 @@ export function AccountHub() {
   }
 
   const demoTour = !soloMode && session === 'out';
-  const name = profile.name.trim() || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
-  const status = soloMode ? 'This device only' : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
+  const savedName = profile.name.trim();
+  const name = savedName || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
+  // Solo's header reads "This device": under the reader's name, or on its own when no name is saved.
+  const status = soloMode ? (savedName ? 'This device' : '') : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
 
   return (
     <div className="mx-auto max-w-xl space-y-3">
-      <PageHeader title={soloMode ? 'Solo settings' : 'Account'} />
+      <PageHeader title="Account" />
       <ListCard>
         <PlainRow name={`${profile.avatar} ${name}`} value={status} />
       </ListCard>
