@@ -233,7 +233,7 @@ export function AddWatchRuleForm() {
         <div className="relative">
           <input
             className={`${FIELD} pl-8`}
-            placeholder="Start typing - e.g. AMD"
+            placeholder="e.g. AMD"
             name="symbol"
             autoComplete="off"
             value={formData.symbol}

@@ -35,7 +35,7 @@ describe('holding card order', () => {
     const data = { portfolio: [holding], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
-    const card = container.querySelector('[data-view="list"] [data-holding-row]')!.textContent!;
+    const card = container.querySelector('[data-view="list"] > li')!.textContent!;
     const [status, weight, gain] = ['Above your level', 'of book', 'since bought'].map((words) => card.indexOf(words));
     expect(status).toBeGreaterThan(-1);
     expect(weight).toBeGreaterThan(status);
@@ -49,7 +49,7 @@ describe('asking for a plan', () => {
     const data = { portfolio: [holding, { ...holding, symbol: 'MSFT' }], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
-    const ask = (index: number) => fireEvent.click(container.querySelectorAll('[data-holding-row]')[index].querySelector('details button')!);
+    const ask = (index: number) => fireEvent.click(container.querySelectorAll('[data-view="list"] > li')[index].querySelector('details button')!);
     const plans = () => container.querySelector('[data-card="plans"]')!.closest('details')!;
     expect(plans().open).toBe(false);
     ask(0);

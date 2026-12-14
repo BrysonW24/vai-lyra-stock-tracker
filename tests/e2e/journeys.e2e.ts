@@ -69,7 +69,7 @@ test.describe('someone already set up', () => {
 
   test('adds a watch rule that survives a reload', async ({ page }) => {
     await page.goto('/watchlist');
-    await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
+    await page.getByPlaceholder('e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
@@ -91,7 +91,7 @@ test.describe('someone already set up', () => {
 
     const remove = page.getByRole('button', { name: 'Remove AMD' }).filter({ visible: true }).first();
     // On a phone, Remove sits behind the holding's More.
-    const openMore = () => page.locator('[data-holding-row]').filter({ hasText: 'AMD' }).locator('summary').click();
+    const openMore = () => page.locator('[data-view="list"] > li').filter({ hasText: 'AMD' }).locator('summary').click();
     await openMore();
     await expect(remove).toBeVisible();
     await page.reload();
@@ -171,7 +171,7 @@ test.describe('someone already set up', () => {
 
   test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
     await page.goto('/watchlist');
-    await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
+    await page.getByPlaceholder('e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('tbody').getByText('AMD').first()).toBeAttached();
