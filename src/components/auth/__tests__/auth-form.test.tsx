@@ -90,7 +90,8 @@ describe('sign in', () => {
   it('says there is no PIN reset yet, one tap away', () => {
     render(<AuthForm mode="login" />);
     fireEvent.click(screen.getByText('Forgot your PIN?'));
-    expect(document.body.textContent).toContain('Lyra cannot reset a PIN by email yet.');
+    // The note keeps its last words together with no-break spaces, so compare on plain ones.
+    expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain('Lyra cannot reset a PIN by email yet.');
   });
 
   it('sends the email and PIN, and puts a wrong pair under the PIN box', async () => {
