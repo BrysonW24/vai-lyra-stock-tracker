@@ -36,6 +36,7 @@ export function SimpleSetup({
   footer,
   onHide,
   visitor = false,
+  guide,
 }: {
   status: SetupStatus;
   /** Shown under the row, open or closed, and on its own once setup is done. */
@@ -44,6 +45,8 @@ export function SimpleSetup({
   onHide?: () => void;
   /** Not signed up yet, on a Lyra with accounts: alerts cannot be set, so they are not counted. */
   visitor?: boolean;
+  /** The beginner walkthrough, for someone who has not set up or says they have never traded. */
+  guide?: { label: string; href: string };
 }) {
   // Solo has no backend to send anything from, so it must not offer alerts.
   const soloMode = !isSupabaseConfigured();
@@ -147,7 +150,20 @@ export function SimpleSetup({
     );
   }
   // Fully set up: the block disappears rather than lingering as a green wall.
-  if (doneCount === items.length) return footer ? <div className="overflow-hidden rounded-panel border border-line bg-panel">{footer}</div> : null;
+  if (doneCount === items.length) {
+    if (!footer && !guide) return null;
+    // Setup is done, but the walkthrough and the account line stay reachable.
+    return (
+      <div className="overflow-hidden rounded-panel border border-line bg-panel">
+        {guide ? (
+          <Link href={guide.href} className="flex min-h-11 items-center px-4 text-sm font-medium text-ink-title underline-offset-2 hover:underline">
+            {guide.label}
+          </Link>
+        ) : null}
+        {footer}
+      </div>
+    );
+  }
 
   // Someone who has not been through setup yet starts it; everyone else changes it.
   const fresh = !status.signedIn && !local?.onboarded;
@@ -171,10 +187,10 @@ export function SimpleSetup({
 
       <ul className="mt-3 divide-y divide-line/70 border-t border-line/70">
         <li>
-          <Link href="/education" className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
+          <Link href={guide?.href ?? '/education'} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
             <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
             <span className="min-w-0 flex-1">
-              <span className="block text-base font-medium text-ink-title">Learn the basics (5 min)</span>
+              <span className="block text-base font-medium text-ink-title">{guide?.label ?? 'Learn the basics (5 min)'}</span>
               <span className="block text-sm leading-snug text-ink-2">Start with the plain-English investing guide.</span>
             </span>
             <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
