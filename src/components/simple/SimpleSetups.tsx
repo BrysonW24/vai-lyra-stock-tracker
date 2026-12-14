@@ -39,7 +39,7 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
       {children}
     </SimpleSection>
   );
-  if (data.unavailable) return card(undefined, <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>);
+  if (data.unavailable) return card(undefined, <SimpleEmpty>Scores are unavailable just now, so Lyra shows none rather than old ones.</SimpleEmpty>);
 
   const setups = newSetups(data, watched);
   if (setups.length === 0) return null;

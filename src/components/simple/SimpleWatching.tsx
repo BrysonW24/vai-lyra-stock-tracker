@@ -51,7 +51,7 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
       </div>
     ));
   }
-  if (data.unavailable && !soloMode) return card(undefined, <p className="text-sm text-accent">Your names did not load. This is not an empty list.</p>);
+  if (data.unavailable && !soloMode) return card(undefined, <div className="text-sm text-accent"><p>Your names did not load.</p><p>This is not an empty list.</p></div>);
 
   const signals = new Map(data.signals.map((signal) => [signal.symbol, signal]));
   const symbols = soloMode ? (items ?? []).map((item) => item.symbol) : data.watchlist.map((row) => row.symbol);

@@ -3,7 +3,7 @@
  * "Names you watch" on Simple home (board rows 505 and 519; audit V5-027) and the release list
  * that opens on the last five (audit v5, A10). Renders the real components and reads the nodes.
  */
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductUpdatesTimeline } from '@/components/ProductUpdatesTimeline';
@@ -95,7 +95,8 @@ describe('Names you watch, on an account', () => {
 
   it('a list that did not load is not called empty', () => {
     render(<SimpleWatching data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', unavailable: true }} />);
-    expect(screen.getByText('Your names did not load. This is not an empty list.')).toBeTruthy();
+    expect(screen.getByText('Your names did not load.')).toBeTruthy();
+    expect(screen.getByText('This is not an empty list.')).toBeTruthy();
     expect(screen.queryByText('No names yet')).toBeNull();
   });
 });

@@ -171,7 +171,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   if (data.unavailable && serverIsTruth) {
     return (
       <BookCard>
-        <p className="text-sm text-accent">Your book did not load. This is not an empty book.</p>
+        <div className="text-sm text-accent"><p>Your book did not load.</p><p>This is not an empty book.</p></div>
       </BookCard>
     );
   }
@@ -229,7 +229,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           tone={!change || doubted ? 'flat' : change.money > 0 ? 'up' : change.money < 0 ? 'down' : 'flat'}
         />
         {book.note && <p className="text-xs text-ink-3">{book.note}</p>}
-        {doubted && <p className="text-xs text-accent">A share split could not be checked. Portfolio has the detail.</p>}
+        {doubted && <p className="text-xs text-accent">Portfolio names the holding whose share split is not checked.</p>}
       </div>
     </BookCard>
   );

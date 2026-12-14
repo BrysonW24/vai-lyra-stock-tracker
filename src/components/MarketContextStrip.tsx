@@ -43,7 +43,7 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
 
   const items = useMemo<TapeEntry[]>(() => {
     const tone = (pct: number | null) => (pct === null ? 'text-ink-2' : pct >= 0 ? 'text-positive' : 'text-negative');
-    const pct = (val: number | null) => (val === null ? '-' : `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`);
+    const pct = (val: number | null) => (val === null ? '-' : `${val >= 0 ? '+' : ''}${val.toFixed(1)}%`);
 
     const out: TapeEntry[] = [];
     if (data.sp500Price !== null)
@@ -81,9 +81,6 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
             word sits under the title, so the label leaves most of the width to the tape. */}
         <span className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-1.5">
           <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-pending">Markets</span>
-          <span className={`font-mono text-xs uppercase tracking-[0.08em] ${regime.text}`}>
-            {data.regime.replace('_', ' ')}
-          </span>
           {data.source === 'sample' && (
             <span className="self-start sm:self-auto">
               <DataMark kind="sample" />
