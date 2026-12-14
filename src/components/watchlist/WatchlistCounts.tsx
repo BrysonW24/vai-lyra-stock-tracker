@@ -1,6 +1,6 @@
 'use client';
 
-import { HeadlineFigure, Tag } from '@/components/ScreenKit';
+import { Tag } from '@/components/ScreenKit';
 import { APPROACHING_RULE, nearPriceLevel } from '@/lib/watchlist-rule';
 
 interface Row {
@@ -28,7 +28,13 @@ export function CountLine({ watching, near, triggered = 0, counts }: { watching:
   return (
     <details className="group" data-watch-counts aria-label="Your watchlist in numbers">
       <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-end gap-2 [&::-webkit-details-marker]:hidden">
-        <HeadlineFigure label="Watching" value={String(watching)} />
+        {/* Not HeadlineFigure: its label is 11px, under the phone floor. */}
+        <span>
+          <span className="block text-sm text-ink-3" data-count-label>
+            Watching
+          </span>
+          <span className="block font-mono text-[34px] font-semibold leading-none tabular-nums text-ink">{watching}</span>
+        </span>
         {near > 0 ? <Tag kind="caution">{`${near} near your level`}</Tag> : null}
         {triggered > 0 ? <Tag kind="good">{`${triggered} rule met`}</Tag> : null}
         <span className="text-sm text-blue-info">What these count</span>
@@ -37,7 +43,7 @@ export function CountLine({ watching, near, triggered = 0, counts }: { watching:
         {counts.map((count) => (
           <div key={count.label}>
             <dt className="flex justify-between gap-3 font-semibold text-ink">
-              <span>{count.label}</span>
+              <span data-count-label>{count.label}</span>
               <span className="font-mono tabular-nums">{count.value}</span>
             </dt>
             <dd className="text-xs text-ink-3">{count.rule}</dd>
