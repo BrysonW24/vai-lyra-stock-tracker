@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, TrendingUp } from 'lucide-react';
 import { Action, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { MoverPair, OfferCard } from '@/components/ScreenKitCards';
+import { TelegramLogo } from '@/components/TelegramLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
   ChangeList, DateRow, EvidenceDrawer, FigureTile, LevelBar, PartOfWholeBar,
@@ -62,6 +64,8 @@ export function VisualShowcase() {
       {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /></div>)}
       {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag></div>)}
       {frame('Icon tiles, by Explore group', <div className="flex gap-2"><IconTile icon={TrendingUp} /><IconTile icon={Briefcase} group="discover" /><IconTile icon={Compass} group="research" /><IconTile icon={TrendingUp} group="practice" /><IconTile icon={BookOpen} group="learn" /></div>)}
+      {frame('What moved: up beside down', <div className="terminal-panel rounded-panel"><MoverPair up={[{ symbol: 'AVGO', move: '+8.7%', tone: 'up', company: 'Example Inc.', group: 'Chips', href: '/tickers/AVGO' }, { symbol: 'AFRM', move: '+7.3%', tone: 'up', company: 'Example Holdings', group: 'Payments', href: '/tickers/AFRM' }]} down={[{ symbol: 'DELL', move: '-8.8%', tone: 'down', company: 'Example Technologies', group: 'Hardware', href: '/tickers/DELL' }]} /></div>)}
+      {frame('Offer card', <OfferCard icon={<TelegramLogo size={36} />} title="Get Lyra on Telegram" line="Example: alerts on your names, and a summary each morning" action={{ label: 'Connect Telegram', href: '/settings' }} under="Free, two taps in Telegram" onDismiss={() => undefined} />)}
       {frame('Empty state and score words', <div><EmptyState icon={Briefcase} line="Example: nothing on your watchlist yet" action={<Action>Add a name</Action>} /><div className="flex gap-3"><ScoreChip score={78} word /><ScoreChip score={64} word /><ScoreChip score={55} word /></div></div>)}
       {frame('Page header', <PageHeader title="Small caps" sub="Example: 42 names in the scan" backHref="/welcome" />)}
       {frame('Switch and opening rows', <ul><SwitchRow name="Evening briefing" second="Example setting" checked={on} onChange={setOn} /><OpeningRow name="Why the score fell">Example: RSI rose out of the reset band.</OpeningRow></ul>)}

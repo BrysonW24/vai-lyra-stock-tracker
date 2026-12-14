@@ -5,7 +5,7 @@ import { TapTip } from '@/components/TapTip';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown, Star, X } from 'lucide-react';
-import { EmptyState, ScoreChip, Tag } from '@/components/ScreenKit';
+import { EmptyState, ScoreChip, Tag, TickerRow, type Fact } from '@/components/ScreenKit';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -159,6 +159,8 @@ function Reason({ item }: { item: Row }) {
     </div>
   );
 }
+
+const moveTone = (pct: number): Fact['tone'] => (pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat');
 
 const triggerWord = (item: Row) => (item.watchOnly ? '-' : item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
@@ -321,30 +323,28 @@ export function WatchTriggers(props: Props) {
         </table>
       </div>
 
-      <ul data-watch-list className={props.simple ? '' : 'md:hidden'}>
+      <ul data-watch-list className={props.simple ? 'px-4' : 'px-4 md:hidden'}>
         {watchlist.map((item) => {
           const currency = currencyForSymbol(item.symbol);
           const scanned = item.scanned !== false;
           const barReady = item.targetBuyZone !== null && !item.levelUnchecked && Number.isFinite(item.currentPrice) && Number.isFinite(item.distanceToTarget);
+          const levelTag =
+            item.watchOnly || item.levelUnchecked ? null : item.triggerState === 'triggered' ? <Tag kind="good">Alert rule met</Tag> : nearPriceLevel(item) ? <Tag kind="caution">Near your level</Tag> : null;
+          const facts: Fact[] = [
+            Number.isFinite(item.currentPrice) ? { text: formatCurrency(item.currentPrice, currency), strong: true } : { text: 'Price unavailable', tone: 'muted' },
+            item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} today`, tone: moveTone(item.dayChangePct) },
+          ];
+          if (!item.watchOnly && !(props.simple && barReady)) facts.push({ text: `target ${item.targetBuyZone === null ? `score ≥${item.targetSignalScore}` : formatCurrency(item.targetBuyZone, currency)}` });
           return (
-            // The level comes before the score in reading order (row 519); the score is placed top right.
-            <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-b border-line px-4 py-3 last:border-b-0" key={item.symbol} data-watch-row>
-              <Link prefetch={false} href={`/tickers/${item.symbol}`} className="flex min-h-11 min-w-0 items-center gap-3">
-                <TickerLogo symbol={item.symbol} companyName={item.companyName} size={36} />
-                <span className="min-w-0">
-                  <span className="block truncate text-base font-semibold text-ink">{item.symbol}</span>
-                  {item.companyName && item.companyName !== item.symbol && <span className="block truncate text-xs text-ink-3">{item.companyName}</span>}
-                </span>
-              </Link>
-              <div className="col-span-2 min-w-0">
-                <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono text-sm tabular-nums">
-                  {Number.isFinite(item.currentPrice) ? <span data-row-price className="text-base font-semibold text-ink">{formatCurrency(item.currentPrice, currency)}</span> : <span className="font-sans text-ink-3">Price unavailable</span>}
-                  {item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)} today</span>}
-                  {item.triggerState === 'triggered' && !item.watchOnly && !item.levelUnchecked ? <Tag kind="good">Alert rule met</Tag> : nearPriceLevel(item) && !item.watchOnly && !item.levelUnchecked ? <Tag kind="caution">Near your level</Tag> : null}
-                  {!item.watchOnly && !(props.simple && barReady) && (
-                    <span className="text-ink-2">target {item.targetBuyZone === null ? `score ≥${item.targetSignalScore}` : formatCurrency(item.targetBuyZone, currency)}</span>
-                  )}
-                </p>
+            <TickerRow
+              key={item.symbol}
+              symbol={item.symbol}
+              company={item.companyName && item.companyName !== item.symbol ? item.companyName : undefined}
+              href={`/tickers/${item.symbol}`}
+              prefetch={false}
+              facts={facts}
+              below={
+                <>
                 {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} priceDay={item.priceBarDay} priceFinal={item.priceFinal} source={item.priceSource} readerZone={readerZone} />}
                 {/* Where the price sits against the reader's level, carrying the engine's own gap. A
                     score-only rule, an unchecked level or a missing price keeps words; a name with no
@@ -367,6 +367,11 @@ export function WatchTriggers(props: Props) {
                 {!item.watchOnly && !props.simple && <p className="mt-1 text-sm text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
                 {item.levelNote && <p className="mt-1 text-sm leading-5 text-accent">{item.levelNote}</p>}
                 {props.soloMode && outsideScan(item.symbol) && <p className="mt-1 text-xs text-ink-3">priced, not scored</p>}
+                {/* The level comes before the score in reading order (row 519). */}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <ScoreChip score={scanned ? item.signalScore : null} word />
+                  {levelTag}
+                </div>
                 <details className="mt-1">
                   <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-blue-info">More</summary>
                   <div className="space-y-1 pb-1">
@@ -386,11 +391,9 @@ export function WatchTriggers(props: Props) {
                     {actionsFor(item)}
                   </div>
                 </details>
-              </div>
-              <div className="col-start-2 row-start-1 self-center justify-self-end">
-                <ScoreChip score={scanned ? item.signalScore : null} word />
-              </div>
-            </li>
+                </>
+              }
+            />
           );
         })}
       </ul>

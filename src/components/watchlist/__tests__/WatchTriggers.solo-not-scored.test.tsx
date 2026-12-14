@@ -22,7 +22,7 @@ describe('WatchTriggers on Solo', () => {
     addLocalWatchItem({ symbol: 'COST', targetBuyPrice: 800, targetSignalScore: 60 });
     const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
     await waitFor(() => expect(container.textContent).toContain('COST'));
-    expect(container.querySelector('[data-watch-row]')!.textContent).toContain('priced, not scored');
+    expect(container.querySelector('[data-watch-list] > li')!.textContent).toContain('priced, not scored');
   });
 
   it('says the long note once, behind How it works, not in the list', async () => {
