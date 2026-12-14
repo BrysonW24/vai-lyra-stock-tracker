@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /**
- * Row 519, audit A2: with no live headlines the Simple home still says what moved, in three lines at
- * most, from real scan reads only. The 13 Dec walk saw no "What moved" on Solo because the box was
+ * Row 519, audit A2: Home says what moved, in three lines at most, from real scan reads only,
+ * whether or not there are headlines (since the widget Home the headlines run on the news tape). The 13 Dec walk saw no "What moved" on Solo because the box was
  * headlines only and Solo has no news feed.
  */
 import type { ReactNode } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SimpleHome, topMovers } from '@/components/simple/SimpleHome';
+import { topMovers } from '@/components/simple/SimpleHome';
+import { AllWidgets } from './home-widgets';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
 
@@ -34,12 +35,10 @@ const solo: DashboardData = {
   signals: [row('AAA', 1.2), row('BBB', -6.5), row('CCC', 0), row('DDD', 3.1), row('EEE', 2.4), row('ZZZ', 9.9, { sample: true })],
 };
 
-const view = (data: DashboardData, newsSource: 'live' | 'sample' | 'unavailable' = 'unavailable') =>
+const view = (data: DashboardData) =>
   render(
-    <SimpleHome
+    <AllWidgets
       data={data}
-      news={[]}
-      newsSource={newsSource}
       awards={[]}
       awardsSource="mixed"
       govBackedCaps={[]}
@@ -55,9 +54,9 @@ describe('What moved without headlines (row 519, A2)', () => {
     const box = screen.getByText('What moved').closest('section, div') as HTMLElement;
     const list = document.querySelector('[data-movers]') as HTMLElement;
     expect(box).toBeTruthy();
-    const symbols = within(list).getAllByRole('link').map((link) => link.textContent?.split(' ')[0]);
+    const symbols = within(list).getAllByRole('link').map((link) => link.getAttribute('href')?.replace('/tickers/', ''));
     expect(symbols).toEqual(['BBB', 'DDD', 'EEE']);
-    expect(list.textContent).toContain('Move to the last close');
+    expect(list.closest('section')?.textContent).toContain('Move to the last close');
   });
 
   it('never counts a sample row or a name that did not move', () => {
@@ -76,6 +75,6 @@ describe('What moved without headlines (row 519, A2)', () => {
 
   it('says a session still open is moving now, not a close', () => {
     view({ ...solo, signals: [row('OPEN', 4, { priceFinal: false })] });
-    expect(document.querySelector('[data-movers]')?.textContent).toContain('Moving in the session now');
+    expect(document.querySelector('[data-movers]')?.closest('section')?.textContent).toContain('Moving in the session now');
   });
 });

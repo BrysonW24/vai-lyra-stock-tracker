@@ -2,13 +2,23 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, Eye, EyeOff, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { DetailDrawer } from '@/components/DetailDrawer';
+import { Action, IconTile } from '@/components/ScreenKit';
+import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
 import {
-  COMMAND_SECTION_LABELS,
+  HOME_WIDGETS,
+  HOME_WIDGET_GROUPS,
+  addWidget,
+  clearCommandLayout,
   defaultLayout,
+  isAustralianReader,
   loadCommandLayout,
+  moveShown,
+  removeWidget,
   saveCommandLayout,
+  widgetLabel,
   type CommandLayoutState,
 } from '@/lib/command-layout';
 
@@ -17,18 +27,25 @@ export interface CommandSectionNode {
   node: ReactNode;
 }
 
+function Tile({ id }: { id: string }) {
+  const [icon, group] = HOME_WIDGET_TILES[id] ?? [Plus, 'desk'];
+  return <IconTile icon={icon} group={group} />;
+}
+
 interface CommandLayoutProps {
   sections: CommandSectionNode[];
   /** Rendered on the left of the top row (e.g. the local context bar). */
   leading?: ReactNode;
 }
 
+const ICON_BUTTON =
+  'grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition enabled:hover:text-ink disabled:opacity-30';
+
 /**
- * Command layout orderer. The server page builds every section node; this renders them
- * in the user's chosen order, skipping hidden ones, and exposes a "Customise" panel to
- * reorder (arrows - reliable on touch) and show/hide sections. Order + hidden set persist
- * per device. The initial state is deterministic (default order, default-hidden) so it
- * matches the server render; saved overrides apply after mount.
+ * Home's widget frame. The server page builds every widget; this draws the ones that are on, in
+ * the reader's order, and opens Customise to add, remove and reorder them. The choices are saved
+ * on this device. The first paint is the plain default (the same on the server); the reader's own
+ * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
 export function CommandLayout({ sections, leading }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
@@ -50,7 +67,7 @@ export function CommandLayout({ sections, leading }: CommandLayoutProps) {
   };
 
   useEffect(() => {
-    setState(loadCommandLayout(knownIds));
+    setState(loadCommandLayout(knownIds, isAustralianReader()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [knownKey]);
 
@@ -58,24 +75,20 @@ export function CommandLayout({ sections, leading }: CommandLayoutProps) {
     setState(next);
     saveCommandLayout(next);
   };
-  const move = (i: number, dir: -1 | 1) => {
-    const next = [...state.order];
-    const j = i + dir;
-    if (j < 0 || j >= next.length) return;
-    [next[i], next[j]] = [next[j], next[i]];
-    persist({ ...state, order: next });
+  const reset = () => {
+    clearCommandLayout();
+    setState(defaultLayout(knownIds, isAustralianReader()));
   };
-  const toggleHidden = (id: string) => {
-    const hidden = state.hidden.includes(id) ? state.hidden.filter((x) => x !== id) : [...state.hidden, id];
-    persist({ ...state, hidden });
-  };
-  const reset = () => persist(defaultLayout(knownIds));
 
   const hiddenSet = new Set(state.hidden);
+  const shown = state.order.filter((id) => !hiddenSet.has(id) && byId.has(id));
+  const off = knownIds.filter((id) => hiddenSet.has(id));
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
+      {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
+      <h1 className="sr-only">Home</h1>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="min-w-0 flex-1">{leading}</div>
         <button
           type="button"
@@ -83,85 +96,91 @@ export function CommandLayout({ sections, leading }: CommandLayoutProps) {
           disabled={refreshing}
           aria-label="Refresh data"
           title="Refresh - re-pull the latest scan"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:border-line-hair hover:text-ink disabled:opacity-60 sm:h-[26px] sm:w-[26px]"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:border-line-hair hover:text-ink disabled:opacity-60"
         >
-          <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
+          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
         </button>
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3 transition hover:border-line-hair hover:text-ink"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 text-sm font-semibold text-ink transition hover:border-line-hair"
         >
-          <SlidersHorizontal size={12} /> Customise
+          <SlidersHorizontal size={14} aria-hidden /> Customise
         </button>
       </div>
 
-      <div className="space-y-3">
-        {state.order.map((id) => (!hiddenSet.has(id) && byId.has(id) ? <div key={id}>{byId.get(id)}</div> : null))}
+      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. */}
+      <div data-home-widgets className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start">
+        {shown.map((id) => (
+          <div
+            key={id}
+            data-widget={id}
+            className={`min-w-0 empty:hidden ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide ? '' : 'min-[1100px]:col-span-2'}`}
+          >
+            {/* One widget that fails to draw never takes the rest of Home with it. */}
+            <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
+          </div>
+        ))}
       </div>
 
-      <DetailDrawer
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Customise your command centre"
-        subtitle="Reorder or hide sections - saved on this device"
-      >
-        <div className="space-y-1.5">
-          {state.order.map((id, i) => {
-            const isHidden = hiddenSet.has(id);
-            return (
-              <div
-                key={id}
-                className={`flex items-center gap-2 rounded-cell border px-2.5 py-2 transition ${
-                  isHidden ? 'border-line bg-chrome' : 'border-line-strong bg-panel'
-                }`}
-              >
-                <span className="w-4 shrink-0 text-center font-mono text-[10px] text-ink-dim">{i + 1}</span>
-                <span className={`min-w-0 flex-1 truncate text-[12px] ${isHidden ? 'text-ink-dim line-through' : 'text-ink-title'}`}>
-                  {COMMAND_SECTION_LABELS[id] ?? id}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => move(i, -1)}
-                  disabled={i === 0}
-                  aria-label="Move up"
-                  className="grid h-6 w-6 place-items-center rounded border border-line-strong text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
-                >
-                  <ArrowUp size={13} />
+      <DetailDrawer open={open} onClose={() => setOpen(false)} title="Customise Home" subtitle="Saved on this device.">
+        <section aria-labelledby="home-widgets-on">
+          <h2 id="home-widgets-on" className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">On Home</h2>
+          <ul className="mt-1 divide-y divide-line">
+            {shown.map((id, i) => (
+              <li key={id} data-on-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
+                <Tile id={id} />
+                <span className="min-w-0 flex-1 text-base font-semibold text-ink">{widgetLabel(id)}</span>
+                <button type="button" onClick={() => persist(moveShown(state, id, -1))} disabled={i === 0} aria-label={`Move ${widgetLabel(id)} up`} className={ICON_BUTTON}>
+                  <ArrowUp size={16} aria-hidden />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => move(i, 1)}
-                  disabled={i === state.order.length - 1}
-                  aria-label="Move down"
-                  className="grid h-6 w-6 place-items-center rounded border border-line-strong text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
-                >
-                  <ArrowDown size={13} />
+                <button type="button" onClick={() => persist(moveShown(state, id, 1))} disabled={i === shown.length - 1} aria-label={`Move ${widgetLabel(id)} down`} className={ICON_BUTTON}>
+                  <ArrowDown size={16} aria-hidden />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => toggleHidden(id)}
-                  aria-label={isHidden ? 'Show section' : 'Hide section'}
-                  className={`grid h-6 w-6 place-items-center rounded border transition ${
-                    isHidden ? 'border-line-strong text-ink-dim hover:text-ink-2' : 'border-positive/40 text-positive'
-                  }`}
-                >
-                  {isHidden ? <EyeOff size={13} /> : <Eye size={13} />}
+                <button type="button" onClick={() => persist(removeWidget(state, id))} aria-label={`Remove ${widgetLabel(id)}`} className={ICON_BUTTON}>
+                  <Minus size={16} aria-hidden />
                 </button>
-              </div>
-            );
-          })}
+              </li>
+            ))}
+          </ul>
+          {shown.length === 0 && <p className="py-2 text-sm text-ink-2">Nothing is on Home. Add a widget below.</p>}
+        </section>
+
+        {off.length > 0 && (
+          <section aria-labelledby="home-widgets-add">
+            <h2 id="home-widgets-add" className="text-base font-semibold text-ink">Add a widget</h2>
+            {HOME_WIDGET_GROUPS.map((group) => {
+              const ids = off.filter((id) => (HOME_WIDGETS[id]?.group ?? 'setups') === group.id);
+              if (ids.length === 0) return null;
+              return (
+                <div key={group.id} data-widget-group={group.id}>
+                  <h3 className="mt-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{group.title}</h3>
+                  <ul className="mt-1 divide-y divide-line">
+                    {ids.map((id) => (
+                      <li key={id} data-off-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
+                        <Tile id={id} />
+                        <span className="min-w-0 flex-1 text-base font-semibold text-ink">
+                          {widgetLabel(id)}
+                          {HOME_WIDGETS[id]?.hint && <span className="block text-xs font-normal text-ink-3">{HOME_WIDGETS[id].hint}</span>}
+                        </span>
+                        <button type="button" onClick={() => persist(addWidget(state, id))} aria-label={`Add ${widgetLabel(id)}`} className={ICON_BUTTON}>
+                          <Plus size={16} aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        <div className="grid grid-cols-2 gap-2">
+          <Action quiet onClick={reset}>
+            <RotateCcw size={14} aria-hidden /> Reset
+          </Action>
+          <Action onClick={() => setOpen(false)}>Done</Action>
         </div>
-        <button
-          type="button"
-          onClick={reset}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3 transition hover:text-ink"
-        >
-          <RotateCcw size={12} /> Reset to default
-        </button>
-        <p className="mt-2 font-mono text-[10px] leading-snug text-ink-dim">
-          Arrows reorder; the eye hides a section. Saved to this device - reset anytime.
-        </p>
       </DetailDrawer>
     </>
   );

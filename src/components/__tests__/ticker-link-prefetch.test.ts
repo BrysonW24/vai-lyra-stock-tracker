@@ -61,7 +61,7 @@ const src = join(process.cwd(), 'src');
  * link in simple-home-phone.test.tsx), so a row never prefetches.
  */
 function linkTags(source: string): string[] {
-  return [...source.matchAll(/<(?:Link|ListRow)\b/g)].map(({ index }) => {
+  return [...source.matchAll(/<(?:Link|ListRow|TickerRow)\b/g)].map(({ index }) => {
     let depth = 0;
     let end = index;
     for (; end < source.length; end++) {

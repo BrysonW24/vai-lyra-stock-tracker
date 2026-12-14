@@ -161,7 +161,7 @@ export function ScoreChip({
   const band = score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
   const look = { strong: 'bg-positive-tint text-positive', watch: 'bg-accent-tint text-accent', none: 'bg-well text-ink-2' }[band];
   const chip = (
-    <span className={`inline-grid h-7 min-w-11 place-items-center rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
+    <span className={`relative inline-grid h-7 min-w-11 place-items-center overflow-hidden rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
       <span className="sr-only">Score </span>
       {score == null ? '-' : Math.round(score)}
     </span>
@@ -190,7 +190,10 @@ export function TickerRow({
   sub,
   tone = 'flat',
   score,
+  word = false,
+  note,
   href,
+  prefetch,
 }: {
   symbol: string;
   company?: string;
@@ -199,7 +202,13 @@ export function TickerRow({
   tone?: keyof typeof TONE;
   /** Shown in place of the value. */
   score?: number | null;
+  /** "Strong" or "Watch" beside the score chip. */
+  word?: boolean;
+  /** A short mark under the company name, such as the session being open. */
+  note?: ReactNode;
   href?: string;
+  /** False for a link built from the reader's own names, so nothing is sent before they choose. */
+  prefetch?: boolean;
 }) {
   const inside = (
     <>
@@ -207,9 +216,10 @@ export function TickerRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base font-semibold text-ink">{symbol}</span>
         {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+        {note}
       </span>
       {score !== undefined ? (
-        <ScoreChip score={score} />
+        <ScoreChip score={score} word={word} />
       ) : (
         <span className={`shrink-0 text-right font-mono text-base font-semibold tabular-nums ${TONE[tone]}`}>
           {value}
@@ -218,11 +228,11 @@ export function TickerRow({
       )}
     </>
   );
-  const look = 'flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0';
+  const look = 'flex min-h-[52px] min-w-0 items-center gap-3 border-b border-line py-1.5 last:border-b-0';
   return (
     <li>
       {href ? (
-        <Link href={href} className={`${look} transition hover:bg-panel`}>
+        <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>
       ) : (

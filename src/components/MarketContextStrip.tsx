@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatNumber } from '@/lib/format';
 import { TapeNote } from '@/components/TapeNote';
+import { TapePause, useTapePause } from '@/components/TapePause';
 
 export interface MarketContextStripProps {
   data: MarketContextSnapshot;
@@ -23,10 +24,11 @@ interface TapeEntry {
 /**
  * Market context as a ticker-tape (same UX as the Intel marquee): the regime badge
  * sits fixed on the left while indices, vol, yields, commodities and sentiment
- * stream behind it. Every item is tappable and opens its primary source. Pauses on
- * hover; honours prefers-reduced-motion.
+ * stream behind it. Every item is tappable and opens its primary source. It moves at every
+ * width, with a pause button; under reduced motion it is a still list instead.
  */
 export function MarketContextStrip({ data }: MarketContextStripProps) {
+  const { paused, toggle } = useTapePause();
   const regime = useMemo(() => {
     switch (data.regime) {
       case 'risk_on':
@@ -70,24 +72,29 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
   }
 
   return (
-    <div className="intel-marquee terminal-panel glass-hero relative flex items-center overflow-hidden rounded-panel">
+    <div data-paused={paused || undefined} className="intel-marquee terminal-panel glass-hero relative flex items-center overflow-hidden rounded-panel">
       {/* Fixed feed title - same treatment as the Intel tape. Dot stays regime-coloured. */}
-      <div className="z-20 flex shrink-0 items-center gap-1.5 border-r border-line bg-chrome px-3 py-1.5">
+      <div className="z-20 flex shrink-0 items-center gap-1.5 border-r border-line bg-chrome px-2.5 py-1 sm:px-3">
         <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${regime.dot}`} />
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-pending">Markets</span>
         {/* Regime as a WORD, not just an unlabeled dot - and honest sourcing: frozen
-            demo numbers must never present as live (same convention as LiveWire). */}
-        <span className={`font-mono text-[9px] uppercase tracking-[0.12em] ${regime.text}`}>
-          {data.regime.replace('_', ' ')}
+            demo numbers must never present as live (same convention as LiveWire). On a phone the
+            word sits under the title, so the label leaves most of the width to the tape. */}
+        <span className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-1.5">
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-pending">Markets</span>
+          <span className={`font-mono text-xs uppercase tracking-[0.08em] ${regime.text}`}>
+            {data.regime.replace('_', ' ')}
+          </span>
+          {data.source === 'sample' && (
+            <span className="self-start sm:self-auto">
+              <DataMark kind="sample" />
+            </span>
+          )}
         </span>
-        {data.source === 'sample' && (
-          <DataMark kind="sample" />
-        )}
       </div>
 
-      {/* Audit V5B-028: from 1024px up the figures stand still, each once, so all of them can be read.
-          Phones keep the scrolling tape. */}
-      <ul className="hidden min-w-0 flex-1 flex-wrap items-center lg:flex" aria-label="Markets figures">
+      {/* Audit V5B-028: every figure can be read. Under reduced motion the figures stand still, each
+          once; otherwise the tape moves and the pause button holds it. */}
+      <ul className="hidden min-w-0 flex-1 flex-wrap items-center motion-reduce:flex" aria-label="Markets figures">
         {items.map((item) => (
           <li key={item.key} className="border-r border-line">
             <a
@@ -95,18 +102,18 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
               target="_blank"
               rel="noopener noreferrer"
               title={`Open source for ${item.label}`}
-              className="inline-flex items-baseline gap-1.5 px-3 py-1.5 font-mono transition hover:bg-line/30"
+              className="inline-flex min-h-11 items-center gap-1.5 px-3 font-mono transition hover:bg-line/30"
             >
-              <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
+              <span className="text-xs uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
               <span className="text-xs font-semibold text-ink-title">{item.value}</span>
-              <span className={`text-[11px] ${item.changeTone}`}>{item.change}</span>
+              <span className={`text-xs ${item.changeTone}`}>{item.change}</span>
             </a>
           </li>
         ))}
       </ul>
 
-      {/* Scrolling track (items duplicated for a seamless loop) - phones and tablets only */}
-      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5 lg:hidden">
+      {/* Scrolling track (items duplicated for a seamless loop) */}
+      <div className="relative min-w-0 flex-1 overflow-hidden motion-reduce:hidden">
         <div className="context-track flex w-max items-center">
           {[...items, ...items].map((item, i) => (
             <a
@@ -117,17 +124,18 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
               target="_blank"
               rel="noopener noreferrer"
               title={`Open source for ${item.label}`}
-              className="inline-flex shrink-0 items-baseline gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
             >
-              <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
+              <span className="text-xs uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
               <span className="text-xs font-semibold text-ink-title">{item.value}</span>
-              <span className={`text-[11px] ${item.changeTone}`}>{item.change}</span>
+              <span className={`text-xs ${item.changeTone}`}>{item.change}</span>
             </a>
           ))}
         </div>
         {/* Right edge fade */}
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-chrome to-transparent" />
       </div>
+      <TapePause name="Markets" paused={paused} onToggle={toggle} />
     </div>
   );
 }

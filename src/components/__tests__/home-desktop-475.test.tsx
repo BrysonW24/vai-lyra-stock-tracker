@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Board row 475 (audit V5B-028, V5B-030, V5B-032): Full home at desktop. The tests render each piece
+ * Board row 475 (audit V5B-028, V5B-030, V5B-032): Home at desktop. The tests render each piece
  * and read the drawn nodes and the width classes that decide what a laptop shows.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -48,29 +48,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the market strips on a laptop (V5B-028)', () => {
-  it('Markets: a still list, each figure once, shown from 1024px up; the moving tape is for smaller screens', () => {
+/**
+ * V5B-028: every figure on a strip can be read. since the widget Home the tapes move again at every width
+ * (founder, 13 Dec), so the reader holds one still with its pause button; under reduced motion the
+ * still list, each figure once, takes the tape's place.
+ */
+describe('the market strips can be read (V5B-028)', () => {
+  it('Markets: a moving tape with a 44px pause button, and a still list, each figure once, under reduced motion', () => {
     render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live' }} />);
     const still = screen.getByRole('list', { name: 'Markets figures' });
     expect(still.className).toContain('hidden');
-    expect(still.className).toContain('lg:flex');
+    expect(still.className).toContain('motion-reduce:flex');
     const labels = within(still).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
     expect(labels.length).toBeGreaterThan(3);
     expect(new Set(labels).size).toBe(labels.length);
     const tape = still.parentElement?.querySelector('.context-track')?.parentElement;
-    expect(tape?.className).toContain('lg:hidden');
+    expect(tape?.className).toContain('motion-reduce:hidden');
+    const strip = still.parentElement as HTMLElement;
+    const pause = screen.getByRole('button', { name: 'Pause the Markets tape' });
+    expect(pause.className).toContain('h-11');
+    expect(pause.className).toContain('w-11');
+    expect(pause.className).toContain('motion-reduce:hidden');
+    expect(strip.hasAttribute('data-paused')).toBe(false);
+    fireEvent.click(pause);
+    expect(strip.hasAttribute('data-paused')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Play the Markets tape' }));
+    expect(strip.hasAttribute('data-paused')).toBe(false);
   });
 
   it('AU Macro: every figure once with its full sentence, no cut at the edge', async () => {
     const macro = await getMacroContext('AU');
     render(<MacroContextStrip data={macro} />);
     const still = screen.getByRole('list', { name: 'AU Macro figures' });
-    expect(still.className).toContain('lg:flex');
+    expect(still.className).toContain('motion-reduce:flex');
     const labels = within(still).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
     expect(new Set(labels).size).toBe(labels.length);
     for (const indicator of macro.indicators) expect(labels).toContain(indicator.label);
     const tape = still.parentElement?.querySelector('.macro-track')?.parentElement;
-    expect(tape?.className).toContain('lg:hidden');
+    expect(tape?.className).toContain('motion-reduce:hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause the AU Macro tape' }));
+    expect((still.parentElement as HTMLElement).hasAttribute('data-paused')).toBe(true);
   });
 });
 

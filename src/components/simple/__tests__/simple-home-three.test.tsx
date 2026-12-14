@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
  * Row 75 (from draft #30): on a phone, Home's lists show three items each, so the page stays short.
- * Renders the real Home body with five awards and counts what is drawn.
+ * Renders Home's widgets with five awards and counts what is drawn.
  */
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { SimpleHome, type SimpleHomeProps } from '@/components/simple/SimpleHome';
+import { AllWidgets, type SimpleHomeProps } from './home-widgets';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { GovAward } from '@/lib/gov-awards';
 import type { DashboardData } from '@/types/scanner';
@@ -36,8 +36,6 @@ const award = (n: number): GovAward => ({
 const solo: DashboardData = { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] };
 const props: SimpleHomeProps = {
   data: solo,
-  news: [],
-  newsSource: 'live',
   awards: [1, 2, 3, 4, 5].map(award),
   awardsSource: 'mixed',
   govBackedCaps: [],
@@ -48,7 +46,7 @@ const props: SimpleHomeProps = {
 
 describe('Home lists on a phone', () => {
   it('shows three awards, not five', () => {
-    const html = renderToStaticMarkup(<SimpleHome {...props} />);
+    const html = renderToStaticMarkup(<AllWidgets {...props} />);
     const shown = [1, 2, 3, 4, 5].filter((n) => new RegExp(`award summary number ${n}`, 'i').test(html));
     expect(shown).toEqual([1, 2, 3]);
   });
