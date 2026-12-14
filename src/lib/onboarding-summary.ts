@@ -1,7 +1,7 @@
 /**
  * A tiny snapshot of what the user chose in onboarding, saved on finish so the command
  * centre can personalise itself instead of nagging "New here?" forever. Browser-local;
- * demo-mode only (Supabase users get the server-backed SetupChecklist).
+ * demo-mode only (Supabase users get the server-backed setup row).
  */
 import type { CapitalContext, OperatorProfile, StrategySelection } from '@/lib/onboarding';
 import type { Beat } from '@/lib/onboarding-beat';
