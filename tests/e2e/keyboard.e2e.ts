@@ -106,6 +106,7 @@ test('saving an edited holding plan returns focus to its Edit button', async ({ 
     window.localStorage.setItem('lyra.holding.plans', JSON.stringify([{ symbol: 'BHP.AX', reason: 'iron ore', level: 40, reviewDate: null }]));
   });
   await page.goto('/portfolio');
+  await page.locator('summary', { hasText: 'Your plans' }).click();
   const opener = page.getByRole('button', { name: 'Edit plan for BHP.AX' });
   await opener.focus();
   await page.keyboard.press('Enter');

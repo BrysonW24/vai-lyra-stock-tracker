@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { getDashboardData } from '@/lib/data';
@@ -10,14 +9,6 @@ export default async function PortfolioPage() {
 
   return (
     <AppShell data={data}>
-      {data.portfolio.length > 0 && (
-        <Link
-          href="/holdings"
-          className="mb-2 flex min-h-[44px] items-center justify-center rounded-cell border border-line-strong bg-panel text-sm font-semibold text-accent xl:hidden"
-        >
-          Add, change or import holdings
-        </Link>
-      )}
       <PortfolioView data={data} firstView showDividends={!data.unavailable} />
     </AppShell>
   );

@@ -53,29 +53,26 @@ describe('the portfolio first view', () => {
     expect(heads.find((th) => th.textContent === 'Market Value')?.querySelector('button')).toBeNull();
   });
 
-  it('shows value and gain as the two first-view tiles, with detail counts folded', () => {
+  it('leads with the value and then the gain, with the detail counts folded', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
-    const value = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
-    const gain = container.querySelector('[aria-label="Gain since you bought"]') as HTMLElement;
-    expect(value.textContent).toContain('$1,200.00');
-    expect(gain.textContent).toContain('+$200.00');
-    expect(value.textContent).not.toContain('since you bought');
-    expect(gain.parentElement?.className).toContain('sm:grid-cols-2');
-    expect(container.querySelector('details[data-more="book"]')).toBeTruthy();
+    const total = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
+    expect(total.textContent!.indexOf('$1,200.00')).toBeGreaterThan(-1);
+    expect(total.textContent!.indexOf('+$200.00')).toBeGreaterThan(total.textContent!.indexOf('$1,200.00'));
+    expect(total.textContent).toContain('since you bought');
+    expect(container.querySelector('[data-book-stats]')?.closest('details')?.open).toBe(false);
   });
-  it('says what the gain is, against what was paid, under the total', () => {
+  it('says what the gain is, against what was paid, behind the same row', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
-    expect(container.querySelector('[data-gain-gloss]')?.textContent?.replace(/\s+/g, ' ')).toBe(
-      'That is the gain or loss on the $1,000.00 you paid, if you sold today, before tax. Prices only, no dividends.',
-    );
+    const gloss = container.querySelector('[data-gain-gloss]')!;
+    expect(gloss.textContent?.replace(/\s+/g, ' ')).toBe('Gain is on the $1,000.00 you paid, as if sold today, before tax. Prices only, no dividends.');
+    expect(gloss.closest('details')?.open).toBe(false);
   });
 
   it('puts the counts, cost and scan details behind one disclosure', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
-    const more = container.querySelector('details[data-more="book"]') as HTMLDetailsElement;
-    expect(more).toBeTruthy();
+    const more = container.querySelector('[data-book-stats]')!.closest('details') as HTMLDetailsElement;
     expect(more.open).toBe(false);
-    expect(more.querySelector('summary')?.textContent).toBe('More about your book: holdings, cost and setups');
+    expect(more.querySelector('summary')?.textContent).toBe('More about your book');
     expect(more.textContent).toContain('Cost basis');
   });
 
@@ -89,10 +86,8 @@ describe('the portfolio first view', () => {
     expect(window.localStorage.getItem('lyra.table.holdingsMore.allColumns')).toBe('1');
   });
 
-  it('leaves a view that does not ask for it as it was', () => {
-    const { container } = render(<PortfolioView data={data} />);
-    expect(container.querySelector('details[data-more="book"]')).toBeNull();
-    expect(container.querySelector('[data-gain-gloss]')).toBeNull();
+  it('offers the extra columns only to a view that asks for the short first one', () => {
+    render(<PortfolioView data={data} />);
     expect(screen.queryByRole('button', { name: /show \d+ more columns/i })).toBeNull();
   });
 });
