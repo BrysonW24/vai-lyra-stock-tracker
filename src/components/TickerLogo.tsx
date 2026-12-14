@@ -27,6 +27,8 @@ function hueFromString(str: string): number {
  *
  * The mark is decoration: every place it is used prints the ticker beside it, so it is hidden from
  * screen readers. Named, it made a reader hear "Nvidia NVDA" at each of 16 rows on the home (V5-063).
+ *
+ * The corners are 0.28 of the size, as the renders draw a logo: 10px at 36px, 8px at Home's 28px movers.
  */
 export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) {
   const sources = tickerLogoSources(symbol, size);
@@ -38,6 +40,7 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
   }, [symbol]);
 
   const dim = `${size}px`;
+  const corner = `${Math.round(size * 0.28)}px`;
   const exhausted = idx >= sources.length;
 
   if (exhausted) {
@@ -48,8 +51,8 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
     const showLetter = letterPx >= 12;
     return (
       <span
-        className="grid shrink-0 place-items-center rounded border border-line-strong font-mono font-semibold text-white"
-        style={{ width: dim, height: dim, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: showLetter ? `${letterPx}px` : undefined }}
+        className="grid shrink-0 place-items-center border border-line-strong font-mono font-semibold text-white"
+        style={{ width: dim, height: dim, borderRadius: corner, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: showLetter ? `${letterPx}px` : undefined }}
         title={companyName ?? symbol}
         aria-hidden="true"
       >
@@ -62,8 +65,8 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
 
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded border border-line-strong bg-white"
-      style={{ width: dim, height: dim }}
+      className="grid shrink-0 place-items-center overflow-hidden border border-line-strong bg-white"
+      style={{ width: dim, height: dim, borderRadius: corner }}
       title={companyName ?? symbol}
       aria-hidden="true"
     >

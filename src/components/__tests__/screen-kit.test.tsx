@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase } from 'lucide-react';
+import { TickerLogo } from '@/components/TickerLogo';
 import { Action, AppHeader, EmptyState, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, ListCard, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 
 afterEach(cleanup);
@@ -384,5 +385,27 @@ describe('the gaps the screen builds found (14 Dec)', () => {
     const note = screen.getByRole('status');
     expect(note.className).toContain('bg-positive-tint');
     expect(note.className).not.toContain('bg-blue-tint');
+  });
+});
+
+describe('the token pass against the renders (15 Dec)', () => {
+  it('fills the Research tile and the trouble notice with their own tints, and rounds the score chip at 8px', () => {
+    const { container } = render(
+      <>
+        <IconTile icon={Briefcase} group="research" />
+        <Notice kind="trouble" headline="Live data is unavailable right now." />
+        <ScoreChip score={78} />
+      </>,
+    );
+    const tile = container.querySelector('[aria-hidden]');
+    expect(tile?.className).toContain('bg-pending-tint');
+    expect(tile?.className).not.toContain('bg-pending/10');
+    expect(screen.getByRole('alert').className).toContain('bg-negative-tint');
+    expect(screen.getByText('78').className).toContain('rounded-[8px]');
+  });
+
+  it('rounds a 36px logo at 10px, as the renders draw .logo', () => {
+    const { container } = render(<TickerLogo symbol="NVDA" companyName="NVIDIA" size={36} />);
+    expect(container.querySelector<HTMLElement>('[title="NVIDIA"]')?.style.borderRadius).toBe('10px');
   });
 });

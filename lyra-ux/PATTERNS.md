@@ -146,6 +146,14 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   turned down while open; Updates keeps the down mark. `TextField compact` is the 44px add-row box
   with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
   anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
+- The token pass (15 Dec, against all 100 renders): `rounded-panel` and `rounded-cell` are the
+  renders' 14px and 10px, the same as `rounded-card` and `rounded-control` (either name works; new
+  kit code uses card and control). Logos round at 0.28 of their size (10px at 36px, 8px at Home's
+  28px movers), the score chip at 8px, and a segment at 7px inside a 4px-padded control. The
+  Research tile is `pending-tint` and the trouble notice `negative-tint`; light `blue` and
+  `blue-tint` are the renders' `#1e63ff` and `#e3ecff`. `ink-3` stays darker than drawn, for 4.5:1
+  on the tints. Home's mover move is 14px, not the drawn 16: at 16 a symbol beside "+12.3%" is cut
+  at 375px wide.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

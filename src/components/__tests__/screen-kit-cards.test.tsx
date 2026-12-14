@@ -41,6 +41,23 @@ describe('MoverPair', () => {
     expect(screen.getByText('Broadcom Inc. · Chips').className).toContain('break-words');
     expect(screen.getByText('Broadcom Inc. · Chips').className).not.toContain('truncate');
   });
+
+  it('as home.html rev 3 draws it: the move at 14px, no hover fill, 8px logo corners, and lists named apart on one page', () => {
+    const { container } = render(
+      <>
+        <MoverPair up={UP} down={DOWN} />
+        <MoverPair up={UP} down={DOWN} />
+      </>,
+    );
+    const ups = screen.getAllByRole('list', { name: 'Up' });
+    expect(ups).toHaveLength(2);
+    expect(new Set(ups.map((list) => list.getAttribute('aria-labelledby'))).size).toBe(2);
+    expect(screen.getAllByText('+8.7%')[0].className).toContain('text-sub');
+    for (const link of screen.getAllByRole('link')) expect(link.className).not.toContain('hover:bg-');
+    const logo = container.querySelector<HTMLElement>('[title="Broadcom Inc."]');
+    expect(logo?.style.width).toBe('28px');
+    expect(logo?.style.borderRadius).toBe('8px');
+  });
 });
 
 describe('OfferCard', () => {
@@ -67,5 +84,14 @@ describe('OfferCard', () => {
     expect(go.className).not.toContain('lyra-brand-gradient');
     fireEvent.click(go);
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it('as home.html rev 3 draws it: the small line 12px under the button, the X in ink-2 with the control corner', () => {
+    render(<OfferCard icon={<span>T</span>} title="Get Lyra on Telegram" line="Alerts" action={{ label: 'Connect Telegram', href: '/settings' }} under="Free. Two taps in Telegram." onDismiss={vi.fn()} />);
+    expect(screen.getByText('Free. Two taps in Telegram.').className).toContain('mt-[12px]');
+    const x = screen.getByRole('button', { name: 'Close: Get Lyra on Telegram' });
+    expect(x.className).toContain('rounded-control');
+    expect(x.className).toContain('text-ink-2');
+    expect(x.className).not.toContain('rounded-full');
   });
 });

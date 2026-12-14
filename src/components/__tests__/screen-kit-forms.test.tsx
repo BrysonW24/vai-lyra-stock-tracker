@@ -155,6 +155,14 @@ describe('Segmented and Chips', () => {
     expect(change).toHaveBeenCalledWith('large');
   });
 
+  it('Segmented is drawn as the kit: control corners outside, 7px inside, 14px words', () => {
+    render(<Segmented label="Text size" value="medium" onChange={vi.fn()} options={sizes} />);
+    expect(screen.getByRole('radiogroup', { name: 'Text size' }).className).toContain('rounded-control');
+    const on = screen.getByRole('radio', { name: 'Medium' });
+    expect(on.className).toContain('rounded-[7px]');
+    expect(on.className).toContain('text-sub');
+  });
+
   it('Chips mark the chosen one as pressed', () => {
     const change = vi.fn();
     render(<Chips label="Show" value="small" onChange={change} options={sizes} />);

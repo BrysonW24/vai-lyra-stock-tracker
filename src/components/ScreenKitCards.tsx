@@ -2,7 +2,7 @@
  * Kit cards for Home (mockup revision 3): the mover pair ("What moved", up beside down) and the
  * offer card (the Telegram card). Kept apart from ScreenKit.tsx so these can land on their own.
  */
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -24,7 +24,8 @@ export type Mover = {
 const MOVE_TONE = { up: 'text-positive', down: 'text-negative-soft' } as const;
 
 function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[]; divided: boolean }) {
-  const id = `movers-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  // From useId, so two pairs on one page never share a list label.
+  const id = useId();
   return (
     <div className={`min-w-0 px-4 py-3 ${divided ? 'border-l border-line' : ''}`}>
       <p id={id} className={kitLabelClass}>
@@ -38,7 +39,8 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
               <span className="flex min-w-0 items-center gap-2">
                 <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} />
                 <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{mover.symbol}</span>
-                <span className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
+                {/* 14px, not the render's 16: at 375px wide, 16 cuts four-letter symbols beside "+12.3%"; 14 cuts only the widest five-letter ones. */}
+                <span className={`shrink-0 font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
               </span>
               {second ? <span className="mt-0.5 block break-words text-xs text-ink-3">{second}</span> : null}
             </>
@@ -47,7 +49,7 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
           return (
             <li key={mover.symbol}>
               {mover.href ? (
-                <Link href={mover.href} prefetch={false} className={`${look} rounded-cell transition hover:bg-panel`}>
+                <Link href={mover.href} prefetch={false} className={`${look} rounded-control`}>
                   {inside}
                 </Link>
               ) : (
@@ -122,7 +124,7 @@ export function OfferCard({
             type="button"
             onClick={onDismiss}
             aria-label={`Close: ${title}`}
-            className="-mr-3 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-3 transition hover:text-ink"
+            className="-mr-3 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-2 transition hover:text-ink"
           >
             <X aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
           </button>
@@ -139,7 +141,7 @@ export function OfferCard({
           </Action>
         )}
       </div>
-      {under ? <p className="mt-2 text-center text-xs text-ink-3">{under}</p> : null}
+      {under ? <p className="mt-[12px] text-center text-xs text-ink-3">{under}</p> : null}
     </section>
   );
 }

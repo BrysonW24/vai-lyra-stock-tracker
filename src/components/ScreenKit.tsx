@@ -219,7 +219,7 @@ export const ICON = { stroke: 1.75, small: 16, body: 20, large: 24 } as const;
 const GROUP = {
   desk: 'bg-blue-tint text-blue-info',
   discover: 'bg-positive-tint text-positive',
-  research: 'bg-pending/10 text-pending',
+  research: 'bg-pending-tint text-pending',
   practice: 'bg-accent-tint text-accent',
   learn: 'bg-teal-tint text-teal',
 } as const;
@@ -252,7 +252,7 @@ export function ScoreChip({
   const band = score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
   const look = { strong: 'bg-positive-tint text-positive', watch: 'bg-accent-tint text-accent', none: 'bg-well text-ink-2' }[band];
   const chip = (
-    <span className={`relative inline-grid h-7 min-w-11 place-items-center overflow-hidden rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
+    <span className={`relative inline-grid h-7 min-w-11 place-items-center overflow-hidden rounded-[8px] px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
       <span className="sr-only">Score </span>
       {score == null ? '-' : Math.round(score)}
     </span>
@@ -424,7 +424,7 @@ export function ListCard({ children, label }: { children: ReactNode; label?: str
   );
 }
 
-const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-accent-tint', trouble: 'bg-negative/10' } as const;
+const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-accent-tint', trouble: 'bg-negative-tint' } as const;
 
 /**
  * A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once.

@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /*
- * Tailwind mirror of the LYRA DESIGN TOKENS - v1.4.0 (2026-12-15).
+ * Tailwind mirror of the LYRA DESIGN TOKENS - v1.5.0 (2026-12-15).
  * Source of truth: lyra-ux/TOKENS.md + src/styles/lyra-tokens.css (same version).
  * v1.1.0 THEMING: colours reference the token RGB-channel vars via
  * `rgb(var(--lyra-x-rgb) / <alpha-value>)` - this keeps opacity modifiers (bg-panel/60)
@@ -64,8 +64,12 @@ const config: Config = {
         negative: {
           DEFAULT: 'rgb(var(--lyra-negative-rgb) / <alpha-value>)',
           soft: 'rgb(var(--lyra-negative-soft-rgb) / <alpha-value>)',
+          tint: 'rgb(var(--lyra-negative-tint-rgb) / <alpha-value>)',
         },
-        pending: 'rgb(var(--lyra-pending-rgb) / <alpha-value>)',
+        pending: {
+          DEFAULT: 'rgb(var(--lyra-pending-rgb) / <alpha-value>)',
+          tint: 'rgb(var(--lyra-pending-tint-rgb) / <alpha-value>)',
+        },
         blue: {
           DEFAULT: 'rgb(var(--lyra-blue-rgb) / <alpha-value>)',
           deep: 'rgb(var(--lyra-blue-deep-rgb) / <alpha-value>)',
@@ -93,9 +97,10 @@ const config: Config = {
       minHeight: { 11: '44px' },
       minWidth: { 11: '44px' },
       borderRadius: {
-        panel: '0.75rem',
-        cell: '0.5rem',
-        // The kit's radii in pixels (the renders' --r-card and --r-control).
+        // The kit's two radii in pixels, as every render draws them: cards 14, controls 10. `card` and
+        // `control` are the renders' names (--r-card, --r-control) for the same two values.
+        panel: '14px',
+        cell: '10px',
         card: '14px',
         control: '10px',
       },
