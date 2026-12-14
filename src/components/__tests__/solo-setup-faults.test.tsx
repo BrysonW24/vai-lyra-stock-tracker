@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
+import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import type { SetupStatus } from '@/lib/setup-status';
 
@@ -67,7 +68,7 @@ describe('Solo setup', () => {
   });
 
   it('promises no firing on a build that sends nothing', () => {
-    const { container } = render(<AddWatchRuleForm />);
+    const { container } = render(<><AddWatchRuleForm /><WatchlistSource bands="" cadence="" soloMode /></>);
     expect(container.textContent).not.toMatch(/to fire|Triggers when/);
     expect(container.textContent).toMatch(/sends no alerts/i);
   });

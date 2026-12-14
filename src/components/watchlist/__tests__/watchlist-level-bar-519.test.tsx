@@ -17,7 +17,7 @@ const sample = demoDashboardData.watchlist[0];
 const card = (item: typeof sample) => {
   installMemoryStorage();
   const { container } = render(<WatchTriggers rows={[item]} signals={demoDashboardData.signals} soloMode={false} simple />);
-  return container.querySelector('[data-watch-list] a') as HTMLElement;
+  return container.querySelector('[data-watch-list] [data-watch-row]') as HTMLElement;
 };
 
 describe('the Simple watchlist row leads with the level bar (A5)', () => {
@@ -26,7 +26,7 @@ describe('the Simple watchlist row leads with the level bar (A5)', () => {
     const gap = row.querySelector('[data-level-gap]') as HTMLElement;
     expect(gap.textContent).toContain('3.0% above your $100.00 level · last close');
     expect(gap.querySelector('.bg-line')).toBeTruthy();
-    expect(row.textContent!.indexOf('above your')).toBeLessThan(row.textContent!.indexOf('Setup'));
+    expect(row.textContent!.indexOf('above your')).toBeLessThan(row.textContent!.indexOf('Score '));
   });
 
   it('shows the engine figure, not a second sum of its own', () => {
@@ -40,12 +40,12 @@ describe('the Simple watchlist row leads with the level bar (A5)', () => {
     expect(card({ ...sample, targetBuyZone: 100, levelUnchecked: true }).querySelector('[data-level-gap]')?.textContent).toBe('Level gap: Level not checked');
   });
 
-  it('names MACD Histogram in full and keeps the setup label at a readable size', () => {
+  it('names MACD Histogram in full and keeps the score at a readable size', () => {
     const row = card({ ...sample, targetBuyZone: 100, distanceToTarget: 3, currentPrice: 103 });
     expect(row.textContent).toContain('MACD Histogram');
     expect(row.textContent).not.toMatch(/\| Hist /);
-    const setup = [...row.querySelectorAll('p')].find((p) => p.textContent === 'Setup')!;
-    expect(setup.className).toContain('text-xs');
-    expect(setup.className).not.toMatch(/text-\[\d+px\]/);
+    const score = [...row.querySelectorAll('span.sr-only')].find((n) => n.textContent === 'Score ')!.parentElement!;
+    expect(score.className).toContain('text-sm');
+    expect(score.className).not.toMatch(/text-\[\d+px\]/);
   });
 });

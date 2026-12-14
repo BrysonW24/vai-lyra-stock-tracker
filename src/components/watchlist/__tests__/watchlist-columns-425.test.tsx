@@ -35,7 +35,10 @@ describe('the column names (V4-023)', () => {
   });
 });
 
-describe('the count tiles (V4-021)', () => {
+const countNames = () => [...document.querySelectorAll('[data-watch-counts] dt > span:first-child')].map((n) => n.textContent);
+const countValue = (name: string) => [...document.querySelectorAll('[data-watch-counts] dt')].find((dt) => dt.firstElementChild?.textContent === name)?.lastElementChild?.textContent;
+
+describe('the count line (V4-021)', () => {
   it('counts only eligible price gaps in Simple view', () => {
     const sample = demoDashboardData.watchlist[0];
     render(<WatchlistCounts simple rows={[
@@ -44,18 +47,17 @@ describe('the count tiles (V4-021)', () => {
       { ...sample, targetBuyZone: 100, currentPrice: 103, distanceToTarget: 3, levelUnchecked: true },
       { ...sample, targetBuyZone: 100, currentPrice: 112, distanceToTarget: 12, levelUnchecked: false },
     ]} />);
-    const tiles = within(screen.getByRole('region', { name: 'Your watchlist in numbers' })).getAllByRole('button');
-    expect(tiles.map((tile) => tile.querySelector('[data-tile-label]')?.textContent)).toEqual(['Watching', 'Near your level']);
-    expect(tiles[0].textContent).toContain('4');
-    expect(tiles[1].textContent).toContain('1');
+    expect(countNames()).toEqual(['Watching', 'Near your level']);
+    expect(countValue('Watching')).toBe('4');
+    expect(countValue('Near your level')).toBe('1');
   });
 
   it('leads each Simple row with the price gap before Setup', () => {
     const item = { ...demoDashboardData.watchlist[0], targetBuyZone: 100, distanceToTarget: 3 };
     const { container } = render(<WatchTriggers rows={[item]} signals={demoDashboardData.signals} soloMode={false} simple />);
-    const row = container.querySelector('[data-watch-list] a')!;
+    const row = container.querySelector('[data-watch-list] [data-watch-row]')!;
     expect(row.querySelector('[data-level-gap]')?.textContent).toContain('above');
-    expect(row.textContent!.indexOf('Level gap')).toBeLessThan(row.textContent!.indexOf('Setup'));
+    expect(row.textContent!.indexOf('above your')).toBeLessThan(row.textContent!.indexOf('Score '));
   });
   it('are not shown for an empty watchlist', () => {
     const { container } = render(<WatchlistCounts rows={[]} />);
@@ -71,22 +73,20 @@ describe('the count tiles (V4-021)', () => {
         ]}
       />,
     );
-    const strip = screen.getByRole('region', { name: 'Your watchlist in numbers' });
-    const tiles = within(strip).getAllByRole('button');
-    expect(tiles.map((tile) => tile.querySelector('[data-tile-label]')?.textContent)).toEqual(['Watching', 'Approaching', 'Triggered', 'Best setup', 'Scored']);
-    fireEvent.click(tiles[4]!);
-    expect(screen.getByRole('note').textContent).toBe('Your names that Lyra scans and scores. The rest are priced but not scored.');
-    expect(tiles[4]!.textContent).toContain('1');
+    expect(countNames()).toEqual(['Watching', 'Near your level', 'Approaching', 'Triggered', 'Best setup', 'Scored']);
+    const counts = document.querySelector('[data-watch-counts]') as HTMLDetailsElement;
+    expect(counts.open).toBe(false);
+    fireEvent.click(screen.getByText('What these count'));
+    expect(counts.textContent).toContain('Your names that Lyra scans and scores. The rest are priced but not scored.');
+    expect(countValue('Scored')).toBe('1');
   });
 
   it('shows no Best setup for an all-unscored account list, but keeps a measured zero', () => {
     const { rerender } = render(<WatchlistCounts rows={[{ scanned: false, signalScore: 0 }]} />);
-    const tile = () => screen.getByText('Best setup').closest('button')!;
-    expect(tile().textContent).toContain('-');
-    expect(screen.getByText('Scored').closest('button')?.textContent).toContain('0');
+    expect(countValue('Best setup')).toBe('-');
+    expect(countValue('Scored')).toBe('0');
     rerender(<WatchlistCounts rows={[{ scanned: false, signalScore: 99 }, { scanned: true, signalScore: 0 }]} />);
-    expect(tile().textContent).toContain('0');
-    expect(tile().textContent).not.toContain('99');
-    expect(screen.getByText('Scored').closest('button')?.textContent).toContain('1');
+    expect(countValue('Best setup')).toBe('0');
+    expect(countValue('Scored')).toBe('1');
   });
 });
