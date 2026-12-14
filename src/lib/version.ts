@@ -23,14 +23,6 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.313.0',
-    date: '2026-12-14',
-    title: 'Stored data says how each move was measured',
-    highlights: [
-      'The market events table has a Measured column, so a name 15% under its 20-session high no longer reads as a 15% fall in one day.',
-    ],
-  },
-  {
     version: '0.312.0',
     date: '2026-12-14',
     title: 'Lyra keeps what you open, search and ask, with a switch to turn it off',

@@ -6,14 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.313.0] - 2026-12-14
-
-Stored data says how each move was measured.
-
-### Changed
-
-- The market events table has a Measured column, so a name 15% under its 20-session high no longer reads as a 15% fall in one day.
-
 ## [0.312.0] - 2026-12-14
 
 Lyra keeps what you open, search and ask, with a switch to turn it off.
@@ -5319,8 +5311,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.313.0...HEAD
-[0.313.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.312.0...v0.313.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.312.0...HEAD
 [0.312.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...v0.312.0
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
