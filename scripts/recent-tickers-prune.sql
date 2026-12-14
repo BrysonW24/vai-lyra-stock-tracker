@@ -50,3 +50,26 @@ end;
 $$;
 
 rollback;
+
+-- 111 run again over the old column: an unused default becomes "not chosen", an off marked by the app stays.
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('11100000-0000-4000-8000-000000000003', 'switch-default@example.test', '{}'),
+  ('11100000-0000-4000-8000-000000000004', 'switch-off@example.test', '{"keeps_activity": false}');
+delete from public.user_settings;
+alter table public.user_settings alter column twin_capture_enabled set not null;
+insert into public.user_settings (user_id, twin_capture_enabled) values
+  ('11100000-0000-4000-8000-000000000003', false),
+  ('11100000-0000-4000-8000-000000000004', false);
+\i supabase/migrations/111_recent_tickers_pruned.sql
+do $$
+begin
+  if (select twin_capture_enabled from public.user_settings where user_id = '11100000-0000-4000-8000-000000000003') is not null then
+    raise exception 'an unused default was not reset';
+  end if;
+  if (select twin_capture_enabled from public.user_settings where user_id = '11100000-0000-4000-8000-000000000004') is not false then
+    raise exception 'a chosen off was reset';
+  end if;
+end;
+$$;
+rollback;

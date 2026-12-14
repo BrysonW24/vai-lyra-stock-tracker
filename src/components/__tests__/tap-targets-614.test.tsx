@@ -78,12 +78,12 @@ describe('links that the global hit area skips get their own (row 614)', () => {
     expect(reaches44OnTouch(container.querySelector('a'))).toBe(true);
   });
 
-  it('"Create an account" and "Sign in" under the auth forms', () => {
+  it('the other way in under each auth form is a full-height button at every width', () => {
     render(<AuthForm mode="login" />);
-    expect(reaches44OnTouch(screen.getByRole('link', { name: /create an account/i }))).toBe(true);
+    expect(screen.getByRole('link', { name: 'Create an account' }).classList.contains('min-h-11')).toBe(true);
     cleanup();
     render(<AuthForm mode="signup" />);
-    expect(reaches44OnTouch(screen.getByRole('link', { name: /^sign in$/i }))).toBe(true);
+    expect(screen.getByRole('link', { name: 'I have an account' }).classList.contains('min-h-11')).toBe(true);
   });
 
   it("Today's action link (\"Portfolio\")", () => {

@@ -14,6 +14,7 @@ const db = {
 function client(name: 'session' | 'admin') {
   return {
     auth: {
+      updateUser: async () => ({ error: null }),
       getUser: async () => ({
         data: { user: db.user ? { id: db.user, email: db.email, email_confirmed_at: db.email ? '2026-12-01' : null } : null },
       }),

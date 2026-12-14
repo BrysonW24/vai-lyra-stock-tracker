@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 7 December 2026_
+_Last updated 14 December 2026_
 
 Lyra (Stock Momentum Radar) is research software for tracking US technology-stock momentum.
 It is **not a broker**, does not hold funds, and never places trades. This policy explains
@@ -32,11 +32,12 @@ page at `/privacy`.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent. Other users cannot see it;
   the people who run Lyra can, to run the service.
+- **The morning and evening read on Telegram:** If you connect Telegram and the morning and evening read is being sent, Lyra sends it at your message times: the markets, then the names you hold and watch with their moves. The note at the top may be written for you: the tickers you hold, with their moves, are then sent to the same free AI service that answers chat (Groq or Cloudflare), never your name. A copy is kept in your message history, and Lyra records whether the read is on and when you were told about it. Turn it off with the button under any read, or under Settings > Notifications.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
   which step you are on, what you tick at the one-time check-in, which take-a-look notes you were sent (14 days, once those are switched on), only if noticing is switched on, which tickers you ask about (14 days; one asked about often can show in
   your reads for 30 days, and /me shows, clears or switches that off), what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
-  server-side store. Today that store is the only place. The database can be switched on in two steps. In the first, your member record (first name, role, join date, topics, company sizes, tickers you add and mute, read choices, and whether reads are paused and by whom) is also copied to the database and is still read from the server-side store. In the second, it is also read from the database. In both, your chat, your /tickers requests, your thumbs and your feedback notes are not copied, and the linked record described below is made for your chat. /leave deletes it, including any copy in the database, except feedback notes you sent.
+  server-side store. Today that store is the only place. The database can be switched on in two steps. In the first, your member record (first name, role, join date, topics, company sizes, tickers you add and mute, read choices, and whether reads are paused and by whom) is also copied to the database and is still read from the server-side store. In the second, it is also read from the database. In both, your chat, your /tickers requests, your thumbs and your feedback notes are not copied, and the linked record described below is made for your chat. /leave deletes it, including any copy in the database, except feedback notes you sent. The note at the top of a scheduled read may be written for you: the topics you follow and the tickers you hold, with their moves, are then sent to the same free AI service that answers chat (Groq or Cloudflare), never your name.
 - **Usage analytics** (via Vercel Web Analytics): which page was opened, how long you stayed on it, and the label of each button or link you tap. A page address or label can name a share, for example when you open or tap a ticker. No cookies, no account details and no profile of you are attached. This runs with or without an account.
 - **Alert opens.** When you open the link in an alert, Lyra notes that you did: which alert, which channel and what kind of alert it was, once per alert, filed under your account. It is used to see which alerts are useful. It holds no words from the alert. Other users cannot read it; the people who run Lyra can, to run the service. It is kept until you delete your account, and it is in your data export.
 - To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. It also counts taps on Why?, taps on mute, and the reason

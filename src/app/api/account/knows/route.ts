@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { circleStoreConfigured, upstashRedis } from '@/lib/circle/store';
 import { KEPT_GROUPS, SHOWN_IN_SECTIONS, type KeptGroup } from '@/lib/knows/coverage';
-import { captureOn } from '@/lib/twin/consent';
+import { captureOn, markCaptureChoice } from '@/lib/twin/consent';
 import { bookSection, messageSection, noticedSection, recordsSection, setupSection, type KnowsSection, type LinkedCounts } from '@/lib/knows/sections';
 import { chatProofAvailable } from '@/lib/notifications/chat-proof';
 import { circleRecords, otherSubscriberIds, pairedChats, PERSON_TABLES, type Person } from '@/lib/person-data';
@@ -243,6 +243,7 @@ export async function DELETE(request: NextRequest) {
 
   if (body.data.item === 'capture') {
     // An upsert: with no settings row yet, an update would save nothing and keeping would stay on.
+    if (!(await markCaptureChoice(supabase, false))) return NextResponse.json({ ok: false }, { status: 500 });
     const { error } = await supabase.from('user_settings').upsert({ user_id: userId, twin_capture_enabled: false }, { onConflict: 'user_id' });
     return error ? NextResponse.json({ ok: false }, { status: 500 }) : NextResponse.json({ ok: true });
   }

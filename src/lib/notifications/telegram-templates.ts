@@ -50,6 +50,7 @@ const TYPE_STYLE: Record<NotificationType, TelegramTypeStyle> = {
   kill_switch_enabled: { emoji: '🔌', label: 'Kill switch', framing: 'Automated activity has been halted.' },
   daily_digest: { emoji: '☕', label: 'Daily digest', framing: 'Your day in one message.' },
   ai_briefing: { emoji: '🗞️', label: 'AI briefing', framing: 'What moved in AI today, checked against the original sources.' },
+  market_read: { emoji: '☀️', label: 'Market read', framing: 'Markets and your names.' },
   weekly_report: { emoji: '📊', label: 'Weekly review', framing: 'Your week, scored and measured.' },
   monthly_review: { emoji: '🗓', label: 'Monthly review', framing: 'A month of decisions, measured against what actually happened.' },
   quarterly_review: { emoji: '📆', label: 'Quarterly review', framing: 'Three months in - the trend behind the noise.' },

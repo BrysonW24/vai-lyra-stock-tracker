@@ -499,6 +499,12 @@ Groq / Cloudflare keys - until then every answer is the figures-only fallback; t
 instruments are a fixed list (`src/lib/world/instruments.ts`); no intraday watcher, so a sell-off
 is described at the next read, not the minute it happens.
 
+**The same reads for connected accounts** (`account-reads.yml`, `src/lib/circle/account-reads.ts`; off until
+`ACCOUNT_READS_ENABLED=1` on the app). Every half hour the job rings the app, which sends to each confirmed
+Telegram account whose message time is due, once per chat, slot and date. A chat in the circle is left to the
+circle. What closes it: each send is kept in the person's message history and counted in the messaging
+ledger (`market_read`); a failed send is given back to the next ring; the off button is on every read.
+
 ### 3h. The free evening briefing - the open feeds, pages the job opened itself, no database
 
 The paid briefing (3c) needs a paid model and the database. This is the evening briefing without
@@ -930,6 +936,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
 | `ai-briefing.yml` | 3c | runs only when src/lib/ai/ai-components.json sets evening_briefing to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `circle-reads.yml` | 3g |  |
+| `account-reads.yml` | 3g | off until `ACCOUNT_READS_ENABLED=1` on the app |
 | `content-review.yml` | 3d | runs only when src/lib/ai/ai-components.json sets content_review to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `daily-read.yml` | 3b | runs only when src/lib/ai/ai-components.json sets daily_read to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `free-daily-read.yml` | 3f |  |

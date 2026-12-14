@@ -3,7 +3,7 @@
   "prefix": "fb",
   "allowed_updates": ["message", "callback_query"],
   "action_prefix": "act",
-  "actions": { "why": "Why?", "mute": "Mute a name", "less": "Less like this", "open": "Open in Lyra" },
+  "actions": { "why": "Why?", "mute": "Mute a name", "less": "Less like this", "open": "Open in Lyra", "stop_reads": "Stop these reads" },
   "vote": [
     { "step": "u", "text": "👍 Useful" },
     { "step": "d", "text": "👎 Not for me" }

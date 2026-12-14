@@ -4,10 +4,15 @@ import type { NextRequest } from 'next/server';
 
 let settings: { data: unknown; error: unknown };
 let writes: { table: string; row: unknown }[];
+let marks: unknown[];
+let markError: unknown;
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: 'u1' } } }),
+      updateUser: async (attributes: unknown) => (marks.push(attributes), { error: markError }),
+    },
     from: (table: string) => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => settings }) }),
       insert: async (row: unknown) => (writes.push({ table, row }), { error: null }),
@@ -26,6 +31,8 @@ const search = () => record(request({ eventType: 'ticker_search', entityType: 't
 beforeEach(() => {
   settings = { data: null, error: null };
   writes = [];
+  marks = [];
+  markError = null;
 });
 
 describe('keeping what a reader opens and searches', () => {
@@ -56,5 +63,16 @@ describe('keeping what a reader opens and searches', () => {
 
   it('keeps views and searches in the account export and delete', () => {
     expect(PERSON_TABLES.map((entry) => entry.table)).toEqual(expect.arrayContaining(['interaction_events', 'chat_turns']));
+  });
+});
+
+describe('marking a choice on the account', () => {
+  it('marks an off before saving it, and saves nothing when the mark fails', async () => {
+    expect((await POST(request({ on: false }))).status).toBe(200);
+    expect(marks).toEqual([{ data: { keeps_activity: false } }]);
+    writes = [];
+    markError = { message: 'down' };
+    expect((await POST(request({ on: false }))).status).toBe(500);
+    expect(writes).toEqual([]);
   });
 });

@@ -184,7 +184,7 @@ export function KnowsView() {
               </a>
             )}
             {!signedOut && (
-              <Link href="/account" className={`${button} border-line text-ink-2`}>
+              <Link href="/account/data" className={`${button} border-line text-ink-2`}>
                 {accounts ? 'Delete account' : 'Wipe this device'}
               </Link>
             )}

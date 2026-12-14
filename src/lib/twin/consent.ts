@@ -11,3 +11,15 @@ export function captureOn(settings: { twin_capture_enabled?: unknown } | null | 
   const chosen = settings?.twin_capture_enabled;
   return typeof chosen === 'boolean' ? chosen : CAPTURE_WHEN_UNCHOSEN;
 }
+
+type ChoiceClient = { auth: { updateUser(attributes: { data: Record<string, unknown> }): PromiseLike<{ error: unknown }> } };
+
+/**
+ * Mark a choice made here on the account itself, before the switch is saved. Migration 111 resets the
+ * column's old default to "not chosen", and reads this mark so an off chosen before it runs stays off.
+ * False when the mark could not be written: save nothing then.
+ */
+export async function markCaptureChoice(client: ChoiceClient, on: boolean): Promise<boolean> {
+  const { error } = await client.auth.updateUser({ data: { keeps_activity: on } });
+  return !error;
+}

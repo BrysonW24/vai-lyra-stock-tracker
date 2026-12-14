@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ChevronDown, ChevronLeft, X } from 'lucide-react';
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Action, ICON, Notice } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 
@@ -14,9 +14,10 @@ import { Toggle } from '@/components/Toggle';
 const FIELD = 'h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
 const LABEL = 'mb-1 block text-sm font-semibold text-ink';
 const HINT = 'mt-1 block text-xs text-ink-3';
+const ERROR = 'mt-1 block text-xs text-negative-soft';
 
-/** Back, the page's name, and one muted line. */
-export function PageHeader({ title, sub, backHref }: { title: string; sub?: string; backHref?: string }) {
+/** Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name. */
+export function PageHeader({ title, sub, backHref, mark }: { title: string; sub?: string; backHref?: string; mark?: ReactNode }) {
   return (
     <div className="flex items-center gap-2">
       {backHref ? (
@@ -24,6 +25,7 @@ export function PageHeader({ title, sub, backHref }: { title: string; sub?: stri
           <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
         </Link>
       ) : null}
+      {mark ? <span className="mr-1 inline-flex shrink-0">{mark}</span> : null}
       <div className="min-w-0">
         <h1 className="text-xl font-bold leading-tight tracking-tight text-ink">{title}</h1>
         {sub ? <p className="text-sm text-ink-3">{sub}</p> : null}
@@ -57,41 +59,60 @@ export function SwitchRow({
   );
 }
 
-/** One line of typed input, with its label above and at most one hint below. */
+/** One line of typed input, with its label above and at most one hint or one error below. */
 export function TextField({
   label,
   value,
   onChange,
   hint,
+  error,
   type = 'text',
   inputMode,
   placeholder,
+  input,
+  suffix,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
   onChange: (value: string) => void;
   hint?: string;
-  type?: 'text' | 'email' | 'number' | 'search';
+  /** What is wrong with this box. It takes the hint's place. */
+  error?: string;
+  type?: 'text' | 'email' | 'number' | 'search' | 'password';
   inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
   placeholder?: string;
+  /** Anything else the box needs: name, autoComplete, pattern. */
+  input?: Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'autoComplete' | 'pattern'>;
+  /** A control inside the box on the right, such as "Show". */
+  suffix?: ReactNode;
 }) {
   const id = useId();
+  const note = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div>
       <label htmlFor={id} className={LABEL}>
         {label}
       </label>
-      <input
-        id={id}
-        type={type}
-        inputMode={inputMode}
-        value={value}
-        placeholder={placeholder}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        className={FIELD}
-      />
-      {hint ? (
+      <span className="relative block">
+        <input
+          {...input}
+          id={id}
+          type={type}
+          inputMode={inputMode}
+          value={value}
+          placeholder={placeholder}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={note}
+          onChange={(event) => onChange(event.target.value)}
+          className={suffix ? `${FIELD} pr-16` : FIELD}
+        />
+        {suffix ? <span className="absolute right-1 top-0 flex h-full items-center">{suffix}</span> : null}
+      </span>
+      {error ? (
+        <span id={`${id}-error`} role="alert" className={ERROR}>
+          {error}
+        </span>
+      ) : hint ? (
         <span id={`${id}-hint`} className={HINT}>
           {hint}
         </span>
