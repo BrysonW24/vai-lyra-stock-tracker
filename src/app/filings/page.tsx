@@ -5,7 +5,7 @@ import { FilingsView } from '@/components/filings/FilingsView';
 import { getDashboardData } from '@/lib/data';
 import { readSecFilings } from '@/lib/sec/filings-live';
 
-export const metadata = { title: 'Filings & Evidence' };
+export const metadata = { title: 'Company filings' };
 /** Room to finish reading SEC after the page has answered. */
 export const maxDuration = 60;
 
@@ -21,7 +21,7 @@ export default async function FilingsPage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Filings &amp; Evidence</PageHeading>
+      <PageHeading>Company filings</PageHeading>
       <div className="space-y-3 pb-28 xl:pb-6">
         <FilingsView live={live} />
       </div>

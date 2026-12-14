@@ -5,7 +5,7 @@ import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getDashboardData } from '@/lib/data';
 import { getIposLive } from '@/lib/ipos-live';
 
-export const metadata = { title: 'IPO Radar' };
+export const metadata = { title: 'New listings' };
 // Applies to the statically-cacheable DEMO render only: configured deploys are
 // per-request dynamic because the Supabase server client reads cookies() (which also
 // means every live request sees the nightly Finnhub sync immediately).
