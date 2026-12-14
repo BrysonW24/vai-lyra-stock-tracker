@@ -26,7 +26,7 @@ npm -v
 git --version
 ```
 
-**You know it worked when:** `node -v` prints `v20.x.x` or higher and `npm -v` prints `10.x.x` or higher. If Node is older than 20, see [Troubleshooting](#troubleshooting) below.
+**Check your versions.** Use Node 22.22.2 or later on 22.x, or 24.15.0 or later on 24.x. npm must be at least 10.
 
 You do NOT need Python for this walkthrough. Python is only for the scanner worker (`workers/stock_scanner/`), which needs a database to write to and therefore does nothing useful in demo mode.
 
@@ -42,7 +42,7 @@ cd vai-lyra-stock-tracker
 ## Step 2 - Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 This installs the JavaScript dependencies (Next.js 15, React 19, the Supabase client, Tailwind, Vitest, and friends). It also runs a `prepare` script that points git at the repo's `.githooks/` directory - that installs a pre-push guard which blocks pushes that ship code without a version bump. Harmless for you; it only matters if you ever push commits.
@@ -51,45 +51,17 @@ This installs the JavaScript dependencies (Next.js 15, React 19, the Supabase cl
 
 ## Step 3 - Start the dev server
 
-```bash
-npm run dev
-```
-
-Two things happen, in order:
-
-1. **The content pipeline runs first.** The `predev` hook runs `scripts/build-content.mjs`, which compiles the editable JSONL files in `content/` (IPO facts, market themes, supply-chain nodes, finance-education facts, and so on - one JSON record per line) into importable JSON under `src/lib/generated/`. Client components cannot read the filesystem at runtime, so this bake step is how curated content reaches the UI. You will see one line per domain, like `content: ipos -> 51 records`, ending with a summary such as `content: 9 domain(s), 326 record(s) compiled`.
-2. **Next.js starts.** You will see `▲ Next.js 15.x.x` and `- Local: http://localhost:3000`.
-
-### Which port? (3000 vs 3042 - the honest answer)
-
-The `dev` script in `package.json` is plain `next dev`, and Next.js defaults to **port 3000**. So a bare `npm run dev` serves at `http://localhost:3000`.
-
-However, the project's own convention is port **3042**: the README's quickstart already uses `npm run dev -- -p 3042` and opens `http://localhost:3042`, `QUICKSTART.md` and `npm run doctor` tell you the same, and `.env.example` sets `NEXT_PUBLIC_APP_URL=http://localhost:3042`.
-
-Either port works fine for demo mode. To follow the project convention:
-
-```bash
+```sh
 npm run dev -- -p 3042
 ```
 
-| Choice | Command | Open in browser |
-|---|---|---|
-| Next.js default | `npm run dev` | http://localhost:3000 |
-| Project convention | `npm run dev -- -p 3042` | http://localhost:3042 |
+First the content pipeline compiles the reference files. Next.js then prints a local address and **Ready**. Open [localhost:3042](http://localhost:3042). If you started with just `npm run dev`, use the address the terminal printed, normally port 3000.
 
-**You know it worked when:** the terminal shows `✓ Ready in ...` with a `Local:` URL, and opening that URL in a browser loads a page (the first compile after opening can take a few seconds - that is Next.js compiling routes on demand in dev mode).
+## Step 4 - Explore or set up
 
-## Step 4 - What you will see first: /welcome and onboarding
+On a first visit, choose **Look around first** on the welcome screen to open Home immediately. **Set up Lyra** opens the guided questions instead. Your browser remembers your choice. See the [Solo welcome screen](../screens/solo-welcome.png) for the two options.
 
-In demo mode there are no user accounts, but the app still has a front door. The middleware (`src/middleware.ts`) checks for a browser cookie named `lyra_onboarded`:
-
-- **First visit** (no cookie): you are redirected to `/welcome`, a public landing page. Its "Set up my console" call-to-action leads into `/onboarding`.
-- **Onboarding** is a short guided setup (risk framing, picking what you care about). When you finish it, the app sets `lyra_onboarded=1` as a cookie valid for one year.
-- **Every visit after that:** you land straight in the app.
-
-Onboarding is mandatory - until the cookie is set, any page outside the public funnel (`/welcome`, `/onboarding`, `/auth`, `/privacy`, and `/api` routes) redirects you back to `/welcome`. If you ever want to see the first-run flow again, delete the `lyra_onboarded` cookie in your browser dev tools (or use a private window).
-
-**You know it worked when:** visiting `http://localhost:3000/` redirects you to `/welcome` on first visit, and after completing onboarding the same URL shows the Command Centre dashboard instead.
+Open [Signal Radar](http://localhost:3042/radar) and choose a ticker. Check that you can read the score and its price basis. A local demo can show different names and figures from the hosted apps.
 
 ## Step 5 - Confirm your mode with the doctor
 
@@ -115,10 +87,10 @@ Mode: Demo mode (no keys) - exploring the UI on demo data
 You can also hit the health endpoint (`src/app/api/health/route.ts`), which hosting platforms use as a liveness probe:
 
 ```bash
-curl http://localhost:3000/api/health
+curl http://localhost:3042/api/health
 ```
 
-**You know it worked when:** you get JSON shaped like `{"ok":true,"version":"0.6.0","versionDate":"...","mode":"demo"}`. The `version` comes from `src/lib/version.ts` and `mode` is `"demo"` because the Supabase vars are absent.
+**Check the response.** Look for `"ok":true` and `"mode":"demo"`. The version comes from the checkout. A null `lastScanAt` is expected without a live database.
 
 ## What works in demo mode - and what does not
 
@@ -141,7 +113,7 @@ curl http://localhost:3000/api/health
 | Your own ticker list | Tickers live in the database; demo mode shows the built-in demo set |
 | Sign-in / accounts | Auth is Supabase-backed; without Supabase the app runs open with no login |
 | Telegram / web-push alerts | Need bot tokens and VAPID keys respectively |
-| AI chat and briefs | Need a server-side `OPENAI_API_KEY` (or your own key entered in the UI) |
+| Model-written answers | A model needs a configured provider. You can still explore the figures without one. |
 | Cross-device persistence | Portfolio/watchlist edits stay in the one browser's localStorage |
 
 Setting those up is what the live-mode and scanner walkthroughs in [the index](./README.md) cover - each needs your OWN Supabase project (free tier is fine), not anyone else's.
@@ -151,11 +123,11 @@ Setting those up is what the live-mode and scanner walkthroughs in [the index](.
 Two commands, both key-free:
 
 ```bash
-npm run type-check   # bakes content, then runs tsc --noEmit (TypeScript strict check)
-npm run test         # runs the frontend Vitest suite
+npm run test:slot -- --cmd npm run type-check
+npm run test:slot
 ```
 
-**You know it worked when:** `type-check` exits silently after the `content: ... compiled` lines (no output from `tsc` means no type errors), and `test` ends with all test files passing - as of v0.6.0 that is `Test Files 28 passed (28)` and `Tests 255 passed (255)`. Exact counts will grow over time; what matters is zero failures.
+**Check the results.** The type check should finish with no errors, and the test summary should show zero failures.
 
 (`npm run worker:test` runs the Python scanner tests - skip it here, it needs a Python environment with `requirements.txt` installed.)
 
@@ -163,7 +135,7 @@ npm run test         # runs the frontend Vitest suite
 
 ### "Unsupported engine" warning or weird syntax errors on startup
 
-Your Node is outside the supported range. The repo requires Node 22.22+ or 24 (`engines` in `package.json`). Check with `node -v`. Install Node 24 via [nodejs.org](https://nodejs.org) or a version manager (`nvm install 24 && nvm use` - the repo ships an `.nvmrc`). `npm run doctor` flags anything below 22.
+Your Node is outside the supported range. The repo requires Node 22.22.2+ on 22.x or 24.15.0+ on 24.x (`engines` in `package.json`). Check with `node -v`. Install Node 24 via [nodejs.org](https://nodejs.org) or a version manager (`nvm install 24 && nvm use` - the repo ships an `.nvmrc`). `npm run doctor` flags anything below 22.
 
 ### Port already in use (`EADDRINUSE`)
 
@@ -181,7 +153,7 @@ The content pipeline (`predev`) validates every line of every `content/*.jsonl` 
 
 ### I keep getting bounced to /welcome
 
-That is the middleware doing its job: no `lyra_onboarded=1` cookie means you have not finished onboarding. Complete the onboarding flow once, or if you did and it still bounces, check that your browser accepts cookies from localhost (private windows drop cookies when closed).
+Choose **Look around first** or complete setup. If you keep returning to the welcome screen, check that the browser accepts cookies for localhost. Private windows forget them when closed.
 
 ### The doctor says things are "missing" - is that bad?
 

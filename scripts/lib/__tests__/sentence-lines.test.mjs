@@ -1,6 +1,6 @@
 // "New sentences, new lines" (lyra-ux/PATTERNS.md): no file may gain a joined pair of sentences.
 import { describe, expect, it } from 'vitest';
-import { compare, joins, readList, scanText, scanTree } from '../../check-sentence-lines.mjs';
+import { BUILDER_LIST, BUILDER_HOME, builderWords, compare, joins, readList, scanText, scanTree } from '../../check-sentence-lines.mjs';
 
 const found = (source, name = 'src/a.tsx') => scanText(name, source).reduce((sum, hit) => sum + hit.count, 0);
 
@@ -43,6 +43,24 @@ describe('the whole tree', () => {
   }, 60_000);
 
   it('keeps the list exact: after converting a file, run node scripts/check-sentence-lines.mjs --write', () => {
+    expect(result.under).toEqual([]);
+  });
+});
+
+describe('builder talk', () => {
+  it('is counted in running text, not in code', () => {
+    expect(builderWords('Saved in Supabase by the worker.')).toBe(2);
+    expect(builderWords('supabase')).toBe(0);
+    expect(scanText('src/a.tsx', "const a = <p>Scored by a deterministic engine on {day}.</p>;", builderWords)[0].count).toBe(1);
+  });
+
+  const result = compare(scanTree(undefined, builderWords, BUILDER_HOME), readList(BUILDER_LIST));
+
+  it('gains no new builder talk: put it behind the how-it-works link', () => {
+    expect(result.over).toEqual([]);
+  }, 60_000);
+
+  it('keeps the list exact', () => {
     expect(result.under).toEqual([]);
   });
 });

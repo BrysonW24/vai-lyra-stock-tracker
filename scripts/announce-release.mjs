@@ -13,10 +13,14 @@
  *              until a template is approved - the script reports Meta's answer honestly.)
  *
  * Flags: --dry-run (print the message + target channels, send nothing).
+ *        --since <version> (post every release after that one, not only the newest).
  * Dependency-free; loads .env.local/.env the same way scripts/doctor.mjs does.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { semverCmp } from './lib/gate-logic.mjs';
+import { listReleases } from './lib/release-files.mjs';
+import { releaseEntries } from './lib/release-notes.mjs';
 
 const DRY = process.argv.includes('--dry-run');
 const REPO = 'https://github.com/BrysonW24/vai-lyra-stock-tracker';
@@ -41,36 +45,39 @@ function loadEnvFile(file) {
 const env = { ...loadEnvFile(resolve('.env')), ...loadEnvFile(resolve('.env.local')), ...process.env };
 const has = (k) => Boolean(env[k] && String(env[k]).trim());
 
-// --- Parse RELEASES[0] (same approach as scripts/release.mjs) -----------------
+// --- Which releases to post ----------------------------------------------------
+// The newest one, or with --since <version> every release after it, oldest first (a stamp can
+// number several at once).
 const src = readFileSync('src/lib/version.ts', 'utf8');
-const after = src.slice(src.indexOf('export const RELEASES'));
-const unq = (s) => (s ?? '').replace(/\\'/g, "'");
-const version = after.match(/\bversion:\s*'([^']+)'/)?.[1];
-const date = after.match(/\bdate:\s*'([^']+)'/)?.[1];
-const title = unq(after.match(/\btitle:\s*'((?:[^'\\]|\\.)*)'/)?.[1]);
-const hlBlock = after.match(/highlights:\s*\[([\s\S]*?)\]/)?.[1] ?? '';
-const highlights = [...hlBlock.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((m) => unq(m[1]));
+const sinceAt = process.argv.indexOf('--since');
+const since = sinceAt > -1 ? process.argv[sinceAt + 1] : null;
+const dates = new Map(listReleases(src).map((r) => [r.version, r.date]));
+const entries = releaseEntries(src);
+const chosen = since ? entries.filter((e) => semverCmp(e.version, since) > 0).reverse() : entries.slice(0, 1);
 
-if (!version || !date) {
-  console.error('announce: could not parse RELEASES[0] from src/lib/version.ts');
+if (chosen.length === 0 || chosen.some((e) => !dates.get(e.version))) {
+  console.error(since ? `announce: no release after v${since}` : 'announce: could not parse RELEASES[0] from src/lib/version.ts');
   process.exit(1);
 }
 
-const plain = [
-  `Lyra v${version} shipped - ${title} (${date})`,
-  '',
-  ...highlights.map((h) => `- ${h}`),
-  '',
-  `Changelog: ${REPO}/blob/main/CHANGELOG.md`,
-].join('\n');
-
-const slackMrkdwn = [
-  `:rocket: *Lyra v${version} shipped* - ${title} (${date})`,
-  '',
-  ...highlights.map((h) => `• ${h}`),
-  '',
-  `<${REPO}/blob/main/CHANGELOG.md|Full changelog>`,
-].join('\n');
+const messages = chosen.map(({ version, title, highlights }) => ({
+  plain: [
+    `Lyra v${version} shipped - ${title} (${dates.get(version)})`,
+    '',
+    ...highlights.map((h) => `- ${h}`),
+    '',
+    `Changelog: ${REPO}/blob/main/CHANGELOG.md`,
+  ].join('\n'),
+  slackMrkdwn: [
+    `:rocket: *Lyra v${version} shipped* - ${title} (${dates.get(version)})`,
+    '',
+    ...highlights.map((h) => `• ${h}`),
+    '',
+    `<${REPO}/blob/main/CHANGELOG.md|Full changelog>`,
+  ].join('\n'),
+}));
+let plain = '';
+let slackMrkdwn = '';
 
 // --- Channels ------------------------------------------------------------------
 const results = [];
@@ -146,10 +153,13 @@ async function sendWhatsApp() {
   }
 }
 
-console.log(`announce: Lyra v${version} - "${title}" (${highlights.length} highlights)${DRY ? ' [dry-run]' : ''}\n`);
-if (DRY) console.log(`${plain}\n`);
-
-await Promise.all([sendSlack(), sendTelegram(), sendWhatsApp()]);
+for (const [i, message] of messages.entries()) {
+  ({ plain, slackMrkdwn } = message);
+  const { version, title, highlights } = chosen[i];
+  console.log(`announce: Lyra v${version} - "${title}" (${highlights.length} highlights)${DRY ? ' [dry-run]' : ''}\n`);
+  if (DRY) console.log(`${plain}\n`);
+  await Promise.all([sendSlack(), sendTelegram(), sendWhatsApp()]);
+}
 
 if (!results.length) {
   console.log('announce: no channel configured - set SLACK_UPDATES_WEBHOOK_URL (or the feedback webhook), TELEGRAM_BOT_TOKEN + chat id, or the WHATSAPP_* trio. Nothing sent.');
