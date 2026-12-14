@@ -549,3 +549,137 @@ export function StaticChips({ items, label }: { items: string[]; label: string }
     </ul>
   );
 }
+
+/** One answer to a lesson question, with the one line that says why it helps or not. */
+export type LessonAnswer<T extends string> = { value: T; label: string; why: string };
+
+/**
+ * The answers to a lesson question, as learn-lesson.html draws them, on the browser's own radio
+ * buttons: before a tap every answer is 16px medium; a tap shows that answer's one-line why under it
+ * (14px ink-2, the answer semibold) and tags the right one "Yes". No score: the reader may tap another.
+ * Sits in a `LessonCard` under its question, with a line above the first answer, as drawn.
+ */
+export function LessonAnswers<T extends string>({
+  label,
+  answers,
+  right,
+  picked,
+  onPick,
+}: {
+  /** The question, for a screen reader: the card shows it as its big line. */
+  label: string;
+  answers: LessonAnswer<T>[];
+  right: T;
+  picked: T | null;
+  onPick: (value: T) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">{label}</legend>
+      <ul>
+        {answers.map((answer, index) => {
+          const on = picked === answer.value;
+          const nameId = `${name}-${index}-name`;
+          const whyId = `${name}-${index}-why`;
+          return (
+            <li key={answer.value} className="border-t border-line">
+              <label className={`flex min-h-[52px] w-full cursor-pointer items-center gap-[12px] px-[16px] py-[6px] text-left ${FOCUS_ROW}`}>
+                <input
+                  type="radio"
+                  name={name}
+                  value={answer.value}
+                  checked={on}
+                  onChange={() => onPick(answer.value)}
+                  aria-labelledby={nameId}
+                  aria-describedby={on ? whyId : undefined}
+                  className="sr-only"
+                />
+                <span className="min-w-0 flex-1">
+                  <span id={nameId} className={`block text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
+                    {answer.label}
+                  </span>
+                  {on ? (
+                    <span id={whyId} className="block text-sub text-ink-2">
+                      {answer.why}
+                    </span>
+                  ) : null}
+                </span>
+                {picked !== null && answer.value === right ? <Tag kind="good">Yes</Tag> : null}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+/**
+ * Where the reader is in setup, as onboarding.html draws it: a back arrow, a 6px bar with "1 of 8"
+ * under it, and a quiet Skip. Leave out back where there is nowhere to go back to, and Skip on a step
+ * that cannot be skipped. The page gives it its 10px 16px space.
+ */
+export function StepHeader({
+  step,
+  of,
+  label = 'Setup',
+  onBack,
+  backHref,
+  onSkip,
+  skipHref,
+  skipLabel = 'Skip',
+}: {
+  step: number;
+  of: number;
+  /** Names the bar for a screen reader. */
+  label?: string;
+  onBack?: () => void;
+  backHref?: string;
+  onSkip?: () => void;
+  skipHref?: string;
+  skipLabel?: string;
+}) {
+  const total = Math.max(1, Math.round(of));
+  const at = Math.min(Math.max(Math.round(step), 1), total);
+  const words = `${at} of ${total}`;
+  const arrow = <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />;
+  return (
+    <div className="flex items-center gap-[12px]">
+      {onBack ? (
+        <button type="button" onClick={onBack} aria-label="Back" className={BACK}>
+          {arrow}
+        </button>
+      ) : backHref ? (
+        <Link href={backHref} aria-label="Back" className={BACK}>
+          {arrow}
+        </Link>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <div
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={at}
+          aria-valuetext={words}
+          className="h-[6px] overflow-hidden rounded-full bg-well"
+        >
+          <span className="block h-full rounded-full bg-blue" style={{ width: `${(at / total) * 100}%` }} />
+        </div>
+        <p aria-hidden className="mt-[4px] text-xs text-ink-3">
+          {words}
+        </p>
+      </div>
+      {onSkip ? (
+        <Action quiet onClick={onSkip}>
+          {skipLabel}
+        </Action>
+      ) : skipHref ? (
+        <Action quiet href={skipHref}>
+          {skipLabel}
+        </Action>
+      ) : null}
+    </div>
+  );
+}

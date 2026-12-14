@@ -323,3 +323,87 @@ export function TickerHead({ symbol, company, score }: { symbol: string; company
     </div>
   );
 }
+
+/** Which card of a lesson the reader is on, as learn-lesson.html draws it: 8px dots, the current one a 22px blue bar. */
+export function LessonDots({ count, current }: { count: number; current: number }) {
+  const total = Math.max(1, Math.round(count));
+  const at = Math.min(Math.max(Math.round(current), 1), total);
+  return (
+    <div role="img" aria-label={`Card ${at} of ${total}`} className="flex justify-center gap-[6px]">
+      {Array.from({ length: total }, (_, index) => (
+        <span key={index} className={`block h-[8px] rounded-full ${index + 1 === at ? 'w-[22px] bg-blue' : 'w-[8px] bg-line-strong'}`} />
+      ))}
+    </div>
+  );
+}
+
+/** The lesson card's head: a small label, then the one big line at 20px. */
+function LessonHead({ label, line }: { label: string; line: string }) {
+  return (
+    <div className="p-[16px]">
+      <p className={kitLabelClass}>{label}</p>
+      <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{line}</h2>
+    </div>
+  );
+}
+
+/**
+ * One card of a lesson, as learn-lesson.html draws it: a small label, one big line, an optional
+ * picture, then up to three short lines at 16px. A question card passes its answers as `children`
+ * (`LessonAnswers`) in place of the lines.
+ */
+export function LessonCard({ label, line, lines = [], picture, children }: { label: string; line: string; lines?: string[]; picture?: ReactNode; children?: ReactNode }) {
+  return (
+    <section className="terminal-panel rounded-card">
+      <LessonHead label={label} line={line} />
+      {picture ? <div className="px-[16px] pb-[14px]">{picture}</div> : null}
+      {lines.length ? (
+        <div className="px-[16px] pb-[14px] text-body">
+          {lines.slice(0, 3).map((text) => (
+            <p key={text} className="mb-[6px]">
+              {text}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The end of a lesson, as learn-lesson.html draws it: a green medal that pops in once (and is still
+ * under reduced motion), the title, one line, then where the reader is on the track with its bar.
+ */
+export function WinCard({ title = 'Lesson done', line, track }: { title?: string; line: string; track: { label: string; done: number; of: number } }) {
+  const of = Math.max(1, track.of);
+  const done = Math.min(Math.max(track.done, 0), of);
+  return (
+    <section className="terminal-panel rounded-card">
+      <div className="px-[16px] pb-[20px] pt-[26px] text-center">
+        <span aria-hidden className="mx-auto mb-[12px] grid h-[84px] w-[84px] animate-pop place-items-center rounded-full bg-positive-tint text-positive motion-reduce:animate-none">
+          {/* The render's own tick, a touch narrower than lucide's. */}
+          <svg width={44} height={44} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12l5 5 9-11" />
+          </svg>
+        </span>
+        <h2 className="text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{title}</h2>
+        <p className="mt-[6px] text-body text-ink-2">{line}</p>
+      </div>
+      <div className="px-[16px] pb-[16px]">
+        <p className="pb-[6px] text-xs text-ink-3">{`${track.label} · ${done} of ${of}`}</p>
+        <div
+          role="progressbar"
+          aria-label={track.label}
+          aria-valuemin={0}
+          aria-valuemax={of}
+          aria-valuenow={done}
+          aria-valuetext={`${done} of ${of}`}
+          className="h-[8px] overflow-hidden rounded-full bg-well"
+        >
+          <span className="block h-full rounded-full bg-blue" style={{ width: `${(done / of) * 100}%` }} />
+        </div>
+      </div>
+    </section>
+  );
+}

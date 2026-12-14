@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Bell, Briefcase } from 'lucide-react';
 import { TickerRow } from '@/components/ScreenKit';
-import { AnswerCard, LineChart, MoverPair, NextSteps, OfferCard, TickerHead, WhoCard, type Mover } from '@/components/ScreenKitCards';
+import { AnswerCard, LessonCard, LessonDots, LineChart, MoverPair, NextSteps, OfferCard, TickerHead, WhoCard, WinCard, type Mover } from '@/components/ScreenKitCards';
 
 afterEach(cleanup);
 
@@ -228,5 +228,40 @@ describe('the Ask answer pieces (A1-A5), as ask.html, ai-next-step-chips.html an
     expect(rows[0].className).toContain('border-b border-line last:border-b-0');
     expect((rows[0].firstElementChild as HTMLElement).className).not.toContain('border-b');
     expect((rows[1].firstElementChild as HTMLElement).className).toContain('gap-[12px]');
+  });
+});
+
+describe('the beginner walkthrough pieces (7, 8, 10), as learn-lesson.html draws them', () => {
+  it('marks the current card with a 22px blue bar among 8px dots (7)', () => {
+    const { container } = render(<LessonDots count={4} current={2} />);
+    expect(screen.getByRole('img', { name: 'Card 2 of 4' })).toBeTruthy();
+    const dots = [...(container.firstElementChild?.children ?? [])] as HTMLElement[];
+    expect(dots).toHaveLength(4);
+    expect(dots[1].className).toContain('w-[22px] bg-blue');
+    expect(dots[0].className).toContain('h-[8px] rounded-full w-[8px] bg-line-strong');
+  });
+
+  it('draws a small label, the one big line at 20px, a picture and at most three lines (8)', () => {
+    render(<LessonCard label="Managing emotions · lesson 3" line="A loss stings." lines={['One.', 'Two.', 'Three.', 'Four.']} picture={<p>picture</p>} />);
+    expect(screen.getByText('Managing emotions · lesson 3').className).toContain('uppercase');
+    const big = screen.getByRole('heading', { name: 'A loss stings.' });
+    expect(big.className).toContain('mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em]');
+    expect(screen.getByText('picture').parentElement?.className).toBe('px-[16px] pb-[14px]');
+    expect(screen.getByText('Three.').className).toBe('mb-[6px]');
+    expect(screen.queryByText('Four.')).toBeNull();
+  });
+
+  it('pops the medal in once and holds it still under reduced motion, then shows the track and its bar (10)', () => {
+    const { container } = render(<WinCard line="You can spot a revenge trade before you make it." track={{ label: 'Managing emotions', done: 3, of: 5 }} />);
+    const medal = container.querySelector('span[aria-hidden]') as HTMLElement;
+    expect(medal.className).toContain('h-[84px] w-[84px] animate-pop');
+    expect(medal.className).toContain('motion-reduce:animate-none');
+    expect(medal.className).toContain('bg-positive-tint text-positive');
+    expect(medal.querySelector('path')?.getAttribute('d')).toBe('M5 12l5 5 9-11');
+    expect(screen.getByRole('heading', { name: 'Lesson done' })).toBeTruthy();
+    expect(screen.getByText('Managing emotions · 3 of 5')).toBeTruthy();
+    const bar = screen.getByRole('progressbar', { name: 'Managing emotions' });
+    expect(bar.getAttribute('aria-valuetext')).toBe('3 of 5');
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe('60%');
   });
 });

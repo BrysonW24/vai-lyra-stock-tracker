@@ -96,6 +96,12 @@ const config: Config = {
       width: { 11: '44px' },
       minHeight: { 11: '44px' },
       minWidth: { 11: '44px' },
+      // The lesson win card's medal pops once, as learn-lesson.html draws its first 0.6s; under reduced
+      // motion it is still (`motion-reduce:animate-none`).
+      keyframes: {
+        pop: { '0%': { transform: 'scale(0.6)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } },
+      },
+      animation: { pop: 'pop 0.6s ease-out' },
       borderRadius: {
         // The kit's two radii in pixels, as every render draws them: cards 14, controls 10. `card` and
         // `control` are the renders' names (--r-card, --r-control) for the same two values.

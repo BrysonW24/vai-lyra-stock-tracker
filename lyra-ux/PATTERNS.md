@@ -199,6 +199,14 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   setup's answer list: 56px rows, optional tile, a round mark (square with `multiple`) and the chosen
   row in blue tint. `tag` and `pick` rows carry their own 16px sides. `StaticChips` draws settings as
   on chips that are plain text (Notifications' move sizes): the drawn look, with nothing to tap.
+- The beginner walkthrough (15 Dec, learn-lesson.html): `LessonDots` under the header (8px dots, the
+  current card a 22px blue bar); `LessonCard` with a small label, the one big line at 20px, an optional
+  picture and up to three 16px lines; a question card passes `LessonAnswers` as children (real radio
+  buttons; a tap shows that answer's why and tags the right one "Yes", even after a wrong tap; no
+  score). `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
+  motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
+- Setup's `StepHeader` (onboarding.html): back, a 6px bar with "1 of 8" under it, a quiet Skip. The
+  page gives it its 10px 16px space. Setup's answers are `ChoiceList mark="pick"` in a card.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

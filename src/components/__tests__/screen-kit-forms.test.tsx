@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase, GraduationCap, Send, Smartphone } from 'lucide-react';
-import { ChoiceList, Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { ChoiceList, Chips, ConfirmSheet, LessonAnswers, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, StepHeader, SwitchRow, TextField } from '@/components/ScreenKitForms';
 
 afterEach(cleanup);
 
@@ -319,5 +319,57 @@ describe('StaticChips, settings shown as on chips', () => {
     expect(list.querySelectorAll('li')).toHaveLength(3);
     expect(screen.getByText('10%').className).toContain('min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info');
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+const answers = [
+  { value: 'pause', label: 'Step away for an hour', why: 'A pause breaks the urge.' },
+  { value: 'double', label: 'Double the next trade', why: 'Bigger size, less thought.' },
+] as const;
+
+describe('LessonAnswers, a lesson question (9)', () => {
+  it('shows no why and no Yes before a tap, every answer 16px medium', () => {
+    render(<LessonAnswers label="What helps most?" answers={[...answers]} right="pause" picked={null} onPick={() => undefined} />);
+    expect(screen.getByRole('group', { name: 'What helps most?' })).toBeTruthy();
+    expect(screen.queryByText('Yes')).toBeNull();
+    expect(screen.queryByText('A pause breaks the urge.')).toBeNull();
+    expect(screen.getByText('Double the next trade').className).toContain('font-medium');
+  });
+
+  it("shows the tapped answer's why and tags the right one Yes, even after a wrong tap", () => {
+    const pick = vi.fn();
+    const { rerender } = render(<LessonAnswers label="What helps most?" answers={[...answers]} right="pause" picked="double" onPick={pick} />);
+    const wrong = screen.getByRole('radio', { name: 'Double the next trade', description: 'Bigger size, less thought.' });
+    expect((wrong as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText('Bigger size, less thought.').className).toContain('text-sub text-ink-2');
+    expect(screen.getByText('Yes').closest('label')?.textContent).toContain('Step away for an hour');
+    fireEvent.click(screen.getByRole('radio', { name: 'Step away for an hour' }));
+    expect(pick).toHaveBeenCalledWith('pause');
+    rerender(<LessonAnswers label="What helps most?" answers={[...answers]} right="pause" picked="pause" onPick={pick} />);
+    expect(screen.getByText('Step away for an hour').className).toContain('font-semibold');
+    expect(screen.getByText('Step away for an hour').closest('li')?.className).toBe('border-t border-line');
+  });
+});
+
+describe('StepHeader, setup (Lyra-walk E)', () => {
+  it('draws back, a 6px bar with "1 of 8" under it, and a quiet Skip', () => {
+    const back = vi.fn();
+    const skip = vi.fn();
+    render(<StepHeader step={1} of={8} onBack={back} onSkip={skip} />);
+    const bar = screen.getByRole('progressbar', { name: 'Setup' });
+    expect(bar.getAttribute('aria-valuetext')).toBe('1 of 8');
+    expect(bar.className).toContain('h-[6px] overflow-hidden rounded-full bg-well');
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe('12.5%');
+    expect(screen.getByText('1 of 8').className).toContain('mt-[4px] text-xs text-ink-3');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(back).toHaveBeenCalledOnce();
+    expect(skip).toHaveBeenCalledOnce();
+  });
+
+  it('leaves out back and Skip where a step has neither', () => {
+    render(<StepHeader step={8} of={8} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });
