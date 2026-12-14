@@ -13,6 +13,8 @@ for (const width of [320, 375, 400, 768]) {
       await page.context().addCookies([{ name: 'lyra_view', value: mode, domain: 'localhost', path: '/' }]);
       await page.addInitScript(() => {
         localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'AMD', targetBuyPrice: 460 }]));
+        // The header's one-time Simple/Full note, already closed: from tablet width it sits over the count line.
+        localStorage.setItem('lyra.viewModeHintSeen', '1');
       });
       await page.goto('/watchlist');
       await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
