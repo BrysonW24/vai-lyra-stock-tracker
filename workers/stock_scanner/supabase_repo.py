@@ -10,6 +10,7 @@ from supabase import Client, create_client
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.reader_day import remember_zone
 from workers.stock_scanner.models import (
+    DEFAULT_MOVE_STEPS,
     Candle,
     IndicatorSnapshot,
     PortfolioOverlay,
@@ -450,7 +451,12 @@ class SupabaseRepository:
                 require_macd_histogram_rising=bool(row.get("require_macd_histogram_rising") if row.get("require_macd_histogram_rising") is not None else False),
                 require_volume_ratio=float(row.get("require_volume_ratio") if row.get("require_volume_ratio") is not None else 0.0),
                 reference_price=float(row["reference_price"]) if row.get("reference_price") is not None else None,
-                movement_alert_pcts=tuple(int(value) for value in (row.get("movement_alert_pcts") if row.get("movement_alert_pcts") is not None else [-10, -5, 5, 10])),
+                # Without the steps the name was already past when migration 113 widened its list.
+                movement_alert_pcts=tuple(
+                    int(value)
+                    for value in (row.get("movement_alert_pcts") if row.get("movement_alert_pcts") is not None else DEFAULT_MOVE_STEPS)
+                    if int(value) not in (row.get("move_steps_already_past") or [])
+                ),
                 notes=row.get("notes"),
                 user_id=row.get("user_id"),
                 target_price_set_at=row.get("target_price_set_at"),
