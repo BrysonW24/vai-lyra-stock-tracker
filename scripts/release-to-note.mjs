@@ -6,6 +6,8 @@
  * release files back as they were where the branch left main, so merging main cannot conflict on
  * them. Review and commit the result. On a branch stacked on another, pass the parent:
  *   npm run release:to-note -- --base origin/<parent-branch>
+ * More than one new entry is refused, because a parent's entry would be released twice. If they are
+ * all this branch's own, say so with --all.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,6 +30,14 @@ const versionPath = 'src/lib/version.ts';
 const known = new Set([base, 'origin/main', parent].flatMap((ref) => releaseEntries(at(ref, versionPath)).map((e) => e.title)));
 const mine = releaseEntries(readFileSync(versionPath, 'utf8')).filter((e) => !known.has(e.title)).reverse();
 if (mine.length === 0) stop('this branch adds no RELEASES entry. Nothing to convert.');
+if (mine.length > 1 && baseFlag === -1 && !process.argv.includes('--all')) {
+  stop([
+    `this branch adds ${mine.length} RELEASES entries:`,
+    ...mine.map((e) => `  ${e.version}  ${e.title}`),
+    'If some belong to the branch this one is stacked on, pass --base origin/<parent-branch>.',
+    'If they are all this branch\'s own, pass --all.',
+  ].join('\n'));
+}
 
 const slug = git('branch', '--show-current').trim().replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'branch';
 const written = mine.map((entry, i) => {

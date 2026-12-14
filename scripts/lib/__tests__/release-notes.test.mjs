@@ -356,6 +356,33 @@ describe('release:to-note', () => {
   });
 });
 
+describe('release:to-note on a child whose parent has not merged', () => {
+  it('will not take the parent entry for its own without being told', () => {
+    const w = world();
+    w.branch('parent', { withNote: false });
+    w.bump('1.1.0', 'The parent');
+    w.branch('child', { from: 'parent', withNote: false });
+    w.bump('1.2.0', 'The child');
+
+    const unsure = w.node('release-to-note.mjs');
+    expect(unsure.status).toBe(1);
+    expect(output(unsure)).toContain('--base');
+    expect(existsSync(join(w.repo, 'release-notes/child.json'))).toBe(false);
+
+    const run = w.node('release-to-note.mjs', ['--base', 'parent']);
+    expect(run.status, output(run)).toBe(0);
+    w.git('add', '-A');
+    w.git('commit', '-q', '-m', 'to note');
+    expect(JSON.parse(w.read('release-notes/child.json')).title).toBe('The child');
+    w.merge('parent');
+    w.merge('child');
+    expect(w.node('release-stamp.mjs').status).toBe(0);
+    w.onMain();
+    expect(entries(w)).toEqual([['1.2.0', 'The child'], ['1.1.0', 'The parent'], ['1.0.0', 'Start']]);
+    expectConsistent(w);
+  });
+});
+
 describe('the build', () => {
   it('refuses Production while a note is waiting, and only Production', () => {
     const w = world();
