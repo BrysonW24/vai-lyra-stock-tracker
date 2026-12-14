@@ -22,7 +22,7 @@ export const SCANNED_WHAT: Readonly<Record<string, string>> = {
   CDNS: 'chip design software', CSCO: 'networking gear', CTSH: 'IT services', DDOG: 'software monitoring', FTNT: 'cybersecurity',
   INTC: 'chips', INTU: 'tax and accounting software', KLAC: 'chip-making machines', LRCX: 'chip-making machines', MAR: 'hotels',
   MCHP: 'chips', MDB: 'database software', META: 'social media', MRVL: 'chips', MSFT: 'software and cloud', MU: 'memory chips',
-  NFLX: 'streaming', NVDA: 'AI chips', NXPI: 'chips', ON: 'chips', ORCL: 'database and cloud software', PANW: 'cybersecurity',
+  NFLX: 'streaming', NVDA: 'AI chips', NXPI: 'chips', ON: 'chips', ORCL: 'data and cloud software', PANW: 'cybersecurity',
   PYPL: 'payments', QCOM: 'phone chips', ROP: 'specialist business software', SNPS: 'chip design software', TEAM: 'teamwork software',
   TSLA: 'electric cars', TXN: 'chips', WDAY: 'HR and finance software', WDC: 'data storage', ZS: 'cybersecurity', CRWD: 'cybersecurity',
   SNOW: 'cloud data', NOW: 'workflow software', CRM: 'sales software', SHOP: 'online shop software', UBER: 'rides and delivery',
