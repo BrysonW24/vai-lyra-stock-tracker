@@ -9,12 +9,14 @@ import { AccountMenu } from '@/components/AccountMenu';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
 import { AppShellClient } from '@/components/AppShellClient';
 import { DemoConversionCta } from '@/components/DemoConversionCta';
+import { GettingStartedBanner, WhenNoTopRow } from '@/components/GettingStartedBanner';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import type { DashboardData } from '@/types/scanner';
 
 let configured = true;
-vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+let pathname = '/';
+vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 /** The browser client; null for most tests. The alert pill waits on its session read before it names a mode. */
 let client: { auth: { getSession: () => Promise<{ data: { session: null } }> } } | null = null;
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => configured, createSupabaseBrowserClient: () => client }));
@@ -194,12 +196,77 @@ describe('the account menu', () => {
   });
 });
 
+describe('one row on Home while looking around', () => {
+  beforeEach(() => {
+    pathname = '/';
+    configured = true;
+  });
+
+  it('signed out, Home has Sign in and Create account, and putting the row away keeps them', async () => {
+    document.cookie = 'lyra_demo=1; path=/';
+    window.localStorage.setItem('lyra.tourSeen', 'true');
+    render(<GettingStartedBanner />);
+    expect((await screen.findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/auth/login');
+    fireEvent.click(screen.getByText('Finish setting up'));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide this' }));
+    expect(screen.queryByText('Finish setting up')).toBeNull();
+    for (const name of ['Sign in', 'Create account']) expect(screen.getByRole('link', { name }).className).toContain('min-h-11');
+  });
+
+  it('keeps the beginner walkthrough reachable, before setup and for someone who has never traded', async () => {
+    document.cookie = 'lyra_demo=1; path=/';
+    render(<GettingStartedBanner />);
+    const start = await screen.findByRole('link', { name: /New to trading: start here/ });
+    expect(start.getAttribute('href')).toBe('/education?track=beginner');
+    cleanup();
+    window.localStorage.setItem('lyra.onboarding.summary', JSON.stringify({ onboarded: true, tradedBefore: 'no', portfolioCount: 0, watchlistCount: 0 }));
+    render(<GettingStartedBanner />);
+    expect((await screen.findByRole('link', { name: /Continue the basics/ })).getAttribute('href')).toBe('/education?track=beginner');
+  });
+
+  it('gives a Solo reader who has set up nothing at the top, and leaves the widget to draw', async () => {
+    configured = false;
+    window.localStorage.setItem('lyra.onboarding.summary', JSON.stringify({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0 }));
+    render(<><GettingStartedBanner /><WhenNoTopRow><p>the widget</p></WhenNoTopRow></>);
+    expect(await screen.findByText('the widget')).toBeTruthy();
+    expect(screen.queryByText('Finish setting up')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('never shows the row twice: a Solo reader not yet set up gets it at the top only', async () => {
+    configured = false;
+    render(<><GettingStartedBanner /><WhenNoTopRow><p>the widget</p></WhenNoTopRow></>);
+    expect(await screen.findByText('Finish setting up')).toBeTruthy();
+    expect(screen.queryByText('the widget')).toBeNull();
+  });
+
+  it('carries the account line, and does not count alerts a visitor cannot set', async () => {
+    document.cookie = 'lyra_demo=1; path=/';
+    window.localStorage.setItem('lyra.tourSeen', 'true');
+    render(<GettingStartedBanner />);
+    expect(await screen.findByText('A free account keeps your setup.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe('/auth/signup');
+    expect(screen.getByText('0 of 3 done')).toBeTruthy();
+    expect(screen.queryByText('Turn on alerts')).toBeNull();
+    expect(screen.queryByText('You are looking around.')).toBeNull();
+  });
+});
+
 describe('the sign-up nudge while looking around', () => {
   it('uses the welcome screen\'s words and 44px links', async () => {
     document.cookie = 'lyra_demo=1; path=/';
+    pathname = '/radar';
     render(<DemoConversionCta />);
     expect(await screen.findByText('You are looking around.')).toBeTruthy();
     expect(screen.queryByText(/Demo tour/)).toBeNull();
     for (const name of ['Sign in', /Create account/]) expect(screen.getByRole('link', { name }).className).toContain('max-sm:min-h-11');
+  });
+
+  it('leaves Home to its one setup row', async () => {
+    document.cookie = 'lyra_demo=1; path=/';
+    pathname = '/';
+    render(<DemoConversionCta />);
+    await Promise.resolve();
+    expect(screen.queryByText('You are looking around.')).toBeNull();
   });
 });

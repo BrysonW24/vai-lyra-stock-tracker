@@ -2,35 +2,79 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, Compass, GraduationCap, X } from 'lucide-react';
-import { loadOnboardingSummary } from '@/lib/onboarding-summary';
-import { loadLocalHoldings } from '@/lib/local-portfolio';
-import { loadProfile, loadAi, loadNotifications } from '@/lib/account';
-import { isSupabaseConfigured } from '@/lib/supabase/client';
+import type { ReactNode } from 'react';
+import { useDemoTour } from '@/components/DemoConversionCta';
+import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { CLOSE_TOUR_EVENT, OPEN_TOUR_EVENT } from '@/components/ProductTour';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
 import { TOUR_SEEN_KEY } from '@/lib/product-tour';
+import type { SetupStatus } from '@/lib/setup-status';
 
-interface Step {
-  label: string;
-  done: boolean;
+const DISMISS_KEY = 'lyra.gettingStartedDismissed';
+
+const NOBODY: SetupStatus = { signedIn: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false, profileComplete: false };
+
+interface Reader {
+  onboarded: boolean;
+  neverTraded: boolean;
+  hidden: boolean;
+}
+
+/** What this device knows about the reader. Null until it has been read, after the first paint. */
+function useReader(): [Reader | null, () => void] {
+  const [reader, setReader] = useState<Reader | null>(null);
+
+  useEffect(() => {
+    const read = () => {
+      let hidden = false;
+      try {
+        hidden = window.localStorage.getItem(DISMISS_KEY) === 'true';
+      } catch {
+        /* ignore */
+      }
+      const answers = loadOnboardingSummary();
+      setReader({ onboarded: Boolean(answers?.onboarded), neverTraded: answers?.tradedBefore === 'no', hidden });
+    };
+    read();
+    window.addEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, read);
+    return () => window.removeEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, read);
+  }, []);
+
+  function hide() {
+    setReader((now) => (now ? { ...now, hidden: true } : now));
+    try {
+      window.localStorage.setItem(DISMISS_KEY, 'true');
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return [reader, hide];
+}
+
+/** The top of Home has the row for a visitor to a Lyra with accounts, and for a Solo reader not yet set up. */
+const rowIsDue = (reader: Reader) => isSupabaseConfigured() || !reader.onboarded;
+
+/**
+ * The same setup row can be added to Home in Customise. It draws there only when the top of Home
+ * is not already showing it, so a reader never has two.
+ */
+export function WhenNoTopRow({ children }: { children: ReactNode }) {
+  const [reader] = useReader();
+  if (!reader || (rowIsDue(reader) && !reader.hidden)) return null;
+  return <>{children}</>;
 }
 
 /**
- * Command Centre entry point - personalised, not perpetual. A brand-new user sees the
- * orientation (set up / never traded). Once they've onboarded it becomes either a
- * beginner-education nudge (if they said they've never traded) or a compact setup tracker
- * (how much of the console is configured) that disappears once complete - so it never
- * just nags "New here?" at someone who already set everything up. Demo-mode surface;
- * signed-in users get the server-backed SetupChecklist instead.
+ * Home's one setup row for a reader who is not signed in: "Finish setting up", with the account
+ * line under it during the demo tour. It takes the place of two banners (the "New here?" card and,
+ * on Home, the "You are looking around" strip). Signed-in readers get SetupChecklist instead.
  */
-export function GettingStartedBanner({ waitForTour = false }: { waitForTour?: boolean }) {
-  const soloMode = !isSupabaseConfigured();
-  const [ready, setReady] = useState(false);
-  const [show, setShow] = useState(false);
+export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: { status?: SetupStatus; waitForTour?: boolean }) {
+  const demo = useDemoTour();
+  const [reader, hide] = useReader();
   const [tourOpen, setTourOpen] = useState(false);
-  const [onboarded, setOnboarded] = useState(false);
-  const [neverTraded, setNeverTraded] = useState(false);
-  const [steps, setSteps] = useState<Step[]>([]);
 
   useEffect(() => {
     if (!waitForTour) return;
@@ -49,151 +93,44 @@ export function GettingStartedBanner({ waitForTour = false }: { waitForTour?: bo
     };
   }, [waitForTour]);
 
-  useEffect(() => {
-    let dismissed = false;
-    try {
-      dismissed = window.localStorage.getItem('lyra.gettingStartedDismissed') === 'true';
-    } catch {
-      /* ignore */
-    }
-    const summary = loadOnboardingSummary();
-    const holdings = loadLocalHoldings();
-    const profile = loadProfile();
-    const ai = loadAi();
-    const notifications = loadNotifications();
+  if (!reader || tourOpen) return null;
 
-    setOnboarded(!!summary?.onboarded);
-    setNeverTraded(summary?.tradedBefore === 'no');
-    setSteps([
-      { label: 'Profile', done: profile.displayName.trim().length > 0 },
-      { label: 'Holdings', done: holdings.length > 0 || (summary?.portfolioCount ?? 0) > 0 },
-      { label: 'Watchlist', done: (summary?.watchlistCount ?? 0) > 0 },
-      { label: 'Alerts', done: notifications.telegramEnabled },
-      { label: 'Paper Bot', done: ai.mode !== 'off' },
-    ]);
-    setShow(!dismissed);
-    setReady(true);
-  }, []);
+  const guide = !reader.onboarded
+    ? { label: 'New to trading: start here', href: '/education?track=beginner' }
+    : reader.neverTraded
+      ? { label: 'Continue the basics', href: '/education?track=beginner' }
+      : undefined;
 
-  function dismiss() {
-    setShow(false);
-    try {
-      window.localStorage.setItem('lyra.gettingStartedDismissed', 'true');
-    } catch {
-      /* ignore */
-    }
-  }
-
-  if (!ready || !show || tourOpen) return null;
-
-  // Completing Solo onboarding is the whole required setup. Optional AI, paper
-  // trading, and Community-only notification delivery must not become a permanent
-  // incomplete checklist for a returning Solo user.
-  if (soloMode && onboarded && !neverTraded) return null;
-
-  const dismissButton = (
-    <button
-      onClick={dismiss}
-      type="button"
-      aria-label="Dismiss"
-      className="absolute right-0 top-0 grid h-11 w-11 place-items-center sm:right-2 sm:top-2 sm:h-7 sm:w-7 rounded text-ink-3 transition hover:text-ink"
-    >
-      <X size={15} />
-    </button>
-  );
-
-  // State A: brand new - orientation.
-  if (!onboarded) {
-    return (
-      <section className="terminal-panel glass-hero relative overflow-hidden rounded-panel p-3">
-        {dismissButton}
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 pr-11 sm:pr-7">
-            <p className="text-sm font-semibold text-ink">New here? Let&apos;s get you oriented.</p>
-            <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
-              Set up Lyra to make these signals personal to what you own and watch - or, if you are new to the
-              market, start with a short plain-English walkthrough first. No jargon, no pressure.
-            </p>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row lg:shrink-0">
-            <Link
-              href="/onboarding?resume=1"
-              className="inline-flex items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
-            >
-              <Compass size={14} /> Set up Lyra
-            </Link>
-            <Link
-              href="/education?track=beginner"
-              className="inline-flex items-center justify-center gap-2 rounded-cell border border-blue-deep bg-blue-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-pending transition hover:bg-blue-deep/30"
-            >
-              <GraduationCap size={14} /> Never traded before? Start here
-            </Link>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  // State B: onboarded + said "never traded" - personalised education nudge.
-  if (neverTraded) {
-    return (
-      <section className="terminal-panel glass-hero relative overflow-hidden rounded-panel p-3">
-        {dismissButton}
-        <div className="flex flex-col gap-2.5 pr-6 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0 pr-11 sm:pr-7">
-            <p className="text-sm font-semibold text-ink">New to trading? Keep going on the basics.</p>
-            <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
-              You told us you&apos;re new to the market - your plain-English walkthrough is ready whenever you want it.
-            </p>
-          </div>
-          <Link
-            href="/education?track=beginner"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-cell border border-blue-deep bg-blue-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-pending transition hover:bg-blue-deep/30"
-          >
-            <GraduationCap size={14} /> Continue the basics
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
-  // State C: onboarded - compact setup tracker; hides once complete.
-  const doneCount = steps.filter((s) => s.done).length;
-  if (doneCount >= steps.length) return null;
-
-  return (
-    <section className="terminal-panel relative overflow-hidden rounded-panel p-3">
-      {dismissButton}
-      <div className="flex flex-col gap-2.5 pr-6 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0 pr-11 sm:pr-7">
-          <p className="text-sm font-semibold text-ink">
-            Your setup · {doneCount}/{steps.length} done
-          </p>
-          <p className="mt-0.5 text-[11px] leading-4 text-ink-2">Finish setup to make every signal personal to your book.</p>
-        </div>
-        <Link
-          href="/onboarding?replay=1"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
-        >
-          <Compass size={14} /> Refine setup
+  const account = demo ? (
+    <p className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line/70 px-4 text-sm text-ink-2 first:border-t-0">
+      <span>A free account keeps your setup.</span>
+      <span className="flex gap-x-4">
+        <Link href="/auth/login" className="flex min-h-11 items-center font-medium text-ink-2">
+          Sign in
         </Link>
+        <Link href="/auth/signup" className="flex min-h-11 items-center font-semibold text-blue-info">
+          Create account
+        </Link>
+      </span>
+    </p>
+  ) : null;
+
+  // A Solo reader who has set up gets nothing at the top, except the basics if they are new to trading.
+  if (!rowIsDue(reader)) {
+    return guide && !reader.hidden ? (
+      <div className="flex items-center justify-between gap-3 rounded-panel border border-line bg-panel px-4">
+        <Link href={guide.href} className="flex min-h-11 items-center text-sm font-medium text-ink-title underline-offset-2 hover:underline">
+          {guide.label}
+        </Link>
+        <button type="button" onClick={hide} className="min-h-11 px-1 text-sm text-ink-3 underline-offset-2 hover:underline">
+          Hide this
+        </button>
       </div>
-      {/* Actual checklist: a square checkbox that ticks when done + the item, in a
-          compact grid so all five fit without getting tall. */}
-      <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
-        {steps.map((s) => (
-          <div key={s.label} className="flex items-center gap-2">
-            <span
-              className={`grid h-4 w-4 shrink-0 place-items-center rounded border transition ${
-                s.done ? 'border-positive/50 bg-positive-tint text-positive' : 'border-line-hair bg-panel'
-              }`}
-            >
-              {s.done && <Check size={11} strokeWidth={3} />}
-            </span>
-            <span className={`text-[12px] ${s.done ? 'text-ink-dim' : 'text-ink-title'}`}>{s.label}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
+    ) : null;
+  }
+
+  // Putting the setup row away leaves the account line, which never had a way to be dismissed.
+  if (reader.hidden) return account ? <div className="overflow-hidden rounded-panel border border-line bg-panel">{account}</div> : null;
+
+  return <SimpleSetup status={status} footer={account} onHide={hide} visitor={demo} guide={guide} />;
 }

@@ -18,7 +18,7 @@ import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
 import type { SignalRow } from '@/types/scanner';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
-import { GettingStartedBanner } from '@/components/GettingStartedBanner';
+import { GettingStartedBanner, WhenNoTopRow } from '@/components/GettingStartedBanner';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { ProductTour } from '@/components/ProductTour';
 import { MarketContextStrip } from '@/components/MarketContextStrip';
@@ -384,7 +384,12 @@ export default async function OverviewPage() {
     },
   ];
 
-  sections.push(calmWidget('awards'), calmWidget('gov-caps'), calmWidget('themes'), calmWidget('setup'));
+  const setupWidget = calmWidget('setup');
+  sections.push(calmWidget('awards'), calmWidget('gov-caps'), calmWidget('themes'), {
+    ...setupWidget,
+    // Signed out, the row may already be at the top of Home: the widget then draws nothing.
+    node: setupStatus.signedIn ? setupWidget.node : <WhenNoTopRow>{setupWidget.node}</WhenNoTopRow>,
+  });
 
   return (
     <AppShell data={data}>
@@ -392,7 +397,7 @@ export default async function OverviewPage() {
         <ProductTour />
         <AlertsMutedNotice alerts={setupStatus.alerts} />
 
-        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner waitForTour />}
+        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner status={setupStatus} waitForTour />}
 
         {soloMode ? (
           <SoloCommandLayout
