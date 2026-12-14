@@ -259,7 +259,8 @@ export function TickerRow({
       )}
     </>
   );
-  const extra = Boolean(facts?.length) || below != null;
+  // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
+  const extra = Boolean(facts?.length) || Boolean(below);
   const look = `flex min-h-[52px] min-w-0 items-center gap-3 py-1.5 ${extra ? '' : 'border-b border-line last:border-b-0'}`;
   const head = href ? (
     <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>

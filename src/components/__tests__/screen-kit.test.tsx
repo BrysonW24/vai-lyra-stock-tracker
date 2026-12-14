@@ -209,6 +209,13 @@ describe('the gaps the screen builds found (14 Dec)', () => {
     expect(screen.getByRole('listitem').className).toBe('');
   });
 
+  it('keeps the one-line row when below is false, as `open && <More />` gives when shut', () => {
+    const open = false;
+    render(<ul><TickerRow symbol="AAPL" value="$230.10" below={open && <button type="button">More</button>} /></ul>);
+    expect(screen.getByRole('listitem').className).toBe('');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('holds rows in a list card, and a menu row takes an icon tile and an arrow with no value', () => {
     const { container } = render(
       <ListCard label="Account">
