@@ -6,6 +6,56 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.339.0] - 2026-12-14
+
+One setup row when you are signed in.
+
+### Changed
+
+- Signed in, Home's Getting started list is now the same Finish setting up row.
+
+## [0.338.0] - 2026-12-14
+
+One setup row on Home.
+
+### Changed
+
+- Signed out, Home has one Finish setting up row in place of two banners, so your book shows sooner.
+
+## [0.337.0] - 2026-12-14
+
+A green note after creating an account.
+
+### Changed
+
+- After you create an account, the check your email note is green.
+
+## [0.336.0] - 2026-12-14
+
+Account rows have icons.
+
+### Changed
+
+- Each row in the account list now has an icon and an arrow, so you can find the one you want at a glance.
+
+## [0.335.0] - 2026-12-14
+
+Steadier building blocks for the main screens.
+
+### Changed
+
+- Labels above big figures are a little larger and easier to read.
+- The one-time note about Simple and Full opens under the top bar and moves the page down, so it no longer hides the first line on a tablet.
+- A green notice says when something worked, such as a sign-in email on its way.
+
+## [0.334.1] - 2026-12-14
+
+A name you add again tells you its moves afresh.
+
+### Changed
+
+- If you remove a name from your watchlist and add it again, the 5%, 10%, 15% and 20% alerts are measured from the new price and are no longer held back by what you were told before.
+
 ## [0.334.0] - 2026-12-14
 
 Updates leads with the figures.
@@ -5450,7 +5500,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.334.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.339.0...HEAD
+[0.339.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.338.0...v0.339.0
+[0.338.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.337.0...v0.338.0
+[0.337.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.336.0...v0.337.0
+[0.336.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.335.0...v0.336.0
+[0.335.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.334.1...v0.335.0
+[0.334.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.334.0...v0.334.1
 [0.334.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.333.0...v0.334.0
 [0.333.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.332.0...v0.333.0
 [0.332.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.331.0...v0.332.0

@@ -69,13 +69,16 @@ test.describe('someone already set up', () => {
 
   test('adds a watch rule that survives a reload', async ({ page }) => {
     await page.goto('/watchlist');
-    await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
+    await page.getByPlaceholder('e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
+    // The row names the level as "target $460.00" until the price is read, then in the bar's "your $460.00 level".
+    const row = page.locator('[data-watch-list] > li', { hasText: 'AMD' });
+    const level = /(target|your) \$460\.00/;
+    await expect(row).toContainText(level);
 
     await page.reload();
-    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
+    await expect(row).toContainText(level);
     expect(await readLocal<Watch[]>(page, 'lyra.watchlist.items')).toEqual([
       expect.objectContaining({ symbol: 'AMD', targetBuyPrice: 460 }),
     ]);
@@ -91,7 +94,7 @@ test.describe('someone already set up', () => {
 
     const remove = page.getByRole('button', { name: 'Remove AMD' }).filter({ visible: true }).first();
     // On a phone, Remove sits behind the holding's More.
-    const openMore = () => page.locator('[data-holding-row]').filter({ hasText: 'AMD' }).locator('summary').click();
+    const openMore = () => page.locator('[data-view="list"] > li').filter({ hasText: 'AMD' }).locator('summary').click();
     await openMore();
     await expect(remove).toBeVisible();
     await page.reload();
@@ -171,7 +174,7 @@ test.describe('someone already set up', () => {
 
   test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
     await page.goto('/watchlist');
-    await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
+    await page.getByPlaceholder('e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('tbody').getByText('AMD').first()).toBeAttached();

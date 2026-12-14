@@ -17,7 +17,7 @@ const sample = demoDashboardData.watchlist[0];
 const card = (item: typeof sample) => {
   installMemoryStorage();
   const { container } = render(<WatchTriggers rows={[item]} signals={demoDashboardData.signals} soloMode={false} simple />);
-  return container.querySelector('[data-watch-list] [data-watch-row]') as HTMLElement;
+  return container.querySelector('[data-watch-list] > li') as HTMLElement;
 };
 
 describe('the Simple watchlist row leads with the level bar (A5)', () => {

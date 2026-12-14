@@ -32,7 +32,7 @@ describe('Solo names on the one list', () => {
     addLocalWatchItem({ symbol: 'COST' });
     const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
     await waitFor(() => expect(container.textContent).toContain('COST'));
-    expect(container.querySelector('[data-watch-row]')!.textContent).toContain('priced, not scored');
+    expect(container.querySelector('[data-watch-list] > li')!.textContent).toContain('priced, not scored');
     const source = render(<WatchlistSource bands="" cadence="" soloMode />);
     expect(source.container.textContent).toContain(SOLO_NOT_SCORED_NOTE);
   });
@@ -52,7 +52,7 @@ describe('Solo names on the one list', () => {
     window.addEventListener('lyra:watchlist-edit', (event) => seen.push((event as CustomEvent).detail), { once: true });
     const { container } = render(<WatchTriggers rows={[]} signals={[{ symbol: 'BHP.AX', companyName: 'BHP Group' } as never]} soloMode simple />);
     const edit = await screen.findByRole('button', { name: 'Edit watch rule for BHP.AX' });
-    const row = container.querySelector('[data-watch-row]')!;
+    const row = container.querySelector('[data-watch-list] > li')!;
     expect(row.textContent).toContain('BHP Group');
     expect(row.textContent).toContain('A$56.10');
     expect(row.textContent).toContain('+1.5% today');

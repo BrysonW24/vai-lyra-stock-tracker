@@ -290,6 +290,12 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.339.0  2026-12-14  One setup row when you are signed in
+0.338.0  2026-12-14  One setup row on Home
+0.337.0  2026-12-14  A green note after creating an account
+0.336.0  2026-12-14  Account rows have icons
+0.335.0  2026-12-14  Steadier building blocks for the main screens
+0.334.1  2026-12-14  A name you add again tells you its moves afresh
 0.334.0  2026-12-14  Updates leads with the figures
 0.333.0  2026-12-14  Edit and remove names on your account watchlist
 0.332.0  2026-12-14  A shorter Watchlist
@@ -794,7 +800,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(503 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(509 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

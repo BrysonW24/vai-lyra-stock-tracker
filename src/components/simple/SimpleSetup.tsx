@@ -138,9 +138,9 @@ export function SimpleSetup({
   const items: Item[] = all.filter((i) => (i.always || skipped !== null) && (i.id !== 'alerts' || (!soloMode && !visitor)));
 
   const doneCount = items.filter((i) => i.done).length;
-  // Solo keeps the answers in this browser. Until they have been read, a count would say
-  // "0 of 3 done" to someone who finished setup long ago (phone standard 3a).
-  if (!status.signedIn && local === null) {
+  // Some answers are kept in this browser: Solo's book, and for everyone the questions skipped, which
+  // add to the total. Until they have been read, a count would be wrong (phone standard 3a).
+  if (local === null) {
     return (
       <div aria-busy="true" className="flex min-h-11 items-center justify-between gap-3 rounded-panel border border-line px-4">
         <span data-skeleton className={`block h-4 w-32 ${SKELETON}`} />
