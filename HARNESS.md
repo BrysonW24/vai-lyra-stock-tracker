@@ -21,7 +21,7 @@ Two conventions carry the whole design:
 
 | Gate | Command | Enforces | Runs in |
 |---|---|---|---|
-| Version bump | `npm run check:version` | shippable change => `RELEASES` entry; `package.json`/`version.ts`/`CHANGELOG.md` lockstep; **a moved version must move UP vs origin/main** (two agent sessions share one tree - the version counter has no lock). Judges the version in the COMMITS BEING PUSHED, not the working tree. Test files are exempt (they ship nothing). | pre-push hook + CI `version-guard` |
+| Release record | `npm run check:version` | shippable change => a release note (`release-notes/<branch>.json`) or a `RELEASES` entry from `npm run release:stamp`; a waiting note is valid and is never dropped unreleased; a Production build refuses while one waits (`prebuild`); `package.json`/`version.ts`/`CHANGELOG.md` lockstep; **a moved version must move UP vs origin/main** (two agent sessions share one tree - the version counter has no lock). Judges the version in the COMMITS BEING PUSHED, not the working tree. Test files are exempt (they ship nothing). | pre-push hook + CI `version-guard` |
 | Onboarding parity | `npm run check:onboarding` | human + companion + agent onboarding surfaces match the codebase (stack, costs, env, routes, version) | CI |
 | Onboarding contract | `npm run check:onboarding-contract` | every onboarding answer is persisted, read back, and reaches the AI prompt; the core profile read never references a column newer than the baseline migration | CI |
 | Migration integrity | `npm run check:migrations` | unique version prefixes; no table created twice with different shapes (`create table if not exists` silently NO-OPs the second) | CI |
@@ -85,7 +85,7 @@ first in every session.
 
 - **Pre-push hook** (`.githooks/pre-push`, wired by `npm install` via the `prepare`
   script): blocks any push that changes shippable code (`src`/`supabase`/`workers`/
-  `public`/`content`/`sql`/`contracts`) without a version bump. Emergency bypass
+  `public`/`content`/`sql`/`contracts`) without a release note or a version bump. Emergency bypass
   `VD_SKIP_VERSION=1` exists; normal flow never uses it.
 - **CI** (`.github/workflows/ci.yml`) on every push/PR: version-guard (server-side, so
   the local hook cannot be dodged), type-check (strict TS, no `any`), lint, Vitest,
@@ -185,12 +185,12 @@ top systemic failure of the 2026-07-16 audit. Do not add one without wiring it.
    gates. New section => claim it in the map (the gate enforces this).
 3. **Execute, don't advise:** chains end with shipped, verified work. Placeholder copy,
    TODO scaffolds, and "recommendations" endings are failures.
-4. **Explain:** every ship carries a `RELEASES` entry a user can understand, and a
+4. **Explain:** every ship carries a release note a user can understand, and a
    session report stating what changed and the evidence why - with engine-owned numbers.
 5. **Never bypass:** no `VD_SKIP_VERSION`, no `--no-verify`, no deleted eval case to go
    green, no suppressed error. Read the actual failure; fix the root cause.
-6. **Finish:** all gates green, version bumped (`RELEASES` -> `npm run release` ->
-   commit -> push -> `npm run announce`), no uncommitted shippable code, remaining known
+6. **Finish:** all gates green, release note written (`release-notes/<branch>.json`;
+   versions are stamped on main before a deploy, then announced), no uncommitted shippable code, remaining known
    issues filed - not tribal memory.
 
 New here? [AGENT-ONBOARDING.md](AGENT-ONBOARDING.md) is the front door;
