@@ -10,3 +10,11 @@ export const BRIEFING_NOT_YET = 'The free evening briefing is not being sent yet
 export function briefingIsOn(): boolean {
   return process.env.FREE_BRIEFING_ENABLED?.trim() === '1';
 }
+
+/**
+ * Whether a subscriber is actually sent the briefing on Telegram or by email. Publishing it to
+ * /updates (above) sends nobody anything, so no send time is promised until this is on too.
+ */
+export function subscriberBriefingIsOn(): boolean {
+  return briefingIsOn() && process.env.SUBSCRIBER_BRIEFING_ENABLED?.trim() === '1';
+}

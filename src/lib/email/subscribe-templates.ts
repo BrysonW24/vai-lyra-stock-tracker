@@ -4,7 +4,7 @@
  * the gradient button so the CTA renders in clients that strip gradients. Every value that came
  * from the form is escaped before it is placed in markup.
  */
-import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
+import { BRIEFING_NOT_YET, BRIEFING_WHEN, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 
 export interface ConfirmEmailInput {
@@ -22,7 +22,7 @@ export interface EmailContent {
 export function confirmSubscriptionEmail({ confirmUrl, summary }: ConfirmEmailInput): EmailContent {
   const url = escapeHtml(confirmUrl);
   const what = escapeHtml(summary);
-  const live = briefingIsOn();
+  const live = subscriberBriefingIsOn();
   const intro = live ? `One tap and the AI briefing starts arriving ${BRIEFING_WHEN}` : `${BRIEFING_NOT_YET} One tap confirms your place for it`;
   const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F6F2;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <tr>
