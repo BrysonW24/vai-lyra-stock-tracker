@@ -1,8 +1,35 @@
-# Lyra docs system
+# Lyra documentation
 
-> **Purpose:** Master index of the Lyra (vdapp42 Stock Momentum Radar) documentation system - what each doc covers, where it lives, and the standards every doc must follow. | **Audience:** Engineers and agents working on Lyra. | **Status:** Active | **Owner:** Bryson Walter | **Last updated:** 2026-06-14
+> **Purpose** Guide to Lyra's setup, architecture and operations | **Audience** Readers and contributors | **Status** Active | **Owner** Bryson Walter | **Last updated** 2026-12-14
 
-Lyra is a research-first momentum console evolving into an AI-native, security-first, trading-bot-READY platform. Two invariants hold across every doc in this system:
+[Open Lyra](https://lyra.vivacityai.com.au) · [Try Solo](https://solo.lyra.vivacityai.com.au) · [Screen gallery](screens/README.md) · [Setup guide](walkthroughs/README.md)
+
+## Start with a phone
+
+<p align="center">
+  <a href="screens/solo-radar.png"><img src="screens/solo-radar.png" width="318" alt="Signal Radar in the running Solo app"></a>
+  <a href="screens/lyra-ticker.png"><img src="screens/lyra-ticker.png" width="318" alt="Price and score in the Lyra read-only demo"></a>
+</p>
+
+These are the running Solo and Lyra apps on 14 December 2026. [Follow the first scan](walkthroughs/README.md#find-the-reason-for-a-score) or [start a local copy](walkthroughs/02-run-it-yourself.md). The [gallery](screens/README.md#design-previews) also shows the proposed interface with sample data.
+
+## Choose a technical guide
+
+```text
+       Market data
+        /       \
+  Daily bars   Scanner
+      |           |
+      |        Database
+      |           |
+      v           v
+       Next.js API
+           |
+           v
+      Phone or web
+```
+
+Trace a figure through the [data flow](../DATA-FLOW.md), check the [score calculation](walkthroughs/05-understand-the-score.md) or read the [system overview](architecture/system-overview.md). Two rules apply throughout Lyra.
 
 1. **No live broker execution exists or may be implied to exist.** The only broker adapter is `NullBrokerAdapter` (`src/lib/trading/broker-adapter.interface.ts`), which refuses everything.
 2. **LLMs never generate orders or originate decisions.** Deterministic code decides; AI only explains. Research, not advice.
