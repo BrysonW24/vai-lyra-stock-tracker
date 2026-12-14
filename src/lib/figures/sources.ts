@@ -16,7 +16,7 @@ export interface FigureSourceText {
 export const FIGURE_SOURCES: Record<string, FigureSourceText> = {
   A01: {
     source: 'Yahoo Finance market prices used by Lyra.',
-    how: 'The latest price available to Lyra for this ticker. The price tile shows the session and marks older prices.',
+    how: 'The latest price available to Lyra for this ticker. The price card at the top of the page shows the session and marks older prices.',
     age: 'Timing depends on the available market data and the exchange session.',
   },
   A03: {

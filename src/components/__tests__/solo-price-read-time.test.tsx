@@ -21,11 +21,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('Solo ticker page', () => {
   it('says what the price is as of and when it was fetched, with no scan wording', () => {
-    const html = renderToStaticMarkup(<TickerDetail signal={read} intel={intel} />);
-    expect(html).toContain('Price as of');
-    expect(html).toContain('Latest daily close');
-    expect(html).toContain('fetched');
-    expect(html).toContain('4 minutes ago');
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...read, priceDay: '2026-12-11' }} intel={intel} />);
+    expect(html).toContain('At the close, Fri 11 Dec');
+    expect(html).toMatch(/Prices: Yahoo Finance, read (\d{1,2} [A-Z][a-z]{2}, )?\d{1,2}:\d{2}(am|pm)/);
     expect(html).not.toMatch(/last scan|previous scan|two scans/i);
   });
 
@@ -38,14 +36,15 @@ describe('Solo ticker page', () => {
 
   it('claims no read time for a sample row', () => {
     const html = renderToStaticMarkup(<TickerDetail signal={{ ...sample, sample: true }} intel={intel} />);
-    expect(html).toContain('Sample, not read');
+    expect(html).toMatch(/Prices did not load just\snow\./);
+    expect(html).not.toMatch(/read \d/);
     expect(html).not.toMatch(/months ago/);
   });
 
   it('on an account, a score read from daily prices says price read and previous day, not scan', () => {
     // The normal account row: data.ts overlays the daily recompute on every database row (scoredOn: 'daily').
-    const html = renderToStaticMarkup(<TickerDetail signal={{ ...read, scoredOn: 'daily' }} intel={{ ...intel, pageMode: 'supabase' }} />);
-    expect(html).toContain('Price as of');
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...read, scoredOn: 'daily', priceDay: '2026-12-11' }} intel={{ ...intel, pageMode: 'supabase' }} />);
+    expect(html).toContain('At the close, Fri 11 Dec');
     expect(html).toContain('Since the previous day');
     expect(html).not.toMatch(/last scan|previous hourly scan|two scans/i);
   });

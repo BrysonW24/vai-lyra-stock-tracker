@@ -23,8 +23,8 @@ vi.mock('@/components/TickerChartView', () => ({ TickerChartView: () => null }))
 vi.mock('@/components/TickerDetail', async () => {
   const { TickerInsightsPanel } = await import('@/components/tickers/TickerInsightsPanel');
   type Props = React.ComponentProps<typeof TickerInsightsPanel>;
-  return { TickerDetail: ({ signal, intel, chart }: { chart: React.ReactNode; signal: Props['signal']; intel: Omit<Props, 'signal'> }) =>
-    <><h1>{signal.symbol}</h1>{chart}<TickerInsightsPanel signal={signal} {...intel} /></> };
+  return { TickerDetail: ({ signal, intel, chart, more }: { chart: React.ReactNode; more: React.ReactNode; signal: Props['signal']; intel: Omit<Props, 'signal'> }) =>
+    <><h1>{signal.symbol}</h1>{chart}<TickerInsightsPanel signal={signal} {...intel} />{more}</> };
 });
 
 beforeEach(() => vi.clearAllMocks());
