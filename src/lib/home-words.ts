@@ -32,10 +32,15 @@ const INDUSTRY: Record<string, string> = {
   fintech_tech: 'Payments',
 };
 
+/** The sector in one plain word, or undefined when it has none. */
+export function industryOf(data: Pick<DashboardData, 'tickers'>, symbol: string): string | undefined {
+  const category = data.tickers.find((ticker) => ticker.symbol === symbol)?.category;
+  return category ? INDUSTRY[category] : undefined;
+}
+
 /** "Texas Instruments · Chips"; the name alone when its sector has no plain word. */
 export function companyLine(data: Pick<DashboardData, 'tickers'>, symbol: string, company: string): string {
-  const category = data.tickers.find((ticker) => ticker.symbol === symbol)?.category;
-  const industry = category ? INDUSTRY[category] : undefined;
+  const industry = industryOf(data, symbol);
   const name = company === symbol ? '' : company;
   return [name, industry].filter(Boolean).join(' · ');
 }

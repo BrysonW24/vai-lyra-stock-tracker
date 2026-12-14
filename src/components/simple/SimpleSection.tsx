@@ -18,6 +18,7 @@ export function SimpleSection({
   chip,
   label,
   children,
+  bare = false,
 }: {
   title: string;
   icon?: LucideIcon;
@@ -34,10 +35,12 @@ export function SimpleSection({
   label?: ReactNode;
   /** Leave out for a widget that is one line: its name and `sub`. */
   children?: ReactNode;
+  /** The body draws its own edge and padding (a kit piece such as the mover pair). */
+  bare?: boolean;
 }) {
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className={`flex min-h-[52px] items-center gap-3 py-1 pl-3 pr-1 ${children || label ? 'border-b border-line' : ''}`}>
+      <div className={`flex min-h-[52px] items-center gap-3 py-1 pl-3 pr-1 ${(children || label) && !bare ? 'border-b border-line' : ''}`}>
         {icon ? <IconTile icon={icon} group={group} /> : null}
         <div className="min-w-0 flex-1 py-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -57,7 +60,7 @@ export function SimpleSection({
           </Link>
         )}
       </div>
-      {(children || label) && (
+      {bare ? children : (children || label) && (
         <div className="px-4 py-2">
           {label}
           {children}

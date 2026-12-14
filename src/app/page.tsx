@@ -51,6 +51,7 @@ import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
+import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
@@ -211,6 +212,8 @@ export default async function OverviewPage() {
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
     calmWidget('book'),
     calmWidget('watching'),
+    // Telegram links to an account, so Solo (no database) has nothing to connect.
+    { id: 'telegram', node: soloMode ? null : <TelegramOffer connected={account.telegramConnected} /> },
     calmWidget('setups'),
     calmWidget('movers'),
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
