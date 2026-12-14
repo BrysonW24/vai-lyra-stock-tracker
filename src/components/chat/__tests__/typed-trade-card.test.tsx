@@ -49,8 +49,8 @@ describe('ChatWidget trade card', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(screen.getAllByText('Confirm', { selector: 'button' })).toHaveLength(2));
     expect(gradient()).toEqual([screen.getAllByText('Confirm', { selector: 'button' })[1]]);
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
-    expect(gradient()).toEqual([screen.getByRole('button', { name: 'Send' })]);
+    fireEvent.click(screen.getByLabelText('New chat'));
+    expect(gradient()).toEqual([screen.getByLabelText('Send')]);
   });
 
   it('says the typed count and price before and after Confirm, and posts them', async () => {
