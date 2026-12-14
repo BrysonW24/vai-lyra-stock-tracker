@@ -32,11 +32,12 @@ export function SimpleSection({
   chip?: ReactNode;
   /** The one Example / Sample / Stale label, directly under the title and above the figures. */
   label?: ReactNode;
-  children: ReactNode;
+  /** Leave out for a widget that is one line: its name and `sub`. */
+  children?: ReactNode;
 }) {
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex min-h-[52px] items-center gap-3 border-b border-line py-1 pl-3 pr-1">
+      <div className={`flex min-h-[52px] items-center gap-3 py-1 pl-3 pr-1 ${children || label ? 'border-b border-line' : ''}`}>
         {icon ? <IconTile icon={icon} group={group} /> : null}
         <div className="min-w-0 flex-1 py-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -56,10 +57,12 @@ export function SimpleSection({
           </Link>
         )}
       </div>
-      <div className="px-4 py-2">
-        {label}
-        {children}
-      </div>
+      {(children || label) && (
+        <div className="px-4 py-2">
+          {label}
+          {children}
+        </div>
+      )}
     </section>
   );
 }

@@ -51,6 +51,8 @@ import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
+import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
+import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
@@ -72,7 +74,7 @@ export default async function OverviewPage() {
   );
   // These four are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, awards] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, awards, account] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -90,6 +92,7 @@ export default async function OverviewPage() {
     // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
     getFxRatesLive().catch(() => null),
     resolveGovAwards().catch(() => null),
+    getHomeAccount(),
   ]);
 
   // Small caps whose backing profile names a GOVERNMENT body - the join the founder
@@ -216,6 +219,7 @@ export default async function OverviewPage() {
     // page payload even though the tape never drew them.
     { id: 'news-tape', node: <IntelligenceTicker feed={orientationNews} source={intel?.source ?? 'sample'} pageMode={data.mode} /> },
     calmWidget('coming-up'),
+    { id: 'alerts', node: <SimpleAlerts names={account.alertNames} /> },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
@@ -410,7 +414,7 @@ export default async function OverviewPage() {
           <CommandLayout sections={sections} leading={<HomeDate />} />
         )}
 
-        <HomeFootLink />
+        <HomeFootLink data={data} />
       </div>
     </AppShell>
   );

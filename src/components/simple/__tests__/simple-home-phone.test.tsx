@@ -175,12 +175,12 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(html).not.toContain('$0.00');
   });
 
-  it('Solo: an empty book, once read, is one sentence and one 44px action', () => {
-    render(<SimpleBook data={solo} />);
-    expect(screen.getByText(/No holdings yet/)).toBeTruthy();
-    const action = screen.getByRole('link', { name: 'Add what you own' });
-    expect(action.className).toContain('min-h-11');
-    expect(action.getAttribute('href')).toBe('/onboarding?beat=holdings&only=1');
+  it('Solo: an empty book, once read, is one quiet line with no button', () => {
+    const { container } = render(<SimpleBook data={solo} />);
+    expect(screen.getByText('Nothing added yet')).toBeTruthy();
+    // The one setup row carries "Add what you own"; the empty widget only opens Portfolio.
+    expect([...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/portfolio']);
+    expect(container.querySelector('button')).toBeNull();
   });
 
   it('Solo: a saved holding shows a skeleton until its price read has ended, never $0.00 or "not priced"', () => {
@@ -194,7 +194,8 @@ describe('nothing is stated before it is known (V4-127)', () => {
     rerender(<SimpleBook data={solo} />);
     expect(container.querySelector('[data-skeleton]')).toBeNull();
     expect(container.textContent).toContain('A$773.00');
-    expect(container.textContent).toContain('BHP.AX');
+    // One total: the holdings themselves are on Portfolio.
+    expect(container.querySelector('li')).toBeNull();
   });
 });
 
@@ -276,7 +277,8 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
       act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
 
       expect(container.querySelector('[data-skeleton]')).toBeNull();
-      expect(screen.getByRole('status').textContent).toBe("Reading BHP.AX's price. It is not in the total above yet.");
+      expect(screen.getByRole('status').textContent).toBe("Reading BHP.AX's price.");
+      expect(container.textContent).toContain('No total while a price is missing.');
       expect(container.textContent).not.toMatch(/not priced|could not read|\$0\.00/i);
     } finally {
       vi.useRealTimers();
@@ -288,12 +290,12 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     quotes.current = { 'BHP.AX': { currency: null, splitsRead: 'failed' } };
     const { container } = render(<SimpleBook data={solo} />);
 
-    expect(screen.getByText("Could not read BHP.AX's price just now. It is not in the total above.")).toBeTruthy();
+    expect(screen.getByText("Could not read BHP.AX's price just now.")).toBeTruthy();
+    expect(container.textContent).toContain('No total while a price is missing.');
     expect(container.textContent).not.toMatch(/holding not priced|Reading|\$0\.00/);
-    expect(container.textContent).toContain('Not priced yet');
   });
 
-  it('names each holding by why it has no price, and totals the rest', () => {
+  it('names each holding by why it has no price, and builds no total from the rest', () => {
     store([BHP, { symbol: 'CBA.AX', quantity: 2, averageBuyPrice: 100 }, { symbol: 'WES.AX', quantity: 1, averageBuyPrice: 50 }, { symbol: 'OLD', quantity: 1, averageBuyPrice: 5 }]);
     quotes.current = {
       'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' },
@@ -304,7 +306,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     try {
       const { container } = render(<SimpleBook data={solo} />);
       act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
-      expect(container.textContent).toContain('A$773.00');
+      expect(container.textContent).not.toContain('A$773.00');
       expect(container.textContent).toContain("Reading WES.AX's price.");
       expect(container.textContent).toContain("Could not read CBA.AX's price just now.");
       expect(container.textContent).toContain('No longer covered, so not priced: OLD.');

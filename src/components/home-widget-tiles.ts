@@ -39,6 +39,7 @@ export const HOME_WIDGET_TILES: Record<string, [LucideIcon, TileGroup]> = {
   book: [Briefcase, 'desk'],
   watching: [Eye, 'desk'],
   'coming-up': [CalendarDays, 'desk'],
+  alerts: [Bell, 'desk'],
   'daily-brief': [Briefcase, 'desk'],
   'goal-cockpit': [Flag, 'desk'],
   charts: [PieChart, 'desk'],

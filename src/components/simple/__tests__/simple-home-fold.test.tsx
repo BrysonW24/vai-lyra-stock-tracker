@@ -13,7 +13,7 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 const failures = vi.hoisted(() => ({ watch: false, story: false }));
 vi.mock('@/components/simple/SimpleWatching', () => ({ SimpleWatching: () => {
   if (failures.watch) throw new Error('watch card failed');
-  return <section data-testid="watch">watch</section>;
+  return <section data-testid="watch">Names you watch</section>;
 } }));
 vi.mock('@/components/market-story/MarketStoryCard', () => ({ MarketStoryCard: () => {
   if (failures.story) throw new Error('story card failed');
@@ -52,7 +52,7 @@ describe('the lower modules are off the first home until added (V5-027, V5-045)'
       failures.story = true;
       saveLayout(['watching', 'book', 'market-story']);
       const { container } = view();
-      const watch = within(container).getByText('Names you watch').closest('section') as HTMLElement;
+      const watch = container.querySelector('[data-widget="watching"]') as HTMLElement;
       const market = container.querySelector('[data-widget="market-story"]') as HTMLElement;
       expect(within(watch).getByText('This part did not load.')).toBeTruthy();
       expect(within(market).getByText('This part did not load.')).toBeTruthy();

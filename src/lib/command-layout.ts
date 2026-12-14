@@ -40,6 +40,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   movers: { label: 'What moved', group: 'markets', on: true },
   'news-tape': { label: 'News tape', group: 'markets', on: true, wide: true },
   'coming-up': { label: 'Coming up', group: 'markets', on: true },
+  alerts: { label: 'Your alerts', group: 'money', on: true },
   'au-tape': { label: 'Australia tape', hint: 'cash rate, prices, the dollar', group: 'markets', on: 'australia', wide: true },
 
   'market-story': { label: "Today's market story", group: 'markets' },

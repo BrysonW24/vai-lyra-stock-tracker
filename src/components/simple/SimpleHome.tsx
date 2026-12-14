@@ -1,7 +1,7 @@
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ArrowUpDown, Briefcase, CalendarDays, Eye, Landmark, Layers, Sprout, Target } from 'lucide-react';
+import { ArrowUpDown, CalendarDays, Landmark, Layers, Sprout } from 'lucide-react';
 import { SourceLine, TickerRow } from '@/components/ScreenKit';
 import type { CommandSectionNode } from '@/components/CommandLayout';
 import type { DashboardData } from '@/types/scanner';
@@ -17,6 +17,8 @@ import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/sim
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
+import { SimpleSetups } from '@/components/simple/SimpleSetups';
+import { latestSession } from '@/lib/home-words';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 
@@ -31,15 +33,6 @@ import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
  * Every card obeys the standing sample-data rule - live rows render as data, sample rows only
  * on the demo tour under a label, and a live surface with no feed says so instead of inventing one.
  */
-
-/** The names setting up now, strong setups first, then by score. A name with no signal is not one. */
-function topSetups(data: DashboardData) {
-  const rank = (status: string) => (status === 'strong_setup' ? 0 : 1);
-  return data.signals
-    .filter((signal) => !signal.sample && (signal.status === 'strong_setup' || signal.status === 'watchlist_setup') && Number.isFinite(signal.score))
-    .sort((a, b) => rank(a.status) - rank(b.status) || b.score - a.score)
-    .slice(0, 3);
-}
 
 /**
  * Row 519, audit A2: "what moved" in three lines at most, from the scan's own quotes. Used when there
@@ -69,11 +62,12 @@ const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
   cooling: { term: 'Cooling', what: 'Interest and investment are slowing.' },
 };
 
-/** The one small line under the widgets: that this is research, and the link to how it works. */
-export function HomeFootLink() {
+/** The one small line under the widgets: which close the figures are from, that this is research, and how it works. */
+export function HomeFootLink({ data }: { data?: DashboardData }) {
+  const session = data ? latestSession(data) : null;
   return (
     <div className="px-1 pt-1">
-      <SourceLine />
+      <SourceLine source={session ? (session.open ? 'Session open' : `${session.day}'s close`) : undefined} />
     </div>
   );
 }
@@ -114,7 +108,6 @@ export function homeWidgets({
   economySlot,
   comingUpSlot,
 }: SimpleHomeProps): CommandSectionNode[] {
-  const setups = topSetups(data);
   const movers = topMovers(data);
   const awardCheckDate = awardsFetchedAt && (awardsSource === 'live' || awardsSource === 'none')
     ? awardDate(awardsFetchedAt)
@@ -124,56 +117,9 @@ export function homeWidgets({
     .slice(0, 3);
 
   return [
-    {
-      id: 'book',
-      node: (
-        <SimpleSection title="Your book" icon={Briefcase} href="/portfolio" linkLabel="Open portfolio">
-          <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
-        </SimpleSection>
-      ),
-    },
-    {
-      id: 'watching',
-      node: (
-        <SimpleSection title="Names you watch" icon={Eye} href="/watchlist" linkLabel="Open watchlist">
-          <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
-        </SimpleSection>
-      ),
-    },
-    {
-      id: 'setups',
-      node: (
-        <SimpleSection
-          title="Setups turning up"
-          icon={Target}
-          group="research"
-          href="/radar"
-          linkLabel="Open radar"
-          label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
-        >
-          {data.unavailable ? (
-            <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>
-          ) : setups.length === 0 ? (
-            <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
-          ) : (
-            <ul>
-              {setups.map((signal) => (
-                <TickerRow
-                  key={signal.symbol}
-                  symbol={signal.symbol}
-                  company={signal.companyName}
-                  score={signal.score}
-                  word
-                  note={<AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />}
-                  href={`/tickers/${signal.symbol}`}
-                  prefetch={false}
-                />
-              ))}
-            </ul>
-          )}
-        </SimpleSection>
-      ),
-    },
+    { id: 'book', node: <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary> },
+    { id: 'watching', node: <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary> },
+    { id: 'setups', node: <CardErrorBoundary><SimpleSetups data={data} /></CardErrorBoundary> },
     {
       // With no real move to show there is no card at all: an empty box only said it was empty.
       id: 'movers',
@@ -205,10 +151,8 @@ export function homeWidgets({
     },
     {
       id: 'coming-up',
-      node: (
-        <SimpleSection title="Coming up" icon={CalendarDays} href="/calendar" linkLabel="Open calendar">
-          {comingUpSlot ?? <p className="text-sm text-ink-2">Checking upcoming events…</p>}
-        </SimpleSection>
+      node: comingUpSlot ?? (
+        <SimpleSection title="Coming up" icon={CalendarDays} href="/calendar" linkLabel="Open calendar" sub="Checking upcoming events" />
       ),
     },
     { id: 'setup', node: <SimpleSetup status={setupStatus} /> },
