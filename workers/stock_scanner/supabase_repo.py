@@ -486,11 +486,13 @@ class SupabaseRepository:
         ).execute()
         return len(overlays)
 
-    def recently_alerted(self, symbol: str, alert_type: str, cooldown_hours: int, user_id: str | None = None) -> bool:
+    def recently_alerted(self, symbol: str, alert_type: str, cooldown_hours: int, user_id: str | None = None, not_before: str | None = None) -> bool:
         if not self.client:
             return False
 
         since = datetime.now(timezone.utc) - timedelta(hours=cooldown_hours)
+        if not_before:  # an alert from before the name was (re)added starts no cooldown for it now
+            since = max(since, datetime.fromisoformat(not_before.replace("Z", "+00:00")))
         query = (
             self.client.table("stock_alerts")
             .select("id")
@@ -507,6 +509,21 @@ class SupabaseRepository:
         if user_id is not None:
             query = query.eq("user_id", user_id)
         result = query.limit(1).execute()
+        return bool(result.data)
+
+    def told_before(self, user_id: str, dedupe_key: str, before: str) -> bool:
+        """Whether the router already held an event under this key for this account before that time."""
+        if not self.client:
+            return False
+        result = (
+            self.client.table("notification_events")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("dedupe_key", dedupe_key)
+            .lt("created_at", before)
+            .limit(1)
+            .execute()
+        )
         return bool(result.data)
 
     def save_alert(
