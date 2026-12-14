@@ -336,6 +336,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </div>
     )}
 
+      <PageHeader title="Portfolio" />
       {!bookRead && (
         <section className="terminal-panel rounded-cell p-3" aria-busy aria-label="Portfolio total">
           <span data-skeleton className={`block h-4 w-24 ${SKELETON}`} />
@@ -343,7 +344,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           <span className="sr-only">Loading your holdings</span>
         </section>
       )}
-      <PageHeader title="Portfolio" />
       {empty && (
         <EmptyState
           icon={Briefcase}
@@ -411,6 +411,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 </div>
               ))}
             </dl>
+            {soloMode && holdings.some((holding) => holding.scanned === false) && (
+              <p className="mt-2 text-sm text-ink-3">
+                Names outside Lyra&apos;s scan are priced but not scored on Solo. With an account, Lyra scores names you add
+                after a successful scan, when it can read their price history. Scheduled scans are attempted twice an hour;
+                the score shown uses daily bars and alerts use the scan&apos;s stored bars.
+              </p>
+            )}
             {!pricesPending && sinceBought.some((line) => line.known) && (
               <p data-gain-gloss className="mt-2 text-sm text-ink-3">
                 Gain is on the {costBasisText(totals.filter((t) => Number.isFinite(t.pnl)), formatCurrency)} you paid, as if sold today, before tax. Prices only, no dividends.
@@ -425,7 +432,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       <section className="grid gap-3">
         {bookRead && !empty && (
         <div className="overflow-hidden rounded-panel border border-line bg-panel">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 max-md:hidden">
             <div className="min-w-0 flex-1 basis-64">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio holdings</h2>
             {/* Provenance copy matches the mode - Solo rows are computed on-device, not
@@ -458,13 +465,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           )}
 
             <>
-              {soloMode && holdings.some((holding) => holding.scanned === false) && (
-                <p className="border-b border-line px-3 py-2 font-mono text-[11px] text-ink-3">
-                  Names outside Lyra&apos;s scan are priced but not scored on Solo. With an account, Lyra scores names you add
-                  after a successful scan, when it can read their price history. Scheduled scans are attempted twice an hour;
-                  the score shown uses daily bars and alerts use the scan&apos;s stored bars.
-                </p>
-              )}
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
               <div ref={tableBox} className={FIT_BOX}>
               <div data-view="table" className={`relative ${TABLE_FROM} overflow-x-auto`}>
@@ -606,7 +606,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       <p className={`break-words text-sm leading-5 ${plan.due ? 'text-accent' : 'text-ink-2'}`}>{plan.text}</p>
                       {!waitingFor(holding) && (
                         <p className="text-sm text-ink-3">
-                          {weightText(holding)} of book · <span className={gainTone(holding)}>{hasCost(holding) ? `${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}` : NO_COST}</span>
+                          {weightText(holding)}{weightText(holding).includes('%') ? ' of book' : ''} · <span className={gainTone(holding)}>{!hasCost(holding) ? NO_COST : Number.isFinite(holding.unrealisedPnlPercent) ? `${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}` : 'gain not read yet'}</span>
                           {holding.retired ? ' · no longer covered, not priced' : holding.scanned === false ? ' · priced, not scored' : ''}
                         </p>
                       )}
