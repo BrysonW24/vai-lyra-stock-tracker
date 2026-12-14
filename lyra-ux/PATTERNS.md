@@ -129,6 +129,17 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Field heights: the sign-in, setup and subscribe renders draw a 48px box, which is what `TextField`
   and `SelectField` draw. Watchlist, the alerts sheet, Ask, the desk plan and the practice pages draw
   44px: a lane matching one of those asks the kit for a compact size rather than overriding it.
+- For Watchlist and Portfolio (15 Dec, from their renders, after Lyra-comms' ruling that a render
+  wins over an older kit ruling): `HeadlineFigure` draws the figure at 34px bold as every render
+  does, takes no label for a count, a `unit` word and `tags` beside the figure ("4 watching"), and
+  `lines` under it, each a toned figure and muted words, the first at 16px and the rest at 14px.
+  `change` now sits on its own line at 16px. It is all spans, so it can sit inside the count's link
+  or button. `EmptyState` without an icon is the renders' form: a 20px bold line, a muted line, an
+  optional button and a link. `SourceLine words` is the screen's own words then "How it works", with
+  no disclaimer; the link follows a full stop with a space, otherwise a middle dot. The small-capitals
+  label is tracked at 0.08em, as all 100 renders draw it.
+- The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
+  are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no
   dependable winner in the stylesheet. Leave padding and size to the kit.
 - Not built yet: the bottom bar, option card, step progress and Lyra's answer bubble are drawn in

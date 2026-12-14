@@ -58,10 +58,52 @@ describe('Action', () => {
 });
 
 describe('HeadlineFigure', () => {
-  it('shows the label, number, change and one muted line, in that order', () => {
+  it('shows the label, number, change and one muted line, in that order, the change on its own line', () => {
     const { container } = render(<HeadlineFigure label="Price" value="$182.40" change="+1.2% today" tone="up" note="At the close, 12 Dec" />);
-    expect([...container.querySelectorAll('p, span')].map((part) => part.textContent)).toEqual(['Price', '$182.40+1.2% today', '$182.40', '+1.2% today', 'At the close, 12 Dec']);
+    const figure = container.firstElementChild as HTMLElement;
+    expect([...figure.children].map((part) => part.textContent)).toEqual(['Price', '$182.40', '+1.2% today', 'At the close, 12 Dec']);
     expect(screen.getByText('+1.2% today').className).toContain('text-positive');
+    expect(screen.getByText('+1.2% today').className).toContain('block');
+  });
+
+  it('draws the figure at 34px bold, as every render does', () => {
+    render(<HeadlineFigure label="Total value" value="$10,078" />);
+    const value = screen.getByText('$10,078');
+    expect(value.className).toContain('text-figure');
+    expect(value.className).toContain('font-bold');
+    expect(value.className).toContain('tracking-[-0.02em]');
+  });
+
+  it('counts without a label, with a unit and tags, in spans only so it fits inside a button', () => {
+    const { container } = render(
+      <button type="button">
+        <HeadlineFigure value="4" unit="watching" tags={<><Tag kind="caution">1 near your level</Tag> <Tag kind="good">1 strong</Tag></>} />
+      </button>,
+    );
+    expect(screen.getByRole('button').textContent?.replace(/\s+/g, ' ')).toBe('4watching1 near your level 1 strong');
+    expect(container.querySelector('button p, button div')).toBeNull();
+    expect(screen.getByText('watching').className).toContain('text-body');
+  });
+
+  it('puts toned lines under the figure: the first at 16px, the rest at 14px, words muted, flat in ink', () => {
+    render(
+      <HeadlineFigure
+        label="Total value"
+        value="$10,078"
+        lines={[
+          { figure: '+$58 (+0.6%)', tone: 'up', words: 'today' },
+          { figure: '+$892 (+9.7%)', tone: 'up', words: 'since you bought' },
+          { figure: '$0 (0.0%)', words: 'this week' },
+        ]}
+      />,
+    );
+    const today = screen.getByText('+$58 (+0.6%)');
+    expect(today.className).toContain('text-positive');
+    expect(today.parentElement?.className).toContain('text-body');
+    expect(screen.getByText('+$892 (+9.7%)').parentElement?.className).toContain('text-sub');
+    expect(screen.getByText('today').className).toContain('text-ink-3');
+    expect(screen.getByText('$0 (0.0%)').className).toContain('text-ink');
+    expect(screen.getByText('$0 (0.0%)').className).not.toContain('text-ink-2');
   });
 
   it('draws nothing for a change or note it was not given', () => {
@@ -82,6 +124,26 @@ describe('PlainRow', () => {
   it('opens its page when it has one', () => {
     render(<ul><PlainRow name="NVDA" value="61" href="/tickers/NVDA" /></ul>);
     expect(screen.getByRole('link', { name: /NVDA/ }).getAttribute('href')).toBe('/tickers/NVDA');
+  });
+});
+
+describe('SourceLine in the screen\'s own words (Watchlist and Portfolio renders)', () => {
+  it('drops the fixed disclaimer and follows a full stop with a space', () => {
+    const { container } = render(<SourceLine words="Prices at the last close, Fri 11 Dec." />);
+    expect(container.textContent).toBe('Prices at the last close, Fri 11 Dec. How it works');
+    expect(container.textContent).not.toContain('advice');
+  });
+
+  it('joins words with no full stop by a middle dot', () => {
+    const { container } = render(<SourceLine words="Prices at the last close, Fri 11 Dec" />);
+    expect(container.textContent).toBe('Prices at the last close, Fri 11 Dec · How it works');
+  });
+
+  it('draws the link blue and keeps its underline, since the blue and the grey are the same lightness', () => {
+    render(<SourceLine words="Scores update twice an hour." />);
+    const link = screen.getByRole('link', { name: 'How it works' });
+    expect(link.className).toContain('text-blue-info');
+    expect(link.className).toContain('underline');
   });
 });
 
@@ -187,6 +249,19 @@ describe('rulings from the render review', () => {
     expect(container.textContent).toBe('Score 78StrongScore 64WatchScore 55');
   });
 
+  it('without an icon, is a bold line, a muted line, a button and a link, as the renders draw it', () => {
+    const { container } = render(
+      <EmptyState line="No holdings yet." second="Add one to see what it is worth." action={<Action wide>Add holding</Action>} link={{ label: 'Import from a broker', href: '/holdings/import' }} />,
+    );
+    expect(container.textContent).toBe('No holdings yet.Add one to see what it is worth.Add holdingImport from a broker');
+    expect(screen.getByText('No holdings yet.').className).toContain('text-title');
+    expect(screen.getByText('No holdings yet.').className).toContain('font-bold');
+    expect(screen.getByText('Add one to see what it is worth.').className).toContain('text-ink-3');
+    expect(screen.getByRole('link', { name: 'Import from a broker' }).getAttribute('href')).toBe('/holdings/import');
+    expect(screen.getByRole('link', { name: 'Import from a broker' }).className).toContain('min-h-11');
+    expect(container.querySelector('[aria-hidden]')).toBeNull();
+  });
+
   it('an empty state is one line and one button', () => {
     const { container } = render(<EmptyState icon={Briefcase} line="Nothing on your watchlist yet" action={<Action>Add a name</Action>} />);
     expect(container.textContent).toBe('Nothing on your watchlist yetAdd a name');
@@ -205,6 +280,7 @@ describe('the gaps the screen builds found (14 Dec)', () => {
     const { container } = render(<><HeadlineFigure label="Your book" value="$12,400" /><GroupLabel>Today</GroupLabel></>);
     expect(container.innerHTML).not.toContain('text-[11px]');
     expect(screen.getByText('Your book').className).toContain('text-xs');
+    expect(screen.getByText('Your book').className).toContain('tracking-[0.08em]');
     expect(screen.getByRole('heading', { name: 'Today' }).className).toContain('text-xs');
   });
 

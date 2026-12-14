@@ -73,6 +73,8 @@ export function VisualShowcase() {
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
       {frame('Comparison', <CompareTable caption="Example comparison of three names" names={['NVDA', 'AMD', 'ADBE']} rows={[{ measure: 'Score', values: [{ text: '78' }, { text: '61' }, { text: '34' }] }, { measure: 'Today', values: [{ text: '+2.3%', tone: 'up' }, { text: '-1.1%', tone: 'down' }, { text: '0.0%' }] }]} />)}
       {frame('Source line', <SourceLine source="Example prices, read 4:00pm" />)}
+      {frame('Headline count, figure lines', <div className="grid gap-4"><HeadlineFigure value="4" unit="watching" tags={<><Tag kind="caution">Example: 1 near your level</Tag><Tag kind="good">1 strong</Tag></>} /><HeadlineFigure label="Total value" value="$10,078" lines={[{ figure: '+$58 (+0.6%)', tone: 'up', words: 'today' }, { figure: '+$892 (+9.7%)', tone: 'up', words: 'since you bought' }]} /></div>)}
+      {frame('Empty state as drawn, own source words', <div className="grid gap-3"><EmptyState line="Example: no holdings yet." second="Add one to see what it is worth." action={<Action wide>Add holding</Action>} link={{ label: 'Import from a broker', href: '/visual-library' }} /><SourceLine words="Example prices at the last close, Fri 11 Dec." /></div>)}
       {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
     </div>
   </main>;

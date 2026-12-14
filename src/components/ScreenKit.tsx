@@ -46,31 +46,65 @@ export function Action({ children, quiet = false, wide = false, block = false, c
 const TONE = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink-2' } as const;
 
 /** The kit's small capitals label: 12px, the floor. The older statLabelClass is 11px and stays for old screens. */
-export const kitLabelClass = 'text-xs font-semibold uppercase tracking-[0.14em] text-ink-3';
+export const kitLabelClass = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3';
 
 /** Label, big number, change and one muted line. The caller formats every figure. */
+/** A line under the headline figure: a toned figure, then muted words ("+$58 (+0.6%)" "today"). */
+export type FigureLine = { figure: string; tone?: keyof typeof TONE; words?: string };
+
+/** A headline line's figure: green or red when it moved; ink, not grey, when flat. */
+const lineTone = (tone: keyof typeof TONE = 'flat') => (tone === 'flat' ? 'text-ink' : TONE[tone]);
+
+/**
+ * The number a screen is about, as the renders draw it (.fig, .hero): an optional small-capitals label,
+ * the figure at 34px, an optional unit word and tags beside it ("4 watching", "1 strong"), then lines
+ * under it: `change` (16px, toned), `lines` (the first 16px, the rest 14px, each a toned figure and
+ * muted words) and a 12px note. All spans, so it can sit inside a link or a button.
+ */
 export function HeadlineFigure({
   label,
   value,
+  unit,
+  tags,
   change,
   tone = 'flat',
+  lines = [],
   note,
 }: {
-  label: string;
+  /** Leave out where the figure names itself ("4 watching"). */
+  label?: string;
   value: string;
+  /** A word after the figure, as in "4 watching". */
+  unit?: string;
+  /** Tags after the figure, such as `<Tag kind="caution">1 near your level</Tag>`. */
+  tags?: ReactNode;
   change?: string;
   tone?: keyof typeof TONE;
+  lines?: FigureLine[];
   note?: string;
 }) {
   return (
-    <div>
-      <p className={kitLabelClass}>{label}</p>
-      <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
-        <span className="min-w-0 break-words text-3xl font-semibold leading-none text-ink">{value}</span>
-        {change ? <span className={`text-sm font-semibold ${TONE[tone]}`}>{change}</span> : null}
-      </p>
-      {note ? <p className="mt-1 text-xs text-ink-3">{note}</p> : null}
-    </div>
+    <span className="block">
+      {label ? <span className={`block ${kitLabelClass}`}>{label}</span> : null}
+      <span className={`${label ? 'mt-[2px] ' : ''}flex flex-wrap items-baseline gap-x-[8px] gap-y-[4px]`}>
+        <span className="min-w-0 break-words font-mono text-figure font-bold leading-[1.1] tracking-[-0.02em] tabular-nums text-ink">{value}</span>
+        {unit ? <span className="mr-[4px] text-body font-semibold text-ink">{unit}</span> : null}
+        {tags}
+      </span>
+      {change ? <span className={`mt-[2px] block font-mono text-body font-semibold tabular-nums ${lineTone(tone)}`}>{change}</span> : null}
+      {lines.map((line, index) => (
+        <span key={`${line.figure}-${index}`} className={`mt-[2px] block ${index === 0 ? 'text-body' : 'text-sub'}`}>
+          <span className={`font-mono font-semibold tabular-nums ${lineTone(line.tone)}`}>{line.figure}</span>
+          {line.words ? (
+            <>
+              {' '}
+              <span className="text-ink-3">{line.words}</span>
+            </>
+          ) : null}
+        </span>
+      ))}
+      {note ? <span className="mt-[2px] block text-xs text-ink-3">{note}</span> : null}
+    </span>
   );
 }
 
@@ -136,23 +170,44 @@ export function PlainRow({
  */
 export function SourceLine({
   source,
+  words,
   href = '/account/how-it-works',
 }: {
   /** Short, no full stop: "Prices: Yahoo Finance, read 9:41pm". */
   source?: string;
+  /**
+   * The screen's own words in place of `source` and the disclaimer, as the Watchlist and Portfolio
+   * renders draw it: "Prices at the last close, Fri 11 Dec." The link follows after a space, or after
+   * a middle dot when the words end without a full stop.
+   */
+  words?: string;
   href?: string;
 }) {
-  // The words are fixed: one disclaimer and one link name on every screen.
   const linkLabel = 'How it works';
+  // Blue as the renders draw it. The underline stays: the blue and the grey around it are the same
+  // lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
+  const link = (
+    // Height by padding with the same margin taken back, so the line does not move.
+    <Link href={href} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+      {linkLabel}
+    </Link>
+  );
+  if (words) {
+    return (
+      <p className="text-xs leading-relaxed text-ink-3">
+        {words}
+        {/[.!?]$/.test(words.trim()) ? ' ' : ' · '}
+        {link}
+      </p>
+    );
+  }
+  // The words are fixed: one disclaimer and one link name on every screen.
   return (
     <p className="text-xs leading-relaxed text-ink-3">
       {source ? `${source} · ` : ''}
       {/* No-break spaces: the phrase stays on one line. */}
       {'Research,\u00a0not\u00a0advice'} ·{' '}
-      {/* Height by padding with the same margin taken back, so the line does not move. */}
-      <Link href={href} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] underline underline-offset-2 hover:text-ink">
-        {linkLabel}
-      </Link>
+      {link}
     </p>
   );
 }
@@ -212,7 +267,7 @@ const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-
 
 /** A short label, never a sentence. */
 export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
+  return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
 }
 
 /** A company in a list: logo, symbol, company name, then one value or a score chip. */
@@ -438,8 +493,41 @@ export function CompareTable({
   );
 }
 
-/** Nothing here yet: an icon tile, one line, one button. No headline above it. */
-export function EmptyState({ icon, line, action, group = 'desk' }: { icon: LucideIcon; line: string; action?: ReactNode; group?: keyof typeof GROUP }) {
+/**
+ * Nothing here yet. With an icon: the tile, one line, one button. Without one, as the Watchlist and
+ * Portfolio renders draw it: a 20px bold line, a muted line, then an optional button and a link.
+ */
+export function EmptyState({
+  icon,
+  line,
+  second,
+  action,
+  link,
+  group = 'desk',
+}: {
+  icon?: LucideIcon;
+  line: string;
+  /** The muted line under the bold one ("Add a ticker above."). Drawn only without an icon. */
+  second?: string;
+  action?: ReactNode;
+  /** A quiet link under the button ("Import from a broker"). */
+  link?: { label: string; href: string };
+  group?: keyof typeof GROUP;
+}) {
+  if (!icon) {
+    return (
+      <div className="px-[16px] py-[32px] text-center">
+        <p className="text-title font-bold tracking-[-0.01em] text-ink">{line}</p>
+        {second ? <p className="mt-[4px] text-sub text-ink-3">{second}</p> : null}
+        {action ? <div className="mt-[16px]">{action}</div> : null}
+        {link ? (
+          <Link href={link.href} className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline">
+            {link.label}
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="grid justify-items-center gap-3 px-4 py-8 text-center">
       <IconTile icon={icon} group={group} />
