@@ -20,7 +20,7 @@ describe('account delete and export', () => {
   it('offers neither with no session', async () => {
     session = null;
     const { AccountSettings } = await import('@/components/AccountSettings');
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="data" />);
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText('Danger zone')).toBeNull();
     expect(screen.queryByText('Review account deletion')).toBeNull();
@@ -30,7 +30,7 @@ describe('account delete and export', () => {
   it('keeps the 44px export link separate from the 44px delete controls', async () => {
     session = { user: { id: 'u1' } };
     const { AccountSettings } = await import('@/components/AccountSettings');
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="data" />);
     const opener = await screen.findByRole('button', { name: 'Review account deletion' });
     expect(opener.className).toContain('min-h-11');
     expect(screen.getByRole('link', { name: 'Export my data' }).className).toContain('min-h-11');
@@ -45,7 +45,7 @@ describe('account delete and export', () => {
     const fetchStub = vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: 'Please try again.' }) });
     vi.stubGlobal('fetch', fetchStub);
     const { AccountSettings } = await import('@/components/AccountSettings');
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="data" />);
 
     const opener = await screen.findByRole('button', { name: 'Review account deletion' });
     fireEvent.click(opener);

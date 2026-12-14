@@ -57,6 +57,11 @@ export function fakeRedis(): FakeRedis {
         strings.set(args[0]!, String(next));
         return next;
       }
+      case 'INCRBY': {
+        const next = (Number(strings.get(args[0]!) ?? 0) || 0) + Number(args[1]);
+        strings.set(args[0]!, String(next));
+        return next;
+      }
       case 'HSET':
         hash(args[0]!).set(args[1]!, args[2]!);
         return 1;

@@ -414,6 +414,13 @@ export class CircleStore {
     return result === 'OK';
   }
 
+  /** Add to a running total that lasts two days, and answer the new total. */
+  async spend(key: string, amount: number): Promise<number> {
+    const total = Number(await this.redis(['INCRBY', `${PREFIX}spend:${key}`, amount]));
+    await this.redis(['EXPIRE', `${PREFIX}spend:${key}`, 2 * 86_400]);
+    return total;
+  }
+
   async releaseOnce(key: string): Promise<void> {
     await this.redis(['DEL', `${PREFIX}once:${key}`]);
   }

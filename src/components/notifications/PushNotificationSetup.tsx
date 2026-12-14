@@ -42,6 +42,8 @@ interface NotificationApiState {
   preferences?: NotificationPreferences;
   /** False when this deployment cannot confirm a Telegram chat. */
   telegramConnect?: boolean;
+  /** Null or absent while the morning and evening read is not being sent. */
+  marketReads?: { on: boolean } | null;
   /** When a running snooze ends, if there is one. */
   snoozedUntil?: string | null;
   channels?: Array<{ channel_type: Channel; destination: string | null; is_active?: boolean; is_verified?: boolean | null }>;
@@ -191,6 +193,7 @@ export function PushNotificationSetup() {
   const [pushConfigured, setPushConfigured] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [telegramConnect, setTelegramConnect] = useState(false);
+  const [marketReads, setMarketReads] = useState<boolean | null>(null);
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [slackWebhook, setSlackWebhook] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -277,6 +280,7 @@ export function PushNotificationSetup() {
       setVapidPublicKey(data.push?.vapidPublicKey || '');
       setPushConfigured(Boolean(data.push?.configured));
       setTelegramConnect(data.telegramConnect !== false);
+      setMarketReads(data.marketReads ? data.marketReads.on : null);
       setWhatsappPhone(channelDestination(data.channels, 'whatsapp') || localChannels.whatsappPhone || '');
       setSlackWebhook(channelDestination(data.channels, 'slack') || localChannels.slackWebhook || '');
       setTelegramVerified(channelVerified(data.channels, 'telegram'));
@@ -292,11 +296,22 @@ export function PushNotificationSetup() {
     void loadState();
   }, []);
 
+  /** Saved on its own: the switch shows what was kept, so a failed save puts it back. */
+  async function saveMarketReads(on: boolean) {
+    setMarketReads(on);
+    const res = await fetch('/api/preferences', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ marketReads: { on } }) }).catch(() => null);
+    const saved = res?.ok && ((await res.json().catch(() => null)) as { ok?: boolean } | null)?.ok === true;
+    if (!saved) {
+      setMarketReads(!on);
+      setError('That could not be saved - try again in a minute.');
+    }
+  }
+
   useEffect(() => {
     if (!connectUrl) return;
     if (telegramVerified) {
       setConnectUrl(null);
-      setChannelNotice({ channel: 'telegram', verified: true, message: 'Telegram connected - alerts and the evening briefing will arrive in that chat.' });
+      setChannelNotice({ channel: 'telegram', verified: true, message: 'Telegram connected - your messages will arrive in that chat.' });
       return;
     }
     const timer = setInterval(() => {
@@ -708,6 +723,7 @@ export function PushNotificationSetup() {
               Open Telegram and press Start - this page updates by itself <ExternalLink size={11} />
             </a>
           )}
+          {telegramVerified && marketReads !== null && <ToggleRow label="Morning and evening read" checked={marketReads} onChange={(on) => void saveMarketReads(on)} />}
         </div>
 
         <div>

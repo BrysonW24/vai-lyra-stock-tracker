@@ -8,6 +8,7 @@
  */
 import { normaliseCheckIn, type CheckIn } from './check-in';
 import { normaliseAnswers, type Answers } from './floor';
+import { marketReadsOf, type MarketReads } from './market-reads';
 import choices from '../../../contracts/preferences/choices.json';
 import { DEFAULT_SCHEDULE, normaliseSchedule, type Schedule } from './schedule';
 
@@ -52,6 +53,8 @@ export interface PreferenceProfile {
   answers: Answers;
   /** The one-time check-in, once it has been put to them. */
   checkIn: CheckIn | null;
+  /** The morning and evening read on Telegram. Absent = on, not yet told (see market-reads.ts). */
+  marketReads?: MarketReads;
 }
 
 export const EMPTY_PROFILE: PreferenceProfile = {
@@ -108,6 +111,7 @@ export function normaliseProfile(raw: unknown, nowMs: number = Date.now()): Pref
     noticed: noticed.slice(0, MAX_PROFILE_HOLDINGS),
     answers: normaliseAnswers(input.answers),
     checkIn: normaliseCheckIn(input.checkIn),
+    ...(input.marketReads ? { marketReads: marketReadsOf(input) } : {}),
   };
 }
 
