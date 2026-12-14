@@ -23,6 +23,34 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.334.0',
+    date: '2026-12-14',
+    title: 'Updates leads with the figures',
+    highlights: [
+      'Updates opens with the middle move of the last US session, how many names rose and fell, and the strong setups as rows you can tap, marked New or Left',
+      'Biggest moves, by group, world markets, the evening briefing and Lyra\'s read are one line each until you open them',
+      'Every figure as it was published is still there under Every figure',
+    ],
+  },
+  {
+    version: '0.333.0',
+    date: '2026-12-14',
+    title: 'Edit and remove names on your account watchlist',
+    highlights: [
+      'Signed in, each watched name now has Edit level and Remove.',
+      'A name you removed can be added again.',
+    ],
+  },
+  {
+    version: '0.332.0',
+    date: '2026-12-14',
+    title: 'A shorter Watchlist',
+    highlights: [
+      'One list: each name shows its price, how far it is from your level and its score, once. Add a name on one line, and open More on a row for the rest.',
+      'The counts, how the score works and where your list is saved sit behind a tap, so the page leads with your names.',
+    ],
+  },
+  {
     version: '0.331.0',
     date: '2026-12-14',
     title: 'The release step works with a protected main branch',

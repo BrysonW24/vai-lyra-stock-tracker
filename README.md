@@ -290,6 +290,9 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.334.0  2026-12-14  Updates leads with the figures
+0.333.0  2026-12-14  Edit and remove names on your account watchlist
+0.332.0  2026-12-14  A shorter Watchlist
 0.331.0  2026-12-14  The release step works with a protected main branch
 0.330.0  2026-12-14  A new Ask Lyra screen
 0.329.0  2026-12-14  A shorter Portfolio
@@ -791,7 +794,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(500 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(503 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
