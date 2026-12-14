@@ -15,6 +15,8 @@ These are the running Solo and Lyra apps on 14 December 2026. [Follow the first 
 
 ## Choose a technical guide
 
+[Explore the four Lyra Oversight diagrams](../README.md#architecture) to compare Solo and Production, trace a price, follow an AI explanation or check a release.
+
 ```text
        Market data
         /       \

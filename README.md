@@ -99,7 +99,25 @@ For guided setup, start with the [agent onboarding guide](AGENT-ONBOARDING.md) o
 
 The scanner calculates the numbers. An optional AI model can explain them. Changing the model leaves the score unchanged.
 
+These four diagrams come from **Lyra Oversight**. Tap one to open it at full size.
+
+[Two sites](#one-app-two-sites) · [Data](#how-a-scan-reaches-your-phone) · [AI](#how-ask-lyra-explains-a-score) · [Releases](#how-a-release-reaches-both-sites)
+
+### One app, two sites
+
+Solo keeps your watchlist and holdings in browser storage. The account site uses Supabase to sync them and check your saved levels against scheduled scans. Both sites share the scoring rules and the published daily read.
+
+<p align="center">
+  <a href="docs/architecture/lyra-overview.png"><img src="docs/architecture/lyra-overview.png" width="100%" alt="Solo stores the book in the browser. Both builds share Next.js, scoring and Redis. Production adds Supabase, scheduled workers and alerts."></a>
+</p>
+
 ### How a scan reaches your phone
+
+Follow a price from left to right. The scanner stores a history of prices and signals. Solo can also fetch daily bars when you open a page.
+
+<p align="center">
+  <a href="docs/architecture/lyra-data.png"><img src="docs/architecture/lyra-data.png" width="100%" alt="Market feeds, research and reader inputs flow through scheduled jobs or page requests to Supabase, Redis, notifications and the browser."></a>
+</p>
 
 ```text
       GitHub Actions
@@ -119,9 +137,13 @@ The scanner calculates the numbers. An optional AI model can explain them. Chang
       Radar on your phone
 ```
 
-Solo can build a daily view without the scheduled database. It keeps your watchlist and holdings in browser storage. On an account, Lyra can also compare saved levels against scheduled scans and send alerts.
-
 ### How Ask Lyra explains a score
+
+The gateway gives the model figures Lyra has already calculated. If the model is unavailable or its answer fails the checks, you can still read the figures.
+
+<p align="center">
+  <a href="docs/architecture/lyra-ai.png"><img src="docs/architecture/lyra-ai.png" width="100%" alt="Ask Lyra sends computed facts through the AI gateway, selects an available provider and checks the answer against the facts and safety rules."></a>
+</p>
 
 ```text
   Question + computed figures
@@ -139,6 +161,16 @@ Solo can build a daily view without the scheduled database. It keeps your watchl
      v         v        v
  Explanation   Scan figures
 ```
+
+### How a release reaches both sites
+
+A merge updates the code on GitHub. Production and Solo each need a separate deployment. After a release, compare the version on [Production](https://lyra.vivacityai.com.au/api/health) and [Solo](https://solo.lyra.vivacityai.com.au/api/health). The modes should read `live` and `demo` respectively.
+
+<p align="center">
+  <a href="docs/architecture/lyra-release.png"><img src="docs/architecture/lyra-release.png" width="100%" alt="After pull request checks and merge, separate Production and Solo builds each get a version and mode check."></a>
+</p>
+
+### Find the code
 
 - **Scheduler:** GitHub Actions (twice an hour, about every 30 minutes). The [workflow](.github/workflows/hourly-stock-scanner.yml) requests scans at 17 and 47 minutes past the hour. Check the time of the latest completed scan.
 - **Scoring.** The [Python worker](workers/stock_scanner/) uses price history, momentum, moving averages and volume. The [data flow guide](DATA-FLOW.md) explains how Solo and account views get their figures.
