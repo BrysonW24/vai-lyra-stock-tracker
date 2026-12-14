@@ -72,10 +72,13 @@ test.describe('someone already set up', () => {
     await page.getByPlaceholder('e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
+    // The row names the level as "target $460.00" until the price is read, then in the bar's "your $460.00 level".
+    const row = page.locator('[data-watch-list] > li', { hasText: 'AMD' });
+    const level = /(target|your) \$460\.00/;
+    await expect(row).toContainText(level);
 
     await page.reload();
-    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
+    await expect(row).toContainText(level);
     expect(await readLocal<Watch[]>(page, 'lyra.watchlist.items')).toEqual([
       expect.objectContaining({ symbol: 'AMD', targetBuyPrice: 460 }),
     ]);
