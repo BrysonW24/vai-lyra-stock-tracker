@@ -46,12 +46,12 @@
         },
         "watchlist_alerts_hit": {
           "type": "array",
-          "description": "Which of the user's -10/-5/+5/+10 ladder thresholds the price crossed this run.",
+          "description": "Which of the user's ladder thresholds (by default 5, 10, 15 and 20, up and down) the price crossed this run.",
           "items": {
             "type": "object",
             "required": ["pct", "direction"],
             "properties": {
-              "pct": { "enum": [-10, -5, 5, 10] },
+              "pct": { "enum": [-20, -15, -10, -5, 5, 10, 15, 20] },
               "target_price": { "type": ["number", "null"] },
               "ref_price": { "type": ["number", "null"], "description": "price at add-time the pct is measured from" },
               "direction": { "enum": ["up", "down"] }
