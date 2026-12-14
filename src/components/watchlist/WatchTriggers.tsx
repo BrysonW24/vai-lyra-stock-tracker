@@ -72,8 +72,10 @@ function watchOnlyRow(item: LocalWatchItem, signal: SignalRow | undefined, quote
  * The server's rows, or Solo's names from this device with the same gates applied. Solo keeps the
  * order the reader saved them in, and a name with no price level is still a row.
  */
-function useTriggerRows({ rows, signals, soloMode }: Props): { rows: Row[]; items: LocalWatchItem[] } {
-  const [items, setItems] = useState<LocalWatchItem[]>([]);
+function useTriggerRows({ rows, signals, soloMode }: Props): { rows: Row[]; items: LocalWatchItem[]; loading: boolean } {
+  // Null until this device's list has been read, so a saved list never flashes as empty.
+  const [stored, setItems] = useState<LocalWatchItem[] | null>(null);
+  const items = stored ?? [];
   const quotes = useSoloQuotes(signals, soloMode);
   const splitHistory = useSplitHistory(items.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
 
@@ -85,12 +87,13 @@ function useTriggerRows({ rows, signals, soloMode }: Props): { rows: Row[]; item
     return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
   }, [soloMode]);
 
-  if (!soloMode) return { rows, items: [] };
+  if (!soloMode) return { rows, items: [], loading: false };
   const levelled = new Map(buildLocalWatchlistRows(items, signals, quotes, splitHistory).map((row) => [row.symbol, row]));
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
   return {
     rows: items.map((item) => levelled.get(item.symbol) ?? watchOnlyRow(item, signalBySymbol.get(item.symbol), quotes[item.symbol])),
     items,
+    loading: stored === null,
   };
 }
 
@@ -166,7 +169,7 @@ function Detail({ label, title, children }: { label: string; title?: string; chi
 }
 
 export function WatchTriggers(props: Props) {
-  const { rows: watchlist, items } = useTriggerRows(props);
+  const { rows: watchlist, items, loading } = useTriggerRows(props);
   const localItem = (symbol: string) => items.find((item) => item.symbol === symbol);
   const { sort: tableSort, toggle: toggleTableSort } = useTableSort<'ticker' | 'day' | 'gap'>();
   const tableRows = sortedTableRows(watchlist, tableSort, (item, key) => {
@@ -179,6 +182,8 @@ export function WatchTriggers(props: Props) {
   const [open, setOpen] = useState<string[]>([]);
   const [readerZone, setReaderZone] = useState<string>();
   useEffect(() => setReaderZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+
+  if (loading) return <div className="h-24" aria-busy="true" />;
 
   if (watchlist.length === 0) {
     return (
