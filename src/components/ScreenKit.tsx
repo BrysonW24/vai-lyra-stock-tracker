@@ -1,0 +1,362 @@
+import Link from 'next/link';
+import { Search, User, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { BrandLogo } from '@/components/BrandLogo';
+import { Sentences } from '@/components/Sentences';
+import { TickerLogo } from '@/components/TickerLogo';
+import { brandButtonClass, ghostButtonClass, statLabelClass } from '@/lib/ui';
+
+/**
+ * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
+ * main action, and provenance kept to one small line at the bottom.
+ */
+
+const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-1.5 text-center';
+
+type ActionProps = { children: ReactNode; quiet?: boolean; /** Full width. */ wide?: boolean; className?: string } & (
+  | { href: string; onClick?: never; type?: never; disabled?: never }
+  | { href?: never; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }
+);
+
+/** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
+export function Action({ children, quiet = false, wide = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
+  const look = `${BUTTON} ${quiet ? ghostButtonClass : brandButtonClass} disabled:opacity-60 ${wide ? 'w-full' : ''} ${className}`;
+  return href ? (
+    <Link href={href} className={look}>
+      {children}
+    </Link>
+  ) : (
+    <button type={type} onClick={onClick} disabled={disabled} className={look}>
+      {children}
+    </button>
+  );
+}
+
+const TONE = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink-2' } as const;
+
+/** Label, big number, change and one muted line. The caller formats every figure. */
+export function HeadlineFigure({
+  label,
+  value,
+  change,
+  tone = 'flat',
+  note,
+}: {
+  label: string;
+  value: string;
+  change?: string;
+  tone?: keyof typeof TONE;
+  note?: string;
+}) {
+  return (
+    <div>
+      <p className={statLabelClass}>{label}</p>
+      <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
+        <span className="min-w-0 break-words text-3xl font-semibold leading-none text-ink">{value}</span>
+        {change ? <span className={`text-sm font-semibold ${TONE[tone]}`}>{change}</span> : null}
+      </p>
+      {note ? <p className="mt-1 text-xs text-ink-3">{note}</p> : null}
+    </div>
+  );
+}
+
+/** One thing in a list: its name, its value or state, and at most one muted line under them. */
+export function PlainRow({
+  name,
+  value,
+  tone = 'flat',
+  second,
+  href,
+}: {
+  name: string;
+  value: string;
+  tone?: keyof typeof TONE;
+  second?: string;
+  href?: string;
+}) {
+  const inside = (
+    <>
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 break-words text-sm font-semibold text-ink">{name}</span>
+        <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span>
+      </span>
+      {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
+    </>
+  );
+  const look = 'flex min-h-11 flex-col justify-center border-b border-line py-1.5 last:border-b-0';
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className={`${look} transition hover:bg-panel`}>
+          {inside}
+        </Link>
+      ) : (
+        <div className={look}>{inside}</div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The one small line at the bottom of a screen: where the figures came from, that this is research,
+ * and the single link to how it works. Method and builder talk live behind that link.
+ */
+export function SourceLine({
+  source,
+  href = '/account/how-it-works',
+}: {
+  /** Short, no full stop: "Prices: Yahoo Finance, read 9:41pm". */
+  source?: string;
+  href?: string;
+}) {
+  // The words are fixed: one disclaimer and one link name on every screen.
+  const linkLabel = 'How it works';
+  return (
+    <p className="text-xs leading-relaxed text-ink-3">
+      {source ? `${source} · ` : ''}
+      {/* No-break spaces: the phrase stays on one line. */}
+      {'Research,\u00a0not\u00a0advice'} ·{' '}
+      {/* Height by padding with the same margin taken back, so the line does not move. */}
+      <Link href={href} className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] underline underline-offset-2 hover:text-ink">
+        {linkLabel}
+      </Link>
+    </p>
+  );
+}
+
+/** Icons: Lucide only, one stroke weight, three sizes. */
+export const ICON = { stroke: 1.75, small: 16, body: 20, large: 24 } as const;
+
+/** The five Explore groups, as on the Explore menu. A tile's colour is its group, never a status. */
+const GROUP = {
+  desk: 'bg-blue-tint text-blue-info',
+  discover: 'bg-positive-tint text-positive',
+  research: 'bg-pending/10 text-pending',
+  practice: 'bg-accent-tint text-accent',
+  learn: 'bg-teal-tint text-teal',
+} as const;
+
+/** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
+export function IconTile({ icon: Icon, group = 'desk', small = false }: { icon: LucideIcon; group?: keyof typeof GROUP; /** For a one-line menu row. */ small?: boolean }) {
+  return (
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-cell ${small ? 'h-7 w-7' : 'h-9 w-9'} ${GROUP[group]}`}>
+      <Icon size={small ? ICON.small : ICON.body} strokeWidth={ICON.stroke} />
+    </span>
+  );
+}
+
+/** The score as a chip: green from the strong line, amber from the watch line, grey below. */
+export function ScoreChip({
+  score,
+  strongAt = 75,
+  watchAt = 60,
+  word = false,
+}: {
+  score: number | null;
+  strongAt?: number;
+  watchAt?: number;
+  /** Adds "Strong" or "Watch" beside the chip; below the watch line there is no word. */
+  word?: boolean;
+}) {
+  const band = score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
+  const look = { strong: 'bg-positive-tint text-positive', watch: 'bg-accent-tint text-accent', none: 'bg-well text-ink-2' }[band];
+  const chip = (
+    <span className={`inline-grid h-7 min-w-11 place-items-center rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
+      <span className="sr-only">Score </span>
+      {score == null ? '-' : Math.round(score)}
+    </span>
+  );
+  if (!word || band === 'none') return chip;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+      {chip}
+      {band === 'strong' ? 'Strong' : 'Watch'}
+    </span>
+  );
+}
+
+const TAG = { info: 'bg-blue-tint text-blue-info', good: 'bg-positive-tint text-positive', caution: 'bg-accent-tint text-accent' } as const;
+
+/** A short label, never a sentence. */
+export function Tag({ children, kind = 'info' }: { children: string; kind?: keyof typeof TAG }) {
+  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
+}
+
+/** A company in a list: logo, symbol, company name, then one value or a score chip. */
+export function TickerRow({
+  symbol,
+  company,
+  value,
+  sub,
+  tone = 'flat',
+  score,
+  href,
+}: {
+  symbol: string;
+  company?: string;
+  value?: string;
+  sub?: string;
+  tone?: keyof typeof TONE;
+  /** Shown in place of the value. */
+  score?: number | null;
+  href?: string;
+}) {
+  const inside = (
+    <>
+      <TickerLogo symbol={symbol} companyName={company} size={36} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-semibold text-ink">{symbol}</span>
+        {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+      </span>
+      {score !== undefined ? (
+        <ScoreChip score={score} />
+      ) : (
+        <span className={`shrink-0 text-right font-mono text-base font-semibold tabular-nums ${TONE[tone]}`}>
+          {value}
+          {sub ? <span className="block text-xs font-normal text-ink-3">{sub}</span> : null}
+        </span>
+      )}
+    </>
+  );
+  const look = 'flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0';
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className={`${look} transition hover:bg-panel`}>
+          {inside}
+        </Link>
+      ) : (
+        <div className={look}>{inside}</div>
+      )}
+    </li>
+  );
+}
+
+const NOTICE = { info: 'bg-blue-tint', caution: 'bg-accent-tint', trouble: 'bg-negative/10' } as const;
+
+/** A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once. */
+export function Notice({
+  headline,
+  lines,
+  facts,
+  kind = 'info',
+}: {
+  headline: string;
+  lines?: string[];
+  facts?: string[];
+  kind?: keyof typeof NOTICE;
+}) {
+  return (
+    <p role={kind === 'trouble' ? 'alert' : 'status'} className={`rounded-panel px-4 py-3 text-sm text-ink ${NOTICE[kind]}`}>
+      <Sentences headline={headline} lines={lines} facts={facts} />
+    </p>
+  );
+}
+
+/** The one app header: the Lyra mark, search ticker, profile. Settings live in Account. */
+export function AppHeader({ onSearch, accountHref = '/account', showName = false }: { onSearch: () => void; accountHref?: string; showName?: boolean }) {
+  return (
+    <header className="flex items-center gap-3 border-b border-line bg-panel/80 px-4 py-2.5">
+      <Link href="/" aria-label="Lyra home" className="inline-flex min-h-11 shrink-0 items-center">
+        <BrandLogo size={32} showWordmark={showName} />
+      </Link>
+      <button
+        type="button"
+        onClick={onSearch}
+        className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-left text-base text-ink-3"
+      >
+        <Search aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
+        Search ticker
+      </button>
+      <Link href={accountHref} aria-label="Account" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong bg-panel text-ink-2">
+        <User aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+      </Link>
+    </header>
+  );
+}
+
+/** A day or section name above a card. */
+export function GroupLabel({ children }: { children: string }) {
+  return <h2 className={statLabelClass}>{children}</h2>;
+}
+
+/** A headline in a list: it may run to two lines, with its source and age small below. */
+export function HeadlineRow({ title, meta, href }: { title: string; meta?: string; href?: string }) {
+  const inside = (
+    <>
+      <span className="line-clamp-2 text-base font-semibold text-ink">{title}</span>
+      {meta ? <span className="mt-0.5 block text-xs text-ink-3">{meta}</span> : null}
+    </>
+  );
+  const look = 'flex min-h-[52px] flex-col justify-center border-b border-line py-2 last:border-b-0';
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className={`${look} transition hover:bg-panel`}>
+          {inside}
+        </Link>
+      ) : (
+        <div className={look}>{inside}</div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Up to six names side by side: one column a name, one row a measure. The measure column stays put
+ * while the names scroll sideways on a phone. The caller formats every figure.
+ */
+export function CompareTable({
+  caption,
+  names,
+  rows,
+}: {
+  /** Says what is compared; read out, not drawn. */
+  caption: string;
+  names: string[];
+  rows: { measure: string; values: { text: string; tone?: keyof typeof TONE }[] }[];
+}) {
+  const shown = names.slice(0, 6);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <td className="sticky left-0 bg-panel" />
+            {shown.map((name) => (
+              <th key={name} scope="col" className="min-w-[72px] px-2 py-2 text-right text-base font-semibold text-ink">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.measure} className="border-t border-line">
+              <th scope="row" className="sticky left-0 bg-panel py-3 pr-3 text-left font-normal text-ink-2">
+                {row.measure}
+              </th>
+              {shown.map((name, index) => (
+                <td key={name} className={`px-2 py-3 text-right font-mono tabular-nums ${TONE[row.values[index]?.tone ?? 'flat']}`}>
+                  {row.values[index]?.text ?? '-'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Nothing here yet: an icon tile, one line, one button. No headline above it. */
+export function EmptyState({ icon, line, action, group = 'desk' }: { icon: LucideIcon; line: string; action?: ReactNode; group?: keyof typeof GROUP }) {
+  return (
+    <div className="grid justify-items-center gap-3 px-4 py-8 text-center">
+      <IconTile icon={icon} group={group} />
+      <p className="text-base font-semibold text-ink">{line}</p>
+      {action}
+    </div>
+  );
+}

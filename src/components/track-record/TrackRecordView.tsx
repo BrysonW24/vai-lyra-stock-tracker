@@ -113,7 +113,7 @@ export function TrackRecordView() {
     <div className="space-y-4 pb-28 xl:pb-6">
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-[20px] font-semibold text-ink">Track Record</h1>
+          <h1 className="text-[20px] font-semibold text-ink">How past signals did</h1>
           <ShareButton
             title="Lyra - measured signal track record"
             text="How Lyra's signals have actually resolved - real labelled outcomes, not a backtest."

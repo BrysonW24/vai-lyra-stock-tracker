@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
 import { onDemoTour } from '@/lib/account-save';
+import { Sentences } from '@/components/Sentences';
 import type { BriefingBook } from '@/lib/updates/book';
 import { itemSymbols, personalise } from '@/lib/updates/personalise';
 import { useCompanySizes } from '@/lib/updates/use-company-sizes';
@@ -58,6 +59,10 @@ const MODEL_NAMES: Record<string, string> = {
 
 /** A small link is still a 44px target on a phone or under a finger. */
 const linkTarget = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center';
+
+/** The same 44px for a link inside a sentence: the height comes from padding, so the line does not move. */
+const inSentenceTarget =
+  'max-md:inline-block max-md:min-w-11 max-md:py-[calc((44px-1lh)/2)] max-md:-my-[calc((44px-1lh)/2)] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:py-[calc((44px-1lh)/2)] [@media(pointer:coarse)]:-my-[calc((44px-1lh)/2)]';
 
 function ItemCard({ item }: { item: BriefingItem }) {
   const style = BRIEFING_THEME_STYLE[item.theme];
@@ -248,8 +253,11 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
       <header className="space-y-1">
         <h1 className={pageTitleClass}>AI Briefing</h1>
         <p className="text-xs text-ink-muted">
-          What moved in AI for investors - model releases, AI-related deals and listings, infrastructure, emerging companies -
-          from public news pages, checked against them. Research, not advice.
+          <Sentences
+            plain
+            headline="What moved in AI for investors - model releases, AI-related deals and listings, infrastructure, emerging companies - from public news pages, checked against them."
+            lines={['Research, not advice.']}
+          />
         </p>
       </header>
 
@@ -258,7 +266,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
         instead={
           <>
             Instead,{' '}
-            <a href="/updates" className={`text-blue-info hover:underline ${linkTarget}`}>
+            <a href="/updates" className={`text-blue-info hover:underline ${inSentenceTarget}`}>
               Updates
             </a>{' '}
             has the market read and how markets stand.

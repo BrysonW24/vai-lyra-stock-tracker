@@ -228,7 +228,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
             <Bot size={15} />
           </span>
           <div className="min-w-0">
-            <h1 className={pageTitleClass}>Paper Bot</h1>
+            <h1 className={pageTitleClass}>Practice account</h1>
             <p className="text-[10px] text-ink-3">Practise the pipeline with fake money + real prices. AI explains; you approve; code fills on paper.</p>
           </div>
           <div className="ml-auto flex items-center gap-2">

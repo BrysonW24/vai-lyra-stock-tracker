@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { IconTile, Notice } from '@/components/ScreenKit';
 import { ChevronDown, Megaphone, Pin, Search, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react';
 
 /**
@@ -23,14 +24,8 @@ export type ExploreItem = {
 };
 export type ExploreBucket = { id: ExploreBucketId; label: string; icon: LucideIcon };
 
-/** One tint per group, from the theme tokens, so the eye learns the group by its colour. */
-const TILE: Record<ExploreBucketId, string> = {
-  desk: 'bg-blue-tint text-blue-deep',
-  discover: 'bg-positive-tint text-positive',
-  research: 'bg-pending/10 text-pending',
-  practice: 'bg-accent-tint text-accent',
-  learn: 'bg-well text-ink-2',
-};
+/** 12px: the menu's floor for a group's name (the kit's GroupLabel is 11px). */
+const GROUP_NAME = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3';
 
 const PHONE = '(max-width: 639px)';
 
@@ -46,14 +41,6 @@ function usePhone(): boolean {
     return () => query.removeEventListener('change', sync);
   }, []);
   return phone;
-}
-
-function Tile({ icon: Icon, bucket, small = false }: { icon: LucideIcon; bucket: ExploreBucketId; small?: boolean }) {
-  return (
-    <span aria-hidden className={`grid shrink-0 place-items-center ${small ? 'h-7 w-7 rounded-lg' : 'h-9 w-9 rounded-xl'} ${TILE[bucket]}`}>
-      <Icon size={small ? 15 : 18} strokeWidth={1.75} />
-    </span>
-  );
 }
 
 /** Does this page answer the search? Its plain name, its old name, its bar name or its one-line note. */
@@ -92,7 +79,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
           active ? 'bg-blue-tint font-semibold text-ink-title' : 'text-ink hover:bg-panel-deep'
         }`}
       >
-        <Tile icon={item.icon} bucket={item.bucket} small />
+        <IconTile icon={item.icon} group={item.bucket} small />
         <span className="min-w-0">
           <span className="block leading-tight">{item.label}</span>
           {showWas && item.was && <span className="block truncate text-xs text-ink-2">was {item.was}</span>}
@@ -118,9 +105,11 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
 
       {searching ? (
         <div className="mt-4" role="region" aria-label="Search results" aria-live="polite">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">
-            {hits.length === 0 ? 'No page matches' : hits.length === 1 ? '1 page' : `${hits.length} pages`}
-          </p>
+          {hits.length === 0 ? (
+            <Notice headline="No page matches" lines={["Try a shorter word, or the page's old name."]} />
+          ) : (
+            <h3 className={GROUP_NAME}>{hits.length === 1 ? '1 page' : `${hits.length} pages`}</h3>
+          )}
           {hits.length > 0 && <div className="mt-2 grid gap-0.5 rounded-panel border border-line bg-panel p-1.5">{hits.map((item) => row(item, true))}</div>}
         </div>
       ) : (
@@ -131,7 +120,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
             if (bucket.id === 'desk') {
               return (
                 <section key={bucket.id} aria-label={bucket.label}>
-                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{bucket.label}</p>
+                  <h3 className={GROUP_NAME}>{bucket.label}</h3>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     {pages.map((item) => {
                       const active = isActive(item.href);
@@ -145,7 +134,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                             active ? 'border-blue ring-2 ring-blue/15' : 'border-line hover:border-line-strong'
                           }`}
                         >
-                          <Tile icon={item.icon} bucket={item.bucket} />
+                          <IconTile icon={item.icon} group={item.bucket} />
                           <span className="min-w-0">
                             <span className="block text-base font-semibold leading-tight text-ink-title">{item.label}</span>
                             {item.gloss && <span className="block text-xs leading-snug text-ink-2">{item.gloss}</span>}
@@ -164,7 +153,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
             if (!phone) {
               return (
                 <section key={bucket.id} aria-label={bucket.label}>
-                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{bucket.label}</p>
+                  <h3 className={GROUP_NAME}>{bucket.label}</h3>
                   <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5">{pages.map((item) => row(item))}</div>
                 </section>
               );
@@ -177,7 +166,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                   onClick={() => setOpened((now) => (now.includes(bucket.id) ? now.filter((id) => id !== bucket.id) : [...now, bucket.id]))}
                   className="flex min-h-14 w-full items-center gap-3 px-3 text-left"
                 >
-                  <Tile icon={bucket.icon} bucket={bucket.id} />
+                  <IconTile icon={bucket.icon} group={bucket.id} />
                   <span className="text-base font-semibold text-ink-title">{bucket.label}</span>
                   <span className="rounded-full bg-well px-2 py-0.5 font-mono text-xs text-ink-2">{pages.length}</span>
                   <ChevronDown size={18} aria-hidden className={`ml-auto shrink-0 text-ink-3 transition ${open ? 'rotate-180' : ''}`} />

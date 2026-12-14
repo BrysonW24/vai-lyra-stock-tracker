@@ -6,7 +6,7 @@ import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable'
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 
-export const metadata = { title: 'Intelligence' };
+export const metadata = { title: 'News that matters' };
 
 /**
  * Intelligence page - async server component wrapping the client feed, with a rotating
@@ -20,7 +20,7 @@ export default async function IntelligencePage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <PageHeading>Intelligence</PageHeading>
+        <PageHeading>News that matters</PageHeading>
         <Insight />
         {intel.source === 'unavailable' ? (
           <DataUnavailable what="the news" />

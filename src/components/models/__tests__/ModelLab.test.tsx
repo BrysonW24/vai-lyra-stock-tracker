@@ -59,7 +59,7 @@ function renderLab() {
 describe('ModelLab', () => {
   it('renders the Lab header and three tabs', () => {
     renderLab();
-    expect(screen.getByText('Model Lab')).toBeTruthy();
+    expect(screen.getByText('AI models')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Run' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Previous runs' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Models & methods' })).toBeTruthy();

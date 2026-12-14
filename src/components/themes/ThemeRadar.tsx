@@ -73,7 +73,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <h1 className={pageTitleClass}>World Radar</h1>
+        <h1 className={pageTitleClass}>Themes</h1>
         <span className="font-mono text-[10px] max-md:text-xs text-ink-3">{sorted.length} themes</span>
         <p className="text-[10px] max-md:text-xs text-ink-dim">
           Themes mapped from first principles - follow the bottlenecks, not the noise. Scores are authored research, updated with content releases.

@@ -1,6 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { BookOpen, Briefcase, Compass, TrendingUp } from 'lucide-react';
+import { Action, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
+import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
   ChangeList, DateRow, EvidenceDrawer, FigureTile, LevelBar, PartOfWholeBar,
@@ -19,6 +22,11 @@ const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty', 'unav
 export function VisualShowcase() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [kind, setKind] = useState<typeof states[number]>('ready');
+  const [on, setOn] = useState(true);
+  const [size, setSize] = useState('medium');
+  const [cash, setCash] = useState('10000');
+  const [asking, setAsking] = useState(false);
+  const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.getAttribute('data-theme');
@@ -46,6 +54,23 @@ export function VisualShowcase() {
       {frame('Change list', <ChangeList items={[{ name: 'NVDA', changePct: 2.3, asOf: now }, { name: 'AMD', changePct: -1.1, asOf: now }]} />)}
       {frame('Date row', <DateRow date="12 Dec" event="Example earnings date" names={['NVDA']} source="Example source" sourceHref="/welcome" />)}
       {frame('Evidence drawer', <EvidenceDrawer source="Example source" sourceHref="/welcome" readAt={now} computation="Illustrative score from five fabricated parts." />)}
+      {frame('Headline figure', <HeadlineFigure label="Price" value="$1,234,567.89" change="+2.3% today" tone="up" note="Example close, 11 Dec" />)}
+      {frame('Plain rows', <ul><PlainRow name="NVDA" value="+2.3%" tone="up" second="Example: score rose 6 to 70" href="/welcome" /><PlainRow name="Advanced Micro Devices" value="Unchanged" /></ul>)}
+      {frame('Actions', <div className="flex flex-wrap gap-2"><Action>Add a name</Action><Action quiet>Not now</Action></div>)}
+      {frame('App header', <AppHeader onSearch={() => undefined} />)}
+      {frame('Ticker rows', <ul><TickerRow symbol="NVDA" company="NVIDIA Corporation" value="$182.40" sub="+1.2%" tone="up" href="/welcome" /><TickerRow symbol="ADBE" company="Adobe Inc." score={78} /></ul>)}
+      {frame('Notices', <div className="grid gap-2"><Notice headline="Example: you are looking around." lines={['A free account keeps your setup.']} /><Notice kind="trouble" headline="Example: live data is unavailable right now." facts={['Last good read 9:41pm, 13 Dec']} /></div>)}
+      {frame('Score chips and tags', <div className="flex flex-wrap items-center gap-2"><ScoreChip score={78} /><ScoreChip score={61} /><ScoreChip score={34} /><Tag>AI chips</Tag><Tag kind="good">Held</Tag><Tag kind="caution">Example</Tag></div>)}
+      {frame('Icon tiles, by Explore group', <div className="flex gap-2"><IconTile icon={TrendingUp} /><IconTile icon={Briefcase} group="discover" /><IconTile icon={Compass} group="research" /><IconTile icon={TrendingUp} group="practice" /><IconTile icon={BookOpen} group="learn" /></div>)}
+      {frame('Empty state and score words', <div><EmptyState icon={Briefcase} line="Example: nothing on your watchlist yet" action={<Action>Add a name</Action>} /><div className="flex gap-3"><ScoreChip score={78} word /><ScoreChip score={64} word /><ScoreChip score={55} word /></div></div>)}
+      {frame('Page header', <PageHeader title="Small caps" sub="Example: 42 names in the scan" backHref="/welcome" />)}
+      {frame('Switch and opening rows', <ul><SwitchRow name="Evening briefing" second="Example setting" checked={on} onChange={setOn} /><OpeningRow name="Why the score fell">Example: RSI rose out of the reset band.</OpeningRow></ul>)}
+      {frame('Fields', <div className="grid gap-3"><TextField label="Starting cash" value={cash} onChange={setCash} inputMode="decimal" hint="Example field" /><SelectField label="Text size" value={size} onChange={setSize} options={sizes} /></div>)}
+      {frame('Segmented and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
+      {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
+      {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}
+      {frame('Comparison', <CompareTable caption="Example comparison of three names" names={['NVDA', 'AMD', 'ADBE']} rows={[{ measure: 'Score', values: [{ text: '78' }, { text: '61' }, { text: '34' }] }, { measure: 'Today', values: [{ text: '+2.3%', tone: 'up' }, { text: '-1.1%', tone: 'down' }, { text: '0.0%' }] }]} />)}
+      {frame('Source line', <SourceLine source="Example prices, read 4:00pm" />)}
       {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
     </div>
   </main>;

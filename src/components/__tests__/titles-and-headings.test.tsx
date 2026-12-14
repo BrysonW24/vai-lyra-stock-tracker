@@ -128,8 +128,8 @@ describe('rows 599, 603, 604 and 606', () => {
   it('/radar does not say its own name twice: the table under the heading has a different label', async () => {
     const page = (await import('@/app/radar/page')) as unknown as { default: (props: object) => ReactNode | Promise<ReactNode> };
     const { container } = render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
-    const said = [...container.querySelectorAll('h1, h2, h3, p')].map((el) => (el.textContent ?? '').trim()).filter((t) => t.toLowerCase() === 'signal radar');
-    expect(said).toEqual(['Signal Radar']);
+    const said = [...container.querySelectorAll('h1, h2, h3, p')].map((el) => (el.textContent ?? '').trim()).filter((t) => t.toLowerCase() === "today's scan");
+    expect(said).toEqual(["Today's scan"]);
   });
 
   it('the first page is Home in its tab, its heading, the menu and the visit log, never Command', async () => {

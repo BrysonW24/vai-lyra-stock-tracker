@@ -23,14 +23,66 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.304.0',
-    date: '2026-12-13',
+    version: '0.316.0',
+    date: '2026-12-14',
     title: 'A new Explore menu',
     highlights: [
       'Explore is rebuilt: a Search pages box on top, Your desk as six large rows, then every other page in four groups. A phone folds the groups with a count; a wider screen shows them open.',
       'Every page has an icon again, on a soft tile coloured by its group.',
       'Pages have plainer names in the menu, such as "Today\'s scan" for Signal Radar. Searching the old name still finds the page.',
       'Settings, What\'s new and Send feedback sit at the foot of the menu. Stored data is now linked from Settings.',
+    ],
+  },
+  {
+    version: '0.310.0',
+    date: '2026-12-13',
+    title: 'More building blocks: switches, fields and sheets',
+    highlights: [
+      'The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.309.0',
+    date: '2026-12-13',
+    title: 'The building blocks for simpler screens',
+    highlights: [
+      'Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.303.0',
+    date: '2026-12-13',
+    title: 'Next steps under each answer, chosen for you',
+    highlights: [
+      'The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.',
+      'They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.',
+      'A new server step offers the same when the chat opens. The screen for that comes next.',
+    ],
+  },
+  {
+    version: '0.302.0',
+    date: '2026-12-13',
+    title: 'Chat answers stay inside their box',
+    highlights: [
+      'A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.',
+    ],
+  },
+  {
+    version: '0.300.0',
+    date: '2026-12-13',
+    title: 'New sentences start new lines, beginning with four notices',
+    highlights: [
+      'The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.',
+      'The Updates link in the briefing notice no longer breaks its sentence in two on a phone.',
+    ],
+  },
+  {
+    version: '0.296.0',
+    date: '2026-12-13',
+    title: 'Company logos are back',
+    highlights: [
+      'Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.',
+      'Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.',
     ],
   },
   {

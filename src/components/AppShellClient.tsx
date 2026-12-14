@@ -1,4 +1,5 @@
 'use client';
+import { Sentences } from '@/components/Sentences';
 import { TAP } from '@/lib/tap';
 
 import { ACCOUNT_BARS_NOTE } from '@/lib/format';
@@ -106,7 +107,7 @@ const navItems: NavItem[] = [
   { href: '/small-caps', label: 'Small companies', was: 'Small Caps', short: 'SmCaps', icon: Microscope, bucket: 'discover' },
   { href: '/emerging-winners', label: 'Rising names', was: 'Emerging Winners', short: 'Winners', icon: TrendingUp, bucket: 'discover' },
   { href: '/themes', label: 'Themes', was: 'World Radar', short: 'Themes', icon: Globe, bucket: 'discover' },
-  { href: '/smart-money', label: "Big funds' moves", was: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
+  { href: '/smart-money', label: 'Government and big-tech backing', was: 'Smart Money', short: 'Smart $', icon: Banknote, bucket: 'discover' },
   { href: '/investors', label: 'Well-known investors', was: 'Investor Radar', short: 'Funds', icon: Landmark, bucket: 'discover' },
   { href: '/ipos', label: 'New listings', was: 'IPO Radar', short: 'IPOs', icon: Rocket, bucket: 'discover' },
   { href: '/calendar', label: 'Calendar', short: 'Calendar', icon: CalendarDays, bucket: 'discover' },
@@ -520,8 +521,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 status dot: a green dot looked like another unread notice on a phone. */}
             <Link
               href="/wire"
-              title="Live Wire - the live signal feed"
-              aria-label="Live Wire"
+              title="Latest news - the live signal feed"
+              aria-label="Latest news"
               className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
@@ -585,7 +586,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         {data.unavailable && (
           <div className="border-b border-negative/40 bg-negative/10 px-3 py-1.5 text-center text-[11px] text-negative md:px-5">
-            Live data is unavailable right now. Anything missing here is not an empty book.
+            <Sentences headline="Live data is unavailable right now." lines={['Anything missing here is not an empty book.']} />
           </div>
         )}
 
@@ -665,6 +666,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               className="flex items-center gap-2 px-4 py-3"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
+              {!customizing && <BrandLogo size={32} />}
               <h2 className="text-2xl font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
               {customizing && <span className="hidden text-xs text-ink-3 sm:inline">Drag to reorder, add or remove</span>}
               <div className="ml-auto flex items-center gap-2">
