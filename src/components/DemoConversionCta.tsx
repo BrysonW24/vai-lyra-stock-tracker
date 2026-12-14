@@ -3,8 +3,22 @@
 import { Sentences } from '@/components/Sentences';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+
+/** True while a signed-out visitor is on the demo tour of a deployment that has accounts. */
+export function useDemoTour(): boolean {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    // Client-only (reads document.cookie) to avoid an SSR/hydration mismatch.
+    const demoTour = /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
+    setShow(isSupabaseConfigured() && demoTour);
+  }, []);
+
+  return show;
+}
 
 /**
  * Persistent demo -> account nudge, shown in the command centre while a visitor explores the
@@ -20,15 +34,11 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
  * SoloUpgradeCta instead.
  */
 export function DemoConversionCta() {
-  const [show, setShow] = useState(false);
+  const show = useDemoTour();
+  // Home says it inside its one setup row (GettingStartedBanner).
+  const onHome = usePathname() === '/';
 
-  useEffect(() => {
-    // Client-only (reads document.cookie) to avoid an SSR/hydration mismatch.
-    const demoTour = /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
-    setShow(isSupabaseConfigured() && demoTour);
-  }, []);
-
-  if (!show) return null;
+  if (!show || onHome) return null;
 
   return (
     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-panel border border-blue/30 bg-blue-tint/50 px-3 py-2">

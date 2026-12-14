@@ -84,14 +84,14 @@ describe('Simple home leads with the reader’s names', () => {
     expect(headings.slice(0, 4)).toEqual(['Your book', 'Names you watch', 'Setups turning up', 'Coming up']);
     // Broader discovery and the setup list are off Home until the reader adds them in Customise.
     expect(container.textContent).not.toContain('Where government money went');
-    expect(container.textContent).not.toContain('Make Lyra yours');
+    expect(container.textContent).not.toContain('Finish setting up');
     const customise = within(container).getByRole('button', { name: /Customise/ });
     expect(customise.className).toContain('min-h-11');
     fireEvent.click(customise);
     expect(customiseSheet()).toBeTruthy();
     expect(sheetButton('Add Finish setting up').className).toContain('h-11');
     fireEvent.click(sheetButton('Add Finish setting up'));
-    expect(within(container).getByText('Make Lyra yours')).toBeTruthy();
+    expect(within(container).getByText('Finish setting up')).toBeTruthy();
   });
 
   it('shows up to three names that are setting up, each with its score and word, a full-size link and no prefetch', () => {

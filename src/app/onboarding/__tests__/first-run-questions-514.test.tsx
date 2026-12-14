@@ -4,7 +4,7 @@
  * Before: up to 19 screens (a reveal, a six-scene feature tour, a path picker, the questions, a
  * trade-snapshot explainer, a summary, an install lesson and a "you're set" screen). After: 7, every
  * one a question with "Skip for now", and the last lands home. A skipped question writes nothing, is
- * listed on home under "Make Lyra yours", and opens again from there or from Change my setup.
+ * listed on home under "Finish setting up", and opens again from there or from Change my setup.
  * These tests render the page and read what it draws and what it sends.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -187,12 +187,12 @@ describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
 describe('a skipped question stays reachable', () => {
   const status: SetupStatus = { signedIn: true, profileComplete: true, hasPortfolio: true, hasWatchlist: true, hasNotifications: true };
 
-  it('home lists it under Make Lyra yours, with a count and what answering it unlocks', async () => {
+  it('home lists it under Finish setting up, with a count and what answering it unlocks', async () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 1, watchlistCount: 1, skipped: ['capital', 'strategy'] });
     const { container } = render(<SimpleSetup status={status} />);
     const summary = await waitFor(() => {
       const node = container.querySelector('summary');
-      expect(node?.textContent).toContain('Make Lyra yours');
+      expect(node?.textContent).toContain('Finish setting up');
       return node!;
     });
     expect(summary.textContent).toContain('5 of 7 done');

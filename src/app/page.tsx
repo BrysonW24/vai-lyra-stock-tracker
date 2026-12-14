@@ -384,7 +384,9 @@ export default async function OverviewPage() {
     },
   ];
 
-  sections.push(calmWidget('awards'), calmWidget('gov-caps'), calmWidget('themes'), calmWidget('setup'));
+  sections.push(calmWidget('awards'), calmWidget('gov-caps'), calmWidget('themes'));
+  // Signed out, the setup row is already at the top of Home, so Customise does not offer a second one.
+  if (setupStatus.signedIn) sections.push(calmWidget('setup'));
 
   return (
     <AppShell data={data}>
@@ -392,7 +394,7 @@ export default async function OverviewPage() {
         <ProductTour />
         <AlertsMutedNotice alerts={setupStatus.alerts} />
 
-        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner waitForTour />}
+        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner status={setupStatus} waitForTour />}
 
         {soloMode ? (
           <SoloCommandLayout
