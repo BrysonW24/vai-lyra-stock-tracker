@@ -5,7 +5,7 @@ import { Check, ShieldCheck, X } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
 import { BRAND_NAME } from '@/lib/brand';
-import { BRIEFING_NOT_YET, briefingIsOn } from '@/lib/briefing-schedule';
+import { BRIEFING_NOT_YET, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
 import { subscribeAvailability } from '@/lib/subscribe-server';
 import { SUBSCRIBE_DARK_CSS } from './subscribe-theme';
 
@@ -28,7 +28,7 @@ interface SubscribePageProps {
 export default async function SubscribePage({ searchParams }: SubscribePageProps) {
   const { confirmed, unsubscribed } = await searchParams;
   const availability = subscribeAvailability();
-  const live = briefingIsOn();
+  const live = subscriberBriefingIsOn();
   const banner =
     confirmed === '1'
       ? { ok: true, text: live ? 'Confirmed - the briefing starts on the next weekday evening. Every email carries an unsubscribe link.' : `Confirmed. ${BRIEFING_NOT_YET} Every email carries an unsubscribe link.` }

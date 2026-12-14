@@ -90,12 +90,20 @@ function SavedTick({ show }: { show: boolean }) {
   );
 }
 
-export type SettingsSection = 'account' | 'ai' | 'notifications';
+export type SettingsSection = 'profile' | 'data' | 'advanced' | 'ai' | 'notifications';
 
 const SECTION_HEADERS: Record<SettingsSection, { title: string; subtitle: string }> = {
-  account: {
-    title: 'Account',
-    subtitle: 'Your profile, a device lock, and your data. Saved on this device, and synced to your account when you sign in. Lyra is research software, not a broker, and never holds your money or trades.',
+  profile: {
+    title: 'Profile',
+    subtitle: 'Saved on this device, and synced to your account when you sign in.',
+  },
+  data: {
+    title: 'Data and privacy',
+    subtitle: 'Lyra is research software, not a broker, and never holds your money or trades.',
+  },
+  advanced: {
+    title: 'Advanced',
+    subtitle: 'A lock for this browser, and the less used settings.',
   },
   ai: {
     title: 'AI Settings',
@@ -130,11 +138,10 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const sectionHeader =
     section === 'ai'
       ? { title: 'AI Settings', subtitle: aiHosting.headerSubtitle }
-      : section === 'account' && soloMode
+      : section === 'profile' && soloMode
         ? {
-            title: 'Solo settings',
-            subtitle:
-              'Your device profile, local lock, and browser-held data. There is no account or cloud sync in Solo.',
+            title: 'Profile',
+            subtitle: 'Saved in this browser only. There is no account or cloud sync in Solo.',
           }
         : section === 'notifications' && soloMode
           ? {
@@ -397,8 +404,8 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         )}
       </div>
 
-      <div className={section === 'account' ? 'grid gap-2.5 lg:grid-cols-2' : 'space-y-2.5'}>
-        {section === 'account' && (
+      <div className={section === 'data' ? 'grid gap-2.5 lg:grid-cols-2' : 'space-y-2.5'}>
+        {section === 'profile' && (
         <Panel icon={UserRound} title="Profile" subtitle="Light details used to personalise the dashboard.">
           <div className="space-y-2.5">
             <div>
@@ -491,7 +498,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         </Panel>
         )}
 
-        {section === 'account' && (
+        {section === 'advanced' && (
         <Panel icon={Lock} title="Device lock" subtitle={
             soloMode
               ? 'A light lock for this browser only. Not account-level security.'
@@ -776,7 +783,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         </div>
         )}
 
-        {section === 'account' && (
+        {section === 'data' && (
         <>
         <Panel icon={ShieldCheck} title="Data &amp; privacy" subtitle="See what Lyra keeps and download a copy.">
           <div className="space-y-3">
