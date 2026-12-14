@@ -9,6 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock('@/lib/supabase/client', () => ({ createSupabaseBrowserClient: () => ({ auth: { signUp, signInWithPassword } }) }));
 
 import { AuthForm, plainAuthError } from '@/components/auth/AuthForm';
+import SupportPage from '@/app/support/page';
 
 afterEach(() => {
   cleanup();
@@ -36,7 +37,7 @@ describe('sign up', () => {
     type(/PIN/, '12');
     submit();
     expect(await screen.findByText('Type your first name.')).toBeTruthy();
-    expect(screen.getByText(/does not look like an email address/)).toBeTruthy();
+    expect(screen.getByText('Type it like name@example.com.')).toBeTruthy();
     expect(screen.getByText('Your PIN is 6 digits, numbers only.')).toBeTruthy();
     expect(signUp).not.toHaveBeenCalled();
     expect(document.querySelector('form')!.noValidate).toBe(true);
@@ -84,6 +85,8 @@ describe('after signing up', () => {
     expect(screen.getByText('Check your email.').closest('[role="status"]')!.className).toContain('bg-positive-tint');
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     expect(document.querySelector('form')).toBeNull();
+    // One thing to do: the line under the form goes with it.
+    expect(screen.queryByRole('link', { name: 'How it works' })).toBeNull();
     // A mistyped address has a way back to the form, with what was typed still there.
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('ana@example.com');
@@ -91,14 +94,13 @@ describe('after signing up', () => {
 });
 
 describe('sign in', () => {
-  it('says there is no PIN reset yet, one tap away', () => {
+  it('draws no PIN reset row; How it works opens Support, which says a PIN cannot be reset by email yet', () => {
     render(<AuthForm mode="login" />);
-    const row = screen.getByText('Forgot your PIN?').closest('details')!;
-    expect(row.open).toBe(false);
-    fireEvent.click(screen.getByText('Forgot your PIN?'));
-    expect(row.open).toBe(true);
-    // The note keeps its last words together with no-break spaces, so compare on plain ones.
-    expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain('Lyra cannot reset a PIN by email yet.');
+    expect(screen.queryByText('Forgot your PIN?')).toBeNull();
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/support');
+    cleanup();
+    render(<SupportPage />);
+    expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain('cannot reset a PIN by email yet.');
   });
 
   it('sends the email and PIN, and puts a wrong pair under the PIN box', async () => {

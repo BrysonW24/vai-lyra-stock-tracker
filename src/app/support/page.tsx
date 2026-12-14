@@ -82,6 +82,11 @@ export default function SupportPage() {
             without one. Creating an account only adds syncing across devices.
           </p>
           <p>
+            <strong className="text-ink">I forgot my PIN.</strong> {BRAND_NAME} cannot reset a PIN by
+            email yet. Create a new account with another email to carry on, or ask the person who runs
+            this {BRAND_NAME}.
+          </p>
+          <p>
             <strong className="text-ink">Where do the scores come from?</strong> A deterministic
             engine computes every number from published price and volume data using standard technical
             indicators. The optional AI layer only phrases the result in readable language; it never

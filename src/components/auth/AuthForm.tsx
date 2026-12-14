@@ -6,9 +6,8 @@ import Link from 'next/link';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { emailProblem } from '@/components/forms/checks';
 import { BrandLogo } from '@/components/BrandLogo';
-import { Sentences } from '@/components/Sentences';
 import { Action, Notice } from '@/components/ScreenKit';
-import { OpeningRow, PageHeader, TextField } from '@/components/ScreenKitForms';
+import { PageHeader, TextField } from '@/components/ScreenKitForms';
 
 /** The service's own words for the common failures, as a sentence that says what to do. */
 export function plainAuthError(message: string, mode: 'login' | 'signup'): string {
@@ -52,7 +51,7 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
     if (mode === 'signup' && !firstName.trim()) found.firstName = 'Type your first name.';
     if (mode === 'signup' && !lastName.trim()) found.lastName = 'Type your last name.';
     if (!email.trim()) found.email = 'Type your email, like name@example.com.';
-    else if (emailProblem(email)) found.email = 'That does not look like an email address. Type it like name@example.com.';
+    else if (emailProblem(email)) found.email = 'Type it like name@example.com.';
     if (pin.length < 6) found.pin = pinNote.current || 'Your PIN is 6 digits, numbers only.';
     return found;
   }
@@ -167,14 +166,6 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
               </button>
             }
           />
-          {!signup && (
-            <ul>
-              <OpeningRow name="Forgot your PIN?">
-                <Sentences headline="Lyra cannot reset a PIN by email yet." plain lines={['Create a new account with another email to carry on, or ask the person who runs this Lyra.']} />
-              </OpeningRow>
-            </ul>
-          )}
-
           <div className="mt-auto grid gap-2 pt-2">
             <Action type="submit" wide disabled={loading}>
               {loading ? 'Working…' : demo ? 'Continue without an account' : signup ? 'Create account' : 'Sign in'}
@@ -186,11 +177,13 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
         </form>
       )}
 
-      {!demo && (
+      {/* Support answers how accounts work, a forgotten PIN included, and links to the privacy policy.
+          The app's own How it works page needs a sign-in, so it cannot be the link here. */}
+      {!demo && !sentTo && (
         <p className="text-xs leading-relaxed text-ink-3">
           {signup ? 'Your names and holdings stay private to you' : 'Your names and holdings are kept with your account'} ·{' '}
-          <Link href="/privacy" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] underline underline-offset-2 hover:text-ink">
-            Privacy
+          <Link href="/support" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info hover:underline">
+            How it works
           </Link>
         </p>
       )}
