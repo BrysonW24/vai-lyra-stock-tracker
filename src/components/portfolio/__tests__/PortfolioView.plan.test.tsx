@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** A holding card opens on the reader's plan, then weight, with gain against cost last. */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import type { DashboardData } from '@/types/scanner';
@@ -35,10 +35,29 @@ describe('holding card order', () => {
     const data = { portfolio: [holding], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
-    const card = container.querySelector('[data-view="list"] a')!.textContent!;
-    const [status, weight, gain] = ['Above your level', 'Weight', 'on cost'].map((words) => card.indexOf(words));
+    const card = container.querySelector('[data-view="list"] [data-holding-row]')!.textContent!;
+    const [status, weight, gain] = ['Above your level', 'of book', 'since bought'].map((words) => card.indexOf(words));
     expect(status).toBeGreaterThan(-1);
     expect(weight).toBeGreaterThan(status);
     expect(gain).toBeGreaterThan(weight);
+  });
+});
+
+describe('asking for a plan', () => {
+  it('opens the plans row again for a second holding after the reader closed it', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, account: false, owner: null, plans: [] })));
+    const data = { portfolio: [holding, { ...holding, symbol: 'MSFT' }], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
+    const { container } = render(<PortfolioView data={data} />);
+    await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
+    const ask = (index: number) => fireEvent.click(container.querySelectorAll('[data-holding-row]')[index].querySelector('details button')!);
+    const plans = () => container.querySelector('[data-card="plans"]')!.closest('details')!;
+    expect(plans().open).toBe(false);
+    ask(0);
+    await waitFor(() => expect(document.getElementById('plan-reason-NVDA')).not.toBeNull());
+    expect(plans().open).toBe(true);
+    plans().open = false;
+    ask(1);
+    await waitFor(() => expect(document.getElementById('plan-reason-MSFT')).not.toBeNull());
+    expect(plans().open).toBe(true);
   });
 });

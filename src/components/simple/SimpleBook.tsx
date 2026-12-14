@@ -11,7 +11,7 @@ import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { bookOf, isPriced, NO_COST, hasCost, splitCaveat, splitUnclearNote } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
-import { EmptyState } from '@/components/phone/EmptyState';
+import { Action, EmptyState } from '@/components/ScreenKit';
 import { FigureText, SKELETON } from '@/components/phone/Figure';
 import { ListRow } from '@/components/phone/ListRow';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
@@ -159,8 +159,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
     return (
       <EmptyState
         icon={Briefcase}
-        message="No holdings yet. Add what you own and Lyra reads your actual positions."
-        action={{ label: 'Add what you own', href: '/onboarding?beat=holdings&only=1' }}
+        line="No holdings yet."
+        action={<Action href="/onboarding?beat=holdings&only=1">Add what you own</Action>}
       />
     );
   }

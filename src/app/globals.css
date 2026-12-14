@@ -552,6 +552,10 @@ pre[class*='font-mono'] {
   animation: marquee 80s linear infinite;
 }
 
+.intel-marquee[data-paused] .intel-track,
+.intel-marquee[data-paused] .context-track,
+.intel-marquee[data-paused] .macro-track,
+.intel-marquee[data-paused] .insight-track,
 .intel-marquee:hover .intel-track,
 .intel-marquee:hover .context-track,
 .intel-marquee:hover .macro-track,

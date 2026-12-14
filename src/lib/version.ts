@@ -23,6 +23,43 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.326.0',
+    date: '2026-12-14',
+    title: 'Morning and evening reads for connected Telegram accounts',
+    highlights: [
+      'An account with Telegram connected can get a morning and an evening read at its own message times, with the names it holds and watches. It starts when it is switched on.',
+      'Turn it off with the button under any read, or under Settings > Notifications.',
+      'Each person in the circle can get a note written for them, within a daily budget.',
+      'The bot and the sign-up page no longer give a send time for an evening briefing that nobody is being sent.',
+    ],
+  },
+  {
+    version: '0.325.0',
+    date: '2026-12-14',
+    title: 'A simpler sign in and create account',
+    highlights: [
+      'Sign in and create account have far fewer words, and follow your light or dark setting.',
+      'A wrong email or PIN is said under the box, and after creating an account the page asks you to check your email.',
+    ],
+  },
+  {
+    version: '0.324.0',
+    date: '2026-12-14',
+    title: 'Account is one list',
+    highlights: [
+      'The account page is now one list. Each row opens one short screen with a way back, instead of two rows of tabs above every screen.',
+      'Your profile, your data and the device lock each have a screen of their own.',
+    ],
+  },
+  {
+    version: '0.323.0',
+    date: '2026-12-14',
+    title: 'How updates are numbered',
+    highlights: [
+      'No change to what you see or do: each update now gets its version number just before it goes live.',
+    ],
+  },
+  {
     version: '0.322.0',
     date: '2026-12-14',
     title: 'A preview of Lyra on your phone',

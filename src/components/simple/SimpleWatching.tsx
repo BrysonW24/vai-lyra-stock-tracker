@@ -13,7 +13,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DataLabel } from '@/components/phone/DataLabel';
-import { EmptyState } from '@/components/phone/EmptyState';
+import { Action, EmptyState } from '@/components/ScreenKit';
 import { ListRow } from '@/components/phone/ListRow';
 
 /** How long a Solo price read may take before the list is shown with what it has. */
@@ -152,8 +152,8 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
     return (
       <EmptyState
         icon={Eye}
-        message="No names on your watchlist yet. Add one and Lyra shows where it stands each day."
-        action={{ label: 'Add a name to watch', href: soloMode ? '/onboarding?beat=watchlist&only=1' : '/watchlist' }}
+        line="No names on your watchlist yet."
+        action={<Action quiet href={soloMode ? '/onboarding?beat=watchlist&only=1' : '/watchlist'}>Add a name to watch</Action>}
       />
     );
   }

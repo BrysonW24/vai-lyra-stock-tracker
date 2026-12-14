@@ -1,5 +1,20 @@
-import { describe, it, expect } from 'vitest';
-import { resolveOrder, defaultLayout, DEFAULT_HIDDEN } from '@/lib/command-layout';
+// @vitest-environment jsdom
+import { beforeEach, describe, it, expect } from 'vitest';
+import {
+  COMMAND_LAYOUT_KEY,
+  HOME_WIDGETS,
+  HOME_WIDGET_GROUPS,
+  LEGACY_COMMAND_LAYOUT_KEY,
+  addWidget,
+  clearCommandLayout,
+  defaultLayout,
+  loadCommandLayout,
+  moveShown,
+  removeWidget,
+  resolveOrder,
+  saveCommandLayout,
+} from '@/lib/command-layout';
+import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 /**
  * 2026-07-27 audit V3: the command-shell layout decision seam (resolveOrder / defaultLayout) was
@@ -35,15 +50,90 @@ describe('resolveOrder', () => {
   });
 });
 
+const HOME = ['markets-tape', 'book', 'watching', 'au-tape', 'goal-cockpit', 'compact-feed', 'strongest'];
+
 describe('defaultLayout', () => {
-  it('orders by known and hides only the default-hidden ids that exist', () => {
-    const known = ['compact-feed', 'goal', 'strongest', 'portfolio-exposure'];
-    const layout = defaultLayout(known);
-    expect(layout.order).toEqual(known);
-    expect(layout.hidden).toEqual(DEFAULT_HIDDEN.filter((id) => known.includes(id)));
+  it('orders by known and hides only the widgets that are off until added', () => {
+    const layout = defaultLayout(HOME);
+    expect(layout.order).toEqual(HOME);
+    expect(layout.hidden).toEqual(['au-tape', 'goal-cockpit', 'compact-feed', 'strongest']);
   });
 
-  it('hides nothing when the default-hidden ids are absent', () => {
-    expect(defaultLayout(['goal', 'portfolio-exposure']).hidden).toEqual([]);
+  it('turns the Australia tape on for a reader in Australia, and nothing else', () => {
+    expect(defaultLayout(HOME, true).hidden).toEqual(['goal-cockpit', 'compact-feed', 'strongest']);
+  });
+
+  it('hides nothing it does not know: a new card is never silently lost', () => {
+    expect(defaultLayout(['goal', 'something-new']).hidden).toEqual([]);
+  });
+});
+
+describe('the widget list', () => {
+  it('gives every widget a plain name and one of the three headings', () => {
+    const groups = new Set(HOME_WIDGET_GROUPS.map((group) => group.id));
+    for (const [id, meta] of Object.entries(HOME_WIDGETS)) {
+      expect(meta.label, id).toMatch(/^[A-Z]/);
+      expect(meta.label, id).not.toMatch(/tile|trigger|feed|cockpit|-/i);
+      expect(groups.has(meta.group), id).toBe(true);
+    }
+  });
+});
+
+describe('what is saved on the device', () => {
+  beforeEach(() => installMemoryStorage());
+
+  it('round-trips the reader\u2019s order and what they turned off', () => {
+    saveCommandLayout({ order: ['watching', 'book', 'markets-tape', 'au-tape', 'goal-cockpit', 'compact-feed', 'strongest'], hidden: ['book'] });
+    const loaded = loadCommandLayout(HOME);
+    expect(loaded.order.slice(0, 3)).toEqual(['watching', 'book', 'markets-tape']);
+    // What the reader chose stands: they turned the book off and everything else on.
+    expect(loaded.hidden).toEqual(['book']);
+  });
+
+  it('starts a widget added since the last save in its default state', () => {
+    window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['book', 'watching'], hidden: [], seen: ['book', 'watching'] }));
+    const loaded = loadCommandLayout(HOME);
+    expect(loaded.order).toEqual(['book', 'watching', 'markets-tape', 'au-tape', 'goal-cockpit', 'compact-feed', 'strongest']);
+    expect(loaded.hidden).toEqual(['au-tape', 'goal-cockpit', 'compact-feed', 'strongest']);
+  });
+
+  it('carries over a layout saved by the old Full view, with its four strips as four widgets', () => {
+    window.localStorage.setItem(LEGACY_COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['goal-cockpit', 'context', 'strongest'], hidden: ['strongest'] }));
+    const loaded = loadCommandLayout([...HOME, 'news-tape', 'insight']);
+    expect(loaded.order.slice(0, 6)).toEqual(['goal-cockpit', 'markets-tape', 'au-tape', 'news-tape', 'insight', 'strongest']);
+    // The reader had the goal card and the strips on, so they stay on; a widget they never saw keeps its default.
+    expect(loaded.hidden).toEqual(['compact-feed', 'strongest']);
+  });
+
+  it('falls back to the default when what is saved cannot be read', () => {
+    window.localStorage.setItem(COMMAND_LAYOUT_KEY, '{not json');
+    expect(loadCommandLayout(HOME)).toEqual(defaultLayout(HOME));
+  });
+
+  it('reset clears both the new and the old saved layout', () => {
+    window.localStorage.setItem(LEGACY_COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['strongest'], hidden: [] }));
+    saveCommandLayout({ order: HOME, hidden: [] });
+    clearCommandLayout();
+    expect(loadCommandLayout(HOME)).toEqual(defaultLayout(HOME));
+  });
+});
+
+describe('add, remove and reorder', () => {
+  const state = { order: ['a', 'b', 'c', 'd'], hidden: ['b'] };
+
+  it('moves a shown widget past the next shown one, skipping what is off', () => {
+    expect(moveShown(state, 'a', 1).order).toEqual(['c', 'b', 'a', 'd']);
+    expect(moveShown(state, 'c', -1).order).toEqual(['c', 'b', 'a', 'd']);
+  });
+
+  it('does nothing at either end', () => {
+    expect(moveShown(state, 'a', -1)).toBe(state);
+    expect(moveShown(state, 'd', 1)).toBe(state);
+  });
+
+  it('adds a widget at the foot of Home and removes one without losing its place in the list', () => {
+    expect(addWidget(state, 'b')).toEqual({ order: ['a', 'c', 'd', 'b'], hidden: [] });
+    expect(removeWidget(state, 'c')).toEqual({ order: ['a', 'b', 'c', 'd'], hidden: ['b', 'c'] });
+    expect(removeWidget(state, 'b')).toBe(state);
   });
 });

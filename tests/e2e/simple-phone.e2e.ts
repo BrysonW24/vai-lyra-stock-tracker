@@ -7,7 +7,7 @@ test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 const routes = [
   ['/', 'Home'],
   ['/today', 'Today'],
-  ['/portfolio', 'Portfolio holdings'],
+  ['/portfolio', 'Portfolio'],
   ['/watchlist', 'Watchlist'],
   ['/radar', "Today's scan"],
   ['/tickers/NVDA', 'NVDA'],
@@ -24,7 +24,10 @@ for (const [route, heading] of routes) {
     await expect(main.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible();
     await expect(main.locator('[aria-busy=true]')).toHaveCount(0);
     if (route === '/radar') await expect(main.getByText('Loading signal radar...')).toHaveCount(0);
-    if (route === '/portfolio') await expect(main.getByRole('checkbox', { name: "I don't know my cost" })).toBeVisible();
+    if (route === '/portfolio') {
+      await main.getByRole('button', { name: 'Add holding' }).click();
+      await expect(main.getByRole('checkbox', { name: "I don't know my cost" })).toBeVisible();
+    }
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches && innerWidth === 375)).toBe(true);
 
     const found = await page.evaluate(measureMobile, {

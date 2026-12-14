@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Row 428 (V4-037): a new reader with no holdings has one place to add; the edit link appears once there is a book. */
+/** Row 428 (V4-037): there is one place to add; the page itself carries no second add or import link. */
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,9 +20,9 @@ describe('Portfolio page', () => {
     render(await PortfolioPage());
     expect(screen.queryByText('Add, change or import holdings')).toBeNull();
   });
-  it('offers it once there is a book', async () => {
+  it('offers none with a book either: each row edits its own, and one button adds', async () => {
     portfolio = [{ symbol: 'NVDA' }];
     render(await PortfolioPage());
-    expect(screen.getByText('Add, change or import holdings').getAttribute('href')).toBe('/holdings');
+    expect(screen.queryByText('Add, change or import holdings')).toBeNull();
   });
 });

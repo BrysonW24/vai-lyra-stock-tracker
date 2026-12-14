@@ -1,19 +1,18 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ICON, IconTile } from '@/components/ScreenKit';
 import type { ReactNode } from 'react';
 
 /**
- * One block of Simple view. Deliberately the OPPOSITE of the dense default: generous
- * spacing, readable type, a plain heading, a few rows, and exactly one quiet way deeper.
- * No charts, no carousels, no sliders - the three things the founder named as noise
- * (2026-09-09). If a block has nothing real to show it says so; it never fills space.
- *
- * Phone standard: section title and body at 15px, support at 13px, nothing under 12px, and the
- * "see all" link is a 44px tap target (sections 1 and 3).
+ * The card a Home widget sits in: one header row (icon tile in its group colour, the name, at most
+ * one short line, and an arrow when it opens a page), then a few rows. A block with nothing real to
+ * show says so; it never fills space.
  */
 export function SimpleSection({
   title,
-  hint,
+  icon,
+  group = 'desk',
+  sub,
   href,
   linkLabel,
   chip,
@@ -21,9 +20,12 @@ export function SimpleSection({
   children,
 }: {
   title: string;
-  /** One plain-English line under the title. Says what this is, not how it works. */
-  hint?: string;
-  /** Where "see all" goes. Omit for a block with no deeper surface. */
+  icon?: LucideIcon;
+  /** Which Explore group the widget belongs to: it colours the icon tile, never a status. */
+  group?: 'desk' | 'discover' | 'research' | 'practice' | 'learn';
+  /** A few words under the title. */
+  sub?: string;
+  /** Where the arrow goes. Omit for a block with no deeper surface. */
   href?: string;
   linkLabel?: string;
   /** Status chip beside the title (Live). */
@@ -34,22 +36,27 @@ export function SimpleSection({
 }) {
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-4 py-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 py-1.5">
-          <h2 className="text-base font-semibold leading-snug text-ink-title">{title}</h2>
-          {chip}
+      <div className="flex min-h-[52px] items-center gap-3 border-b border-line py-1 pl-3 pr-1">
+        {icon ? <IconTile icon={icon} group={group} /> : null}
+        <div className="min-w-0 flex-1 py-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold leading-snug text-ink">{title}</h2>
+            {chip}
+          </div>
+          {sub ? <p className="text-xs text-ink-3">{sub}</p> : null}
         </div>
         {href && (
           <Link
             href={href}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-ink-2 transition hover:text-accent"
+            title={linkLabel ?? 'See all'}
+            className="grid min-h-11 min-w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink"
           >
-            {linkLabel ?? 'See all'} <ArrowRight size={14} aria-hidden />
+            <ChevronRight size={ICON.body} strokeWidth={ICON.stroke} aria-hidden />
+            <span className="sr-only">{linkLabel ?? 'See all'}</span>
           </Link>
         )}
       </div>
-      {hint && <p className="px-4 pt-3 text-sm leading-relaxed text-ink-2">{hint}</p>}
-      <div className="px-4 py-3">
+      <div className="px-4 py-2">
         {label}
         {children}
       </div>
