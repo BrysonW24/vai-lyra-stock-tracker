@@ -6,17 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.316.0] - 2026-12-14
-
-A new Explore menu.
-
-### Changed
-
-- Explore is rebuilt: a Search pages box on top, Your desk as six large rows, then every other page in four groups. A phone folds the groups with a count; a wider screen shows them open.
-- Every page has an icon again, on a soft tile coloured by its group.
-- Pages have plainer names in the menu, such as "Today's scan" for Signal Radar. Searching the old name still finds the page.
-- Settings, What's new and Send feedback sit at the foot of the menu. Stored data is now linked from Settings.
-
 ## [0.310.0] - 2026-12-13
 
 More building blocks: switches, fields and sheets.
@@ -5326,8 +5315,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.316.0...HEAD
-[0.316.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.316.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...HEAD
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
