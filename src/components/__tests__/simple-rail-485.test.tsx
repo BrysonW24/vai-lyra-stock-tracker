@@ -67,8 +67,6 @@ describe('the Simple rail (row 485)', () => {
     const explore = Array.from(document.querySelectorAll('button')).find((b) => /Explore/.test(b.textContent ?? ''));
     expect(explore).toBeTruthy();
     fireEvent.click(explore!);
-    const more = Array.from(document.querySelectorAll('[role="dialog"] button')).find((b) => /^More tools/.test(b.textContent ?? ''));
-    fireEvent.click(more!);
     expect(document.querySelector('a[href="/awards"]')).not.toBeNull();
     expect(document.querySelector('a[href="/small-caps"]')).not.toBeNull();
   });

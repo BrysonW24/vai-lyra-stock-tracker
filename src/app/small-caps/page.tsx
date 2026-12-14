@@ -12,7 +12,7 @@ import { traceThemeChain, companyChainPosition, type ValueChain, type CompanyCha
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { buildSignalIntelligence } from '@/lib/signal-intelligence';
 
-export const metadata = { title: 'Small Caps' };
+export const metadata = { title: 'Small companies' };
 
 export default async function SmallCapsPage() {
   const data = await getDashboardData();
@@ -64,7 +64,7 @@ export default async function SmallCapsPage() {
           comes from the scanner.
         </SampleNote>
         <section className="terminal-panel glass-hero rounded-panel p-3">
-          <h1 className="text-sm font-semibold text-ink">Small caps - catch the emerging markets early</h1>
+          <h1 className="text-sm font-semibold text-ink">Small companies</h1>
           <p className="mt-1 max-w-3xl text-[11px] max-md:text-xs leading-relaxed text-ink-2">
             Find low-cap companies early across the verticals below, trace each one through its whole lifecycle -
             back to the raw materials that feed it and forward to the demand that pays for it - and surface the

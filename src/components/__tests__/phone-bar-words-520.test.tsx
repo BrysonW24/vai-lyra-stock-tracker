@@ -57,7 +57,7 @@ describe('the phone top bar is logo, search and account (A8)', () => {
       </AppShellClient>,
     );
     const header = document.querySelector('header')!;
-    const wire = header.querySelector<HTMLElement>('[aria-label="Live Wire"]')!;
+    const wire = header.querySelector<HTMLElement>('[aria-label="Latest news"]')!;
     expect(shownAt(wire, 375)).toBe(false);
     expect(shownAt(wire, 768)).toBe(true);
 
@@ -65,14 +65,14 @@ describe('the phone top bar is logo, search and account (A8)', () => {
       .filter((el) => shownAt(el, 375))
       .map((el) => el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? el.textContent?.trim());
     expect(shownOnPhone).toContain('Account menu');
-    expect(shownOnPhone).not.toContain('Live Wire');
+    expect(shownOnPhone).not.toContain('Latest news');
     expect(shownOnPhone.some((label) => /^Alerts|^Solo/.test(label ?? ''))).toBe(false);
   });
 
   it('lists Live Wire in the account menu on a phone only', () => {
     render(<AccountMenu />);
     fireEvent.click(screen.getByRole('button', { name: /Account menu/ }));
-    const wire = screen.getByRole('menuitem', { name: /Live Wire/ });
+    const wire = screen.getByRole('menuitem', { name: /Latest news/ });
     expect(wire.getAttribute('href')).toBe('/wire');
     expect(shownAt(wire, 375)).toBe(true);
     expect(shownAt(wire, 768)).toBe(false);

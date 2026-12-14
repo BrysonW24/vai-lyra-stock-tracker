@@ -500,7 +500,7 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
     <div className="mx-auto max-w-3xl px-4 py-6">
       <header className="mb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold text-ink">Emerging Winners</h1>
+          <h1 className="text-xl font-semibold text-ink">Rising names</h1>
           <span
             className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] ${
               queue.demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'

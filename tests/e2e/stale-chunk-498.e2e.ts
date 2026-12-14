@@ -32,7 +32,7 @@ for (const missingAfterReload of [false, true]) {
       await expect(notice.getByRole('button', { name: 'Reload', exact: true })).toBeVisible();
       expect(failedRequests).toBeGreaterThanOrEqual(2);
     } else {
-      await expect(page.getByRole('heading', { level: 1, name: 'Signal Radar' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: "Today's scan" })).toBeVisible();
       await expect(notice).toHaveCount(0);
       expect(failedRequests).toBe(1);
     }

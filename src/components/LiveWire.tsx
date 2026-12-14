@@ -74,7 +74,7 @@ export function LiveWire({
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Live wire</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Latest news</p>
           {!soloEmpty && <p className="mt-0.5 text-[10px] text-ink-2">Every signal change + market headlines, newest first</p>}
         </div>
         {empty ? null : isLive ? (

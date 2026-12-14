@@ -50,7 +50,7 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
           href="/themes"
           className="inline-flex items-center gap-1 max-md:min-h-11 font-mono text-xs text-ink-3 transition hover:text-ink"
         >
-          <ArrowLeft size={12} /> World Radar
+          <ArrowLeft size={12} /> Themes
         </Link>
 
         <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} investors={investors} />

@@ -59,7 +59,7 @@ describe('one mark each for Example, Sample and Stale (D2)', () => {
     for (const [source, kinds] of [['stale', ['stale']], ['sample', []], ['live', []]] as const) {
       const { container, unmount } = render(<IpoExplorer ipos={[]} source={source} updatedAt="2026-12-01T00:00:00Z" />);
       const heading = screen.getByRole('heading', { level: 1 });
-      expect(heading.textContent?.trim()).toBe('IPO Radar');
+      expect(heading.textContent?.trim()).toBe('New listings');
       expect(marksIn(heading.parentElement!).map((mark) => mark.getAttribute('data-mark'))).toEqual([...kinds]);
       if (kinds.length) expectOneShape(container);
       unmount();

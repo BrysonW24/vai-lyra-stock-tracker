@@ -5,7 +5,7 @@ import { getDashboardData } from '@/lib/data';
 import { loadTwinReflection } from '@/lib/twin/repo';
 import { pageTitleClass } from '@/lib/ui';
 
-export const metadata = { title: 'Your Twin' };
+export const metadata = { title: 'How you trade' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -47,7 +47,7 @@ export default async function TwinPage() {
               <Fingerprint size={15} />
             </span>
             <div>
-              <h1 className={pageTitleClass}>Your trading twin</h1>
+              <h1 className={pageTitleClass}>How you trade</h1>
               <p className="mt-0.5 text-[11px] leading-snug text-ink-3">
                 Research about you, learned from your own behaviour. A mirror, never advice - the deterministic engine still decides every signal.
               </p>
