@@ -49,7 +49,7 @@ it('writes 10 shares at $180 to the device log without a request to /api/trades'
   });
 
   render(<ChatWidget open onClose={() => {}} />);
-  const box = screen.getByPlaceholderText(/Ask about your book/);
+  const box = screen.getByPlaceholderText(/Ask a /);
   fireEvent.change(box, { target: { value: 'I bought 10 shares of NVDA at $180' } });
   fireEvent.click(screen.getByLabelText('Send'));
   fireEvent.click(await screen.findByText('Confirm', { selector: 'button' }));

@@ -14,6 +14,6 @@ const waiting = existsSync(NOTES_DIR)
 
 if (process.env.VERCEL_ENV === 'production' && waiting.length > 0) {
   console.error(`[check-stamped] ${waiting.length} release note(s) not yet stamped: ${waiting.join(', ')}`);
-  console.error('[check-stamped] Run `npm run release:stamp`, then deploy the commit it makes.');
+  console.error('[check-stamped] Run `npm run release:stamp`, merge the pull request it opens, then deploy.');
   process.exit(1);
 }
