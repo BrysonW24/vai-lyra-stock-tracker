@@ -789,6 +789,8 @@
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",
         "src/lib/command-layout.ts",
+        "src/lib/home-account.ts",
+        "src/lib/home-words.ts",
         "src/lib/education.ts",
         "src/lib/flags.ts",
         "src/lib/focus-trap.ts",
