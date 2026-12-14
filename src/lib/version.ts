@@ -23,6 +23,56 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.339.0',
+    date: '2026-12-14',
+    title: 'One setup row when you are signed in',
+    highlights: [
+      'Signed in, Home\'s Getting started list is now the same Finish setting up row.',
+    ],
+  },
+  {
+    version: '0.338.0',
+    date: '2026-12-14',
+    title: 'One setup row on Home',
+    highlights: [
+      'Signed out, Home has one Finish setting up row in place of two banners, so your book shows sooner.',
+    ],
+  },
+  {
+    version: '0.337.0',
+    date: '2026-12-14',
+    title: 'A green note after creating an account',
+    highlights: [
+      'After you create an account, the check your email note is green.',
+    ],
+  },
+  {
+    version: '0.336.0',
+    date: '2026-12-14',
+    title: 'Account rows have icons',
+    highlights: [
+      'Each row in the account list now has an icon and an arrow, so you can find the one you want at a glance.',
+    ],
+  },
+  {
+    version: '0.335.0',
+    date: '2026-12-14',
+    title: 'Steadier building blocks for the main screens',
+    highlights: [
+      'Labels above big figures are a little larger and easier to read.',
+      'The one-time note about Simple and Full opens under the top bar and moves the page down, so it no longer hides the first line on a tablet.',
+      'A green notice says when something worked, such as a sign-in email on its way.',
+    ],
+  },
+  {
+    version: '0.334.1',
+    date: '2026-12-14',
+    title: 'A name you add again tells you its moves afresh',
+    highlights: [
+      'If you remove a name from your watchlist and add it again, the 5%, 10%, 15% and 20% alerts are measured from the new price and are no longer held back by what you were told before.',
+    ],
+  },
+  {
     version: '0.334.0',
     date: '2026-12-14',
     title: 'Updates leads with the figures',
