@@ -14,16 +14,19 @@ vi.mock('@/lib/local-watchlist', async (orig) => ({
   ],
 }));
 
-import { LocalWatchRules } from '@/components/watchlist/LocalWatchRules';
+import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 
 afterEach(cleanup);
 
 describe('Solo watch rule rows', () => {
   it('show a price only where one was read, beside the level', () => {
-    const { container } = render(<LocalWatchRules />);
+    const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
+    const rows = [...container.querySelectorAll('[data-watch-row]')];
+    expect(rows).toHaveLength(2);
     const prices = [...container.querySelectorAll('[data-row-price]')].map((n) => n.textContent);
     expect(prices).toHaveLength(1);
-    expect(prices[0]).toMatch(/132\.82 now/);
-    expect(container.textContent).toMatch(/target .*150/);
+    expect(prices[0]).toMatch(/132\.82/);
+    expect(rows[0].textContent).toMatch(/your .*150\.00 level/);
+    expect(rows[1].textContent).toContain('Price unavailable');
   });
 });

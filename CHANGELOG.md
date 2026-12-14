@@ -6,6 +6,58 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.331.0] - 2026-12-14
+
+The release step works with a protected main branch.
+
+### Changed
+
+- No change to what you see or do: the step that numbers each update now asks for review like any other change.
+
+## [0.330.0] - 2026-12-14
+
+A new Ask Lyra screen.
+
+### Changed
+
+- Ask opens on the question box with three questions to tap; the rest sit under More questions.
+- It fills the screen on a phone and sits as a column on a wide screen.
+- Your questions and Lyra's answers are larger and easier to read, and a failed answer says so plainly.
+
+## [0.329.0] - 2026-12-14
+
+A shorter Portfolio.
+
+### Changed
+
+- Total value leads, with your gain under it. Each holding is a short row; open More for quantity, price paid, your plan, Edit and Remove.
+- One Add holding button. Your plans, how your book is split and dividends open when you tap them.
+
+## [0.328.0] - 2026-12-14
+
+One Home, made of widgets you choose.
+
+### Changed
+
+- Home is one screen for everyone now. The Simple and Full switch no longer changes it: your book, the names you watch, setups, what moved and what is coming up are on, with the markets tape above them
+- Customise opens a list of everything Home can show. Add a widget, remove one, or move it up and down. Your choices are saved on this device
+- Every board from the old Full view is still there as a widget you can add, under plain names. If you had arranged the Full view, your order is kept
+- Home cards are shorter: an icon, a name and an arrow. The city and weather line is now a widget you can add, so the weather service is asked only if you do
+- The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion
+- The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it
+- The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers
+
+## [0.327.0] - 2026-12-14
+
+A new Explore menu.
+
+### Changed
+
+- Explore is rebuilt: a Search pages box on top, Your desk as six large rows, then every other page in four groups. A phone folds the groups with a count; a wider screen shows them open.
+- Every page has an icon again, on a soft tile coloured by its group.
+- Pages have plainer names in the menu and in their headings, such as "Today's scan" for Signal Radar. Searching the old name still finds the page.
+- Settings, What's new and Send feedback sit at the foot of the menu. Stored data is now linked from Settings.
+
 ## [0.326.0] - 2026-12-14
 
 Morning and evening reads for connected Telegram accounts.
@@ -5370,7 +5422,12 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.326.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.331.0...HEAD
+[0.331.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.330.0...v0.331.0
+[0.330.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.329.0...v0.330.0
+[0.329.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.328.0...v0.329.0
+[0.328.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.327.0...v0.328.0
+[0.327.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.326.0...v0.327.0
 [0.326.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.325.0...v0.326.0
 [0.325.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.324.0...v0.325.0
 [0.324.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.323.0...v0.324.0

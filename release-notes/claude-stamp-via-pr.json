@@ -1,4 +1,0 @@
-{
-  "title": "The release step works with a protected main branch",
-  "highlights": ["No change to what you see or do: the step that numbers each update now asks for review like any other change."]
-}
