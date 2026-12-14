@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { LayoutGrid } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -33,6 +34,10 @@ export default async function SettingsPage() {
               <div className="mt-3 space-y-3">
                 <ViewModeToggle mode={viewMode} hint={false} />
                 <ShortNavToggle on={shortNav} />
+                {/* Off the Explore menu, so it is reached from here. */}
+                <Link href="/data" className="inline-flex min-h-11 items-center text-sm text-blue-info hover:underline">
+                  Stored data: what Lyra keeps, as stored
+                </Link>
               </div>
             </div>
           }

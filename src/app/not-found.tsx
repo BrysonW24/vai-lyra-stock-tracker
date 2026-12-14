@@ -28,7 +28,7 @@ export default function NotFound() {
             href="/radar"
             className="inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-4 py-2 text-sm text-ink-2 transition hover:text-ink"
           >
-            Signal Radar
+            Today&apos;s scan
           </Link>
         </div>
       </div>
