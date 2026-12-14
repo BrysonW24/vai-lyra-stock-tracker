@@ -107,8 +107,9 @@ To ship a user-visible change:
 2. Commit + push. The pull request merges with the note still waiting.
 3. Before a deploy, on a clean checkout of main (never a working checkout with changes):
    `npm run release:stamp` numbers every waiting note into `RELEASES`, syncs `package.json`,
-   `CHANGELOG.md` and the generated files, and pushes that one commit straight to main
-   (`--pr` opens a pull request instead). Then fetch main again and deploy.
+   `CHANGELOG.md` and the generated files, and opens a pull request with that one commit (main
+   only takes changes through a pull request). Merge it when green, fetch main, then deploy. If
+   another note merged meanwhile, stamp again first. `--help` prints the options and does nothing.
 4. After the deploy, `npm run announce -- --since <previous version>` posts every release since
    then to the configured chat channels: Slack (`SLACK_UPDATES_WEBHOOK_URL`, falls back to the
    feedback webhook), Telegram (`TELEGRAM_UPDATES_CHAT_ID`, falls back to `TELEGRAM_CHAT_ID`),
