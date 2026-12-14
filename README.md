@@ -20,6 +20,8 @@ Lyra helps you check whether selling has eased, momentum has shifted and trading
 
 **Solo** keeps your watchlist, holdings and trade log in this browser without a sign-up. **An account** lets you sync across devices and set up [background alerts](docs/walkthroughs/06-alerts-on-your-phone.md).
 
+[Telegram](#telegram-updates) · [Models](#models-and-evidence) · [Roadmap](#roadmap) · [Architecture](#architecture)
+
 ## What can I do in Lyra?
 
 <p align="center">
@@ -43,6 +45,21 @@ Lyra helps you check whether selling has eased, momentum has shifted and trading
 To try it, choose **Look around first** in Solo or **Try the read-only demo** in Lyra. Open **Explore**, find **Signal Radar** and tap a company. Check the date beside the price before comparing it with an alert. The page can use daily prices while the alert used an intraday scan.
 
 [See both welcome screens and compare the two scans](docs/screens/README.md#running-apps)
+
+## Telegram updates
+
+<p align="center">
+  <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
+  <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts showing Adobe’s score rising from 64 to 78 and Texas Instruments crossing below a $170 watch level"></a>
+</p>
+
+These previews use Lyra’s Telegram templates with sample figures.
+
+**Market summaries** go to invited Circle members. The morning read covers the overnight markets. The evening read follows the Australian close and looks ahead to the US session.
+
+**Personal alerts** follow the rules you set in your account. In this example, Adobe’s recovery score rose to **78**, while Texas Instruments fell below a **$170** watch level. You can follow a change in the score, a move in the price or both.
+
+[Compare morning and evening reads](docs/screens/README.md#telegram-updates) · [Set up personal alerts](docs/integrations/telegram.md)
 
 ## Design preview
 
@@ -76,6 +93,62 @@ In the Watchlist example, Microsoft is **2% above** a saved price level. In Port
 Check the source and time beside a market move. Then open Calendar to see which companies report next or switch to **My names** for a shorter list.
 
 <p align="center"><a href="docs/screens/README.md"><strong>Full gallery</strong></a> &nbsp;·&nbsp; <a href="docs/screens/README.md#light-and-dark">Light and dark</a> &nbsp;·&nbsp; <a href="docs/screens/README.md#desktop">Desktop</a></p>
+
+## Models and evidence
+
+What made Adobe score 78 in the sample alert? And how well does a model pick out companies that later double in price? Lyra uses a different method for each question.
+
+<p align="center">
+  <a href="docs/screens/recovery-score.png"><img src="docs/screens/recovery-score.png" width="318" alt="Worked example of a 78-point recovery score. RSI contributes 25, MACD 8, price 15, trend 15 and volume 15."></a>
+  <a href="docs/screens/winner-backtest.png"><img src="docs/screens/winner-backtest.png" width="318" alt="Emerging Winner backtest. The current classifier achieved 1.69 times the baseline frequency, compared with 1.40 for volatility and 2.13 for a challenger."></a>
+</p>
+
+**Recovery score · In the app.** Five [scoring rules](docs/walkthroughs/05-understand-the-score.md) add up to 78 points in this example. The score measures how closely a stock fits the recovery pattern. It gives no probability of a price rise. The team trained the separate **Recovery Probability Model** on synthetic examples. It still needs validation on real prices.
+
+**Emerging Winner · Research.** The team tracked 27,420 quarterly observations of 991 US stocks from 2016 to 2025. The target was a stock that doubled within 12 months, stayed listed and gained liquidity. The data excludes delisted companies, so this test misses some failures.
+
+On the 2024–25 test data, the highest-ranked 5% met that target **1.69 times as often** as the full test set. The backtest measured how often stocks qualified. It did not measure portfolio returns. A challenger scored 2.13×, but the comparison was too uncertain to justify switching models.
+
+[Open Model Lab](https://lyra.vivacityai.com.au/models) · [Inspect the model registry](src/lib/models/registry.ts) · [Read the backtest results](lyra-evals/generations/GENERATION-LOG.md)
+
+<details>
+<summary><strong>Emerging Winner research and model limitations</strong></summary>
+
+## 6 - The Modelling Stack
+
+The experimental [Emerging Winner Engine](workers/emerging_winner/) is separate from the recovery score. Its example queue illustrates how the ranking works. It combines a trained classifier, historical comparisons and rules to build a small-cap research queue. The analogue library uses illustrative profiles. Missing inputs remain unassessed.
+
+| Part | Implementation |
+| --- | --- |
+| Domain Score Engine | Deterministic rules score the domains with available data and mark gaps as unassessed. |
+| Emerging Winner Classifier | Calibrated logistic regression trained on real historical outcomes. Its backtest excludes delisted companies. |
+| Historical Analogue Model | Cosine similarity over an illustrative reference library while point-in-time comparison data is built. |
+| Archetype and Research Queue Ranker | Rules group companies by archetype and rank them for further research. |
+| Risk Gate Stack | Five deterministic gates assess whether a finding belongs in the research queue. |
+| Timing and Network Intelligence | Rules combine timing and relationship signals. |
+
+The [model catalogue](https://lyra.vivacityai.com.au/models) lists the data available to each part and its operating stage.
+
+See the [model design](lyra-modelling/) and [historical assessment](lyra-audits/2026-08-01-model-analysis-harness-audit.md) for the research limits.
+
+## ✨ What you get
+
+A research queue with supporting evidence and gaps. The models do not issue trade instructions or price targets.
+
+</details>
+
+## Roadmap
+
+<p align="center">
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screens/roadmap-mobile.png">
+  <img src="docs/screens/roadmap.png" width="100%" alt="Lyra’s 2026 timeline. Signal Radar launched in June, Solo and accounts in July, Model Lab in August and Telegram Circle in November. The December focus is the mobile redesign.">
+</picture>
+</p>
+
+As of **14 December 2026**, work is underway on the phone layouts for Radar and portfolios. Next come checks on figures and alerts across both sites, followed by wider model testing. Those steps have no fixed release dates.
+
+[Open the 16:9 slide (PDF)](docs/screens/lyra-roadmap.pdf) · [Phone version](docs/screens/roadmap-mobile.png) · [Release history](CHANGELOG.md)
 
 ## Run locally
 
@@ -189,32 +262,6 @@ A merge updates the code on GitHub. Production and Solo each need a separate dep
 - **Explanations.** The [AI gateway](src/lib/ai/gateway.ts) connects configured providers. [Guardrails](src/lib/ai/guardrails/) check the output. You can still inspect the underlying figures if an explanation is unavailable.
 
 [System overview](docs/architecture/system-overview.md) · [Data flow](docs/architecture/data-flow.md) · [Research models](https://lyra.vivacityai.com.au/models)
-
-<details>
-<summary><strong>Emerging Winner research and model limitations</strong></summary>
-
-## 6 - The Modelling Stack
-
-The experimental [Emerging Winner Engine](workers/emerging_winner/) is separate from the recovery score. Its example queue illustrates how the ranking works. It combines a trained classifier, historical comparisons and rules to build a small-cap research queue. The analogue library uses illustrative profiles. Missing inputs remain unassessed.
-
-| Part | Implementation |
-| --- | --- |
-| Domain Score Engine | Deterministic rules score the domains with available data and mark gaps as unassessed. |
-| Emerging Winner Classifier | Calibrated logistic regression trained on real historical outcomes. Its backtest excludes delisted companies. |
-| Historical Analogue Model | Cosine similarity over an illustrative reference library while point-in-time comparison data is built. |
-| Archetype and Research Queue Ranker | Rules group companies by archetype and rank them for further research. |
-| Risk Gate Stack | Five deterministic gates assess whether a finding belongs in the research queue. |
-| Timing and Network Intelligence | Rules combine timing and relationship signals. |
-
-The [model catalogue](https://lyra.vivacityai.com.au/models) lists the data available to each part and its operating stage.
-
-See the [model design](lyra-modelling/) and [historical assessment](lyra-audits/2026-08-01-model-analysis-harness-audit.md) for the research limits.
-
-## ✨ What you get
-
-A research queue with supporting evidence and gaps. The models do not issue trade instructions or price targets.
-
-</details>
 
 <details>
 <summary><strong>Developer commands and checks</strong></summary>

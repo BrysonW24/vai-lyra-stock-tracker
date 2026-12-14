@@ -1,6 +1,6 @@
 > **Purpose** Product screenshots and design previews | **Audience** Readers and contributors | **Status** Active | **Owner** Lyra | **Last updated** 2026-12-14
 
-[Back to Lyra](../../README.md) · [Get started](../walkthroughs/README.md) · [Tools and views](#tools-and-views) · [Design previews](#design-previews)
+[Back to Lyra](../../README.md) · [Get started](../walkthroughs/README.md) · [Tools and views](#tools-and-views) · [Telegram](#telegram-updates) · [Design previews](#design-previews)
 
 # Lyra on a phone
 
@@ -34,6 +34,20 @@ Solo uses its own daily list. The read-only demo shows the coverage of the accou
 </p>
 
 The Solo watchlist starts empty on a new device. The ticker view in the read-only demo separates the price move from the recovery score.
+
+## Telegram updates
+
+The Circle sends invited members a morning and evening market summary. These renders use [Lyra's message templates](../../src/lib/circle/reads.ts) with sample data. Times are approximate and follow Sydney local time.
+
+<p align="center">
+  <a href="telegram-morning.png"><img src="telegram-morning.png" width="318" alt="Morning Telegram summary with overnight US markets and the Australian outlook"></a>
+  <a href="telegram-evening.png"><img src="telegram-evening.png" width="318" alt="Evening Telegram summary with the Asian and Australian close and US futures"></a>
+</p>
+
+- **8:45 am, Tuesday to Saturday** - Catch up on Wall Street and Europe after the overnight session.
+- **7:15 pm, Monday to Friday** - Review the close in Asia and Australia and see where US futures stand.
+
+[See a personal price and score alert](../../README.md#telegram-updates) · [Connect Telegram to an account](../integrations/telegram.md)
 
 ## Design previews
 
