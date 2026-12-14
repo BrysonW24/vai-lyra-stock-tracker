@@ -116,6 +116,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
   const [bookRead, setBookRead] = useState(!soloMode);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
+  // Opens the plans row itself, each time: the reader may have closed it since the last request.
+  const plansCard = useRef<HTMLDivElement>(null);
+  function openPlan(symbol: string) {
+    plansCard.current?.closest('details')?.setAttribute('open', '');
+    setPlanRequest((last) => ({ symbol, n: (last?.n ?? 0) + 1 }));
+  }
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
   // The add form waits behind the one Add holding button; a link to #add-holding opens it.
@@ -504,7 +510,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             <button
                               type="button"
                               aria-label={`${statusFor(holding).text}. Open your plan for ${holding.symbol}`}
-                              onClick={() => setPlanRequest((last) => ({ symbol: holding.symbol, n: (last?.n ?? 0) + 1 }))}
+                              onClick={() => openPlan(holding.symbol)}
                               className="rounded-cell text-left font-semibold text-accent underline underline-offset-2 hover:brightness-110"
                             >
                               {statusFor(holding).text}
@@ -625,7 +631,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           <p className="mt-1 text-sm leading-5 text-ink-2">{holding.suggestedAction} - {holding.explanation.riskNotes[0] ?? holding.riskState.replaceAll('_', ' ')}</p>
                         )}
                         <div className="mt-2 flex flex-wrap gap-2">
-                          <Action quiet onClick={() => setPlanRequest((last) => ({ symbol: holding.symbol, n: (last?.n ?? 0) + 1 }))}>Your plan</Action>
+                          <Action quiet onClick={() => openPlan(holding.symbol)}>Your plan</Action>
                           <Action quiet href="/holdings">Edit</Action>
                           <button
                             type="button"
@@ -665,8 +671,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       </section>
       {bookRead && holdings.length > 0 && (
         <ul className="px-1">
-          <OpeningRow name="Your plans" open={planRequest !== null}>
-            <div data-card="plans">
+          <OpeningRow name="Your plans">
+            <div data-card="plans" ref={plansCard}>
               <HoldingPlans openRequest={planRequest} splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
             </div>
           </OpeningRow>
