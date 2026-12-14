@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { LayoutGrid, Rows3 } from 'lucide-react';
-import { VIEW_MODE_COOKIE, VIEW_MODE_MAX_AGE, type ViewMode } from '@/lib/view-mode';
+import { VIEW_HINT_SLOT_ID, VIEW_MODE_COOKIE, VIEW_MODE_MAX_AGE, type ViewMode } from '@/lib/view-mode';
 
 /**
  * The one switch between the calm front door and the full desk.
@@ -15,11 +15,7 @@ import { VIEW_MODE_COOKIE, VIEW_MODE_MAX_AGE, type ViewMode } from '@/lib/view-m
  */
 /** Set once the reader has closed the one-time note under the switch (audit V4-035). */
 export const VIEW_HINT_SEEN_KEY = 'lyra.viewModeHintSeen';
-/**
- * Where the app shell keeps a place for the note, under the header and in the page's flow. The note
- * goes there so it pushes the page down rather than covering it (at 768 it hid the page's first line).
- */
-export const VIEW_HINT_SLOT_ID = 'lyra-view-hint';
+export { VIEW_HINT_SLOT_ID };
 
 export function ViewModeToggle({ mode, hint = true }: { mode: ViewMode; hint?: boolean }) {
   const router = useRouter();

@@ -64,3 +64,10 @@ export const SHORT_NAV_NAMES: Readonly<Record<string, string>> = { '/': 'Today' 
 export function parseShortNav(raw: string | undefined | null): boolean {
   return raw === '1';
 }
+
+/**
+ * Where the app shell keeps a place for the Simple / Full note, under the header and in the page's
+ * flow, so the note pushes the page down rather than covering it (at 768 it hid the page's first line).
+ * Kept here, not in ViewModeToggle, because shell tests replace that module with a bare component.
+ */
+export const VIEW_HINT_SLOT_ID = 'lyra-view-hint';
