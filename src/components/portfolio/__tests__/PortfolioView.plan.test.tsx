@@ -35,8 +35,8 @@ describe('holding card order', () => {
     const data = { portfolio: [holding], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
-    const card = container.querySelector('[data-view="list"] a')!.textContent!;
-    const [status, weight, gain] = ['Above your level', 'Weight', 'on cost'].map((words) => card.indexOf(words));
+    const card = container.querySelector('[data-view="list"] [data-holding-row]')!.textContent!;
+    const [status, weight, gain] = ['Above your level', 'of book', 'since bought'].map((words) => card.indexOf(words));
     expect(status).toBeGreaterThan(-1);
     expect(weight).toBeGreaterThan(status);
     expect(gain).toBeGreaterThan(weight);

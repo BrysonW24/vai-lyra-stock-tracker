@@ -83,6 +83,7 @@ test.describe('someone already set up', () => {
 
   test('adds a holding, sees it after a reload, and removes it', async ({ page }) => {
     await page.goto('/portfolio');
+    await page.getByRole('button', { name: 'Add holding' }).click();
     await page.getByPlaceholder('Ticker', { exact: true }).fill('AMD');
     await page.getByPlaceholder('Quantity').fill('4');
     await page.getByPlaceholder('Average buy price').fill('200');
@@ -99,6 +100,7 @@ test.describe('someone already set up', () => {
 
   test('refuses a negative quantity', async ({ page }) => {
     await page.goto('/portfolio');
+    await page.getByRole('button', { name: 'Add holding' }).click();
     await page.getByPlaceholder('Ticker', { exact: true }).fill('AMD');
     await page.getByPlaceholder('Quantity').fill('-5');
     await page.getByPlaceholder('Average buy price').fill('200');
