@@ -63,7 +63,7 @@ afterEach(() => {
 const lyraKeys = () =>
   Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)!).filter((key) => key.startsWith('lyra'));
 const openSheet = () => {
-  render(<AccountSettings section="account" />);
+  render(<AccountSettings section="data" />);
   fireEvent.click(screen.getByRole('button', { name: CLEAR_LOCAL_LABEL }));
   return screen.getByRole('alertdialog');
 };
@@ -101,14 +101,14 @@ describe('Solo "Clear local data"', () => {
   });
 
   it('offers "Download a copy" beside the button and inside the sheet', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="data" />);
     expect(screen.getAllByRole('button', { name: 'Download a copy' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: CLEAR_LOCAL_LABEL }));
     expect(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Download a copy' })).toBeTruthy();
   });
 
   it('saves one JSON file holding the book, without the PIN or the AI key', async () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="data" />);
     fireEvent.click(screen.getByRole('button', { name: 'Download a copy' }));
     expect(saved).not.toBeNull();
     expect(saved!.name).toMatch(/^lyra-copy-\d{4}-\d{2}-\d{2}\.json$/);

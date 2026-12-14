@@ -81,7 +81,7 @@ export function setupSection(answers: SetupAnswers | null, home: Home): KnowsSec
     links: [
       // The one question, which opens on the saved answers; plain /onboarding sends a finished account home.
       { href: '/onboarding?beat=profile&only=1', label: 'Answer again' },
-      { href: '/account', label: 'Name and currency' },
+      { href: '/account/profile', label: 'Name and currency' },
     ],
   };
   if (answers === null) return unavailable(base);

@@ -25,16 +25,16 @@ afterEach(() => {
 
 const panelOf = (element: HTMLElement) => element.closest('section') as HTMLElement;
 
-describe('Solo /account (row 436)', () => {
+describe('Solo account screens (row 436)', () => {
   it('describes the device lock without a second, sign-in PIN', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="advanced" />);
     const lock = panelOf(screen.getByText('Device lock'));
     expect(lock.textContent).not.toMatch(/sign-in PIN/i);
     expect(lock.textContent).toContain('A light lock for this browser only.');
   });
 
   it('keeps "Clear local data" in its own panel, away from "Download a copy"', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="data" />);
     const download = screen.getByRole('button', { name: DOWNLOAD_COPY_LABEL });
     const clear = screen.getByRole('button', { name: CLEAR_LOCAL_LABEL });
     expect(panelOf(clear)).not.toBe(panelOf(download));

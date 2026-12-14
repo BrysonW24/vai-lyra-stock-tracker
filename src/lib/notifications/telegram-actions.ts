@@ -8,12 +8,13 @@ import contract from '../../../contracts/feedback/telegram-feedback.json';
 import { pairedUserForChat } from '@/lib/notifications/telegram-pairing';
 import { accountAnswer, mutedNames, unmuteName } from '@/lib/notifications/telegram-account-replies';
 import { recordMuted } from '@/lib/messaging/log';
+import { saveMarketReads } from '@/lib/preferences/market-reads';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
 type Button = { text: string; callback_data?: string; url?: string };
 export type ActionKeyboard = { inline_keyboard: Button[][] };
 
-export type Action = { what: 'why' | 'mute' | 'less' | 'nodaily' | 'noweekly' } | { what: 'x' | 'u'; symbol: string };
+export type Action = { what: 'why' | 'mute' | 'less' | 'nodaily' | 'noweekly' | 'noreads' } | { what: 'x' | 'u'; symbol: string };
 
 const PREFIX = contract.action_prefix;
 const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
@@ -23,7 +24,7 @@ export function parseActionData(data: string | undefined | null): Action | null 
   const [prefix, what, symbol, extra] = (data ?? '').split(':');
   if (prefix !== PREFIX || extra !== undefined) return null;
   if (what === 'x' || what === 'u') return symbol && SYMBOL_RE.test(symbol) ? { what, symbol } : null;
-  return symbol === undefined && (what === 'why' || what === 'mute' || what === 'less' || what === 'nodaily' || what === 'noweekly') ? { what } : null;
+  return symbol === undefined && (what === 'why' || what === 'mute' || what === 'less' || what === 'nodaily' || what === 'noweekly' || what === 'noreads') ? { what } : null;
 }
 
 /** For a message to a connected account. Telegram takes only an https link on a button. */
@@ -32,6 +33,11 @@ export function actionKeyboard(openUrl: string | null): ActionKeyboard {
   const last: Button[] = [{ text: less, callback_data: `${PREFIX}:less` }];
   if (openUrl?.startsWith('https://')) last.push({ text: open, url: openUrl });
   return { inline_keyboard: [[{ text: why, callback_data: `${PREFIX}:why` }, { text: mute, callback_data: `${PREFIX}:mute` }], last] };
+}
+
+/** Under every morning and evening read: one tap turns them off. */
+export function readsStopRow(): Button[] {
+  return [{ text: contract.actions.stop_reads, callback_data: `${PREFIX}:noreads` }];
 }
 
 export interface ActionReply {
@@ -79,8 +85,13 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
     case 'less':
       return {
         text: 'Which should stop? The daily summary includes the evening AI briefing. You can turn either back on in Lyra.',
-        keyboard: { inline_keyboard: [[{ text: 'Daily summary', callback_data: `${PREFIX}:nodaily` }, { text: 'Weekly report', callback_data: `${PREFIX}:noweekly` }]] },
+        keyboard: { inline_keyboard: [[{ text: 'Daily summary', callback_data: `${PREFIX}:nodaily` }, { text: 'Weekly report', callback_data: `${PREFIX}:noweekly` }], [{ text: 'Morning and evening read', callback_data: `${PREFIX}:noreads` }]] },
       };
+    case 'noreads': {
+      const saved = await saveMarketReads(client, userId, { on: false });
+      if (saved) await recordMuted(client, userId, 'telegram', 'market_read');
+      return { text: saved ? `The morning and evening reads are off.\nTurn them back on here: ${ctx.base}/settings` : 'That could not be saved - try again in a minute.' };
+    }
     case 'nodaily':
     case 'noweekly': {
       const column = action.what === 'nodaily' ? 'digest_enabled' : 'weekly_digest_enabled';

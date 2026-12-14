@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
-import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
+import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
 import { confirmSubscriptionEmail } from '@/lib/email/subscribe-templates';
 
 afterEach(() => {
@@ -26,8 +26,18 @@ describe('what is promised about the free evening briefing', () => {
     expect(document.body.textContent).not.toMatch(/8pm/);
   });
 
-  it('names the send time once it is switched on', () => {
+  it('promises no subscriber a time while the briefing is only published in the app', () => {
     vi.stubEnv('FREE_BRIEFING_ENABLED', '1');
+    vi.stubEnv('SUBSCRIBER_BRIEFING_ENABLED', '');
+    expect(briefingIsOn()).toBe(true);
+    expect(subscriberBriefingIsOn()).toBe(false);
+    expect(email().text).toContain(BRIEFING_NOT_YET);
+    expect(email().text).not.toMatch(/8pm|next weekday/);
+  });
+
+  it('names the send time once subscribers are being sent it', () => {
+    vi.stubEnv('FREE_BRIEFING_ENABLED', '1');
+    vi.stubEnv('SUBSCRIBER_BRIEFING_ENABLED', '1');
     expect(email().text).toContain(BRIEFING_WHEN);
     expect(email().html).toContain(BRIEFING_WHEN);
     render(<SubscribeForm telegram email live />);

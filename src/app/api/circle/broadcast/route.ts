@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getBriefings } from '@/lib/briefing-live';
 import { cuesOn, eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
+import { sendAccountReads } from '@/lib/circle/account-reads';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
 import { CircleStore, CircleStoreUnavailable, circleStoreConfigured } from '@/lib/circle/store';
 import { record } from '@/lib/messaging/ledger';
 import { sendWeeklyLoopReport } from '@/lib/messaging/loop-report';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { SIGNATURE_HEADER, publishSecret, verifySignature } from '@/lib/updates/publish-auth';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
 import { ipoCalendar, marketHeadlines } from '@/lib/world/news';
@@ -30,16 +32,20 @@ export const maxDuration = 60;
  */
 const Body = z.object({
   kind: z.enum(['morning', 'evening']),
+  /** `accounts`: connected accounts, each at their own message times (`kind` then only counts in a rehearsal). */
+  audience: z.enum(['circle', 'accounts']).optional(),
   rehearsal: z.boolean().optional(),
   force: z.boolean().optional(),
 });
 
 const refuse = (reason: string, status: number) => NextResponse.json({ ok: false, reason }, { status });
 
-function updatesUrl(request: NextRequest): string {
+function appUrl(request: NextRequest): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_BASE_URL?.trim();
-  return `${(configured || request.nextUrl.origin).replace(/\/$/, '')}/updates`;
+  return (configured || request.nextUrl.origin).replace(/\/$/, '');
 }
+
+const updatesUrl = (request: NextRequest): string => `${appUrl(request)}/updates`;
 
 export async function POST(request: NextRequest) {
   const secret = publishSecret();
@@ -60,6 +66,29 @@ export async function POST(request: NextRequest) {
 
   const config = circleConfigFromEnv();
   try {
+    if (body.audience === 'accounts') {
+      const client = createSupabaseServiceClient();
+      if (!client) return refuse('not_configured', 503);
+      const sent = await sendAccountReads(
+        Date.now(),
+        {
+          client,
+          store: new CircleStore(),
+          send: sendTelegramMessage,
+          count: (metric) => record({ type: 'market_read', channel: 'telegram', metric }),
+          snapshot: () => getWorldSnapshot(),
+          headlines: () => marketHeadlines(),
+          ipos: () => ipoCalendar(),
+          holdings: (symbols) => describeHoldings(symbols),
+          updatesUrl: updatesUrl(request),
+          appUrl: appUrl(request),
+        },
+        { rehearsal: body.rehearsal ? body.kind : undefined },
+      );
+      // Counts and outcomes only.
+      console.info(JSON.stringify({ at: 'account.reads', ...sent }));
+      return NextResponse.json({ ok: true, ...sent });
+    }
     const result = await sendCircleRead(
       body.kind,
       Date.now(),

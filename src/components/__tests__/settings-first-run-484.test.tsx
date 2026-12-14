@@ -109,9 +109,9 @@ describe('/settings on an account', () => {
   });
 });
 
-describe('/account profile hints', () => {
+describe('/account/profile hints', () => {
   it('suggests a neutral name and does not say "Tap"', async () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const name = (await screen.findByLabelText('Display name')) as HTMLInputElement;
     expect(name.placeholder).toBe('e.g. Sam');
     expect(screen.getByText('Select the circle to pick any emoji from your keyboard.')).toBeTruthy();

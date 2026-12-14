@@ -43,6 +43,7 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   kill_switch_enabled: 'KILL SWITCH',
   daily_digest: 'DAILY DIGEST',
   ai_briefing: 'AI BRIEFING',
+  market_read: 'MARKET READ',
   weekly_report: 'WEEKLY REVIEW',
   monthly_review: 'MONTHLY REVIEW',
   quarterly_review: 'QUARTERLY REVIEW',
