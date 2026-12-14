@@ -15,7 +15,7 @@ The score is computed in four places that are kept in lockstep:
 
 | Place | File | Role |
 |-------|------|------|
-| Python scanner (source of truth) | `workers/stock_scanner/signal_engine.py` - `calculate_score()` | Runs hourly via GitHub Actions, writes scores to Supabase |
+| Python scanner (source of truth) | `workers/stock_scanner/signal_engine.py` - `calculate_score()` | Scheduled twice an hour via GitHub Actions, writes scores to Supabase |
 | Frontend score model | `src/lib/pine/lyra-strategy.ts` - `LYRA_SCORE_MODEL` | Mirrors every weight and band; generates the Pine export |
 | Frontend breakdown renderer | `src/lib/score-breakdown.ts` - `SCORE_COMPONENTS` | Draws the per-component bars on the ticker page and signal drawer |
 | Server-side live overlay | `src/lib/live-signals.ts` - `scoreSnap()` | Recomputes the same score server-side from Yahoo daily OHLCV so the dashboard panels agree with the live chart; applied by `data.ts` via `applyLiveSignals()` |
@@ -37,7 +37,7 @@ If you already know technical analysis, skip ahead. Everything below runs on hou
 | 60-period low | The lowest low of the last 60 candles. "Near the low" means the dip is recent and price has not already run away. |
 | Delta 1 / delta 2 | Current value minus the value 1 or 2 candles ago. Positive delta = the indicator is rising. |
 
-## The philosophy: dip recovery, not breakout
+## How the oversold recovery score works
 
 Lyra hunts one specific pattern: **a beaten-down name showing the first mechanical signs of turning up**. Every block below rewards some version of "the damage was done, and the pressure is now easing":
 

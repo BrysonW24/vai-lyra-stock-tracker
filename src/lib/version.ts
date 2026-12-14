@@ -23,6 +23,24 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.322.0',
+    date: '2026-12-14',
+    title: 'A preview of Lyra on your phone',
+    highlights: [
+      'See Lyra and Solo on a phone, then compare them with the new designs using sample figures.',
+      'The illustrated setup guide shows how to open your first scan and check the score behind a price move.',
+    ],
+  },
+  {
+    version: '0.317.0',
+    date: '2026-12-14',
+    title: 'Move alerts reach 20%',
+    highlights: [
+      'Lyra now tells you when a holding is 20% up or down from your cost, after the 5%, 10% and 15% steps.',
+      'A name you add to your watchlist starts with the same steps, measured from the price when you added it.',
+    ],
+  },
+  {
     version: '0.310.0',
     date: '2026-12-13',
     title: 'More building blocks: switches, fields and sheets',
