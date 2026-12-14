@@ -196,6 +196,34 @@ describe('the account menu', () => {
   });
 });
 
+describe('one row on Home when signed in', () => {
+  const signedIn = { signedIn: true, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false };
+  const row = <><GettingStartedBanner status={signedIn} /><WhenNoTopRow signedIn><p>the widget</p></WhenNoTopRow></>;
+
+  it('is one row with everything the old checklist offered, counting the account only', async () => {
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 1, averageBuyPrice: 1 }]));
+    render(row);
+    expect(await screen.findByText('Finish setting up')).toBeTruthy();
+    expect(screen.getByText('0 of 4 done')).toBeTruthy();
+    const hrefs = [...document.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    for (const href of ['/onboarding?beat=profile&only=1', '/onboarding?beat=holdings&only=1', '/onboarding?beat=watchlist&only=1', '/account/notifications', '/paper-bot']) expect(hrefs).toContain(href);
+    expect(screen.queryByText('the widget')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Create account' })).toBeNull();
+  });
+
+  it('stays away once put away, the old checklist\'s dismissal included', async () => {
+    render(<GettingStartedBanner status={signedIn} />);
+    fireEvent.click(await screen.findByText('Finish setting up'));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide this' }));
+    expect(screen.queryByText('Finish setting up')).toBeNull();
+    expect(window.localStorage.getItem('lyra.setupChecklistDismissed')).toBe('true');
+    cleanup();
+    render(row);
+    expect(await screen.findByText('the widget')).toBeTruthy();
+    expect(screen.queryByText('Finish setting up')).toBeNull();
+  });
+});
+
 describe('one row on Home while looking around', () => {
   beforeEach(() => {
     pathname = '/';

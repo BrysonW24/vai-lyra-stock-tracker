@@ -83,7 +83,7 @@ export function SimpleSetup({
       label: 'Add what you own',
       unlocks: 'The AI reads your actual positions instead of guessing.',
       href: beat('holdings'),
-      done: status.hasPortfolio || (local?.holdings ?? 0) > 0,
+      done: status.hasPortfolio || (!status.signedIn && (local?.holdings ?? 0) > 0),
       always: true,
     },
     {
@@ -91,7 +91,7 @@ export function SimpleSetup({
       label: 'Add names to watch',
       unlocks: soloMode ? 'Lyra scores them next to what you own.' : 'You get told when one of them sets up.',
       href: beat('watchlist'),
-      done: status.hasWatchlist || (local?.watch ?? 0) > 0,
+      done: status.hasWatchlist || (!status.signedIn && (local?.watch ?? 0) > 0),
       always: true,
     },
     {
@@ -196,6 +196,18 @@ export function SimpleSetup({
             <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
           </Link>
         </li>
+        {status.signedIn ? (
+          <li>
+            <Link href="/paper-bot" className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
+              <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-medium text-ink-title">Try the Paper Bot</span>
+                <span className="block text-sm leading-snug text-ink-2">The AI proposes practice trades for you.</span>
+              </span>
+              <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
+            </Link>
+          </li>
+        ) : null}
         {items.map((item) => (
           <li key={item.id}>
             {item.done ? (

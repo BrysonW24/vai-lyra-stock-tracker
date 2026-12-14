@@ -12,6 +12,8 @@ import { TOUR_SEEN_KEY } from '@/lib/product-tour';
 import type { SetupStatus } from '@/lib/setup-status';
 
 const DISMISS_KEY = 'lyra.gettingStartedDismissed';
+/** Signed in keeps the old checklist's key, so a checklist already put away stays away. */
+const SIGNED_IN_DISMISS_KEY = 'lyra.setupChecklistDismissed';
 
 const NOBODY: SetupStatus = { signedIn: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false, profileComplete: false };
 
@@ -22,14 +24,15 @@ interface Reader {
 }
 
 /** What this device knows about the reader. Null until it has been read, after the first paint. */
-function useReader(): [Reader | null, () => void] {
+function useReader(signedIn: boolean): [Reader | null, () => void] {
+  const key = signedIn ? SIGNED_IN_DISMISS_KEY : DISMISS_KEY;
   const [reader, setReader] = useState<Reader | null>(null);
 
   useEffect(() => {
     const read = () => {
       let hidden = false;
       try {
-        hidden = window.localStorage.getItem(DISMISS_KEY) === 'true';
+        hidden = window.localStorage.getItem(key) === 'true';
       } catch {
         /* ignore */
       }
@@ -39,12 +42,12 @@ function useReader(): [Reader | null, () => void] {
     read();
     window.addEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, read);
     return () => window.removeEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, read);
-  }, []);
+  }, [key]);
 
   function hide() {
     setReader((now) => (now ? { ...now, hidden: true } : now));
     try {
-      window.localStorage.setItem(DISMISS_KEY, 'true');
+      window.localStorage.setItem(key, 'true');
     } catch {
       /* ignore */
     }
@@ -60,20 +63,19 @@ const rowIsDue = (reader: Reader) => isSupabaseConfigured() || !reader.onboarded
  * The same setup row can be added to Home in Customise. It draws there only when the top of Home
  * is not already showing it, so a reader never has two.
  */
-export function WhenNoTopRow({ children }: { children: ReactNode }) {
-  const [reader] = useReader();
-  if (!reader || (rowIsDue(reader) && !reader.hidden)) return null;
+export function WhenNoTopRow({ children, signedIn = false }: { children: ReactNode; signedIn?: boolean }) {
+  const [reader] = useReader(signedIn);
+  if (!reader || ((signedIn || rowIsDue(reader)) && !reader.hidden)) return null;
   return <>{children}</>;
 }
 
 /**
- * Home's one setup row for a reader who is not signed in: "Finish setting up", with the account
- * line under it during the demo tour. It takes the place of two banners (the "New here?" card and,
- * on Home, the "You are looking around" strip). Signed-in readers get SetupChecklist instead.
+ * Home's one setup row, "Finish setting up", for everyone. During the demo tour it carries the
+ * account line under it. Signed in, it counts the account and takes the old checklist's place.
  */
 export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: { status?: SetupStatus; waitForTour?: boolean }) {
   const demo = useDemoTour();
-  const [reader, hide] = useReader();
+  const [reader, hide] = useReader(status.signedIn);
   const [tourOpen, setTourOpen] = useState(false);
 
   useEffect(() => {
@@ -94,6 +96,10 @@ export function GettingStartedBanner({ status = NOBODY, waitForTour = false }: {
   }, [waitForTour]);
 
   if (!reader || tourOpen) return null;
+
+  if (status.signedIn) {
+    return reader.hidden ? null : <SimpleSetup status={status} onHide={hide} />;
+  }
 
   const guide = !reader.onboarded
     ? { label: 'New to trading: start here', href: '/education?track=beginner' }
