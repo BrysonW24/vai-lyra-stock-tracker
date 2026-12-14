@@ -23,15 +23,37 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.312.0',
+    version: '0.322.0',
     date: '2026-12-14',
-    title: 'Lyra keeps what you open, search and ask, with a switch to turn it off',
+    title: 'A preview of Lyra on your phone',
     highlights: [
-      'With an account, Lyra now keeps the pages you open, your searches and your chat messages to make suggestions, unless you had switched that off. On Solo it keeps the tickers you open and search, in your browser.',
-      'A new switch under Account, Data and privacy turns it off at once, with a button to delete what was kept. You can also export it.',
-      'Tickers opened and searched are kept small: the newest 100, for up to 90 days.',
-      'Chat messages are capped too: your newest 200, and after 90 days only the newest 8.',
-      'Lyra now has plain words for what every scanned company does, such as chips, payments or cybersecurity, ready for the chat and screens to show.',
+      'See Lyra and Solo on a phone, then compare them with the new designs using sample figures.',
+      'The illustrated setup guide shows how to open your first scan and check the score behind a price move.',
+    ],
+  },
+  {
+    version: '0.317.0',
+    date: '2026-12-14',
+    title: 'Move alerts reach 20%',
+    highlights: [
+      'Lyra now tells you when a holding is 20% up or down from your cost, after the 5%, 10% and 15% steps.',
+      'A name you add to your watchlist starts with the same steps, measured from the price when you added it.',
+    ],
+  },
+  {
+    version: '0.310.0',
+    date: '2026-12-13',
+    title: 'More building blocks: switches, fields and sheets',
+    highlights: [
+      'The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.309.0',
+    date: '2026-12-13',
+    title: 'The building blocks for simpler screens',
+    highlights: [
+      'Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.',
     ],
   },
   {

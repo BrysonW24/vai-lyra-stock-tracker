@@ -25,8 +25,93 @@ not change, only the breaks. No sentence-shaped buttons.
 - Guard: `scripts/check-sentence-lines.mjs`, run by `scripts/lib/__tests__/sentence-lines.test.mjs`.
   `tests/sentence-lines.json` lists what was there when the rule arrived; it may only shrink. After
   converting a file, lower it with `node scripts/check-sentence-lines.mjs --write`.
+- Legal pages (privacy, terms, disclaimer, support) are documents and are not held to this rule.
+  A sent message (Telegram, email) takes the line breaks in its text.
 - Not scanned: tests, model prompts and eval cases, generated content, `version.ts`, comments, step
-  numbers, the Python workers and the static pages in `public/`.
+  numbers. The Python workers' messages and the static pages in `public/` are a later batch.
+
+## Screen kit
+
+Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an approved mockup.
+
+- `Action`: the one button style. One primary per screen at most, in the Lyra gradient
+  (`--lyra-brand-gradient`, the landing page's own); everything else is `quiet`. No outlined-colour
+  or text-link actions beside them.
+- `HeadlineFigure`: label, big number, change, one muted line.
+- `PlainRow` (in a `ul`): name left, value or state right, at most one muted line. Movers, what changed.
+- `TickerRow` (in a `ul`): any list of companies: logo, symbol, company name, one value or a score chip.
+- `Notice`: `Sentences` in a tinted box: information, caution or trouble.
+- `ScoreChip` and `Tag`: green from 75, amber from 60, grey below. A tag is a short label.
+- `IconTile`: an icon in a soft tile, coloured by group.
+- `AppHeader`: the Lyra mark, search ticker, profile. Nothing else; settings live in Account.
+- `HeadlineRow` (in a `ul`): a news headline, to two lines, source and age below. `GroupLabel`: a
+  day or section name above a card.
+- `CompareTable`: up to six names side by side, a name to a column, a measure to a row.
+- `SourceLine`: the one muted line at the bottom: source, "Research, not advice", one link.
+
+Controls and page furniture (`src/components/ScreenKitForms.tsx`):
+
+- `PageHeader`: back, the page's name as its `h1`, one muted line.
+- `SwitchRow` (in a `ul`): a setting that is on or off.
+- `TextField`, `SelectField`: label above, one control, at most one hint.
+- `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.
+- `OpeningRow` (in a `ul`): a row that opens to show one or two lines.
+- `Sheet`: a panel from the bottom on a phone, centred on a wide screen.
+- `ConfirmSheet`: asking before something is removed for good.
+
+**Removing something.** The row that starts it and both buttons are in ink, never red: red is kept
+for falling figures. The confirm sheet carries a red notice that says what is lost, and its button
+names the act ("Delete my account", not "OK"). A sheet that removes something has no gradient button.
+
+**Pictures.** A chart, chain or map leads its card at full width, with one plain line above saying
+what it is; the rows under it explain it.
+
+Every piece is shown live at `/visual-library`, in light and dark.
+
+**Colour.** The gradient: the primary button, the Lyra mark (the app icon: a white arrow on the
+gradient, never a letter), the reader's own chat bubble and the send button in Ask. Not page
+backgrounds, email strips, avatars, chart placeholders, "Undo" or anything that removes. A sheet may
+carry one gradient button; the page behind it is left as it is. Tints:
+score chips, tags, the selected chip, icon tiles (by group), notices. Green and red only ever mean
+up and down. Content cards stay white.
+
+**Icons.** Lucide only, stroke 1.75, sizes 16, 20 and 24. In a list an icon sits in a soft tinted
+tile coloured by its Explore group, as on the Explore menu: Desk blue, Discover green, Research
+violet, Practice amber, Learn teal. A tile's colour is its group, never a status.
+
+**Rulings (render review, 14 Dec 2026).**
+
+- Type sizes: 12, 14, 16, 20 and 34 only. 11, 17 and 24 are out; tab labels are 12. A mockup's phone
+  screen is a true 375 wide.
+- Company logos: the app shows the real logo (`TickerLogo`). Where there is none, and in every
+  mockup, the two letters sit on one neutral fill. Nobody picks a colour for a company. Names are
+  written as the exchange lists them ("NVIDIA Corporation").
+- Bottom bar: six tabs in this order: Home, Watchlist, Portfolio, Updates, Ask, Explore. The current
+  one is blue text, with no ring or fill. On a phone every page keeps the bar, inner pages too, with
+  the tab it belongs to lit; Account lights none. It is hidden only during first setup and behind an
+  open sheet. From 1024 wide the six move into the header.
+- Switch: blue when on, the border grey when off. Never green.
+- Sheet: card corners, a grab handle on a phone, a dim backdrop, full-width buttons (`Action wide`).
+- Two or three choices are `Segmented`, chart ranges included. `Chips` are for filters and days.
+- Score: green from 75, amber from 60, grey below; blue is never a score. `ScoreChip word` adds
+  "Strong" from 75 and "Watch" from 60, and no word below 60.
+- Source line: parts joined by a middle dot, no full stops, the link last. The words are fixed:
+  "Research, not advice" and "How it works". Every page with figures has one.
+- Sample data: one mark, the amber "Sample" tag beside the page title.
+- `EmptyState`: icon tile, one line, one button. No headline above it.
+- A right or wrong answer in a lesson is a notice: blue with "Right" first, amber with "Not quite"
+  first, then the reason on its own line. Not green or red.
+- A bell, or add and remove, on a row is a quiet icon button at the row's right edge.
+- Bars are the meter. Node kinds take the group tints (blue, violet, teal), never green, red or amber.
+- Lock-screen cards, email and Telegram carry the mark and at most one gradient button; their
+  frames are not kit pieces.
+- Lanes draw light only: every piece is dark from the tokens.
+- Not built yet: the bottom bar, option card, step progress and Lyra's answer bubble are drawn in
+  the mockup `kit.html` and have no component.
+
+**Builder talk stays off the screen.** Where data is stored, how it is computed and what this build
+does not do never sit in the body of a screen: they go behind the how-it-works link. The same script
+counts them, with its own shrinking list (`tests/builder-talk.json`).
 
 ## Panels and cells
 

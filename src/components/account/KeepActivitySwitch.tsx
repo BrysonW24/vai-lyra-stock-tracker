@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Sentences } from '@/components/Sentences';
 import { clearLocalRecent, localRecentOn, setLocalRecentOn } from '@/lib/recent-tickers';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TAP } from '@/lib/tap';
@@ -16,7 +17,8 @@ export function KeepActivitySwitch() {
   /** Null until it has been read, or when it cannot be. */
   const [on, setOn] = useState<boolean | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [note, setNote] = useState('');
+  /** One sentence to an item, so each gets its own line. */
+  const [note, setNote] = useState<string[]>([]);
 
   useEffect(() => {
     if (solo) {
@@ -28,16 +30,16 @@ export function KeepActivitySwitch() {
       .then((response) => response.json())
       .then((body: { ok?: boolean; on?: boolean }) => {
         if (live && body.ok) setOn(Boolean(body.on));
-        else if (live) setNote('This setting could not be read just now.');
+        else if (live) setNote(['This setting could not be read just now.']);
       })
-      .catch(() => live && setNote('This setting could not be read just now.'));
+      .catch(() => live && setNote(['This setting could not be read just now.']));
     return () => {
       live = false;
     };
   }, [solo]);
 
   async function choose(next: boolean) {
-    setNote('');
+    setNote([]);
     if (solo) {
       setLocalRecentOn(next);
       setOn(next);
@@ -45,18 +47,18 @@ export function KeepActivitySwitch() {
     }
     const response = await fetch('/api/account/capture', json('POST', { on: next })).catch(() => null);
     if (response?.ok) setOn(next);
-    else setNote('That did not save. Try again.');
+    else setNote(['That did not save.', 'Try again.']);
   }
 
   async function erase() {
     setConfirming(false);
     if (solo) {
       clearLocalRecent();
-      setNote('Deleted.');
+      setNote(['Deleted.']);
       return;
     }
     const response = await fetch('/api/account/knows', json('DELETE', { item: 'noticed' })).catch(() => null);
-    setNote(response?.ok ? 'Deleted.' : 'That did not delete. Try again.');
+    setNote(response?.ok ? ['Deleted.'] : ['That did not delete.', 'Try again.']);
   }
 
   return (
@@ -66,7 +68,11 @@ export function KeepActivitySwitch() {
         {solo ? 'Keep the tickers I open and search' : 'Keep what I open, search and ask'}
       </label>
       <p className="text-xs leading-relaxed text-ink-2">
-        {solo ? 'Kept in this browser, to make suggestions.' : 'Kept in Lyra, to make suggestions.'} Switching it off stops new keeping at once. What is already kept stays until you delete it.
+        <Sentences
+          plain
+          headline={solo ? 'Kept in this browser, to make suggestions.' : 'Kept in Lyra, to make suggestions.'}
+          lines={['Switching it off stops new keeping at once.', 'What is already kept stays until you delete it.']}
+        />
       </p>
       <button
         type="button"
@@ -75,7 +81,11 @@ export function KeepActivitySwitch() {
       >
         {confirming ? 'Tap again to delete it' : 'Delete what was kept'}
       </button>
-      {note ? <p role="status" className="text-xs text-ink-2">{note}</p> : null}
+      {note.length ? (
+        <p role="status" className="text-xs text-ink-2">
+          <Sentences plain headline={note[0]} lines={note.slice(1)} />
+        </p>
+      ) : null}
     </div>
   );
 }
