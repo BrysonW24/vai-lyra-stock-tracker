@@ -29,7 +29,7 @@ describe('Solo chat trade: card to stored trade', () => {
       return Response.json({ ok: true, text: 'Check the card.', action: { type: 'log_trade', symbol: 'AMD', side: 'buy', notional: 360, typedShares: 3, typedPrice: 120, typedFee: 5, typedDate: '2026-12-02' } });
     }));
     render(<ChatWidget open onClose={() => {}} />);
-    const box = await screen.findByPlaceholderText(/Ask about/);
+    const box = await screen.findByPlaceholderText(/Ask a /);
     fireEvent.change(box, { target: { value: 'I bought 3 AMD at 120 with a $5 fee on 2 December 2026' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     await screen.findByText('Check the card.');
