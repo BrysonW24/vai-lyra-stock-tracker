@@ -290,6 +290,11 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.331.0  2026-12-14  The release step works with a protected main branch
+0.330.0  2026-12-14  A new Ask Lyra screen
+0.329.0  2026-12-14  A shorter Portfolio
+0.328.0  2026-12-14  One Home, made of widgets you choose
+0.327.0  2026-12-14  A new Explore menu
 0.326.0  2026-12-14  Morning and evening reads for connected Telegram accounts
 0.325.0  2026-12-14  A simpler sign in and create account
 0.324.0  2026-12-14  Account is one list
@@ -786,7 +791,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(495 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(500 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
