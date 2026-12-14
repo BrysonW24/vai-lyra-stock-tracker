@@ -69,7 +69,6 @@
   "src/components/trading/TradingReadiness.tsx": 5,
   "src/components/updates/MarketReadView.tsx": 1,
   "src/components/updates/WorldThemes.tsx": 1,
-  "src/components/watchlist/AddWatchRuleForm.tsx": 1,
   "src/lib/ai/agents/registry.ts": 7,
   "src/lib/ai/guardrails/engine.ts": 1,
   "src/lib/ai/hosted-copy.ts": 2,

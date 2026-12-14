@@ -12,12 +12,14 @@ test('Solo saved rule shows dated price context and opens its level for editing'
     changePercent: 1.5, asOf: '2026-12-11T05:00:00Z', source: 'ASX',
   } }));
   await page.goto('/watchlist');
-  const row = page.getByRole('button', { name: 'Edit watch rule for BHP.AX' });
+  // One list: the row carries the price context, the name link and the edit button.
+  const row = page.locator('[data-watch-list] [data-watch-row]', { hasText: 'BHP.AX' });
   await expect(row).toContainText('A$56.10');
   await expect(row).toContainText('+1.5% today');
   await expect(row).toContainText('as of');
-  await expect(page.getByRole('link', { name: 'View BHP.AX name page' })).toHaveAttribute('href', '/tickers/BHP.AX');
-  await row.click();
+  await expect(row.getByRole('link', { name: /BHP\.AX/ })).toHaveAttribute('href', '/tickers/BHP.AX');
+  await row.getByText('More', { exact: true }).click();
+  await row.getByRole('button', { name: 'Edit watch rule for BHP.AX' }).click();
   const level = page.locator('#watch-rule input[name="targetPrice"]');
   await expect(level).toHaveValue('50');
   await expect(level).toBeFocused();
