@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.319.0',
+    date: '2026-12-14',
+    title: 'Small touches: movement, sounds and the Lyra mark',
+    highlights: [
+      'Groundwork for an app that feels alive: buttons give a little under your finger, sheets and lists arrive smoothly, and a tick draws itself when something is done. No screen changes yet.',
+      'Sounds are off unless you turn them on in Settings, under Appearance. Vibration can be turned off there too. If your phone is set to reduce motion, Lyra fades instead of moving.',
+    ],
+  },
+  {
     version: '0.310.0',
     date: '2026-12-13',
     title: 'More building blocks: switches, fields and sheets',

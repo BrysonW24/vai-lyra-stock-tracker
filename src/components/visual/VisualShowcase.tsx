@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, TrendingUp } from 'lucide-react';
 import { Action, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
+import { CraftShowcase } from '@/components/craft/CraftShowcase';
 import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
@@ -73,5 +74,6 @@ export function VisualShowcase() {
       {frame('Source line', <SourceLine source="Example prices, read 4:00pm" />)}
       {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
     </div>
+    <CraftShowcase />
   </main>;
 }

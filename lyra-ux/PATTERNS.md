@@ -113,6 +113,26 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 does not do never sit in the body of a screen: they go behind the how-it-works link. The same script
 counts them, with its own shrinking list (`tests/builder-talk.json`).
 
+## Craft
+
+How Lyra moves and sounds: playful on actions and wins, never on a loss, and never in the way of
+reading a number. The approved demo is `mockups/motion.html`; its table is the contract for which
+moment fires where. Every piece below plays on `/visual-library` under "Motion and sound".
+
+- **Never animated:** a price, a figure, a drawn chart, or anything about a loss.
+- **Reduced motion** is handled once, in `src/styles/lyra-craft.css`. A screen never checks for it.
+- **Press** (`lyra-press`): already on `Action`, `Segmented`, `Chips` and `OpeningRow`.
+- **Sheet** and **row opening**: already on `Sheet` and `OpeningRow`. Closing is instant.
+- **List arriving** (`lyra-list-in` on the `<ul>`): the first six rows, on first paint only.
+- **`Skeleton`** and **`SkeletonSwap`**: shapes the size of what is coming, then a fade. No movement.
+- **`DoneTick`**: done as a mark, not the word. It draws itself only when the thing becomes done on screen.
+- **`LyraMark`**: the mark as the character. Six states: still, hello, thinking, nod, win, sorry.
+  It has no face and no moods, and it appears where Lyra is speaking to the reader.
+- **Sound and vibration** (`src/lib/craft/feedback.ts`): six sounds, off until turned on in
+  Settings, Appearance; vibration on. A screen marks an element with `data-lyra-sound` or
+  `data-lyra-buzz`, or calls `playSound` and `buzz` after the reader's own action. Never on a loss,
+  a falling price or a wrong answer.
+
 ## Panels and cells
 
 - **PanelCard**: `.terminal-panel rounded-panel` + `border-line-strong` when emphasis is needed;

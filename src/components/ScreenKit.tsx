@@ -11,7 +11,10 @@ import { brandButtonClass, ghostButtonClass, statLabelClass } from '@/lib/ui';
  * main action, and provenance kept to one small line at the bottom.
  */
 
-const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-1.5 text-center';
+/** `lyra-press`: the button gives a little under the finger (src/styles/lyra-craft.css). */
+const BUTTON = 'lyra-press inline-flex min-h-11 items-center justify-center gap-1.5 text-center';
+/** The primary button taps: a sound if the reader has sounds on, a light buzz on phones (CraftFeedback). */
+const TAP = { 'data-lyra-sound': 'tap', 'data-lyra-buzz': 'light' } as const;
 
 type ActionProps = { children: ReactNode; quiet?: boolean; /** Full width. */ wide?: boolean; className?: string } & (
   | { href: string; onClick?: never; type?: never; disabled?: never }
@@ -21,12 +24,13 @@ type ActionProps = { children: ReactNode; quiet?: boolean; /** Full width. */ wi
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
 export function Action({ children, quiet = false, wide = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
   const look = `${BUTTON} ${quiet ? ghostButtonClass : brandButtonClass} disabled:opacity-60 ${wide ? 'w-full' : ''} ${className}`;
+  const tap = quiet ? {} : TAP;
   return href ? (
-    <Link href={href} className={look}>
+    <Link href={href} className={look} {...tap}>
       {children}
     </Link>
   ) : (
-    <button type={type} onClick={onClick} disabled={disabled} className={look}>
+    <button type={type} onClick={onClick} disabled={disabled} className={look} {...tap}>
       {children}
     </button>
   );

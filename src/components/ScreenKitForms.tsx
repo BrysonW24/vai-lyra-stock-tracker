@@ -160,7 +160,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(option.value)}
-            className={`min-h-11 rounded-md px-2 text-sm ${on ? 'bg-panel font-semibold text-ink shadow-sm' : 'text-ink-2'}`}
+            className={`lyra-press min-h-11 rounded-md px-2 text-sm ${on ? 'bg-panel font-semibold text-ink shadow-sm' : 'text-ink-2'}`}
           >
             {option.label}
           </button>
@@ -192,7 +192,7 @@ export function Chips<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
+            className={`lyra-press inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
           >
             {option.label}
           </button>
@@ -207,11 +207,11 @@ export function OpeningRow({ name, children, open }: { name: string; children: R
   return (
     <li className="border-b border-line last:border-b-0">
       <details open={open} className="group">
-        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        <summary className="lyra-press flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {name}
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
         </summary>
-        <div className="pb-3 text-sm text-ink-2">{children}</div>
+        <div className="lyra-open pb-3 text-sm text-ink-2">{children}</div>
       </details>
     </li>
   );
@@ -231,12 +231,12 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="lyra-sheet-dim absolute inset-0 bg-black/40" />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel"
+        className="lyra-sheet relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel"
       >
         <span aria-hidden className="mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden" />
         <div className="mb-3 flex items-center justify-between gap-3">

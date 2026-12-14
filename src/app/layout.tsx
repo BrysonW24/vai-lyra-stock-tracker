@@ -4,6 +4,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
 import { BRAND_NAME } from '@/lib/brand';
 import { PinGate } from '@/components/PinGate';
+import { CraftFeedback } from '@/components/craft/Craft';
 import { UsageTracker } from '@/components/UsageTracker';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <UsageTracker />
         <ExternalLinkBoundary />
         <ChunkReloadReset />
+        <CraftFeedback />
         <Analytics />
         <SpeedInsights />
       </body>

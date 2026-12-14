@@ -70,12 +70,18 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-radius-chip` | `9999px` | - | Pills and chips |
 | `--lyra-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | - | Standard easing |
 | `--lyra-dur-fast` / `--lyra-dur` | `120ms` / `200ms` | - | Micro / standard transitions |
+| `--lyra-dur-slow` | `400ms` | - | Arrivals, sheets, the small wins |
+| `--lyra-ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | - | A little overshoot: wins and releases only |
+| `--lyra-move` | `1` | - | `0` under reduced motion. Every distance, scale and turn is multiplied by it |
 
 ## Motion
 
-Motion tokens live here and in the `Motion` block of `lyra-tokens.css`, beside
-`--lyra-ease`, `--lyra-dur-fast` and `--lyra-dur`. Add to these three before adding a fourth, and
-honour `prefers-reduced-motion`. Sound has no tokens yet.
+Three speeds (`--lyra-dur-fast`, `--lyra-dur`, `--lyra-dur-slow`) and two curves (`--lyra-ease`,
+`--lyra-ease-spring`), in the `Motion` block of `lyra-tokens.css`. Add to these before adding
+another. The movement itself is in `src/styles/lyra-craft.css`, which is also the one place reduced
+motion is handled: it sets `--lyra-move` to `0`, and every distance, scale and turn is multiplied by
+that, so a moment becomes a fade. Write new movement the same way and it needs no rule of its own.
+Sound has no tokens: the six sounds are recipes in `src/lib/craft/feedback.ts`.
 
 ## Status semantics (colours carry meaning, never decoration)
 

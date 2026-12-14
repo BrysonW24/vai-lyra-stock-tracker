@@ -6,6 +6,7 @@ import { KeyRound, Palette, SlidersHorizontal } from 'lucide-react';
 import { pageTitleClass } from '@/lib/ui';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
+import { FeedbackSettings } from '@/components/craft/Craft';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { scanTimeframe } from '@/lib/format';
 import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
@@ -93,6 +94,9 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           </p>
           <div className="mt-3">
             <ThemeToggle />
+          </div>
+          <div className="mt-3">
+            <FeedbackSettings />
           </div>
         </div>
 

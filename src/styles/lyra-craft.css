@@ -1,0 +1,142 @@
+/*
+ * Lyra craft: how things move (lyra-ux/PATTERNS.md "Craft"). Plain CSS, no library.
+ *
+ * Rules: three speeds (--lyra-dur-fast, --lyra-dur, --lyra-dur-slow), two curves (--lyra-ease,
+ * --lyra-ease-spring). Nothing here moves a price, a figure, a drawn chart or anything about a loss.
+ * Nothing loops for ever and nothing delays a tap.
+ *
+ * Reduced motion is handled HERE, once: --lyra-move goes to 0, so every distance, scale and turn
+ * below collapses and a moment becomes a fade. Decoration (.lyra-deco) is not drawn at all.
+ * [data-lyra-motion='reduce'] does the same for one part of a page (the visual library's preview).
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root { --lyra-move: 0; }
+  .lyra-deco { display: none; }
+  .lyra-skeleton::after { animation: none; }
+}
+[data-lyra-motion='reduce'] { --lyra-move: 0; }
+[data-lyra-motion='reduce'] .lyra-deco { display: none; }
+[data-lyra-motion='reduce'] .lyra-skeleton::after { animation: none; }
+
+/* press: a button, chip or tappable row gives a little under the finger and springs back. */
+:is(a, button, summary).lyra-press {
+  transition:
+    transform var(--lyra-dur) var(--lyra-ease-spring),
+    opacity var(--lyra-dur) var(--lyra-ease),
+    filter var(--lyra-dur) var(--lyra-ease),
+    background-color var(--lyra-dur) var(--lyra-ease),
+    color var(--lyra-dur) var(--lyra-ease),
+    box-shadow var(--lyra-dur) var(--lyra-ease);
+}
+:is(a, button, summary).lyra-press:active:not(:disabled) {
+  transform: scale(calc(1 - 0.04 * var(--lyra-move)));
+  opacity: calc(0.86 + 0.14 * var(--lyra-move));
+  transition-duration: var(--lyra-dur-fast);
+  transition-timing-function: var(--lyra-ease);
+}
+
+/* arrive: one thing rising into place. --lyra-shift is how far (8px unless told). */
+@keyframes lyra-arrive {
+  from { opacity: 0; transform: translateY(calc(var(--lyra-shift, 8px) * var(--lyra-move))); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lyra-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* list-in: the first six rows of a list arrive 40ms apart, on first paint only. */
+.lyra-list-in > * { animation: lyra-arrive var(--lyra-dur) var(--lyra-ease) both; }
+.lyra-list-in > :nth-child(2) { animation-delay: 40ms; }
+.lyra-list-in > :nth-child(3) { animation-delay: 80ms; }
+.lyra-list-in > :nth-child(4) { animation-delay: 120ms; }
+.lyra-list-in > :nth-child(5) { animation-delay: 160ms; }
+.lyra-list-in > :nth-child(6) { animation-delay: 200ms; }
+.lyra-list-in > :nth-child(n + 7) { animation: none; }
+
+/* row-open: the lines under an opening row fade in as the arrow turns. */
+details[open] > .lyra-open { --lyra-shift: -4px; animation: lyra-arrive var(--lyra-dur) var(--lyra-ease) both; }
+
+/* sheet: up from the bottom on a phone; on a wide screen it fades and rises 8px. Closing is instant. */
+@keyframes lyra-sheet-up {
+  from { opacity: calc(1 - var(--lyra-move)); transform: translateY(calc(100% * var(--lyra-move))); }
+  to { opacity: 1; transform: none; }
+}
+.lyra-sheet { animation: lyra-sheet-up var(--lyra-dur-slow) var(--lyra-ease) both; }
+.lyra-sheet-dim { animation: lyra-fade var(--lyra-dur) linear both; }
+@media (min-width: 640px) {
+  .lyra-sheet { animation: lyra-arrive var(--lyra-dur) var(--lyra-ease) both; }
+}
+
+/* skeleton: a grey shape the size of what is coming. The shine passes twice, then it is still. */
+.lyra-skeleton { position: relative; overflow: hidden; }
+.lyra-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--lyra-panel-rgb) / 0.7), transparent);
+  transform: translateX(-100%);
+  animation: lyra-shine 800ms linear 2;
+}
+@keyframes lyra-shine { to { transform: translateX(100%); } }
+.lyra-skeleton-swap { animation: lyra-fade var(--lyra-dur) linear both; }
+
+/* done-tick: the disc pops and the tick draws itself, only when a thing becomes done in front of you. */
+@keyframes lyra-pop {
+  0% { opacity: 0; transform: scale(calc(1 - 0.5 * var(--lyra-move))); }
+  40% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes lyra-draw { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+.lyra-tick path { stroke-dasharray: 1.05; stroke-dashoffset: 0; }
+.lyra-tick[data-fresh] { animation: lyra-pop var(--lyra-dur-slow) var(--lyra-ease-spring) both; }
+.lyra-tick[data-fresh] path { animation: lyra-draw calc(var(--lyra-dur) * var(--lyra-move)) var(--lyra-ease) 160ms both; }
+
+/*
+ * The Lyra mark as the character. At rest it is the app icon: the same three colours on the same
+ * diagonal. The gradient is written twice over so it can flow while Lyra thinks.
+ */
+.lyra-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 23.5%;
+  background-image: linear-gradient(to top right, #3b5bdb 0, #43d18b 18.333%, #f3a33a 33.333%, #3b5bdb 50%, #43d18b 68.333%, #f3a33a 83.333%, #3b5bdb 100%);
+  background-size: 300% 300%;
+  background-position: 0 100%;
+  box-shadow: 0 1px 2px rgba(59, 91, 219, 0.28);
+}
+.lyra-mark svg { width: 100%; height: 100%; }
+.lyra-mark path { stroke-dasharray: 1.05; stroke-dashoffset: 0; }
+
+.lyra-mark[data-state='hello'] { animation: lyra-pop var(--lyra-dur-slow) var(--lyra-ease-spring) both; }
+.lyra-mark[data-state='hello'] path { animation: lyra-draw calc(var(--lyra-dur) * var(--lyra-move)) var(--lyra-ease) 200ms both; }
+.lyra-mark[data-state='hello'] path + path { animation-delay: 400ms; }
+
+/* thinking: ten passes (8 seconds) and then it rests; the screen says "Still working". */
+@keyframes lyra-flow { from { background-position: 75% 25%; } to { background-position: 0 100%; } }
+@keyframes lyra-trace { 0% { stroke-dashoffset: 1.05; } 60%, 100% { stroke-dashoffset: 0; } }
+@keyframes lyra-breathe { 50% { opacity: 0.45; } }
+.lyra-mark[data-state='thinking'] { animation: lyra-flow 800ms linear 10; }
+.lyra-mark[data-state='thinking'] path { animation: lyra-trace 800ms var(--lyra-ease) 10; }
+@media (prefers-reduced-motion: reduce) {
+  .lyra-mark[data-state='thinking'] { animation: none; }
+  .lyra-mark[data-state='thinking'] path { animation: lyra-breathe 800ms ease-in-out 10; }
+}
+[data-lyra-motion='reduce'] .lyra-mark[data-state='thinking'] { animation: none; }
+[data-lyra-motion='reduce'] .lyra-mark[data-state='thinking'] path { animation: lyra-breathe 800ms ease-in-out 10; }
+
+@keyframes lyra-nod { 0%, 100% { transform: none; } 40% { transform: translate(calc(9% * var(--lyra-move)), calc(-9% * var(--lyra-move))); } }
+.lyra-mark[data-state='nod'] svg { animation: lyra-nod var(--lyra-dur-slow) var(--lyra-ease-spring) both; }
+
+@keyframes lyra-hop { 0%, 100% { transform: none; } 35% { transform: translateY(calc(-28% * var(--lyra-move))) scale(calc(1 + 0.07 * var(--lyra-move))); } }
+@keyframes lyra-launch {
+  0% { transform: none; opacity: 1; }
+  42% { transform: translate(calc(70% * var(--lyra-move)), calc(-70% * var(--lyra-move))); opacity: calc(1 - var(--lyra-move)); }
+  43% { transform: translate(calc(-70% * var(--lyra-move)), calc(70% * var(--lyra-move))); opacity: calc(1 - var(--lyra-move)); }
+  100% { transform: none; opacity: 1; }
+}
+.lyra-mark[data-state='win'] { animation: lyra-hop var(--lyra-dur-slow) var(--lyra-ease-spring) both; }
+.lyra-mark[data-state='win'] svg { animation: lyra-launch var(--lyra-dur-slow) var(--lyra-ease) both; }
+
+@keyframes lyra-tilt { 0%, 100% { transform: none; } 30% { transform: rotate(calc(-9deg * var(--lyra-move))); } 65% { transform: rotate(calc(6deg * var(--lyra-move))); } }
+.lyra-mark[data-state='sorry'] { animation: lyra-tilt var(--lyra-dur-slow) ease-in-out both; }

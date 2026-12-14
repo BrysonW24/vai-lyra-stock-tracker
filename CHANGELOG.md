@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.319.0] - 2026-12-14
+
+Small touches: movement, sounds and the Lyra mark.
+
+### Changed
+
+- Groundwork for an app that feels alive: buttons give a little under your finger, sheets and lists arrive smoothly, and a tick draws itself when something is done. No screen changes yet.
+- Sounds are off unless you turn them on in Settings, under Appearance. Vibration can be turned off there too. If your phone is set to reduce motion, Lyra fades instead of moving.
+
 ## [0.310.0] - 2026-12-13
 
 More building blocks: switches, fields and sheets.
@@ -5315,7 +5324,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.319.0...HEAD
+[0.319.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.319.0
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0

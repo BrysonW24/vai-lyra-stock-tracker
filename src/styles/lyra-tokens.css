@@ -87,6 +87,11 @@
   --lyra-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --lyra-dur-fast: 120ms;
   --lyra-dur: 200ms;
+  --lyra-dur-slow: 400ms;         /* arrivals, sheets, the small wins */
+  --lyra-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* a little overshoot: wins and releases only */
+  /* 1 = movement on, 0 = reduced motion. Every distance, scale and turn in lyra-craft.css is
+     multiplied by it, so with it at 0 a moment becomes a fade. Set in lyra-craft.css only. */
+  --lyra-move: 1;
 }
 
 /* ============================ LIGHT (the default, app-wide via data-theme) ============================ */
