@@ -194,7 +194,7 @@ describe('Search pages', () => {
 
   it('says so when nothing matches, and brings the menu back when the box is cleared', () => {
     const { menu, hrefs } = search('zzzz');
-    expect(within(menu).getByText('No page matches')).toBeTruthy();
+    expect(within(menu).getByText('No page matches "zzzz"')).toBeTruthy();
     fireEvent.change(within(menu).getByLabelText('Search pages'), { target: { value: '' } });
     expect(hrefs().slice(0, 6)).toEqual(DESK);
   });
@@ -207,3 +207,4 @@ describe('what moved off the rows is still reachable', () => {
     expect(within(menu).getByRole('button', { name: 'Send feedback' })).toBeTruthy();
   });
 });
+

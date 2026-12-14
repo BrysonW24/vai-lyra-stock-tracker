@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { IconTile, Notice } from '@/components/ScreenKit';
+import { ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { ChevronDown, Megaphone, Pin, Search, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react';
 
 /**
@@ -75,7 +75,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
         href={item.href}
         onClick={onNavigate}
         aria-current={active ? 'page' : undefined}
-        className={`flex min-h-11 items-center gap-2.5 rounded-cell px-1.5 py-1 text-sm transition ${
+        className={`flex min-h-11 items-center gap-3 rounded-cell px-1.5 py-1 text-sm transition ${
           active ? 'bg-blue-tint font-semibold text-ink-title' : 'text-ink hover:bg-panel-deep'
         }`}
       >
@@ -91,7 +91,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
 
   return (
     <div>
-      <label className="flex min-h-12 items-center gap-2.5 rounded-panel border border-line-strong bg-panel px-3.5 text-ink-2 focus-within:border-blue-focus">
+      <label className="flex min-h-11 items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-ink-3 focus-within:border-blue-focus">
         <Search size={18} aria-hidden className="shrink-0" />
         <input
           type="search"
@@ -99,21 +99,21 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search pages"
           aria-label="Search pages"
-          className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-dim"
+          className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3"
         />
       </label>
 
       {searching ? (
-        <div className="mt-4" role="region" aria-label="Search results" aria-live="polite">
+        <div className="mt-3" role="region" aria-label="Search results" aria-live="polite">
           {hits.length === 0 ? (
-            <Notice headline="No page matches" lines={["Try a shorter word, or the page's old name."]} />
+            <Notice headline={`No page matches "${query.trim()}"`} lines={["Try a shorter word, or the page's old name."]} />
           ) : (
             <h3 className={GROUP_NAME}>{hits.length === 1 ? '1 page' : `${hits.length} pages`}</h3>
           )}
           {hits.length > 0 && <div className="mt-2 grid gap-0.5 rounded-panel border border-line bg-panel p-1.5">{hits.map((item) => row(item, true))}</div>}
         </div>
       ) : (
-        <div className="mt-5 space-y-5">
+        <div className="mt-3 space-y-3">
           {buckets.map((bucket) => {
             const pages = items.filter((item) => item.bucket === bucket.id);
             if (pages.length === 0) return null;
@@ -131,7 +131,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                           onClick={onNavigate}
                           aria-current={active ? 'page' : undefined}
                           className={`flex min-h-[60px] items-center gap-3 rounded-panel border bg-panel px-3 py-2.5 transition ${
-                            active ? 'border-blue ring-2 ring-blue/15' : 'border-line hover:border-line-strong'
+                            active ? 'border-blue ring-[3px] ring-blue-tint' : 'border-line hover:border-line-strong'
                           }`}
                         >
                           <IconTile icon={item.icon} group={item.bucket} />
@@ -168,7 +168,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                 >
                   <IconTile icon={bucket.icon} group={bucket.id} />
                   <span className="text-base font-semibold text-ink-title">{bucket.label}</span>
-                  <span className="rounded-full bg-well px-2 py-0.5 font-mono text-xs text-ink-2">{pages.length}</span>
+                  <span className="rounded-full bg-well px-2.5 py-0.5 text-xs font-semibold text-ink-2">{pages.length}</span>
                   <ChevronDown size={18} aria-hidden className={`ml-auto shrink-0 text-ink-3 transition ${open ? 'rotate-180' : ''}`} />
                 </button>
                 {open && <div className="grid gap-0.5 px-2 pb-2">{pages.map((item) => row(item))}</div>}
@@ -178,15 +178,15 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-sm">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm">
         <Link href="/settings" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
-          <SlidersHorizontal size={15} aria-hidden /> Settings
+          <SlidersHorizontal size={ICON.small} aria-hidden /> Settings
         </Link>
         <Link href="/whats-new" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
-          <Sparkles size={15} aria-hidden /> What&apos;s new
+          <Sparkles size={ICON.small} aria-hidden /> What&apos;s new
         </Link>
         <button type="button" onClick={onFeedback} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
-          <Megaphone size={15} aria-hidden /> Send feedback
+          <Megaphone size={ICON.small} aria-hidden /> Send feedback
         </button>
       </div>
     </div>

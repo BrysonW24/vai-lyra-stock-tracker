@@ -100,7 +100,7 @@ const navItems: NavItem[] = [
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Plan a trade', was: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name' },
-  { href: '/trades', label: 'Your trades', was: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged through Lyra' },
+  { href: '/trades', label: 'Your trades', was: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged' },
   { href: '/twin', label: 'How you trade', was: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about you' },
   // DISCOVER - find the next opportunity
   { href: '/radar', label: "Today's scan", was: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },
@@ -663,15 +663,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           <button type="button" tabIndex={-1} aria-label={`Close ${exploreName}`} className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeExplore} />
           <div
             ref={explorePanelRef}
-            className="relative ml-auto flex h-full w-full max-w-md flex-col border-l border-line bg-ground shadow-2xl"
+            className="relative ml-auto flex h-full w-full max-w-[440px] flex-col border-l border-line bg-ground shadow-2xl"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
             <div
-              className="flex items-center gap-2 px-4 py-3"
+              className="flex items-center gap-3 px-4 py-3"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
               {!customizing && <BrandLogo size={32} />}
-              <h2 className="text-2xl font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
+              <h2 className="text-xl font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
               {customizing && <span className="hidden text-xs text-ink-3 sm:inline">Drag to reorder, add or remove</span>}
               <div className="ml-auto flex items-center gap-2">
                 {/* Customising the bar is a Full-view power: Simple pins its own bar and has
