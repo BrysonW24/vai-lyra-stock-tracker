@@ -17,10 +17,8 @@ interface ToggleProps {
  * iOS-style on/off switch - the control everyone already understands. Green when
  * on, knob slides. Use anywhere a boolean preference is toggled.
  *
- * Touch floor: the switch DRAWS at 28x46 (28px is the phone control floor) but its tap target is
- * expanded to >=44px in both axes via an invisible ::after overlay, so a thumb on mobile
- * hits it reliably without inflating the visual. `largeTarget` uses an actual 44px
- * button with the same 28px track for settings pages measured by element bounds.
+ * The track stays 28px high. The button is at least 44px high on touch screens
+ * and on settings rows that request a larger target for all pointers.
  */
 export function Toggle({
   checked,
@@ -39,17 +37,14 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex w-[46px] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus ${largeTarget ? 'h-11' : 'h-[28px] after:absolute after:-inset-x-[2px] after:-inset-y-[8px] after:content-[\'\']'} ${
-        largeTarget ? '' : checked ? onClassName : offClassName
-      }`}
+      className={`relative inline-flex w-[46px] shrink-0 items-center transition-colors duration-200 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus ${largeTarget ? 'h-11' : 'h-[28px] [@media(pointer:coarse)]:h-11'}`}
     >
-      {largeTarget ? (
-        <span className={`relative h-[28px] w-[46px] rounded-full ${checked ? onClassName : offClassName}`}>
-          <span className={`absolute top-[2px] h-[24px] w-[24px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />
-        </span>
-      ) : (
-        <span className={`inline-block h-[24px] w-[24px] transform rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />
-      )}
+      <span
+        aria-hidden="true"
+        className={`relative h-[28px] w-full rounded-full transition-colors ${checked ? onClassName : offClassName}`}
+      >
+        <span className={`absolute left-0 top-[2px] h-[24px] w-[24px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />
+      </span>
     </button>
   );
 }

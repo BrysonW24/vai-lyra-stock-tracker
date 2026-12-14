@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.321.0] - 2026-12-14
+
+Reliable touch targets for switches.
+
+### Changed
+
+- Compact switches keep a 28-pixel track inside a 44-pixel touch target. Setup switches respond to taps above and below the track.
+
 ## [0.317.0] - 2026-12-14
 
 Move alerts reach 20%.
@@ -5324,7 +5332,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.317.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.321.0...HEAD
+[0.321.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.317.0...v0.321.0
 [0.317.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.317.0
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0

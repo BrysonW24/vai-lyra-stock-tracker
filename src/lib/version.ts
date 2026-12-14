@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.321.0',
+    date: '2026-12-14',
+    title: 'Reliable touch targets for switches',
+    highlights: [
+      'Compact switches keep a 28-pixel track inside a 44-pixel touch target. Setup switches respond to taps above and below the track.',
+    ],
+  },
+  {
     version: '0.317.0',
     date: '2026-12-14',
     title: 'Move alerts reach 20%',
