@@ -36,6 +36,8 @@ export function AddWatchRuleForm() {
   const [status, setStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message?: string }>({
     type: 'idle',
   });
+  // Edit level on an account row saves to that row; typing another ticker makes it an add again.
+  const [editing, setEditing] = useState<{ id: string; symbol: string } | null>(null);
   const [focused, setFocused] = useState(false);
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -44,8 +46,9 @@ export function AddWatchRuleForm() {
 
   useEffect(() => {
     const edit = (event: Event) => {
-      const item = (event as CustomEvent<LocalWatchItem>).detail;
+      const item = (event as CustomEvent<LocalWatchItem & { id?: string }>).detail;
       if (!item?.symbol) return;
+      setEditing(item.id ? { id: item.id, symbol: item.symbol } : null);
       setFormData((current) => ({ ...current, symbol: item.symbol, targetPrice: item.targetBuyPrice?.toString() ?? '', targetSignalScore: item.targetSignalScore?.toString() ?? '60', notes: item.notes ?? '' }));
       // A saved score or note is behind "More": open it so an edit shows everything that is saved.
       if (item.notes || (item.targetSignalScore != null && item.targetSignalScore !== WATCH_SCORE)) setMore(true);
@@ -58,6 +61,7 @@ export function AddWatchRuleForm() {
   }, []);
 
   const query = formData.symbol.trim().toUpperCase();
+  const editingId = editing && editing.symbol === query ? editing.id : null;
   const suggestions = useUniverseSearch(query);
   // The price the app already reads for this name, shown beside the level field (V4-108).
   const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null; readAt: Date } | null>(null);
@@ -127,9 +131,9 @@ export function AddWatchRuleForm() {
 
     try {
       const response = await accountSave('/api/watchlist', {
-        method: 'POST',
+        method: editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(editingId ? { id: editingId, ...formData } : formData),
       });
 
       const result = (await response.json()) as {
@@ -188,10 +192,11 @@ export function AddWatchRuleForm() {
       } else {
         setStatus({
           type: 'success',
-          message: `Watching ${formData.symbol}`,
+          message: editingId ? `Saved ${formData.symbol}` : `Watching ${formData.symbol}`,
         });
       }
 
+      setEditing(null);
       // Reset form (back to the same stated default the form opens with)
       setFormData({
         symbol: '',
@@ -288,7 +293,7 @@ export function AddWatchRuleForm() {
           />
         </label>
         <Action type="submit" disabled={status.type === 'loading'}>
-          {status.type === 'loading' ? 'Adding...' : 'Add'}
+          {status.type === 'loading' ? (editingId ? 'Saving...' : 'Adding...') : editingId ? 'Save' : 'Add'}
         </Action>
       </div>
       {errors.symbol && <p role="alert" className="text-xs leading-snug text-negative">{errors.symbol}</p>}
