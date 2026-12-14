@@ -207,6 +207,17 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
 - Setup's `StepHeader` (onboarding.html): back, a 6px bar with "1 of 8" under it, a quiet Skip. The
   page gives it its 10px 16px space. Setup's answers are `ChoiceList mark="pick"` in a card.
+- `ListCard title="Your book"` draws a card's own title inside it, 16px at weight 650, 12px above and
+  4px below, 16px in, with no line before the first row (ticker.html). `titleLook="label"` draws a
+  settings section's name the same way in the small capitals (account-notifications.html "Send to").
+  Where a render draws the name inside the card, use this, not `GroupLabel` above it.
+- `HeadlineRow` is ticker.html's news row: a 16px title to two lines at line height 1.3, the source
+  and age in 12px ink-3, a 16px ink-3 chevron when it opens the story, 8px above and below, the line
+  on the row.
+- `ScoreMeter` sits under the big score (ticker.html): an 8px track filled to the score in its band's
+  colour (amber Watch as drawn, green Strong, grey below the watch line) and a 2px ink-2 tick at the
+  strong line, with the render's 12px above and 6px below. Keep "Strong setups start at 75" in words
+  under it.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

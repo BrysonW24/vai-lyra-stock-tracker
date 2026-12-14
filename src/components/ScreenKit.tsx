@@ -250,6 +250,31 @@ export function IconTile({
   );
 }
 
+/** Which band a score sits in, by the strong and watch lines. */
+function scoreBand(score: number | null, strongAt: number, watchAt: number) {
+  return score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
+}
+
+/**
+ * How far a score runs, as ticker.html draws it under the big score: an 8px track filled to the score
+ * in its band's colour (amber for Watch, as drawn; green for Strong, grey below the watch line), and a
+ * 2px tick at the strong line. It brings the render's 12px above and 6px below.
+ */
+export function ScoreMeter({ score, strongAt = 75, watchAt = 60 }: { score: number | null; strongAt?: number; watchAt?: number }) {
+  const shown = score == null || !Number.isFinite(score) ? null : Math.min(Math.max(score, 0), 100);
+  const fill = { strong: 'bg-positive', watch: 'bg-accent', none: 'bg-ink-3' }[scoreBand(shown, strongAt, watchAt)];
+  return (
+    <div
+      role="img"
+      aria-label={`${shown == null ? 'Not scored yet' : `Score ${Math.round(shown)} of 100`}; strong setups start at ${strongAt}`}
+      className="relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-well"
+    >
+      {shown == null ? null : <span className={`absolute inset-y-0 left-0 rounded-full ${fill}`} style={{ width: `${shown}%` }} />}
+      <span className="absolute -bottom-[4px] -top-[4px] w-[2px] bg-ink-2" style={{ left: `${strongAt}%` }} />
+    </div>
+  );
+}
+
 /** The score as a chip: green from the strong line, amber from the watch line, grey below. */
 export function ScoreChip({
   score,
@@ -266,7 +291,7 @@ export function ScoreChip({
    */
   word?: boolean | 'inside';
 }) {
-  const band = score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
+  const band = scoreBand(score, strongAt, watchAt);
   const look = { strong: 'bg-positive-tint text-positive', watch: 'bg-accent-tint text-accent', none: 'bg-well text-ink-2' }[band];
   const said = band === 'strong' ? 'Strong' : 'Watch';
   const inside = word === 'inside' && band !== 'none';
@@ -598,10 +623,30 @@ export function FactLine({ facts, join = 'dot', end }: { facts: Fact[]; join?: F
   );
 }
 
-/** A white card holding a list of rows, with the kit's padding. Give it a name when the page has several. */
-export function ListCard({ children, label }: { children: ReactNode; label?: string }) {
+/**
+ * A white card holding a list of rows, with the kit's padding. Give it a name when the page has several.
+ * `title` draws that name inside the card, above the first row with no line between, as the renders
+ * do: 16px semibold for a card's own title (ticker.html "Your book", "News"), or `titleLook="label"`
+ * for the small capitals a settings section carries (account-notifications.html "Send to"). The title
+ * also names the card for a screen reader.
+ */
+export function ListCard({
+  children,
+  label,
+  title,
+  titleLook = 'title',
+}: {
+  children: ReactNode;
+  label?: string;
+  title?: string;
+  titleLook?: 'title' | 'label';
+}) {
   return (
-    <section aria-label={label} className="terminal-panel rounded-panel px-4">
+    <section aria-label={label ?? title} className="terminal-panel rounded-panel px-4">
+      {title ? (
+        // -mx-4 undoes the card's 15px sides, so the title starts 16px in, as drawn (12px above, 4px below).
+        <h2 className={`-mx-4 px-[16px] pb-[4px] pt-[12px] ${titleLook === 'label' ? kitLabelClass : 'text-body font-[650] text-ink'}`}>{title}</h2>
+      ) : null}
       <ul>{children}</ul>
     </section>
   );
@@ -659,17 +704,24 @@ export function GroupLabel({ children }: { children: string }) {
   return <h2 className={kitLabelClass}>{children}</h2>;
 }
 
-/** A headline in a list: it may run to two lines, with its source and age small below. */
+/**
+ * A headline in a list, as ticker.html draws its news: up to two lines at 16px, its source and age
+ * small below, and a chevron when it opens the story. The line under a row sits on the row itself.
+ */
 export function HeadlineRow({ title, meta, href }: { title: string; meta?: string; href?: string }) {
   const inside = (
     <>
-      <span className="line-clamp-2 text-base font-semibold text-ink">{title}</span>
-      {meta ? <span className="mt-0.5 block text-xs text-ink-3">{meta}</span> : null}
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
+        {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
+      </span>
+      {href ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
     </>
   );
-  const look = 'flex min-h-[52px] flex-col justify-center border-b border-line py-2 last:border-b-0';
+  // The render's two-line row: 8px above and below; a one-line row keeps the 52px floor.
+  const look = 'flex min-h-[52px] items-center gap-[12px] py-[8px]';
   return (
-    <li>
+    <li className="border-b border-line last:border-b-0">
       {href ? (
         <Link href={href} className={`${look} transition hover:bg-panel`}>
           {inside}

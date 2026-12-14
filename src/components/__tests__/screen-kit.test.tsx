@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Action, AppHeader, EmptyState, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, ListCard, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
+import { Action, AppHeader, EmptyState, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, kitLabelClass, ListCard, Notice, PlainRow, ScoreChip, ScoreMeter, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 
 afterEach(cleanup);
 
@@ -261,7 +261,83 @@ describe('HeadlineRow and GroupLabel', () => {
     expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
     const link = screen.getByRole('link');
     expect(link.textContent).toBe('Supplier lifts its outlook for next year after record ordersReuters · 2 hours ago');
-    expect(link.firstElementChild?.className).toContain('line-clamp-2');
+    expect(screen.getByText('Supplier lifts its outlook for next year after record orders').className).toContain('line-clamp-2');
+  });
+
+  it('draws the news row as ticker.html: 16px title, small source, a chevron when it opens, its line on the row (K4)', () => {
+    render(
+      <ul>
+        <HeadlineRow title="Supplier lifts its outlook" meta="Reuters · 2 hours ago" href="/news/1" />
+        <HeadlineRow title="Earnings date set" meta="The Verge · yesterday" />
+      </ul>,
+    );
+    expect(screen.getByText('Supplier lifts its outlook').className).toBe('line-clamp-2 text-body font-semibold leading-[1.3] text-ink');
+    expect(screen.getByText('Reuters · 2 hours ago').className).toBe('block truncate text-xs text-ink-3');
+    const link = screen.getByRole('link');
+    expect(link.className).toContain('flex min-h-[52px] items-center gap-[12px] py-[8px]');
+    expect(link.querySelector('svg')?.getAttribute('class')).toContain('text-ink-3');
+    expect(screen.getByText('Earnings date set').closest('div')?.querySelector('svg')).toBeNull();
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0].className).toBe('border-b border-line last:border-b-0');
+    expect(rows[1].className).toBe('border-b border-line last:border-b-0');
+  });
+});
+
+describe('ListCard title (K1)', () => {
+  it("draws a card's own title inside, 16px at 650, 16px in, and names the card by it", () => {
+    render(
+      <ListCard title="Your book">
+        <PlainRow name="You hold 12 shares" value="+$220.80" />
+      </ListCard>,
+    );
+    const title = screen.getByRole('heading', { name: 'Your book' });
+    expect(title.className).toBe('-mx-4 px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink');
+    expect(screen.getByRole('region', { name: 'Your book' })).toBeTruthy();
+    expect(title.nextElementSibling?.tagName).toBe('UL');
+  });
+
+  it('draws a section name in small capitals inside the card, as Notifications does, and keeps a given label', () => {
+    render(
+      <ListCard title="Send to" titleLook="label" label="Where alerts go">
+        <PlainRow name="This phone" value="On" />
+      </ListCard>,
+    );
+    expect(screen.getByRole('heading', { name: 'Send to' }).className).toBe(`-mx-4 px-[16px] pb-[4px] pt-[12px] ${kitLabelClass}`);
+    expect(screen.getByRole('region', { name: 'Where alerts go' })).toBeTruthy();
+  });
+
+  it('draws no title when none is given', () => {
+    render(
+      <ListCard>
+        <PlainRow name="RSI" value="41" />
+      </ListCard>,
+    );
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+});
+
+describe('ScoreMeter (K6)', () => {
+  it('fills an 8px track to the score in amber for Watch, with a 2px tick at the strong line', () => {
+    render(<ScoreMeter score={61} />);
+    const meter = screen.getByRole('img', { name: 'Score 61 of 100; strong setups start at 75' });
+    expect(meter.className).toBe('relative mb-[6px] mt-[12px] h-[8px] rounded-full bg-well');
+    const [fill, tick] = [...meter.children] as HTMLElement[];
+    expect(fill.className).toBe('absolute inset-y-0 left-0 rounded-full bg-accent');
+    expect(fill.style.width).toBe('61%');
+    expect(tick.className).toBe('absolute -bottom-[4px] -top-[4px] w-[2px] bg-ink-2');
+    expect(tick.style.left).toBe('75%');
+  });
+
+  it('turns green from the strong line, grey below the watch line, and draws only the tick when not scored', () => {
+    const { rerender } = render(<ScoreMeter score={82} />);
+    expect((screen.getByRole('img').firstElementChild as HTMLElement).className).toContain('bg-positive');
+    rerender(<ScoreMeter score={41} />);
+    expect((screen.getByRole('img').firstElementChild as HTMLElement).className).toContain('bg-ink-3');
+    rerender(<ScoreMeter score={140} />);
+    expect((screen.getByRole('img').firstElementChild as HTMLElement).style.width).toBe('100%');
+    rerender(<ScoreMeter score={null} />);
+    const meter = screen.getByRole('img', { name: 'Not scored yet; strong setups start at 75' });
+    expect(meter.children).toHaveLength(1);
   });
 });
 
