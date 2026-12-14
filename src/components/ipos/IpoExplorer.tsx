@@ -248,7 +248,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">IPO Radar</h1>
+              <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">New listings</h1>
               {/* Mark the table heading too: a crop of its columns must not look like confirmed listings. */}
               {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
               {source === 'stale' ? <DataMark kind="stale" /> : null}

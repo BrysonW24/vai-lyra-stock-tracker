@@ -9,7 +9,7 @@ import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { MarketEvents } from './MarketEvents';
 import { readMarketEvents } from './market-events';
 
-export const metadata = { title: 'Live Wire' };
+export const metadata = { title: 'Latest news' };
 
 export default async function WirePage() {
   const [data, intel, calendar, marketEvents] = await Promise.all([
@@ -53,7 +53,7 @@ export default async function WirePage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Live Wire</PageHeading>
+      <PageHeading>Latest news</PageHeading>
       <div className="space-y-3 pb-28 xl:pb-6">
         {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
         <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />

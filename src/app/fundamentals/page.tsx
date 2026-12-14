@@ -5,7 +5,7 @@ import { SecFundamentalsView } from '@/components/fundamentals/SecFundamentalsVi
 import { getDashboardData } from '@/lib/data';
 import { readSecFundamentals } from '@/lib/sec/read';
 
-export const metadata = { title: 'Fundamentals' };
+export const metadata = { title: 'Company figures' };
 /** Room to finish reading SEC after the page has answered. */
 export const maxDuration = 60;
 

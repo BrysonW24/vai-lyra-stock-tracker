@@ -82,7 +82,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
         <div className="flex items-center gap-2">
           <TrendingUp className="text-blue-focus" size={18} />
           <div>
-            <h1 className={pageTitleClass}>Strategy Lab</h1>
+            <h1 className={pageTitleClass}>Test a rule</h1>
             <p className="mt-1 font-mono text-xs text-ink-3">
               Define rule-based strategies | {matches.length} current matches | demo backtest stats are illustrative
             </p>

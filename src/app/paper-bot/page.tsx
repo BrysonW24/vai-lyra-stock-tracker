@@ -2,7 +2,7 @@ import { AppShell } from '@/components/AppShell';
 import { PaperBotView } from '@/components/paper-bot/PaperBotView';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Paper Bot' };
+export const metadata = { title: 'Practice account' };
 
 /**
  * Paper Bot page - the human-in-the-loop surface for the deterministic, paper-only spine.

@@ -9,7 +9,7 @@ const routes = [
   ['/today', 'Today'],
   ['/portfolio', 'Portfolio holdings'],
   ['/watchlist', 'Watchlist'],
-  ['/radar', 'Signal Radar'],
+  ['/radar', "Today's scan"],
   ['/tickers/NVDA', 'NVDA'],
 ] as const;
 

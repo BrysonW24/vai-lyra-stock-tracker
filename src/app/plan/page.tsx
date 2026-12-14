@@ -7,7 +7,7 @@ import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 
-export const metadata = { title: 'Trade Plan' };
+export const metadata = { title: 'Plan a trade' };
 
 const humanizeTheme = (slug: string) => slug.replace(/-/g, ' ');
 
