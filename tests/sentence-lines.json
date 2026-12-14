@@ -130,7 +130,6 @@
   "src/components/models/ModelsView.tsx": 5,
   "src/components/models/lab/ConfigurePanel.tsx": 2,
   "src/components/models/lab/ResultsView.tsx": 2,
-  "src/components/notifications/AlertModeChoice.tsx": 3,
   "src/components/notifications/PushNotificationSetup.tsx": 8,
   "src/components/onboarding/AddToHomeScreenStep.tsx": 4,
   "src/components/onboarding/AiInsightStep.tsx": 5,

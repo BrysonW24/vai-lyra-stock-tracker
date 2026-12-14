@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { PILOT_OPENING } from '@/lib/pilot';
-import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
+import { useAlertPrefs } from '@/lib/alert-prefs';
+import { alertsChoiceEntry } from '@/lib/alerts-control';
 import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, scanTimeframe } from '@/lib/format';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useRelativeTime } from '@/lib/use-relative-time';
@@ -73,7 +74,7 @@ function FaceBlock({ face, icon: Icon }: { face: Face; icon: LucideIcon }) {
 export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const ago = useRelativeTime();
   const direct = useDirectCalls();
-  const { activeMode, statusLabel } = useAlertPrefs();
+  const { choice, tempMuted, statusLabel } = useAlertPrefs();
   const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
     const client = soloMode || !isSupabaseConfigured() ? null : createSupabaseBrowserClient();
@@ -82,7 +83,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
     void client.auth.getSession().then(({ data: s }) => live && setSignedOut(!s.session)).catch(() => undefined);
     return () => { live = false; };
   }, [soloMode]);
-  const modeMeta = ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0];
+  // The Alerts control's colour: On green, Quiet hours blue, Muted (or a snooze) red, Not set grey.
+  const modeTone = tempMuted ? alertsChoiceEntry('muted').tone : choice ? alertsChoiceEntry(choice).tone : 'text-ink-2';
 
   const strong = data.signals.filter((s) => s.status === 'strong_setup').length;
   // One definition of "closing in" for the tile, the Near tile and the Prime Setups card: derivePrimeSetups.
@@ -241,7 +243,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
             // A visitor with no account has no alert mode: say so, never the device default (Live).
             signedOut
               ? { label: 'Mode', value: 'No account', detail: 'Sign in for alerts', tone: 'text-ink-2' }
-              : { label: 'Mode', value: statusLabel, detail: 'Tap avatar', tone: modeMeta.tone.split(' ').find((c) => c.startsWith('text-')) ?? 'text-ink-2' },
+              : { label: 'Mode', value: statusLabel, detail: 'Tap avatar', tone: modeTone.split(' ').find((c) => c.startsWith('text-')) ?? 'text-ink-2' },
             { label: 'Delivery', value: 'Telegram', detail: 'Lyra\u2019s bot', tone: 'text-ink-2' },
           ],
     },

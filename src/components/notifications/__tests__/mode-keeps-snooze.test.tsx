@@ -39,26 +39,27 @@ function account(muteAll: boolean, snoozedUntil: string | null) {
   return patches;
 }
 
-const quiet = () => screen.getByRole('button', { name: /^Quiet/ });
-const chooseQuiet = async () => {
-  fireEvent.click(quiet());
-  await waitFor(() => expect(quiet().getAttribute('aria-pressed')).toBe('true'));
+// The Alerts control's On: quiet hours off, unmuted (Lyra-comms N1).
+const on = () => screen.getByRole('button', { name: 'On' });
+const chooseOn = async () => {
+  fireEvent.click(on());
+  await waitFor(() => expect(on().getAttribute('aria-pressed')).toBe('true'));
 };
 
-describe('choosing an alert mode on the notification screen', () => {
+describe('choosing in the Alerts control on the notification screen', () => {
   it('leaves a snooze running and still says when it ends', async () => {
     const until = inAnHour();
     const patches = account(true, until);
     saveAlertPrefsOnDevice({ mutedUntil: Date.parse(until) });
 
     render(<PushNotificationSetup />);
-    await screen.findByText(/snoozed until/);
-    await chooseQuiet();
+    await screen.findByText(/Snoozed until/);
+    await chooseOn();
 
-    expect(patches[0]).toMatchObject({ alertMode: 'quiet', muteAll: false });
+    expect(patches[0]).toMatchObject({ alertMode: 'live', muteAll: false, quietHoursEnabled: false });
     expect(patches[0]).not.toHaveProperty('mutedUntil');
-    expect(loadAlertPrefs()).toMatchObject({ mode: 'quiet', mutedUntil: Date.parse(until) });
-    expect(screen.getByText(/snoozed until/).textContent).toContain(snoozeEndLabel(until));
+    expect(loadAlertPrefs()).toMatchObject({ mode: 'live', quietHoursEnabled: false, mutedUntil: Date.parse(until) });
+    expect(screen.getByText(/Snoozed until/).textContent).toContain(snoozeEndLabel(until));
   });
 
   it('ends a mute that has no end time', async () => {
@@ -67,19 +68,19 @@ describe('choosing an alert mode on the notification screen', () => {
 
     render(<PushNotificationSetup />);
     await screen.findByText(/Your alerts are muted/);
-    await chooseQuiet();
+    await chooseOn();
 
-    expect(patches[0]).toMatchObject({ alertMode: 'quiet', muteAll: false });
+    expect(patches[0]).toMatchObject({ alertMode: 'live', muteAll: false, quietHoursEnabled: false });
     expect(screen.queryByText(/Your alerts are muted/)).toBeNull();
-    expect(loadAlertPrefs()).toMatchObject({ mode: 'quiet', mutedUntil: null });
+    expect(loadAlertPrefs()).toMatchObject({ mode: 'live', mutedUntil: null });
   });
 
   it('keeps the snooze through a settings save made afterwards', async () => {
     const patches = account(true, inAnHour());
 
     render(<PushNotificationSetup />);
-    await screen.findByText(/snoozed until/);
-    await chooseQuiet();
+    await screen.findByText(/Snoozed until/);
+    await chooseOn();
     const [save] = screen.getAllByRole('button', { name: /save preferences/i });
     await waitFor(() => expect(save).toHaveProperty('disabled', false));
     fireEvent.click(save);
@@ -94,8 +95,8 @@ describe('choosing an alert mode on the notification screen', () => {
     saveAlertPrefsOnDevice({ mutedUntil: Date.parse(inAnHour()) });
 
     render(<PushNotificationSetup />);
-    await screen.findByText(/off unless you choose|decides which/);
-    await chooseQuiet();
+    await screen.findByText(/off until you choose On or Quiet hours/);
+    await chooseOn();
 
     expect(loadAlertPrefs().mutedUntil).toBeNull();
   });
