@@ -6,14 +6,14 @@ import { LearningPath } from '@/components/education/LearningPath';
 import { LyraGlossary } from '@/components/education/LyraGlossary';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Education' };
+export const metadata = { title: 'Guides' };
 
 export default async function EducationPage() {
   const data = await getDashboardData();
 
   return (
     <AppShell data={data}>
-      <PageHeading>Education</PageHeading>
+      <PageHeading>Guides</PageHeading>
       <div className="space-y-3 pb-28 xl:pb-6">
         <LearningPath />
         <LyraGlossary />

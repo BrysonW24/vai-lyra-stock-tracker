@@ -8,7 +8,7 @@ import { SourceLink } from '@/components/SourceLink';
 import { SoloWatchCount } from '@/components/radar/SoloWatchCount';
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
 
-export const metadata = { title: 'Signal Radar' };
+export const metadata = { title: "Today's scan" };
 
 export default async function RadarPage() {
   const data = await getDashboardData();
@@ -25,7 +25,7 @@ export default async function RadarPage() {
         <section className="terminal-panel rounded-panel px-3 py-3">
           <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-center">
             <div>
-              <h1 className={pageTitleClass}>Signal Radar</h1>
+              <h1 className={pageTitleClass}>Today&apos;s scan</h1>
               <p className="mt-1 font-mono text-xs text-ink-3">
                 {formatNumber(data.signals.length, 0)} names scored | {strong} strong | {weakening} risk | scored on daily bars
               </p>
