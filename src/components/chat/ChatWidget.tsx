@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, CircleAlert, Gauge, KeyRound, Loader2, Plus, Radio, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, CircleAlert, Gauge, KeyRound, Loader2, Newspaper, Plus, RotateCcw, Sparkles, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Action, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
@@ -14,6 +14,8 @@ import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/l
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { NOT_COVERED } from '@/lib/request-quote';
+import { brandButtonClass } from '@/lib/ui';
+import { Sentences } from '@/components/Sentences';
 import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
@@ -86,7 +88,7 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   action?: ProposedAction;
-  actionStatus?: 'proposed' | 'running' | 'done' | 'undone' | 'failed' | 'demo';
+  actionStatus?: 'proposed' | 'running' | 'done' | 'undone' | 'failed' | 'demo' | 'dismissed';
   /** Why it failed, when there is more to say than "try again". */
   actionError?: string;
   undoId?: string;
@@ -338,7 +340,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
   const connected = ai != null && (hasOwnKey || runtime != null);
 
-  const send = async (text: string) => {
+  const send = async (text: string, base: ChatMessage[] = messages) => {
     const trimmed = text.trim();
     if (!trimmed || status === 'sending' || !ai || !connected) return;
     // Without a key of their own, who answers - and so what may be sent - is only known once the
@@ -346,7 +348,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     if (checkingRuntime) return;
     // A conversation that carried the book is not continued by a question that withholds it: the
     // earlier turns (and the answers that quoted the book) would go with it. Start afresh instead.
-    const prior = bookWithheld && bookInChat.current ? [] : messages;
+    const prior = bookWithheld && bookInChat.current ? [] : base;
     bookInChat.current = soloMode && !bookWithheld ? true : prior.length === 0 ? false : bookInChat.current;
     const next = [...prior, { role: 'user' as const, content: trimmed }];
     setMessages(next);
@@ -515,19 +517,29 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   if (!open) return null;
 
   const empty = messages.length === 0;
-  const answersFrom = bookWithheld ? "Answers from today's market scan" : bookChoice ? 'Answers from the scan and your book' : "Answers from today's scan and your dashboard";
+  // The render's one source line; a no-account reader who shares their book is told it goes too.
+  const answersFrom = bookChoice && !bookWithheld ? "Answers come from today's scan and your book" : "Answers come from today's scan";
   // Three to start with; the rest of the questions, and saving them, sit under "More questions".
   const starters = [
     { q: 'What does the score mean?', icon: Gauge, group: 'desk' as const },
     { q: 'Which names are strongest today?', icon: TrendingUp, group: 'discover' as const },
     bookWithheld || visitor
-      ? { q: 'Any catalysts I should watch this week?', icon: Radio, group: 'research' as const }
-      : { q: "What's strongest in my watchlist right now?", icon: Star, group: 'practice' as const },
+      ? { q: 'What moved the market today?', icon: Newspaper, group: 'research' as const }
+      : { q: 'What changed on my watchlist?', icon: Star, group: 'practice' as const },
   ];
   const inCategory = (categories.find((c) => c.label === category) ?? categories[0]).questions.filter((q) => !starters.some((s) => s.q === q));
 
   // One gradient primary at a time: the newest open confirm card takes it, otherwise Send has it.
   const openCard = messages.reduce((at, m, i) => (m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running' || m.actionStatus === 'failed') ? i : at), -1);
+
+  // Free answers are spent: the box gives way to when they return, and the key link is the one primary.
+  const limitReached = status === 'error' && (errorReason === 'free_pool_exhausted' || errorReason === 'budget');
+  // The question that failed stays on screen; Try again sends it once more without a second copy.
+  const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content;
+  const retry = () => {
+    if (!lastQuestion) return;
+    void send(lastQuestion, messages.slice(0, messages.map((m) => m.role).lastIndexOf('user')));
+  };
 
   const composer = (
     <div
@@ -697,7 +709,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
                   {visitor && (
                     <p className="text-xs text-ink-3">
-                      Sign in to ask about your own holdings and watchlist.{' '}
+                      Sign in to ask about your own holdings.{' '}
                       <Link href="/auth/login" onClick={onClose} className="font-semibold text-blue-info underline-offset-2 hover:underline">
                         Sign in
                       </Link>
@@ -734,7 +746,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                         The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by Cloudflare or Groq) wrote this reply.
                       </p>
                     )}
-                    {m.role === 'assistant' && m.action && (
+                    {m.role === 'assistant' && m.action && m.actionStatus !== 'dismissed' && (
                       <div className="mt-2 rounded-cell border border-pending/30 bg-blue-tint/60 p-2.5">
                         {(m.actionStatus === 'proposed' || m.actionStatus === 'running' || m.actionStatus === 'failed') && (
                           <>
@@ -764,10 +776,17 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               </div>
                             )}
                             {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null, positiveDraft(m.qty) && positiveDraft(m.price) ? { shares: positiveDraft(m.qty)!, price: positiveDraft(m.price)! } : null)}</p>}
-                            <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
-                            <Action wide quiet={i !== openCard} onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-2">
-                              {m.actionStatus === 'running' ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
-                            </Action>
+                            <p className="mt-1 text-xs leading-snug text-ink-dim">
+                              <Sentences plain headline="You confirm." lines={['Lyra never acts on its own.', 'You can undo it.']} />
+                            </p>
+                            <div className="mt-2 flex gap-2">
+                              <Action quiet onClick={() => setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, actionStatus: 'dismissed' } : x)))} disabled={m.actionStatus === 'running'} className="flex-1">
+                                Not now
+                              </Action>
+                              <Action quiet={i !== openCard} onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="flex-1">
+                                {m.actionStatus === 'running' ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
+                              </Action>
+                            </div>
                             {m.actionStatus === 'failed' && <span role="alert" className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
                           </>
                         )}
@@ -780,7 +799,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                   ? // Local rows track holdings but not a cash balance - do not claim cash moved.
                                     `${m.action.symbol} trade logged on this device. Holdings updated.`
                                   : `${m.action.symbol} trade logged. Cash and holdings updated.`
-                                : `${m.action.symbol} added to your ${m.action.type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
+                                : `${m.action.symbol} is ${m.action.type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
                               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at $${figure(m.recorded.price)}.` : ''}
                             </span>
                             {m.action.type === 'log_trade' && (
@@ -797,7 +816,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                         )}
                         {m.actionStatus === 'undone' && (
                           <div className="flex items-center gap-1.5 text-xs text-ink-3">
-                            <RotateCcw size={11} /> Undone - {m.action.type === 'log_trade' ? `${m.action.symbol} trade reversed.` : `${m.action.symbol} removed.`}
+                            <RotateCcw size={11} /> Undone. {m.action.type === 'log_trade' ? `The ${m.action.symbol} trade is reversed.` : `${m.action.symbol} is off your ${m.action.type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
                           </div>
                         )}
                         {m.actionStatus === 'demo' && (
@@ -813,7 +832,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
               {status === 'sending' && (
                 <div role="status" className="space-y-2.5 rounded-panel border border-line bg-panel p-4">
-                  <p className="text-base text-ink-2">Lyra is reading your dashboard…</p>
+                  <p className="text-base text-ink-2">Reading today&apos;s scan</p>
                   {['w-11/12', 'w-4/5', 'w-1/2'].map((w) => (
                     <span key={w} aria-hidden className={`block h-3 rounded-full bg-well motion-safe:animate-pulse ${w}`} />
                   ))}
@@ -823,26 +842,63 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                 <div className="flex gap-2.5">
                   <CircleAlert aria-hidden size={ICON.body} className="mt-3 shrink-0 text-negative-soft" />
                   <div className="min-w-0 flex-1">
-                    <Notice kind="trouble" headline={aiFailureMessage(errorReason ?? 'error')} />
+                    {errorReason === 'free_pool_exhausted' || errorReason === 'budget' ? (
+                      <div className="space-y-3">
+                        <Notice
+                          kind="trouble"
+                          headline="Free answers are used up for today"
+                          lines={['They come back at 11am Sydney time (10am in winter).', 'The allowance is shared by everyone using Lyra.']}
+                        />
+                        <Link href="/account/ai" onClick={onClose} className={`inline-flex min-h-11 items-center justify-center gap-1.5 ${brandButtonClass}`}>
+                          <KeyRound size={ICON.small} /> Use my own AI key
+                        </Link>
+                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Still open</p>
+                        <Link href="/radar" onClick={onClose} className="flex min-h-[52px] items-center gap-3 rounded-panel border border-line bg-panel px-3 py-1.5">
+                          <IconTile icon={TrendingUp} group="discover" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-base font-semibold text-ink">Today&apos;s scan</span>
+                            <span className="block text-xs text-ink-3">The same scores, without AI</span>
+                          </span>
+                          <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
+                        </Link>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <Notice
+                          kind="trouble"
+                          headline="No answer this time"
+                          lines={[
+                            errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null
+                              ? 'Lyra could not reach its answer service.'
+                              : aiFailureMessage(errorReason),
+                            ...(errorReason === 'provider_unavailable' || errorReason === 'error' || errorReason == null ? ['Your question is kept above.'] : []),
+                          ]}
+                        />
+                        {lastQuestion && (
+                          <Action quiet onClick={() => retry()}>
+                            <RotateCcw size={ICON.small} /> Try again
+                          </Action>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
               {status === 'idle' && messages.length > 0 && suggestions.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Ask next</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Next</p>
                   <div className="flex flex-wrap gap-2">
-                    {suggestions.map((s, i) => (
+                    {/* Every suggestion is a follow-up question: the render's "Ask" chip, blue with a spark. */}
+                    {suggestions.map((s) => (
                       <button
                         key={s}
                         type="button"
                         onClick={() => send(s)}
-                        className={`inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full px-3.5 py-1.5 text-left text-sm font-medium ${
-                          ['bg-blue-tint text-blue-info', 'bg-positive-tint text-positive', 'bg-accent-tint text-accent'][i % 3]
-                        }`}
+                        className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full bg-blue-tint px-3.5 py-1.5 text-left text-sm font-medium text-blue-info"
                       >
+                        <Sparkles aria-hidden size={ICON.small} className="shrink-0" />
                         <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
-                        <ArrowUpRight aria-hidden size={ICON.small} className="shrink-0" />
                       </button>
                     ))}
                   </div>
@@ -862,7 +918,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   </span>
                 </label>
               )}
-              {!empty && composer}
+              {!empty && (limitReached ? <p className="text-sm font-semibold text-ink-2">Back at 11am</p> : composer)}
               <p className="text-xs leading-relaxed text-ink-3">
                 <span>{answersFrom}</span>. Research, not advice.
               </p>
