@@ -45,7 +45,7 @@ it('explains phone price and alert state separately and labels the setup change'
     row('SCORE', { targetBuyZone: null, levelUnchecked: false, triggerState: 'triggered' }),
     row('UNCHECKED', { targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: true, triggerState: 'triggered' }),
   ]} signals={[]} soloMode={false} />);
-  const phone = (symbol: string) => container.querySelector(`[data-watch-list] a[href="/tickers/${symbol}"]`)?.closest('[data-watch-row]')?.textContent;
+  const phone = (symbol: string) => container.querySelector(`[data-watch-list] a[href="/tickers/${symbol}"]`)?.closest('li')?.textContent;
   expect(phone('MET')).toContain('Price is below your level · Alert rule met');
   expect(phone('MET')).toContain('Score change +5');
   expect(phone('MET')).toContain('Alert scan 88');

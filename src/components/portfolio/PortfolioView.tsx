@@ -25,7 +25,7 @@ import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
-import { Action, EmptyState, SourceLine, Tag } from '@/components/ScreenKit';
+import { Action, EmptyState, FactLine, HeadlineFigure, SourceLine, Tag, TickerRow, kitLabelClass, type Fact } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
@@ -365,8 +365,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       {bookRead && !empty && (
       <div className="space-y-2">
         <section className="px-1" aria-label="Portfolio total">
-          <p className="text-sm text-ink-3">Total value</p>
-          <div className="numeric min-h-10 break-words font-mono text-[34px] font-bold leading-tight text-ink">{pricesPending ? readingPrices : money((t) => t.value)}</div>
+          {pricesPending ? (
+            <>
+              <p className={kitLabelClass}>Total value</p>
+              <div className="mt-1 min-h-10">{readingPrices}</div>
+            </>
+          ) : (
+            <HeadlineFigure label="Total value" value={money((t) => t.value)} />
+          )}
           {pendingCosts.length > 0 && (
             <div className="mt-2 space-y-1 text-xs text-ink-2">
               <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
@@ -592,30 +598,40 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 </table>
               </div>
 
-              <ul data-view="list" className={LIST_UNTIL}>
+              <ul data-view="list" className={`px-4 ${LIST_UNTIL}`}>
                 {holdings.map((holding) => {
                   const plan = statusFor(holding);
                   const flagged = holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
                   const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                   const words = cgt ? cgtWords(cgt) : null;
+                  const priced = !waitingFor(holding) && !splitUnresolved(holding);
+                  const weight = weightText(holding);
+                  const facts: Fact[] = [];
+                  if (waitingFor(holding)) facts.push({ text: 'Reading price', tone: 'muted' });
+                  else {
+                    if (splitUnresolved(holding)) facts.push({ text: 'Share count unclear', tone: 'muted' });
+                    facts.push({ text: weight.includes('%') ? `${weight} of book` : weight });
+                    if (!hasCost(holding)) facts.push({ text: NO_COST, tone: 'muted' });
+                    else if (!Number.isFinite(holding.unrealisedPnlPercent)) facts.push({ text: 'gain not read yet', tone: 'muted' });
+                    else {
+                      const move = holding.splitCheck ? 0 : holding.unrealisedPnl;
+                      facts.push({ text: `${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' });
+                    }
+                    if (holding.retired) facts.push({ text: 'no longer covered, not priced', tone: 'muted' });
+                    else if (holding.scanned === false) facts.push({ text: 'priced, not scored', tone: 'muted' });
+                  }
                   return (
-                    <li className="border-b border-line px-4 py-3 last:border-b-0" key={holding.id ?? holding.symbol} data-holding-row>
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-                        <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="flex min-h-11 min-w-0 items-center gap-3">
-                          <TickerLogo symbol={holding.symbol} size={36} />
-                          <span className="truncate text-base font-semibold text-ink">{holding.symbol}</span>
-                        </Link>
-                        <p className="numeric text-right font-mono text-base font-semibold text-ink">
-                          {waitingFor(holding) ? <span className="font-sans text-sm font-normal text-ink-3">Reading price</span> : splitUnresolved(holding) ? <span className="font-sans text-sm font-normal text-ink-3">Share count unclear</span> : formatCurrency(holding.marketValue, holding.currency)}
-                        </p>
-                      </div>
+                    <TickerRow
+                      key={holding.id ?? holding.symbol}
+                      symbol={holding.symbol}
+                      href={`/tickers/${holding.symbol}`}
+                      prefetch={false}
+                      value={priced ? formatCurrency(holding.marketValue, holding.currency) : undefined}
+                      // The plan is read first. It and the figures sit below, outside the ticker's link.
+                      below={
+                        <>
                       <p className={`break-words text-sm leading-5 ${plan.due ? 'text-accent' : 'text-ink-2'}`}>{plan.text}</p>
-                      {!waitingFor(holding) && (
-                        <p className="text-sm text-ink-3">
-                          {weightText(holding)}{weightText(holding).includes('%') ? ' of book' : ''} · <span className={gainTone(holding)}>{!hasCost(holding) ? NO_COST : Number.isFinite(holding.unrealisedPnlPercent) ? `${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}` : 'gain not read yet'}</span>
-                          {holding.retired ? ' · no longer covered, not priced' : holding.scanned === false ? ' · priced, not scored' : ''}
-                        </p>
-                      )}
+                      <FactLine facts={facts} />
                       {flagged && <Tag kind="caution">{holding.riskState.replaceAll('_', ' ')}</Tag>}
                       {holding.splitNote && <p className="mt-1 text-sm leading-5 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                       {words && <p data-cgt-words className="mt-1 text-sm leading-5 text-ink-3">{words}</p>}
@@ -645,7 +661,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           </button>
                         </div>
                       </details>
-                    </li>
+                        </>
+                      }
+                    />
                   );
                 })}
               </ul>
