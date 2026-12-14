@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
 import { stateAtAdd } from '@/lib/twin/state-at-add';
 import { resolveTargetSignalScore } from '@/lib/watchlist-rule';
+import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 
 /**
  * Watchlist write API. Uses the cookie-aware (RLS-enforced) Supabase client and the
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     const referencePrice = body.referencePrice ? parseFloat(String(body.referencePrice)) : null;
     const movementAlertPcts = Array.isArray(body.movementAlertPcts)
       ? Array.from(new Set(body.movementAlertPcts.map((value) => Math.trunc(Number(value))).filter((value) => value !== 0 && Math.abs(value) <= 100))).sort((a, b) => a - b)
-      : [-10, -5, 5, 10];
+      : DEFAULT_WATCHLIST_ALERT_PCTS;
 
     if (targetPrice !== null && (isNaN(targetPrice) || targetPrice <= 0)) {
       return NextResponse.json({ ok: false, error: 'targetPrice must be a positive number' }, { status: 400 });
