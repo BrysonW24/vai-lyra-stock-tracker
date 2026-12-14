@@ -6,15 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.323.0] - 2026-12-14
-
-A shorter Watchlist.
-
-### Changed
-
-- One list: each name shows its price, how far it is from your level and its score, once. Add a name on one line, and open More on a row for the rest.
-- The counts, how the score works and where your list is saved sit behind a tap, so the page leads with your names.
-
 ## [0.322.0] - 2026-12-14
 
 A preview of Lyra on your phone.
@@ -5342,8 +5333,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.323.0...HEAD
-[0.323.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.322.0...v0.323.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.322.0...HEAD
 [0.322.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.317.0...v0.322.0
 [0.317.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.317.0
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0

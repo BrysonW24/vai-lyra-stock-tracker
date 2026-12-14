@@ -23,15 +23,6 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.323.0',
-    date: '2026-12-14',
-    title: 'A shorter Watchlist',
-    highlights: [
-      'One list: each name shows its price, how far it is from your level and its score, once. Add a name on one line, and open More on a row for the rest.',
-      'The counts, how the score works and where your list is saved sit behind a tap, so the page leads with your names.',
-    ],
-  },
-  {
     version: '0.322.0',
     date: '2026-12-14',
     title: 'A preview of Lyra on your phone',
