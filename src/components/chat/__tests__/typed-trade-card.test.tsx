@@ -31,7 +31,7 @@ async function toCard(action: Record<string, unknown>, logged: Record<string, un
 
   render(<ChatWidget open onClose={() => {}} />);
   await screen.findByText(/Free answers are written by/);
-  const box = screen.getByPlaceholderText(/Ask about your book/);
+  const box = screen.getByPlaceholderText(/Ask a /);
   fireEvent.change(box, { target: { value: 'log it' } });
   fireEvent.keyDown(box, { key: 'Enter' });
   await screen.findByText('Check the card.');

@@ -35,7 +35,7 @@ let offered: Record<string, unknown> = {};
 
 async function confirmATrade() {
   render(<ChatWidget open onClose={() => {}} />);
-  const box = screen.getByPlaceholderText(/Ask about your book/);
+  const box = screen.getByPlaceholderText(/Ask a /);
   fireEvent.change(box, { target: { value: 'I bought $5,000 of NVDA' } });
   fireEvent.click(screen.getByLabelText('Send'));
   const confirm = await screen.findByText('Confirm', { selector: 'button' });
@@ -90,7 +90,7 @@ describe('confirming a trade in the chat', () => {
     hoisted.holding.mockClear();
     offered = { type: 'add_portfolio', symbol: 'NVDA' };
     render(<ChatWidget open onClose={() => {}} />);
-    fireEvent.change(screen.getByPlaceholderText(/Ask about your book/), { target: { value: 'Add NVDA to my portfolio' } });
+    fireEvent.change(screen.getByPlaceholderText(/Ask a /), { target: { value: 'Add NVDA to my portfolio' } });
     fireEvent.click(screen.getByLabelText('Send'));
     const confirm = await screen.findByText('Confirm', { selector: 'button' });
     const qty = screen.getByLabelText<HTMLInputElement>('Quantity');

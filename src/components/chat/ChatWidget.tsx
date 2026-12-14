@@ -6,7 +6,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, Send, Loader2, Sparkles, ShieldCheck, KeyRound, SquarePen, ArrowUpRight, Star, Plus, Check, Undo2, RotateCcw } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronRight, CircleAlert, Gauge, KeyRound, Loader2, Plus, Radio, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
+import { Action, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
@@ -512,46 +514,82 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
   if (!open) return null;
 
-  return (
+  const empty = messages.length === 0;
+  const answersFrom = bookWithheld ? "Answers from today's market scan" : bookChoice ? 'Answers from the scan and your book' : "Answers from today's scan and your dashboard";
+  // Three to start with; the rest of the questions, and saving them, sit under "More questions".
+  const starters = [
+    { q: 'What does the score mean?', icon: Gauge, group: 'desk' as const },
+    { q: 'Which names are strongest today?', icon: TrendingUp, group: 'discover' as const },
+    bookWithheld || visitor
+      ? { q: 'Any catalysts I should watch this week?', icon: Radio, group: 'research' as const }
+      : { q: "What's strongest in my watchlist right now?", icon: Star, group: 'practice' as const },
+  ];
+  const inCategory = (categories.find((c) => c.label === category) ?? categories[0]).questions.filter((q) => !starters.some((s) => s.q === q));
+
+  const composer = (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ground/70 p-3 backdrop-blur-sm sm:items-stretch sm:justify-end sm:p-0"
-      style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
-      onClick={onClose}
+      className={`flex items-end gap-2 rounded-panel border bg-panel p-1.5 pl-3 ${empty ? 'border-blue-focus ring-4 ring-blue-tint' : 'border-line-strong focus-within:border-blue-focus'}`}
     >
+      <textarea
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            send(input);
+          }
+        }}
+        rows={1}
+        aria-label="Message to Lyra"
+        placeholder={empty ? 'Ask a question' : 'Ask a follow-up'}
+        className="max-h-28 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-base leading-snug text-ink outline-none placeholder:text-ink-3"
+      />
+      <button
+        type="button"
+        onClick={() => send(input)}
+        disabled={!input.trim() || status === 'sending' || checkingRuntime}
+        aria-label="Send"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-cell bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {status === 'sending' ? <Loader2 size={ICON.body} className="animate-spin" /> : <ArrowUp size={ICON.body} />}
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-ground/70 backdrop-blur-sm" onClick={onClose}>
       <div
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-label="Lyra copilot chat"
-        className="flex h-[78vh] max-h-[680px] w-full max-w-md flex-col overflow-hidden rounded-panel border border-line-strong bg-panel-deep shadow-2xl sm:h-screen sm:max-h-screen sm:max-w-[440px] sm:rounded-none sm:ml-auto"
+        className="flex h-full max-h-[100dvh] w-full flex-col overflow-hidden bg-ground shadow-2xl sm:max-w-[440px] sm:border-l sm:border-line-strong"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-cell border border-pending/30 bg-blue-tint text-pending">
-              <Sparkles size={14} />
-            </span>
-            <div className="leading-tight">
-              <p className="text-sm font-semibold text-ink">Ask Lyra</p>
-              <p className="text-xs text-ink-3">{bookWithheld ? "Answers from today's market scan" : bookChoice ? 'Answers from the scan and your book' : "Answers from today's scan and your dashboard"}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={newChat}
-                aria-label="New chat"
-                className="inline-flex items-center gap-1 rounded-cell border border-line px-2 py-1 text-xs font-semibold text-pending transition hover:border-pending/40 hover:bg-blue-tint"
-              >
-                <SquarePen size={11} /> New
-              </button>
-            )}
-            <button ref={closeBtnRef} type="button" onClick={onClose} aria-label="Close" className="ml-1 grid h-11 w-11 place-items-center text-ink-3 transition hover:text-ink">
-              <X size={16} />
+        <div className="flex items-center gap-3 px-4 py-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+          <BrandLogo size={32} />
+          <p className="min-w-0 flex-1 text-xl font-bold tracking-tight text-ink">Ask Lyra</p>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={newChat}
+              aria-label="New chat"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-cell px-2 text-sm font-semibold text-blue-info hover:underline"
+            >
+              <SquarePen size={ICON.small} /> New
             </button>
-          </div>
+          )}
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong bg-panel text-ink-2 transition hover:text-ink"
+          >
+            <X size={ICON.body} />
+          </button>
         </div>
 
         {/* Body */}
@@ -581,111 +619,105 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         ) : (
           <>
             <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
-              {messages.length === 0 && (
+              {empty && (
                 <div className="space-y-3">
-                  <p className="text-[12px] leading-relaxed text-ink-2">
-                    {visitor
-                      ? "I can read the live signals, prime setups, catalysts and the macro picture. Sign in to ask about your own holdings and watchlist. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
-                      : bookWithheld
-                      ? "I can read the live signals, prime setups, catalysts and the macro picture. Your own book stays on this device unless you switch on Include my book below. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
-                      : "I can read your holdings, watchlist, live signals, prime setups and catalysts. Pick a topic below or ask your own - I'll only answer from what's on your dashboard."}
-                  </p>
+                  {composer}
                   {saved.length > 0 && (
                     <div className="space-y-1.5">
-                      <p className="px-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-dim">Saved</p>
+                      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Saved</p>
                       {saved.map((q) => (
                         <div key={q} className="flex items-stretch gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => send(q)}
-                            className="flex-1 rounded-cell border border-accent-border/50 bg-accent-tint/60 px-3 py-2 text-left text-[12px] text-ink-title transition hover:border-accent/50"
-                          >
+                          <button type="button" onClick={() => send(q)} className="min-h-11 flex-1 rounded-cell border border-line bg-panel px-3 py-2 text-left text-sm text-ink">
                             {q}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleSave(q)}
-                            aria-label="Unsave prompt"
-                            className="grid w-9 shrink-0 place-items-center rounded-cell border border-accent-border/50 bg-accent-tint/60"
-                          >
-                            <Star size={13} className="fill-accent text-accent" />
+                          <button type="button" onClick={() => toggleSave(q)} aria-label="Unsave prompt" className="grid w-11 shrink-0 place-items-center rounded-cell border border-line bg-panel">
+                            <Star size={ICON.small} className="fill-accent text-accent" />
                           </button>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <div className="flex flex-nowrap gap-1 overflow-x-auto no-scrollbar">
-                      {categories.map((c) => (
-                        <button
-                          key={c.label}
-                          type="button"
-                          onClick={() => setCategory(c.label)}
-                          className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-1 text-xs font-semibold transition ${
-                            category === c.label
-                              ? 'border-pending bg-blue-tint text-pending'
-                              : 'border-line bg-panel text-ink-2 hover:border-line-hair'
-                          }`}
-                        >
-                          {c.label}
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Try one</p>
+                  <ul className="overflow-hidden rounded-panel border border-line bg-panel">
+                    {starters.map(({ q, icon, group }) => (
+                      <li key={q} className="border-b border-line last:border-b-0">
+                        <button type="button" onClick={() => send(q)} className="flex min-h-[52px] w-full items-center gap-3 px-3 py-1.5 text-left transition hover:bg-blue-tint">
+                          <IconTile icon={icon} group={group} />
+                          <span className="min-w-0 flex-1 text-base font-semibold leading-snug text-ink">{q}</span>
+                          <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
                         </button>
-                      ))}
-                    </div>
-                    <div className="space-y-1.5">
-                      {(categories.find((c) => c.label === category) ?? categories[0]).questions.map((q) => {
-                        const isSaved = saved.includes(q);
-                        return (
-                          <div key={q} className="flex items-stretch gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => send(q)}
-                              className="flex-1 rounded-cell border border-line bg-panel px-3 py-2 text-left text-[12px] text-ink-title transition hover:border-pending/40 hover:bg-blue-tint"
-                            >
-                              {q}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleSave(q)}
-                              aria-label={isSaved ? 'Unsave prompt' : 'Save prompt'}
-                              className="grid w-9 shrink-0 place-items-center rounded-cell border border-line bg-panel transition hover:border-pending/40"
-                            >
-                              <Star size={13} className={isSaved ? 'fill-accent text-accent' : 'text-ink-dim'} />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {usingFree && (
-                    <details className="rounded-cell border border-line px-3 py-2 text-xs leading-relaxed text-ink-3">
-                      <summary className="cursor-pointer font-semibold text-ink-2">
-                        A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ' How this works'}
-                      </summary>
-                      <p className="mt-1.5">
-                      Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
-                      {bookChoice
-                        ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on below; switching it off starts a new chat.'
-                        : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
-                      Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
-                      <Link href="/account/ai" onClick={onClose} className="font-semibold text-pending underline-offset-2 hover:underline">
-                        AI settings
-                      </Link>{' '}
-                      to use a model of your choice.
-                      </p>
-                    </details>
-                  )}
+                      </li>
+                    ))}
+                  </ul>
 
+                  <details className="group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-blue-info [&::-webkit-details-marker]:hidden">More questions</summary>
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-2">
+                        {categories.map((c) => (
+                          <button
+                            key={c.label}
+                            type="button"
+                            aria-pressed={category === c.label}
+                            onClick={() => setCategory(c.label)}
+                            className={`min-h-11 rounded-full border px-4 text-sm ${category === c.label ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="space-y-1.5">
+                        {inCategory.map((q) => {
+                          const isSaved = saved.includes(q);
+                          return (
+                            <div key={q} className="flex items-stretch gap-1.5">
+                              <button type="button" onClick={() => send(q)} className="min-h-11 flex-1 rounded-cell border border-line bg-panel px-3 py-2 text-left text-sm text-ink transition hover:bg-blue-tint">
+                                {q}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleSave(q)}
+                                aria-label={isSaved ? 'Unsave prompt' : 'Save prompt'}
+                                className="grid w-11 shrink-0 place-items-center rounded-cell border border-line bg-panel"
+                              >
+                                <Star size={ICON.small} className={isSaved ? 'fill-accent text-accent' : 'text-ink-3'} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </details>
+
+                  {visitor && (
+                    <p className="text-xs text-ink-3">
+                      Sign in to ask about your own holdings and watchlist.{' '}
+                      <Link href="/auth/login" onClick={onClose} className="font-semibold text-blue-info underline-offset-2 hover:underline">
+                        Sign in
+                      </Link>
+                    </p>
+                  )}
                 </div>
               )}
 
               {messages.map((m, i) => (
-                <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                <div key={i} className={m.role === 'user' ? 'flex items-center justify-end gap-1' : 'flex justify-start'}>
+                  {m.role === 'user' && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSave(m.content)}
+                      aria-label={saved.includes(m.content) ? 'Unsave this question' : 'Save this question'}
+                      className="grid h-11 w-11 shrink-0 place-items-center text-ink-3"
+                    >
+                      <Star size={ICON.small} className={saved.includes(m.content) ? 'fill-accent text-accent' : undefined} />
+                    </button>
+                  )}
                   <div
                     className={
                       m.role === 'user'
-                        ? 'min-w-0 [overflow-wrap:anywhere] max-w-[82%] rounded-panel rounded-br-sm border border-pending/25 bg-blue-tint px-3 py-2 text-[12.5px] leading-relaxed text-ink'
-                        : 'min-w-0 [overflow-wrap:anywhere] max-w-[88%] rounded-panel rounded-bl-sm border border-line bg-panel px-3 py-2 text-[12.5px] leading-relaxed text-ink-title'
+                        ? 'min-w-0 [overflow-wrap:anywhere] max-w-[85%] rounded-2xl rounded-br-sm bg-[image:var(--lyra-brand-gradient)] px-3.5 py-2.5 text-base font-medium leading-snug text-[color:var(--lyra-on-brand)]'
+                        : 'min-w-0 [overflow-wrap:anywhere] w-full rounded-panel border border-line bg-panel p-4 text-base leading-relaxed text-ink'
                     }
                   >
                     {m.role === 'user' ? m.content : <RichText text={m.content} />}
@@ -728,9 +760,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                             )}
                             {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null, positiveDraft(m.qty) && positiveDraft(m.price) ? { shares: positiveDraft(m.qty)!, price: positiveDraft(m.price)! } : null)}</p>}
                             <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
-                            <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
-                              {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
-                            </button>
+                            <Action wide onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-2">
+                              {m.actionStatus === 'running' ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
+                            </Action>
                             {m.actionStatus === 'failed' && <span role="alert" className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
                           </>
                         )}
@@ -752,8 +784,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               </Link>
                             )}
                             {m.undoId && (
-                              <button type="button" onClick={() => undoAction(i)} className="inline-flex items-center justify-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-xs uppercase tracking-wide text-negative-soft transition hover:bg-negative/15 max-sm:min-h-[44px] max-sm:px-3">
-                                <Undo2 size={9} /> Undo
+                              <button type="button" onClick={() => undoAction(i)} className="inline-flex items-center justify-center gap-1 rounded-cell px-2 text-sm font-semibold text-blue-info hover:underline max-sm:min-h-[44px] max-sm:px-3">
+                                <Undo2 size={ICON.small} /> Undo
                               </button>
                             )}
                           </div>
@@ -775,83 +807,80 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               ))}
 
               {status === 'sending' && (
-                <div className="flex justify-start">
-                  <div className="inline-flex items-center gap-2 rounded-panel rounded-bl-sm border border-line bg-panel px-3 py-2 text-[12px] text-ink-3">
-                    <Loader2 size={13} className="animate-spin" /> Lyra is reading your dashboard…
-                  </div>
+                <div role="status" className="space-y-2.5 rounded-panel border border-line bg-panel p-4">
+                  <p className="text-base text-ink-2">Lyra is reading your dashboard…</p>
+                  {['w-11/12', 'w-4/5', 'w-1/2'].map((w) => (
+                    <span key={w} aria-hidden className={`block h-3 rounded-full bg-well motion-safe:animate-pulse ${w}`} />
+                  ))}
                 </div>
               )}
               {status === 'error' && (
-                <p className="text-center text-xs text-negative-soft">
-                  {aiFailureMessage(errorReason ?? 'error')}
-                </p>
+                <div className="flex gap-2.5">
+                  <CircleAlert aria-hidden size={ICON.body} className="mt-3 shrink-0 text-negative-soft" />
+                  <div className="min-w-0 flex-1">
+                    <Notice kind="trouble" headline={aiFailureMessage(errorReason ?? 'error')} />
+                  </div>
+                </div>
               )}
 
               {status === 'idle' && messages.length > 0 && suggestions.length > 0 && (
-                <div className="space-y-1.5 pt-1">
-                  <p className="px-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-dim">Ask next</p>
-                  {suggestions.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => send(s)}
-                      className="flex w-full items-center justify-between gap-2 rounded-cell border border-line bg-panel px-3 py-2 text-left text-[12px] text-ink-title transition hover:border-pending/40 hover:bg-blue-tint"
-                    >
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
-                      <ArrowUpRight size={13} className="shrink-0 text-ink-dim" />
-                    </button>
-                  ))}
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Ask next</p>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestions.map((s, i) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => send(s)}
+                        className={`inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full px-3.5 py-1.5 text-left text-sm font-medium ${
+                          ['bg-blue-tint text-blue-info', 'bg-positive-tint text-positive', 'bg-accent-tint text-accent'][i % 3]
+                        }`}
+                      >
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
+                        <ArrowUpRight aria-hidden size={ICON.small} className="shrink-0" />
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Composer */}
-            <div className="border-t border-line px-3 py-2.5">
-              {figuresAvailable && <p className="mb-1.5 text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
+            {/* Dock: once a conversation starts the box sits beside the newest answer. */}
+            <div className={`space-y-2 px-4 py-3 ${empty ? '' : 'border-t border-line'}`}>
+              {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && (
-                <label className="mb-1.5 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs leading-snug text-ink-2">
-                  <input
-                    type="checkbox"
-                    checked={shareBook}
-                    onChange={(e) => chooseShareBook(e.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-blue-focus"
-                  />
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs leading-snug text-ink-2">
+                  <input type="checkbox" checked={shareBook} onChange={(e) => chooseShareBook(e.target.checked)} className="h-4 w-4 shrink-0 accent-blue-focus" />
                   <span>
                     <span className="font-semibold text-ink-title">Include my book</span> -{' '}
-                    {shareBook
-                      ? 'your holdings, watchlist and cash settings are sent with each question.'
-                      : 'off: your holdings, watchlist and cash settings stay on this device.'}
+                    {shareBook ? 'your holdings, watchlist and cash settings are sent with each question.' : 'off: your holdings, watchlist and cash settings stay on this device.'}
                   </span>
                 </label>
               )}
-              <div className="flex items-end gap-2">
-                <textarea
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      send(input);
-                    }
-                  }}
-                  rows={1}
-                  aria-label="Message to Lyra"
-                  placeholder="Ask about your book, signals, catalysts…"
-                  className="max-h-28 min-h-[44px] flex-1 resize-none rounded-cell border border-line-strong bg-panel px-3 py-2 text-[13px] leading-snug text-ink-title placeholder:text-ink-dim outline-none focus:border-blue-focus/60"
-                />
-                <button
-                  type="button"
-                  onClick={() => send(input)}
-                  disabled={!input.trim() || status === 'sending' || checkingRuntime}
-                  aria-label="Send"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-pending/40 bg-blue-tint text-pending transition hover:bg-blue-deep/25 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {status === 'sending' ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-                </button>
-              </div>
-              <p className="mt-1.5 flex items-center justify-center gap-1 text-[9.5px] text-ink-dim">
-                <ShieldCheck size={10} /> AI-generated answers - research, not financial advice.
+              {!empty && composer}
+              <p className="text-xs leading-relaxed text-ink-3">
+                <span>{answersFrom}</span>. Research, not advice.
               </p>
+              {usingFree ? (
+                <details className="text-xs leading-relaxed text-ink-3">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-blue-info [&::-webkit-details-marker]:hidden">How it works</summary>
+                  <p className="max-h-40 overflow-y-auto">
+                    A free open-source model answers.{bookChoice ? ' Your book stays on this device unless you tick Include my book.' : ''} Free answers are written by an open-source model hosted by Cloudflare or Groq. Your question and this conversation are sent to whichever of them answers, with a one-line tone instruction based on the experience and risk comfort you entered
+                    {bookChoice
+                      ? '. Your book - holdings with quantities and average prices, watchlist targets, and the cash and goal settings you entered - is sent only while Include my book is switched on; switching it off starts a new chat.'
+                      : ', and the account details that ground the answer: your holdings and their profit or loss, your watchlist, and your cash, goal, horizon and risk settings.'}{' '}
+                    Both say they do not train on it. There is a daily allowance shared by everyone - when it runs out you get the figures without the commentary. Add your own key in{' '}
+                    <Link href="/account/ai" onClick={onClose} className="font-semibold text-blue-info underline-offset-2 hover:underline">
+                      AI settings
+                    </Link>{' '}
+                    to use a model of your choice.
+                  </p>
+                </details>
+              ) : (
+                <Link href="/account/how-it-works" onClick={onClose} className="flex min-h-11 items-center text-xs font-semibold text-blue-info underline-offset-2 hover:underline">
+                  How it works
+                </Link>
+              )}
             </div>
           </>
         )}
