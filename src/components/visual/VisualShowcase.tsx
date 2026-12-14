@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BookOpen, Briefcase, Compass, Send, Smartphone, Star, TrendingUp } from 'lucide-react';
+import { BookOpen, Briefcase, Compass, GraduationCap, Send, Smartphone, Star, TrendingUp } from 'lucide-react';
 import { Action, AlertBell, AlertsLine, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, KeyValueLine, Notice, PlainRow, RowActions, ScoreChip, SourceLine, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
-import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { ChoiceList, Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, StaticChips, SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { BrandLogo } from '@/components/BrandLogo';
 import { AnswerCard, LineChart, MoverPair, NextSteps, OfferCard, TickerHead, WhoCard } from '@/components/ScreenKitCards';
 import { TelegramLogo } from '@/components/TelegramLogo';
@@ -30,6 +30,9 @@ export function VisualShowcase() {
   const [tickerTyped, setTickerTyped] = useState('');
   const [cash, setCash] = useState('10000');
   const [asking, setAsking] = useState(false);
+  const [voice, setVoice] = useState('analyst');
+  const [sortBy, setSortBy] = useState('score');
+  const [level, setLevel] = useState('new');
   const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
   useEffect(() => {
     const root = document.documentElement;
@@ -85,6 +88,7 @@ export function VisualShowcase() {
       {frame('Send to rows', <ul><SwitchRow name="This phone" icon={Smartphone} checked={on} onChange={setOn} /><SwitchRow name="Telegram" icon={Send} action={{ label: 'Connect', onClick: () => undefined }} /></ul>)}
       {frame('Who card', <div className="grid gap-3"><WhoCard avatar="🦎" name="Example name" status="Signed in" /><WhoCard avatar="🦎" action={{ label: 'Change icon', onClick: () => undefined }} /></div>)}
       {frame('Ask answer, next steps, card head, price line', <div className="grid gap-3"><AnswerCard sample rows={<><TickerRow symbol="NVDA" company="Example Semiconductors" score={88} /><TickerRow symbol="CRWD" company="Example Cyber security" score={81} /></>} chart={<><GroupLabel>Example score, 30 days</GroupLabel><LineChart values={[62, 64, 63, 70, 68, 75, 74, 80, 79, 85, 88]} label="Example score over 30 days, from 62 to 88" /></>}><p>Example: two names score highest in this scan.</p></AnswerCard><NextSteps steps={[{ kind: 'ask', label: 'Example question', onClick: () => undefined }, { kind: 'do', label: 'Example: add to watchlist', icon: Star, onClick: () => undefined }, { kind: 'go', label: 'Open Portfolio', icon: Briefcase, href: '/visual-library' }]} /><div className="terminal-panel rounded-card p-[14px]"><TickerHead symbol="ADBE" company="Example Software" score={78} /></div><LineChart height={120} tone="range" values={[110, 104, 101, 108, 115, 121]} level={106} label="Example price, up over the period, with a dashed line at the level" /></div>)}
+      {frame('Choice lists: tag, check, pick; static chips', <div className="grid gap-3"><ChoiceList label="Example voice" choices={[{ value: 'analyst', label: 'Analyst', second: 'Example: precise and neutral' }, { value: 'coach', label: 'Coach', second: 'Example: warm and direct' }]} value={voice} onChange={setVoice} /><ChoiceList mark="check" label="Example sort" choices={[{ value: 'score', label: 'Score, highest first' }, { value: 'ticker', label: 'Ticker, A to Z' }]} value={sortBy} onChange={setSortBy} /><div className="terminal-panel overflow-hidden rounded-card"><ChoiceList mark="pick" label="Example question" choices={[{ value: 'new', label: 'New to this', second: 'Example second line', icon: GraduationCap }, { value: 'some', label: 'Beginner', icon: BookOpen }]} value={level} onChange={setLevel} /></div><StaticChips label="Example move sizes" items={['5%', '10%', '20%']} /></div>)}
       {frame('Empty state as drawn, own source words', <div className="grid gap-3"><EmptyState line="Example: no holdings yet." second="Add one to see what it is worth." action={<Action wide>Add holding</Action>} link={{ label: 'Import from a broker', href: '/visual-library' }} /><SourceLine words="Example prices at the last close, Fri 11 Dec." /></div>)}
       {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
     </div>

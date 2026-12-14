@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, IconTile, Notice, TextAction, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -432,5 +432,120 @@ export function ConfirmSheet({
         </Action>
       </div>
     </Sheet>
+  );
+}
+
+/** One choice in a ChoiceList: its name, at most one muted line, and for `pick` an optional icon tile. */
+export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup };
+
+/** The keyboard mark for a row whose input is hidden: the app's 2px blue ring, drawn inside the row. */
+const FOCUS_ROW =
+  'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-blue-focus';
+
+type ChoiceListProps<T extends string> = {
+  /** The question, for a screen reader: the sheet or page shows it as its title. */
+  label: string;
+  choices: Choice<T>[];
+  /**
+   * How the chosen one shows. `tag`: a green "On" at its end, on 52px rows, as the Voice sheet draws it.
+   * `check`: a blue check on 44px lines with no rules between, as the radar's Sort by draws it.
+   * `pick`: a round mark (square for `multiple`) on a blue-tinted 56px row, with an optional tile, as
+   * setup's answers draw it.
+   */
+  mark?: 'tag' | 'check' | 'pick';
+  /** The word on the chosen row for `mark="tag"`. */
+  tagWord?: string;
+} & (
+  | { multiple?: false; value: T | null; onChange: (value: T) => void }
+  | { multiple: true; value: T[]; onChange: (value: T[]) => void }
+);
+
+/**
+ * One choice from a short list, in a sheet or a card, on the browser's own radio buttons (checkboxes
+ * for `multiple`): arrow keys move between them, and a screen reader hears the question and which one
+ * is chosen. The rows carry their own 16px sides (`tag`, `pick`), so put them straight in a sheet or
+ * a `terminal-panel rounded-card overflow-hidden` card; `check` lines sit in a padded sheet.
+ */
+export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
+  const { label, choices, mark = 'tag', tagWord = 'On' } = props;
+  const name = useId();
+  const chosen = (value: T) => (props.multiple ? props.value.includes(value) : props.value === value);
+  const choose = (value: T) => {
+    if (props.multiple) {
+      props.onChange(props.value.includes(value) ? props.value.filter((item) => item !== value) : [...props.value, value]);
+    } else {
+      props.onChange(value);
+    }
+  };
+  const size = mark === 'check' ? 'min-h-11' : mark === 'pick' ? 'min-h-[56px] px-[16px] py-[8px]' : 'min-h-[52px] px-[16px] py-[6px]';
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">{label}</legend>
+      <ul>
+        {choices.map((choice, index) => {
+          const on = chosen(choice.value);
+          // The name alone names the button; the muted line describes it.
+          const nameId = `${name}-${index}-name`;
+          const secondId = `${name}-${index}-second`;
+          return (
+            <li key={choice.value} className={mark === 'check' ? undefined : 'border-b border-line last:border-b-0'}>
+              <label className={`flex w-full cursor-pointer items-center gap-[12px] text-left ${size} ${mark === 'pick' && on ? 'bg-blue-tint' : ''} ${FOCUS_ROW}`}>
+                <input
+                  type={props.multiple ? 'checkbox' : 'radio'}
+                  name={name}
+                  value={choice.value}
+                  checked={on}
+                  onChange={() => choose(choice.value)}
+                  aria-labelledby={nameId}
+                  aria-describedby={choice.second ? secondId : undefined}
+                  className="sr-only"
+                />
+                {mark === 'pick' && choice.icon ? <IconTile icon={choice.icon} group={choice.group} row /> : null}
+                <span className="min-w-0 flex-1">
+                  <span id={nameId} className={`block text-body text-ink ${mark === 'check' ? '' : 'font-semibold'}`}>
+                    {choice.label}
+                  </span>
+                  {choice.second ? (
+                    <span id={secondId} className="block text-xs text-ink-3">
+                      {choice.second}
+                    </span>
+                  ) : null}
+                </span>
+                {mark === 'tag' && on ? (
+                  <span aria-hidden className="shrink-0">
+                    <Tag kind="good">{tagWord}</Tag>
+                  </span>
+                ) : null}
+                {mark === 'check' && on ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0 text-blue-info" /> : null}
+                {mark === 'pick' ? (
+                  <span
+                    aria-hidden
+                    className={`grid h-[24px] w-[24px] shrink-0 place-items-center border-[1.5px] ${props.multiple ? 'rounded-[7px]' : 'rounded-full'} ${on ? 'border-blue bg-blue text-white' : 'border-line-strong bg-panel'}`}
+                  >
+                    {on ? <Check size={14} strokeWidth={3} /> : null}
+                  </span>
+                ) : null}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+/**
+ * Pills that show settings, all on and not a choice, as the Notifications render draws the move sizes
+ * ("5%", "10%", "20%"): the look of a chosen chip, but plain text, so nothing offers a tap.
+ */
+export function StaticChips({ items, label }: { items: string[]; label: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-[8px]">
+      {items.map((item) => (
+        <li key={item} className="inline-flex min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info">
+          {item}
+        </li>
+      ))}
+    </ul>
   );
 }

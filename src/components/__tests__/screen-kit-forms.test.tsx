@@ -2,8 +2,8 @@
 /** The kit's controls and page furniture. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Briefcase, Send, Smartphone } from 'lucide-react';
-import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { Briefcase, GraduationCap, Send, Smartphone } from 'lucide-react';
+import { ChoiceList, Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, Sheet, StaticChips, SwitchRow, TextField } from '@/components/ScreenKitForms';
 
 afterEach(cleanup);
 
@@ -246,5 +246,78 @@ describe('ConfirmSheet', () => {
   it('keeps red off both buttons', () => {
     render(<ConfirmSheet open title="Remove NVDA?" loss="Its watch level is removed." confirmLabel="Remove NVDA" onConfirm={() => undefined} onClose={() => undefined} />);
     for (const name of ['Remove NVDA', 'Keep it']) expect(screen.getByRole('button', { name }).className).not.toMatch(/negative|red/);
+  });
+});
+
+const voices = [
+  { value: 'analyst', label: 'Analyst', second: 'Precise and neutral' },
+  { value: 'coach', label: 'Coach', second: 'Warm and direct' },
+] as const;
+
+describe('ChoiceList, one choice from a short list', () => {
+  it('tags the chosen one On, as the Voice sheet draws it, on the browser\'s own radio buttons', () => {
+    const change = vi.fn();
+    const { container } = render(<ChoiceList label="Voice" choices={[...voices]} value="analyst" onChange={change} />);
+    expect(screen.getByRole('group', { name: 'Voice' })).toBeTruthy();
+    const analyst = screen.getByRole('radio', { name: 'Analyst', description: 'Precise and neutral' }) as HTMLInputElement;
+    expect(analyst.checked).toBe(true);
+    expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+    const row = analyst.closest('label')!;
+    expect(row.className).toContain('min-h-[52px] px-[16px]');
+    expect(row.className).toContain('has-[:focus-visible]:outline-blue-focus');
+    expect(row.textContent).toContain('On');
+    expect(screen.getByRole('radio', { name: 'Coach' }).closest('label')?.textContent).not.toContain('On');
+    expect(row.closest('li')?.className).toBe('border-b border-line last:border-b-0');
+    fireEvent.click(screen.getByRole('radio', { name: 'Coach' }));
+    expect(change).toHaveBeenCalledWith('coach');
+  });
+
+  it('draws a blue check on 44px lines with no rules between, as the radar\'s Sort by', () => {
+    render(
+      <ChoiceList
+        mark="check"
+        label="Sort by"
+        choices={[{ value: 'score', label: 'Score, highest first' }, { value: 'ticker', label: 'Ticker, A to Z' }]}
+        value="score"
+        onChange={() => undefined}
+      />,
+    );
+    const first = screen.getByRole('radio', { name: 'Score, highest first' }).closest('label')!;
+    expect(first.className).toContain('min-h-11');
+    expect(first.querySelector('svg')?.getAttribute('class')).toContain('text-blue-info');
+    expect(first.closest('li')?.className ?? '').toBe('');
+    expect(screen.getByText('Score, highest first').className).not.toContain('font-semibold');
+    expect(screen.getByRole('radio', { name: 'Ticker, A to Z' }).closest('label')?.querySelector('svg')).toBeNull();
+  });
+
+  it('picks on a blue-tinted 56px row with a tile, round for one answer and square for several', () => {
+    const many = vi.fn();
+    const { rerender } = render(
+      <ChoiceList mark="pick" label="How experienced are you?" choices={[{ value: 'new', label: 'New to this', icon: GraduationCap }, { value: 'some', label: 'Beginner' }]} value="new" onChange={() => undefined} />,
+    );
+    const chosen = screen.getByRole('radio', { name: 'New to this' }).closest('label')!;
+    expect(chosen.className).toContain('min-h-[56px]');
+    expect(chosen.className).toContain('bg-blue-tint');
+    expect(chosen.querySelector('span[aria-hidden].grid')?.className).toContain('h-[36px]');
+    expect(chosen.querySelector('.rounded-full.bg-blue')).toBeTruthy();
+    rerender(
+      <ChoiceList multiple mark="pick" label="What do you follow?" choices={[{ value: 'us', label: 'US' }, { value: 'au', label: 'Australia' }]} value={['us']} onChange={many} />,
+    );
+    const us = screen.getByRole('checkbox', { name: 'US' });
+    expect(us.closest('label')?.querySelector('.rounded-\\[7px\\]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Australia' }));
+    expect(many).toHaveBeenCalledWith(['us', 'au']);
+    fireEvent.click(us);
+    expect(many).toHaveBeenLastCalledWith([]);
+  });
+});
+
+describe('StaticChips, settings shown as on chips', () => {
+  it('draws the chosen chip look as plain text, with nothing to tap', () => {
+    render(<StaticChips label="Move sizes" items={['5%', '10%', '20%']} />);
+    const list = screen.getByRole('list', { name: 'Move sizes' });
+    expect(list.querySelectorAll('li')).toHaveLength(3);
+    expect(screen.getByText('10%').className).toContain('min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

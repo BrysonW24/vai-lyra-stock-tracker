@@ -192,6 +192,13 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   built by the caller from the same numbers. The line keeps its width however wide the card is.
 - A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
   on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
+- `ChoiceList` is one choice from a short list, on the browser's own radio buttons (checkboxes with
+  `multiple`), so arrow keys move between them; each is named by its name and described by its muted
+  line. `mark="tag"` tags the chosen one "On" on 52px rows (the Voice sheet); `mark="check"` puts a
+  blue check on 44px lines with no rules (the radar's Sort by, the Calendar's Show); `mark="pick"` is
+  setup's answer list: 56px rows, optional tile, a round mark (square with `multiple`) and the chosen
+  row in blue tint. `tag` and `pick` rows carry their own 16px sides. `StaticChips` draws settings as
+  on chips that are plain text (Notifications' move sizes): the drawn look, with nothing to tap.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no
