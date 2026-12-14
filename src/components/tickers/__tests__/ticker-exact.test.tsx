@@ -130,7 +130,10 @@ describe('the ticker page, as its render draws it', () => {
   });
 
   it('a session more than a weekday old is out of date', () => {
-    expect(page({ ...read, priceDay: '2026-12-08', scoredDay: '2026-12-08' })).toMatch(/These prices are out of\sdate\./);
+    const html = page({ ...read, priceDay: '2026-12-08', scoredDay: '2026-12-08' });
+    // The render: the red notice above the price card, with the last good read as its small line.
+    expect(html).toMatch(/role="alert"[^>]*>[\s\S]*These prices are out of\sdate\.[\s\S]*Last close Tue 8 Dec/);
+    expect(html.indexOf('These prices are out of')).toBeLessThan(html.indexOf('data-testid="ticker-price"'));
   });
 
   it('keeps what the render leaves off one tap deeper, in More detail', () => {

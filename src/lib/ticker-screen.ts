@@ -78,7 +78,8 @@ export function readNotice(
   if (signal.sample === true) return { headline: 'Prices did not load just now.' };
   if (isStoredRead(signal, mode === 'solo')) return { headline: 'Prices did not load just now.', facts: [`Last scan ${relativeTime(signal.lastUpdated)}`] };
   const day = signal.priceDay ?? signal.scoredDay;
-  if (day && priceAsOf(`${day}T12:00:00Z`, signal.symbol, now)?.stale) return { headline: 'These prices are out of date.' };
+  // The render: stale data gets the red notice "with the last good read as its small line".
+  if (day && priceAsOf(`${day}T12:00:00Z`, signal.symbol, now)?.stale) return { headline: 'These prices are out of date.', facts: [`Last close ${dayInWords(day)}`] };
   return null;
 }
 
