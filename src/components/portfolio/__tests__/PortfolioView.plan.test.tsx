@@ -40,6 +40,8 @@ describe('holding card order', () => {
     expect(status).toBeGreaterThan(-1);
     expect(weight).toBeGreaterThan(status);
     expect(gain).toBeGreaterThan(weight);
+    // The ticker link is the name alone: the plan is not read with it, and tapping it does not leave the page.
+    expect(container.querySelector('[data-view="list"] > li a')!.textContent).not.toContain('Above your level');
   });
 });
 

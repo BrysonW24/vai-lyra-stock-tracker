@@ -25,7 +25,7 @@ import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
-import { Action, EmptyState, HeadlineFigure, SourceLine, Tag, TickerRow, kitLabelClass, type Fact } from '@/components/ScreenKit';
+import { Action, EmptyState, FactLine, HeadlineFigure, SourceLine, Tag, TickerRow, kitLabelClass, type Fact } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
@@ -626,12 +626,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       symbol={holding.symbol}
                       href={`/tickers/${holding.symbol}`}
                       prefetch={false}
-                      // The plan is read first, under the name.
-                      note={<span className={`block break-words text-sm leading-5 ${plan.due ? 'text-accent' : 'text-ink-2'}`}>{plan.text}</span>}
                       value={priced ? formatCurrency(holding.marketValue, holding.currency) : undefined}
-                      facts={facts}
+                      // The plan is read first. It and the figures sit below, outside the ticker's link.
                       below={
                         <>
+                      <p className={`break-words text-sm leading-5 ${plan.due ? 'text-accent' : 'text-ink-2'}`}>{plan.text}</p>
+                      <FactLine facts={facts} />
                       {flagged && <Tag kind="caution">{holding.riskState.replaceAll('_', ' ')}</Tag>}
                       {holding.splitNote && <p className="mt-1 text-sm leading-5 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                       {words && <p data-cgt-words className="mt-1 text-sm leading-5 text-ink-3">{words}</p>}
