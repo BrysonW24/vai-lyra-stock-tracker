@@ -23,12 +23,30 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.315.0',
+    version: '0.323.0',
     date: '2026-12-14',
     title: 'A shorter Watchlist',
     highlights: [
       'One list: each name shows its price, how far it is from your level and its score, once. Add a name on one line, and open More on a row for the rest.',
       'The counts, how the score works and where your list is saved sit behind a tap, so the page leads with your names.',
+    ],
+  },
+  {
+    version: '0.322.0',
+    date: '2026-12-14',
+    title: 'A preview of Lyra on your phone',
+    highlights: [
+      'See Lyra and Solo on a phone, then compare them with the new designs using sample figures.',
+      'The illustrated setup guide shows how to open your first scan and check the score behind a price move.',
+    ],
+  },
+  {
+    version: '0.317.0',
+    date: '2026-12-14',
+    title: 'Move alerts reach 20%',
+    highlights: [
+      'Lyra now tells you when a holding is 20% up or down from your cost, after the 5%, 10% and 15% steps.',
+      'A name you add to your watchlist starts with the same steps, measured from the price when you added it.',
     ],
   },
   {
