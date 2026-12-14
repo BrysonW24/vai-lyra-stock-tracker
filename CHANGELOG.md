@@ -6,16 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.314.0] - 2026-12-14
-
-Suggest a change from Telegram or the app.
-
-### Changed
-
-- Send /idea on Telegram, or tap Suggest a change under a read. You see the exact words before they are posted in public on GitHub.
-- Links, addresses, amounts and the tickers you hold or watch are taken out first. No name goes on it unless you add your first name.
-- It starts when the posting key is set up.
-
 ## [0.309.0] - 2026-12-14
 
 Morning and evening reads for connected Telegram accounts.
@@ -5320,8 +5310,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.314.0...HEAD
-[0.314.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.309.0...v0.314.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.309.0...HEAD
 [0.309.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...v0.309.0
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
