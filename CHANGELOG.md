@@ -6,19 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.318.0] - 2026-12-14
-
-One Home, made of widgets you choose.
-
-### Changed
-
-- Home is one screen for everyone now. The Simple and Full switch no longer changes it: your book, the names you watch, setups, what moved and what is coming up are on, with the markets tape above them
-- Customise opens a list of everything Home can show. Add a widget, remove one, or move it up and down. Your choices are saved on this device
-- Every board from the old Full view is still there as a widget you can add, under plain names. If you had arranged the Full view, your order is kept
-- The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion
-- The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it
-- The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers
-
 ## [0.310.0] - 2026-12-13
 
 More building blocks: switches, fields and sheets.
@@ -5328,8 +5315,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.318.0...HEAD
-[0.318.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.310.0...v0.318.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...HEAD
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0

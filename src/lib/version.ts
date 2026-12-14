@@ -23,19 +23,6 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.318.0',
-    date: '2026-12-14',
-    title: 'One Home, made of widgets you choose',
-    highlights: [
-      'Home is one screen for everyone now. The Simple and Full switch no longer changes it: your book, the names you watch, setups, what moved and what is coming up are on, with the markets tape above them',
-      'Customise opens a list of everything Home can show. Add a widget, remove one, or move it up and down. Your choices are saved on this device',
-      'Every board from the old Full view is still there as a widget you can add, under plain names. If you had arranged the Full view, your order is kept',
-      'The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion',
-      'The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it',
-      'The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers',
-    ],
-  },
-  {
     version: '0.310.0',
     date: '2026-12-13',
     title: 'More building blocks: switches, fields and sheets',
