@@ -71,7 +71,7 @@ test.describe('someone already set up', () => {
     await page.goto('/watchlist');
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
-    await page.getByRole('button', { name: 'Add watch rule' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
 
     await page.reload();
@@ -173,7 +173,7 @@ test.describe('someone already set up', () => {
     await page.goto('/watchlist');
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
-    await page.getByRole('button', { name: 'Add watch rule' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('tbody').getByText('AMD').first()).toBeAttached();
   });
 });
