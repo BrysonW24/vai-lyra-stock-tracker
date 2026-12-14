@@ -216,6 +216,18 @@ describe('the guard on a pull request', () => {
 });
 
 describe('release:stamp', () => {
+  it.each([['--help'], ['-h'], ['--dry-run'], ['--push', '--pr']])('does nothing but explain itself for %s', (...args) => {
+    const w = world();
+    w.branch('one', { withNote: true });
+    w.merge('one');
+    const before = w.git('rev-parse', 'HEAD');
+    const run = w.node('release-stamp.mjs', args);
+    expect(run.status).toBe(args[0] === '--help' || args[0] === '-h' ? 0 : 1);
+    expect(output(run)).toContain('usage:');
+    expect(w.git('rev-parse', 'HEAD')).toBe(before);
+    expect(w.git('ls-remote', 'origin', 'refs/heads/release/stamp-*')).toBe('');
+  });
+
   it('numbers notes in the order they were merged and keeps the release files in step', () => {
     const w = world();
     w.branch('zeta', { title: 'Merged first' });
@@ -224,7 +236,7 @@ describe('release:stamp', () => {
     w.branch('alpha', { title: 'Merged second' });
     w.merge('alpha');
 
-    const run = w.node('release-stamp.mjs');
+    const run = w.node('release-stamp.mjs', ['--push']);
     expect(run.status, output(run)).toBe(0);
     w.onMain();
     expect(entries(w)).toEqual([['1.2.0', 'Merged second'], ['1.1.0', 'Merged first'], ['1.0.0', 'Start']]);
@@ -233,27 +245,27 @@ describe('release:stamp', () => {
     expectConsistent(w);
 
     const head = w.git('rev-parse', 'origin/main');
-    expect(output(w.node('release-stamp.mjs'))).toContain('Nothing to do');
+    expect(output(w.node('release-stamp.mjs', ['--push']))).toContain('Nothing to do');
     w.git('fetch', '-q', 'origin');
     expect(w.git('rev-parse', 'origin/main')).toBe(head);
   });
 
-  it('with --pr opens a pull request and leaves main alone, and will not open a second', () => {
+  it('opens a pull request by default, leaves main alone, and will not open a second', () => {
     const w = world();
     w.branch('one');
     w.merge('one');
     const head = w.git('rev-parse', 'origin/main');
 
-    const run = w.node('release-stamp.mjs', ['--pr']);
+    const run = w.node('release-stamp.mjs');
     expect(run.status, output(run)).toBe(0);
     expect(run.stdout).toContain('https://github.test/pull/7');
     w.git('fetch', '-q', 'origin');
     expect(w.git('rev-parse', 'origin/main')).toBe(head);
     expect(w.git('show', 'origin/release/stamp-v1.1.0:package.json')).toContain('"version": "1.1.0"');
-    expect(output(w.node('release-stamp.mjs', ['--pr']))).toContain('already waiting');
+    expect(output(w.node('release-stamp.mjs'))).toContain('already waiting');
 
     w.merge('origin/release/stamp-v1.1.0');
-    expect(output(w.node('release-stamp.mjs', ['--pr']))).toContain('Nothing to do');
+    expect(output(w.node('release-stamp.mjs'))).toContain('Nothing to do');
   });
 
   it('starts again from the new main when someone merged while it was stamping', () => {
@@ -271,7 +283,7 @@ describe('release:stamp', () => {
     chmodSync(join(w.dir, 'hooks', 'pre-push'), 0o755);
     w.git('config', 'core.hooksPath', join(w.dir, 'hooks'));
 
-    const run = w.node('release-stamp.mjs');
+    const run = w.node('release-stamp.mjs', ['--push']);
     expect(run.status, output(run)).toBe(0);
     expect(run.stdout).toContain('starting again');
     w.onMain();
@@ -287,7 +299,7 @@ describe('release:stamp', () => {
     writeFileSync(join(w.dir, 'hooks', 'pre-push'), '#!/bin/sh\nexit 1\n');
     chmodSync(join(w.dir, 'hooks', 'pre-push'), 0o755);
     w.git('config', 'core.hooksPath', join(w.dir, 'hooks'));
-    const run = w.node('release-stamp.mjs');
+    const run = w.node('release-stamp.mjs', ['--push']);
     expect(run.status).toBe(1);
     expect(output(run)).toContain('refused');
   });
@@ -299,10 +311,10 @@ describe('a stacked pair, parent merged first', () => {
     w.branch('parent');
     w.branch('child', { from: 'parent' });
     w.merge('parent');
-    expect(w.node('release-stamp.mjs').status).toBe(0);
+    expect(w.node('release-stamp.mjs', ['--push']).status).toBe(0);
     w.merge('child');
     expect(existsSync(join(w.repo, 'release-notes/parent.json'))).toBe(false);
-    expect(w.node('release-stamp.mjs').status).toBe(0);
+    expect(w.node('release-stamp.mjs', ['--push']).status).toBe(0);
     w.onMain();
     expect(entries(w)).toEqual([['1.2.0', 'child'], ['1.1.0', 'parent'], ['1.0.0', 'Start']]);
     expectConsistent(w);
@@ -325,7 +337,7 @@ describe('a stacked pair, parent merged first', () => {
     expect(w.node('check-version-bump.mjs').status).toBe(0);
     w.merge('child');
     expect(entries(w)).toEqual([['1.1.0', 'The parent'], ['1.0.0', 'Start']]);
-    expect(w.node('release-stamp.mjs').status).toBe(0);
+    expect(w.node('release-stamp.mjs', ['--push']).status).toBe(0);
     w.onMain();
     expect(entries(w)).toEqual([['1.2.0', 'The child'], ['1.1.0', 'The parent'], ['1.0.0', 'Start']]);
     expectConsistent(w);
@@ -340,7 +352,7 @@ describe('release:to-note', () => {
     w.git('checkout', '-q', 'main');
     w.branch('other');
     w.merge('other');
-    expect(w.node('release-stamp.mjs').status).toBe(0);
+    expect(w.node('release-stamp.mjs', ['--push']).status).toBe(0);
     w.git('checkout', '-q', 'old');
 
     const run = w.node('release-to-note.mjs');
@@ -349,7 +361,7 @@ describe('release:to-note', () => {
     w.git('commit', '-q', '-m', 'to note');
     expect(w.git('diff', '--name-only', 'main...HEAD').split('\n').sort()).toEqual(['release-notes/old.json', 'src/old.ts']);
     w.merge('old');
-    expect(w.node('release-stamp.mjs').status).toBe(0);
+    expect(w.node('release-stamp.mjs', ['--push']).status).toBe(0);
     w.onMain();
     expect(entries(w).slice(0, 2)).toEqual([['1.2.0', 'My change'], ['1.1.0', 'other']]);
     expectConsistent(w);
@@ -376,7 +388,7 @@ describe('release:to-note on a child whose parent has not merged', () => {
     expect(JSON.parse(w.read('release-notes/child.json')).title).toBe('The child');
     w.merge('parent');
     w.merge('child');
-    expect(w.node('release-stamp.mjs').status).toBe(0);
+    expect(w.node('release-stamp.mjs', ['--push']).status).toBe(0);
     w.onMain();
     expect(entries(w)).toEqual([['1.2.0', 'The child'], ['1.1.0', 'The parent'], ['1.0.0', 'Start']]);
     expectConsistent(w);

@@ -828,7 +828,7 @@ edit code -> write one release note                 release-notes/<branch>.json
        |      check:chains, check:ledgers, check:onboarding(+contract),
        |      check:migrations, migrations-from-zero
   -> merge; main holds the note, the version has not moved yet
-  -> npm run release:stamp  -> RELEASES, package.json, CHANGELOG (main; one entry per note)
+  -> npm run release:stamp  -> pull request: RELEASES, package.json, CHANGELOG (one entry per note)
        |- Production build refuses while a note is still waiting
        |- Deploy Smoke: live site serves >= the stamped version, surfaces respond
   -> npm run announce -- --since <old version> -> Slack/Telegram/WhatsApp

@@ -45,7 +45,7 @@ describe('the sheet for a signed-out visitor', () => {
     boot(true);
     const { container } = render(<ChatWidget open onClose={() => {}} />);
     await screen.findByText('Watchlist');
-    expect(container.textContent).toMatch(/I can read your holdings, watchlist/);
+    expect(container.textContent).toMatch(/your dashboard/);
   });
 
   it('sends the page it was opened from with the question', async () => {

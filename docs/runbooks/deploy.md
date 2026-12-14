@@ -151,9 +151,14 @@ Production deploy, on a clean checkout:
 npm run release:stamp
 ```
 
-That commits the stamp (release files only) straight to main; check out the new commit, then deploy.
-`npm run release:stamp -- --pr` opens a pull request with it instead. A Production build fails while
-any note is still waiting. After the deploy, `npm run announce -- --since <previous version>`.
+That pushes a `release/stamp-*` branch with the release files only and opens a pull request, because
+main only takes changes through one. Merge it, fetch main, check out the new commit, then deploy. A
+Production build fails while any note is still waiting, so it refuses until that pull request is
+merged; if another note merged in the meantime, stamp again. After the deploy,
+`npm run announce -- --since <previous version>`.
+
+`npm run release:stamp -- --push` pushes the commit straight to main instead, for a repo without that
+rule. `-- --help` prints the usage and does nothing.
 
 ## 7. Post-deploy verification checklist
 

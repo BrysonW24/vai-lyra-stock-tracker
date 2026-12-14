@@ -6,8 +6,11 @@
  * entry per note (oldest merge first) through the same generators as `npm run release`, deletes
  * the notes, and commits only release files.
  *
- *   default   pushes the stamp commit straight to main; if main moved, starts again from it
- *   --pr      the fallback: pushes a branch and opens a pull request instead
+ *   default   pushes a release/stamp-* branch and opens a pull request: main only takes changes
+ *             that way. A Production build refuses until that pull request is merged.
+ *   --push    for a repo without that rule: pushes the stamp commit straight to main, and starts
+ *             again if main moved
+ *   --help    says this and does nothing else
  *
  * With no waiting notes it does nothing.
  */
@@ -17,7 +20,22 @@ import { join } from 'node:path';
 import { isNotePath, nextVersion, NOTES_DIR, parseNote, prependRelease } from './lib/release-notes.mjs';
 import { newestRelease } from './lib/release-files.mjs';
 
-const PR = process.argv.includes('--pr');
+const USAGE = `usage: npm run release:stamp [-- --push]
+  Numbers every waiting release note and opens a pull request with the release files.
+  A Production build refuses until that pull request is merged.
+  --push  push the stamp commit straight to main instead (only where main accepts direct pushes)
+  --pr    the default, still accepted`;
+const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+const unknown = args.filter((arg) => arg !== '--push' && arg !== '--pr');
+if (unknown.length || (args.includes('--push') && args.includes('--pr'))) {
+  console.error(`release:stamp: ${unknown.length ? `unknown argument ${unknown.join(' ')}` : 'pass --push or --pr, not both'}. Nothing was done.\n${USAGE}`);
+  process.exit(1);
+}
+const PR = !args.includes('--push');
 const RELEASE_FILES = ['src/lib/version.ts', 'package.json', 'CHANGELOG.md', 'README.md', 'src/lib/generated/knowledge.json'];
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -97,8 +115,9 @@ for (let attempt = 1; attempt <= 3; attempt++) {
     git('push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
     const url = execFileSync('gh', ['pr', 'create', '--base', 'main', '--head', branch,
       '--title', `release: stamp ${span(versions)}`,
-      '--body', 'Release files only, written by `npm run release:stamp`. Merge, then deploy the merge commit.'], { encoding: 'utf8' }).trim();
+      '--body', 'Release files only, written by `npm run release:stamp`. A Production build refuses until this is merged. Merge, then deploy the merge commit.'], { encoding: 'utf8' }).trim();
     console.log(`release:stamp: ${span(versions)} - ${url}`);
+    console.log('release:stamp: a Production build refuses until that pull request is merged. Merge it, fetch main, then deploy. If another note has merged meanwhile, stamp again first.');
     process.exit(0);
   }
 

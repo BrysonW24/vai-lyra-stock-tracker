@@ -122,9 +122,12 @@ describe('"Review due" in the holdings table', () => {
 describe('a Solo book on first open', () => {
   it('is one card with one action when it is empty, not a grid of zeros', () => {
     render(<PortfolioView data={solo} />);
-    expect(screen.getByText('No holdings yet. Add one and Lyra shows what it is worth and where it stands against your plan.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Add your first holding' }).getAttribute('href')).toBe('#add-holding');
-    expect(document.getElementById('add-holding')).toBeTruthy();
+    expect(screen.getByText('No holdings yet.')).toBeTruthy();
+    expect(screen.getByText('Add one to see what it is worth.')).toBeTruthy();
+    const form = document.getElementById('add-holding')!;
+    expect(form.classList.contains('hidden')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
+    expect(form.classList.contains('hidden')).toBe(false);
     const page = document.body.textContent ?? '';
     for (const words of ['Total value', '$0.00', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
   });
@@ -143,7 +146,7 @@ describe('a Solo book on first open', () => {
     expect(loading).not.toContain('not priced');
     expect(loading).toContain('Reading price');
     expect(loading).not.toContain('Not counted');
-    expect(loading).not.toContain('on cost');
+    expect(loading).not.toContain('since bought');
 
     await act(async () => {
       lookups.forEach((answer) => answer({ valid: true, price: 77.3, currency: 'AUD' }));
@@ -159,11 +162,11 @@ describe('a Solo book on first open', () => {
     await act(async () => {
       lookups.forEach((answer) => answer({ valid: true, price: 77.3, currency: 'AUD' }));
     });
-    const labels = [...document.querySelectorAll('dl dt')].map((dt) => dt.textContent);
-    await waitFor(() => expect([...document.querySelectorAll('dl dd')].map((dd) => dd.textContent)).toContain('A$405.00'));
+    const labels = [...document.querySelectorAll('[data-book-stats] dt')].map((dt) => dt.textContent);
+    await waitFor(() => expect([...document.querySelectorAll('[data-book-stats] dd')].map((dd) => dd.textContent)).toContain('A$405.00'));
     expect(labels).toEqual(['Holdings', 'Cost basis', 'Last trade']);
     // On a phone the list is one column and no figure is cut short.
-    const list = document.querySelector('dl') as HTMLElement;
+    const list = document.querySelector('[data-book-stats]') as HTMLElement;
     expect(list.className.split(' ')).toContain('grid-cols-1');
     for (const dd of list.querySelectorAll('dd')) expect(dd.className.split(' ')).not.toContain('truncate');
   });

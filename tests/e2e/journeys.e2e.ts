@@ -71,7 +71,7 @@ test.describe('someone already set up', () => {
     await page.goto('/watchlist');
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
-    await page.getByRole('button', { name: 'Add watch rule' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
 
     await page.reload();
@@ -83,14 +83,19 @@ test.describe('someone already set up', () => {
 
   test('adds a holding, sees it after a reload, and removes it', async ({ page }) => {
     await page.goto('/portfolio');
+    await page.getByRole('button', { name: 'Add holding' }).click();
     await page.getByPlaceholder('Ticker', { exact: true }).fill('AMD');
     await page.getByPlaceholder('Quantity').fill('4');
     await page.getByPlaceholder('Average buy price').fill('200');
     await page.getByRole('button', { name: 'Add holding' }).click();
 
     const remove = page.getByRole('button', { name: 'Remove AMD' }).filter({ visible: true }).first();
+    // On a phone, Remove sits behind the holding's More.
+    const openMore = () => page.locator('[data-holding-row]').filter({ hasText: 'AMD' }).locator('summary').click();
+    await openMore();
     await expect(remove).toBeVisible();
     await page.reload();
+    await openMore();
     await expect(remove).toBeVisible();
 
     await remove.click();
@@ -99,6 +104,7 @@ test.describe('someone already set up', () => {
 
   test('refuses a negative quantity', async ({ page }) => {
     await page.goto('/portfolio');
+    await page.getByRole('button', { name: 'Add holding' }).click();
     await page.getByPlaceholder('Ticker', { exact: true }).fill('AMD');
     await page.getByPlaceholder('Quantity').fill('-5');
     await page.getByPlaceholder('Average buy price').fill('200');
@@ -167,7 +173,7 @@ test.describe('someone already set up', () => {
     await page.goto('/watchlist');
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
-    await page.getByRole('button', { name: 'Add watch rule' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('tbody').getByText('AMD').first()).toBeAttached();
   });
 });
