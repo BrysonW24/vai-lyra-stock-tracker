@@ -38,6 +38,15 @@ describe('SwitchRow', () => {
     expect(html).toContain('bg-blue');
     expect(html).not.toContain('bg-positive');
   });
+
+  it("starts its knob at the track's left edge, so it slides from 2px to 20px inside the 46px track, as .sw2 draws it", () => {
+    const { rerender } = render(<ul><SwitchRow name="Evening briefing" checked={false} onChange={() => undefined} /></ul>);
+    const knob = () => screen.getByRole('switch').querySelector<HTMLElement>('span > span');
+    expect(knob()?.className).toContain('left-0');
+    expect(knob()?.className).toContain('translate-x-[2px]');
+    rerender(<ul><SwitchRow name="Evening briefing" checked onChange={() => undefined} /></ul>);
+    expect(knob()?.className).toContain('translate-x-[20px]');
+  });
 });
 
 describe('the sign-in pieces (auth renders, 15 Dec)', () => {
