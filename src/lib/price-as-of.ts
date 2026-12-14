@@ -6,7 +6,7 @@
  * No stamp, no mark: nothing is guessed.
  */
 import { sessionDay } from '@/lib/saved-price-since';
-import { localDayIso } from '@/lib/local-day';
+import { dayInWords, localDayIso } from '@/lib/local-day';
 
 export interface PriceAsOf {
   /** "close, Wed 9 Dec" or "15:42 New York". */
@@ -66,3 +66,38 @@ export function watchPriceAsOf(stamp: string | null | undefined, symbol: string,
     return market;
   }
 }
+
+/** What a row knows about when its price was read, as PriceAsOf reads it. */
+export interface PriceStamp {
+  stamp?: string | null;
+  symbol: string;
+  sessionDate?: string;
+  priceDay?: string | null;
+  priceFinal?: boolean;
+}
+
+/**
+ * The close a price is from, in words ("Fri 11 Dec"), for the one line under a list. Null for a price
+ * from an open session, one with no stamp, or a stale one: those keep their own mark on their row.
+ */
+export function closeDayOf(price: PriceStamp, now: Date = new Date()): string | null {
+  if (price.priceDay) {
+    if (price.priceFinal === false) return null;
+    return priceAsOf(`${price.priceDay}T12:00:00Z`, price.symbol, now)?.stale ? null : dayInWords(price.priceDay);
+  }
+  const read = priceAsOf(price.stamp, price.symbol, now);
+  if (price.sessionDate) return read?.stale ? null : dayInWords(price.sessionDate);
+  if (!read || read.stale || !read.label.startsWith('close, ')) return null;
+  return read.label.slice('close, '.length);
+}
+
+/** The one close every price shares, or null when there are none, they differ, or one is not a close. */
+export function sharedCloseDay(prices: readonly PriceStamp[], now: Date = new Date()): string | null {
+  if (prices.length === 0) return null;
+  const days = new Set(prices.map((price) => closeDayOf(price, now)));
+  const [day] = [...days];
+  return days.size === 1 && day ? day : null;
+}
+
+/** The source line's words for prices that share one close. */
+export const lastCloseWords = (day: string) => `Prices at the last close, ${day}`;

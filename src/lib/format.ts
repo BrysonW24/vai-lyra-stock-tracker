@@ -155,6 +155,14 @@ export function scoreCadence(noDatabase: boolean): string {
 }
 
 /**
+ * The same, as the short words a source line under a list carries (no full stop: the line joins its
+ * parts). Solo has no scan, so it keeps its own true words.
+ */
+export function scoreCadenceShort(noDatabase: boolean): string {
+  return noDatabase ? 'Scores are recomputed from daily prices' : 'Scores update twice an hour';
+}
+
+/**
  * When something was read, as a clock time: "at 3:42 pm", or "on 9 Dec at 3:42 pm" when that was
  * not today. Unlike a relative time it stays true however long the page is left open. The zone is
  * the reader's own unless one is given.

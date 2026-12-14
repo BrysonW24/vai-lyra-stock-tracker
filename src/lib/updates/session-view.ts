@@ -10,26 +10,12 @@ import { newYorkDay } from '@/lib/live-signals';
 import { isStrongSetup } from '@/lib/strong-setups';
 import type { SessionFacts, SessionRow } from '@/lib/updates/facts';
 import { moveSide } from '@/lib/updates/flat-band';
+import { groupName } from '@/lib/group-names';
 
 /** The worker's strong line (ALERT_SCORE_THRESHOLD): at or above it the session before, a name was already strong. */
 const WORKER_STRONG_SCORE = 75;
 /** A group needs this many names to have an average, as in the worker. */
 const GROUP_MIN = 3;
-
-/** The worker's GROUP_NAMES, capitalised for a row. */
-const GROUP_NAMES: Record<string, string> = {
-  semiconductor: 'Semiconductors',
-  software: 'Software',
-  consumer_internet: 'Consumer internet',
-  cybersecurity: 'Cybersecurity',
-  ai_infrastructure: 'AI infrastructure',
-  cloud_data: 'Cloud and data',
-  enterprise_software: 'Enterprise software',
-  mega_cap_platform: 'Mega-cap platforms',
-  fintech_tech: 'Fintech',
-};
-
-export const groupName = (category: string) => GROUP_NAMES[category] ?? category.replace(/_/g, ' ');
 
 export interface ViewName {
   symbol: string;

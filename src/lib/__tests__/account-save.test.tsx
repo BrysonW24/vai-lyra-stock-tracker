@@ -77,7 +77,7 @@ const saves: Array<[string, string, () => unknown]> = [
       render(<AddWatchRuleForm />);
       // The form refuses a blank or non-ticker name before it saves, so the test names one.
       fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'NVDA' } });
-      submit(screen.getByPlaceholderText('optional'));
+      submit(screen.getByLabelText(/^Price level/));
     },
   ],
   [

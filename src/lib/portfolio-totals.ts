@@ -19,7 +19,8 @@ export interface CurrencyTotal {
 }
 
 const currencyOf = (holding: PortfolioHolding) => holding.currency ?? 'USD';
-const costOf = (holding: PortfolioHolding) => holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0);
+/** What was paid for a holding, fees included: the same cost the book's gain is measured on. */
+export const costOf = (holding: PortfolioHolding) => holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0);
 
 /** A holding with no price is left out of value AND cost: counting one side reads as a loss. */
 export function isPriced(holding: PortfolioHolding): boolean {

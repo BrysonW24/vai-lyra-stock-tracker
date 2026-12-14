@@ -25,6 +25,9 @@ import type { SignalRow, SignalStatus, WatchlistRow } from '@/types/scanner';
 import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { FIXED_ACTION_CELL, FIXED_ACTION_HEAD, FIXED_KEY_CELL, FIXED_KEY_HEAD } from '@/components/tables/fit';
+import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { companyLine } from '@/lib/group-names';
+import { sharedCloseDay } from '@/lib/price-as-of';
 
 interface Props {
   /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
@@ -32,6 +35,24 @@ interface Props {
   signals: SignalRow[];
   soloMode: boolean;
   simple?: boolean;
+  /** Each scanned name's industry group, where the worker has one (src/lib/group-names.ts). */
+  groups?: Readonly<Record<string, string>>;
+}
+
+/** The card the list sits in, then the one line under it. */
+function Card({ children, closeDay, soloMode }: { children: ReactNode; closeDay: string | null; soloMode: boolean }) {
+  return (
+    <>
+      <section className="overflow-hidden rounded-panel border border-line bg-panel">{children}</section>
+      <WatchlistSource closeDay={closeDay} soloMode={soloMode} />
+    </>
+  );
+}
+
+/** A rule in words: the score it waits for and, when one is set, the price level. */
+function ruleText(item: Row): string {
+  const score = `Rule: a score of ${item.targetSignalScore} or more`;
+  return item.targetBuyZone === null ? score : `${score}, at or under your ${formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))} level`;
 }
 
 /** A Solo name saved with no price level: on the list with its price and score, and no level line. */
@@ -219,18 +240,35 @@ export function WatchTriggers(props: Props) {
   const [readerZone, setReaderZone] = useState<string>();
   useEffect(() => setReaderZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
 
-  if (loading) return <div className="h-24" aria-busy="true" />;
-
-  if (watchlist.length === 0) {
+  if (loading) {
     return (
-      <div data-watchlist-empty>
-        <EmptyState icon={Star} line="Not watching anything yet." action={<p className="text-sm text-ink-2">Add a ticker above.</p>} />
-      </div>
+      <section className="overflow-hidden rounded-panel border border-line bg-panel">
+        <div className="h-24" aria-busy="true" />
+      </section>
     );
   }
 
+  if (watchlist.length === 0) {
+    return (
+      <Card closeDay={null} soloMode={props.soloMode}>
+        <div data-watchlist-empty>
+          <EmptyState icon={Star} line="Not watching anything yet." action={<p className="text-sm text-ink-2">Add a ticker above.</p>} />
+        </div>
+      </Card>
+    );
+  }
+
+  // When every price is from one close, the line under the list says which, and each row's own date
+  // waits behind its More; otherwise each row keeps its date on its face.
+  const priced = watchlist.filter((item) => Number.isFinite(item.currentPrice));
+  const closeDay = sharedCloseDay(priced.map((item) => ({ stamp: item.priceAsOf, symbol: item.symbol, sessionDate: item.priceSessionDate, priceDay: item.priceBarDay, priceFinal: item.priceFinal })));
+  const asOf = (item: Row, className?: string) =>
+    Number.isFinite(item.currentPrice) ? (
+      <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} priceDay={item.priceBarDay} priceFinal={item.priceFinal} source={item.priceSource} readerZone={readerZone} className={className} />
+    ) : null;
+
   return (
-    <>
+    <Card closeDay={closeDay} soloMode={props.soloMode}>
       {/* Row 615: the table fits its box at laptop and tablet widths. It used to be 14 columns and at least
           1120px, so at 1280 (797px beside the watch rule form) and 768 (721px) the last columns sat behind a
           sideways scroll. The columns that judge a trigger stay; Category, the three technicals, the level
@@ -334,39 +372,31 @@ export function WatchTriggers(props: Props) {
             Number.isFinite(item.currentPrice) ? { text: formatCurrency(item.currentPrice, currency), strong: true } : { text: 'Price unavailable', tone: 'muted' },
             item.dayChangePct == null ? { text: NO_DAY_CHANGE, tone: 'muted' } : { text: `${formatSignedPercent(item.dayChangePct)} today`, tone: moveTone(item.dayChangePct) },
           ];
-          if (!item.watchOnly && !(props.simple && barReady)) facts.push({ text: `target ${item.targetBuyZone === null ? `score ≥${item.targetSignalScore}` : formatCurrency(item.targetBuyZone, currency)}` });
           return (
             <TickerRow
               key={item.symbol}
               symbol={item.symbol}
-              company={item.companyName && item.companyName !== item.symbol ? item.companyName : undefined}
+              company={companyLine(item.companyName && item.companyName !== item.symbol ? item.companyName : null, props.groups?.[item.symbol])}
               href={`/tickers/${item.symbol}`}
               prefetch={false}
               facts={facts}
               below={
                 <>
-                {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} priceDay={item.priceBarDay} priceFinal={item.priceFinal} source={item.priceSource} readerZone={readerZone} />}
-                {/* Where the price sits against the reader's level, carrying the engine's own gap. A
-                    score-only rule, an unchecked level or a missing price keeps words; a name with no
-                    level has no level line. */}
-                {!item.watchOnly && props.simple && (
+                {!closeDay && asOf(item)}
+                {/* Where the price sits against the reader's level, carrying the engine's own gap, in Simple
+                    and Full alike. A name with no level, a score-only rule, an unchecked level or a missing
+                    price has no level line here: its words are behind More. */}
+                {!item.watchOnly && barReady && (
                   <div className="mt-2 w-full" data-level-gap>
-                    {barReady ? (
-                      <LevelBar
-                        current={item.currentPrice}
-                        level={item.targetBuyZone}
-                        distance={item.distanceToTarget}
-                        currency={currency}
-                        asOf={item.priceFinal === false ? 'price in the session now' : 'last close'}
-                      />
-                    ) : (
-                      <p className="text-sm text-ink-2">Level gap: {levelGapText(item)}</p>
-                    )}
+                    <LevelBar
+                      current={item.currentPrice}
+                      level={item.targetBuyZone}
+                      distance={item.distanceToTarget}
+                      currency={currency}
+                      asOf={item.priceFinal === false ? 'price in the session now' : 'last close'}
+                    />
                   </div>
                 )}
-                {!item.watchOnly && !props.simple && <p className="mt-1 text-sm text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
-                {item.levelNote && <p className="mt-1 text-sm leading-5 text-accent">{item.levelNote}</p>}
-                {props.soloMode && outsideScan(item.symbol) && <p className="mt-1 text-xs text-ink-3">priced, not scored</p>}
                 {/* The level comes before the score in reading order (row 519). */}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <ScoreChip score={scanned ? item.signalScore : null} word />
@@ -375,6 +405,7 @@ export function WatchTriggers(props: Props) {
                 <details className="mt-1">
                   <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-blue-info">More</summary>
                   <div className="space-y-1 pb-1">
+                    {closeDay && asOf(item, 'block')}
                     {scanned && (
                       <p className="font-mono text-xs text-ink-2">
                         <span className={toneClass(item.scoreDelta)}>Score change {formatSignedNumber(item.scoreDelta, 0)}</span>
@@ -385,8 +416,12 @@ export function WatchTriggers(props: Props) {
                     <p className="font-mono text-xs text-ink-2">
                       RSI {formatNumber(item.rsi)} | MACD Histogram {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
                     </p>
+                    {!item.watchOnly && <p className="text-xs text-ink-2">{ruleText(item)}</p>}
+                    {!item.watchOnly && <p className="text-xs text-ink-2" data-level-gap>Level gap: {levelGapText(item)}</p>}
                     {!item.watchOnly && !item.levelUnchecked && <p className="text-xs text-ink-2">{mobileTriggerText(item)}</p>}
+                    {item.levelNote && <p className="text-xs leading-5 text-accent">{item.levelNote}</p>}
                     {!item.levelNote && <Reason item={item} />}
+                    {props.soloMode && outsideScan(item.symbol) && <p className="text-xs text-ink-3">priced, not scored</p>}
                     {item.notes && !item.watchOnly && <p className="break-words text-xs leading-5 text-ink-3">{item.notes}</p>}
                     {actionsFor(item)}
                   </div>
@@ -397,6 +432,6 @@ export function WatchTriggers(props: Props) {
           );
         })}
       </ul>
-    </>
+    </Card>
   );
 }

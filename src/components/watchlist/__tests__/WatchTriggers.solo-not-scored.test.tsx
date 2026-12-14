@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({ COST: { price: 900 } }) }));
@@ -29,14 +30,15 @@ describe('WatchTriggers on Solo', () => {
     const list = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
     await waitFor(() => expect(list.container.textContent).toContain('COST'));
     expect(list.container.textContent).not.toContain(SOLO_NOT_SCORED_NOTE);
-    const source = render(<WatchlistSource bands="" cadence="" soloMode />);
-    expect(source.container.textContent).toMatch(/priced but not scored on Solo/);
-    expect(source.container.textContent).toMatch(/With an account, Lyra scores names you add within about 30 minutes/);
+    expect(list.container.querySelector('[data-watchlist-source] a')?.getAttribute('href')).toMatch(/^\/account\/how-it-works#/);
+    const source = render(<HowLyraWorks />).container.querySelector('#watchlist-portfolio');
+    expect(source?.textContent).toMatch(/priced but not scored on Solo/);
+    expect(source?.textContent).toMatch(/With an account, Lyra scores names you add within about 30 minutes/);
   });
 
   it('says nothing about scoring off Solo', () => {
     const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode={false} />);
     expect(container.textContent).not.toContain('priced but not scored');
-    expect(render(<WatchlistSource bands="" cadence="" soloMode={false} />).container.textContent).not.toContain('not scored');
+    expect(render(<WatchlistSource closeDay={null} soloMode={false} />).container.textContent).not.toContain('not scored');
   });
 });

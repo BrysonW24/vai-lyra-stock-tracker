@@ -2,7 +2,8 @@
 /** Row 481 (V5B-035, 036, 040, 045): Solo screens say the true reason, one wording, what a price is as of, and where cash is set. */
 import { lastBarIsFinal } from '@/lib/live-signals';
 import { HowLyraWorks } from '@/components/HowLyraWorks';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
@@ -41,9 +42,12 @@ describe('V5B-036 one wording for the score lines', () => {
   it('uses one sentence and makes no alert claim on Solo', () => {
     expect(scoreBandsText(false)).toBe(SCORE_BANDS_SENTENCE);
     expect(scoreBandsText(false).toLowerCase()).not.toContain('alert');
-    render(<AddWatchRuleForm />);
+    // The add form's More names the bands in the one line under the list (watchlist.html, "Adding"
+    // frame). That line joins its parts with a dot, so the sentence's own full stop is left off there.
+    render(<><AddWatchRuleForm /><WatchlistSource closeDay={null} soloMode /></>);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     const text = document.body.textContent ?? '';
-    expect(text).toContain('60 or more is worth watching, 75 or more is a strong setup.');
+    expect(text).toContain('60 or more is worth watching, 75 or more is a strong setup');
     expect(text).not.toContain('strong setup (60+)');
   });
 });

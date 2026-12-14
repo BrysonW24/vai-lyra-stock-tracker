@@ -1,6 +1,6 @@
 'use client';
 
-import { SCORE_BANDS_SENTENCE, WATCH_SCORE } from '@/lib/score-bands';
+import { WATCH_SCORE } from '@/lib/score-bands';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
@@ -15,6 +15,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency } from '@/lib/format';
 import { currencyForSymbol } from '@/lib/symbols';
+import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 
 /** The kit's field look: its TextField has no name, error state or suggestion list yet. */
 const FIELD = 'h-11 w-full min-w-0 rounded-cell border border-line-strong bg-panel px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
@@ -41,6 +42,13 @@ export function AddWatchRuleForm() {
   const [focused, setFocused] = useState(false);
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  // While More is open the line under the list names the score bands (the render's "Adding" frame).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(WATCH_FORM_MORE_EVENT, { detail: { open: more } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent(WATCH_FORM_MORE_EVENT, { detail: { open: false } }));
+    };
+  }, [more]);
   // A level that would be thrown away is refused in words beside its box, never saved as no level.
   const [errors, setErrors] = useState<{ symbol?: string; targetPrice?: string; targetSignalScore?: string }>({});
 
@@ -64,7 +72,7 @@ export function AddWatchRuleForm() {
   const editingId = editing && editing.symbol === query ? editing.id : null;
   const suggestions = useUniverseSearch(query);
   // The price the app already reads for this name, shown beside the level field (V4-108).
-  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null; readAt: Date } | null>(null);
+  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null } | null>(null);
   const shapeOk = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(query);
   useEffect(() => {
     if (!shapeOk) return;
@@ -81,20 +89,18 @@ export function AddWatchRuleForm() {
       } catch {
         /* no price: said in words below */
       }
-      if (live) setQuote({ symbol: query, price, currency, readAt: new Date() });
+      if (live) setQuote({ symbol: query, price, currency });
     }, 450);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
   }, [query, shapeOk]);
+  // The render's one line under the add row: "NVDA is $127.53 now."
   const priceNote = (() => {
     if (!shapeOk || !quote || quote.symbol !== query) return null;
-    const when = quote.readAt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
     if (quote.price === null) return `No price available for ${query} right now.`;
-    const level = Number(formData.targetPrice);
-    const now = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now (read ${when} Sydney time)`;
-    const price = Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+    const price = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now.`;
     return !isSupabaseConfigured() && outsideScan(query) ? `${price} ${SOLO_NOT_SCORED_SHORT}` : price;
   })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
@@ -226,14 +232,15 @@ export function AddWatchRuleForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-2">
-      {/* One line: the ticker, an optional price level and Add. The score and the note sit behind More. */}
+      {/* One line: the ticker, an optional price level and Add. The boxes name themselves; their labels
+          are kept for screen readers. The score and the note sit behind More. */}
       <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-end gap-2">
       <label className="grid gap-1 relative">
-        <span className="text-sm font-semibold text-ink">Ticker</span>
+        <span className="sr-only">Ticker</span>
         <div className="relative">
           <input
             className={`${FIELD} pl-8`}
-            placeholder="e.g. AMD"
+            placeholder="Ticker"
             name="symbol"
             autoComplete="off"
             value={formData.symbol}
@@ -281,10 +288,10 @@ export function AddWatchRuleForm() {
         )}
       </label>
         <label className="grid gap-1">
-          <span className="text-sm font-semibold text-ink">Price level ({currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})</span>
+          <span className="sr-only">Price level ({currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})</span>
           <input
             className={FIELD}
-            placeholder="optional"
+            placeholder="Price level"
             name="targetPrice"
             inputMode="decimal"
             aria-invalid={Boolean(errors.targetPrice)}
@@ -300,17 +307,10 @@ export function AddWatchRuleForm() {
       {priceNote && <p data-price-note className="text-xs leading-snug text-ink-2">{priceNote}</p>}
       {errors.targetPrice && <p role="alert" className="text-xs leading-snug text-negative">{errors.targetPrice}</p>}
 
-      <button
-        type="button"
-        onClick={() => setMore((v) => !v)}
-        aria-expanded={more}
-        className="min-h-11 justify-self-start text-left text-sm text-blue-info"
-      >
-        {more ? 'Less' : 'More'}
-      </button>
-      <div className={more ? 'grid gap-2 sm:grid-cols-2' : 'hidden'}>
+      {/* Closed, More sits under the add row; open, its fields come first and Less closes them. */}
+      <div id="watch-rule-more" className={more ? 'grid gap-2 sm:grid-cols-2' : 'hidden'}>
         <label className="grid gap-1">
-          <span className="text-sm font-semibold text-ink">Alert me when the setup score reaches</span>
+          <span className="text-sm font-semibold text-ink">Setup score to watch for</span>
           <input
             className={FIELD}
             placeholder="60"
@@ -326,16 +326,22 @@ export function AddWatchRuleForm() {
         <span className="text-sm font-semibold text-ink">Note</span>
         <input
           className={FIELD}
-          placeholder="Review add zone"
+          placeholder="Optional"
           name="notes"
           value={formData.notes}
           onChange={handleChange}
         />
       </label>
-        <p className="text-xs leading-relaxed text-ink-3 sm:col-span-2">
-          Left as-is the score is {WATCH_SCORE}. {SCORE_BANDS_SENTENCE}
-        </p>
       </div>
+      <button
+        type="button"
+        onClick={() => setMore((v) => !v)}
+        aria-expanded={more}
+        aria-controls="watch-rule-more"
+        className="min-h-11 justify-self-start text-left text-sm text-blue-info"
+      >
+        {more ? 'Less' : 'More'}
+      </button>
       {status.message && (
         <p
           className={`mt-1 text-xs ${

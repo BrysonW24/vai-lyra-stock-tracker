@@ -316,12 +316,13 @@ describe('the holdings table', () => {
     expect(showing).toEqual(['Ticker', 'Your plan', 'Avg Price', 'Market Value', 'Unrealised P/L', 'Remove']);
   });
 
-  it('gives the plans their own row under the table, apart from the add form', () => {
+  it('keeps the plans under the table, apart from the add form, until a holding asks for its plan', () => {
     const { container } = render(<PortfolioView data={bookData} />);
-    // HoldingPlans is mocked away here, so the row is found by its name.
-    const row = [...container.querySelectorAll('summary')].find((node) => node.textContent === 'Your plans')!;
-    expect(document.getElementById('add-holding')!.contains(row)).toBe(false);
-    expect(screen.getByRole('table').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // HoldingPlans is mocked away here, so the plans are found by their card.
+    const plans = container.querySelector('[data-card="plans"]') as HTMLElement;
+    expect(document.getElementById('add-holding')!.contains(plans)).toBe(false);
+    expect(screen.getByRole('table').compareDocumentPosition(plans) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(plans.hidden).toBe(true);
   });
 
   it('shows every column behind "Show all columns"', () => {

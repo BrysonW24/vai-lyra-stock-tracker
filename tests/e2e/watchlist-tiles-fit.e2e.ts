@@ -25,8 +25,8 @@ for (const width of [320, 375, 400, 768]) {
       const labels = counts.locator('[data-count-label]');
       expect(await labels.allTextContents()).toEqual(
         mode === 'simple'
-          ? ['Watching', 'Watching', 'Near your level']
-          : ['Watching', 'Watching', 'Near your level', 'With targets', 'Approaching', 'Triggered'],
+          ? ['Watching', 'Watching', 'Near your level', 'Strong']
+          : ['Watching', 'Watching', 'Near your level', 'Strong', 'With targets', 'Approaching', 'Triggered'],
       );
       const widths = await labels.evaluateAll((nodes) =>
         nodes.map((node) => ({ text: node.textContent ?? '', scroll: node.scrollWidth, client: node.clientWidth, size: parseFloat(getComputedStyle(node).fontSize) })),
