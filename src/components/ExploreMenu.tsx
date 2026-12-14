@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ICON, IconTile, Notice } from '@/components/ScreenKit';
+import { panelClass } from '@/lib/ui';
 import { ChevronDown, Megaphone, Pin, Search, SlidersHorizontal, Sparkles, type LucideIcon } from 'lucide-react';
 
 /**
@@ -24,8 +25,22 @@ export type ExploreItem = {
 };
 export type ExploreBucket = { id: ExploreBucketId; label: string; icon: LucideIcon };
 
-/** 12px: the menu's floor for a group's name (the kit's GroupLabel is 11px). */
+/** A group's name as the menu's design draws it: 12px, letter spacing .08em. GroupLabel is 12px too, with wider spacing. */
 const GROUP_NAME = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3';
+
+/** The menu's foot. A search finds these too, so hiding the foot while searching loses nothing. */
+type FootEntry = { label: string; icon: LucideIcon; href?: string };
+const FOOT: FootEntry[] = [
+  { label: 'Settings', icon: SlidersHorizontal, href: '/settings' },
+  { label: "What's new", icon: Sparkles, href: '/whats-new' },
+  { label: 'Send feedback', icon: Megaphone },
+];
+
+/** "4 pages", or "2 results" once Send feedback, which is not a page, is among them. */
+function countLine(total: number, allPages: boolean): string {
+  const word = allPages ? 'page' : 'result';
+  return `${total} ${word}${total === 1 ? '' : 's'}`;
+}
 
 const PHONE = '(max-width: 639px)';
 
@@ -63,22 +78,22 @@ type Props = {
 export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFeedback }: Props) {
   const phone = usePhone();
   const [query, setQuery] = useState('');
-  const [opened, setOpened] = useState<ExploreBucketId[]>([]);
+  // A tap flips a group from how it opened: the group holding the page you are on opens by itself.
+  const [flipped, setFlipped] = useState<ExploreBucketId[]>([]);
   const searching = query.trim().length > 0;
   const hits = searching ? items.filter((item) => matchesPage(item, query)) : [];
+  const footHits = searching ? FOOT.filter((entry) => entry.label.toLowerCase().includes(query.trim().toLowerCase())) : [];
+  const total = hits.length + footHits.length;
+
+  const rowClass = (active: boolean) =>
+    `flex min-h-11 items-center gap-3 rounded-cell px-1.5 py-1 text-sm transition ${
+      active ? 'bg-blue-tint font-semibold text-ink-title' : 'text-ink hover:bg-panel-deep'
+    }`;
 
   const row = (item: ExploreItem, showWas = false) => {
     const active = isActive(item.href);
     return (
-      <Link
-        key={item.href}
-        href={item.href}
-        onClick={onNavigate}
-        aria-current={active ? 'page' : undefined}
-        className={`flex min-h-11 items-center gap-3 rounded-cell px-1.5 py-1 text-sm transition ${
-          active ? 'bg-blue-tint font-semibold text-ink-title' : 'text-ink hover:bg-panel-deep'
-        }`}
-      >
+      <Link key={item.href} href={item.href} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={rowClass(active)}>
         <IconTile icon={item.icon} group={item.bucket} small />
         <span className="min-w-0">
           <span className="block leading-tight">{item.label}</span>
@@ -89,10 +104,33 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
     );
   };
 
+  /** A foot entry found by a search, drawn as a row like the pages around it. */
+  const footRow = ({ label, icon, href }: FootEntry) => {
+    const inner = (
+      <>
+        <IconTile icon={icon} small />
+        <span className="min-w-0 leading-tight">{label}</span>
+      </>
+    );
+    if (!href) {
+      return (
+        <button key={label} type="button" onClick={onFeedback} className={`${rowClass(false)} w-full text-left`}>
+          {inner}
+        </button>
+      );
+    }
+    const active = isActive(href);
+    return (
+      <Link key={label} href={href} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={rowClass(active)}>
+        {inner}
+      </Link>
+    );
+  };
+
   return (
     <div>
       <label className="flex min-h-11 items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-ink-3 focus-within:border-blue-focus">
-        <Search size={18} aria-hidden className="shrink-0" />
+        <Search size={ICON.small} aria-hidden className="shrink-0" />
         <input
           type="search"
           value={query}
@@ -105,12 +143,17 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
 
       {searching ? (
         <div className="mt-3" role="region" aria-label="Search results" aria-live="polite">
-          {hits.length === 0 ? (
+          {total === 0 ? (
             <Notice headline={`No page matches "${query.trim()}"`} lines={["Try a shorter word, or the page's old name."]} />
           ) : (
-            <h3 className={GROUP_NAME}>{hits.length === 1 ? '1 page' : `${hits.length} pages`}</h3>
+            <>
+              <h3 className={GROUP_NAME}>{countLine(total, footHits.every((entry) => entry.href))}</h3>
+              <div className={`${panelClass} mt-3 grid px-1.5 pb-2 pt-2`}>
+                {hits.map((item) => row(item, true))}
+                {footHits.map(footRow)}
+              </div>
+            </>
           )}
-          {hits.length > 0 && <div className="mt-2 grid gap-0.5 rounded-panel border border-line bg-panel p-1.5">{hits.map((item) => row(item, true))}</div>}
         </div>
       ) : (
         <div className="mt-3 space-y-3">
@@ -121,7 +164,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
               return (
                 <section key={bucket.id} aria-label={bucket.label}>
                   <h3 className={GROUP_NAME}>{bucket.label}</h3>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     {pages.map((item) => {
                       const active = isActive(item.href);
                       return (
@@ -130,7 +173,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                           href={item.href}
                           onClick={onNavigate}
                           aria-current={active ? 'page' : undefined}
-                          className={`flex min-h-[60px] items-center gap-3 rounded-panel border bg-panel px-3 py-2.5 transition ${
+                          className={`flex min-h-[60px] items-center gap-3 rounded-panel border bg-panel px-3 py-2 transition ${
                             active ? 'border-blue ring-[3px] ring-blue-tint' : 'border-line hover:border-line-strong'
                           }`}
                         >
@@ -147,48 +190,54 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                 </section>
               );
             }
-            // A phone folds each group; the group holding the page you are on is never folded away.
+            // A phone folds each group. The group holding the page you are on opens by itself, and
+            // a tap opens or closes any group, that one included.
             const holdsCurrent = pages.some((item) => isActive(item.href));
-            const open = !phone || holdsCurrent || opened.includes(bucket.id);
+            const open = !phone || holdsCurrent !== flipped.includes(bucket.id);
             if (!phone) {
               return (
                 <section key={bucket.id} aria-label={bucket.label}>
                   <h3 className={GROUP_NAME}>{bucket.label}</h3>
-                  <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5">{pages.map((item) => row(item))}</div>
+                  <div className="-mx-1.5 mt-3 grid grid-cols-2 gap-x-3">{pages.map((item) => row(item))}</div>
                 </section>
               );
             }
             return (
-              <section key={bucket.id} aria-label={bucket.label} className="overflow-hidden rounded-panel border border-line bg-panel">
+              <section key={bucket.id} aria-label={bucket.label} className={`${panelClass} overflow-hidden`}>
                 <button
                   type="button"
                   aria-expanded={open}
-                  onClick={() => setOpened((now) => (now.includes(bucket.id) ? now.filter((id) => id !== bucket.id) : [...now, bucket.id]))}
+                  onClick={() => setFlipped((now) => (now.includes(bucket.id) ? now.filter((id) => id !== bucket.id) : [...now, bucket.id]))}
                   className="flex min-h-14 w-full items-center gap-3 px-3 text-left"
                 >
                   <IconTile icon={bucket.icon} group={bucket.id} />
                   <span className="text-base font-semibold text-ink-title">{bucket.label}</span>
                   <span className="rounded-full bg-well px-2.5 py-0.5 text-xs font-semibold text-ink-2">{pages.length}</span>
-                  <ChevronDown size={18} aria-hidden className={`ml-auto shrink-0 text-ink-3 transition ${open ? 'rotate-180' : ''}`} />
+                  <ChevronDown size={ICON.body} aria-hidden className={`ml-auto shrink-0 text-ink-3 transition ${open ? 'rotate-180' : ''}`} />
                 </button>
-                {open && <div className="grid gap-0.5 px-2 pb-2">{pages.map((item) => row(item))}</div>}
+                {open && <div className="grid px-1.5 pb-2">{pages.map((item) => row(item))}</div>}
               </section>
             );
           })}
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm">
-        <Link href="/settings" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
-          <SlidersHorizontal size={ICON.small} aria-hidden /> Settings
-        </Link>
-        <Link href="/whats-new" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
-          <Sparkles size={ICON.small} aria-hidden /> What&apos;s new
-        </Link>
-        <button type="button" onClick={onFeedback} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
-          <Megaphone size={ICON.small} aria-hidden /> Send feedback
-        </button>
-      </div>
+      {/* The foot is not drawn while searching: the search finds its three entries instead. */}
+      {!searching && (
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-sm">
+          {FOOT.map(({ label, icon: Icon, href }) =>
+            href ? (
+              <Link key={label} href={href} onClick={onNavigate} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
+                <Icon size={ICON.small} aria-hidden /> {label}
+              </Link>
+            ) : (
+              <button key={label} type="button" onClick={onFeedback} className="inline-flex min-h-11 items-center gap-1.5 text-blue-info hover:underline">
+                <Icon size={ICON.small} aria-hidden /> {label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
     </div>
   );
 }
