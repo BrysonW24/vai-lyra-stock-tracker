@@ -39,7 +39,8 @@ async function twoCurrencyPortfolio(page: Page) {
     return route.fulfill({ json: { valid: true, symbol, name: symbol, price: 150, currency, exchange: 'TEST', changePercent: 1 } });
   });
   await page.goto('/portfolio');
-  await expect(page.getByText(/A\$243,000\.00/).first()).toBeVisible();
+  // The priced value (2,400 x 150). The cost, A$243,000, is on screen only until the price arrives.
+  await expect(page.getByText(/A\$360,000\.00/).first()).toBeVisible();
 }
 
 test('phone fit: a portfolio in two currencies', async ({ page }) => {
