@@ -1,0 +1,205 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh, push: () => {} }),
+  usePathname: () => '/small-caps',
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+vi.mock('@/lib/data', () => ({ getDashboardData: vi.fn() }));
+vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <>{children}</> }));
+
+import SmallCapsPage from '@/app/small-caps/page';
+import SmallCapNamePage from '@/app/small-caps/[symbol]/page';
+import { SmallCapName } from '@/components/smallcaps/SmallCapName';
+import { SmallCapsList } from '@/components/smallcaps/SmallCapsList';
+import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
+import { getDashboardData } from '@/lib/data';
+import { demoDashboardData } from '@/lib/demo-data';
+import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
+import { buildSmallCapDetail, buildSmallCapsView, plainThemeName, type SmallCapRow } from '@/lib/small-caps-view';
+import { getTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import type { SignalRow } from '@/types/scanner';
+
+afterEach(() => {
+  cleanup();
+  refresh.mockReset();
+});
+
+const scan = (symbol: string, score: number, sample: boolean): SignalRow => ({ ...demoDashboardData.signals[0], symbol, score, sample });
+
+const ROWS: SmallCapRow[] = [
+  { symbol: 'AAA', name: 'Alpha Launch', theme: 'space-economy', score: 82, several: true },
+  { symbol: 'BBB', name: 'Beta Reactors', theme: 'nuclear-uranium', score: 76, several: false },
+  { symbol: 'CCC', name: 'Gamma Orbit', theme: 'space-economy', score: 71, several: false },
+  { symbol: 'DDD', name: 'Delta Grid', theme: 'power-grid', score: 66, several: true },
+  { symbol: 'EEE', name: 'Epsilon Fuel', theme: 'nuclear-uranium', score: 59, several: false },
+  { symbol: 'FFF', name: 'Zeta Wires', theme: 'power-grid', score: 52, several: false },
+  { symbol: 'GGG', name: 'Eta Probes', theme: 'space-economy', score: 41, several: false },
+];
+const THEMES = [
+  { slug: 'space-economy', label: 'Space' },
+  { slug: 'power-grid', label: 'Power grid' },
+  { slug: 'nuclear-uranium', label: 'Nuclear' },
+  { slug: 'fusion-energy', label: 'Fusion' },
+];
+
+const rowSymbols = () => Array.from(document.querySelectorAll('li a[href^="/small-caps/"]')).map((a) => a.getAttribute('href'));
+const chip = (name: string) => within(screen.getByRole('group', { name: 'Theme' })).getByText(name);
+
+describe('the small company research, picked out for the screens', () => {
+  it('lists the small and micro companies only, best research score first, with every theme as a chip', () => {
+    const view = buildSmallCapsView([]);
+    const small = scoreThemeCompanies(undefined, {}).filter((c) => c.sizeBucket === 'small' || c.sizeBucket === 'micro');
+    expect(view.rows.map((row) => row.symbol)).toEqual(small.map((c) => c.symbol));
+    expect(view.rows.map((row) => row.score)).toEqual([...view.rows.map((row) => row.score)].sort((a, b) => b - a));
+    expect(view.rows.some((row) => row.symbol === 'NVDA')).toBe(false);
+    expect(view.themes.map((theme) => theme.slug)).toEqual(getThemes().map((theme) => theme.slug));
+    expect(view.themes.find((theme) => theme.slug === 'nuclear-uranium')?.label).toBe('Nuclear');
+    const several = new Set(topConvergence(buildSignalIntelligence({}), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+    expect(view.rows.filter((row) => row.several).map((row) => row.symbol)).toEqual(view.rows.filter((row) => several.has(row.symbol)).map((row) => row.symbol));
+  });
+
+  it.each([true, false])('counts a scan score as price momentum only when the scan row is real (sample=%s)', (sample) => {
+    const unscanned = buildSmallCapDetail('POWL', [])!;
+    const detail = buildSmallCapDetail('POWL', [scan('POWL', 97, sample)])!;
+    const momentum = detail.parts.find((part) => part.name === 'Price momentum')?.value;
+    if (sample) {
+      expect(momentum).toBe('Not measured');
+      expect(detail.score).toBe(unscanned.score);
+      expect(buildSmallCapsView([scan('POWL', 97, true)]).rows.find((row) => row.symbol === 'POWL')?.score).toBe(unscanned.score);
+    } else {
+      expect(momentum).toBe('97');
+      expect(detail.score).not.toBe(unscanned.score);
+    }
+  });
+
+  it('says a failed read of the scan, rather than Not measured', () => {
+    expect(buildSmallCapDetail('POWL', [], true)!.parts.find((part) => part.name === 'Price momentum')?.value).toBe('Data unavailable');
+  });
+
+  it('opens only a small company that is in the research', () => {
+    expect(buildSmallCapDetail('NVDA', [])).toBeNull();
+    expect(buildSmallCapDetail('NOPE', [])).toBeNull();
+    expect(buildSmallCapDetail('powl', [])?.symbol).toBe('POWL');
+  });
+
+  it('writes theme names in plain words', () => {
+    expect(plainThemeName('Nuclear & Uranium')).toBe('Nuclear and uranium');
+    expect(plainThemeName('AGI Infrastructure')).toBe('AGI infrastructure');
+  });
+});
+
+describe('/small-caps', () => {
+  it('opens on the dated notice, the shortlist count, the chips and the top five names', () => {
+    render(<SmallCapsList rows={ROWS} themes={THEMES} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Small Caps');
+    expect(screen.getByText('Small companies, by theme')).toBeTruthy();
+    expect(screen.getByText('Written research to June 2026')).toBeTruthy();
+    expect(screen.getByText("Scores are research scores, not today's scan.")).toBeTruthy();
+    expect(screen.getByText('On the shortlist')).toBeTruthy();
+    expect(screen.getByText('7')).toBeTruthy();
+    expect(screen.getByText('in 3 themes')).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Theme' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['All themes', 'Space', 'Power grid', 'Nuclear', 'Fusion', 'Several signals']);
+    expect(rowSymbols()).toEqual(['/small-caps/AAA', '/small-caps/BBB', '/small-caps/CCC', '/small-caps/DDD', '/small-caps/EEE']);
+    expect(screen.getByText(/Lyra research, written June 2026/)).toBeTruthy();
+    // No primary button on the list: the one gradient is on the opened name.
+    expect(document.querySelectorAll('[class*="lyra-brand-gradient"]')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(rowSymbols()).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+  });
+
+  it('filters by theme, shows a theme with no names, and goes back to all themes', () => {
+    render(<SmallCapsList rows={ROWS} themes={THEMES} />);
+    fireEvent.click(chip('Space'));
+    expect(rowSymbols()).toEqual(['/small-caps/AAA', '/small-caps/CCC', '/small-caps/GGG']);
+    expect(screen.queryByText('On the shortlist')).toBeNull();
+
+    fireEvent.click(chip('Fusion'));
+    expect(screen.getByText('No names in this theme yet')).toBeTruthy();
+    expect(rowSymbols()).toEqual([]);
+    expect(screen.queryByText(/Lyra research, written/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all themes' }));
+    expect(chip('All themes').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('On the shortlist')).toBeTruthy();
+    expect(rowSymbols()).toHaveLength(5);
+  });
+
+  it('lists the names with several signals on their own chip', () => {
+    render(<SmallCapsList rows={ROWS} themes={THEMES} />);
+    fireEvent.click(chip('Several signals'));
+    expect(rowSymbols()).toEqual(['/small-caps/AAA', '/small-caps/DDD']);
+  });
+
+  it('says a failed read under its heading and offers Try again', () => {
+    render(<SmallCapsList rows={[]} themes={[]} failed />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Small Caps');
+    expect(screen.getByText('Data unavailable')).toBeTruthy();
+    expect(screen.getByText('Lyra could not read the small company research.')).toBeTruthy();
+    expect(screen.queryByText('On the shortlist')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps showing the research when the scan cannot be read', async () => {
+    vi.mocked(getDashboardData).mockResolvedValue({ ...demoDashboardData, mode: 'supabase', signals: [], unavailable: true });
+    render(await SmallCapsPage());
+    expect(screen.queryByText('Data unavailable')).toBeNull();
+    expect(rowSymbols()).toHaveLength(5);
+  });
+});
+
+describe('/small-caps/<symbol>', () => {
+  it('shows the score, its six parts, why it matters and the evidence, with one gradient on Open', () => {
+    const detail = buildSmallCapDetail('POWL', [])!;
+    render(<SmallCapName detail={detail} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('POWL');
+    expect(screen.getByText(detail.sub)).toBeTruthy();
+    expect(detail.sub.startsWith('Powell Industries · ')).toBe(true);
+    expect(screen.getByText('Research score · June 2026')).toBeTruthy();
+    expect(screen.getByText(String(detail.score))).toBeTruthy();
+    const scored = within(screen.getByRole('region', { name: 'Research score' }));
+    expect(['Fits the theme', 'Sits at a bottleneck', 'Evidence', 'Price momentum', 'Quality', 'Easy to trade'].map((name) => scored.getByText(name).textContent)).toHaveLength(6);
+    expect(scored.getByText('Not measured')).toBeTruthy();
+    expect(scored.getByText(plainThemeName(getTheme('agi-infrastructure')!.name))).toBeTruthy();
+    expect(screen.getByText('Why it matters')).toBeTruthy();
+    expect(screen.getByText(detail.why)).toBeTruthy();
+    const evidence = within(screen.getByRole('region', { name: 'Evidence' }));
+    expect(evidence.getByText('Disclosed backing')).toBeTruthy();
+    expect(evidence.getByText('Big tech: Hyperscaler data-centre capex')).toBeTruthy();
+    expect(evidence.getByText('Stage')).toBeTruthy();
+    expect(evidence.getByText(/step \d+ of \d+$/)).toBeTruthy();
+
+    expect(screen.getByRole('link', { name: 'See its value chain' }).getAttribute('href')).toBe('/supply-chain?theme=agi-infrastructure');
+    const open = screen.getByRole('link', { name: 'Open POWL' });
+    expect(open.getAttribute('href')).toBe('/tickers/POWL');
+    const gradients = document.querySelectorAll('[class*="lyra-brand-gradient"]');
+    expect(gradients).toHaveLength(1);
+    expect(gradients[0]).toBe(open);
+  });
+
+  it('is a page only for a small company in the research', async () => {
+    vi.mocked(getDashboardData).mockResolvedValue({ ...demoDashboardData, mode: 'solo' });
+    await expect(SmallCapNamePage({ params: Promise.resolve({ symbol: 'NVDA' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+    render(await SmallCapNamePage({ params: Promise.resolve({ symbol: 'powl' }) }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('POWL');
+  });
+});
+
+describe('/supply-chain?theme=', () => {
+  it('opens on the theme a link names, and on the first theme otherwise', () => {
+    render(<SupplyChainGraph initialSlug="power-grid" />);
+    expect(screen.getByText(getTheme('power-grid')!.thesis)).toBeTruthy();
+    cleanup();
+    render(<SupplyChainGraph initialSlug="no-such-theme" />);
+    expect(screen.getByText(getThemes()[0].thesis)).toBeTruthy();
+  });
+});

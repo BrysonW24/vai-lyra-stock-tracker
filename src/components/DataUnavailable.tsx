@@ -51,10 +51,13 @@ export function NothingSyncedYet({
   );
 }
 
-/** Pages that are only meaningful with the live scan or the user's own rows behind them. */
+/**
+ * Pages that are only meaningful with the live scan or the user's own rows behind them. /small-caps is
+ * not here: its research is written into the app, and only the price momentum part comes from the scan.
+ */
 const DATA_ROUTES = [
   '/portfolio', '/watchlist', '/radar', '/wire', '/plan', '/trades', '/tickers', '/twin', '/charts',
-  '/comparison', '/simulation', '/strategy-lab', '/small-caps', '/paper-bot', '/saved',
+  '/comparison', '/simulation', '/strategy-lab', '/paper-bot', '/saved',
 ];
 
 export function needsLiveData(pathname: string): boolean {

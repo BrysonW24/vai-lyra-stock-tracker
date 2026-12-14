@@ -5,6 +5,7 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 /** Real values for the dynamic segments. A new dynamic route must be added here or the suite fails. */
 const DYNAMIC: Record<string, string> = {
   '/ipos/[symbol]': '/ipos/SPCX',
+  '/small-caps/[symbol]': '/small-caps/POWL',
   '/themes/[slug]': '/themes/fusion-energy',
   '/tickers/[symbol]': '/tickers/NVDA',
 };
@@ -17,7 +18,7 @@ const KNOWN_ERRORS: Record<string, RegExp> = {
   '/awards': /React error #418|Hydration|did not match/i,
   '/emerging-winners': /React error #418|Hydration|did not match/i,
 };
-const KNOWN_SIDEWAYS_SCROLL = new Set(['/small-caps']);
+const KNOWN_SIDEWAYS_SCROLL = new Set<string>();
 
 /** Read the page list from the app itself, so a new page is covered the day it lands. */
 function appRoutes(dir = path.join(process.cwd(), 'src', 'app'), prefix = ''): string[] {
