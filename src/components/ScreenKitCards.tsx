@@ -391,7 +391,7 @@ export function WinCard({ title = 'Lesson done', line, track }: { title?: string
         <p className="mt-[6px] text-body text-ink-2">{line}</p>
       </div>
       <div className="px-[16px] pb-[16px]">
-        <p className="pb-[6px] text-xs text-ink-3">{`${track.label} · ${done} of ${of}`}</p>
+        <p className="pb-[6px] text-xs leading-[1.6] text-ink-3">{`${track.label} · ${done} of ${of}`}</p>
         <div
           role="progressbar"
           aria-label={track.label}

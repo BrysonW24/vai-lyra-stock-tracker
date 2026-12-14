@@ -259,7 +259,7 @@ describe('the beginner walkthrough pieces (7, 8, 10), as learn-lesson.html draws
     expect(medal.className).toContain('bg-positive-tint text-positive');
     expect(medal.querySelector('path')?.getAttribute('d')).toBe('M5 12l5 5 9-11');
     expect(screen.getByRole('heading', { name: 'Lesson done' })).toBeTruthy();
-    expect(screen.getByText('Managing emotions · 3 of 5')).toBeTruthy();
+    expect(screen.getByText('Managing emotions · 3 of 5').className).toBe('pb-[6px] text-xs leading-[1.6] text-ink-3');
     const bar = screen.getByRole('progressbar', { name: 'Managing emotions' });
     expect(bar.getAttribute('aria-valuetext')).toBe('3 of 5');
     expect((bar.firstElementChild as HTMLElement).style.width).toBe('60%');
