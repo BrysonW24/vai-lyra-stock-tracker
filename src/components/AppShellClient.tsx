@@ -79,7 +79,7 @@ import { NavCustomizer } from '@/components/NavCustomizer';
 import { getPrimaryHrefs, setPrimaryHrefs, clearPrimaryHrefs, sanitizePrimaries } from '@/lib/nav-prefs';
 import { ExploreMenu, type ExploreBucket, type ExploreItem } from '@/components/ExploreMenu';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
-import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
+import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, VIEW_HINT_SLOT_ID, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
 import { BRIEFING_NAV_LABEL } from '@/lib/nav-labels';
@@ -571,6 +571,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             )}
           </div>
         </header>
+
+        {/* The Simple / Full note opens here, in the page's flow, so it never covers the page.
+            Hidden below 640 with the switch itself. */}
+        <div id={VIEW_HINT_SLOT_ID} className="hidden px-3 sm:block md:px-5" />
 
         {data.generatedFrom === 'demo' && (
           <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-[11px] text-accent md:px-5">

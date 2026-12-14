@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Briefcase } from 'lucide-react';
-import { Action, AppHeader, EmptyState, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
+import { Action, AppHeader, EmptyState, CompareTable, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, ListCard, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 
 afterEach(cleanup);
 
@@ -172,5 +172,66 @@ describe('rulings from the render review', () => {
   it('a wide action fills its row', () => {
     render(<Action wide>Save</Action>);
     expect(screen.getByRole('button').className).toContain('w-full');
+  });
+});
+
+describe('the gaps the screen builds found (14 Dec)', () => {
+  it('draws the headline label and the group label at 12px, never 11', () => {
+    const { container } = render(<><HeadlineFigure label="Your book" value="$12,400" /><GroupLabel>Today</GroupLabel></>);
+    expect(container.innerHTML).not.toContain('text-[11px]');
+    expect(screen.getByText('Your book').className).toContain('text-xs');
+    expect(screen.getByRole('heading', { name: 'Today' }).className).toContain('text-xs');
+  });
+
+  it('gives a ticker row a second line of figures joined by a middle dot, with room below outside its link', () => {
+    render(
+      <ul>
+        <TickerRow
+          symbol="NVDA"
+          company="NVIDIA Corporation"
+          score={61}
+          href="/tickers/NVDA"
+          facts={[{ text: '$182.40', strong: true }, { text: '+1.2% today', tone: 'up' }, { text: 'Level $180.00' }]}
+          below={<button type="button">More</button>}
+        />
+      </ul>,
+    );
+    const item = screen.getByRole('listitem');
+    expect(item.textContent).toContain('$182.40·+1.2% today·Level $180.00');
+    expect(screen.getByText('+1.2% today').className).toContain('text-positive');
+    const link = screen.getByRole('link');
+    expect(link.textContent).not.toContain('$182.40');
+    expect(link.contains(screen.getByRole('button', { name: 'More' }))).toBe(false);
+  });
+
+  it('keeps a ticker row with no second line as it was', () => {
+    render(<ul><TickerRow symbol="AAPL" value="$230.10" /></ul>);
+    expect(screen.getByRole('listitem').className).toBe('');
+  });
+
+  it('keeps the one-line row when below is false, as `open && <More />` gives when shut', () => {
+    const open = false;
+    render(<ul><TickerRow symbol="AAPL" value="$230.10" below={open && <button type="button">More</button>} /></ul>);
+    expect(screen.getByRole('listitem').className).toBe('');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('holds rows in a list card, and a menu row takes an icon tile and an arrow with no value', () => {
+    const { container } = render(
+      <ListCard label="Account">
+        <PlainRow name="Notifications" second="Telegram and email" href="/settings/notifications" icon={Briefcase} chevron />
+      </ListCard>,
+    );
+    expect(screen.getByRole('region', { name: 'Account' }).className).toContain('rounded-panel');
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/settings/notifications');
+    expect(container.querySelectorAll('svg')).toHaveLength(2);
+    expect(container.querySelector('.font-mono')).toBeNull();
+  });
+
+  it('has a good notice for something that worked', () => {
+    render(<Notice kind="good" headline="Check your email." />);
+    const note = screen.getByRole('status');
+    expect(note.className).toContain('bg-positive-tint');
+    expect(note.className).not.toContain('bg-blue-tint');
   });
 });

@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { Search, User, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
-import { brandButtonClass, ghostButtonClass, statLabelClass } from '@/lib/ui';
+import { brandButtonClass, ghostButtonClass } from '@/lib/ui';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
@@ -34,6 +34,9 @@ export function Action({ children, quiet = false, wide = false, className = '', 
 
 const TONE = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink-2' } as const;
 
+/** The kit's small capitals label: 12px, the floor. The older statLabelClass is 11px and stays for old screens. */
+export const kitLabelClass = 'text-xs font-semibold uppercase tracking-[0.14em] text-ink-3';
+
 /** Label, big number, change and one muted line. The caller formats every figure. */
 export function HeadlineFigure({
   label,
@@ -50,7 +53,7 @@ export function HeadlineFigure({
 }) {
   return (
     <div>
-      <p className={statLabelClass}>{label}</p>
+      <p className={kitLabelClass}>{label}</p>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-2 font-mono tabular-nums">
         <span className="min-w-0 break-words text-3xl font-semibold leading-none text-ink">{value}</span>
         {change ? <span className={`text-sm font-semibold ${TONE[tone]}`}>{change}</span> : null}
@@ -67,23 +70,42 @@ export function PlainRow({
   tone = 'flat',
   second,
   href,
+  icon,
+  group = 'desk',
+  chevron = false,
 }: {
   name: string;
-  value: string;
+  /** Leave out for a menu row, which names a place and has no value. */
+  value?: string;
   tone?: keyof typeof TONE;
   second?: string;
   href?: string;
+  /** An icon tile before the name, coloured by its Explore group, as in the Account hub. */
+  icon?: LucideIcon;
+  group?: keyof typeof GROUP;
+  /** The arrow at the end of a row that opens a page. */
+  chevron?: boolean;
 }) {
-  const inside = (
+  const text = (
     <>
       <span className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 break-words text-sm font-semibold text-ink">{name}</span>
-        <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span>
+        {value ? <span className={`shrink-0 font-mono text-sm tabular-nums ${TONE[tone]}`}>{value}</span> : null}
       </span>
       {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
     </>
   );
-  const look = 'flex min-h-11 flex-col justify-center border-b border-line py-1.5 last:border-b-0';
+  const inside =
+    icon || chevron ? (
+      <>
+        {icon ? <IconTile icon={icon} group={group} small={!second} /> : null}
+        <span className="flex min-w-0 flex-1 flex-col justify-center">{text}</span>
+        {chevron ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
+      </>
+    ) : (
+      text
+    );
+  const look = `flex min-h-11 border-b border-line py-1.5 last:border-b-0 ${icon || chevron ? 'items-center gap-3' : 'flex-col justify-center'}`;
   return (
     <li>
       {href ? (
@@ -194,6 +216,8 @@ export function TickerRow({
   note,
   href,
   prefetch,
+  facts,
+  below,
 }: {
   symbol: string;
   company?: string;
@@ -209,6 +233,13 @@ export function TickerRow({
   href?: string;
   /** False for a link built from the reader's own names, so nothing is sent before they choose. */
   prefetch?: boolean;
+  /**
+   * The row's second line, under the logo and name, across the full width: price, move, level and
+   * score, in that order, joined by a middle dot. The caller formats every figure.
+   */
+  facts?: Fact[];
+  /** Anything after the second line: a level bar, a tag, a More. Sits outside the row's link. */
+  below?: ReactNode;
 }) {
   const inside = (
     <>
@@ -228,23 +259,58 @@ export function TickerRow({
       )}
     </>
   );
-  const look = 'flex min-h-[52px] min-w-0 items-center gap-3 border-b border-line py-1.5 last:border-b-0';
+  // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
+  const extra = Boolean(facts?.length) || Boolean(below);
+  const look = `flex min-h-[52px] min-w-0 items-center gap-3 py-1.5 ${extra ? '' : 'border-b border-line last:border-b-0'}`;
+  const head = href ? (
+    <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>
+      {inside}
+    </Link>
+  ) : (
+    <div className={look}>{inside}</div>
+  );
+  if (!extra) return <li>{head}</li>;
   return (
-    <li>
-      {href ? (
-        <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>
-          {inside}
-        </Link>
-      ) : (
-        <div className={look}>{inside}</div>
-      )}
+    <li className="min-w-0 border-b border-line pb-2 last:border-b-0">
+      {head}
+      {facts?.length ? <FactLine facts={facts} /> : null}
+      {below}
     </li>
   );
 }
 
-const NOTICE = { info: 'bg-blue-tint', caution: 'bg-accent-tint', trouble: 'bg-negative/10' } as const;
+/** One figure in a row's second line. `muted` is for words, such as "Reading price". */
+export type Fact = { text: string; tone?: keyof typeof TONE | 'muted'; strong?: boolean };
 
-/** A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once. */
+/** A row's second line: figures joined by a middle dot, wrapping whole, never cut. */
+export function FactLine({ facts }: { facts: Fact[] }) {
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-sm tabular-nums">
+      {facts.map((fact, index) => (
+        <span key={`${index}-${fact.text}`} className="inline-flex items-baseline gap-x-1.5 whitespace-nowrap">
+          {index > 0 ? <span aria-hidden className="text-ink-3">·</span> : null}
+          <span className={`${fact.tone === 'muted' ? 'font-sans text-ink-3' : TONE[fact.tone ?? 'flat']} ${fact.strong ? 'text-base font-semibold text-ink' : ''}`}>{fact.text}</span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** A white card holding a list of rows, with the kit's padding. Give it a name when the page has several. */
+export function ListCard({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <section aria-label={label} className="terminal-panel rounded-panel px-4">
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-accent-tint', trouble: 'bg-negative/10' } as const;
+
+/**
+ * A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once.
+ * `good` is for something that worked ("Check your email"); info is for something to know.
+ */
 export function Notice({
   headline,
   lines,
@@ -287,7 +353,7 @@ export function AppHeader({ onSearch, accountHref = '/account', showName = false
 
 /** A day or section name above a card. */
 export function GroupLabel({ children }: { children: string }) {
-  return <h2 className={statLabelClass}>{children}</h2>;
+  return <h2 className={kitLabelClass}>{children}</h2>;
 }
 
 /** A headline in a list: it may run to two lines, with its source and age small below. */

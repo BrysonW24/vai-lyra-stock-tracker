@@ -106,6 +106,14 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
 - Lock-screen cards, email and Telegram carry the mark and at most one gradient button; their
   frames are not kit pieces.
 - Lanes draw light only: every piece is dark from the tokens.
+- Added from the screen builds (14 Dec): `TickerRow facts` is the row's second line (price, move,
+  level, score, joined by a middle dot) and `below` holds a level bar or More outside the row's link;
+  `ListCard` is the white card a list of rows sits in; `PlainRow icon` and `chevron` make a menu row,
+  with no value; `Notice kind="good"` is for something that worked; labels are `kitLabelClass`,
+  12px (`statLabelClass` is 11px and stays only for screens not yet moved). Already in from the
+  builds: `TextField` error, input, suffix, password and a ReactNode label, `PageHeader mark`,
+  `TickerRow word`, `note` and `prefetch`.
+- The Simple and Full note opens in the page's flow under the header, never over the page.
 - Not built yet: the bottom bar, option card, step progress and Lyra's answer bubble are drawn in
   the mockup `kit.html` and have no component.
 
