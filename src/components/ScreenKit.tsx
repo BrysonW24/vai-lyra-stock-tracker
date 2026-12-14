@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -224,6 +224,9 @@ const GROUP = {
   learn: 'bg-teal-tint text-teal',
 } as const;
 
+/** The Explore group a tile takes its colour from. */
+export type TileGroup = keyof typeof GROUP;
+
 /** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
 export function IconTile({ icon: Icon, group = 'desk', small = false }: { icon: LucideIcon; group?: keyof typeof GROUP; /** For a one-line menu row. */ small?: boolean }) {
   return (
@@ -283,6 +286,9 @@ export function TickerRow({
   href,
   prefetch,
   facts,
+  factsJoin,
+  factsTag,
+  subTone,
   below,
 }: {
   symbol: string;
@@ -290,6 +296,11 @@ export function TickerRow({
   value?: string;
   sub?: string;
   tone?: keyof typeof TONE;
+  /**
+   * Tones the line under the value instead of the value, as the Portfolio render draws a holding:
+   * the value in ink at 16px over "+0.6% today" in green or red at 14px.
+   */
+  subTone?: keyof typeof TONE;
   /** Shown in place of the value. */
   score?: number | null;
   /** "Strong" or "Watch" beside the score chip. */
@@ -304,6 +315,10 @@ export function TickerRow({
    * score, in that order, joined by a middle dot. The caller formats every figure.
    */
   facts?: Fact[];
+  /** How the second line joins its figures: a middle dot, or spaces as the Watchlist render draws it. */
+  factsJoin?: FactJoin;
+  /** A tag at the end of the second line, such as "Near your level". */
+  factsTag?: ReactNode;
   /** Anything after the second line: a level bar, a tag, a More. Sits outside the row's link. */
   below?: ReactNode;
 }) {
@@ -311,14 +326,19 @@ export function TickerRow({
     <>
       <TickerLogo symbol={symbol} companyName={company} size={36} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-semibold text-ink">{symbol}</span>
+        <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
         {note}
       </span>
       {score !== undefined ? (
         <ScoreChip score={score} word={word} />
+      ) : subTone ? (
+        <span className="shrink-0 text-right font-mono tabular-nums">
+          <span className="block text-body font-semibold text-ink">{value}</span>
+          {sub ? <span className={`block text-sub font-semibold ${TONE[subTone]}`}>{sub}</span> : null}
+        </span>
       ) : (
-        <span className={`shrink-0 text-right font-mono text-base font-semibold tabular-nums ${TONE[tone]}`}>
+        <span className={`shrink-0 text-right font-mono text-body font-semibold tabular-nums ${TONE[tone]}`}>
           {value}
           {sub ? <span className="block text-xs font-normal text-ink-3">{sub}</span> : null}
         </span>
@@ -326,7 +346,7 @@ export function TickerRow({
     </>
   );
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
-  const extra = Boolean(facts?.length) || Boolean(below);
+  const extra = Boolean(facts?.length) || Boolean(factsTag) || Boolean(below);
   const look = `flex min-h-[52px] min-w-0 items-center gap-3 py-1.5 ${extra ? '' : 'border-b border-line last:border-b-0'}`;
   const head = href ? (
     <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>
@@ -339,7 +359,7 @@ export function TickerRow({
   return (
     <li className="min-w-0 border-b border-line pb-2 last:border-b-0">
       {head}
-      {facts?.length ? <FactLine facts={facts} /> : null}
+      {facts?.length || factsTag ? <FactLine facts={facts ?? []} join={factsJoin} end={factsTag} /> : null}
       {below}
     </li>
   );
@@ -348,16 +368,49 @@ export function TickerRow({
 /** One figure in a row's second line. `muted` is for words, such as "Reading price". */
 export type Fact = { text: string; tone?: keyof typeof TONE | 'muted'; strong?: boolean };
 
-/** A row's second line: figures joined by a middle dot, wrapping whole, never cut. */
-export function FactLine({ facts }: { facts: Fact[] }) {
+/** How a second line joins its figures. */
+export type FactJoin = 'dot' | 'space';
+
+const factLook = (fact: Fact) =>
+  fact.strong
+    ? 'text-body font-semibold text-ink'
+    : fact.tone === 'muted'
+      ? 'font-sans text-ink-3'
+      : // A figure that moved is semibold, as the renders draw .up and .down.
+        `${TONE[fact.tone ?? 'flat']} ${fact.tone === 'up' || fact.tone === 'down' ? 'font-semibold' : ''}`;
+
+/**
+ * A row's second line, wrapping whole figures, never cutting one. Joined by a middle dot, or by spaces
+ * as the Watchlist render draws it ("$439.91 +0.6% today"). `end` is a tag after the last figure.
+ */
+export function FactLine({ facts, join = 'dot', end }: { facts: Fact[]; join?: FactJoin; end?: ReactNode }) {
+  if (join === 'space') {
+    return (
+      <p className="font-mono text-sub tabular-nums">
+        {facts.map((fact, index) => (
+          <Fragment key={`${index}-${fact.text}`}>
+            {index > 0 ? ' ' : null}
+            <span className={`whitespace-nowrap ${factLook(fact)}`}>{fact.text}</span>
+          </Fragment>
+        ))}
+        {end ? (
+          <>
+            {facts.length ? ' ' : null}
+            <span className="inline-block font-sans">{end}</span>
+          </>
+        ) : null}
+      </p>
+    );
+  }
   return (
-    <p className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-sm tabular-nums">
+    <p className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-sub tabular-nums">
       {facts.map((fact, index) => (
         <span key={`${index}-${fact.text}`} className="inline-flex items-baseline gap-x-1.5 whitespace-nowrap">
           {index > 0 ? <span aria-hidden className="text-ink-3">·</span> : null}
-          <span className={`${fact.tone === 'muted' ? 'font-sans text-ink-3' : TONE[fact.tone ?? 'flat']} ${fact.strong ? 'text-base font-semibold text-ink' : ''}`}>{fact.text}</span>
+          <span className={factLook(fact)}>{fact.text}</span>
         </span>
       ))}
+      {end ? <span className="font-sans">{end}</span> : null}
     </p>
   );
 }

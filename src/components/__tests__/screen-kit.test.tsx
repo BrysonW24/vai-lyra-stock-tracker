@@ -112,6 +112,45 @@ describe('HeadlineFigure', () => {
   });
 });
 
+describe('rows as the Watchlist and Portfolio renders draw them (K3, K4)', () => {
+  it('tones the line under a holding value, keeping the value in ink', () => {
+    render(<ul><TickerRow symbol="MSFT" value="$4,399" sub="+0.6% today" subTone="up" /></ul>);
+    const value = screen.getByText('$4,399');
+    expect(value.className).toContain('text-ink');
+    expect(value.className).toContain('text-body');
+    const move = screen.getByText('+0.6% today');
+    expect(move.className).toContain('text-positive');
+    expect(move.className).toContain('text-sub');
+    expect(move.className).toContain('font-semibold');
+    expect(screen.getByText('MSFT').className).toContain('text-body');
+  });
+
+  it('joins a watch row second line by spaces and ends it with a tag', () => {
+    const { container } = render(
+      <ul>
+        <TickerRow
+          symbol="MSFT"
+          score={68}
+          facts={[{ text: '$439.91', strong: true }, { text: '+0.6% today', tone: 'up' }]}
+          factsJoin="space"
+          factsTag={<Tag kind="caution">Near your level</Tag>}
+        />
+      </ul>,
+    );
+    const line = screen.getByText('Near your level').closest('p') as HTMLElement;
+    expect(line.textContent).toBe('$439.91 +0.6% today Near your level');
+    expect(container.textContent).not.toContain('·');
+    expect(screen.getByText('+0.6% today').className).toContain('font-semibold');
+    expect(screen.getByText('$439.91').className).toContain('text-body');
+  });
+
+  it('keeps the middle dot by default, and draws a tag alone as the second line', () => {
+    render(<ul><TickerRow symbol="NVDA" facts={[{ text: 'score +12' }, { text: 'price -3.1%', tone: 'down' }]} /><TickerRow symbol="AMD" factsTag={<Tag>Held</Tag>} /></ul>);
+    expect(screen.getByText('score +12').closest('p')?.textContent).toContain('·');
+    expect(screen.getByText('Held').closest('p')).not.toBeNull();
+  });
+});
+
 describe('PlainRow', () => {
   it('is a list item with the name, the value and an optional second line', () => {
     render(<ul><PlainRow name="NVDA" value="-3.1%" tone="down" second="Score fell 8 to 61" /><PlainRow name="ADBE" value="Unchanged" /></ul>);

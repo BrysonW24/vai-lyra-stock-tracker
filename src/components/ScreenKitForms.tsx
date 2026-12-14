@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown, ChevronLeft, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, Notice } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, type TileGroup } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -12,10 +12,14 @@ import { Toggle } from '@/components/Toggle';
  */
 
 /**
- * The kit's .field box: 48px, the control radius, its example at the box's 16px as the renders draw it (the app's
- * other placeholders stay small). Focus is a 1.5px blue border in a 4px blue-tint ring; an error keeps a 1.5px red border.
+ * The kit's .field box on the control radius, its example at the box's 16px as the renders draw it (the app's
+ * other placeholders stay small). 48px tall (sign in, setup), or 44px compact (Watchlist, alerts). Focus is a
+ * 1.5px blue border in a 4px blue-tint ring; an error keeps a 1.5px red border.
  */
-const FIELD = 'h-[48px] w-full rounded-control bg-panel px-[12px] text-body text-ink outline-none transition placeholder:text-body focus:ring-4 focus:ring-blue-tint';
+const FIELD = 'w-full rounded-control bg-panel px-[12px] text-body text-ink outline-none transition placeholder:text-body focus:ring-4 focus:ring-blue-tint';
+const FIELD_TALL = 'h-[48px]';
+/** The Watchlist and alerts renders' .field: a 44px box, what is typed in semibold, the example not. */
+const FIELD_COMPACT = 'h-11 font-semibold placeholder:font-normal';
 const FIELD_CALM = 'border border-line-strong focus:border-[1.5px] focus:border-blue';
 const FIELD_ERROR = 'border-[1.5px] border-negative';
 const LABEL = 'mb-[4px] block text-sub font-semibold text-ink';
@@ -117,6 +121,9 @@ export function TextField({
   placeholder,
   input,
   suffix,
+  compact = false,
+  hideLabel = false,
+  below,
 }: {
   label: ReactNode;
   value: string;
@@ -127,16 +134,39 @@ export function TextField({
   type?: 'text' | 'email' | 'number' | 'search' | 'password';
   inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
   placeholder?: string;
-  /** Anything else the box needs: name, autoComplete, pattern. */
-  input?: Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'autoComplete' | 'pattern'>;
+  /** Anything else the box needs: name, autoComplete, pattern, and what a suggestion list needs. */
+  input?: Pick<
+    InputHTMLAttributes<HTMLInputElement>,
+    | 'name'
+    | 'autoComplete'
+    | 'pattern'
+    | 'required'
+    | 'maxLength'
+    | 'autoCapitalize'
+    | 'enterKeyHint'
+    | 'onFocus'
+    | 'onBlur'
+    | 'onKeyDown'
+    | 'role'
+    | 'aria-expanded'
+    | 'aria-controls'
+    | 'aria-activedescendant'
+    | 'aria-autocomplete'
+  >;
   /** A control inside the box on the right, such as "Show". */
   suffix?: ReactNode;
+  /** The 44px box of a one-line add row (Watchlist, alerts): what is typed reads semibold. */
+  compact?: boolean;
+  /** Keeps the label for screen readers only, where the box's example names it ("Ticker"). */
+  hideLabel?: boolean;
+  /** Something anchored under the box, such as a suggestion list placed `absolute top-full`. */
+  below?: ReactNode;
 }) {
   const id = useId();
   const note = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div>
-      <label htmlFor={id} className={LABEL}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
         {label}
       </label>
       <span className="relative block">
@@ -150,9 +180,10 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={note}
           onChange={(event) => onChange(event.target.value)}
-          className={`${FIELD} ${error ? FIELD_ERROR : FIELD_CALM} ${suffix ? 'pr-16' : ''}`}
+          className={`${FIELD} ${error ? FIELD_ERROR : FIELD_CALM} ${compact ? FIELD_COMPACT : FIELD_TALL} ${suffix ? 'pr-16' : ''}`}
         />
         {suffix ? <span className="absolute right-1 top-0 flex h-full items-center">{suffix}</span> : null}
+        {below}
       </span>
       {error ? (
         <span id={`${id}-error`} role="alert" className={ERROR}>
@@ -190,7 +221,7 @@ export function SelectField<T extends string>({
         {label}
       </label>
       <span className="relative block">
-        <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} ${FIELD_CALM} appearance-none pr-9`}>
+        <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} ${FIELD_TALL} ${FIELD_CALM} appearance-none pr-9`}>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -269,21 +300,52 @@ export function Chips<T extends string>({
   );
 }
 
-/** A row that opens to show one or two more lines. */
-export function OpeningRow({ name, children, open, second }: { name: string; children: ReactNode; open?: boolean; /** A line under the name while closed. */ second?: string }) {
+/**
+ * A row that opens to show one or two more lines. `icon` puts a tile before the name (the Portfolio
+ * render's "How your book is split"); `chevron="right"` draws its right-pointing mark, turned down
+ * while open. The default points down, as the Updates render draws it.
+ */
+export function OpeningRow({
+  name,
+  children,
+  open,
+  second,
+  icon,
+  group = 'desk',
+  chevron = 'down',
+}: {
+  name: string;
+  children: ReactNode;
+  open?: boolean;
+  /** A line under the name while closed. */
+  second?: string;
+  icon?: LucideIcon;
+  group?: TileGroup;
+  chevron?: 'down' | 'right';
+}) {
+  const Mark = chevron === 'right' ? ChevronRight : ChevronDown;
+  const turn = chevron === 'right' ? 'group-open:rotate-90' : 'group-open:rotate-180';
+  const title = second ? (
+    <span className="min-w-0 py-2">
+      <span className="block">{name}</span>
+      <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open:hidden">{second}</span>
+    </span>
+  ) : (
+    <span className="min-w-0">{name}</span>
+  );
   return (
     <li className="border-b border-line last:border-b-0">
       <details open={open} className="group">
-        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
-          {second ? (
-            <span className="min-w-0 py-2">
-              <span className="block">{name}</span>
-              <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open:hidden">{second}</span>
+        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          {icon ? (
+            <span className="flex min-w-0 items-center gap-[12px]">
+              <IconTile icon={icon} group={group} />
+              {title}
             </span>
           ) : (
-            name
+            title
           )}
-          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
+          <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
       </details>

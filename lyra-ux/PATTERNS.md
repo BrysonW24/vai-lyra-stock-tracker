@@ -138,6 +138,14 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   optional button and a link. `SourceLine words` is the screen's own words then "How it works", with
   no disclaimer; the link follows a full stop with a space, otherwise a middle dot. The small-capitals
   label is tracked at 0.08em, as all 100 renders draw it.
+- Rows for Watchlist and Portfolio (K3, K4, K7, K8): `TickerRow subTone` keeps a holding's value in
+  ink at 16px and tones the line under it at 14px ("+0.6% today"). `factsJoin="space"` joins the second
+  line by spaces as the Watchlist render does, and `factsTag` ends it with a tag; Saved keeps the
+  middle dot, the default. A figure that moved is semibold, as the renders draw .up and .down.
+  `OpeningRow icon` puts a tile before the name and `chevron="right"` draws Portfolio's right mark,
+  turned down while open; Updates keeps the down mark. `TextField compact` is the 44px add-row box
+  with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
+  anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

@@ -2,6 +2,7 @@
 /** The kit's controls and page furniture. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Briefcase } from 'lucide-react';
 import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
 
 afterEach(cleanup);
@@ -88,6 +89,46 @@ describe('the sign-in pieces (auth renders, 15 Dec)', () => {
     expect(pin.className).toContain('border-negative');
     expect(pin.className).not.toContain('border-line-strong');
     expect(screen.getByRole('alert').className).toContain('text-xs');
+  });
+});
+
+describe('the Watchlist and Portfolio pieces (K7, K8)', () => {
+  it('opens a row with an icon tile and a right-pointing mark that turns down while open', () => {
+    const { container } = render(<ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example</OpeningRow></ul>);
+    const summary = container.querySelector('summary') as HTMLElement;
+    expect(summary.querySelector('[aria-hidden].bg-positive-tint')).not.toBeNull();
+    expect(summary.querySelector('svg.lucide-chevron-right')?.getAttribute('class')).toContain('group-open:rotate-90');
+    expect(summary.className).toContain('text-body');
+  });
+
+  it('keeps the down mark by default', () => {
+    const { container } = render(<ul><OpeningRow name="Lyra's read">Example</OpeningRow></ul>);
+    expect(container.querySelector('summary svg.lucide-chevron-down')).not.toBeNull();
+  });
+
+  it('draws a compact add-row box: 44px, label for screen readers only, handlers and a list under it', () => {
+    const keyed = vi.fn();
+    render(
+      <TextField
+        label="Ticker"
+        hideLabel
+        compact
+        placeholder="Ticker"
+        value="NV"
+        onChange={() => undefined}
+        input={{ role: 'combobox', 'aria-expanded': true, 'aria-controls': 'picks', onKeyDown: keyed }}
+        below={<ul id="picks" role="listbox"><li role="option" aria-selected="false">NVDA</li></ul>}
+      />,
+    );
+    const box = screen.getByRole('combobox', { name: 'Ticker' });
+    expect(box.className).toContain('h-11');
+    expect(box.className).not.toContain('h-[48px]');
+    expect(box.className).toContain('font-semibold');
+    expect(box.className).toContain('placeholder:font-normal');
+    expect(screen.getByText('Ticker', { selector: 'label' }).className).toContain('sr-only');
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(keyed).toHaveBeenCalledOnce();
+    expect(box.parentElement?.contains(screen.getByRole('listbox'))).toBe(true);
   });
 });
 
