@@ -1,5 +1,6 @@
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
-import { Cpu, Gauge, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
 
 /**
  * In-app "How Lyra Works" explainer - a readable, grounded walk through the decision process:
@@ -152,6 +153,27 @@ export function HowLyraWorks() {
           the top and how to frame them. The AI reasons about the policy once, when you say it; the
           engine then runs that policy for free on every hourly brief. It reshapes what you look at,
           never crossing into &quot;buy this / sell that&quot; - Lyra stays research, not advice.
+        </p>
+      </Section>
+
+      <Section icon={Layers} title="8. The small company research (Small Caps)">
+        <p>
+          Small Caps ranks the small and micro companies in Lyra&apos;s written research, which runs to{' '}
+          {RESEARCH_AS_OF} and is not a live feed.
+        </p>
+        <p>
+          Each research score is built from six parts you can open on a name: how directly it fits its
+          theme, how hard its step in the supply chain is to replace, the evidence on record, price
+          momentum, financial quality and how easy it is to trade.
+        </p>
+        <p>The theme&apos;s own capital flow and confidence count too, and a penalty for crowding, hype and dilution is taken off.</p>
+        <p>
+          Only price momentum comes from the scan, and only for a name the scan covers; otherwise that part
+          is left out and the rest rescaled, so no score rests on a placeholder.
+        </p>
+        <p>
+          Several signals marks a name where two or more independent kinds of signal meet, such as a
+          bottleneck, a government award, an institutional holder or a capital event.
         </p>
       </Section>
 
