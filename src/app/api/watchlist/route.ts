@@ -25,6 +25,13 @@ interface AddWatchlistRequest {
   notes?: string;
 }
 
+interface EditWatchlistRequest {
+  id: string;
+  targetPrice?: number | string;
+  targetSignalScore?: number | string;
+  notes?: string;
+}
+
 interface DeleteWatchlistRequest {
   id: string;
 }
@@ -38,6 +45,12 @@ const demoResponse = () =>
     },
     { status: 200 },
   );
+
+/** A database or runtime message is for the log, never for the reader. */
+const plain = (sentence: string, detail: unknown) => {
+  console.error('api/watchlist', detail);
+  return sentence;
+};
 
 const unauthenticated = () =>
   NextResponse.json({ ok: false, error: 'Sign in to save your watchlist.' }, { status: 401 });
@@ -106,43 +119,111 @@ export async function POST(request: NextRequest) {
     // Best-effort: a miss leaves the columns null, which the twin model tolerates.
     const snapshot = await stateAtAdd(symbol);
 
-    const { data, error } = await supabase
+    const values = {
+      target_price: targetPrice,
+      target_signal_score: targetSignalScore,
+      rsi_min: rsiMin,
+      rsi_max: rsiMax,
+      require_macd_histogram_rising: body.requireMacdHistogramRising === true,
+      require_volume_ratio: requireVolumeRatio,
+      reference_price: referencePrice,
+      movement_alert_pcts: movementAlertPcts,
+      notes: body.notes || null,
+      is_active: true,
+      signal_score_at_add: snapshot.signalScore,
+      lifecycle_stage_at_add: snapshot.lifecycleStage,
+      backing_strength_at_add: snapshot.backingStrength,
+    };
+    let { data, error } = await supabase
       .from('watchlist_items')
-      .insert([
-        {
-          user_id: user.id,
-          symbol,
-          target_price: targetPrice,
-          target_signal_score: targetSignalScore,
-          rsi_min: rsiMin,
-          rsi_max: rsiMax,
-          require_macd_histogram_rising: body.requireMacdHistogramRising === true,
-          require_volume_ratio: requireVolumeRatio,
-          reference_price: referencePrice,
-          movement_alert_pcts: movementAlertPcts,
-          notes: body.notes || null,
-          is_active: true,
-          signal_score_at_add: snapshot.signalScore,
-          lifecycle_stage_at_add: snapshot.lifecycleStage,
-          backing_strength_at_add: snapshot.backingStrength,
-        },
-      ])
+      .insert([{ user_id: user.id, symbol, ...values }])
       .select()
       .single();
 
+    // Remove only switches a row off, and (user_id, symbol) stays unique: adding the name again
+    // switches that row back on as a new add.
+    if (error?.code === '23505') {
+      const now = new Date().toISOString();
+      const again = await supabase
+        .from('watchlist_items')
+        .update({ ...values, alert_enabled: true, created_at: now, updated_at: now, target_price_set_at: targetPrice === null ? null : now })
+        .eq('user_id', user.id)
+        .eq('symbol', symbol)
+        .eq('is_active', false)
+        .select()
+        .maybeSingle();
+      if (again.error) error = again.error;
+      else if (again.data) {
+        data = again.data;
+        error = null;
+        // Steps the old reference price was already past do not carry over. Its own write, so a
+        // database without the column (migration 113) still takes the add.
+        await supabase.from('watchlist_items').update({ move_steps_already_past: null }).eq('id', again.data.id).eq('user_id', user.id);
+      }
+    }
+
     if (error) {
-      let friendlyError = error.message || 'Failed to add watchlist item';
+      let friendlyError: string;
       if (error.message?.includes('unique') || error.code === '23505') {
         friendlyError = `Ticker "${symbol}" is already in your watchlist. Nothing was changed: your earlier rule is kept. Remove it first to set a new one.`;
       } else if (error.message?.includes('foreign key') || error.code === '23503') {
         friendlyError = `Ticker "${symbol}" is not supported or could not be initialised.`;
+      } else {
+        friendlyError = plain('Could not add that name, try again.', error);
       }
       return NextResponse.json({ ok: false, error: friendlyError }, { status: 400 });
     }
 
     return NextResponse.json({ ok: true, data });
   } catch (err) {
-    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });
+  }
+}
+
+/** Change a watched name's level, score or note. Nothing else on the row is touched. */
+// A left-out field resets (score to the default, note and level cleared): the form always sends all three.
+export async function PATCH(request: NextRequest) {
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) return demoResponse();
+
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData.user;
+    if (!user) return unauthenticated();
+
+    const body = (await request.json()) as EditWatchlistRequest;
+    if (!body.id) {
+      return NextResponse.json({ ok: false, error: 'Missing required field: id' }, { status: 400 });
+    }
+    // An empty box clears the price level.
+    const typedPrice = String(body.targetPrice ?? '').trim();
+    const targetPrice = typedPrice === '' ? null : Number(typedPrice);
+    if (targetPrice !== null && !(Number.isFinite(targetPrice) && targetPrice > 0)) {
+      return NextResponse.json({ ok: false, error: 'targetPrice must be a positive number' }, { status: 400 });
+    }
+    const resolvedScore = resolveTargetSignalScore(body.targetSignalScore);
+    if ('error' in resolvedScore) {
+      return NextResponse.json({ ok: false, error: resolvedScore.error }, { status: 400 });
+    }
+
+    const { data, error } = await supabase
+      .from('watchlist_items')
+      .update({ target_price: targetPrice, target_signal_score: resolvedScore.value, notes: body.notes || null, updated_at: new Date().toISOString() })
+      .eq('id', body.id)
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      return NextResponse.json({ ok: false, error: plain('Could not save that change, try again.', error) }, { status: 400 });
+    }
+    if (!data) {
+      return NextResponse.json({ ok: false, error: 'That name is no longer on your watchlist.' }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, data });
+  } catch (err) {
+    return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });
   }
 }
 
@@ -167,11 +248,11 @@ export async function DELETE(request: NextRequest) {
       .eq('user_id', user.id);
 
     if (error) {
-      return NextResponse.json({ ok: false, error: error.message || 'Failed to remove watchlist item' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: plain('Could not remove that name, try again.', error) }, { status: 400 });
     }
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });
   }
 }

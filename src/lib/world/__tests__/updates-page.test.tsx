@@ -11,7 +11,7 @@ const fixtures = vi.hoisted(() => ({
 
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
-vi.mock('@/lib/updates/store', () => ({ updatesAvailable: () => true, loadLatestRead: async () => fixtures.read }));
+vi.mock('@/lib/updates/store', () => ({ updatesAvailable: () => true, loadLatestRead: async () => fixtures.read, loadFacts: async () => null }));
 vi.mock('@/lib/world/fetch', () => ({ getWorldSnapshot: () => new Promise(() => undefined) }));
 
 import UpdatesPage from '@/app/updates/page';

@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
 
+// An account row carries Remove, which reads the page again.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
 

@@ -315,3 +315,18 @@ describe('a ticker Lyra has retired', () => {
     expect(lookupMarketQuote).not.toHaveBeenCalled();
   });
 });
+
+describe('an account watch level changed since the last scan', () => {
+  it('gives the gap and state against the new level, not the stored ones', async () => {
+    const scanned = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    tables.watchlist_items = { data: [{ id: 'w1', symbol: 'ZZZ', target_price: 50, target_price_set_at: new Date().toISOString(), target_signal_score: 60, is_active: true }], error: null };
+    tables.watchlist_signal_overlay = {
+      data: [{ watchlist_item_id: 'w1', symbol: 'ZZZ', candle_time: scanned, created_at: scanned, current_price: 100, distance_to_target_price_pct: 0, signal_score: 40, signal_status: 'watch', watchlist_trigger_state: 'triggered', explanation: null }],
+      error: null,
+    };
+    const [row] = (await getDashboardData()).watchlist;
+    expect(row.id).toBe('w1');
+    expect(row.distanceToTarget).toBe(100);
+    expect(row.triggerState).toBe('not_ready');
+  });
+});

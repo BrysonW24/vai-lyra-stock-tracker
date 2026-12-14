@@ -138,6 +138,8 @@ type WatchlistOverlayRecord = {
   watchlist_item_id: string | null;
   symbol: string;
   candle_time: string;
+  /** When the scan wrote the row. */
+  created_at?: string | null;
   current_price: number | null;
   distance_to_target_price_pct: number | null;
   signal_score: number | null;
@@ -488,14 +490,17 @@ function mapWatchlist(
       const level = reading ? reading.level : null;
       const unchecked = reading !== null && level === null;
       const distance = level !== null && Number.isFinite(currentPrice) ? ((currentPrice - level) / level) * 100 : Number.NaN;
+      // A level changed since the scan wrote its overlay: the stored gap and state are about the old one.
+      const moved = Boolean(item.target_price_set_at && overlay?.created_at && Date.parse(overlay.created_at) < Date.parse(item.target_price_set_at));
       // The scanner's state may have been reached against the level as typed: hold it to the level read here.
       let triggerState = scanState;
       if (unchecked) triggerState = scanState === 'invalidated' ? scanState : 'not_ready';
-      else if (reading?.state === 'converted') {
+      else if (reading?.state === 'converted' || (moved && level !== null)) {
         if (scanState === 'triggered' && !(currentPrice <= (level as number))) triggerState = distance > 0 && distance <= APPROACHING_WITHIN_PCT ? 'approaching' : 'not_ready';
         if (scanState === 'missed' && !(currentPrice > (level as number) * 1.15)) triggerState = 'not_ready';
       }
       return {
+        ...(item.id ? { id: item.id } : {}),
         symbol: item.symbol,
         companyName: ticker?.companyName ?? signal?.companyName ?? item.symbol,
         category: ticker?.category ?? ticker?.sector ?? 'Tracked',
@@ -505,7 +510,7 @@ function mapWatchlist(
         currentPrice,
         dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes.get(item.symbol)?.changePercent),
         distanceToTarget:
-          reading?.state === 'as_set' ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' ? distance : Number.NaN,
+          reading?.state === 'as_set' && !moved ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' || reading?.state === 'as_set' ? distance : Number.NaN,
         // The Setup column follows the same recomputed signal as the name page. The
         // owner's stored overlay still decides the alert, so expose that score too
         // when its scan basis differs instead of silently showing one as the other.

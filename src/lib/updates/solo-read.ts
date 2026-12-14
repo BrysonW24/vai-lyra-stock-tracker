@@ -12,6 +12,7 @@ import { cacheGet, cacheSet } from '@/lib/cache';
 import { computeSessionFacts, currentSession, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
 import { pricesOfListed } from '@/lib/scan-coverage';
 import { describeMove, formatMove, moveSide } from '@/lib/updates/flat-band';
+import { sessionView, type SessionView } from '@/lib/updates/session-view';
 import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
 
 /**
@@ -28,7 +29,7 @@ export interface CloseSetups {
 }
 
 /** Solo's read: the published shape, plus the setups behind its figures. */
-export type SoloRead = PublishedRead & { closeSetups?: CloseSetups };
+export type SoloRead = PublishedRead & { closeSetups?: CloseSetups; view?: SessionView };
 
 const TTL = 4 * 86_400;
 /** After a failed attempt, how long before the price source is asked about every name again. */
@@ -98,6 +99,7 @@ export function composeSoloRead(facts: SessionFacts): SoloRead {
     proseNote: null,
     writer: null,
     closeSetups: closeSetupsOf(facts),
+    view: sessionView(facts, 'solo'),
   };
 }
 
@@ -115,7 +117,8 @@ async function work(): Promise<SoloRead | null> {
   // older build, or written while prices were behind) is worked out again, not shown for days.
   // A `behind` wrapper is this code's own short retry entry (below), good only for its few minutes.
   if (kept && 'behind' in kept) return kept.behind;
-  if (kept && ('failed' in kept || kept.session === session)) return 'failed' in kept ? null : kept;
+  // One kept by a build without the rows is worked out again, so the page draws them.
+  if (kept && ('failed' in kept || (kept.session === session && kept.view))) return 'failed' in kept ? null : kept;
   const result = await computeSessionFacts();
   const read = result.ok ? composeSoloRead(result.facts) : null;
   // Row 492: on 10 Dec this kept a read of Friday 4 December for four days under the key for the 9th,
