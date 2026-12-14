@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The confirm card says the typed count and price, and Confirm sends exactly those. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 
@@ -40,6 +40,19 @@ async function toCard(action: Record<string, unknown>, logged: Record<string, un
 const confirm = () => fireEvent.click(screen.getByText('Confirm', { selector: 'button' }));
 
 describe('ChatWidget trade card', () => {
+  it('keeps one gradient button: Send until a card is open, then only the newest Confirm', async () => {
+    const gradient = () => [...document.querySelectorAll('[class*="brand-gradient"]')];
+    await toCard({ notional: 500 }, {});
+    expect(gradient()).toEqual([screen.getByText('Confirm', { selector: 'button' })]);
+    const box = screen.getByLabelText('Message to Lyra');
+    fireEvent.change(box, { target: { value: 'log it again' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(screen.getAllByText('Confirm', { selector: 'button' })).toHaveLength(2));
+    expect(gradient()).toEqual([screen.getAllByText('Confirm', { selector: 'button' })[1]]);
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(gradient()).toEqual([screen.getByRole('button', { name: 'Send' })]);
+  });
+
   it('says the typed count and price before and after Confirm, and posts them', async () => {
     const saved = await toCard({ notional: 123.5, typedShares: 1000, typedPrice: 0.1235 }, { id: 'log-1', quantity: 1000, fillPrice: 0.1235 });
     expect(screen.getByText("Records 1,000 shares at $0.1235, with today's date.")).toBeTruthy();

@@ -526,6 +526,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   ];
   const inCategory = (categories.find((c) => c.label === category) ?? categories[0]).questions.filter((q) => !starters.some((s) => s.q === q));
 
+  // One gradient primary at a time: the newest open confirm card takes it, otherwise Send has it.
+  const openCard = messages.reduce((at, m, i) => (m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running' || m.actionStatus === 'failed') ? i : at), -1);
+
   const composer = (
     <div
       className={`flex items-end gap-2 rounded-panel border bg-panel p-1.5 pl-3 ${empty ? 'border-blue-focus ring-4 ring-blue-tint' : 'border-line-strong focus-within:border-blue-focus'}`}
@@ -549,7 +552,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         onClick={() => send(input)}
         disabled={!input.trim() || status === 'sending' || checkingRuntime}
         aria-label="Send"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-cell bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-cell transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          openCard < 0 ? 'bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105' : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
+        }`}
       >
         {status === 'sending' ? <Loader2 size={ICON.body} className="animate-spin" /> : <ArrowUp size={ICON.body} />}
       </button>
@@ -716,7 +721,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   <div
                     className={
                       m.role === 'user'
-                        ? 'min-w-0 [overflow-wrap:anywhere] max-w-[85%] rounded-2xl rounded-br-sm bg-[image:var(--lyra-brand-gradient)] px-3.5 py-2.5 text-base font-medium leading-snug text-[color:var(--lyra-on-brand)]'
+                        ? 'min-w-0 [overflow-wrap:anywhere] max-w-[85%] rounded-2xl rounded-br-sm bg-blue-tint px-3.5 py-2.5 text-base font-medium leading-snug text-ink'
                         : 'min-w-0 [overflow-wrap:anywhere] w-full rounded-panel border border-line bg-panel p-4 text-base leading-relaxed text-ink'
                     }
                   >
@@ -760,7 +765,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                             )}
                             {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null, positiveDraft(m.qty) && positiveDraft(m.price) ? { shares: positiveDraft(m.qty)!, price: positiveDraft(m.price)! } : null)}</p>}
                             <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
-                            <Action wide onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-2">
+                            <Action wide quiet={i !== openCard} onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-2">
                               {m.actionStatus === 'running' ? <Loader2 size={ICON.small} className="animate-spin" /> : <Check size={ICON.small} />} Confirm
                             </Action>
                             {m.actionStatus === 'failed' && <span role="alert" className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
