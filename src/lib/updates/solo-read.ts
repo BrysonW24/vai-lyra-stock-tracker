@@ -99,7 +99,7 @@ export function composeSoloRead(facts: SessionFacts): SoloRead {
     proseNote: null,
     writer: null,
     closeSetups: closeSetupsOf(facts),
-    view: sessionView(facts, 'status'),
+    view: sessionView(facts, 'solo'),
   };
 }
 

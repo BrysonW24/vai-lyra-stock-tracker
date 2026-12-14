@@ -73,7 +73,7 @@ export default async function UpdatesPage() {
 async function viewFor(read: PublishedRead) {
   try {
     const facts = await loadFacts(read.session);
-    return facts && facts.hash === read.factsHash ? sessionView(facts, 'score') : null;
+    return facts && facts.hash === read.factsHash ? sessionView(facts, 'worker') : null;
   } catch {
     return null;
   }

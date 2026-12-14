@@ -1,38 +1,34 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SessionRow } from '@/lib/updates/facts';
 import { sessionView } from '@/lib/updates/session-view';
 
-const row = (symbol: string, category: string, close: number, now: [number, string], before: [number, string]): SessionRow => ({
-  symbol,
-  category,
-  stock_signals: [now, before].map(([signal_score, signal_status]) => ({ candle_time: '', signal_score, signal_status, volume_ratio: null })),
-  stock_candles: [close, 100].map((value) => ({ candle_time: '', close: value })),
-});
-
-const rows = [
-  row('AAA', 'semiconductor', 110, [80, 'strong_setup'], [60, 'watchlist_setup']),
-  row('BBB', 'semiconductor', 101, [90, 'strong_setup'], [85, 'strong_setup']),
-  row('CCC', 'semiconductor', 100.01, [50, 'no_signal'], [76, 'watchlist_setup']),
-  row('DDD', 'software', 92, [40, 'no_signal'], [78, 'strong_setup']),
-];
+/** The same file tests/test_session_view_counts.py gives the worker: one odd row of each kind. */
+const { rows, expected } = JSON.parse(readFileSync('tests/fixtures/session_view_rows.json', 'utf8')) as {
+  rows: SessionRow[];
+  expected: { names: number; up: number; down: number; flat: number; middle: number; strong: string[]; new: string[]; left: string[]; rises: string[]; falls: string[]; groups: [string, number][] };
+};
+const symbols = (names: Array<{ symbol: string }>) => names.map((name) => name.symbol);
 
 describe('the figures Updates draws as rows', () => {
-  it('counts the session by the flat band and takes the middle move', () => {
-    const view = sessionView({ rows }, 'status');
-    expect([view.up, view.down, view.flat, view.names]).toEqual([2, 1, 1, 4]);
-    expect(view.middle).toBeCloseTo(0.505, 3);
-    expect(view.rises.map((name) => name.symbol)).toEqual(['AAA', 'BBB']);
-    expect(view.falls.map((name) => name.symbol)).toEqual(['DDD']);
+  it('counts the published read by the worker rules', () => {
+    const view = sessionView({ rows }, 'worker');
+    expect([view.names, view.up, view.down, view.flat]).toEqual([expected.names, expected.up, expected.down, expected.flat]);
+    expect(view.middle).toBeCloseTo(expected.middle, 2);
+    expect(symbols(view.strong)).toEqual(expected.strong);
+    expect(symbols(view.strong.filter((name) => name.isNew))).toEqual(expected.new);
+    expect(symbols(view.left)).toEqual(expected.left);
+    expect(symbols(view.rises)).toEqual(expected.rises);
+    expect(symbols(view.falls)).toEqual(expected.falls);
+    expect(view.groups.map((group) => [group.name, Math.round(group.mean * 100) / 100])).toEqual(expected.groups);
   });
 
-  it('averages only a group with three names or more', () => {
-    expect(sessionView({ rows }, 'status').groups).toEqual([{ name: 'Semiconductors', mean: expect.closeTo(3.67, 2) }]);
-  });
-
-  it('says new and left the way the words above the rows do: by score for the published read, by status for Solo', () => {
-    const published = sessionView({ rows }, 'score');
-    expect(published.strong.map((name) => [name.symbol, name.isNew])).toEqual([['BBB', false], ['AAA', true]]);
-    expect(published.left.map((name) => name.symbol)).toEqual(['CCC', 'DDD']);
-    expect(sessionView({ rows }, 'status').left.map((name) => name.symbol)).toEqual(['DDD']);
+  it('counts Solo by its own read, with no move on a previous close of zero or none', () => {
+    const view = sessionView({ rows }, 'solo');
+    expect(view.names).toBe(rows.length);
+    expect(symbols([...view.rises, ...view.falls])).not.toContain('ZERO');
+    expect(symbols([...view.rises, ...view.falls])).not.toContain('NONE');
+    // Strong the session before goes by status for Solo, so CCC (76, on watch) did not leave.
+    expect(symbols(view.left)).toEqual(['DDD']);
   });
 });

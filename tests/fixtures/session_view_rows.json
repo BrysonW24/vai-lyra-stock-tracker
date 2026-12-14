@@ -1,0 +1,291 @@
+{
+  "about": "Read by src/lib/updates/__tests__/session-view.test.ts and tests/test_session_view_counts.py: the page and the worker must count these rows the same.",
+  "rows": [
+    {
+      "symbol": "AAA",
+      "category": "semiconductor",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 80,
+          "signal_status": "strong_setup",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 60,
+          "signal_status": "watchlist_setup",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 110
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": 100
+        }
+      ]
+    },
+    {
+      "symbol": "BBB",
+      "category": "semiconductor",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 90,
+          "signal_status": "strong_setup",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 85,
+          "signal_status": "strong_setup",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 101
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": 100
+        }
+      ]
+    },
+    {
+      "symbol": "CCC",
+      "category": "semiconductor",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 50,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 76,
+          "signal_status": "watchlist_setup",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 100.01
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": 100
+        }
+      ]
+    },
+    {
+      "symbol": "DDD",
+      "category": "software",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 40,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 78,
+          "signal_status": "strong_setup",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 92
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": 100
+        }
+      ]
+    },
+    {
+      "symbol": "EEE",
+      "category": "software",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 30,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 20,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 103
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": 100
+        }
+      ]
+    },
+    {
+      "symbol": "GAP",
+      "category": "software",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 88,
+          "signal_status": "strong_setup",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 20,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 150
+        },
+        {
+          "candle_time": "2026-12-09T21:00:00.000Z",
+          "close": 100
+        }
+      ]
+    },
+    {
+      "symbol": "EARLY",
+      "category": "semiconductor",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T17:00:00.000Z",
+          "signal_score": 95,
+          "signal_status": "strong_setup",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 90,
+          "signal_status": "strong_setup",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T17:00:00.000Z",
+          "close": 200
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": 100
+        }
+      ]
+    },
+    {
+      "symbol": "ZERO",
+      "category": "semiconductor",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 10,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 10,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 120
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": 0
+        }
+      ]
+    },
+    {
+      "symbol": "NONE",
+      "category": "software",
+      "stock_signals": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "signal_score": 10,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "signal_score": 10,
+          "signal_status": "no_signal",
+          "volume_ratio": null
+        }
+      ],
+      "stock_candles": [
+        {
+          "candle_time": "2026-12-11T21:00:00.000Z",
+          "close": 130
+        },
+        {
+          "candle_time": "2026-12-10T21:00:00.000Z",
+          "close": null
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "names": 8,
+    "up": 3,
+    "down": 1,
+    "flat": 1,
+    "middle": 1.0,
+    "strong": [
+      "BBB",
+      "GAP",
+      "AAA"
+    ],
+    "new": [
+      "GAP",
+      "AAA"
+    ],
+    "left": [
+      "CCC",
+      "DDD"
+    ],
+    "rises": [
+      "AAA",
+      "EEE",
+      "BBB"
+    ],
+    "falls": [
+      "DDD"
+    ],
+    "groups": [
+      [
+        "Semiconductors",
+        3.67
+      ]
+    ]
+  }
+}
