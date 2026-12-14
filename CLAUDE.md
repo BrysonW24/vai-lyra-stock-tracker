@@ -92,28 +92,38 @@ Founder-facing operating work has a permanent **home** per domain, using the `ly
 - Caching (`src/lib/cache.ts`) is an optimisation, never a requirement: Upstash REST when the env pair is set, in-process TTL map otherwise, and every backend error degrades to a miss. Never cache secrets or unscoped per-user data; only cache valid results (a transient failure must not get pinned).
 - The knowledge layer is deterministic: `scripts/build-knowledge.mjs` compiles the reference docs into `src/lib/generated/knowledge.json` (runs with the content pipeline on every dev/build/type-check), and `src/lib/knowledge/retrieve.ts` does lexical retrieval - no embeddings, no network. When docs move or get renamed, update `SOURCES` in the builder or the build fails loudly.
 
-## Releasing (every shipped change bumps the version - enforced)
+## Releasing (every shipped change records a release note - enforced)
 
 The app version is the single source of truth in `src/lib/version.ts`: `APP_VERSION` derives from
 `RELEASES[0]`, which also drives the landing-page badge and the in-app changelog (`/whats-new`).
+Version numbers are given out on main at merge time, never on a branch, so open PRs never fight
+over a number.
 
 To ship a user-visible change:
 
-1. Prepend a new entry to `RELEASES` at the top of `src/lib/version.ts` (version, date, title, highlights).
-2. Run `npm run release` - syncs `package.json` and inserts the `CHANGELOG.md` section from that entry.
-3. Commit + push.
-4. `npm run announce` - posts the release (version, title, highlights) to every configured chat
-   channel: Slack (`SLACK_UPDATES_WEBHOOK_URL`, falls back to the feedback webhook), Telegram
-   (`TELEGRAM_UPDATES_CHAT_ID`, falls back to `TELEGRAM_CHAT_ID`), WhatsApp (`WHATSAPP_UPDATES_TO`,
-   template-gated by Meta). Always announce AFTER the push, never before; `--dry-run` to preview.
+1. On your branch, add `release-notes/<branch>.json`: `{"title": "...", "highlights": ["..."]}`
+   (optional `"bump"`). Do not edit `src/lib/version.ts`, the version in `package.json`,
+   `CHANGELOG.md` or the README build history on a branch.
+2. Commit + push. The pull request merges with the note still waiting.
+3. Before a deploy, on a clean checkout of main (never a working checkout with changes):
+   `npm run release:stamp` numbers every waiting note into `RELEASES`, syncs `package.json`,
+   `CHANGELOG.md` and the generated files, and pushes that one commit straight to main
+   (`--pr` opens a pull request instead). Then fetch main again and deploy.
+4. After the deploy, `npm run announce -- --since <previous version>` posts every release since
+   then to the configured chat channels: Slack (`SLACK_UPDATES_WEBHOOK_URL`, falls back to the
+   feedback webhook), Telegram (`TELEGRAM_UPDATES_CHAT_ID`, falls back to `TELEGRAM_CHAT_ID`),
+   WhatsApp (`WHATSAPP_UPDATES_TO`, template-gated by Meta). Always announce AFTER the deploy;
+   `--dry-run` to preview.
 
-This is **enforced**: a `pre-push` git hook (`.githooks/pre-push` -> `scripts/check-version-bump.mjs`)
-BLOCKS a push that changes shippable code (`src` / `supabase` / `workers` / `public`) without a version
-bump, and fails if `package.json` and `version.ts` have drifted. The hook is wired by `npm install`
-(the `prepare` script sets `core.hooksPath .githooks`). Emergency bypass: `VD_SKIP_VERSION=1 git push`.
+This is **enforced**: the `pre-push` git hook (`.githooks/pre-push` -> `scripts/check-version-bump.mjs`)
+and the CI `version-guard` check block a change to shippable code (`src` / `supabase` / `workers` /
+`public`) that has neither a release note nor a stamped version, and fail if `package.json` and
+`version.ts` have drifted. A Production build refuses to run while a note is waiting, so the live
+version can never lag the code. The hook is wired by `npm install` (the `prepare` script sets
+`core.hooksPath .githooks`).
 
-Do not bump the version by hand-editing `package.json` or `CHANGELOG.md` - edit `RELEASES` and run
-`npm run release` so all three stay in lockstep.
+A branch that bumped the version the old way converts with `npm run release:to-note` (run it
+before merging main; for a stacked branch pass `--base origin/<parent-branch>`).
 
 ## Environment Variables
 
