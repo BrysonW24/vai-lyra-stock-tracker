@@ -783,6 +783,7 @@
         "src/lib/action-state-facts.ts",
         "src/lib/brand.ts",
         "src/lib/price-as-of.ts",
+        "src/lib/ticker-screen.ts",
         "src/lib/pasted-number.ts",
         "src/lib/use-device-currency.ts",
         "src/lib/chunk-reload.ts",
