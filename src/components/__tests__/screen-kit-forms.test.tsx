@@ -39,6 +39,58 @@ describe('SwitchRow', () => {
   });
 });
 
+describe('the sign-in pieces (auth renders, 15 Dec)', () => {
+  it('puts the title on its own line at 34px under the back arrow and the mark', () => {
+    render(<PageHeader large title="Sign in" backHref="/" mark={<span data-testid="mark" />} />);
+    const title = screen.getByRole('heading', { level: 1, name: 'Sign in' });
+    expect(title.className).toContain('text-figure');
+    expect(title.className).toContain('leading-[1.1]');
+    expect(title.className).toContain('tracking-[-0.02em]');
+    const back = screen.getByRole('link', { name: 'Back' });
+    expect(back.parentElement?.contains(screen.getByTestId('mark'))).toBe(true);
+    expect(back.parentElement?.contains(title)).toBe(false);
+  });
+
+  it('takes a back button for a step inside one page, which wins over a link', () => {
+    const back = vi.fn();
+    render(<PageHeader large title="Check your email" onBack={back} backHref="/" />);
+    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(back).toHaveBeenCalledOnce();
+  });
+
+  it('sets the line under a large title at 14px in ink-2, as the renders draw .sub', () => {
+    render(<PageHeader large title="What do you hold?" sub="Optional. News on these comes first." />);
+    const sub = screen.getByText('Optional. News on these comes first.');
+    expect(sub.className).toContain('text-sub');
+    expect(sub.className).toContain('text-ink-2');
+  });
+
+  it('keeps the one-line header as it was when not large', () => {
+    render(<PageHeader title="Small caps" backHref="/explore" />);
+    const title = screen.getByRole('heading', { level: 1, name: 'Small caps' });
+    expect(title.className).not.toContain('text-figure');
+    expect(screen.getByRole('link', { name: 'Back' }).parentElement?.contains(title)).toBe(true);
+  });
+
+  it('draws a 48px box, blue on focus in a tint ring, red with an error, the error line still 12px', () => {
+    render(<><TextField label="Email" value="" onChange={() => undefined} /><TextField label="PIN" value="12" onChange={() => undefined} error="That email and PIN do not match." /></>);
+    const email = screen.getByLabelText('Email');
+    expect(email.className).toContain('h-[48px]');
+    expect(email.className).toContain('rounded-control');
+    expect(email.className).toContain('focus:border-blue');
+    expect(email.className).toContain('focus:border-[1.5px]');
+    expect(email.className).toContain('focus:ring-4');
+    expect(email.className).toContain('focus:ring-blue-tint');
+    expect(email.className).toContain('placeholder:text-body');
+    const pin = screen.getByLabelText('PIN');
+    expect(pin.className).toContain('border-[1.5px]');
+    expect(pin.className).toContain('border-negative');
+    expect(pin.className).not.toContain('border-line-strong');
+    expect(screen.getByRole('alert').className).toContain('text-xs');
+  });
+});
+
 describe('TextField and SelectField', () => {
   it('are found by their labels and report what was entered', () => {
     const typed = vi.fn();

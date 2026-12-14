@@ -24,6 +24,31 @@ describe('Action', () => {
     for (const button of [primary, quiet]) expect(button.className).toContain('min-h-11');
   });
 
+  it('is the kit button: 16px on the control radius, the quiet one a panel with a strong border and ink text', () => {
+    render(<><Action>Save</Action><Action quiet>Cancel</Action></>);
+    const [primary, quiet] = screen.getAllByRole('button');
+    for (const button of [primary, quiet]) {
+      expect(button.className).toContain('text-body');
+      expect(button.className).toContain('rounded-control');
+      expect(button.className).not.toMatch(/\btext-(xs|sm)\b/);
+    }
+    expect(primary.className).toContain('font-semibold');
+    expect(quiet.className).toContain('bg-panel');
+    expect(quiet.className).toContain('border-line-strong');
+    expect(quiet.className).toContain('text-ink ');
+    expect(quiet.className).toContain('font-medium');
+  });
+
+  it('has a 52px full-width block for the foot of a form, and a 44px wide', () => {
+    render(<><Action block>Sign in</Action><Action wide quiet>Keep it</Action></>);
+    const [block, wide] = screen.getAllByRole('button');
+    expect(block.className).toContain('w-full');
+    expect(block.className).toContain('min-h-[52px]');
+    expect(block.className).not.toContain('min-h-11');
+    expect(wide.className).toContain('w-full');
+    expect(wide.className).toContain('min-h-11');
+  });
+
   it('cannot be pressed while disabled', () => {
     const run = vi.fn();
     render(<Action onClick={run} disabled>Save</Action>);
@@ -226,6 +251,17 @@ describe('the gaps the screen builds found (14 Dec)', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe('/settings/notifications');
     expect(container.querySelectorAll('svg')).toHaveLength(2);
     expect(container.querySelector('.font-mono')).toBeNull();
+  });
+
+  it('sets a notice as the kit does: first line 16px, the rest 14px ink-2, dates 12px, card corners', () => {
+    render(<Notice headline="Check your email." lines={['We sent a link to sam@example.com.']} facts={['Sent 9:41pm']} />);
+    const note = screen.getByRole('status');
+    expect(note.className).toContain('rounded-card');
+    expect(note.className).toContain('text-sub');
+    expect(note.className).toContain('text-ink-2');
+    expect(screen.getByText('Check your email.').className).toContain('text-body');
+    expect(screen.getByText('Check your email.').className).toContain('font-semibold');
+    expect(screen.getByText('Sent 9:41pm').className).toContain('text-xs');
   });
 
   it('has a good notice for something that worked', () => {

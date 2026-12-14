@@ -1,7 +1,7 @@
 # Lyra Design Tokens
 
 ```
-version: 1.3.0
+version: 1.4.0
 date: 2026-12-14
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
@@ -68,6 +68,8 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-radius-panel` / `rounded-panel` | `0.75rem` | - | Panel cards |
 | `--lyra-radius-cell` / `rounded-cell` | `0.5rem` | - | Stat cells, inputs, small cards |
 | `--lyra-radius-chip` | `9999px` | - | Pills and chips |
+| `rounded-card` / `rounded-control` | `14px` / `10px` | - | The kit's radii in pixels, as the renders draw them (`--r-card`, `--r-control`): notices and cards; buttons and fields. `rounded-panel` and `rounded-cell` are rem, so 11.25px and 7.5px on the 15px root. |
+| `text-small` `text-sub` `text-body` `text-title` `text-figure` | `12` `14` `16` `20` `34px` | - | The kit's five type sizes in pixels. The root is 15px, so `text-base` paints 15 and `text-sm` 13.1: a screen matching its render uses these. Size only; line height is inherited. |
 | `--lyra-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | - | Standard easing |
 | `--lyra-dur-fast` / `--lyra-dur` | `120ms` / `200ms` | - | Micro / standard transitions |
 
@@ -96,6 +98,10 @@ language is the Model Lab's - panels on ground, subtle `line-strong` borders, `r
 chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 ## Changelog
+
+- **1.4.0 (2026-12-15)** - The kit's sizes in pixels: `text-small` to `text-figure` (12, 14, 16, 20,
+  34) and `rounded-card` / `rounded-control` (14, 10), so a screen can match its render exactly on
+  the 15px root. Added, nothing renamed: screens move to them as they are matched to their renders.
 
 - **1.3.0 (2026-12-14)** - `teal` and `teal-tint`, for the fifth Explore group (Learn), as drawn on
   the Explore menu the founder approved by eye.

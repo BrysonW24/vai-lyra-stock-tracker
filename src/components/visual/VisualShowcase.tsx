@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Briefcase, Compass, TrendingUp } from 'lucide-react';
 import { Action, AppHeader, CompareTable, EmptyState, GroupLabel, HeadlineFigure, HeadlineRow, IconTile, Notice, PlainRow, ScoreChip, SourceLine, Tag, TickerRow } from '@/components/ScreenKit';
 import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, SwitchRow, TextField } from '@/components/ScreenKitForms';
+import { BrandLogo } from '@/components/BrandLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import {
   ChangeList, DateRow, EvidenceDrawer, FigureTile, LevelBar, PartOfWholeBar,
@@ -66,6 +67,7 @@ export function VisualShowcase() {
       {frame('Page header', <PageHeader title="Small caps" sub="Example: 42 names in the scan" backHref="/welcome" />)}
       {frame('Switch and opening rows', <ul><SwitchRow name="Evening briefing" second="Example setting" checked={on} onChange={setOn} /><OpeningRow name="Why the score fell">Example: RSI rose out of the reset band.</OpeningRow></ul>)}
       {frame('Fields', <div className="grid gap-3"><TextField label="Starting cash" value={cash} onChange={setCash} inputMode="decimal" hint="Example field" /><SelectField label="Text size" value={size} onChange={setSize} options={sizes} /></div>)}
+      {frame('Sign in pieces', <div className="grid gap-3"><PageHeader large title="Sign in" backHref="/visual-library" mark={<BrandLogo size={32} />} /><TextField label="Email" value="sam@example.com" onChange={() => undefined} /><TextField label="PIN" value="" onChange={() => undefined} error="Example: that email and PIN do not match." /><Notice kind="good" headline="Example: check your email." lines={['We sent a link to sam@example.com.']} /><Action block>Sign in</Action><Action block quiet>Create an account</Action></div>)}
       {frame('Segmented and chips', <div className="grid gap-3"><Segmented label="Text size" value={size} onChange={setSize} options={sizes} /><Chips label="Show" value={size} onChange={setSize} options={sizes} /></div>)}
       {frame('Removing something', <><Action quiet onClick={() => setAsking(true)}>Remove NVDA</Action><ConfirmSheet open={asking} title="Remove NVDA?" loss="Example: its watch level is removed for good." confirmLabel="Remove NVDA" onConfirm={() => setAsking(false)} onClose={() => setAsking(false)} /></>)}
       {frame('Headline rows', <div className="grid gap-2"><GroupLabel>Today</GroupLabel><ul><HeadlineRow title="Example: supplier lifts its outlook for next year after a quarter of record orders" meta="Example source · 2 hours ago" href="/welcome" /><HeadlineRow title="Example: earnings date set" meta="Example source · yesterday" /></ul></div>)}

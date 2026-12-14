@@ -11,20 +11,66 @@ import { Toggle } from '@/components/Toggle';
  * or practice page needs beyond the reading pieces in ScreenKit.tsx.
  */
 
-const FIELD = 'h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
-const LABEL = 'mb-1 block text-sm font-semibold text-ink';
+/**
+ * The kit's .field box: 48px, the control radius, its example at the box's 16px as the renders draw it (the app's
+ * other placeholders stay small). Focus is a 1.5px blue border in a 4px blue-tint ring; an error keeps a 1.5px red border.
+ */
+const FIELD = 'h-[48px] w-full rounded-control bg-panel px-[12px] text-body text-ink outline-none transition placeholder:text-body focus:ring-4 focus:ring-blue-tint';
+const FIELD_CALM = 'border border-line-strong focus:border-[1.5px] focus:border-blue';
+const FIELD_ERROR = 'border-[1.5px] border-negative';
+const LABEL = 'mb-[4px] block text-sub font-semibold text-ink';
 const HINT = 'mt-1 block text-xs text-ink-3';
 const ERROR = 'mt-1 block text-xs text-negative-soft';
 
-/** Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name. */
-export function PageHeader({ title, sub, backHref, mark }: { title: string; sub?: string; backHref?: string; mark?: ReactNode }) {
+const BACK = '-ml-[12px] grid h-11 w-11 shrink-0 place-items-center text-ink-2';
+
+/**
+ * Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name.
+ * `large` puts the name on its own line under the back arrow and the mark, at 34px: the renders' .q, for sign
+ * in, create account and the setup steps. `onBack` is a back button for a step inside one page (a form's
+ * second state), in place of a link.
+ */
+export function PageHeader({
+  title,
+  sub,
+  backHref,
+  onBack,
+  mark,
+  large = false,
+}: {
+  title: string;
+  sub?: string;
+  backHref?: string;
+  onBack?: () => void;
+  mark?: ReactNode;
+  large?: boolean;
+}) {
+  const back = onBack ? (
+    <button type="button" onClick={onBack} aria-label="Back" className={BACK}>
+      <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+    </button>
+  ) : backHref ? (
+    <Link href={backHref} aria-label="Back" className={BACK}>
+      <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+    </Link>
+  ) : null;
+  if (large) {
+    return (
+      <div>
+        {back || mark ? (
+          <div className="flex items-center gap-[8px]">
+            {back}
+            {mark ? <span className="inline-flex shrink-0">{mark}</span> : null}
+          </div>
+        ) : null}
+        <h1 className={`${back || mark ? 'mt-[12px]' : ''} text-figure font-bold leading-[1.1] tracking-[-0.02em] text-ink`}>{title}</h1>
+        {sub ? <p className="mt-[12px] text-sub text-ink-2">{sub}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2">
-      {backHref ? (
-        <Link href={backHref} aria-label="Back" className="-ml-3 grid h-11 w-11 shrink-0 place-items-center text-ink-2">
-          <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
-        </Link>
-      ) : null}
+      {back}
       {mark ? <span className="mr-1 inline-flex shrink-0">{mark}</span> : null}
       <div className="min-w-0">
         <h1 className="text-xl font-bold leading-tight tracking-tight text-ink">{title}</h1>
@@ -104,7 +150,7 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={note}
           onChange={(event) => onChange(event.target.value)}
-          className={suffix ? `${FIELD} pr-16` : FIELD}
+          className={`${FIELD} ${error ? FIELD_ERROR : FIELD_CALM} ${suffix ? 'pr-16' : ''}`}
         />
         {suffix ? <span className="absolute right-1 top-0 flex h-full items-center">{suffix}</span> : null}
       </span>
@@ -144,7 +190,7 @@ export function SelectField<T extends string>({
         {label}
       </label>
       <span className="relative block">
-        <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} appearance-none pr-9`}>
+        <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} ${FIELD_CALM} appearance-none pr-9`}>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}

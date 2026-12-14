@@ -114,6 +114,23 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   builds: `TextField` error, input, suffix, password and a ReactNode label, `PageHeader mark`,
   `TickerRow word`, `note` and `prefetch`.
 - The Simple and Full note opens in the page's flow under the header, never over the page.
+- For sign in, create account and setup (15 Dec, from the auth renders): `Action` is the kit's .btn
+  at 16px on the control radius, the quiet one a panel with a strong border and ink text; `wide` is
+  full width at 44px and `block` is full width at 52px (the renders' .btn.block, for the main action
+  at the foot of a form or a step). `PageHeader large` puts the title on its own line at 34px under
+  the back arrow and the mark; `onBack` is a back button for a step inside one page. `TextField` is a
+  48px box: a 1.5px blue border in a 4px blue-tint ring on focus, a 1.5px red border with an error.
+  `Notice` sets its first line at 16px, the rest at 14px in ink-2 and dates at 12px, on card corners.
+  These use the kit's pixel sizes (`text-body`, `rounded-control`...), because the 15px root puts
+  rem sizes a pixel or two under the renders.
+- Where the code differs from those renders on purpose: the error line under a box stays
+  `negative-soft`, because the renders' `#dc2626` at 12px is under 4.5 to 1 on the light ground. The
+  box's example text is 16px as drawn, while the app's other placeholders stay at 12px.
+- Field heights: the sign-in, setup and subscribe renders draw a 48px box, which is what `TextField`
+  and `SelectField` draw. Watchlist, the alerts sheet, Ask, the desk plan and the practice pages draw
+  44px: a lane matching one of those asks the kit for a compact size rather than overriding it.
+- A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no
+  dependable winner in the stylesheet. Leave padding and size to the kit.
 - Not built yet: the bottom bar, option card, step progress and Lyra's answer bubble are drawn in
   the mockup `kit.html` and have no component.
 

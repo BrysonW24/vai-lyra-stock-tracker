@@ -4,23 +4,34 @@ import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
-import { brandButtonClass, ghostButtonClass } from '@/lib/ui';
 
 /**
  * The pieces a redesigned screen is made of (lyra-ux/PATTERNS.md "Screen kit"). Fewer words, one
  * main action, and provenance kept to one small line at the bottom.
  */
 
-const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-1.5 text-center';
+/** The kit's .btn: 16px, 44px tall, the control radius. The gradient is the primary; quiet is the panel with a border. */
+const BUTTON = 'items-center justify-center gap-[6px] rounded-control px-[16px] py-[6px] text-center text-body leading-tight transition disabled:opacity-60';
+const PRIMARY = 'bg-[image:var(--lyra-brand-gradient)] font-semibold text-[color:var(--lyra-on-brand)] hover:brightness-105';
+const QUIET = 'border border-line-strong bg-panel font-medium text-ink hover:bg-well';
 
-type ActionProps = { children: ReactNode; quiet?: boolean; /** Full width. */ wide?: boolean; className?: string } & (
+type ActionProps = {
+  children: ReactNode;
+  quiet?: boolean;
+  /** Full width, 44px tall. */
+  wide?: boolean;
+  /** Full width and 52px tall: the renders' .btn.block, for the main action at the foot of a form or a setup step. */
+  block?: boolean;
+  className?: string;
+} & (
   | { href: string; onClick?: never; type?: never; disabled?: never }
   | { href?: never; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }
 );
 
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
-export function Action({ children, quiet = false, wide = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
-  const look = `${BUTTON} ${quiet ? ghostButtonClass : brandButtonClass} disabled:opacity-60 ${wide ? 'w-full' : ''} ${className}`;
+export function Action({ children, quiet = false, wide = false, block = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
+  const size = block ? 'flex w-full min-h-[52px]' : wide ? 'inline-flex w-full min-h-11' : 'inline-flex min-h-11';
+  const look = `${BUTTON} ${size} ${quiet ? QUIET : PRIMARY} ${className}`;
   return href ? (
     <Link href={href} className={look}>
       {children}
@@ -309,6 +320,7 @@ const NOTICE = { info: 'bg-blue-tint', good: 'bg-positive-tint', caution: 'bg-ac
 
 /**
  * A notice: one sentence to a line, the first bold, dates small below. Trouble is announced at once.
+ * As the kit's .notice: the first line 16px semibold, the rest 14px ink-2, dates 12px ink-3, card corners.
  * `good` is for something that worked ("Check your email"); info is for something to know.
  */
 export function Notice({
@@ -323,8 +335,8 @@ export function Notice({
   kind?: keyof typeof NOTICE;
 }) {
   return (
-    <p role={kind === 'trouble' ? 'alert' : 'status'} className={`rounded-panel px-4 py-3 text-sm text-ink ${NOTICE[kind]}`}>
-      <Sentences headline={headline} lines={lines} facts={facts} />
+    <p role={kind === 'trouble' ? 'alert' : 'status'} className={`rounded-card px-[16px] py-[12px] text-sub text-ink-2 ${NOTICE[kind]}`}>
+      <Sentences headline={headline} lines={lines} facts={facts} headlineClassName="text-body text-ink" />
     </p>
   );
 }
