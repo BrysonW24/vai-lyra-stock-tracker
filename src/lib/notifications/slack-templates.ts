@@ -44,6 +44,7 @@ const TYPE_STYLE: Record<NotificationType, SlackTypeStyle> = {
   kill_switch_enabled: { emoji: ':electric_plug:', label: 'Kill switch', framing: 'Automated activity has been halted.' },
   daily_digest: { emoji: ':coffee:', label: 'Daily digest', framing: 'Your day in one message.' },
   ai_briefing: { emoji: ':rolled_up_newspaper:', label: 'AI briefing', framing: 'What moved in AI today, checked against the original sources.' },
+  market_read: { emoji: ':sunrise:', label: 'Market read', framing: 'Markets and your names.' },
   weekly_report: { emoji: ':bar_chart:', label: 'Weekly review', framing: 'Your week, scored and measured.' },
   monthly_review: { emoji: ':calendar:', label: 'Monthly review', framing: 'A month of decisions, measured against what actually happened.' },
   quarterly_review: { emoji: ':date:', label: 'Quarterly review', framing: 'Three months in - the trend behind the noise.' },

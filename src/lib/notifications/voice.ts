@@ -44,6 +44,7 @@ const FAMILY_BY_TYPE: Record<NotificationType, EventFamily> = {
   daily_digest: 'digest',
   // The AI briefing is researched from the web, not the user's book: it reads as research.
   ai_briefing: 'research',
+  market_read: 'research',
   weekly_report: 'digest',
   monthly_review: 'digest',
   quarterly_review: 'digest',
