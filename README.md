@@ -1,133 +1,122 @@
-# 📈 Lyra - Stock Momentum Radar
-
-> A tech-stock momentum scanner, run twice an hour, that spots recovery setups before they're obvious - and explains them in plain English. **Research, not advice.**
-
-Lyra watches the market twice an hour and scores each stock on momentum recovery: RSI lift, MACD histogram turning up, price location, trend context, and volume participation. A deterministic engine owns every number; an optional AI layer just phrases it for you. Runs on **built-in demo data with zero setup**, and scales up to a live, alerting, AI-explained console when you want it.
-
-> ### 🌐 Real-universe scan (Emerging Winner engine)
-> Beyond the twice-an-hour momentum radar, Lyra's **Emerging Winner engine** is built to scan the **real SEC-listed universe** - every US company that files with the SEC (**~10,400 tickers, small-caps included**), fetched **live so new listings are picked up automatically** - using **free public data** (the SEC's `company_tickers.json` + market data via the same provider the scanner uses). The six-model stack (domain scorecard → classifier → analogue → ranker → risk gates → timing) is written to run over that universe, and is not switched on yet.
->
-> It is **coverage-honest**: it populates the domains real market data can support (technical, liquidity, theme) and marks the deep domains it cannot yet source (SEC filings, insider Form-4/13F flow, government contracts, and **delisted history** - the survivorship-safe training gate) as `unavailable` rather than guessing. Enable a live run with `EW_REAL_UNIVERSE=1` (bound the slice with `EW_UNIVERSE_LIMIT`). Full assessment: [`lyra-audits/2026-08-01-model-analysis-harness-audit.md`](./lyra-audits/2026-08-01-model-analysis-harness-audit.md).
-
-```bash
-git clone https://github.com/BrysonW24/vai-lyra-stock-tracker.git
-cd vai-lyra-stock-tracker
-npm install && npm run dev -- -p 3042      # ✨ runs on demo data, no keys needed
-```
-
-Open http://localhost:3042 and you're in. 🎉
-
-## 🧭 Make it yours - clone, set up, deploy, all guided
-
-This repo is built to be **shared as a link and replicated end to end**. Four things get you from clone to your own live console:
-
-1. **Setup instructions** - agent-paced or human-paced, your pick:
-   - **Have [Claude Code](https://claude.com/claude-code)?** Open it in the clone and run **`/setup`** - the repo ships an agent playbook ([`.claude/commands/setup.md`](./.claude/commands/setup.md)) that sets everything up for you, stage by stage, with a verification gate at every step.
-   - **Prefer to drive?** Follow the [walkthroughs](./docs/walkthroughs/README.md): [what Lyra is](./docs/walkthroughs/01-what-is-lyra.md) -> [run it in 5 minutes](./docs/walkthroughs/02-run-it-yourself.md) -> [go live with your own Supabase](./docs/walkthroughs/03-go-live-supabase.md) -> [put it online](./docs/walkthroughs/04-deploy-your-own.md) -> [understand the score](./docs/walkthroughs/05-understand-the-score.md).
-2. **An AI key (optional)** - set `OPENAI_API_KEY` server-side for hosted explanations, or paste any provider's key in **Settings -> AI** (BYOK, stays in your browser). The console is fully usable with no AI key at all.
-3. **Hosting (optional)** - free on Vercel, or your own server with **Coolify** using the included [`Dockerfile`](./Dockerfile): [deploy walkthrough](./docs/walkthroughs/04-deploy-your-own.md) + [Coolify runbook](./docs/runbooks/coolify-deploy.md).
-4. **Alerts where you live** - urgent setups and hourly summaries pushed to you: web push with zero accounts, Telegram in ~10 minutes, Slack via your own incoming webhook (paste it in Settings -> Notifications), WhatsApp honestly scoped: [alerts walkthrough](./docs/walkthroughs/06-alerts-on-your-phone.md).
-5. **Costs, fully itemised** - every service in the stack priced in [`COSTS.md`](./COSTS.md). Demo mode is $0; a fully live, always-on setup can run on free tiers - and [`DATA-ECONOMICS.md`](./DATA-ECONOMICS.md) shows the measured usage + how long the free tiers actually last.
-
-## 0 - How to Access Lyra
-
-**Two live links, depending on whether you want an account:**
-
-- **Solo** - [solo.lyra.vivacityai.com.au](https://solo.lyra.vivacityai.com.au) - no sign-up, everything on your device, live signals recomputed on the spot for a curated list, bring-your-own AI key. Nothing is stored on our servers. When Solo hits something it cannot do without an account (background notifications, hosted AI) it offers a one-tap path to create a Full account.
-- **Full account** - [lyra.vivacityai.com.au](https://lyra.vivacityai.com.au) - the full universe, scanned twice an hour, portfolio and watchlist saved and synced across devices, notifications (push, Telegram, Slack), and hosted AI free for your first 2 weeks then bring-your-own-key. Everything except the AI chat works forever regardless.
-
-Where each side's numbers actually come from is documented, with a file-and-line citation behind every step, in [`DATA-FLOW.md`](./DATA-FLOW.md). A ready-to-send two-link blurb lives in [`SHARE.md`](./SHARE.md).
-
 <p align="center">
-  <img src="assets/how-lyra-works.png" width="80%" alt="How Lyra Works - Solo vs Full account, both powered by the same research engine" />
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screens/cover-mobile.png">
+  <img src="docs/screens/cover.png" width="100%" alt="Lyra. Spot stocks showing early signs of recovery. Design preview of Signal Radar and Ask Lyra on a phone.">
+</picture>
 </p>
 
-**The best way to share Lyra depends on who you are sharing with - and it is almost never "clone it".**
-
-- **Anyone you want to _show_** (friends, prospects, "look what I built") - send the live link: **[vai-lyra-stock-tracker.vercel.app](https://vai-lyra-stock-tracker.vercel.app)** and tap **Explore the demo first** for the read-only tour, no account needed. (This link used to land straight in an open console; production now runs with accounts, so the tour is the honest no-signup path.) On mobile they can Add to Home Screen (below) for an app-like icon.
-- **Anyone who wants to _use_ it without an account** - **Lyra Solo**: the `solo` branch deploys the same app with no Supabase and no server AI keys, so there is nothing to sign into, your watchlist/holdings/trade log live in your own browser, and AI runs on a key you bring in Settings -> AI. Install it to your home screen and it behaves like an app.
-- **Developers who want their _own_ copy** - point them at this repo to **fork** (not clone-to-browse) and run the guided setup: Claude Code users run **`/setup`**, everyone else follows the [walkthroughs](./docs/walkthroughs/README.md). The path from demo to deployed is fully gated.
-- **AI coding agents** (in case they do clone) - the front door is **[AGENT-ONBOARDING.md](./AGENT-ONBOARDING.md)**: it hands them the `/setup` contract and the verification gates, and if they change code, the enforcement map ([HARNESS.md](./HARNESS.md)), the skill-chain coverage map ([SKILL-CHAIN.md](./SKILL-CHAIN.md)), and the system motion map ([LOOPS.md](./LOOPS.md) - every loop end to end) that keep the repo honest.
-
-_Rule of thumb: **link** for humans, **fork** for builders, **AGENT-ONBOARDING.md** for agents. The clone is for people who want to run their own Lyra, not for people who just want to see it._
-
----
-
-## 1 - Landing Page
-
 <p align="center">
-  <img src="assets/landing-hero-see-the-setup.png" width="30%" alt="Landing - hero: see the setup before everyone else" />
-  <img src="assets/landing-why-lyra-market-made-readable.png" width="30%" alt="Landing - why Lyra: the market, made readable" />
-  <img src="assets/landing-ai-copilot-future-state.png" width="30%" alt="Landing - AI co-pilot future state" />
+  <a href="https://solo.lyra.vivacityai.com.au"><strong>Try Solo</strong></a> &nbsp;·&nbsp;
+  <a href="https://lyra.vivacityai.com.au">Open Lyra</a> &nbsp;·&nbsp;
+  <a href="docs/screens/README.md">Gallery</a> &nbsp;·&nbsp;
+  <a href="#run-locally">Setup</a>
 </p>
 
-## 2 - Onboarding
+# Lyra on your phone
+
+**A stock you follow has fallen for weeks. Today it’s up. What changed?**
+
+Lyra helps you check whether selling has eased, momentum has shifted and trading volume supports the move. Start with a ranked scan, open a company to see what moved its score, then set a price level you want to watch.
+
+**Solo** keeps your watchlist, holdings and trade log in this browser without a sign-up. **An account** lets you sync across devices and set up [background alerts](docs/walkthroughs/06-alerts-on-your-phone.md).
+
+[Telegram](#telegram-updates) · [Models](#models-and-evidence) · [Roadmap](#roadmap) · [Architecture](#architecture)
+
+## What can I do in Lyra?
 
 <p align="center">
-  <img src="assets/onboarding-splash-screen.png" width="30%" alt="Onboarding - splash, tap to continue" />
-  <img src="assets/onboarding-path-selection.png" width="30%" alt="Onboarding - choose your path" />
-  <img src="assets/onboarding-primer-command-centre-preview.png" width="30%" alt="Onboarding - primer, act from the console" />
-</p>
-<p align="center">
-  <img src="assets/onboarding-market-universe-sectors.png" width="30%" alt="Onboarding - your market universe and sectors" />
-  <img src="assets/onboarding-capital-add-holdings.png" width="30%" alt="Onboarding - add your holdings" />
-  <img src="assets/onboarding-watchlist-targets.png" width="30%" alt="Onboarding - add your watchlist and targets" />
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screens/capabilities-mobile.png">
+  <img src="docs/screens/capabilities.png" width="100%" alt="Lyra at a glance. Eight groups cover 48 tools and views, from Signal Radar to portfolio tracking and practice. AI Briefing is paused and live trading is off.">
+</picture>
 </p>
 
-## 3 - Command Centre
+[Open the slide (PDF)](docs/screens/lyra-capabilities.pdf) · [Phone version](docs/screens/capabilities-mobile.png) · [Browse all 48 in text](docs/screens/README.md#tools-and-views)
+
+## Inside the running apps
 
 <p align="center">
-  <img src="assets/command-centre-kpi-tiles-market-context.png" width="30%" alt="Command centre - KPI tiles and market context" />
-  <img src="assets/command-centre-daily-brief.png" width="30%" alt="Command centre - daily brief" />
-  <img src="assets/command-centre-your-book-tiles.png" width="30%" alt="Command centre - your book tiles" />
-</p>
-<p align="center">
-  <img src="assets/radar-signal-scores.png" width="30%" alt="Signal radar - ranked scores" />
-  <img src="assets/intelligence-news-feed.png" width="30%" alt="Intelligence - ticker-tagged news feed" />
-  <img src="assets/event-calendar-agenda.png" width="30%" alt="Calendar - event agenda" />
-</p>
-<p align="center">
-  <img src="assets/ticker-universe-list.png" width="30%" alt="Ticker universe - tracked names by sector" />
-  <img src="assets/explore-navigation-hub.png" width="30%" alt="Explore - navigation hub" />
-  <img src="assets/account-settings-profile.png" width="30%" alt="Account and settings - profile" />
+  <a href="docs/screens/solo-radar.png"><img src="docs/screens/solo-radar.png" width="318" alt="Solo Signal Radar showing the daily price source, filters and ranked list"></a>
+  <a href="docs/screens/lyra-ticker.png"><img src="docs/screens/lyra-ticker.png" width="318" alt="Nvidia in the read-only demo with the price, daily change, score and time of the price"></a>
 </p>
 
-## 4 - Lyra AI
+*Solo’s Signal Radar and a ticker in Lyra’s read-only demo. Captured on 14 December 2026 at 390px wide, both on v0.310.0. Prices and scores are snapshots.*
 
-The AI explains; the deterministic engine decides. Bring your own key or use the hosted
-beta - the model only ever answers from what is already on your dashboard.
+To try it, choose **Look around first** in Solo or **Try the read-only demo** in Lyra. Open **Explore**, find **Signal Radar** and tap a company. Check the date beside the price before comparing it with an alert. The page can use daily prices while the alert used an intraday scan.
+
+[See both welcome screens and compare the two scans](docs/screens/README.md#running-apps)
+
+## Telegram updates
 
 <p align="center">
-  <img src="assets/ai-chat-connect-model-prompt.png" width="30%" alt="Ask Lyra - connect a model to chat" />
-  <img src="assets/ai-chat-watchlist-topic-prompts.png" width="30%" alt="Ask Lyra - grounded topic prompts" />
-  <img src="assets/account-ai-settings-openai-model.png" width="30%" alt="AI settings - choose the model that powers Lyra" />
+  <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
+  <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts showing Adobe’s score rising from 64 to 78 and Texas Instruments crossing below a $170 watch level"></a>
 </p>
 
-## 5 - Lyra Notifications
+These previews use Lyra’s Telegram templates with sample figures.
 
-Strong setups and risk flags, delivered on the channels you pick - with quiet hours and
-per-scope control so alerts stay worth the buzz. Every alert carries the engine's own
-grain: the trigger reason, the symbol, a relevance score, and a link back into Lyra.
+**Market summaries** go to invited Circle members. The morning read covers the overnight markets. The evening read follows the Australian close and looks ahead to the US session.
+
+**Personal alerts** follow the rules you set in your account. In this example, Adobe’s recovery score rose to **78**, while Texas Instruments fell below a **$170** watch level. You can follow a change in the score, a move in the price or both.
+
+[Compare morning and evening reads](docs/screens/README.md#telegram-updates) · [Set up personal alerts](docs/integrations/telegram.md)
+
+## Design preview
+
+*The following mockups use sample data and show the proposed mobile interface. Tap a screen to enlarge it.*
 
 <p align="center">
-  <img src="assets/notification-pwa-push-ios.jpg" width="30%" alt="Web push - an alert on the iOS lock screen, no app store needed" />
-  <img src="assets/notification-slack-signal.png" width="30%" alt="Slack - a live signal alert delivered to a channel" />
-  <img src="assets/notification-telegram-signal.png" width="30%" alt="Telegram - a signal with a relevance meter and the engine's trigger reason" />
+  <a href="docs/screens/radar.png"><img src="docs/screens/radar.png" width="318" alt="Signal Radar ranks sample stocks by score, with filters for your watchlist and holdings"></a>
+  <a href="docs/screens/ask.png"><img src="docs/screens/ask.png" width="318" alt="Ask Lyra shows the same three leaders, a 30-day score chart and follow-up questions"></a>
 </p>
+
+In this example, **12 of 99** stocks have a strong setup. Ask “Which names are strongest today?” and the same three companies lead both lists. Tap **Why is NVDA scoring 88?** to dig into the inputs.
+
+A score of 88 measures how closely a stock matches Lyra’s recovery criteria. It does **not** mean an 88% chance of a rise. The [scoring rules](docs/walkthroughs/05-understand-the-score.md) work without AI.
+
+### What deserves another look?
+
+<p align="center">
+  <a href="docs/screens/watchlist.png"><img src="docs/screens/watchlist.png" width="318" alt="Four watched stocks, their latest prices and distances from saved price levels"></a>
+  <a href="docs/screens/portfolio.png"><img src="docs/screens/portfolio.png" width="318" alt="Portfolio value, daily change and a holding expanded to show cost and quantity"></a>
+</p>
+
+In the Watchlist example, Microsoft is **2% above** a saved price level. In Portfolio, Apple is **31% of the book**. One number tells you how close a stock is to a price you picked. The other tells you how much of your portfolio depends on one company.
+
+### What’s coming up?
+
+<p align="center">
+  <a href="docs/screens/market-story.png"><img src="docs/screens/market-story.png" width="318" alt="Market summary with the source and read time for each observation"></a>
+  <a href="docs/screens/calendar.png"><img src="docs/screens/calendar.png" width="318" alt="A week of earnings announcements and economic events filtered by date"></a>
+</p>
+
+Check the source and time beside a market move. Then open Calendar to see which companies report next or switch to **My names** for a shorter list.
+
+<p align="center"><a href="docs/screens/README.md"><strong>Full gallery</strong></a> &nbsp;·&nbsp; <a href="docs/screens/README.md#light-and-dark">Light and dark</a> &nbsp;·&nbsp; <a href="docs/screens/README.md#desktop">Desktop</a></p>
+
+## Models and evidence
+
+What made Adobe score 78 in the sample alert? And how well does a model pick out companies that later double in price? Lyra uses a different method for each question.
+
+<p align="center">
+  <a href="docs/screens/recovery-score.png"><img src="docs/screens/recovery-score.png" width="318" alt="Worked example of a 78-point recovery score. RSI contributes 25, MACD 8, price 15, trend 15 and volume 15."></a>
+  <a href="docs/screens/winner-backtest.png"><img src="docs/screens/winner-backtest.png" width="318" alt="Emerging Winner backtest. The current classifier achieved 1.69 times the baseline frequency, compared with 1.40 for volatility and 2.13 for a challenger."></a>
+</p>
+
+**Recovery score · In the app.** Five [scoring rules](docs/walkthroughs/05-understand-the-score.md) add up to 78 points in this example. The score measures how closely a stock fits the recovery pattern. It gives no probability of a price rise. The team trained the separate **Recovery Probability Model** on synthetic examples. It still needs validation on real prices.
+
+**Emerging Winner · Research.** The team tracked 27,420 quarterly observations of 991 US stocks from 2016 to 2025. The target was a stock that doubled within 12 months, stayed listed and gained liquidity. The data excludes delisted companies, so this test misses some failures.
+
+On the 2024–25 test data, the highest-ranked 5% met that target **1.69 times as often** as the full test set. The backtest measured how often stocks qualified. It did not measure portfolio returns. A challenger scored 2.13×, but the comparison was too uncertain to justify switching models.
+
+[Open Model Lab](https://lyra.vivacityai.com.au/models) · [Inspect the model registry](src/lib/models/registry.ts) · [Read the backtest results](lyra-evals/generations/GENERATION-LOG.md)
+
+<details>
+<summary><strong>Emerging Winner research and model limitations</strong></summary>
 
 ## 6 - The Modelling Stack
 
-Lyra's predictive layer: the **Emerging Winner Engine**, a six-model pipeline that scores small caps
-against the structural shape of history's winners - then risk-gates every finding before it reaches
-the research queue. It is **built, not switched on**: the nightly job has not scored a real company, so the prediction ledger
-is empty and the queue in the app is an illustrative set. One part is a trained model (the classifier),
-one is a stand-in with invented reference profiles (the analogues) and four are rules.
-Research only - the engine never says what to trade, never prints a price target, and what's missing
-is always on the card. The honest catalogue of every model (its stage and where its numbers come from)
-lives in-app at **/models**; the code lives in [`workers/emerging_winner/`](./workers/emerging_winner/)
-and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
-
-### What the six parts do
+The experimental [Emerging Winner Engine](workers/emerging_winner/) is separate from the recovery score. Its example queue illustrates how the ranking works. It combines a trained classifier, historical comparisons and rules to build a small-cap research queue. The analogue library uses illustrative profiles. Missing inputs remain unassessed.
 
 | Part | Implementation |
 | --- | --- |
@@ -140,272 +129,169 @@ and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
 
 The [model catalogue](https://lyra.vivacityai.com.au/models) lists the data available to each part and its operating stage.
 
----
+See the [model design](lyra-modelling/) and [historical assessment](lyra-audits/2026-08-01-model-analysis-harness-audit.md) for the research limits.
 
 ## ✨ What you get
 
-- 🛰️ **Momentum radar** - every tracked stock scored 0-100 with a clear signal state (strong setup / building / near trigger / invalidated)
-- 🧮 **Deterministic engine** - RSI, MACD, trend, volume and score are computed in code, never guessed by an AI
-- 📊 **Dense command center** - overview, signal radar, per-ticker detail, alerts, and settings
-- 💼 **Portfolio + watchlist overlays** - on-the-spot valuation and price-alert thresholds (-10 / -5 / +5 / +10%)
-- 🔔 **Alerts on your channels** - strong setups and invalidations pushed to Telegram, Slack (your own webhook), WhatsApp, or web push (all opt-in)
-- 🤖 **Optional AI co-pilot** - plain-English briefs and explanations, grounded strictly in the engine's numbers
-- 🧪 **Demo-safe everywhere** - no backend? It runs on realistic sample data so you can explore instantly
+A research queue with supporting evidence and gaps. The models do not issue trade instructions or price targets.
+
+</details>
+
+## Roadmap
 
 <p align="center">
-  <em>Alerts, where you live:</em><br /><br />
-  <a href="./docs/walkthroughs/06-alerts-on-your-phone.md#step-3---telegram-works-today-the-recommended-phone-channel"><img src="https://img.shields.io/badge/Telegram-26A5E4?logo=telegram&logoColor=white" alt="Set up Telegram alerts" /></a>
-  <a href="./docs/walkthroughs/06-alerts-on-your-phone.md#step-4---slack-your-own-webhook-2-minutes"><img src="https://img.shields.io/badge/Slack-4A154B?logo=slack&logoColor=white" alt="Set up Slack alerts" /></a>
-  <a href="./docs/walkthroughs/06-alerts-on-your-phone.md#step-5---whatsapp-architecture-only---read-before-spending-time-here"><img src="https://img.shields.io/badge/WhatsApp-25D366?logo=whatsapp&logoColor=white" alt="WhatsApp alerts (architecture)" /></a>
-  <a href="./docs/walkthroughs/06-alerts-on-your-phone.md#step-2---web-push-zero-phone-number-needed"><img src="https://img.shields.io/badge/Web_Push-1E63FF" alt="Set up Web Push alerts" /></a>
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screens/roadmap-mobile.png">
+  <img src="docs/screens/roadmap.png" width="100%" alt="Lyra’s 2026 timeline. Signal Radar launched in June, Solo and accounts in July, Model Lab in August and Telegram Circle in November. The December focus is the mobile redesign.">
+</picture>
 </p>
 
----
+As of **14 December 2026**, work is underway on the phone layouts for Radar and portfolios. Next come checks on figures and alerts across both sites, followed by wider model testing. Those steps have no fixed release dates.
 
-## 🔑 Hosted OpenAI beta. Optional BYOK.
+[Open the 16:9 slide (PDF)](docs/screens/lyra-roadmap.pdf) · [Phone version](docs/screens/roadmap-mobile.png) · [Release history](CHANGELOG.md)
 
-The beta AI layer is wired for a server-side hosted OpenAI key so friends can test Lyra without pasting provider credentials. User keys are still supported and override the hosted key.
+## Run locally
 
-- **Hosted default** - set server-side `OPENAI_API_KEY` and new users default to OpenAI (`gpt-5.5`, configurable with `LYRA_HOSTED_OPENAI_MODEL`).
-- **Bring your own key (BYOK)** - paste your own API key in **Settings -> AI**. It stays in this browser and is never stored by Lyra.
-- **Bring your own model (BYOM)** - pick the exact model you want. Leave it blank for the provider default, or name any model your key can access.
-- **Provider-agnostic gateway** - OpenAI, Anthropic, OpenRouter, Gemini, and xAI all route through one server-side gateway.
+The demo includes sample data and can refresh prices when a feed is available. You can explore it without an account, database, Python installation or AI key. Use Git, npm 10 or later and a supported Node.js release (22.22.2+ on 22.x or 24.15.0+ on 24.x).
 
-> The AI **explains**; the deterministic engine **decides**. The model is only ever given facts the engine already computed - it never invents a number and never gives buy/sell advice.
-
-Every brief and explanation has a deterministic fallback, so the app still works if a model call fails.
-
----
-
-## 🛠️ Three modes - use as much as you want
-
-| Mode | What you need | What you get |
-|------|---------------|--------------|
-| 🎮 **Demo** | nothing | The full console on built-in sample data. Just `npm run dev`. |
-| 📡 **Live** | Supabase + a market-data source | Real scanning twice an hour, your own tickers, portfolio + watchlist overlays. |
-| 🤖 **AI** | `OPENAI_API_KEY` server-side, or a user's BYOK | Hosted beta chat/briefs plus optional user-selected models. |
-
-Run **`npm run doctor`** anytime to see exactly what's configured, what's missing, and which mode you're in. 🩺
-
-Copy [`.env.example`](./.env.example) to `.env.local` and fill in only what you need. See [`QUICKSTART.md`](./QUICKSTART.md) for the friendly walkthrough and [`SECURITY.md`](./SECURITY.md) for key-handling rules (never put a secret in a `NEXT_PUBLIC_*` variable).
-
----
-
-## ⏱️ How long setup takes
-
-Lyra installs in tiers - stop wherever you want. Times assume you already have Node 22.22+ (24 is what production runs), npm 10+, and git on the machine.
-
-| Tier | You end up with | Fresh time |
-|------|-----------------|------------|
-| 🎮 **Demo** | The full console on built-in sample data, zero keys | **5-10 min** |
-| 📡 **Live (local)** | Your own Supabase + real scanning twice an hour, still $0 | **+45-90 min** |
-| ☁️ **Deployed** | Cloud always-on: Vercel/Coolify host + GitHub Actions scanner (twice an hour) | **+30-90 min** |
-
-**In short:** seeing it run is about **5-10 minutes**; a real personal live instance is about **1 to 1.5 hours**; fully deployed and always-on is about **1.5 to 3 hours** (Vercel path - longer for a self-hosted Coolify box).
-
-What tends to eat the time, and how the repo softens it:
-
-- **Supabase schema is the biggest manual step** - apply the migrations in [`supabase/migrations/`](./supabase/migrations/) in numeric order in the SQL editor. This is most of the "live" time.
-- **Silent auth trap:** a new Supabase project defaults its Site URL to `:3000`; Lyra runs on `:3042`, so the email-confirmation link fails until you set it to match.
-- **The Python worker does not read `.env.local`** - run `set -a; source .env.local; set +a` before `npm run worker:scan`, or the scan runs green but writes nothing.
-- **The first scan is slow** - yfinance pulls 180 days of hourly candles per symbol and occasionally rate-limits. A few minutes is normal.
-- **`NEXT_PUBLIC_*` are build-time on Vercel/Coolify** - set them as build variables, not runtime, or the deploy silently runs in demo mode.
-
-The [walkthroughs](./docs/walkthroughs/README.md) give a "you know it worked when" checkpoint plus a symptom-to-fix table after every step, and Claude Code users can run **`/setup`** to have an agent drive the whole thing. Full itemised costs: [`COSTS.md`](./COSTS.md).
-
----
-
-## 🧰 Commands - the full set
-
-Everything is an npm script; you never need to remember a raw command.
-
-### Day to day
-
-| Command | What it does |
-|---|---|
-| `npm install` | Install dependencies (also wires the git hooks) |
-| `npm run dev -- -p 3042` | Run the dashboard locally at http://localhost:3042 (demo data if no keys) |
-| `npm run doctor` | Diagnose your setup: which mode you're in, what's configured, what's missing |
-| `npm run build` | Production build of the frontend |
-| `npm run type-check` | TypeScript strict check (run before committing) |
-| `npm run test` | Frontend unit tests (Vitest) |
-
-### Scanner (live mode)
-
-| Command | What it does |
-|---|---|
-| `npm run worker:scan` | Run the Python scanner once, right now (needs worker deps: `pip install -r requirements.txt`) |
-| `npm run worker:test` | Run the Python worker test suite (pytest) |
-
-### Content + releases (contributors)
-
-| Command | What it does |
-|---|---|
-| `npm run content:build` | Compile `content/*.jsonl` into importable JSON (runs automatically before dev/build) |
-| `npm run release` | Cut a release: syncs `package.json` + `CHANGELOG.md` from `src/lib/version.ts` |
-| `npm run check:version` | The pre-push version guard, runnable by hand |
-
-Step-by-step instructions for every stage - from first clone to your own deployed, alerting Lyra - live in the [walkthroughs](./docs/walkthroughs/README.md), and Claude Code users can just run **`/setup`**.
-
----
-
-## 📡 Going live (optional)
-
-1. **Supabase** - apply the migrations in [`supabase/migrations/`](./supabase/migrations/) in numeric order (the canonical schema - auth, RLS, scanner, trades), then run [`sql/_apply_all_scanner_schema.sql`](./sql/_apply_all_scanner_schema.sql) once (idempotent worker-schema reconciliation). Set `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (read-only, frontend) and `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (worker only). Full guide: [go live with your own Supabase](./docs/walkthroughs/03-go-live-supabase.md).
-2. **Scan** - `npm run worker:scan` runs the Python scanner once. The included GitHub Actions workflow at [`.github/workflows/hourly-stock-scanner.yml`](./.github/workflows/hourly-stock-scanner.yml) runs it twice an hour, at 17 and 47 past (add your secrets in the repo settings).
-3. **Alerts** - add `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` to receive pushes, and/or paste your own Slack incoming-webhook URL in **Settings -> Notifications** (no server env needed - it persists per user).
-4. **Host it** - free on Vercel, or self-host with Docker/Coolify: [deploy walkthrough](./docs/walkthroughs/04-deploy-your-own.md) + [Coolify runbook](./docs/runbooks/coolify-deploy.md). Verify any deploy with `/api/health` (returns the running version + mode). Costs: [`COSTS.md`](./COSTS.md).
-
----
-
-## 🧱 Tech stack
-
-- **Frontend:** Next.js 15, React 19, TypeScript, Tailwind CSS
-- **Worker:** Python (pandas, yfinance, `ta`, Supabase client) + pytest
-- **Data:** Supabase (Postgres) with row-level security; read-only on the frontend
-- **Cache:** Upstash Redis over REST (optional) - a shared read-through cache across serverless instances; falls back to an in-process map when unset, so it is never required
-- **AI:** provider/model-agnostic gateway in [`src/lib/ai/gateway.ts`](./src/lib/ai/gateway.ts)
-- **Scheduler:** GitHub Actions (twice an hour, about every 30 minutes)
-- **Alerts:** Telegram Bot API, Slack incoming webhooks, WhatsApp Cloud API, Web Push
-
-## 🏗️ Architecture - what runs where
-
-Lyra runs across three hosts, each doing what it is best at. **Vercel is not just the frontend** - it also runs the entire per-request API layer as serverless functions. The heavy, scheduled compute lives on GitHub Actions, and all shared state lives in Supabase.
-
-```
-┌──────────────────────────────────────────────────────────────────┐
-│ You   ·   browser / installable PWA                              │
-└────────────────────────────────┬─────────────────────────────────┘
-                                 │ HTTPS
-                                 ▼
-┌──────────────────────────────────────────────────────────────────┐
-│ VERCEL   ·   region iad1                 the per-request backend │
-│                                                                  │
-│   Next.js 15 frontend  ─►  37 serverless API routes              │
-│       src/app/api/**/route.ts : auth, Supabase reads,            │
-│       AI gateway, notifications, twin capture,                   │
-│       per-symbol signal refresh                                  │
-│                                                                  │
-│   calls out  ─►  AI: OpenAI / Anthropic / OpenRouter / Gemini    │
-│       notify: Telegram / Slack / WhatsApp / Web Push             │
-│                                                                  │
-│   Vercel cron  ─►  /api/ingestion/gov-awards  (daily 13:00)      │
-└────────────────────────────────┬─────────────────────────────────┘
-                                 │ reads state (anon)  ·  writes via API (service)
-                                 ▼
-┌──────────────────────────────────────────────────────────────────┐
-│ SUPABASE   ·   Postgres + row-level security    the shared state │
-│                                                                  │
-│   Every table RLS-owned. The frontend reads with the anon        │
-│   key; the scanner writes with the service key. Demo: none.      │
-└────────────────────────────────┴─────────────────────────────────┘
-                                 │ writes scan results
-                                 │
-┌────────────────────────────────┴─────────────────────────────────┐
-│ GITHUB ACTIONS   ·   scheduled Python workers      the always-on │
-│                                                                  │
-│   hourly-stock-scanner.yml  ─►  Python scanner                   │
-│       workers/stock_scanner/ : indicators, scoring,              │
-│       overlays, alerts                                           │
-│                                                                  │
-│   nightly-maintenance.yml  ─►  horizon-2 workers,                │
-│       outcomes, digests, notification sweep                      │
-└────────────────────────────────┬─────────────────────────────────┘
-                                 │ pulls OHLCV
-                                 ▼
-┌──────────────────────────────────────────────────────────────────┐
-│ Market data   ·   yfinance / Finnhub                             │
-└──────────────────────────────────────────────────────────────────┘
+```sh
+git clone https://github.com/BrysonW24/vai-lyra-stock-tracker.git
+cd vai-lyra-stock-tracker
+npm ci
+npm run dev -- -p 3042
 ```
 
-**In short:** Vercel serves the console and runs the 37 serverless API routes plus one light daily cron; GitHub Actions runs the always-on Python scanner and the nightly jobs; Supabase (Postgres + row-level security) is the shared state both tiers read and write. Demo mode needs none of it - it runs entirely on built-in sample data.
+1. Wait for **Ready**. Open [localhost:3042](http://localhost:3042) and choose **Look around first**.
+2. Open [Signal Radar](http://localhost:3042/radar). Tap a ticker and look for a score out of 100.
+3. Open [the health check](http://localhost:3042/api/health). In a fresh checkout you should see `"ok":true` and `"mode":"demo"`. Run `npm run doctor` in a second terminal if the mode differs.
 
----
+Use **Control-C** to stop the server. The [illustrated setup guide](docs/walkthroughs/README.md) shows the first screens. See [Architecture](#architecture) for the path from market data to your phone.
 
-## 🧮 Deterministic engine vs AI - a hard boundary
+<details>
+<summary><strong>Set up live data, alerts or your own deployment</strong></summary>
 
-Lyra is deterministic-first by design. **Every number, score, and decision is computed in code** - the same inputs always produce the same output, with no model in the loop. The AI layer is **optional and additive**: it phrases what the engine already decided in plain English. It is never allowed to compute, override, or invent.
+1. [Connect Supabase](docs/walkthroughs/03-go-live-supabase.md) and apply the [migrations](supabase/migrations/) in order. Keep the service role key on the server.
+2. Install the [worker dependencies](requirements.txt) and configure its environment separately from Next.js. Run `npm run worker:scan` against your own instance when you are ready to write a scan.
+3. [Deploy the app](docs/walkthroughs/04-deploy-your-own.md) or [self-host with Coolify](docs/runbooks/coolify-deploy.md). Check `/api/health` for the running mode and version.
+4. [Choose alert channels](docs/walkthroughs/06-alerts-on-your-phone.md) and set quiet hours. Review [service costs](COSTS.md) and [storage usage](DATA-ECONOMICS.md) before turning on scheduled jobs.
 
-| The deterministic engine (always on) | The AI layer (optional) |
-|---|---|
-| RSI, MACD, moving averages, volume ratios | Plain-English explanation of a signal |
-| The 0-100 score and every component | Daily briefs and chat answers |
-| Signal lifecycle and action state | Layout choice for GenUI views |
-| Portfolio, watchlist, and alert thresholds | Framing tuned to your risk posture |
-| Runs with zero keys (demo and live) | Needs a hosted key or your BYOK |
-| The source of every fact | Given those facts, never the market |
+For guided setup, start with the [agent onboarding guide](AGENT-ONBOARDING.md) or the [Claude Code setup playbook](.claude/commands/setup.md).
 
-**How they work together:** the engine runs first and owns the truth. When you ask for an explanation, the AI is handed *only the facts the engine already computed* - never raw market data, never a blank prompt - and its output passes a fabrication-and-advice guard (`guardProse`) before you see it. If the model is unconfigured, fails, or returns something the guard rejects, the console falls back to a deterministic view built from the same numbers. **The app is fully usable with no AI at all.**
+</details>
 
-```mermaid
-flowchart TD
-    U(["You ask in plain English"]) --> R["AI routes on Vercel<br/>src/app/api/ai/*"]
-    ENG["Deterministic engine<br/>RSI · MACD · score · lifecycle"] -->|"computed facts, never guesses"| R
-    R --> GW{"Provider-agnostic<br/>AI gateway"}
-    KEY["Hosted OPENAI_API_KEY<br/>or your BYOK"] -. credentials .-> GW
-    GW -->|"prompt = engine facts only"| M["Model<br/>OpenAI / Anthropic / OpenRouter / Gemini / xAI"]
-    M --> GRD{"guardProse<br/>fabrication + advice guard"}
-    GRD -->|"passes"| OUT(["Grounded explanation in the console"])
-    GRD -->|"blocked, or model error"| FB["Deterministic fallback<br/>engine numbers, no AI"]
-    FB --> OUT
+## Architecture
+
+The scanner calculates the numbers. An optional AI model can explain them. Changing the model leaves the score unchanged.
+
+These four diagrams come from **Lyra Oversight**. Tap one to open it at full size.
+
+[Two sites](#one-app-two-sites) · [Data](#how-a-scan-reaches-your-phone) · [AI](#how-ask-lyra-explains-a-score) · [Releases](#how-a-release-reaches-both-sites)
+
+### One app, two sites
+
+Solo keeps your watchlist and holdings in browser storage. The account site uses Supabase to sync them and check your saved levels against scheduled scans. Both sites share the scoring rules and the published daily read.
+
+<p align="center">
+  <a href="docs/architecture/lyra-overview.png"><img src="docs/architecture/lyra-overview.png" width="100%" alt="Solo stores the book in the browser. Both builds share Next.js, scoring and Redis. Production adds Supabase, scheduled workers and alerts."></a>
+</p>
+
+### How a scan reaches your phone
+
+Follow a price from left to right. The scanner stores a history of prices and signals. Solo can also fetch daily bars when you open a page.
+
+<p align="center">
+  <a href="docs/architecture/lyra-data.png"><img src="docs/architecture/lyra-data.png" width="100%" alt="Market feeds, research and reader inputs flow through scheduled jobs or page requests to Supabase, Redis, notifications and the browser."></a>
+</p>
+
+```text
+      GitHub Actions
+             |
+             v
+       Scanner <-- Prices
+             |
+     indicators + scores
+             |
+             v
+         Supabase
+             |
+             v
+      Next.js <--- Daily bars
+             |
+             v
+      Radar on your phone
 ```
 
-> **AI explains; the engine decides.** The model never invents a number and never tells you what to buy or sell - that is what keeps Lyra research, not advice.
+### How Ask Lyra explains a score
 
----
+The gateway gives the model figures Lyra has already calculated. If the model is unavailable or its answer fails the checks, you can still read the figures.
 
-## 🛡️ How this repo stays honest
+<p align="center">
+  <a href="docs/architecture/lyra-ai.png"><img src="docs/architecture/lyra-ai.png" width="100%" alt="Ask Lyra sends computed facts through the AI gateway, selects an available provider and checks the answer against the facts and safety rules."></a>
+</p>
 
-Lyra is maintained largely by AI agents, so the repo carries its own enforcement layer: deterministic gates that fail loudly ([HARNESS.md](./HARNESS.md)), a skill-chain ownership map ([SKILL-CHAIN.md](./SKILL-CHAIN.md)), and CI + pre-push hooks that make the rules non-optional. A few hard-won principles shape all of it:
-
-- **A green must be able to go red.** Every gate exists because a green build once concealed a real failure - workers that failed nightly for months under `|| echo "(non-fatal)"`, migrations unapplied since 018 while a playbook politely said to check. Best-effort never means invisible, and a check that silently skips is the same lie as a check that always passes.
-- **Every surface without a deterministic check is probably hiding rot.** Each new gate found real bugs on its first run: migrations-from-zero found nine schema fossils, deploy-smoke was born from six live-only bugs behind green CI.
-- **One pipeline, whatever the mode.** Demo mode runs the whole product keyless, which means every forked demo/live code path is a bug waiting for a refactor. Paths stay shared; mode only changes inputs and sinks.
-- **No silent caps.** Any limit over growing data must announce when it fills, and unbounded tables get retention - a cap nothing can notice is a green that cannot go red.
-- **The version counter is shared state.** Multiple agent sessions can ship from one tree, so the version gate enforces that a moved version moves _up_ vs origin/main - a release can never regress the app version on a green push.
-
-The full gate table, the layer map, and the incident-by-incident lessons live in [HARNESS.md](./HARNESS.md) - also rendered interactively at [`/harness-map.html`](https://vai-lyra-stock-tracker.vercel.app/harness-map.html).
-
----
-
-## 📁 Project structure
-
-```
-src/app/                  Next.js pages (overview, radar, ticker, alerts, settings)
-src/components/           Dashboard + analytics components
-src/lib/                  Fetch helpers, demo data, env validation, AI gateway, Pine export
-contracts/notifications/  JSON contracts for the AI notification layer
-workers/stock_scanner/    Python scanner (indicators, scoring, overlays, alerts)
-sql/                      Supabase schema + seed
-tests/                    Worker tests
-docs/walkthroughs/        Clone-to-live walkthroughs (start here to replicate)
-docs/runbooks/            Deploy + operations runbooks (Coolify, kill switch, ...)
-docs/                     Architecture, AI engine plan, production hardening
-.claude/commands/         /setup - agent playbook for Claude Code users
-Dockerfile                Self-hosting image (Coolify/Docker); Vercel ignores it
-COSTS.md                  Every service in the stack, priced
+```text
+  Question + computed figures
+               |
+               v
+           AI gateway
+           /        \
+     available     unavailable
+         |              |
+         v              |
+    Check answer        |
+      /      \          |
+   pass     reject      |
+     |         |        |
+     v         v        v
+ Explanation   Scan figures
 ```
 
----
+### How a release reaches both sites
 
-## 🧬 On the roadmap - your Digital Trading Twin
+A merge updates the code on GitHub. Production and Solo each need a separate deployment. After a release, compare the version on [Production](https://lyra.vivacityai.com.au/api/health) and [Solo](https://solo.lyra.vivacityai.com.au/api/health). The modes should read `live` and `demo` respectively.
 
-A **digital trading twin** is a private, per-user model of *what you pay attention to, how you weigh risk, and which setups you actually act on* - learned quietly from how you use Lyra. It does two things: it **reflects your own habits back to you** (are you catching names early or chasing them late? do you size up right after a loss?), and it lets Lyra **compose the screen for you** instead of for everyone. Down the line, a twin becomes portable - a new user could be *onboarded into* an existing twin (your own across devices, or a mentor's) as a starting posture rather than a blank slate.
+<p align="center">
+  <a href="docs/architecture/lyra-release.png"><img src="docs/architecture/lyra-release.png" width="100%" alt="After pull request checks and merge, separate Production and Solo builds each get a version and mode check."></a>
+</p>
 
-It stays strictly inside Lyra's contract: the twin is a **preference and attention model, never a decision model.** It learns *where you look*, never "what to buy"; it never places an order and never gives advice. The deterministic engine still owns every number and every decision - the twin only decides what to show you first and how to frame it for your risk posture, and it ships with an **anti-bubble guarantee** (personalisation may raise attention but may never lower the visibility of risk or disconfirming evidence).
+### Find the code
 
-📄 **Full pitch:** [`docs/strategy/2026-07-16-digital-trading-twin.md`](docs/strategy/2026-07-16-digital-trading-twin.md) - concept, what it learns, the onboarding-into-a-twin future, the architecture that keeps the contract, a phased roadmap, and an honest "what would make us not build this."
+- **Scheduler:** GitHub Actions (twice an hour, about every 30 minutes). The [workflow](.github/workflows/hourly-stock-scanner.yml) requests scans at 17 and 47 minutes past the hour. Check the time of the latest completed scan.
+- **Scoring.** The [Python worker](workers/stock_scanner/) uses price history, momentum, moving averages and volume. The [data flow guide](DATA-FLOW.md) explains how Solo and account views get their figures.
+- **Interface.** [Next.js routes](src/app/), [React components](src/components/) and [shared UI patterns](lyra-ux/PATTERNS.md) present the results. Supabase stores account data. Solo keeps your personal records on the device.
+- **Explanations.** The [AI gateway](src/lib/ai/gateway.ts) connects configured providers. [Guardrails](src/lib/ai/guardrails/) check the output. You can still inspect the underlying figures if an explanation is unavailable.
 
----
+[System overview](docs/architecture/system-overview.md) · [Data flow](docs/architecture/data-flow.md) · [Research models](https://lyra.vivacityai.com.au/models)
 
-## 🗂️ Build history - features per build
+<details>
+<summary><strong>Developer commands and checks</strong></summary>
 
-Every shipped build and its headline feature, newest first. This table is **generated straight from [`src/lib/version.ts`](src/lib/version.ts)** (the single version source of truth) on every build, so it can never drift from what actually shipped. The full highlights for each build live in [`CHANGELOG.md`](CHANGELOG.md) and in-app at `/whats-new`.
+| Command | Purpose |
+| --- | --- |
+| `npm run test:slot` | Run frontend tests through the shared test runner. |
+| `npm run worker:test` | Run the Python test suite. |
+| `npm run type-check` | Check TypeScript. |
+| `npm run lint` | Check code style. |
+| `npm run build` | Build the production frontend. |
+| `npm run content:build` | Regenerate content, documentation search and build history. |
+| `npm run release` | Sync package and changelog from the release entries. |
+| `npm run check:version` | Check the version against main. |
+
+Read [AGENTS.md](AGENTS.md) before contributing. [HARNESS.md](HARNESS.md) describes the checks, [SKILL-CHAIN.md](SKILL-CHAIN.md) maps ownership and [LOOPS.md](LOOPS.md) traces the jobs.
+
+</details>
+
+<details>
+<summary><strong>Build history</strong></summary>
+
+Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGELOG.md) for full notes.
 
 <!-- BUILD-HISTORY:START (generated from src/lib/version.ts by scripts/build-content.mjs - do not edit by hand) -->
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.322.0  2026-12-14  A preview of Lyra on your phone
+0.317.0  2026-12-14  Move alerts reach 20%
 0.310.0  2026-12-13  More building blocks: switches, fields and sheets
 0.309.0  2026-12-13  The building blocks for simpler screens
 0.303.0  2026-12-13  Next steps under each answer, chosen for you
@@ -896,16 +782,12 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(489 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(491 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
----
+</details>
 
-## ⚠️ Disclaimer
+Lyra is for research only. It does not give financial advice or recommend trades.
 
-Lyra is **research software, not financial advice**. It surfaces and explains technical signals; it does not tell you what to buy or sell. Markets are risky - do your own research and never invest more than you can afford to lose.
-
-## 📄 License
-
-[MIT](./LICENSE) - free to use, fork, and learn from. Built with ❤️ by [Vivacity.ai](https://vivacity.ai).
+[MIT license](LICENSE) · [Share Lyra](SHARE.md) · [Walkthroughs](docs/walkthroughs/README.md)
