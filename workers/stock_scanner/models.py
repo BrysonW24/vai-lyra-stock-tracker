@@ -5,6 +5,11 @@ from datetime import datetime
 from typing import Any
 
 
+# The price moves, in percent, that are told about when nobody has chosen their own. Holdings always use
+# these; a watched name uses them until its list is changed. Kept in step with DEFAULT_WATCHLIST_ALERT_PCTS.
+DEFAULT_MOVE_STEPS: tuple[int, ...] = (-20, -15, -10, -5, 5, 10, 15, 20)
+
+
 @dataclass(frozen=True)
 class Ticker:
     symbol: str
@@ -192,7 +197,7 @@ class WatchlistItem:
     require_macd_histogram_rising: bool = False
     require_volume_ratio: float = 0.0
     reference_price: float | None = None
-    movement_alert_pcts: tuple[int, ...] = (-10, -5, 5, 10)
+    movement_alert_pcts: tuple[int, ...] = DEFAULT_MOVE_STEPS
     notes: str | None = None
     # Multi-user: which user owns this watchlist item. None in single-operator mode.
     user_id: str | None = None

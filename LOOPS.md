@@ -36,7 +36,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 8b | AI usage (every worker call to an open model) | each call, as it happens | the run summary's "AI calls" table (component, provider, model, outcome, seconds, tokens - never text); with the Upstash pair as Actions secrets, the rollup shared with the app: `lyra:ai-usage:<Sydney day>:<component>:<provider>:<model>` (calls, ok, failed, rate_limited, timeout, latency_ms, tokens, one latency bucket a call, and the chain outcomes fell_next / fell_figures / guard_cut) plus `lyra:ai-usage:index:<day>`, both kept 30 days; and, with the Langfuse keys, one generation per call (`<component>.write`, metadata only) on one trace per workflow run, which `run_score.py` scores (zest, guard_pass) once a free writer's output is out | a person opening a run; Langfuse; `python -m workers.stock_scanner.ai_usage report` (the last 7 days); the app's owner page reads the same keys | `test_ai_usage.py`, `test_open_model.py`, `test_free_writers_trace_capture.py` |
 | 9 | Paper bot | signals + user commands | intents, orders, positions, equity snapshots | cockpit, approval gate | signed-capability approval |
 | 10 | Data economics | nightly 22:05 UTC | the gate report itself | founder (ratifies pruning) | `check:data-economics` tripwires |
-| 11 | Release | every push | `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
+| 11 | Release | every push | `release-notes/`, then `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
 
@@ -814,22 +814,24 @@ read-path audit (2026-07-18).
 ## 11. The release loop - every change announces itself
 
 ```text
-edit code -> prepend RELEASES entry                 src/lib/version.ts (single source of truth)
-  -> npm run release (syncs package.json + CHANGELOG)
+edit code -> write one release note                 release-notes/<branch>.json
   -> git push
-       |- pre-push: version-guard (bump required for src/supabase/workers/public;
-       |  monotonicity - a concurrent session shipping ahead BLOCKS you, renumber above)
+       |- pre-push: version-guard (note or bump required for src/supabase/workers/public;
+       |  a stamped version must move up)
        |- CI: version-guard, type-check, lint, vitest, build, pytest,
        |      check:chains, check:ledgers, check:onboarding(+contract),
        |      check:migrations, migrations-from-zero
-       |- Deploy Smoke: live site serves >= the pushed version, surfaces respond
-  -> npm run announce (AFTER the push, never before) -> Slack/Telegram/WhatsApp
+  -> merge; main holds the note, the version has not moved yet
+  -> npm run release:stamp  -> RELEASES, package.json, CHANGELOG (main; one entry per note)
+       |- Production build refuses while a note is still waiting
+       |- Deploy Smoke: live site serves >= the stamped version, surfaces respond
+  -> npm run announce -- --since <old version> -> Slack/Telegram/WhatsApp
   -> /whats-new in-app changelog renders the same RELEASES array
 ```
 
 What closes it: the version badge users see and the announce message you receive are generated
 from the same array the gate enforced - the loop cannot claim a ship that did not happen. Two
-sessions share this tree daily; the monotonicity gate has blocked its own author twice.
+sessions share this tree daily; numbers are given out once, on main, so they cannot collide.
 
 ## 12. The agent-learning loops - the harness learns too
 
