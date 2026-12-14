@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, IconTile, Notice, type TileGroup } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice, TextAction, type TileGroup } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -84,27 +84,33 @@ export function PageHeader({
   );
 }
 
-/** A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green means up. */
-export function SwitchRow({
-  name,
-  second,
-  checked,
-  onChange,
-  disabled,
-}: {
-  name: string;
-  second?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-}) {
+/** How a SwitchRow ends: the switch, or a word that acts in its place. */
+type SwitchEnd =
+  | { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
+  | {
+      /** A word in place of the switch, as the alerts sheet's "Connect" on a Telegram not yet joined. */
+      action: { label: string; href?: string; onClick?: () => void };
+    };
+
+/**
+ * A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green
+ * means up. As the renders' .srow: 52px high, the name 16px medium, the muted line 12px. `icon` puts a
+ * 36px tile first, as in the alerts sheet's "Send to" rows; `action` puts a word where the switch goes.
+ */
+export function SwitchRow(props: { name: string; second?: string; icon?: LucideIcon; group?: TileGroup } & SwitchEnd) {
+  const { name, second, icon, group } = props;
   return (
-    <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+    <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-1.5 last:border-b-0">
+      {icon ? <IconTile icon={icon} group={group} row /> : null}
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold text-ink">{name}</span>
-        {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
+        <span className="block text-body font-medium text-ink">{name}</span>
+        {second ? <span className="block truncate text-xs text-ink-3">{second}</span> : null}
       </span>
-      <Toggle checked={checked} onChange={onChange} label={name} disabled={disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+      {'action' in props ? (
+        <TextAction label={props.action.label} href={props.action.href} onClick={props.action.onClick} />
+      ) : (
+        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+      )}
     </li>
   );
 }

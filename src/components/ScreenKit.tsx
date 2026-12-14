@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -228,9 +229,22 @@ const GROUP = {
 export type TileGroup = keyof typeof GROUP;
 
 /** An icon in a soft tile, coloured by the group its row belongs to. Decoration: the row names itself. */
-export function IconTile({ icon: Icon, group = 'desk', small = false }: { icon: LucideIcon; group?: keyof typeof GROUP; /** For a one-line menu row. */ small?: boolean }) {
+export function IconTile({
+  icon: Icon,
+  group = 'desk',
+  small = false,
+  row = false,
+}: {
+  icon: LucideIcon;
+  group?: keyof typeof GROUP;
+  /** For a one-line menu row. */
+  small?: boolean;
+  /** PlainRow's tile: the render's 36px. The root is 15px, so `h-9` would paint 33.75px. */
+  row?: boolean;
+}) {
+  const box = small ? 'h-7 w-7' : row ? 'h-[36px] w-[36px]' : 'h-9 w-9';
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-cell ${small ? 'h-7 w-7' : 'h-9 w-9'} ${GROUP[group]}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-cell ${box} ${GROUP[group]}`}>
       <Icon size={small ? ICON.small : ICON.body} strokeWidth={ICON.stroke} />
     </span>
   );
@@ -246,22 +260,29 @@ export function ScoreChip({
   score: number | null;
   strongAt?: number;
   watchAt?: number;
-  /** Adds "Strong" or "Watch" beside the chip; below the watch line there is no word. */
-  word?: boolean;
+  /**
+   * Adds "Strong" or "Watch": beside the chip, as Home draws it, or `'inside'` the chip, as the
+   * Watchlist render draws "68 Watch". Below the watch line there is no word.
+   */
+  word?: boolean | 'inside';
 }) {
   const band = score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
   const look = { strong: 'bg-positive-tint text-positive', watch: 'bg-accent-tint text-accent', none: 'bg-well text-ink-2' }[band];
+  const said = band === 'strong' ? 'Strong' : 'Watch';
+  const inside = word === 'inside' && band !== 'none';
+  // As every render's .score: 28px high, 44px at least, 8px in, 8px corners.
   const chip = (
-    <span className={`relative inline-grid h-7 min-w-11 place-items-center overflow-hidden rounded-[8px] px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
+    <span className={`relative inline-grid h-[28px] min-w-11 grid-flow-col place-items-center gap-[6px] overflow-hidden rounded-[8px] px-[8px] font-mono text-sm font-bold tabular-nums ${look}`}>
       <span className="sr-only">Score </span>
       {score == null ? '-' : Math.round(score)}
+      {inside ? <span>{said}</span> : null}
     </span>
   );
-  if (!word || band === 'none') return chip;
+  if (!word || inside || band === 'none') return chip;
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
       {chip}
-      {band === 'strong' ? 'Strong' : 'Watch'}
+      {said}
     </span>
   );
 }
@@ -273,7 +294,110 @@ export function Tag({ children, kind = 'info' }: { children: string; kind?: keyo
   return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
 }
 
-/** A company in a list: logo, symbol, company name, then one value or a score chip. */
+const TEXT_ACTION = 'inline-flex min-h-11 shrink-0 items-center text-sub font-medium hover:underline';
+
+/**
+ * A word that acts, in the link colour, as the renders' .link: "Alert me on all", "Edit", "Connect".
+ * `danger` is for Remove, in the softer red that holds 4.5:1 at 14px on the ground colour.
+ */
+export function TextAction({ label, href, onClick, danger = false }: { label: string; href?: string; onClick?: () => void; danger?: boolean }) {
+  const look = `${TEXT_ACTION} ${danger ? 'text-negative-soft' : 'text-blue-info'}`;
+  return href ? (
+    <Link href={href} className={look}>
+      {label}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={look}>
+      {label}
+    </button>
+  );
+}
+
+/** A label and its value on one line, as in a row's opened area: "You hold" (muted) ... "20 at $120.20" (bold). */
+export function KeyValueLine({ label, value }: { label: string; value: string }) {
+  return (
+    <p className="flex items-baseline justify-between gap-[12px]">
+      <span className="min-w-0 text-ink-3">{label}</span>
+      <b className="shrink-0 text-right tabular-nums">{value}</b>
+    </p>
+  );
+}
+
+/**
+ * The opened area's actions on one line, 20px apart, as the renders draw Add plan, Edit and Remove.
+ * The render draws each 28px high; each keeps a 44px target, with 8px of it reaching past the line.
+ */
+export function RowActions({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-x-[20px] [&>*]:-my-[8px]">{children}</div>;
+}
+
+/** The renders' bell, drawn as they draw it: filled when on, and the clapper stays a line. */
+function BellGlyph({ size, filled = false }: { size: number; filled?: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth={ICON.stroke}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
+    >
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" fill="none" />
+    </svg>
+  );
+}
+
+/**
+ * The alert bell for one name, at the end of its row: filled in blue when alerts are on, a grey
+ * outline when they are off. It opens the screen's alert sheet, so the label carries the state
+ * ("Alerts on for NVDA").
+ */
+export function AlertBell({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={label}
+      onClick={onClick}
+      className={`grid h-11 w-11 shrink-0 place-items-center ${on ? 'text-blue-info' : 'text-ink-3'}`}
+    >
+      <BellGlyph size={ICON.body} filled={on} />
+    </button>
+  );
+}
+
+/**
+ * The line under a list's headline: how many names have alerts on, with one action at its end
+ * ("Alerts on for 3 of 4" ... "Alert me on all"). Without an action it is one line, as on Solo
+ * ("Alerts need an account.").
+ */
+export function AlertsLine({ line, action }: { line: string; action?: { label: string; href?: string; onClick?: () => void } }) {
+  return (
+    <div className="-my-[6px] flex min-h-11 items-center justify-between gap-[8px] text-sub">
+      <span className="inline-flex min-w-0 items-center gap-[6px] font-medium text-ink">
+        <span className="flex text-blue-info">
+          <BellGlyph size={ICON.small} />
+        </span>
+        <span className="min-w-0">{line}</span>
+      </span>
+      {action ? <TextAction label={action.label} href={action.href} onClick={action.onClick} /> : null}
+    </div>
+  );
+}
+
+/**
+ * A company in a list: logo, symbol, company name, then one value or a score chip.
+ *
+ * With `opened` or `bell` it is the Watchlist and Portfolio renders' row: a tap anywhere on it opens
+ * `opened` underneath, only the ticker stays a link to `href`, and `bell` sits at the head's right
+ * edge, outside the link. A score chip is drawn top right but read after the second line and
+ * `below` (the level), so a screen reader meets the figures first.
+ */
 export function TickerRow({
   symbol,
   company,
@@ -290,6 +414,9 @@ export function TickerRow({
   factsTag,
   subTone,
   below,
+  bell,
+  opened,
+  openLabel,
 }: {
   symbol: string;
   company?: string;
@@ -303,8 +430,8 @@ export function TickerRow({
   subTone?: keyof typeof TONE;
   /** Shown in place of the value. */
   score?: number | null;
-  /** "Strong" or "Watch" beside the score chip. */
-  word?: boolean;
+  /** "Strong" or "Watch" beside the score chip, or `'inside'` it, as the Watchlist render draws "68 Watch". */
+  word?: boolean | 'inside';
   /** A short mark under the company name, such as the session being open. */
   note?: ReactNode;
   href?: string;
@@ -319,9 +446,76 @@ export function TickerRow({
   factsJoin?: FactJoin;
   /** A tag at the end of the second line, such as "Near your level". */
   factsTag?: ReactNode;
-  /** Anything after the second line: a level bar, a tag, a More. Sits outside the row's link. */
+  /**
+   * Anything after the second line: a level bar, a tag, a More. Sits outside the row's link. In a row
+   * that opens, it brings its own space above, as the renders do: `LevelBar short` has its 10px, and
+   * a tag line under a holding takes `mt-[6px]`.
+   */
   below?: ReactNode;
+  /** The alert bell (`AlertBell`) at the head's right edge, outside the ticker link. */
+  bell?: ReactNode;
+  /**
+   * What opens under the row on a tap, in the renders' ground-coloured box: `KeyValueLine`s, a line of
+   * words, `RowActions`. With it, only the ticker is a link to `href`, and anything interactive in
+   * `below` must sit above the row's button (`relative z-10`).
+   */
+  opened?: ReactNode;
+  /** Names the row's open button for a screen reader. Defaults to "SYMBOL details". */
+  openLabel?: string;
 }) {
+  const figure =
+    score !== undefined ? (
+      <ScoreChip score={score} word={word} />
+    ) : subTone ? (
+      <span className="shrink-0 text-right font-mono tabular-nums">
+        <span className="block text-body font-semibold text-ink">{value}</span>
+        {sub ? <span className={`block text-sub font-semibold ${TONE[subTone]}`}>{sub}</span> : null}
+      </span>
+    ) : (
+      <span className={`shrink-0 text-right font-mono text-body font-semibold tabular-nums ${TONE[tone]}`}>
+        {value}
+        {sub ? <span className="block text-xs font-normal text-ink-3">{sub}</span> : null}
+      </span>
+    );
+  if (opened !== undefined || bell !== undefined) {
+    const corner = 'col-start-3 row-start-1 justify-self-end';
+    return (
+      <li className={`relative grid min-w-0 ${bell ? 'grid-cols-[auto_minmax(0,1fr)_auto_auto]' : 'grid-cols-[auto_minmax(0,1fr)_auto]'} items-center gap-x-[12px] border-b border-line py-[12px] last:border-b-0`}>
+        <span className="col-start-1 row-start-1 flex">
+          <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+        </span>
+        <span className="col-start-2 row-start-1 min-w-0">
+          {href ? (
+            <Link
+              href={href}
+              prefetch={prefetch}
+              className="relative z-10 -my-[calc((44px-1lh)/2)] inline-block min-w-11 max-w-full truncate py-[calc((44px-1lh)/2)] align-top text-body font-semibold text-ink hover:underline"
+            >
+              {symbol}
+            </Link>
+          ) : (
+            <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
+          )}
+          {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+          {note}
+        </span>
+        {score === undefined ? <span className={corner}>{figure}</span> : null}
+        {facts?.length || factsTag ? (
+          <div className="col-span-full row-start-2 mt-[8px] min-w-0">
+            <FactLine facts={facts ?? []} join={factsJoin} end={factsTag} />
+          </div>
+        ) : null}
+        {below ? <div className="col-span-full row-start-3 min-w-0">{below}</div> : null}
+        {score !== undefined ? <span className={corner}>{figure}</span> : null}
+        {bell ? <span className="relative z-10 col-start-4 row-start-1 -my-[4px] -ml-[4px] -mr-[12px] flex">{bell}</span> : null}
+        {opened !== undefined ? (
+          <RowOpener label={openLabel ?? `${symbol} details`} className="col-span-full row-start-4 min-w-0">
+            {opened}
+          </RowOpener>
+        ) : null}
+      </li>
+    );
+  }
   const inside = (
     <>
       <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
@@ -330,19 +524,7 @@ export function TickerRow({
         {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
         {note}
       </span>
-      {score !== undefined ? (
-        <ScoreChip score={score} word={word} />
-      ) : subTone ? (
-        <span className="shrink-0 text-right font-mono tabular-nums">
-          <span className="block text-body font-semibold text-ink">{value}</span>
-          {sub ? <span className={`block text-sub font-semibold ${TONE[subTone]}`}>{sub}</span> : null}
-        </span>
-      ) : (
-        <span className={`shrink-0 text-right font-mono text-body font-semibold tabular-nums ${TONE[tone]}`}>
-          {value}
-          {sub ? <span className="block text-xs font-normal text-ink-3">{sub}</span> : null}
-        </span>
-      )}
+      {figure}
     </>
   );
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.

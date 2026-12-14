@@ -1,0 +1,43 @@
+'use client';
+
+/**
+ * The part of a kit row that opens in place: a button laid over the whole row, and the area it opens
+ * under the row. Kept apart from ScreenKit.tsx, which also renders on the server, because it keeps
+ * state. Anything in the row that is itself a link or a button sits above the button (`relative z-10`).
+ */
+import { useId, useState, type ReactNode } from 'react';
+
+export function RowOpener({
+  label,
+  children,
+  defaultOpen = false,
+  className = '',
+}: {
+  /** Names the row's button for a screen reader, such as "MSFT details". The row shows no word for it. */
+  label: string;
+  /** What opens under the row. */
+  children: ReactNode;
+  defaultOpen?: boolean;
+  /** Places the opened area in the row's grid. */
+  className?: string;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const id = useId();
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((was) => !was)}
+        className="absolute inset-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-focus"
+      >
+        <span className="sr-only">{label}</span>
+      </button>
+      {/* As the renders' .open: 10px under the row, 12px in, the ground colour, 14px words, 6px apart. */}
+      <div id={id} hidden={!open} className={`relative z-10 mt-[10px] ${open ? 'grid' : 'hidden'} gap-[6px] rounded-control bg-ground p-[12px] text-sub text-ink ${className}`}>
+        {children}
+      </div>
+    </>
+  );
+}

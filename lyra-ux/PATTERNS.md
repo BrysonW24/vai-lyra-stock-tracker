@@ -156,6 +156,25 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   stays darker than drawn, for 4.5:1 on the tints, and light `blue` stays `#2563eb`: the landing
   page's version dot reads it. Home's mover move is 14px, not the drawn 16: at 16 a symbol beside "+12.3%" is cut
   at 375px wide.
+- Rows that open (15 Dec, from the Watchlist and Portfolio renders): a `TickerRow` given `opened` or
+  `bell` is the renders' row. A tap anywhere on it opens `opened` underneath, in the ground-coloured
+  box, from a button laid over the row ("MSFT details" to a screen reader, no word on the row); only
+  the ticker stays a link to the name page, and the bell (`AlertBell`) sits at the head's right edge
+  outside it. Anything else that acts inside the row sits above the row's button (`relative z-10`).
+  A score chip is drawn top right but read after the second line and the level. The `below` slot
+  brings its own space: `LevelBar short` has the render's 10px, a tag line under a holding `mt-[6px]`.
+  Fill the opened box with `KeyValueLine` (label muted, value bold), a line of words and `RowActions`
+  (`TextAction`s 20px apart, drawn 28px high with 44px targets). Remove is `danger`, in
+  `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
+- The alert bell opens the screen's alert sheet, so it is a button with `aria-haspopup="dialog"` and a
+  label that carries the state ("Alerts on for NVDA"): filled blue when on, a grey outline when off,
+  drawn with the renders' own bell. `AlertsLine` is the line under a list's headline ("Alerts on for
+  3 of 4" ... "Alert me on all"); without an action it is the one line Solo shows.
+- `ScoreChip word="inside"` puts "Watch" or "Strong" inside the chip, as the Watchlist render draws
+  it; `word` alone keeps it beside the chip, as Home draws it. The chip is 28px high, as drawn.
+- `SwitchRow` is the renders' .srow: the name 16px medium, the muted line cut to one line. `icon`
+  puts a 36px tile first, as the alerts sheet's "Send to" rows; `action` puts a word ("Connect")
+  where the switch goes.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

@@ -2,7 +2,7 @@
 /** The kit's controls and page furniture. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Briefcase } from 'lucide-react';
+import { Briefcase, Send, Smartphone } from 'lucide-react';
 import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
 
 afterEach(cleanup);
@@ -48,6 +48,29 @@ describe('SwitchRow', () => {
     expect(knob()?.className).toContain('translate-x-[20px]');
   });
 });
+describe('SwitchRow in the alerts sheet (K13)', () => {
+  it('puts a 36px tile first and a word where the switch goes, with the name 16px medium', () => {
+    const connect = vi.fn();
+    const { container } = render(
+      <ul>
+        <SwitchRow name="This phone" icon={Smartphone} checked onChange={() => undefined} />
+        <SwitchRow name="Telegram" icon={Send} action={{ label: 'Connect', onClick: connect }} />
+      </ul>,
+    );
+    const tiles = container.querySelectorAll('span[aria-hidden].grid');
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0].className).toContain('h-[36px]');
+    expect(screen.getByRole('switch', { name: 'This phone' })).toBeTruthy();
+    const word = screen.getByRole('button', { name: 'Connect' });
+    expect(word.className).toContain('text-blue-info');
+    expect(word.className).toContain('min-h-11');
+    expect(screen.queryByRole('switch', { name: 'Telegram' })).toBeNull();
+    fireEvent.click(word);
+    expect(connect).toHaveBeenCalledOnce();
+    expect(screen.getByText('Telegram').className).toContain('text-body font-medium');
+  });
+});
+
 
 describe('the sign-in pieces (auth renders, 15 Dec)', () => {
   it('puts the title on its own line at 34px under the back arrow and the mark', () => {
