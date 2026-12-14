@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
+import { createPortal } from 'react-dom';
 import { LayoutGrid, Rows3 } from 'lucide-react';
 import { VIEW_MODE_COOKIE, VIEW_MODE_MAX_AGE, type ViewMode } from '@/lib/view-mode';
 
@@ -14,6 +15,11 @@ import { VIEW_MODE_COOKIE, VIEW_MODE_MAX_AGE, type ViewMode } from '@/lib/view-m
  */
 /** Set once the reader has closed the one-time note under the switch (audit V4-035). */
 export const VIEW_HINT_SEEN_KEY = 'lyra.viewModeHintSeen';
+/**
+ * Where the app shell keeps a place for the note, under the header and in the page's flow. The note
+ * goes there so it pushes the page down rather than covering it (at 768 it hid the page's first line).
+ */
+export const VIEW_HINT_SLOT_ID = 'lyra-view-hint';
 
 export function ViewModeToggle({ mode, hint = true }: { mode: ViewMode; hint?: boolean }) {
   const router = useRouter();
@@ -23,8 +29,10 @@ export function ViewModeToggle({ mode, hint = true }: { mode: ViewMode; hint?: b
   useEffect(() => setOptimistic(mode), [mode]);
   // A one-time note saying what each view holds, read after mount so the server render matches.
   const [showHint, setShowHint] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!hint) return;
+    setSlot(document.getElementById(VIEW_HINT_SLOT_ID));
     try {
       setShowHint(window.localStorage.getItem(VIEW_HINT_SEEN_KEY) !== '1');
     } catch {
@@ -48,6 +56,22 @@ export function ViewModeToggle({ mode, hint = true }: { mode: ViewMode; hint?: b
     document.cookie = `${VIEW_MODE_COOKIE}=${next}; path=/; max-age=${VIEW_MODE_MAX_AGE}; SameSite=Lax`;
     startTransition(() => router.refresh());
   }
+
+  const note = (place: string) => (
+    <div role="note" className={`rounded-cell border border-line-strong bg-panel p-3 text-left ${place}`}>
+      <p className="text-xs leading-relaxed text-ink-2">
+        <span className="font-semibold text-ink-title">Simple</span> shows the essentials.{' '}
+        <span className="font-semibold text-ink-title">Full</span> adds every research page, the detailed tables and a menu bar you can arrange. Switch any time.
+      </p>
+      <button
+        type="button"
+        onClick={closeHint}
+        className="mt-2 inline-flex min-h-11 items-center rounded-cell border border-line-strong px-3 text-xs font-medium text-ink sm:min-h-0 sm:py-1.5 [@media(pointer:coarse)]:min-h-11"
+      >
+        Got it
+      </button>
+    </div>
+  );
 
   return (
     <span className="relative inline-flex shrink-0">
@@ -79,21 +103,8 @@ export function ViewModeToggle({ mode, hint = true }: { mode: ViewMode; hint?: b
         <LayoutGrid size={12} /> Full
       </button>
     </div>
-    {showHint && (
-      <div role="note" className="absolute right-0 top-full z-50 mt-2 w-64 rounded-cell border border-line-strong bg-panel p-3 text-left shadow-xl">
-        <p className="text-xs leading-relaxed text-ink-2">
-          <span className="font-semibold text-ink-title">Simple</span> shows the essentials.{' '}
-          <span className="font-semibold text-ink-title">Full</span> adds every research page, the detailed tables and a menu bar you can arrange. Switch any time.
-        </p>
-        <button
-          type="button"
-          onClick={closeHint}
-          className="mt-2 inline-flex min-h-11 items-center rounded-cell border border-line-strong px-3 text-xs font-medium text-ink sm:min-h-0 sm:py-1.5 [@media(pointer:coarse)]:min-h-11"
-        >
-          Got it
-        </button>
-      </div>
-    )}
+    {showHint && !slot && note('absolute right-0 top-full z-50 mt-2 w-64 shadow-xl')}
+    {showHint && slot ? createPortal(note('mt-2 max-w-xl'), slot) : null}
     </span>
   );
 }

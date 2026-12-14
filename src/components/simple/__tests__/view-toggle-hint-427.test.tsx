@@ -5,7 +5,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VIEW_HINT_SEEN_KEY, ViewModeToggle } from '@/components/simple/ViewModeToggle';
+import { VIEW_HINT_SEEN_KEY, VIEW_HINT_SLOT_ID, ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -38,5 +38,21 @@ describe('the one-time note under Simple / Full', () => {
   it('is not shown where the switch is asked not to hint (the settings page)', () => {
     render(<ViewModeToggle mode="simple" hint={false} />);
     expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('opens in the place the app shell keeps under the header, so it pushes the page down and covers nothing', async () => {
+    const slot = document.createElement('div');
+    slot.id = VIEW_HINT_SLOT_ID;
+    document.body.appendChild(slot);
+    try {
+      render(<ViewModeToggle mode="simple" />);
+      const note = await screen.findByRole('note');
+      expect(slot.contains(note)).toBe(true);
+      expect(note.className).not.toContain('absolute');
+      fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+      expect(slot.childElementCount).toBe(0);
+    } finally {
+      slot.remove();
+    }
   });
 });
