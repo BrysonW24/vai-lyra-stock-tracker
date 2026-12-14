@@ -1,25 +1,26 @@
 #!/usr/bin/env node
 /**
- * Pre-push guard: you cannot ship code without a version bump.
+ * Pre-push guard: you cannot ship code without recording a release.
  *
- * If the commits being pushed change shippable code (src / supabase / workers / public) but the app
- * version (RELEASES[0].version in src/lib/version.ts) is unchanged vs origin/main, this BLOCKS the push
- * and tells you how to fix it. It also fails if package.json and version.ts have drifted apart, and if
- * the version MOVED but not UPWARD vs origin/main (two sessions share the version counter - see below).
+ * If the commits being pushed change shippable code (src / supabase / workers / public), they must
+ * either add a release note (release-notes/<name>.json) or move the app version (RELEASES[0].version
+ * in src/lib/version.ts) up, as `npm run release:stamp` does. It also fails if package.json and
+ * version.ts have drifted apart, if a moved version did not move UP vs origin/main, if a note is
+ * invalid, or if a waiting note is removed without being released.
  *
  * NOT shippable, and therefore not gated: test files (`__tests__/`, `tests/`, `*.test.ts`, `*.spec.ts`).
  * They never reach a user, so they cannot justify a user-facing changelog entry.
  *
- * The version compared is the one in the COMMITS BEING PUSHED (git show HEAD:...), not the working
- * tree - otherwise an unrelated uncommitted bump satisfies this hook while CI, which only sees the
- * commit, fails. The hook and CI must always agree.
+ * What is compared is what is in the COMMITS BEING PUSHED (git show HEAD:...), not the working
+ * tree - otherwise an uncommitted bump satisfies this hook while CI, which only sees the commit,
+ * fails. The hook and CI must always agree.
  *
- * The fix: prepend a new entry to RELEASES in src/lib/version.ts, then run `npm run release`.
  * Escape hatch (rare - docs-only fixups, emergencies): VD_SKIP_VERSION=1 git push
  */
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import { versionFrom, semverCmp, shippableChanges } from './lib/gate-logic.mjs';
+import { isNotePath, parseNote } from './lib/release-notes.mjs';
 
 if (process.env.VD_SKIP_VERSION === '1') {
   console.log('[version-guard] skipped (VD_SKIP_VERSION=1)');
@@ -75,10 +76,32 @@ if (remoteSrc && changed !== null) {
   // minus test files (they never reach a user). See shippableChanges in scripts/lib/gate-logic.mjs.
   const shippable = shippableChanges(changed.split('\n'));
 
-  if (shippable.length > 0 && remoteVersion && pushedVersion === remoteVersion) {
+  // A release is recorded either by a note this change adds (release-notes/<name>.json, numbered
+  // later by `npm run release:stamp`) or by moving the version up, as the stamp itself does.
+  const statuses = (trySh('git diff --name-status --no-renames origin/main...HEAD') ?? '')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.split('\t'));
+  const notes = (...wanted) => statuses.filter(([s, path]) => wanted.includes(s) && isNotePath(path)).map(([, path]) => path);
+  const problems = notes('A', 'M').flatMap((path) => parseNote(trySh(`git show "HEAD:${path}"`) ?? '', path).errors);
+  if (problems.length > 0) fail(['A release note is not valid:', ...problems, 'Shape: see release-notes/README.md']);
+  const added = notes('A');
+  const movedUp = Boolean(remoteVersion) && semverCmp(pushedVersion, remoteVersion) > 0;
+
+  // A waiting note leaves only by being stamped (the version moves) or replaced by another.
+  const dropped = notes('D');
+  if (dropped.length > 0 && !movedUp && added.length === 0) {
     fail([
-      `You are pushing ${shippable.length} shippable change(s) but the version is still v${pushedVersion}.`,
-      'Bump it: add a new entry at the top of RELEASES in src/lib/version.ts, then run `npm run release`.',
+      `This removes a waiting release note without releasing it: ${dropped.join(', ')}`,
+      'Keep it, or add a note of your own that says what changed (a revert needs one too).',
+    ]);
+  }
+
+  if (shippable.length > 0 && remoteVersion && pushedVersion === remoteVersion && added.length === 0) {
+    fail([
+      `You are pushing ${shippable.length} shippable change(s) with no release note.`,
+      'Add release-notes/<your-branch>.json: {"title": "...", "highlights": ["..."]}',
+      'Leave src/lib/version.ts, package.json and CHANGELOG.md alone.',
       'Changed: ' + shippable.slice(0, 6).join(', ') + (shippable.length > 6 ? ', ...' : ''),
       'Emergency bypass: VD_SKIP_VERSION=1 git push',
     ]);
