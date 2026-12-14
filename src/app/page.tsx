@@ -221,7 +221,7 @@ export default async function OverviewPage() {
     // page payload even though the tape never drew them.
     { id: 'news-tape', node: <IntelligenceTicker feed={orientationNews} source={intel?.source ?? 'sample'} pageMode={data.mode} /> },
     calmWidget('coming-up'),
-    { id: 'alerts', node: <SimpleAlerts names={account.alertNames} /> },
+    { id: 'alerts', node: <SimpleAlerts alerts={account.alerts} /> },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },

@@ -201,7 +201,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
     return (
       <BookCard>
         <div className="space-y-1 text-sm text-accent">
-          <p>No total while a price is missing.</p>
+          <p>No total until every holding can be valued.</p>
           {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
           {failed.length > 0 && <p>Could not read {priceOf(failed)} just now.</p>}
           {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>}

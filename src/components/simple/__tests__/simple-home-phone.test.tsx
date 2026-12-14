@@ -278,7 +278,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
 
       expect(container.querySelector('[data-skeleton]')).toBeNull();
       expect(screen.getByRole('status').textContent).toBe("Reading BHP.AX's price.");
-      expect(container.textContent).toContain('No total while a price is missing.');
+      expect(container.textContent).toContain('No total until every holding can be valued.');
       expect(container.textContent).not.toMatch(/not priced|could not read|\$0\.00/i);
     } finally {
       vi.useRealTimers();
@@ -291,7 +291,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     const { container } = render(<SimpleBook data={solo} />);
 
     expect(screen.getByText("Could not read BHP.AX's price just now.")).toBeTruthy();
-    expect(container.textContent).toContain('No total while a price is missing.');
+    expect(container.textContent).toContain('No total until every holding can be valued.');
     expect(container.textContent).not.toMatch(/holding not priced|Reading|\$0\.00/);
   });
 

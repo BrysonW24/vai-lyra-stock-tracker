@@ -44,7 +44,7 @@ describe('a holding whose share count cannot be told across a split (row 647)', 
     const { container } = render(<SimpleBook data={data} />);
     await waitFor(() => expect(container.textContent).toContain(unclear));
     // Home shows one total, so with that holding unpriced it shows none.
-    expect(container.textContent).toContain('No total while a price is missing.');
+    expect(container.textContent).toContain('No total until every holding can be valued.');
     expect(container.textContent).not.toMatch(/Could not read AAPL|No cost saved|not priced/i);
   });
 
