@@ -112,7 +112,7 @@ const navItems: NavItem[] = [
   { href: '/ipos', label: 'New listings', was: 'IPO Radar', short: 'IPOs', icon: Rocket, bucket: 'discover' },
   { href: '/calendar', label: 'Calendar', short: 'Calendar', icon: CalendarDays, bucket: 'discover' },
   { href: '/wire', label: 'Latest news', was: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
-  { href: '/findings', label: 'What Lyra found', was: 'Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
+  { href: '/findings', label: 'What Lyra found', was: 'Opportunity Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
   // RESEARCH - dig into the evidence
   { href: '/briefing', label: BRIEFING_NAV_LABEL, short: 'Brief', icon: Radio, bucket: 'research' },
   { href: '/updates', label: 'Updates', short: 'Updates', icon: Sunrise, bucket: 'research' },
@@ -141,7 +141,7 @@ const navItems: NavItem[] = [
   { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'Your view, navigation and the names Lyra scans', menu: false },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn', menu: false },
-  { href: '/models', label: 'AI models', was: 'Models', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
+  { href: '/models', label: 'AI models', was: 'Model Lab', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
 ];
 
 // The phone bar: the screens a trader opens every day, one tap each, plus Ask and Explore. A bar
