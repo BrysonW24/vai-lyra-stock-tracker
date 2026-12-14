@@ -90,8 +90,12 @@ test.describe('someone already set up', () => {
     await page.getByRole('button', { name: 'Add holding' }).click();
 
     const remove = page.getByRole('button', { name: 'Remove AMD' }).filter({ visible: true }).first();
+    // On a phone, Remove sits behind the holding's More.
+    const openMore = () => page.locator('[data-holding-row]').filter({ hasText: 'AMD' }).locator('summary').click();
+    await openMore();
     await expect(remove).toBeVisible();
     await page.reload();
+    await openMore();
     await expect(remove).toBeVisible();
 
     await remove.click();
