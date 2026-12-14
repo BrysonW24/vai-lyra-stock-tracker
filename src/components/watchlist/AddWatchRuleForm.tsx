@@ -291,9 +291,9 @@ export function AddWatchRuleForm() {
           {status.type === 'loading' ? 'Adding...' : 'Add'}
         </Action>
       </div>
-      {errors.symbol && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.symbol}</p>}
-      {priceNote && <p data-price-note className="text-[11px] leading-snug text-ink-2">{priceNote}</p>}
-      {errors.targetPrice && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</p>}
+      {errors.symbol && <p role="alert" className="text-xs leading-snug text-negative">{errors.symbol}</p>}
+      {priceNote && <p data-price-note className="text-xs leading-snug text-ink-2">{priceNote}</p>}
+      {errors.targetPrice && <p role="alert" className="text-xs leading-snug text-negative">{errors.targetPrice}</p>}
 
       <button
         type="button"
@@ -315,7 +315,7 @@ export function AddWatchRuleForm() {
             value={formData.targetSignalScore}
             onChange={handleChange}
           />
-          {errors.targetSignalScore && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetSignalScore}</span>}
+          {errors.targetSignalScore && <span role="alert" className="text-xs leading-snug text-negative">{errors.targetSignalScore}</span>}
         </label>
       <label className="grid gap-1">
         <span className="text-sm font-semibold text-ink">Note</span>

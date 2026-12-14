@@ -34,7 +34,7 @@ for (const width of [1280, 768]) {
     expect(closed.scroll, `table ${closed.table}px in a ${closed.client}px box`).toBeLessThanOrEqual(closed.client);
 
     for (const { symbol } of RULES) {
-      await table.getByRole('button', { name: `Show RSI, MACD, volume and notes for ${symbol}`, exact: true }).click();
+      await table.getByRole('button', { name: `Show RSI, MACD, volume, notes, Edit level and Remove for ${symbol}`, exact: true }).click();
     }
     await expect(table.locator('[data-watch-detail]:not([hidden])')).toHaveCount(RULES.length);
     const opened = await fit();

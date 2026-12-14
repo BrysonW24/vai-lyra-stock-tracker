@@ -258,7 +258,7 @@ export function WatchTriggers(props: Props) {
                         type="button"
                         aria-expanded={isOpen}
                         aria-controls={detailId}
-                        aria-label={`${isOpen ? 'Hide' : 'Show'} RSI, MACD, volume and notes for ${item.symbol}`}
+                        aria-label={`${isOpen ? 'Hide' : 'Show'} ${localItem(item.symbol) ? 'RSI, MACD, volume, notes, Edit level and Remove' : 'RSI, MACD, volume and notes'} for ${item.symbol}`}
                         onClick={() => setOpen((current) => (current.includes(item.symbol) ? current.filter((s) => s !== item.symbol) : [...current, item.symbol]))}
                         className="grid h-11 w-11 place-items-center rounded-cell text-ink-3 transition hover:bg-line/40 hover:text-ink"
                       >
