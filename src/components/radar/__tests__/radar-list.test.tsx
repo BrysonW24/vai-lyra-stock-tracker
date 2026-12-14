@@ -128,6 +128,23 @@ describe("Today's scan, drawn to its render", () => {
     expect(tickers(container)).toEqual(['/tickers/DDD', '/tickers/FFF']);
   });
 
+  it("keeps Selling has eased to the engine's 35-50 reset band, both ends in", () => {
+    const { container } = draw({
+      signals: [
+        row('LOW', 90, 'strong_setup', { rsi: 34.9 }),
+        row('EDGE', 80, 'strong_setup', { rsi: 35 }),
+        row('MID', 70, 'watchlist_setup', { rsi: 44 }),
+        row('TOP', 60, 'no_signal', { rsi: 50 }),
+        row('HOT', 50, 'no_signal', { rsi: 50.1 }),
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Selling has eased' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show 3 names' }));
+    expect(tickers(container)).toEqual(['/tickers/EDGE', '/tickers/MID', '/tickers/TOP']);
+  });
+
   it('marks built-in examples once, with no scan count and no price source', () => {
     const { container } = draw({ signals: SIGNALS.map((signal) => ({ ...signal, sample: true })), readAt: null, readToday: false });
     expect(screen.getByText('Sample data')).toBeTruthy();

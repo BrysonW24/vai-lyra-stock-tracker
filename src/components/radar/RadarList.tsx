@@ -8,6 +8,7 @@ import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import { DataMark } from '@/components/phone/DataLabel';
 import { isStoredRead } from '@/lib/bar-basis';
 import { formatNumber } from '@/lib/format';
+import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { panelClass } from '@/lib/ui';
@@ -52,12 +53,16 @@ const SORT: Array<{ value: Sort; label: string }> = [
   { value: 'volume', label: 'Volume against usual' },
 ];
 
-/** The same rules the radar table used: RSI under 50, the MACD histogram up since the last scan, within 10% of the 60-period low. */
+/**
+ * The engine's own bands: an RSI inside the 35-50 reset band (both ends count, as signal_engine.py
+ * scores it), the MACD histogram up since the last scan, within 10% of the 60-period low, and a
+ * score up 8 or more (8 counts).
+ */
 const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
   any: () => true,
-  eased: (signal) => signal.rsi < 50,
+  eased: (signal) => signal.rsi >= RSI_BAND.low && signal.rsi <= RSI_BAND.high,
   turning: (signal) => signal.histDelta > 0,
-  near_low: (signal) => signal.distanceFromLow <= 10,
+  near_low: (signal) => signal.distanceFromLow <= NEAR_LOW_PCT,
   above_200: (signal) => signal.priceVsSma200 >= 0,
   score_up: (signal) => signal.scoreDelta >= 8,
   weakening: (signal) => signal.status === 'weakening' || signal.status === 'invalidated' || signal.status === 'overextended',
