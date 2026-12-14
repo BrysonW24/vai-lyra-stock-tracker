@@ -1,6 +1,6 @@
 > **Purpose** Product screenshots and design previews | **Audience** Readers and contributors | **Status** Active | **Owner** Lyra | **Last updated** 2026-12-14
 
-[Back to Lyra](../../README.md) · [Get started](../walkthroughs/README.md) · [Design previews](#design-previews)
+[Back to Lyra](../../README.md) · [Get started](../walkthroughs/README.md) · [Tools and views](#tools-and-views) · [Design previews](#design-previews)
 
 # Lyra on a phone
 
@@ -110,5 +110,44 @@ The same Home and ticker views with room for two columns.
 [![Home with portfolio and watchlist widgets side by side on a wide screen](home-desktop.png)](home-desktop.png)
 
 [![Wide stock view with the price chart beside the score and holding](ticker-desktop.png)](ticker-desktop.png)
+
+
+## Tools and views
+
+The [overview slide](lyra-capabilities.pdf) covers 35 Explore pages and 13 other tools and views. Some require an account or use sample data. In Solo, your records stay in this browser. Paper Bot uses virtual money.
+
+### Your desk
+
+Home, Today, Ask Lyra, Watchlist, Portfolio, Alerts.
+
+### Stock discovery
+
+Signal Radar, Ticker detail, Comparison Lab, IPO Radar, Small Caps, Emerging Winners (test).
+
+### News and events
+
+Morning guide, Updates, Market Story, Live Wire, Calendar, AI Briefing (paused).
+
+### Practice and planning
+
+Trade Plan, Calculators, Simulation Lab, Strategy Lab, Paper Bot, Live trading (off).
+
+### Personal tools
+
+Portfolio import, Trade Log, Your Twin, Saved, Settings, What’s New.
+
+### Company research
+
+Fundamentals, Filings & Evidence, Gov Awards, Investor Radar, Smart Money, Supply Chain.
+
+### Markets and themes
+
+World Radar, Australian Economy, Commodities, Capital Flows, Intelligence, Findings.
+
+### Analysis and learning
+
+Charts, Investigation Graph, Model Lab, Track Record, Stored data, Education.
+
+[Phone layout](capabilities-mobile.png) · [Widescreen layout](capabilities.png) · [Lucide icon licence](lucide-license.txt)
 
 [Back to Lyra](../../README.md)

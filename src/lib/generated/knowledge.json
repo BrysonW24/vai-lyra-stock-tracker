@@ -9,6 +9,13 @@
       "text": "<source media=\"(max-width: 640px)\" srcset=\"docs/screens/cover-mobile.png\">\n  \n\n  <a href=\"https://solo.lyra.vivacityai.com.au\"><strong>Try Solo</strong></a> &nbsp;·&nbsp;\n  <a href=\"https://lyra.vivacityai.com.au\">Open Lyra</a> &nbsp;·&nbsp;\n  <a href=\"docs/screens/README.md\">Gallery</a> &nbsp;·&nbsp;\n  <a href=\"#run-locally\">Setup</a>\n\n**A stock you follow has fallen for weeks. Today it’s up. What changed?**\n\nLyra helps you check whether selling has eased, momentum has shifted and trading volume supports the move. Start with a ranked scan, open a company to see what moved its score, then set a price level you want to watch.\n\n**Solo** keeps your watchlist, holdings and trade log in this browser without a sign-up. **An account** lets you sync across devices and set up background alerts."
     },
     {
+      "id": "readme-md--what-can-i-do-in-lyra",
+      "source": "README.md",
+      "docTitle": "Lyra on your phone",
+      "heading": "What can I do in Lyra?",
+      "text": "<source media=\"(max-width: 640px)\" srcset=\"docs/screens/capabilities-mobile.png\">\n  \n\nOpen the slide (PDF) · Phone version · Browse all 48 in text"
+    },
+    {
       "id": "readme-md--inside-the-running-apps",
       "source": "README.md",
       "docTitle": "Lyra on your phone",

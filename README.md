@@ -20,6 +20,17 @@ Lyra helps you check whether selling has eased, momentum has shifted and trading
 
 **Solo** keeps your watchlist, holdings and trade log in this browser without a sign-up. **An account** lets you sync across devices and set up [background alerts](docs/walkthroughs/06-alerts-on-your-phone.md).
 
+## What can I do in Lyra?
+
+<p align="center">
+<picture>
+  <source media="(max-width: 640px)" srcset="docs/screens/capabilities-mobile.png">
+  <img src="docs/screens/capabilities.png" width="100%" alt="Lyra at a glance. Eight groups cover 48 tools and views, from Signal Radar to portfolio tracking and practice. AI Briefing is paused and live trading is off.">
+</picture>
+</p>
+
+[Open the slide (PDF)](docs/screens/lyra-capabilities.pdf) · [Phone version](docs/screens/capabilities-mobile.png) · [Browse all 48 in text](docs/screens/README.md#tools-and-views)
+
 ## Inside the running apps
 
 <p align="center">
