@@ -83,13 +83,19 @@ describe('after signing up', () => {
     expect(document.body.textContent).toContain('ana@example.com');
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     expect(document.querySelector('form')).toBeNull();
+    // A mistyped address has a way back to the form, with what was typed still there.
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('ana@example.com');
   });
 });
 
 describe('sign in', () => {
   it('says there is no PIN reset yet, one tap away', () => {
     render(<AuthForm mode="login" />);
+    const row = screen.getByText('Forgot your PIN?').closest('details')!;
+    expect(row.open).toBe(false);
     fireEvent.click(screen.getByText('Forgot your PIN?'));
+    expect(row.open).toBe(true);
     // The note keeps its last words together with no-break spaces, so compare on plain ones.
     expect(document.body.textContent?.replace(/\u00a0/g, ' ')).toContain('Lyra cannot reset a PIN by email yet.');
   });

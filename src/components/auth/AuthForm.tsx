@@ -132,6 +132,7 @@ export function AuthForm({ mode, linkProblem }: { mode: 'login' | 'signup'; /** 
             <Action wide href="/auth/login">
               Sign in
             </Action>
+            <Action quiet wide onClick={() => setSentTo(null)}>Use a different email</Action>
           </div>
         </>
       ) : (
