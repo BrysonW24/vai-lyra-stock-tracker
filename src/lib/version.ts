@@ -23,17 +23,6 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.309.0',
-    date: '2026-12-14',
-    title: 'Morning and evening reads for connected Telegram accounts',
-    highlights: [
-      'An account with Telegram connected can get a morning and an evening read at its own message times, with the names it holds and watches. It starts when it is switched on.',
-      'Turn it off with the button under any read, or under Settings > Notifications.',
-      'Each person in the circle can get a note written for them, within a daily budget.',
-      'The bot and the sign-up page no longer give a send time for an evening briefing that nobody is being sent.',
-    ],
-  },
-  {
     version: '0.303.0',
     date: '2026-12-13',
     title: 'Next steps under each answer, chosen for you',

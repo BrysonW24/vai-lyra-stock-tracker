@@ -6,17 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.309.0] - 2026-12-14
-
-Morning and evening reads for connected Telegram accounts.
-
-### Changed
-
-- An account with Telegram connected can get a morning and an evening read at its own message times, with the names it holds and watches. It starts when it is switched on.
-- Turn it off with the button under any read, or under Settings > Notifications.
-- Each person in the circle can get a note written for them, within a daily budget.
-- The bot and the sign-up page no longer give a send time for an evening briefing that nobody is being sent.
-
 ## [0.303.0] - 2026-12-13
 
 Next steps under each answer, chosen for you.
@@ -5310,8 +5299,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.309.0...HEAD
-[0.309.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...v0.309.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.303.0...HEAD
 [0.303.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.302.0...v0.303.0
 [0.302.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.300.0...v0.302.0
 [0.296.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.295.0...v0.296.0
