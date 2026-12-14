@@ -6,7 +6,7 @@ import { getDashboardData } from '@/lib/data';
 import { fetchLiveSmartMoney } from '@/lib/smart-money-live';
 import { pageTitleClass } from '@/lib/ui';
 
-export const metadata = { title: 'Smart Money' };
+export const metadata = { title: 'Government and big-tech backing' };
 
 export default async function SmartMoneyPage() {
   const data = await getDashboardData();
@@ -20,7 +20,7 @@ export default async function SmartMoneyPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <section className="terminal-panel glass-hero rounded-panel p-3">
-          <h1 className={pageTitleClass}>Smart Money · Small Caps</h1>
+          <h1 className={pageTitleClass}>Government and big-tech backing</h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
             Follow government, big-tech and big-AI money into small caps - a news-driven edge that sits outside the price
             engine.

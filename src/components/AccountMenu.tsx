@@ -236,7 +236,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             onClick={() => setOpen(false)}
             className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 sm:hidden"
           >
-            <Rss size={15} className="text-ink-3" /> Live Wire
+            <Rss size={15} className="text-ink-3" /> Latest news
           </Link>
           <Link
             href="/account/ai"
