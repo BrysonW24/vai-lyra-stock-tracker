@@ -6,6 +6,34 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.334.0] - 2026-12-14
+
+Updates leads with the figures.
+
+### Changed
+
+- Updates opens with the middle move of the last US session, how many names rose and fell, and the strong setups as rows you can tap, marked New or Left
+- Biggest moves, by group, world markets, the evening briefing and Lyra's read are one line each until you open them
+- Every figure as it was published is still there under Every figure
+
+## [0.333.0] - 2026-12-14
+
+Edit and remove names on your account watchlist.
+
+### Changed
+
+- Signed in, each watched name now has Edit level and Remove.
+- A name you removed can be added again.
+
+## [0.332.0] - 2026-12-14
+
+A shorter Watchlist.
+
+### Changed
+
+- One list: each name shows its price, how far it is from your level and its score, once. Add a name on one line, and open More on a row for the rest.
+- The counts, how the score works and where your list is saved sit behind a tap, so the page leads with your names.
+
 ## [0.331.0] - 2026-12-14
 
 The release step works with a protected main branch.
@@ -5422,7 +5450,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.331.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.334.0...HEAD
+[0.334.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.333.0...v0.334.0
+[0.333.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.332.0...v0.333.0
+[0.332.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.331.0...v0.332.0
 [0.331.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.330.0...v0.331.0
 [0.330.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.329.0...v0.330.0
 [0.329.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.328.0...v0.329.0
