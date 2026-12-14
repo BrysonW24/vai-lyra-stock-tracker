@@ -1,7 +1,7 @@
 /** The "keep what I open, search and ask" switch: read it, and turn it on or off. */
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { captureOn } from '@/lib/twin/consent';
+import { captureOn, markCaptureChoice } from '@/lib/twin/consent';
 
 async function session() {
   const supabase = await createSupabaseServerClient();
@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
   if (!supabase || !userId) return NextResponse.json({ ok: false }, { status: 401 });
   const on = ((await request.json().catch(() => null)) as { on?: unknown } | null)?.on;
   if (typeof on !== 'boolean') return NextResponse.json({ ok: false }, { status: 400 });
+  if (!(await markCaptureChoice(supabase, on))) return NextResponse.json({ ok: false }, { status: 500 });
   // Only these two columns, so no other setting is touched; an account with no settings row gets one.
   const { error } = await supabase.from('user_settings').upsert({ user_id: userId, twin_capture_enabled: on }, { onConflict: 'user_id' });
   return error ? NextResponse.json({ ok: false }, { status: 500 }) : NextResponse.json({ ok: true, on });

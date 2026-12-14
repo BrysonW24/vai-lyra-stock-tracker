@@ -240,7 +240,8 @@
         "src/lib/world/",
         "src/app/api/circle/",
         "scripts/circle-read.mjs",
-        ".github/workflows/circle-reads.yml"
+        ".github/workflows/circle-reads.yml",
+        ".github/workflows/account-reads.yml"
       ],
       "chains": [
         "ai-quality",

@@ -27,8 +27,9 @@ const Change = z
       })
       .optional(),
     checkIn: z.object({ ticks: z.array(z.string().max(16)).max(8) }).optional(),
+    marketReads: z.object({ on: z.boolean() }).optional(),
   })
-  .refine((change) => change.capTiers !== undefined || change.schedule !== undefined || change.checkIn !== undefined);
+  .refine((change) => change.capTiers !== undefined || change.schedule !== undefined || change.checkIn !== undefined || change.marketReads !== undefined);
 
 const unavailable = () => NextResponse.json({ ok: false, unavailable: true });
 /** Postgres and PostgREST's two ways of saying the table is not there. */
@@ -63,11 +64,13 @@ export async function PUT(request: NextRequest) {
   if (current.error) return missingTable(current.error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
   const kept = normaliseProfile(current.data?.profile);
   const now = Date.now();
-  const { checkIn: sent, ...rest } = change.data;
+  const { checkIn: sent, marketReads, ...rest } = change.data;
   const checkIn = checkInOn() ? sent : undefined;
   const profile = normaliseProfile({
     ...(current.data?.profile as object | undefined),
     ...rest,
+    // Only the switch is the browser's to set; when they were told stays as recorded.
+    ...(marketReads ? { marketReads: { ...kept.marketReads, on: marketReads.on } } : {}),
     // Dated here, never by the browser. A tick on "things to look into" is the tapped yes.
     ...(checkIn
       ? { checkIn: { ticks: checkIn.ticks, at: new Date(now).toISOString() }, answers: checkIn.ticks.includes('look') ? recordAnswer(kept.answers, 'cues', 'yes', now) : kept.answers }

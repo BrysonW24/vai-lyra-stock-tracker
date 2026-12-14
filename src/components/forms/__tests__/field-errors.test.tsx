@@ -95,7 +95,7 @@ describe('Solo profile', () => {
   const stored = () => JSON.parse(window.localStorage.getItem('lyra.account.profile') ?? 'null') as { email?: string } | null;
 
   it('gives the name and email boxes a 44px height on a phone, with or without an error', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const tall = (box: HTMLElement) => (box.getAttribute('class') ?? '').split(/\s+/).includes('max-sm:min-h-[44px]');
     expect(tall(screen.getByLabelText('Display name'))).toBe(true);
     expect(tall(screen.getByLabelText(/Email/))).toBe(true);
@@ -106,7 +106,7 @@ describe('Solo profile', () => {
   });
 
   it('does not save "not an email", shows no tick, and says what to type under the box', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const email = type(/Email/, 'not an email');
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(errorOf(email)).toBe('That does not look like an email address. Type it like name@example.com, or leave it empty.');
@@ -117,7 +117,7 @@ describe('Solo profile', () => {
   });
 
   it('clears the sentence when the box is edited and saves a real address', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const email = type(/Email/, 'not an email');
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     fireEvent.change(email, { target: { value: 'sam@example.com' } });
@@ -128,7 +128,7 @@ describe('Solo profile', () => {
   });
 
   it('saves with the email left empty, and caps the name box', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     expect((screen.getByLabelText('Display name') as HTMLInputElement).maxLength).toBe(60);
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(stored()).not.toBeNull();

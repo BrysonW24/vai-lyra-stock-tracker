@@ -35,8 +35,9 @@ create trigger interaction_events_prune_recent after insert on public.interactio
 
 -- The switch gets a third state, "not chosen yet" (null), so its default lives in one place in the app
 -- (src/lib/twin/consent.ts). The app has never had a control that turns it on, so a stored false is the
--- column's old default rather than a choice. The exception is an account with something already kept: it
--- had it on once (by the account API) and is off now, so it stays off. Runs once: a re-run finds the
+-- column's old default rather than a choice. Two exceptions stay off: an account with something already
+-- kept (it had it on once, by the account API), and one that turned the app's switch off before this ran
+-- (the app marks the account, src/lib/twin/consent.ts). Runs once: a re-run finds the
 -- column already nullable and leaves every later choice alone.
 do $$
 begin
@@ -49,7 +50,8 @@ begin
     update public.user_settings s set twin_capture_enabled = null
      where s.twin_capture_enabled is false
        and not exists (select 1 from public.interaction_events e where e.user_id = s.user_id)
-       and not exists (select 1 from public.chat_turns c where c.user_id = s.user_id);
+       and not exists (select 1 from public.chat_turns c where c.user_id = s.user_id)
+       and not exists (select 1 from auth.users u where u.id = s.user_id and u.raw_user_meta_data ->> 'keeps_activity' = 'false');
   end if;
 end;
 $$;
