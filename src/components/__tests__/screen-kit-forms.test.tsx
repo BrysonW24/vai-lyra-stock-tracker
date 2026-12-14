@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+/** The kit's controls and page furniture. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Chips, ConfirmSheet, OpeningRow, PageHeader, Segmented, SelectField, Sheet, SwitchRow, TextField } from '@/components/ScreenKitForms';
+
+afterEach(cleanup);
+
+const sizes = [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }];
+
+describe('PageHeader', () => {
+  it('names the page as its heading and goes back where told', () => {
+    render(<PageHeader title="Small caps" sub="42 names" backHref="/explore" />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Small caps');
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/explore');
+  });
+
+  it('has no back link when there is nowhere to go back to', () => {
+    render(<PageHeader title="Home" />);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('SwitchRow', () => {
+  it('is a switch named by its row that reports the new state', () => {
+    const change = vi.fn();
+    render(<ul><SwitchRow name="Evening briefing" second="8pm Sydney" checked={false} onChange={change} /></ul>);
+    const control = screen.getByRole('switch', { name: 'Evening briefing' });
+    expect(control.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(control);
+    expect(change).toHaveBeenCalledWith(true);
+  });
+
+  it('is blue when on, never green', () => {
+    render(<ul><SwitchRow name="Evening briefing" checked onChange={() => undefined} /></ul>);
+    const html = screen.getByRole('switch').outerHTML;
+    expect(html).toContain('bg-blue');
+    expect(html).not.toContain('bg-positive');
+  });
+});
+
+describe('TextField and SelectField', () => {
+  it('are found by their labels and report what was entered', () => {
+    const typed = vi.fn();
+    const picked = vi.fn();
+    render(<><TextField label="Starting cash" value="" onChange={typed} hint="In your own currency" /><SelectField label="Currency" value="small" onChange={picked} options={sizes} /></>);
+    const input = screen.getByLabelText('Starting cash');
+    fireEvent.change(input, { target: { value: '10000' } });
+    expect(typed).toHaveBeenCalledWith('10000');
+    expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toBe('In your own currency');
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'large' } });
+    expect(picked).toHaveBeenCalledWith('large');
+  });
+});
+
+describe('Segmented and Chips', () => {
+  it('Segmented is a radio group with one choice checked', () => {
+    const change = vi.fn();
+    render(<Segmented label="Text size" value="medium" onChange={change} options={sizes} />);
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
+    fireEvent.click(screen.getByRole('radio', { name: 'Large' }));
+    expect(change).toHaveBeenCalledWith('large');
+  });
+
+  it('Chips mark the chosen one as pressed', () => {
+    const change = vi.fn();
+    render(<Chips label="Show" value="small" onChange={change} options={sizes} />);
+    expect(screen.getByRole('button', { name: 'Small' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Medium' }));
+    expect(change).toHaveBeenCalledWith('medium');
+  });
+});
+
+describe('OpeningRow', () => {
+  it('keeps its lines inside a row that opens', () => {
+    const { container } = render(<ul><OpeningRow name="Why the score fell">RSI rose out of the reset band.</OpeningRow></ul>);
+    const details = container.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent).toBe('Why the score fell');
+    expect(details?.textContent).toContain('RSI rose');
+  });
+});
+
+describe('Sheet', () => {
+  it('draws nothing while closed', () => {
+    render(<Sheet open={false} title="Filters" onClose={() => undefined}>Body</Sheet>);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('is a named dialog that Escape and the close button both close', () => {
+    const close = vi.fn();
+    render(<Sheet open title="Filters" onClose={close}>Body</Sheet>);
+    expect(screen.getByRole('dialog', { name: 'Filters' }).textContent).toContain('Body');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[1]);
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ConfirmSheet', () => {
+  it('says what is lost as an alert and acts only on the named button', () => {
+    const confirm = vi.fn();
+    const close = vi.fn();
+    render(<ConfirmSheet open title="Delete your account?" loss="Your holdings and watchlist are removed for good." confirmLabel="Delete my account" onConfirm={confirm} onClose={close} />);
+    expect(screen.getByRole('alert').textContent?.replace(/\s/g, ' ')).toBe('Your holdings and watchlist are removed for good.');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it('keeps red off both buttons', () => {
+    render(<ConfirmSheet open title="Remove NVDA?" loss="Its watch level is removed." confirmLabel="Remove NVDA" onConfirm={() => undefined} onClose={() => undefined} />);
+    for (const name of ['Remove NVDA', 'Keep it']) expect(screen.getByRole('button', { name }).className).not.toMatch(/negative|red/);
+  });
+});
