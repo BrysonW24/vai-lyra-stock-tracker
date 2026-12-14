@@ -48,11 +48,11 @@ export function SimpleSection({
         {href && (
           <Link
             href={href}
-            aria-label={linkLabel ?? 'See all'}
             title={linkLabel ?? 'See all'}
             className="grid min-h-11 min-w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink"
           >
             <ChevronRight size={ICON.body} strokeWidth={ICON.stroke} aria-hidden />
+            <span className="sr-only">{linkLabel ?? 'See all'}</span>
           </Link>
         )}
       </div>

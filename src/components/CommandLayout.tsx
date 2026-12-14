@@ -88,9 +88,8 @@ export function CommandLayout({ sections, leading }: CommandLayoutProps) {
     <>
       {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
       <h1 className="sr-only">Home</h1>
-      {/* On a phone the date line takes its own row, so the two buttons never cut it short. */}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">{leading}</div>
+        <div className="min-w-0 flex-1">{leading}</div>
         <button
           type="button"
           onClick={refresh}

@@ -84,10 +84,12 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
           <span className={`font-mono text-xs uppercase tracking-[0.08em] ${regime.text}`}>
             {data.regime.replace('_', ' ')}
           </span>
+          {data.source === 'sample' && (
+            <span className="self-start sm:self-auto">
+              <DataMark kind="sample" />
+            </span>
+          )}
         </span>
-        {data.source === 'sample' && (
-          <DataMark kind="sample" />
-        )}
       </div>
 
       {/* Audit V5B-028: every figure can be read. Under reduced motion the figures stand still, each

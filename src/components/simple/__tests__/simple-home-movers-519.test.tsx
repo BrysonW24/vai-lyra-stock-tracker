@@ -56,7 +56,7 @@ describe('What moved without headlines (row 519, A2)', () => {
     expect(box).toBeTruthy();
     const symbols = within(list).getAllByRole('link').map((link) => link.getAttribute('href')?.replace('/tickers/', ''));
     expect(symbols).toEqual(['BBB', 'DDD', 'EEE']);
-    expect(list.textContent).toContain('Move to the last close');
+    expect(list.closest('section')?.textContent).toContain('Move to the last close');
   });
 
   it('never counts a sample row or a name that did not move', () => {
@@ -75,6 +75,6 @@ describe('What moved without headlines (row 519, A2)', () => {
 
   it('says a session still open is moving now, not a close', () => {
     view({ ...solo, signals: [row('OPEN', 4, { priceFinal: false })] });
-    expect(document.querySelector('[data-movers]')?.textContent).toContain('Moving in the session now');
+    expect(document.querySelector('[data-movers]')?.closest('section')?.textContent).toContain('Moving in the session now');
   });
 });

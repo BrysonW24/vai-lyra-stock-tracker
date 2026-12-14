@@ -161,7 +161,7 @@ export function ScoreChip({
   const band = score == null ? 'none' : score >= strongAt ? 'strong' : score >= watchAt ? 'watch' : 'none';
   const look = { strong: 'bg-positive-tint text-positive', watch: 'bg-accent-tint text-accent', none: 'bg-well text-ink-2' }[band];
   const chip = (
-    <span className={`inline-grid h-7 min-w-11 place-items-center rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
+    <span className={`relative inline-grid h-7 min-w-11 place-items-center overflow-hidden rounded-lg px-2 font-mono text-sm font-bold tabular-nums ${look}`}>
       <span className="sr-only">Score </span>
       {score == null ? '-' : Math.round(score)}
     </span>
