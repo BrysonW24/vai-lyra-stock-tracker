@@ -2,7 +2,9 @@
 /** The two Home pieces from mockup revision 3: the mover pair and the offer card. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MoverPair, OfferCard, WhoCard, type Mover } from '@/components/ScreenKitCards';
+import { Bell, Briefcase } from 'lucide-react';
+import { TickerRow } from '@/components/ScreenKit';
+import { AnswerCard, LineChart, MoverPair, NextSteps, OfferCard, TickerHead, WhoCard, type Mover } from '@/components/ScreenKitCards';
 
 afterEach(cleanup);
 
@@ -123,5 +125,108 @@ describe('WhoCard, as account-hub.html and account-profile.html draw it', () => 
     expect(change).toHaveBeenCalledOnce();
     expect(container.firstElementChild?.lastElementChild?.textContent).toBe('Name field');
     expect(container.textContent).not.toContain('Signed in');
+  });
+});
+
+describe('the Ask answer pieces (A1-A5), as ask.html, ai-next-step-chips.html and ai-confirm-card.html draw them', () => {
+  it('holds the words, the names and the chart in one card, with the Sample data tag first (A1, A2)', () => {
+    const { container } = render(
+      <AnswerCard sample rows={<TickerRow symbol="NVDA" company="Nvidia · Semiconductors" score={88} />} chart={<p>chart</p>}>
+        <p>Three names score highest in today&apos;s scan.</p>
+      </AnswerCard>,
+    );
+    const card = container.firstElementChild as HTMLElement;
+    const [head, list, chart] = [...card.children] as HTMLElement[];
+    expect(head.textContent).toBe("Sample dataThree names score highest in today's scan.");
+    expect(head.className).toContain('p-[16px]');
+    expect(head.className).toContain('pb-[8px]');
+    expect(head.className).toContain('text-body');
+    expect(within(head).getByText('Sample data').className).toContain('bg-accent-tint');
+    expect(list.tagName).toBe('UL');
+    expect(list.className).toContain('[&>li]:px-[16px]');
+    expect(chart.className).toContain('pt-[8px]');
+    cleanup();
+    const plain = render(<AnswerCard><p>I can add ADBE to your watchlist.</p></AnswerCard>);
+    expect((plain.container.firstElementChild?.firstElementChild as HTMLElement).className).not.toContain('pb-[8px]');
+    expect(plain.container.textContent).not.toContain('Sample data');
+  });
+
+  it('draws a bare line: blue and 2.5px for an answer, its highest point at 22 and lowest at 78 of 96 (A3)', () => {
+    const { container } = render(<LineChart values={[60, 70, 88]} label="NVDA score over 30 days, from 60 to 88" />);
+    const chart = screen.getByRole('img', { name: 'NVDA score over 30 days, from 60 to 88' });
+    expect(chart.getAttribute('viewBox')).toBe('0 0 300 96');
+    expect(chart.getAttribute('class')).toContain('h-[96px]');
+    const line = container.querySelector('polyline')!;
+    expect(line.getAttribute('points')).toBe('0.0,78.0 150.0,58.0 300.0,22.0');
+    expect(line.getAttribute('class')).toBe('stroke-blue');
+    expect(line.getAttribute('stroke-width')).toBe('2.5');
+    expect(line.getAttribute('stroke-linecap')).toBe('round');
+    expect(container.querySelector('line')).toBeNull();
+  });
+
+  it('draws the price card line green or red by its range, with a dashed line at the level (K5 shares it)', () => {
+    const { container } = render(<LineChart height={120} tone="range" values={[110, 100, 120]} level={105} label="Price" />);
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 320 120');
+    expect(container.querySelector('polyline')?.getAttribute('class')).toBe('stroke-positive');
+    const level = container.querySelector('line')!;
+    expect(level.getAttribute('stroke-dasharray')).toBe('4 4');
+    expect(level.getAttribute('class')).toBe('stroke-line-strong');
+    expect(level.getAttribute('y1')).toBe('87.5');
+    cleanup();
+    const down = render(<LineChart height={120} tone="range" values={[120, 100]} label="Price" />);
+    expect(down.container.querySelector('polyline')?.getAttribute('class')).toBe('stroke-negative');
+    cleanup();
+    expect(render(<LineChart values={[5]} label="One figure" />).container.innerHTML).toBe('');
+  });
+
+  it('tints the next steps by kind: Ask asks, Do opens the confirm card, Go is a link to a page (A4)', () => {
+    const ask = vi.fn();
+    const doIt = vi.fn();
+    render(
+      <NextSteps
+        steps={[
+          { kind: 'ask', label: 'Why is NVDA scoring 88?', onClick: ask },
+          { kind: 'do', label: 'Alert me when NVDA moves 5%', icon: Bell, onClick: doIt },
+          { kind: 'go', label: 'Open my Portfolio', icon: Briefcase, href: '/portfolio' },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('list', { name: 'Next steps' }).className).toContain('gap-[8px]');
+    const first = screen.getByRole('button', { name: 'Why is NVDA scoring 88?' });
+    expect(first.className).toContain('bg-blue-tint text-blue-info');
+    expect(first.className).toContain('min-h-11');
+    expect(first.className).toContain('px-[14px]');
+    expect(first.querySelector('svg')?.getAttribute('class')).toContain('lucide-sparkles');
+    fireEvent.click(first);
+    expect(ask).toHaveBeenCalledOnce();
+    const second = screen.getByRole('button', { name: 'Alert me when NVDA moves 5%' });
+    expect(second.className).toContain('bg-accent-tint text-accent');
+    fireEvent.click(second);
+    expect(doIt).toHaveBeenCalledOnce();
+    const go = screen.getByRole('link', { name: 'Open my Portfolio' });
+    expect(go.getAttribute('href')).toBe('/portfolio');
+    expect(go.className).toContain('bg-positive-tint text-positive');
+  });
+
+  it("heads the confirm card with the company and its score, the word inside the chip, and no link (A5)", () => {
+    const { container } = render(<TickerHead symbol="ADBE" company="Adobe · Software" score={78} />);
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.textContent).toContain('ADBEAdobe · Software');
+    const chip = [...container.querySelectorAll('span.sr-only')].find((node) => node.textContent === 'Score ')?.parentElement;
+    expect(chip?.textContent).toBe('Score 78Strong');
+    expect((container.firstElementChild as HTMLElement).className).toContain('gap-[12px]');
+  });
+
+  it('puts the line between plain rows on the row, so every row but the last has one', () => {
+    const { container } = render(
+      <ul>
+        <TickerRow symbol="NVDA" score={88} />
+        <TickerRow symbol="CRWD" score={81} href="/tickers/CRWD" />
+      </ul>,
+    );
+    const rows = container.querySelectorAll('li');
+    expect(rows[0].className).toContain('border-b border-line last:border-b-0');
+    expect((rows[0].firstElementChild as HTMLElement).className).not.toContain('border-b');
+    expect((rows[1].firstElementChild as HTMLElement).className).toContain('gap-[12px]');
   });
 });

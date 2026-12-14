@@ -529,7 +529,7 @@ export function TickerRow({
   );
   // Truthy, not `!= null`: `below={open && <More />}` passes false when shut, and must keep the one-line row.
   const extra = Boolean(facts?.length) || Boolean(factsTag) || Boolean(below);
-  const look = `flex min-h-[52px] min-w-0 items-center gap-3 py-1.5 ${extra ? '' : 'border-b border-line last:border-b-0'}`;
+  const look = 'flex min-h-[52px] min-w-0 items-center gap-[12px] py-1.5';
   const head = href ? (
     <Link href={href} prefetch={prefetch} className={`${look} transition hover:bg-panel`}>
       {inside}
@@ -537,7 +537,8 @@ export function TickerRow({
   ) : (
     <div className={look}>{inside}</div>
   );
-  if (!extra) return <li>{head}</li>;
+  // The line between rows sits on the li: on the head, the row's only child, `last:` always matched it.
+  if (!extra) return <li className="border-b border-line last:border-b-0">{head}</li>;
   return (
     <li className="min-w-0 border-b border-line pb-2 last:border-b-0">
       {head}

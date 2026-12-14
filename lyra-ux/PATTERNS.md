@@ -179,6 +179,19 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   circle, the name 20px bold, one muted line under it. On Profile, `action` ("Change icon") takes the
   name's place and the form follows as `children`. The icon is 14px because that is what the
   approved render paints: its `.av` asks for 28px, but its `.who span` rule wins.
+- Ask's answers (15 Dec, from ask.html, ai-next-step-chips.html, ai-confirm-card.html): `AnswerCard`
+  holds the words, then the names as `TickerRow`s (from the scan, never typed by the model), then the
+  chart: a `GroupLabel` caption over a `LineChart`. `sample` puts the Sample data tag first. Row lines
+  run to the card's edges, as drawn. `NextSteps` tints by kind: Ask blue with a spark, Do amber with
+  the icon of where it goes (it opens the confirm card), Go green with that page's icon (a link).
+  The caller picks at most three, in the order Ask, Ask or Do, Go. `TickerHead` heads the confirm card:
+  logo, symbol, company · industry, the score with its word inside, no link.
+- `LineChart` is the renders' bare line, no axes: 96px, blue and 2.5px for Ask; `height={120}
+  tone="range"` for the ticker page's price card, green when the range ends up and red when down,
+  2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
+  built by the caller from the same numbers. The line keeps its width however wide the card is.
+- A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
+  on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no

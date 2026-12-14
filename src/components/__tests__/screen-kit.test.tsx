@@ -345,15 +345,15 @@ describe('the gaps the screen builds found (14 Dec)', () => {
     expect(link.contains(screen.getByRole('button', { name: 'More' }))).toBe(false);
   });
 
-  it('keeps a ticker row with no second line as it was', () => {
+  it('keeps a ticker row with no second line to the one line, with the line between rows on the row (15 Dec)', () => {
     render(<ul><TickerRow symbol="AAPL" value="$230.10" /></ul>);
-    expect(screen.getByRole('listitem').className).toBe('');
+    expect(screen.getByRole('listitem').className).toBe('border-b border-line last:border-b-0');
   });
 
   it('keeps the one-line row when below is false, as `open && <More />` gives when shut', () => {
     const open = false;
     render(<ul><TickerRow symbol="AAPL" value="$230.10" below={open && <button type="button">More</button>} /></ul>);
-    expect(screen.getByRole('listitem').className).toBe('');
+    expect(screen.getByRole('listitem').className).toBe('border-b border-line last:border-b-0');
     expect(screen.queryByRole('button')).toBeNull();
   });
 

@@ -4,9 +4,9 @@
  */
 import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { Sparkles, X, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Action, ICON, kitLabelClass, TextAction } from '@/components/ScreenKit';
+import { Action, ICON, kitLabelClass, ScoreChip, Tag, TextAction } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
 export type Mover = {
@@ -181,6 +181,145 @@ export function WhoCard({
         </div>
       </div>
       {children}
+    </div>
+  );
+}
+
+/**
+ * An answer from Lyra in Ask, as ask.html draws it: one card holding the words, then the names they are
+ * about as `TickerRow`s (drawn by code from the scan, never typed by the model), then the answer chart.
+ * `sample` puts the Sample data tag first, for an answer read from the built-in sample scan. A plain
+ * answer is the words alone. Row lines run to the card's edges, as drawn.
+ */
+export function AnswerCard({ sample = false, children, rows, chart }: { sample?: boolean; children: ReactNode; rows?: ReactNode; chart?: ReactNode }) {
+  return (
+    <div className="terminal-panel rounded-card">
+      <div className={`grid gap-[12px] p-[16px] text-body ${rows || chart ? 'pb-[8px]' : ''}`}>
+        {sample ? (
+          <span>
+            <Tag kind="caution">Sample data</Tag>
+          </span>
+        ) : null}
+        {children}
+      </div>
+      {rows ? <ul className="[&>li]:px-[16px]">{rows}</ul> : null}
+      {chart ? <div className="p-[16px] pt-[8px]">{chart}</div> : null}
+    </div>
+  );
+}
+
+/** Where a line sits in each drawn chart's box: Ask's runs from 22 to 78 of 96, the ticker page's from 38 to 104 of 120. */
+const CHART = { 96: { width: 300, top: 22, bottom: 78 }, 120: { width: 320, top: 38, bottom: 104 } } as const;
+
+/**
+ * A line with no axes, as the renders draw a small chart: Ask's answer chart (96px high, blue, a 2.5px
+ * line) and the ticker page's price card (`height={120}`, `tone="range"`: green when the range ends
+ * up, red when it ends down, a 2px line, with a dashed line-strong line at the reader's `level`).
+ * `label` is what a screen reader hears, in words the caller builds from the same numbers ("NVDA
+ * score over 30 days, from 62 to 88"). Fewer than two figures draw nothing.
+ */
+export function LineChart({
+  values,
+  label,
+  height = 96,
+  tone = 'blue',
+  level,
+}: {
+  values: number[];
+  label: string;
+  height?: keyof typeof CHART;
+  tone?: 'blue' | 'range';
+  level?: number | null;
+}) {
+  const points = values.filter((value) => Number.isFinite(value));
+  if (points.length < 2) return null;
+  const box = CHART[height];
+  const line = level != null && Number.isFinite(level) ? level : null;
+  const all = line == null ? points : [...points, line];
+  const low = Math.min(...all);
+  const high = Math.max(...all);
+  const y = (value: number) => (high === low ? (box.top + box.bottom) / 2 : box.bottom - ((value - low) / (high - low)) * (box.bottom - box.top));
+  const x = (index: number) => (index / (points.length - 1)) * box.width;
+  const ended = points[points.length - 1]! >= points[0]! ? 'stroke-positive' : 'stroke-negative';
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox={`0 0 ${box.width} ${height}`}
+      preserveAspectRatio="none"
+      className={`block w-full ${height === 120 ? 'h-[120px]' : 'h-[96px]'}`}
+    >
+      <polyline
+        points={points.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')}
+        fill="none"
+        className={tone === 'blue' ? 'stroke-blue' : ended}
+        strokeWidth={tone === 'blue' ? 2.5 : 2}
+        strokeLinecap={tone === 'blue' ? 'round' : undefined}
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {line != null ? (
+        <line x1="0" x2={box.width} y1={y(line).toFixed(1)} y2={y(line).toFixed(1)} className="stroke-line-strong" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+      ) : null}
+    </svg>
+  );
+}
+
+const STEP = { ask: 'bg-blue-tint text-blue-info', do: 'bg-accent-tint text-accent', go: 'bg-positive-tint text-positive' } as const;
+
+/**
+ * One next step under an answer. `ask` asks Lyra the question (a spark unless `icon` says otherwise),
+ * `do` opens the confirm card (the icon of where it goes), `go` is a link to a Lyra page (that page's icon).
+ */
+export type NextStep = { kind: keyof typeof STEP; label: string; icon?: LucideIcon; href?: string; onClick?: () => void };
+
+/**
+ * The next steps under an answer, as ai-next-step-chips.html draws them: Ask in blue, Do in amber, Go in
+ * green. One row of at most three, in the order Ask, Ask or Do, Go: the caller picks them, from code.
+ */
+export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; label?: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-[8px]">
+      {steps.map((step) => {
+        const Icon = step.icon ?? Sparkles;
+        const look = `inline-flex min-h-11 items-center gap-[6px] rounded-full px-[14px] text-left text-sub font-medium ${STEP[step.kind]}`;
+        const inside = (
+          <>
+            <Icon aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
+            {step.label}
+          </>
+        );
+        return (
+          <li key={`${step.kind}-${step.label}`}>
+            {step.kind === 'go' && step.href ? (
+              <Link href={step.href} className={look}>
+                {inside}
+              </Link>
+            ) : (
+              <button type="button" onClick={step.onClick} className={look}>
+                {inside}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * A company at the head of a card, as the confirm card draws it (ai-confirm-card.html): logo, symbol,
+ * company · industry, then the score chip with its word inside. Not a link: the card is about acting.
+ */
+export function TickerHead({ symbol, company, score }: { symbol: string; company?: string; score?: number | null }) {
+  return (
+    <div className="flex items-center gap-[12px]">
+      <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
+        {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+      </span>
+      {score !== undefined ? <ScoreChip score={score} word="inside" /> : null}
     </div>
   );
 }
