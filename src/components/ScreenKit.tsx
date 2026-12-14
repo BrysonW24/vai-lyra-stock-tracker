@@ -324,7 +324,7 @@ export function TickerRow({
 }) {
   const inside = (
     <>
-      <TickerLogo symbol={symbol} companyName={company} size={36} />
+      <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
         {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}

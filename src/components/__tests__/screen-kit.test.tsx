@@ -404,8 +404,16 @@ describe('the token pass against the renders (15 Dec)', () => {
     expect(screen.getByText('78').className).toContain('rounded-[8px]');
   });
 
-  it('rounds a 36px logo at 10px, as the renders draw .logo', () => {
-    const { container } = render(<TickerLogo symbol="NVDA" companyName="NVIDIA" size={36} />);
-    expect(container.querySelector<HTMLElement>('[title="NVIDIA"]')?.style.borderRadius).toBe('10px');
+  it("rounds a row's 36px logo at 10px, as the renders draw .logo, and leaves other logos as they were", () => {
+    const { container } = render(<ul><TickerRow symbol="NVDA" company="NVIDIA" value="$182.40" /></ul>);
+    const logo = container.querySelector<HTMLElement>('[title="NVIDIA"]');
+    expect(logo?.style.borderRadius).toBe('10px');
+    expect(logo?.className).not.toMatch(/(^|\s)rounded(\s|$)/);
+    cleanup();
+    // The landing page draws TickerLogo without `drawn`: its corners must not move.
+    const plain = render(<TickerLogo symbol="NVDA" companyName="NVIDIA" size={36} />);
+    const old = plain.container.querySelector<HTMLElement>('[title="NVIDIA"]');
+    expect(old?.style.borderRadius).toBe('');
+    expect(old?.className).toMatch(/(^|\s)rounded(\s|$)/);
   });
 });

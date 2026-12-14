@@ -7,6 +7,8 @@ interface TickerLogoProps {
   symbol: string;
   companyName?: string;
   size?: number;
+  /** Corners as the renders draw a logo (0.28 of the size). The kit's rows pass it. */
+  drawn?: boolean;
 }
 
 function hueFromString(str: string): number {
@@ -28,9 +30,10 @@ function hueFromString(str: string): number {
  * The mark is decoration: every place it is used prints the ticker beside it, so it is hidden from
  * screen readers. Named, it made a reader hear "Nvidia NVDA" at each of 16 rows on the home (V5-063).
  *
- * The corners are 0.28 of the size, as the renders draw a logo: 10px at 36px, 8px at Home's 28px movers.
+ * `drawn` rounds the corners at 0.28 of the size, as the renders draw a logo: 10px at 36px, 8px at
+ * Home's 28px movers. Without it the corners stay as they were, which keeps the landing page as it is.
  */
-export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) {
+export function TickerLogo({ symbol, companyName, size = 18, drawn = false }: TickerLogoProps) {
   const sources = tickerLogoSources(symbol, size);
   const [idx, setIdx] = useState(0);
 
@@ -40,7 +43,8 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
   }, [symbol]);
 
   const dim = `${size}px`;
-  const corner = `${Math.round(size * 0.28)}px`;
+  const corner = drawn ? `${Math.round(size * 0.28)}px` : undefined;
+  const shape = drawn ? '' : ' rounded';
   const exhausted = idx >= sources.length;
 
   if (exhausted) {
@@ -51,7 +55,7 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
     const showLetter = letterPx >= 12;
     return (
       <span
-        className="grid shrink-0 place-items-center border border-line-strong font-mono font-semibold text-white"
+        className={`grid shrink-0 place-items-center${shape} border border-line-strong font-mono font-semibold text-white`}
         style={{ width: dim, height: dim, borderRadius: corner, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: showLetter ? `${letterPx}px` : undefined }}
         title={companyName ?? symbol}
         aria-hidden="true"
@@ -65,7 +69,7 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
 
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden border border-line-strong bg-white"
+      className={`grid shrink-0 place-items-center overflow-hidden${shape} border border-line-strong bg-white`}
       style={{ width: dim, height: dim, borderRadius: corner }}
       title={companyName ?? symbol}
       aria-hidden="true"

@@ -37,7 +37,7 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
           const inside = (
             <>
               <span className="flex min-w-0 items-center gap-2">
-                <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} />
+                <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} drawn />
                 <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{mover.symbol}</span>
                 {/* 14px, not the render's 16: at 375px wide, 16 cuts four-letter symbols beside "+12.3%"; 14 cuts only the widest five-letter ones. */}
                 <span className={`shrink-0 font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>

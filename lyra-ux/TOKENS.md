@@ -54,7 +54,7 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-pending-tint` | `pending-tint` | `#161c3a` | `#e7e6fb` | Violet tint fill: the Research group's tile |
 | `--lyra-teal` | `teal` | `#5cc8dc` | `#0b6b82` | Teal: the Learn group's icon tile. A group colour, never a status |
 | `--lyra-teal-tint` | `teal-tint` | `#0c2a31` | `#dcf3f7` | Teal tint fill |
-| `--lyra-blue` | `blue` | `#1e63ff` | `#1e63ff` | Primary blue |
+| `--lyra-blue` | `blue` | `#1e63ff` | `#2563eb` | Primary blue |
 | `--lyra-blue-deep` | `blue-deep` | `#3b5bdb` | `#1d4ed8` | Deep blue |
 | `--lyra-blue-info` | `blue-info` | `#7fb0ff` | `#1d4ed8` | Info text blue |
 | `--lyra-blue-focus` | `blue-focus` | `#60a5fa` | `#2563eb` | Focus rings, selection |
@@ -70,7 +70,7 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-radius-panel` / `rounded-panel` | `14px` | - | Cards and sheets: the renders' `--r-card` |
 | `--lyra-radius-cell` / `rounded-cell` | `10px` | - | Buttons, fields, tiles, segmented controls: the renders' `--r-control` |
 | `--lyra-radius-chip` | `9999px` | - | Pills and chips |
-| `rounded-card` / `rounded-control` | `14px` / `10px` | - | The renders' names for the same two radii as `rounded-panel` / `rounded-cell`. Either name paints the same; new kit code uses card and control. Logos round at 0.28 of their size (10px at 36, 8px at 28), the score chip at 8px and a segment at 7px, as drawn. |
+| `rounded-card` / `rounded-control` | `14px` / `10px` | - | The renders' names for the same two radii as `rounded-panel` / `rounded-cell`. Either name paints the same; new kit code uses card and control. `TickerLogo drawn` rounds a logo at 0.28 of its size (10px at 36, 8px at 28), the score chip is 8px and a segment 7px, as drawn. |
 | `text-small` `text-sub` `text-body` `text-title` `text-figure` | `12` `14` `16` `20` `34px` | - | The kit's five type sizes in pixels. The root is 15px, so `text-base` paints 15 and `text-sm` 13.1: a screen matching its render uses these. Size only; line height is inherited. |
 | `--lyra-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | - | Standard easing |
 | `--lyra-dur-fast` / `--lyra-dur` | `120ms` / `200ms` | - | Micro / standard transitions |
@@ -103,10 +103,12 @@ chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 - **1.5.0 (2026-12-15)** - The token pass against the renders. `rounded-panel` and `rounded-cell` are
   now the renders' 14px and 10px (they painted 11.25px and 7.5px on the 15px root), so every card and
-  control on every screen takes its drawn corner. Light `blue` and `blue-tint` take the renders'
-  `#1e63ff` and `#e3ecff`. New `pending-tint` (the Research tile, which was `pending/10`) and
-  `negative-tint` (the trouble notice, which was `negative/10`). `ink-3` stays darker than the renders'
-  `#5f6e76` on purpose: that grey is 4.45:1 on the blue tint, under the 4.5:1 floor (see 1.1.1).
+  control on every screen takes its drawn corner. Light `blue-tint` takes the renders' `#e3ecff`. New
+  `pending-tint` (the Research tile, which was `pending/10`) and `negative-tint` (the trouble notice,
+  which was `negative/10`). Two differences stay on purpose: `ink-3` is darker than the renders'
+  `#5f6e76`, which is 4.45:1 on the blue tint, under the 4.5:1 floor (see 1.1.1); and light `blue`
+  stays `#2563eb` against the renders' `#1e63ff`, because the landing page's version dot reads it and
+  the landing page changes only with the founder's yes.
 
 - **1.4.0 (2026-12-15)** - The kit's sizes in pixels: `text-small` to `text-figure` (12, 14, 16, 20,
   34) and `rounded-card` / `rounded-control` (14, 10), so a screen can match its render exactly on
