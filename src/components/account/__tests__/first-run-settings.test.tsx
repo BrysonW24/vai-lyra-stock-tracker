@@ -4,11 +4,12 @@
  * The alert score had no explanation, the schedule did not say which time zone its times were in
  * beside the times, and the AI screen led with five vendors, a key box and a "coming soon" tick box.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountSettings } from '@/components/AccountSettings';
 import { SchedulePicker } from '@/components/account/SchedulePicker';
 import { PushNotificationSetup } from '@/components/notifications/PushNotificationSetup';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
@@ -26,9 +27,10 @@ afterEach(() => {
 
 describe('V4-072: what the score levels mean', () => {
   it('explains 60 and 75 beside the minimum score, and ties the explanation to the slider', async () => {
-    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true, preferences: DEFAULT_NOTIFICATION_PREFERENCES }));
     render(<PushNotificationSetup />);
-    await screen.findByRole('status');
+    await screen.findByRole('button', { name: 'On' });
+    fireEvent.click(screen.getByRole('button', { name: /^Minimum score/ }));
     const help = document.getElementById('score-floor-help');
     expect(help?.textContent).toMatch(/60 and above is a setup that is forming/);
     expect(help?.textContent).toMatch(/75 and above is a strong one/);

@@ -12,45 +12,77 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await page.getByRole('link', { name: 'Set up Lyra' }).first().click();
   await expect(page).toHaveURL(/\/onboarding/);
 
-  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first();
-  const heading = (name: RegExp) => expect(page.getByRole('heading', { name }).first()).toBeVisible();
+  const main = page.getByRole('main');
+  const button = (name: string) => main.getByRole('button', { name, exact: true });
+  const heading = (name: RegExp) => expect(main.getByRole('heading', { level: 1, name })).toBeFocused();
+  const progress = main.getByRole('progressbar', { name: 'Question' });
+  const search = main.getByRole('textbox', { name: 'Ticker or company name' });
 
-  // Between steps SceneSlider also holds a copy of the step just left, and a re-render mid-slide can
-  // leave that copy in the page for good (7 Dec 2026 walk, src/components/activation/SceneSlider.tsx).
-  // The new step always comes first in the page, so take the first match and never wait for the copy.
-
-  // Rows 514, 523, 451: setup opens on the first question. No splash, tour or path picker.
-  await button('Yes, I have traded before').click();
-  // Nothing is pre-selected, so the step stays locked until each question is answered.
-  for (const answer of ['Intermediate', 'Long-term investor', 'Grow my portfolio', 'Weekly', 'Balanced']) {
-    await button(answer).click();
+  // A keyboard user can explore the choices without committing one or advancing.
+  await heading(/How experienced are you/);
+  await expect(progress).toHaveAttribute('aria-valuemax', '8');
+  const experience = main.getByRole('radiogroup', { name: /How experienced are you/ });
+  await expect(experience.getByRole('radio', { checked: true })).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await expect(experience.getByRole('radio', { name: /^New to this/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(experience.getByRole('radio', { name: 'Intermediate' })).toBeFocused();
+  await expect(experience.getByRole('radio', { checked: true })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await heading(/What is your style/);
+  await button('Back').click();
+  await expect(experience.getByRole('radio', { name: 'Intermediate' })).toBeChecked();
+  await experience.getByRole('radio', { name: 'Intermediate' }).click();
+  for (const answer of [/^Long-term investor/, /^Grow my portfolio/, /^Weekly$/, /^Balanced/]) {
+    await expect(main.getByRole('radio', { checked: true })).toHaveCount(0);
+    await main.getByRole('radio', { name: answer }).click();
   }
-  await button('Continue').click();
-  await heading(/market universe/);
+  await heading(/Which company sizes/);
+  const mega = main.getByRole('checkbox', { name: /^Mega/ });
+  const small = main.getByRole('checkbox', { name: /^Small/ });
+  await mega.click();
+  await small.click();
+  await expect(mega).toBeChecked();
+  await expect(small).toBeChecked();
   await button('Continue').click();
 
-  const search = page.getByPlaceholder(/Search or type a ticker/).first();
-  await heading(/Add your watchlist/);
+  await heading(/What will you watch/);
   await search.fill('AMD');
   await button('Add').click();
-  await expect(page.getByRole('button', { name: /AMD/ }).first()).toBeVisible();
+  await expect(button('Remove AMD')).toBeVisible();
   await button('Continue').click();
 
-  await heading(/Add your holdings/);
+  await heading(/What do you own/);
+  await expect(progress).toHaveAttribute('aria-valuenow', '8');
   await search.fill('NVDA');
   await button('Add').click();
-  await page.getByPlaceholder('Qty').fill('10');
-  await page.getByPlaceholder('Avg buy price').fill('100');
-  await button('Continue').click();
+  const quantity = main.getByRole('textbox', { name: 'Shares of NVDA' });
+  const price = main.getByRole('textbox', { name: 'Average price paid for NVDA' });
+  await quantity.fill('0');
+  await button('Finish').click();
+  await expect(main.getByRole('alert')).toContainText('Enter how many shares you hold');
+  await expect(quantity).toHaveValue('0');
+  await quantity.fill('10');
+  await price.fill('-100');
+  await button('Finish').click();
+  await expect(main.getByRole('alert')).toContainText('needs a positive price or a blank box');
+  await expect(price).toHaveValue('-100');
+  expect(await readLocal<Holding[]>(page, 'lyra.portfolio.holdings') ?? []).toEqual([]);
+  await price.fill('100');
+  await button('Finish').click();
 
-  await heading(/Choose your trading strategy/);
-  await button('Continue').click();
-  await heading(/Your money \(optional\)/);
-  await expect(page.getByText('Setup · 6/6').first()).toBeVisible();
-  await button('Continue').click();
-  // Capital is Solo's last question: there is no unavailable Alerts step.
+  // Solo explains the account-only channels without asking the reader to subscribe.
+  await heading(/Solo cannot message you/);
+  await expect(button('Skip')).toHaveCount(0);
+  await expect(main.getByRole('switch')).toHaveCount(0);
+  await button('Finish').click();
   await expect(page).toHaveURL(/localhost:\d+\/$/);
   await expect(page.getByRole('heading', { name: /Review your notification options/ })).toHaveCount(0);
+  const summary = await readLocal<{ skipped: string[] }>(page, 'lyra.onboarding.summary');
+  expect(summary).toMatchObject({ onboarded: true, experienceLevel: 'intermediate', riskComfort: 'balanced' });
+  expect(summary?.skipped).toEqual(expect.arrayContaining(['strategy', 'capital']));
+  expect(summary).not.toHaveProperty('capital');
   expect(await readLocal<Holding[]>(page, 'lyra.portfolio.holdings')).toEqual([
     expect.objectContaining({ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }),
   ]);
@@ -131,6 +163,7 @@ test.describe('someone already set up', () => {
     await page.goto('/tickers/AMD');
     await page.getByTitle('Save to your research queue').first().click();
     await page.goto('/saved');
+    await page.getByRole('button', { name: 'AMD details' }).click();
     await expect(page.getByRole('button', { name: 'Remove AMD' })).toBeVisible();
   });
 

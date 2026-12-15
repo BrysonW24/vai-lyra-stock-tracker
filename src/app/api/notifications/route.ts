@@ -46,6 +46,7 @@ interface PreferenceRow {
   min_signal_score?: number | null;
   paper_bot_alerts?: boolean | null;
   order_approval_alerts?: boolean | null;
+  strong_setup_enabled?: boolean | null;
   watchlist_movement_alerts?: boolean | null;
   level_alerts?: boolean | null;
   portfolio_movement_alerts?: boolean | null;
@@ -164,6 +165,7 @@ function coercePrefs(
     minRelevanceScore: prefs.min_signal_score ?? DEFAULT_NOTIFICATION_PREFERENCES.minRelevanceScore,
     paperTradeAlerts: prefs.paper_bot_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.paperTradeAlerts,
     orderApprovalAlerts: prefs.order_approval_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.orderApprovalAlerts,
+    strongSetupAlerts: prefs.strong_setup_enabled ?? true,
     watchlistMovementAlerts: prefs.watchlist_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.watchlistMovementAlerts,
     levelAlerts: prefs.level_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.levelAlerts,
     portfolioMovementAlerts: prefs.portfolio_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.portfolioMovementAlerts,
@@ -210,7 +212,7 @@ export async function GET() {
       supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
       supabase
         .from('notification_channels')
-        .select('id, channel_type, destination, is_active, is_verified, channel_label')
+        .select('id, channel_type, destination, is_active, is_verified, verified_at, channel_label')
         .eq('user_id', user.id)
         .eq('is_active', true),
       supabase
@@ -283,6 +285,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (hasOwn(preferences, 'paperTradeAlerts')) patch.paper_bot_alerts = Boolean(preferences.paperTradeAlerts);
     if (hasOwn(preferences, 'orderApprovalAlerts')) patch.order_approval_alerts = Boolean(preferences.orderApprovalAlerts);
+    if (typeof preferences.strongSetupAlerts === 'boolean') patch.strong_setup_enabled = preferences.strongSetupAlerts;
     if (hasOwn(preferences, 'watchlistMovementAlerts')) patch.watchlist_movement_alerts = Boolean(preferences.watchlistMovementAlerts);
     if (hasOwn(preferences, 'levelAlerts')) patch.level_alerts = Boolean(preferences.levelAlerts);
     if (hasOwn(preferences, 'portfolioMovementAlerts')) patch.portfolio_movement_alerts = Boolean(preferences.portfolioMovementAlerts);

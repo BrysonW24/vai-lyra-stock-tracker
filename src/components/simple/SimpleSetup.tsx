@@ -113,7 +113,7 @@ export function SimpleSetup({
     },
     {
       id: 'strategy',
-      label: 'Choose how you pick a name',
+      label: 'How you pick a name',
       unlocks: 'The AI reads each setup against the rules you chose.',
       href: beat('strategy'),
       done: !skippedHere('strategy'),
@@ -121,7 +121,7 @@ export function SimpleSetup({
     },
     {
       id: 'capital',
-      label: 'Say how much you have to invest',
+      label: 'Your money',
       unlocks: 'The AI checks an idea against your cash, in your currency.',
       href: beat('capital'),
       done: !skippedHere('capital'),
@@ -129,7 +129,7 @@ export function SimpleSetup({
     },
     {
       id: 'alerts',
-      label: 'Turn on alerts',
+      label: 'Alert channels and times',
       unlocks: 'Nothing worth acting on waits for you to open the app.',
       href: '/account/notifications',
       done: status.hasNotifications,
@@ -203,7 +203,7 @@ export function SimpleSetup({
               <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-medium text-ink-title">Try the Paper Bot</span>
-                <span className="block text-sm leading-snug text-ink-2">The AI proposes practice trades for you.</span>
+                <span className="block text-sm leading-snug text-ink-2">Review a simulated trade before you approve it.</span>
               </span>
               <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
             </Link>

@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { EconomyReport } from '@/components/economy/EconomyReport';
+import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
+import { readEconomy } from '@/lib/economy/read';
+
+afterEach(cleanup);
+
+it('opens a dated detail with genuine history, the matching pack section, and a route back', () => {
+  const history = Array.from({ length: 37 }, (_, n) => ({
+    period: new Date(Date.UTC(2023, 8 + n, 1)).toISOString().slice(0, 7),
+    value: n === 36 ? 4.3 : 4,
+  }));
+  const read = readEconomy(JUNE_2026.map((i) => i.id === 'cpi' ? { ...i, history: history.slice(-8), chartHistory: history } : i));
+  render(<EconomyReport read={read} today="2026-12-15" />);
+  const tiles = document.querySelectorAll('button[aria-haspopup="dialog"]');
+  expect(tiles).toHaveLength(18);
+  const cpi = screen.getByRole('button', { name: /^Inflation / });
+  expect(cpi.textContent).toContain('Trimmed mean 3.6%');
+  expect(cpi.textContent).toContain('Year to Sep 2026');
+  expect(screen.getByText('Inflation moved from 4.0% to 4.3%.')).toBeTruthy();
+  fireEvent.click(cpi);
+  // Read the named dialog directly. The drawer's safe-area padding breaks jsdom's style walker.
+  const dialog = screen.getByLabelText('Inflation', { selector: '[role=dialog]' });
+  const detail = within(dialog);
+  expect(dialog.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2025');
+  fireEvent.click(detail.getByText('3 years', { selector: 'button' }));
+  expect(dialog.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
+  expect(detail.queryByText('10 years')).toBeNull();
+  fireEvent.click(detail.getByText(/In the Chart Pack/, { selector: 'button' }));
+  const pack = within(screen.getByLabelText('RBA Chart Pack', { selector: '[role=dialog]' }));
+  expect(pack.getByText(/Australian Inflation · 2 series/).closest('details')?.open).toBe(true);
+  expect(pack.getByText('Open the RBA PDF', { selector: 'a' }).getAttribute('href')).toBe('https://www.rba.gov.au/chart-pack/pdf/chart-pack.pdf');
+  fireEvent.click(pack.getByText('Back to Inflation', { selector: 'button' }));
+  expect(screen.getByLabelText('Inflation', { selector: '[role=dialog]' })).toBeTruthy();
+});
+
+it('shows missing figures without substituting zero and retires expired edition metadata', () => {
+  const read = readEconomy(JUNE_2026.map((i) => i.id === 'cashRate' ? indicator('cashRate', { provenance: 'unavailable' }) : i));
+  render(<EconomyReport read={read} today="2027-02-11" />);
+  const cash = screen.getByRole('button', { name: /Cash rate Not available/ });
+  expect(cash.textContent).toContain('RBA figure did not load.');
+  expect(cash.textContent).not.toContain('%');
+  expect(screen.queryByText(/Next pack due/)).toBeNull();
+  expect(screen.queryByText(/Released 9 Dec/)).toBeNull();
+  expect(screen.getByRole('button', { name: /GDP growth/ }).textContent).toContain('+0.4% in the quarter');
+});

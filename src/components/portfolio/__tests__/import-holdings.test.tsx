@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refresh = vi.fn();
@@ -126,5 +126,61 @@ describe('ImportHoldings', () => {
     choose('hello,world\n1,2');
     expect((await screen.findByRole('alert')).textContent).toMatch(/could not read trades\.csv/i);
     expect(screen.queryByRole('button', { name: /^save/i })).toBeNull();
+  });
+
+  it('re-reads the same file with fresh selections and no replacement consent', async () => {
+    reply({ ok: true, added: 1, held: ['CBA.AX'], failed: [] });
+    render(<ImportHoldings heldSymbols={['CBA.AX']} />);
+    choose(FILE);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /BHP\.AX/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /replace/i }));
+    expect(screen.getByText('1 of 2 names selected')).toBeTruthy();
+    choose(FILE);
+    expect((await screen.findByRole('checkbox', { name: /BHP\.AX/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('checkbox', { name: /replace/i }) as HTMLInputElement).checked).toBe(false);
+    save();
+    await screen.findByText(/already held: CBA.AX/i);
+    expect(sent[0].ifHeld).toBe('skip');
+    expect(sent[0].holdings).toHaveLength(3);
+  });
+
+  it('discards a late parse and a late read error after a different file is picked', async () => {
+    render(<ImportHoldings heldSymbols={[]} />);
+    let resolve!: (text: string) => void;
+    let reject!: (error: Error) => void;
+    const slow = new Promise<string>((done) => { resolve = done; });
+    const broken = new Promise<string>((_, fail) => { reject = fail; });
+    for (const promise of [slow, broken]) {
+      fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+        target: { files: [{ name: 'earlier.csv', size: 12, text: () => promise }] },
+      });
+    }
+    choose(FILE);
+    await screen.findByText('CBA.AX');
+    await act(async () => {
+      resolve('Symbol,Quantity,Price\nNVDA,2,5');
+      reject(new Error('lost connection'));
+    });
+    expect(screen.queryByText('NVDA')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('2 of 2 names selected')).toBeTruthy();
+    expect(sent).toEqual([]);
+  });
+
+  it('shows omitted rows and the exact failure before returning to the updated book', async () => {
+    const view = vi.fn();
+    reply({ ok: false, added: 2, held: [], failed: [{ symbol: 'BHP.AX', reason: 'Check the listing.' }] });
+    render(<ImportHoldings heldSymbols={[]} onView={view} />);
+    choose(FILE);
+    await screen.findByText('CBA.AX');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByText('0 of 2 names selected')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    save();
+    await screen.findByText('Saved 1 name.');
+    expect(screen.getByText(/BHP.AX was not saved. Check the listing./)).toBeTruthy();
+    expect(view).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'View holdings' }));
+    expect(view).toHaveBeenCalledOnce();
   });
 });

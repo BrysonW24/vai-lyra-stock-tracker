@@ -28,19 +28,19 @@ const names = (provenance: 'illustrative' | 'measured'): PlanSymbolContext[] => 
 ];
 const card = (props: Partial<Parameters<typeof TradePlanCard>[0]> = {}) =>
   render(<TradePlanCard symbols={names('illustrative')} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile {...props} />);
-const groups = () =>
-  [...(screen.getByLabelText('Symbol') as HTMLSelectElement).querySelectorAll('optgroup')].map((group) => [group.label, [...group.querySelectorAll('option')].map((option) => option.value)]);
-const picked = () => [(screen.getByLabelText('Symbol') as HTMLSelectElement).value, (screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement).value];
+const ticker = (symbol: string) => screen.getByRole('button', { name: new RegExp('^' + symbol) });
+const pick = (symbol = 'ADBE') => fireEvent.click(ticker(symbol));
+const picked = () => [screen.getByRole('button', { name: /Change ticker/ }).querySelector('b')?.textContent, (screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement).value];
+const groupNames = () => Array.from(document.querySelectorAll('[aria-label="Your names"] button b'), (entry) => entry.textContent);
+const otherNames = () => Array.from(document.querySelectorAll('[aria-label="Other names Lyra scans"] button b'), (entry) => entry.textContent);
 const valueOf = (label: string) => screen.getByText(label).parentElement?.lastElementChild?.textContent;
 
 describe('the symbol list', () => {
   it('puts the names the reader holds or watches first, in an account', () => {
     card({ mine: ['NVDA', 'AMD'] });
-    expect(groups()).toEqual([
-      ['Your names', ['AMD', 'NVDA']],
-      ['Other names Lyra scans', ['ADBE']],
-    ]);
-    // The plan opens on the first of them, at its scanned price.
+    expect(groupNames()).toEqual(['AMD', 'NVDA']);
+    expect(otherNames()).toEqual(['ADBE']);
+    pick('AMD');
     expect(picked()).toEqual(['AMD', '160']);
   });
 
@@ -48,20 +48,28 @@ describe('the symbol list', () => {
     window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40 }]));
     window.localStorage.setItem('lyra.watchlist.items', JSON.stringify([{ symbol: 'CBA.AX' }, { symbol: 'NVDA' }]));
     card({ soloMode: true });
-    expect(groups()).toEqual([
-      ['Your names', ['NVDA']],
-      ['Other names Lyra scans', ['ADBE', 'AMD']],
-    ]);
-    expect(picked()).toEqual(['NVDA', '200']);
+    expect(groupNames()).toEqual(['NVDA']);
+    expect(otherNames()).toEqual(['ADBE', 'AMD']);
     expect(document.querySelector('[data-not-scanned]')?.textContent).toBe('BHP.AX, CBA.AX are not in this list: Lyra does not scan them. Type one in the box above to plan from your own entry price.');
+    pick('NVDA');
+    expect(picked()).toEqual(['NVDA', '200']);
   });
 
   it('stays one plain list when the reader has no names yet', () => {
     card();
-    expect(groups()).toEqual([]);
-    expect(picked()).toEqual(['ADBE', '420']);
-    expect([...(screen.getByLabelText('Symbol') as HTMLSelectElement).options].map((option) => option.value)).toEqual(['ADBE', 'AMD', 'NVDA']);
+    expect(groupNames()).toEqual([]);
+    expect(Array.from(document.querySelectorAll('[aria-label="Scanned names"] button b'), (entry) => entry.textContent)).toEqual(['ADBE', 'AMD', 'NVDA']);
     expect(document.querySelector('[data-not-scanned]')).toBeNull();
+    pick();
+    expect(picked()).toEqual(['ADBE', '420']);
+  });
+
+  it('filters by company and opens a scored symbol at the scan price', () => {
+    card();
+    fireEvent.change(screen.getByLabelText('Ticker or company'), { target: { value: 'micro dev' } });
+    expect(screen.queryByText('NVDA')).toBeNull();
+    pick('AMD');
+    expect(picked()).toEqual(['AMD', '160']);
   });
 });
 
@@ -73,24 +81,29 @@ describe('the plan, in plain words', () => {
 
   it('explains stop, target, risk % and max pos % under the boxes', () => {
     card();
+    pick();
+    fireEvent.click(screen.getByText('How it works'));
     expect(screen.getByText(/Stop is the price below your entry where this plan ends at a loss\. Target is the price above it where the plan ends at a gain\./)).toBeTruthy();
     expect(screen.getByText(/Risk % is the share of the account you would lose if the stop is hit\. Max pos % is the most of the account one position may take\./)).toBeTruthy();
   });
 
   it('says what to add where a figure needs a stop or a target, not a dash', () => {
     card();
+    pick();
     expect(picked()).toEqual(['ADBE', '420']);
-    expect(valueOf('Worst case (stop hit)')).toBe('Add a stop to see this');
-    expect(valueOf('Reward-to-risk')).toBe('Add a stop and a target to see this');
+    expect(valueOf('If the stop is hit')).toBe('Add a stop');
+    expect(valueOf('Reward to risk')).toBe('Add a stop and a target');
 
-    fireEvent.change(screen.getByLabelText(/^Price where you would get out/), { target: { value: '400' } });
-    fireEvent.change(screen.getByLabelText(/^Price you hope to sell at/), { target: { value: '460' } });
-    expect(valueOf('Worst case (stop hit)')).toMatch(/^\$/);
-    expect(valueOf('Reward-to-risk')).toMatch(/^2:1/);
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '400' } });
+    fireEvent.change(screen.getByLabelText(/^Hope to sell at/), { target: { value: '460' } });
+    expect(valueOf('If the stop is hit')).toMatch(/^-\$/);
+    expect(valueOf('Reward to risk')).toBe('2 to 1');
   });
 
   it('writes the size out in words and names the copy button for what it copies', () => {
     card();
+    pick();
+    fireEvent.click(screen.getByText('More'));
     expect(valueOf('Size')).toMatch(/^\d+ shares? = \$[\d,.]+ \([\d.]+% of account\)$/);
     expect(screen.getByRole('button', { name: 'Copy these numbers' })).toBeTruthy();
   });
@@ -99,14 +112,18 @@ describe('the plan, in plain words', () => {
 describe('expected return', () => {
   it('prints no figure from a placeholder basis, and points to the measured record', () => {
     card();
-    expect(valueOf('Expectancy')).toBe('Not enough history yet');
+    pick();
+    fireEvent.click(screen.getByText('More'));
+    expect(valueOf('Average result per trade')).toBe('Not enough history yet');
     expect(document.body.textContent).not.toMatch(/% gross/);
     expect(screen.getByRole('link', { name: 'See how past signals turned out' }).getAttribute('href')).toBe('/track-record');
   });
 
   it('still prints it when the basis is measured', () => {
     card({ symbols: names('measured') });
-    expect(valueOf('Expectancy (measured)')).toMatch(/% gross · .*% net$/);
+    pick();
+    fireEvent.click(screen.getByText('More'));
+    expect(valueOf('Average result per trade')).toMatch(/% gross · .*% net$/);
   });
 });
 
@@ -147,39 +164,44 @@ function textUnder12(root: Element): string[] {
 }
 
 describe('trade plan text on a phone', () => {
-  it('gives each input a phone row, plain name, and a leading result sentence', () => {
-    const view = card();
+  it('gives each input a phone layout and plain name, and leads with the example size and cost', () => {
+    card();
+    pick();
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
     for (const label of [
       /Price you would buy at \(USD\)/,
-      /Price where you would get out \(stop\)/,
-      /Price you hope to sell at \(target\)/,
+      /Get out at \(stop\)/,
+      /Hope to sell at/,
       /Money available \(USD\)/,
-      /Account risk if stop is hit \(%\)/,
+      /At risk if the stop is hit \(%\)/,
       /Most in one name \(%\)/,
     ]) {
       const input = screen.getByLabelText(label);
-      expect(input.parentElement?.parentElement?.className).toContain('grid-cols-1');
-      expect(input.parentElement?.parentElement?.className).toContain('md:grid-cols-3');
+      expect(input.closest('.grid')?.className).toContain('grid-cols-1');
+      expect(input.className).toContain('h-11');
     }
-    const summary = view.container.querySelector('[data-plan-summary]');
-    expect(summary?.textContent).toMatch(/^From \$420\.00 per share, this example sizes \d+ shares? within your cash and risk limits\.$/);
+    expect(screen.getByText('4 shares')).toBeTruthy();
+    expect(screen.getByText('$1,680.00 of your $10,000.00')).toBeTruthy();
     expect(screen.getByText('Size')).toBeTruthy();
   });
 
   it('has no text under 12px, with a full plan and with a stop still to add', () => {
     const full = card({ mine: ['NVDA'] });
+    pick('NVDA');
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '180' } });
     expect(textUnder12(full.container)).toEqual([]);
     // The plan does carry the small labels this is about, so an empty list is not an empty page.
-    expect(full.container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(5);
+    expect(full.container.querySelectorAll('[class*="text-xs"]').length).toBeGreaterThan(5);
 
     // Clear the stop: the "add a stop" lines and any warning chips count too.
-    fireEvent.change(screen.getByLabelText(/^Price where you would get out/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '' } });
     expect(textUnder12(full.container)).toEqual([]);
     full.unmount();
 
     // A stop above the entry brings up the error under the box and the warning chips.
     const wrong = card({ mine: ['NVDA'] });
-    fireEvent.change(screen.getByLabelText(/^Price where you would get out/), { target: { value: '99999' } });
+    pick('NVDA');
+    fireEvent.change(screen.getByLabelText(/^Get out at/), { target: { value: '99999' } });
     expect(textUnder12(wrong.container)).toEqual([]);
   });
 });
@@ -187,7 +209,8 @@ describe('trade plan text on a phone', () => {
 
 it('keeps the typed decimal and refuses unfinished optional numbers before copying a plan', () => {
   card();
-  const stop = screen.getByLabelText(/^Price where you would get out/) as HTMLInputElement;
+  pick();
+  const stop = screen.getByLabelText(/^Get out at/) as HTMLInputElement;
   const copy = screen.getByRole('button', { name: 'Copy these numbers' }) as HTMLButtonElement;
   fireEvent.change(stop, { target: { value: '400.' } });
   expect(stop.value).toBe('400.');

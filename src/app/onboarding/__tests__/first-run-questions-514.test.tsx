@@ -1,12 +1,6 @@
 // @vitest-environment jsdom
-/**
- * Rows 514, 523, 451 (founder, 11 Dec): the first run is the setup questions and nothing else.
- * Before: up to 19 screens (a reveal, a six-scene feature tour, a path picker, the questions, a
- * trade-snapshot explainer, a summary, an install lesson and a "you're set" screen). After: 7, every
- * one a question with "Skip for now", and the last lands home. A skipped question writes nothing, is
- * listed on home under "Finish setting up", and opens again from there or from Change my setup.
- * These tests render the page and read what it draws and what it sends.
- */
+// Each first-run screen asks one question. Older checkpoints retain their saved answers.
+
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialOnboardingState } from '@/lib/onboarding';
@@ -76,8 +70,8 @@ const counter = () => screen.getByText(/^Setup · \d+(?:\/\d+)?$/).textContent;
 async function skipEverything(): Promise<string[]> {
   const seen: string[] = [];
   for (let i = 0; i < 12 && replace.mock.calls.length === 0; i += 1) {
-    const skip = await screen.findByRole('button', { name: 'Skip for now' });
-    seen.push(counter() ?? '');
+    const skip = screen.queryByRole('button', { name: 'Skip' }) ?? await screen.findByRole('button', { name: 'Finish' });
+    seen.push(screen.getByRole('progressbar').getAttribute('aria-valuetext') ?? '');
     fireEvent.click(skip);
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
@@ -88,8 +82,9 @@ async function skipEverything(): Promise<string[]> {
 describe('the first run is the questions (rows 514, 523, 451)', () => {
   it('opens on the first question: no reveal, no feature tour, no path picker', async () => {
     render(<OnboardingPage />);
-    expect(await screen.findByRole('button', { name: 'Skip for now' })).toBeTruthy();
-    expect(counter()).toBe('Setup · 1');
+    expect(await screen.findByRole('button', { name: 'Skip' })).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('1 of 9');
+    expect(screen.getByRole('heading', { name: /How experienced are you/ })).toBe(document.activeElement);
     const text = document.body.textContent ?? '';
     expect(text).not.toMatch(/Set up Lyra|Build your command centre|Quick start|Paper Bot|Models that earn/);
   });
@@ -100,10 +95,10 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
   });
 
-  it('is seven screens, each a question with Skip for now, and skipping the last lands home', async () => {
+  it('is nine short questions, each with Skip, and skipping the last lands home', async () => {
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Setup · 1', 'Setup · 2/7', 'Setup · 3/7', 'Setup · 4/7', 'Setup · 5/7', 'Setup · 6/7', 'Setup · 7/7']);
+    expect(seen).toEqual(Array.from({ length: 9 }, (_, i) => `${i + 1} of 9`));
     expect(replace).toHaveBeenCalledWith('/');
   });
 
@@ -121,21 +116,34 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
     expect(loadOnboardingSummary()?.skipped?.sort()).toEqual(['alerts', 'capital', 'holdings', 'markets', 'profile', 'strategy', 'watchlist']);
   });
 
-  it('an answered question is saved: the strategy step answered, the rest skipped', async () => {
+  it('remembers the selected answer on Back, resumes the same question and saves only confirmed fields', async () => {
+    const mount = render(<OnboardingPage />);
+    const intermediate = await screen.findByRole('radio', { name: 'Intermediate' });
+    fireEvent.keyDown(intermediate, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Advanced' }));
+    fireEvent.click(intermediate);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('radio', { name: 'Intermediate' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('radio', { name: 'Advanced' }));
+    mount.unmount();
     render(<OnboardingPage />);
-    for (let i = 0; i < 4; i += 1) {
-      fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-    await waitFor(() => expect(counter()).toBe('Setup · 5/7'));
-    // The step before slides out for a moment; its own Continue goes with it.
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Continue' })).toHaveLength(1));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await waitFor(() => expect(counter()).toBe('Setup · 6/7'));
+    expect(await screen.findByRole('heading', { name: /What is your style/ })).toBeTruthy();
+    expect(sent('/api/onboarding')).toHaveLength(0);
     await skipEverything();
-    const strategy = sent('/api/onboarding')[0]?.body.strategy as { strategyId?: string } | undefined;
-    expect(strategy?.strategyId).toBeTruthy();
-    expect(loadOnboardingSummary()?.skipped).not.toContain('strategy');
+    expect(sent('/api/onboarding')[0]?.body.profile).toEqual({ tradedBefore: 'yes', experienceLevel: 'advanced' });
+    expect(sent('/api/onboarding')[0]?.body.strategy).toBeUndefined();
+    expect(loadOnboardingSummary()?.skipped).toContain('strategy');
+  });
+
+  it('skips the holdings question for a new reader and keeps deferred money for Home', async () => {
+    configured = false;
+    render(<OnboardingPage />);
+    fireEvent.click(await screen.findByRole('radio', { name: /New to this/ }));
+    const rest = await skipEverything();
+    expect(rest).toEqual(['2 of 7', '3 of 7', '4 of 7', '5 of 7', '6 of 7', '7 of 7', '7 of 7']);
+    expect(loadOnboardingSummary()?.tradedBefore).toBe('no');
+    expect(loadOnboardingSummary()?.skipped).toContain('capital');
+    expect(sent('/api/portfolio')).toHaveLength(0);
   });
 
   it('a checkpoint saved on the old tour or welcome opens on the first question', async () => {
@@ -147,13 +155,13 @@ describe('the first run is the questions (rows 514, 523, 451)', () => {
 });
 
 describe('Solo skips the unavailable Alerts question (V5B-017)', () => {
-  it('counts six applicable questions and goes home after Capital without writing alert choices', async () => {
+  it('counts eight questions then explains device limits without writing alert choices', async () => {
     configured = false;
     const existingAlerts = JSON.stringify({ mode: 'quiet', modeChosen: true });
     window.localStorage.setItem('lyra.alertPrefs', existingAlerts);
     render(<OnboardingPage />);
     const seen = await skipEverything();
-    expect(seen).toEqual(['Setup · 1', 'Setup · 2/6', 'Setup · 3/6', 'Setup · 4/6', 'Setup · 5/6', 'Setup · 6/6']);
+    expect(seen).toEqual([...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`), '8 of 8']);
     expect(screen.queryByText('Review your notification options.')).toBeNull();
     expect(loadOnboardingSummary()?.skipped).toEqual(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital']);
     expect(sent('/api/onboarding').every((call) => call.body.alerts === undefined)).toBe(true);
@@ -196,10 +204,10 @@ describe('a skipped question stays reachable', () => {
       return node!;
     });
     expect(summary.textContent).toContain('5 of 7 done');
-    const money = screen.getByRole('link', { name: /Say how much you have to invest/ });
+    const money = screen.getByRole('link', { name: /Your money/ });
     expect(money.getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
     expect(money.textContent).toContain('checks an idea against your cash');
-    expect(screen.getByRole('link', { name: /Choose how you pick a name/ }).getAttribute('href')).toBe('/onboarding?beat=strategy&only=1');
+    expect(screen.getByRole('link', { name: /How you pick a name/ }).getAttribute('href')).toBe('/onboarding?beat=strategy&only=1');
     expect(screen.getByRole('link', { name: 'Change my setup' }).getAttribute('href')).toBe('/onboarding?replay=1');
   });
 
@@ -215,7 +223,9 @@ describe('a skipped question stays reachable', () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, skipped: ['strategy', 'capital'] });
     window.history.replaceState(null, '', '/onboarding?beat=strategy&only=1');
     render(<OnboardingPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Continue/ }));
+    for (const name of ['Weekly', 'Ride momentum', 'Some', 'Use this']) {
+      fireEvent.click(await screen.findByRole('button', { name }));
+    }
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect((sent('/api/onboarding')[0]?.body.strategy as { strategyId?: string }).strategyId).toBeTruthy();
     expect(loadOnboardingSummary()?.skipped).toEqual(['capital']);

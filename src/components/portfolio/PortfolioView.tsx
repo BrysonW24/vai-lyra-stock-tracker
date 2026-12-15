@@ -139,8 +139,10 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   }
   // The empty book's "Import from a broker" opens the add form with the import row open.
   const [importOpen, setImportOpen] = useState(false);
+  const [importSaving, setImportSaving] = useState(false);
   const [added, setAdded] = useState('');
   function closeAdd(message = '') {
+    if (importSaving) return;
     setAdding(false);
     setImportOpen(false);
     setAdded(message);
@@ -734,11 +736,13 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
 
         {bookRead && !empty && !adding && <Action wide onClick={() => setAdding(true)}>Add holding</Action>}
         <section id="add-holding" className={`scroll-mt-24 ${adding ? '' : 'hidden'}`}>
-          <AddHoldingForm onAdded={closeAdd} />
+          <fieldset disabled={importSaving} className="min-w-0">
+            <AddHoldingForm onAdded={closeAdd} />
+          </fieldset>
           <ul className="mt-3">
             <OpeningRow name="Import from a broker" open={importOpen || undefined}>
               <div data-card="import">
-                <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} />
+                {adding && <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} onSaving={setImportSaving} onView={() => closeAdd()} />}
               </div>
             </OpeningRow>
           </ul>

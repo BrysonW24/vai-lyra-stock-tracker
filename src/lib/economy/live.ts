@@ -6,9 +6,9 @@ import { readEconomy } from './read';
 import { getEconomySnapshot } from './snapshot';
 import type { EconomyRead } from './types';
 
-export async function getEconomyRead(): Promise<EconomyRead> {
+export async function getEconomyRead(options: { charts?: boolean } = {}): Promise<EconomyRead> {
   try {
-    const snapshot = await getEconomySnapshot();
+    const snapshot = await getEconomySnapshot(options);
     return readEconomy(snapshot.indicators);
   } catch {
     // getEconomySnapshot already degrades per series; this guards the unexpected (a cache

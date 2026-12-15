@@ -18,14 +18,15 @@ it('renders mixed saved currencies and keeps malformed currency amounts visible'
     }));
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, logs }) }));
   render(<TradeLogView />);
-  await screen.findByText('BUY BAD');
+  await screen.findByText('BAD');
 
   for (const [symbol, currency] of [['US', 'USD'], ['AU', 'AUD'], ['LEGACY', 'USD']]) {
-    const row = within(screen.getByText(`BUY ${symbol}`).closest('tr')!);
+    const row = within(screen.getByText(symbol).closest('tr')!);
+    expect(row.getByText('Bought')).toBeTruthy();
     expect(row.getByText(formatCurrency(12.5, currency))).toBeTruthy();
     expect(row.getByText(formatCurrency(25, currency))).toBeTruthy();
   }
-  const malformed = within(screen.getByText('BUY BAD').closest('tr')!);
+  const malformed = within(screen.getByText('BAD').closest('tr')!);
   expect(malformed.getByText('12.50 (currency unknown)')).toBeTruthy();
   expect(malformed.getByText('25.00 (currency unknown)')).toBeTruthy();
 });

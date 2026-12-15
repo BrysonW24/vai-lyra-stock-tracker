@@ -124,10 +124,12 @@ describe('"Change my setup" rows (V5B-122)', () => {
   it('How you pick a name opens the strategy question and saves the chosen answer to the account', async () => {
     configured = true;
     load('/onboarding?beat=strategy&only=1');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Choose your trading strategy.' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How often will you trade?' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
-    for (const answer of ['Weekly', 'Balanced', 'Ride momentum waves', 'Some']) fireEvent.click(screen.getByRole('button', { name: answer }));
-    await saved('Continue');
+    for (const answer of ['Weekly', 'Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name: answer }));
+    expect(screen.getByRole('heading', { name: 'Oversold Recovery' })).toBeTruthy();
+    expect(bodies).toEqual([]);
+    await saved('Use this');
     await waitFor(() => expect(bodies.some((body) => body.strategy != null)).toBe(true));
   });
 
@@ -157,12 +159,14 @@ describe('"Change my setup" rows (V5B-122)', () => {
   it('Money to invest opens on the saved figure and saves a changed one', async () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 25000 } });
     load('/onboarding?beat=capital&only=1');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your money (optional)' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How much to invest?' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
     const cash = (await screen.findByLabelText(/^Cash available/)) as HTMLInputElement;
     expect(cash.value).toBe('25,000');
     fireEvent.change(cash, { target: { value: '30000' } });
-    await saved('Continue');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(25000);
+    await saved('Done');
     expect(loadOnboardingSummary()?.capital).toEqual({ baseCurrency: 'AUD', cashAvailable: 30000 });
   });
 

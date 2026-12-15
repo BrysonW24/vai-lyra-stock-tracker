@@ -50,7 +50,7 @@ describe('notification buttons that wait say why (row 583)', () => {
     const enable = await screen.findByRole('button', { name: /Enable push/ });
     await waitFor(() => expect(enable.matches(':disabled')).toBe(false));
     expectWaiting(enable, /cannot receive push notifications|not set up on this server/);
-    const test = screen.getByRole('button', { name: /Send test/ });
+    const test = screen.getByRole('button', { name: 'Send a test' });
     expectWaiting(test, 'Turn on push on this device first, then send a test.');
     const before = calls.length;
     fireEvent.click(enable);

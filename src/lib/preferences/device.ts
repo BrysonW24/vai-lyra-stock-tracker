@@ -14,10 +14,11 @@ export function loadDeviceProfile(): PreferenceProfile {
   }
 }
 
-export function saveDeviceProfile(change: Partial<PreferenceProfile>): void {
+export function saveDeviceProfile(change: Partial<PreferenceProfile>): boolean {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(normaliseProfile({ ...loadDeviceProfile(), ...change })));
+    return true;
   } catch {
-    // Nothing to do: the choice is optional.
+    return false;
   }
 }

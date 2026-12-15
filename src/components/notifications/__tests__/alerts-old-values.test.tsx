@@ -76,10 +76,12 @@ describe('each stored alert setting on the Notifications page', () => {
   it.each(STORED)('$name shows $shows and writes nothing', async (row) => {
     const patches = serve(row);
     render(<PushNotificationSetup />);
-    const toggle = await screen.findByRole('switch', { name: 'Only the important ones' });
+    await screen.findByRole('button', { name: 'On' });
     await waitFor(() => expect(screen.getByRole('button', { name: 'On' }).hasAttribute('disabled')).toBe(false));
 
     expect(pressedChoice()).toEqual(row.shows ? [row.shows] : []);
+    fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
+    const toggle = screen.getByRole('switch', { name: 'Only the important ones' });
     expect(toggle.getAttribute('aria-checked')).toBe(String(row.important));
     expect(toggle.hasAttribute('disabled')).toBe(row.shows === 'Muted');
     expect(Boolean(screen.queryByText(/Snoozed until/))).toBe(row.snooze);

@@ -18,8 +18,9 @@ it('keeps invalid share text, blocks proposals, and sends the corrected whole qu
   });
   vi.stubGlobal('fetch', fetchStub);
   render(<PaperBotView />);
+  fireEvent.click(screen.getByRole('button', { name: 'Propose a paper trade' }));
   const shares = screen.getByRole<HTMLInputElement>('textbox', { name: 'Shares' });
-  const propose = screen.getByRole<HTMLButtonElement>('button', { name: 'Propose Paper Trade' });
+  const propose = screen.getByRole<HTMLButtonElement>('button', { name: 'Review paper trade' });
   const proposals = () => fetchStub.mock.calls.filter(([url]) => url === '/api/trading/paper-bot');
 
   for (const input of ['', '0', '-1', '1.5', '2.', '1e', '9007199254740992']) {

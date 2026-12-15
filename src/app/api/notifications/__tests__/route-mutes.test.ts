@@ -66,4 +66,12 @@ describe('PATCH /api/notifications mute contract', () => {
     expect(upserts[0].mute_all).toBe(false);
     expect(upserts[0].muted_until).toBeNull();
   });
+
+  it('writes a real strong-setup preference only for an explicit switch value', async () => {
+    await PATCH(patchReq({ strongSetupAlerts: false }));
+    expect(upserts[0]).toMatchObject({ user_id: 'u1', strong_setup_enabled: false });
+    expect(upserts[0]).not.toHaveProperty('muted_symbols');
+    await PATCH(patchReq({ strongSetupAlerts: 'false' }));
+    expect(upserts[1]).not.toHaveProperty('strong_setup_enabled');
+  });
 });

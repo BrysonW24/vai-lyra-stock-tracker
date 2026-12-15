@@ -4,12 +4,12 @@
  * new reader opens from the menu. Each test renders the component and reads the drawn nodes.
  */
 import type { ReactNode } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ mode: 'solo' }) }));
 vi.mock('@/lib/twin/repo', () => ({ loadTwinReflection: async () => null }));
 vi.mock('@/components/Insight', () => ({ Insight: () => null }));
 
@@ -49,17 +49,19 @@ describe('Paper Bot: the one action first (V4-045)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ ok: false }) })));
   });
 
-  it('puts "Propose a Paper Trade" above the explainer, the account and the command line', () => {
+  it('puts "Propose a paper trade" above the explainer, the account and the command line', () => {
     const { container } = render(<PaperBotView isTour={false} />);
     const text = container.textContent ?? '';
-    const propose = text.indexOf('Propose a Paper Trade');
-    const explainer = text.indexOf('What is this, and why?');
+    const propose = text.indexOf('Propose a paper trade');
+    const explainer = text.indexOf('How it works');
     expect(propose).toBeGreaterThan(-1);
     expect(explainer).toBeGreaterThan(propose);
   });
 
   it('keeps the explainer folded until it is asked for', () => {
     render(<PaperBotView isTour={false} />);
+    expect(screen.queryByText(/What is this, and why/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
     const toggle = screen.getByRole('button', { name: /What is this, and why\?/ });
     expect(toggle.textContent).toContain('show');
   });
@@ -89,6 +91,8 @@ describe('Trade log signed out (V4-043)', () => {
 describe('Your trading twin while it learns (V4-047)', () => {
   it('offers one way forward: a button to add a name to watch', async () => {
     render(await TwinPage());
+    expect(screen.getByText(/Trading profiles need an account/)).toBeTruthy();
+    expect(screen.queryByText(/still learning how you trade/)).toBeNull();
     const link = await waitFor(() => screen.getByRole('link', { name: /Add a name to watch/ }));
     expect(link.getAttribute('href')).toBe('/watchlist');
     expect(link.className).toContain('min-h-[44px]');

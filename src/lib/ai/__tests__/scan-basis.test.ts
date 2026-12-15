@@ -145,3 +145,57 @@ describe('the chat is given the screen it was opened from', () => {
     expect(buildGrounding(demoDashboardData, NOW)).not.toContain('SCREEN:');
   });
 });
+
+describe('page help in the rendered Ask Lyra prompt', () => {
+  function ask(screen: string, soloMode = false) {
+    const dashboard = buildGrounding(demoDashboardData, NOW, undefined, { screen: cleanScreen(screen), soloMode });
+    return CHAT_ANSWER.render({
+      conversation: [{ role: 'user', content: 'What can I do on this page?' }],
+      actionsEnabled: false,
+      tone: deriveTone({ experienceLevel: 'beginner' }),
+      limits: '', dashboard, card: '', deviceBook: '', history: '', docs: '',
+    }).system;
+  }
+
+  it.each([
+    ['/calendar', 'the Calendar', 'My names filters company events', 'keeping wider market events'],
+    ['/themes', 'World Radar', 'Least crowded puts lower crowding first', 'neither live scan scores nor probabilities'],
+    ['/economy', "Australia's economy", 'Reserve Bank of Australia', 'A missing figure is unknown'],
+    ['/awards', 'Gov Awards', 'USAspending', 'failed or partial search'],
+    ['/plan', 'Plan a trade', 'Your limits', 'Copying a plan never places an order'],
+    ['/trading', 'Live trading', 'Safety switches are display only', 'no broker execution'],
+    ['/paper-bot', 'Paper Bot', 'A blocked order cannot be approved', 'Tour fills are examples'],
+    ['/holdings', 'Your holdings', 'CSV on the device', 'unless replacement is explicitly chosen'],
+    ['/saved', 'Saved', 'Bookmarks are saved on this device', 'A score change is not a return'],
+    ['/twin', 'How you trade', 'Why Lyra says so', 'Never infer a risk preference'],
+    ['/trades', 'the Trade log', 'money in or out including any fee', 'cannot reverse a broker trade'],
+    ['/account/notifications', 'Notifications', 'Quiet hours opens the schedule', 'needs push enabled on that device'],
+  ])('explains the actual controls and limitations on %s', (path, label, detail, limit) => {
+    const system = ask(path);
+    expect(system).toContain(`opened Ask Lyra from ${label}.`);
+    expect(system).toContain(detail);
+    expect(system).toContain(limit);
+    expect(system).toContain('Never invent visible rows, settings, figures or actions taken');
+  });
+
+  it('distinguishes device-only help from signed-in controls', () => {
+    const notifications = ask('/account/notifications', true);
+    expect(notifications).toContain('opened Ask Lyra from Notification limits');
+    expect(notifications).toContain('no notification delivery in Solo');
+    expect(notifications).not.toContain('Save preferences');
+    expect(ask('/twin', true)).toContain('Solo has no account trading profile');
+    expect(ask('/twin', true)).not.toContain('Why Lyra says so');
+    expect(ask('/holdings', true)).toContain('An unknown cost is left out along with fees');
+    expect(ask('/trades', true)).toContain('Logging updates the device portfolio');
+    expect(ask('/trades')).not.toContain('Logging updates the device portfolio');
+    expect(ask('/calendar', true)).toContain('Solo has no synced calendar');
+  });
+
+  it('never forwards private query data, unsupported subpaths or lookalike routes', () => {
+    for (const path of ['/trades?symbol=HIDDEN', '/calendar-private', '/holdings/secret', '/account/notifications/token', '/paper-bot__unsafe']) {
+      const system = ask(path);
+      expect(system).not.toContain('opened Ask Lyra from');
+      expect(system).not.toContain(path);
+    }
+  });
+});

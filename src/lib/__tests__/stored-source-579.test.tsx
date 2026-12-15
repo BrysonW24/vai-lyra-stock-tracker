@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mapEventRow } from '@/lib/calendar-live';
 import { mapIpoRow } from '@/lib/ipos-live';
@@ -52,9 +52,30 @@ describe('row 579 - live government awards', () => {
       { ...base, id: 'us-sample', source: { name: 'SAM.gov', domain: 'sam.gov', url: 'https://sam.gov/' } },
     ];
     render(<GovAwardsView awards={awards} source="mixed" fetchedAt="2026-12-10T02:00:00Z" liveAwardCount={1} />);
+    expect(screen.queryByText('SAM.gov')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /US\$1M/ }));
     const links = [...document.querySelectorAll('a[data-source-link="link"]')];
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute('href')).toBe('https://www.usaspending.gov/award/1');
     expect(links[0].textContent).toContain('read');
   });
+});
+
+it('orders awards by unrounded dollars or date, then limits the results to a theme', async () => {
+  const { GovAwardsView } = await import('@/components/gov/GovAwardsView');
+  const awards = Array.from({ length: 5 }, (_, index) => ({
+    id: `usa-${index}`, date: `2026-12-0${index + 1}`, summary: `Record ${index}`, agency: 'GSA',
+    recipient: 'Example', kind: 'contract' as const, region: 'US' as const, tickers: [], why: '',
+    theme: index === 1 ? 'network' : 'grid', amount: '$1M', amountUsd: 1_000_005 - index,
+    source: { name: 'USAspending', domain: 'usaspending.gov', url: `https://www.usaspending.gov/award/${index}` },
+  }));
+  render(<GovAwardsView awards={awards} themes={{ network: 'Network', grid: 'Grid' }} readStatus="complete" />);
+  const records = () => screen.getAllByRole('button', { name: /Record \d/ }).map((button) => button.textContent?.slice(0, 8));
+  expect(records()).toEqual(['Record 0', 'Record 1', 'Record 2', 'Record 3']);
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 5' }));
+  expect(records()).toHaveLength(5);
+  fireEvent.click(screen.getByRole('button', { name: 'Newest' }));
+  expect(records()[0]).toBe('Record 4');
+  fireEvent.click(screen.getByRole('button', { name: 'Network' }));
+  expect(records()).toEqual(['Record 1']);
 });

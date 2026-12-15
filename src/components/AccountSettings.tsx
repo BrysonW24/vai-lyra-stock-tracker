@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Check, ClipboardPaste, KeyRound, Lock, Send, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { BrainCircuit, Check, ClipboardPaste, KeyRound, Lock, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -31,8 +31,8 @@ import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
 import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
-import { SoloUpgradeCta } from '@/components/SoloUpgradeCta';
-import { communitySignupHref } from '@/lib/community';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
 import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
 import { pageTitleClass } from '@/lib/ui';
@@ -92,7 +92,7 @@ function SavedTick({ show }: { show: boolean }) {
 
 export type SettingsSection = 'profile' | 'data' | 'advanced' | 'ai' | 'notifications';
 
-const SECTION_HEADERS: Record<SettingsSection, { title: string; subtitle: string }> = {
+const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title: string; subtitle: string }> = {
   profile: {
     title: 'Profile',
     subtitle: 'Saved on this device, and synced to your account when you sign in.',
@@ -109,13 +109,20 @@ const SECTION_HEADERS: Record<SettingsSection, { title: string; subtitle: string
     title: 'AI Settings',
     subtitle: 'Choose the model that powers Lyra explanations - the hosted beta by default, or bring your own key.',
   },
-  notifications: {
-    title: 'Notifications',
-    subtitle: 'Where Lyra sends your alerts - push, Telegram, WhatsApp or Slack - and how they are worded.',
-  },
 };
 
 export function AccountSettings({ section }: { section: SettingsSection }) {
+  if (section !== 'notifications') return <PersonalSettings section={section} />;
+  const solo = !isSupabaseConfigured();
+  return (
+    <div id="notifications" className="mx-auto max-w-xl space-y-3">
+      <PageHeader title={solo ? 'Notification limits' : 'Notifications'} />
+      {solo ? <SoloNotificationLimits /> : <NotificationsSetup />}
+    </div>
+  );
+}
+
+function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'notifications'> }) {
   const soloMode = !isSupabaseConfigured();
   // A deployment can have accounts (Supabase) but NO hosted AI key (BYOK-only). Drive AI copy off
   // the real hosted signal, not off Supabase presence. Assume today's behaviour until
@@ -143,12 +150,6 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
             title: 'Profile',
             subtitle: 'Saved in this browser only. There is no account or cloud sync in Solo.',
           }
-        : section === 'notifications' && soloMode
-          ? {
-              title: 'Notification limits',
-              subtitle:
-                'Solo shows signal changes only while Lyra is open. Background delivery belongs to Community.',
-            }
       : SECTION_HEADERS[section];
   const [profile, setProfile] = useState<AccountProfile>(DEFAULT_PROFILE);
   const [lock, setLock] = useState<LockSettings>(DEFAULT_LOCK);
@@ -738,47 +739,6 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 </span>
               </label>
             </div>
-          </Panel>
-        </div>
-        )}
-
-        {section === 'notifications' && (
-        <div id="notifications" className="scroll-mt-4">
-          <Panel
-            icon={Send}
-            title="Notifications"
-            subtitle={
-              isSupabaseConfigured()
-                ? 'Get signal alerts on Telegram or WhatsApp. Stored to your account only.'
-                : 'Solo shows signal changes while Lyra is open; it does not send background notifications.'
-            }
-          >
-            {isSupabaseConfigured() ? (
-              <NotificationsSetup />
-            ) : (
-              <div className="rounded-cell border border-line-strong bg-panel p-4">
-                <p className="text-sm font-semibold text-ink">
-                  No notification delivery in Solo
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-ink-2">
-                  Solo has no account or server-side destination, so it cannot
-                  deliver push, Telegram, WhatsApp, or scheduled digests. Your
-                  watchlist and signal changes remain available when you open
-                  Lyra.{' '}
-                  {/* Real link even when the richer SoloUpgradeCta card is dark (its env flag is
-                      off by default) - the upgrade journey must never dead-end as plain text
-                      (2026-07-27 audit V12 fix). */}
-                  <a
-                    href={communitySignupHref('solo-settings')}
-                    className="font-medium text-blue-info underline decoration-blue/40 underline-offset-2 transition hover:text-ink"
-                  >
-                    Create a free Community account
-                  </a>{' '}
-                  for account-backed delivery across devices.
-                </p>
-                <SoloUpgradeCta />
-              </div>
-            )}
           </Panel>
         </div>
         )}

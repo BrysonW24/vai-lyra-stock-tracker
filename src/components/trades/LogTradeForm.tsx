@@ -1,6 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { Action } from '@/components/ScreenKit';
+import { Segmented, fieldLabelClass } from '@/components/ScreenKitForms';
+import { formatCurrency } from '@/lib/format';
+import { currencyForSymbol } from '@/lib/symbols';
+import { isTypedPair } from '@/lib/trading/trade-intent';
 import { addLocalTradeLog } from '@/lib/local-trades';
 
 type FieldName = 'symbol' | 'shares' | 'price';
@@ -17,10 +22,12 @@ const PLAIN_NUMBER = /^\s*(\d+(\.\d*)?|\.\d+)\s*$/;
  */
 export function LogTradeForm({
   onLogged,
-  isTradeUndone,
+  names = {},
+  onBusy,
 }: {
-  onLogged?: () => void;
-  isTradeUndone?: (id: string) => boolean;
+  onLogged?: (result: { id: string; message: string }) => void;
+  names?: Record<string, string>;
+  onBusy?: (busy: boolean) => void;
 }) {
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [symbol, setSymbol] = useState('');
@@ -46,91 +53,88 @@ export function LogTradeForm({
       setErrors(found);
       return;
     }
+    if (busy) return;
     setBusy(true);
+    onBusy?.(true);
     setErrors({});
     const refused: Errors = {};
-    const log = await addLocalTradeLog({
-      side,
-      symbol: sym,
-      notional: sh * pr,
-      shares: sh,
-      price: pr,
-      source: 'form',
-      onRefused: (reason, field) => {
-        refused[field ?? 'form'] = reason;
-      },
-    });
-    setBusy(false);
+    let log;
+    try {
+      log = await addLocalTradeLog({
+        side,
+        symbol: sym,
+        notional: sh * pr,
+        shares: sh,
+        price: pr,
+        source: 'form',
+        onRefused: (reason, field) => {
+          refused[field ?? 'form'] = reason;
+        },
+      });
+    } catch {
+      setErrors({ form: 'Check your trade log before retrying this unconfirmed entry.' });
+      return;
+    } finally {
+      setBusy(false);
+      onBusy?.(false);
+    }
     if (!log) {
       setErrors(Object.keys(refused).length > 0 ? refused : { form: 'Could not log this. Check the ticker is one Lyra can read.' });
       return;
     }
-    setDone({
+    const result = {
       id: log.id,
       message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}. Undo it from the list below.`,
-    });
+    };
+    setDone(result);
     setShares('');
     setPrice('');
-    onLogged?.();
+    onLogged?.(result);
   }
 
-  const field = 'min-h-[44px] rounded-cell border bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent-border xl:min-h-0 xl:text-[12px]';
-  const border = (n: FieldName) => (errors[n] ? 'border-negative' : 'border-line');
-  const bind = (n: FieldName) => ({
-    'aria-invalid': errors[n] ? true : undefined,
-    'aria-describedby': errors[n] ? `log-trade-${n}-error` : undefined,
-  });
-  const note = (n: FieldName) =>
-    errors[n] ? (
-      <span id={`log-trade-${n}-error`} className="max-w-[11rem] text-[11px] leading-snug text-negative-soft">
-        {errors[n]}
-      </span>
-    ) : null;
+  const fields = [
+    { key: 'symbol', label: 'Ticker', placeholder: 'e.g. NVDA', value: symbol, change: setSymbol },
+    { key: 'shares', label: 'Shares', placeholder: 'e.g. 10', value: shares, change: setShares },
+    { key: 'price', label: 'Price per share', placeholder: 'e.g. 120.50', value: price, change: setPrice },
+  ] as const;
+  const ticker = symbol.trim().toUpperCase();
+  const validPair = PLAIN_NUMBER.test(shares) && PLAIN_NUMBER.test(price) && isTypedPair(Number(shares), Number(price));
+  const amount = Number(shares) * Number(price);
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-2 rounded-cell border border-line/70 bg-panel/60 p-2.5" aria-label="Log a trade">
-      <p className="text-[11px] font-medium text-ink-2">Log a trade</p>
-      <div className="flex flex-wrap items-start gap-2">
-        <label className="flex flex-col gap-1 text-[10px] text-ink-3">
-          Side
-          <select className={`${field} border-line`} value={side} onChange={(e) => setSide(e.target.value === 'sell' ? 'sell' : 'buy')}>
-            <option value="buy">Bought</option>
-            <option value="sell">Sold</option>
-          </select>
+    <form onSubmit={submit} noValidate className="grid gap-[12px]" aria-label="Log a trade">
+      <Segmented<'buy' | 'sell'>
+        label="Side"
+        options={[{ value: 'buy', label: 'Bought' }, { value: 'sell', label: 'Sold' }]}
+        value={side}
+        onChange={(value) => { if (!busy) { setSide(value); setErrors({}); } }}
+      />
+      {fields.map(({ key, label, placeholder, value, change }) => (
+        <label key={key} className="min-w-0">
+          <span className={fieldLabelClass}>{label}</span>
+          <input
+            className={`w-full min-h-[44px] rounded-control border bg-panel px-[12px] text-body text-ink focus:border-blue focus:ring-4 focus:ring-blue-tint ${errors[key] ? 'border-negative' : 'border-line-strong'} ${key === 'symbol' ? 'uppercase placeholder:normal-case' : ''}`}
+            value={value}
+            disabled={busy}
+            onChange={(event) => change(event.target.value)}
+            placeholder={placeholder}
+            inputMode={key === 'symbol' ? 'text' : 'decimal'}
+            autoCapitalize={key === 'symbol' ? 'characters' : undefined}
+            aria-invalid={errors[key] ? true : undefined}
+            aria-describedby={errors[key] ? `log-trade-${key}-error` : undefined}
+          />
+          {key === 'symbol' && names[ticker] && <span className="mt-1 block text-xs text-ink-3">{names[ticker]}</span>}
+          {errors[key] && <span id={`log-trade-${key}-error`} className="mt-1 block text-xs text-negative-soft">{errors[key]}</span>}
         </label>
-        <label className="flex flex-col gap-1 text-[10px] text-ink-3">
-          Ticker
-          <input className={`${field} ${border('symbol')} w-24 uppercase placeholder:normal-case`} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="e.g. NVDA" autoCapitalize="characters" {...bind('symbol')} />
-          {note('symbol')}
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] text-ink-3">
-          Shares
-          <input className={`${field} ${border('shares')} w-24`} inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value)} placeholder="e.g. 10" {...bind('shares')} />
-          {note('shares')}
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] text-ink-3">
-          Price per share
-          <input className={`${field} ${border('price')} w-28`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="e.g. 120.50" {...bind('price')} />
-          {note('price')}
-        </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-[18px] min-h-[44px] min-w-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-1.5 text-[13px] font-medium text-accent disabled:opacity-60 xl:min-h-0 xl:text-[12px]"
-        >
-          {busy ? 'Logging...' : 'Log trade'}
-        </button>
-      </div>
-      {errors.form && (
-        <p role="alert" className="text-[11px] text-negative-soft">
-          {errors.form}
+      ))}
+      {validPair && (
+        <p className="text-sub text-ink-2">
+          Cash {side === 'buy' ? 'out' : 'in'} <b>{ticker ? formatCurrency(amount, currencyForSymbol(ticker)) : amount.toFixed(2)}</b>.<br />Your Portfolio updates when you log it.
         </p>
       )}
-      {done && !isTradeUndone?.(done.id) && (
-        <p role="status" className="text-[11px] text-positive">
-          {done.message}
-        </p>
-      )}
+      {errors.form && <p role="alert" className="text-sub text-negative-soft">{errors.form}</p>}
+      <Action wide type="submit" disabled={busy} className="min-h-[44px]">{busy ? 'Logging...' : 'Log trade'}</Action>
+      {done && <p role="status" className="text-sub text-positive">{done.message}</p>}
     </form>
   );
 }

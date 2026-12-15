@@ -2,12 +2,20 @@
 
 import { useEffect, useId, useState } from 'react';
 import { CapitalContext } from '@/lib/onboarding';
+import { BookOpen, ChartNoAxesCombined, Cpu, Landmark, PiggyBank, ShieldCheck } from 'lucide-react';
+import { Action, GroupLabel } from '@/components/ScreenKit';
+import { Chips, ChoiceList, Sheet, SwitchRow } from '@/components/ScreenKitForms';
+import { AnswerRow, SetupAnswerFrame } from './SetupAnswerFrame';
 import { Toggle } from '@/components/Toggle';
 
 interface CapitalContextFormProps {
   capital: CapitalContext;
   onChange: (capital: CapitalContext) => void;
   onNext: () => void;
+  onClose?: () => void;
+  onCurrencyPick?: () => void;
+  saving?: boolean;
+  deviceOnly?: boolean;
 }
 
 /** The most a money box takes. Past this a figure is a slip of the hand, not a balance. */
@@ -28,8 +36,8 @@ export function readMoney(typed: string): { ok: true; text: string; value: numbe
   // A whole grouped figure, as pasted: 12,345 or 1,234,567.50.
   if (/^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(text)) text = text.replace(/,/g, '');
   if (text.includes('-')) return { ok: false, why: 'An amount cannot be negative.' };
+  if (!/^[\d.,]*$/.test(text)) return { ok: false, why: 'Numbers only.' };
   if (text.includes(',')) return { ok: false, why: 'Leave out commas: they are added for you. Use a full stop for cents.' };
-  if (!/^[\d.]*$/.test(text)) return { ok: false, why: 'Numbers only.' };
   if (!/^\d*\.?\d{0,2}$/.test(text)) return { ok: false, why: 'Amounts go to two decimal places.' };
   const value = text === '.' ? undefined : Number(text);
   if (value !== undefined && value > MONEY_CEILING) return { ok: false, why: `The most this box takes is ${grouped(MONEY_CEILING)}.` };
@@ -46,7 +54,7 @@ const moneyInputClass =
  * Money input. While it has focus it shows what was typed; on leaving it the figure is grouped in
  * thousands. The code and sign in front follow the account currency.
  */
-function MoneyInput({ value, onChange, onValidityChange, currency }: { value?: number; onChange: (v?: number) => void; onValidityChange: (invalid: boolean) => void; currency?: string }) {
+function MoneyInput({ value, onChange, onValidityChange, currency, question }: { question?: string; value?: number; onChange: (v?: number) => void; onValidityChange: (invalid: boolean) => void; currency?: string }) {
   const noteId = useId();
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState(plain(value));
@@ -65,10 +73,13 @@ function MoneyInput({ value, onChange, onValidityChange, currency }: { value?: n
           {currency ?? 'AUD'} {CURRENCY_SIGN[currency ?? ''] ?? '$'}
         </span>
         <input
+          aria-label={question}
           type="text"
           inputMode="decimal"
-          className={moneyInputClass}
-          placeholder="e.g. 5000"
+          className={question
+            ? `h-[48px] w-full min-w-0 rounded-control border bg-panel pl-[78px] pr-[12px] text-body tabular-nums text-ink outline-none focus:border-blue focus:ring-4 focus:ring-blue-tint ${why ? 'border-negative' : 'border-line-strong'}`
+            : moneyInputClass}
+          placeholder={question === 'Added each month' ? 'e.g. 500' : 'e.g. 5000'}
           aria-invalid={why ? true : undefined}
           aria-describedby={why ? noteId : undefined}
           value={why ? text : focused ? text : grouped(value)}
@@ -103,7 +114,24 @@ function MoneyInput({ value, onChange, onValidityChange, currency }: { value?: n
   );
 }
 
-export function CapitalContextForm({ capital, onChange, onNext }: CapitalContextFormProps) {
+const CURRENCIES = [
+  ['AUD', 'Australian dollar'], ['USD', 'US dollar'], ['GBP', 'British pound'],
+  ['EUR', 'Euro'], ['CAD', 'Canadian dollar'], ['NZD', 'New Zealand dollar'],
+];
+
+const OUTCOMES = [
+  { value: 'portfolio_growth', label: 'Portfolio growth', icon: ChartNoAxesCombined },
+  { value: 'income_from_trading', label: 'Income from trading', icon: Landmark },
+  { value: 'dividend_income', label: 'Dividend income', icon: PiggyBank },
+  { value: 'capital_preservation', label: 'Keeping what I have', icon: ShieldCheck },
+  { value: 'learning_discipline', label: 'Learning and discipline', icon: BookOpen },
+  { value: 'high_growth_tech', label: 'High-growth tech exposure', icon: Cpu },
+];
+
+export function CapitalContextForm(props: CapitalContextFormProps) {
+  const { capital, onChange, onNext } = props;
+  const [limits, setLimits] = useState(false);
+  const [currencies, setCurrencies] = useState(false);
   const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
   const onValidityChange = (field: string) => (invalid: boolean) =>
     setInvalidFields((current) => ({ ...current, [field]: invalid }));
@@ -118,6 +146,83 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
     if (!capital.baseCurrency) onChange({ ...capital, baseCurrency: 'AUD' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (props.onClose) {
+    const { onClose, saving, onCurrencyPick } = props;
+    const currency = capital.baseCurrency ?? 'AUD';
+    const more = currency === 'AUD' || currency === 'USD';
+    function pick(code: string) {
+      onCurrencyPick?.();
+      handleChange('baseCurrency', code);
+      setCurrencies(false);
+    }
+    const money = (key: 'cashAvailable' | 'monthlyContribution' | 'defaultTradeAmount', label: string) => (
+      <label className="grid min-w-0 gap-[4px]">
+        <span className="text-sub font-semibold text-ink">{label}</span>
+        <MoneyInput question={label} currency={currency} value={capital[key]}
+          onChange={(v) => handleChange(key, v)} onValidityChange={onValidityChange(key)} />
+      </label>
+    );
+    const title = limits ? 'The most in one share?' : 'How much to invest?';
+    const invalid = limits ? invalidFields.defaultTradeAmount && capital.simulationEnabled : invalidFields.cashAvailable || invalidFields.monthlyContribution;
+    return (
+      <SetupAnswerFrame label="Your money" title={title} step={limits ? 2 : 1} total={2}
+        back={limits ? () => setLimits(false) : onClose} close={onClose} saving={saving}
+        note={`Lyra never moves money · ${props.deviceOnly ? 'On this device' : 'In your account'}`}
+        action={
+          <Action block disabled={!!invalid || saving} onClick={limits ? onNext : () => setLimits(true)}>
+            {saving ? 'Saving…' : limits ? 'Done' : 'Continue'}
+          </Action>
+        }>
+        <div hidden={limits}>
+          <div className="grid min-w-0 gap-[12px]">
+            <p className="text-sub text-ink-2">Optional · Used for what-if sums only.</p>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Account currency">
+              <Chips label="Currency" value={currency} options={[{ value: 'AUD', label: 'AUD' }, { value: 'USD', label: 'USD' }]} onChange={pick} />
+              <button type="button" aria-haspopup="dialog" aria-pressed={!more} onClick={() => setCurrencies(true)}
+                className={`min-h-11 rounded-full border px-4 text-sm ${more ? 'border-line-strong bg-panel text-ink-2' : 'border-transparent bg-blue-tint font-semibold text-blue-info'}`}>
+                {more ? '4 more' : currency}
+              </button>
+            </div>
+            <Sheet open={currencies} title="Currency" onClose={() => setCurrencies(false)}>
+              <ul>
+                {CURRENCIES.map(([code, name]) =>
+                  <AnswerRow key={code} name={code} second={name} picked={currency === code} onClick={() => pick(code)} />)}
+              </ul>
+            </Sheet>
+            {money('cashAvailable', 'Cash available')}
+            {money('monthlyContribution', 'Added each month')}
+          </div>
+        </div>
+        <div hidden={!limits}>
+          <div className="grid min-w-0 gap-[12px]">
+            <p className="text-sub text-ink-2">Lyra checks each holding against this share of your portfolio.</p>
+            <div className="[&_button]:px-[12px]">
+              <Chips label="Maximum position size" value={String(capital.maxPositionSizePct ?? '')}
+                options={[5, 10, 15, 20].map((pct) => ({ value: String(pct), label: `${pct}%` }))}
+                onChange={(pct) => handleChange('maxPositionSizePct', capital.maxPositionSizePct === Number(pct) ? undefined : Number(pct))} />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <GroupLabel>What you want most</GroupLabel>
+              {capital.primaryOutcome && <button type="button" className="min-h-11 text-sub text-blue-info"
+                onClick={() => handleChange('primaryOutcome', undefined)}>Clear outcome</button>}
+            </div>
+            <div className="terminal-panel overflow-hidden rounded-card">
+              <ChoiceList label="What you want most" choices={OUTCOMES} mark="pick"
+                value={capital.primaryOutcome ?? null} onChange={(outcome) => handleChange('primaryOutcome', outcome)} />
+            </div>
+            <ul className="terminal-panel rounded-card px-[16px]">
+              <SwitchRow name="Enable portfolio simulations" checked={!!capital.simulationEnabled} onChange={(enabled) => {
+                if (!enabled) onValidityChange('defaultTradeAmount')(false);
+                handleChange('simulationEnabled', enabled);
+              }} />
+            </ul>
+            {capital.simulationEnabled && money('defaultTradeAmount', 'Default trade amount')}
+          </div>
+        </div>
+      </SetupAnswerFrame>
+    );
+  }
 
   return (
     <div data-setup-form className="space-y-2.5">

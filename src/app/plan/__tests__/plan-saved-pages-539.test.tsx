@@ -4,7 +4,7 @@
  * says why above the empty picker. /plan and /saved had no render test; these render both pages with
  * a book of sample names, of no names, and of a live one, and read what they draw.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -44,7 +44,7 @@ describe('/plan', () => {
       'The list is empty because the available prices are samples. You can type a ticker and enter your own price.',
     );
     expect(screen.getByRole('status')).toBeTruthy();
-    expect(container.querySelector('option[value="SAMP1"]')).toBeNull();
+    expect(screen.queryByText('SAMP1')).toBeNull();
   });
 
   it('says why when no name is scored at all', async () => {
@@ -59,8 +59,10 @@ describe('/plan', () => {
     book.data = withSignals([live, sample]);
     const { container } = render(await PlanPage());
     expect(container.querySelector('[data-plan-empty]')).toBeNull();
-    expect(container.querySelector('option[value="LIVE1"]')).toBeTruthy();
-    expect(container.querySelector('option[value="SAMP1"]')).toBeNull();
+    expect(screen.getByRole('button', { name: /Change ticker, currently LIVE1/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Change ticker/ }));
+    expect(screen.getByRole('button', { name: /^LIVE1/ })).toBeTruthy();
+    expect(screen.queryByText('SAMP1')).toBeNull();
   });
 });
 
@@ -76,11 +78,12 @@ describe('/saved', () => {
     book.data = withSignals([live, sample]);
     render(await SavedPage());
     expect(screen.getByRole('heading', { level: 1, name: 'Saved' })).toBeTruthy();
-    const liveRow = (await screen.findByRole('link', { name: 'LIVE1' })).closest('div.px-3') as HTMLElement;
-    const sampleRow = screen.getByRole('link', { name: 'SAMP1' }).closest('div.px-3') as HTMLElement;
-    expect(liveRow.textContent).toContain('61/100');
+    const liveRow = (await screen.findByRole('link', { name: 'LIVE1' })).closest('li') as HTMLElement;
+    const sampleRow = screen.getByRole('link', { name: 'SAMP1' }).closest('li') as HTMLElement;
+    expect(liveRow.textContent).toContain('Score 61');
     expect(liveRow.textContent).toContain('score +11');
-    expect(sampleRow.textContent).not.toContain('/100');
+    expect(sampleRow.textContent).not.toContain('Score 40');
     expect(sampleRow.textContent).toContain('score n/a');
+    expect(screen.queryByText(/improved/)).toBeNull();
   });
 });

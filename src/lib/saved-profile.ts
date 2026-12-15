@@ -41,7 +41,7 @@ export type SavedAnswer<T> = { state: 'saved'; value: T } | { state: 'none' } | 
 export interface SavedSetup {
   capital: SavedAnswer<CapitalContext>;
   alerts: SavedAnswer<AlertPreferences>;
-  /** The strategy chosen; `none` when never chosen or when it could not be read (the question then opens blank). */
+  /** The strategy chosen; `none` when never chosen, `unknown` if the account read failed. */
   strategy: SavedAnswer<StrategySelection>;
   /**
    * The account's currency, which can be saved while every money figure is unanswered. `none`: the
@@ -82,11 +82,11 @@ export async function loadSavedSetup(demoTour: boolean): Promise<SavedSetup> {
   try {
     const res = await fetch('/api/onboarding', { cache: 'no-store' });
     const body = await res.json();
-    if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: NONE };
+    if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: UNKNOWN };
     const currency: SavedAnswer<string> =
       body.baseCurrency === undefined ? UNKNOWN : typeof body.baseCurrency === 'string' && body.baseCurrency ? { state: 'saved', value: body.baseCurrency } : NONE;
     return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts), currency, strategy: strategyAnswer(body.strategy) };
   } catch {
-    return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: NONE };
+    return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: UNKNOWN };
   }
 }

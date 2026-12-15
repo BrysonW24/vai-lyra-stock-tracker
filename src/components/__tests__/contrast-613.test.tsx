@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
@@ -111,15 +111,9 @@ function pills(root: Element) {
 }
 
 function radar() {
-  const themes = getThemes();
-  const topBySlug: Record<string, { symbol: string; total: number }[]> = {};
-  const latestEventBySlug: Record<string, { summary: string; date: string } | null> = {};
-  for (const theme of themes) {
-    topBySlug[theme.slug] = scoreThemeCompanies(theme.slug, momentum).slice(0, 3).map((c) => ({ symbol: c.symbol, total: c.score.total }));
-    const latest = getCapitalEvents(theme.slug)[0];
-    latestEventBySlug[theme.slug] = latest ? { summary: latest.summary, date: latest.date } : null;
-  }
-  return render(<ThemeRadar themes={themes} topBySlug={topBySlug} latestEventBySlug={latestEventBySlug} />);
+  const view = render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
+  fireEvent.click(view.getByRole('button', { name: `Show all ${getThemes().length}` }));
+  return view;
 }
 
 describe('theme maturity pills read at 4.5 to 1 or better (row 613)', () => {

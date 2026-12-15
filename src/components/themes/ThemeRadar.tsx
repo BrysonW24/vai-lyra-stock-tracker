@@ -1,178 +1,119 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { MATURITY_TONE, scoreTone, type Theme } from '@/lib/world-radar';
-import { TickerLogo } from '@/components/TickerLogo';
+import { Atom, Bot, BrainCircuit, ChevronRight, Cpu, Gem, Network, Orbit, Rocket, Shield, ShieldCheck, Sun, Zap, type LucideIcon } from 'lucide-react';
+import { Action, IconTile, ListCard, Notice, ScoreChip } from '@/components/ScreenKit';
+import { Chips, PageHeader } from '@/components/ScreenKitForms';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
+import { MATURITY_TONE, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
-import { pageTitleClass } from '@/lib/ui';
 
-// Authored-editorial framing on purpose: these scores are hand-set in the theme research
-// (content/themes.jsonl) when it is written or revised - they are NOT computed by the
-// scan engine and carry no live as-of instant. Describing them as live market readings
-// was the 2026-08-11 audit finding; every definition now says what the number IS.
-const THEME_RADAR_TERMS: HelpTerm[] = [
-  { term: 'Momentum', what: 'Analyst-scored read of how strongly the theme is moving - price and participation building across its names. Higher is stronger.' },
-  { term: 'Capital', what: 'Analyst-scored capital-flow read - how much money is rotating into the theme (funds, capex, deals). Strong inflows tend to sustain a move.' },
-  { term: 'Policy', what: 'Analyst-scored policy read - whether government funding, subsidies or regulation are tailwinds (high) or headwinds (low) for the theme.' },
-  { term: 'SmallCap', what: 'Analyst-scored small-cap opportunity read - how much of the upside still sits in smaller, less-crowded names rather than the mega-caps.', moduleId: 'market-cap' },
-  { term: 'Crowding', what: 'Analyst-scored crowding-risk read - how consensus the trade already is. This one runs red when hot (>=60): a crowded theme has less edge left and more downside if sentiment turns.' },
-  { term: 'News', what: 'Analyst-scored news-velocity read - how fast headlines and attention have been accelerating around the theme.' },
-  { term: 'maturity', what: 'Where the theme sits in its life cycle - emerging, growing, mature - which shapes how much room and how much risk is left.' },
-  { term: 'Bottlenecks', what: 'The hardest-to-replace links the theme depends on, where pricing power tends to concentrate. The supply-chain map drills into these.' },
+// Set both precision bounds so Node and browsers agree on whole amounts.
+const capitalAmount = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1,
+});
+
+const ICONS: Record<string, LucideIcon> = {
+  'agi-infrastructure': BrainCircuit, 'space-economy': Rocket, 'power-grid': Zap,
+  'nuclear-uranium': Atom, semiconductors: Cpu, 'critical-minerals': Gem,
+  'defence-drones': Shield, 'robotics-automation': Bot, cybersecurity: ShieldCheck,
+  'quantum-computing': Orbit, 'fusion-energy': Sun,
+};
+
+const TERMS: HelpTerm[] = [
+  { term: 'Confidence', what: 'How convincing the written case for a theme was. Highest score ranks themes by confidence.' },
+  { term: 'Price momentum', what: 'How strongly prices and participation were building across the companies.' },
+  { term: 'Capital going in', what: 'How much money was moving into the theme through funds, investment and deals.' },
+  { term: 'Policy support', what: 'How much government funding or regulation helped the theme.' },
+  { term: 'Room for small companies', what: 'How much of the opportunity was still open to smaller companies.', moduleId: 'market-cap' },
+  { term: 'Crowding', what: 'How widely the same view was shared. Higher scores indicate more crowding. Least crowded puts lower scores first.' },
+  { term: 'News', what: 'How fast coverage of the theme was growing.' },
+  { term: 'Stage', what: 'Where the theme was in its development when the research was written.' },
+  { term: 'Bottlenecks', what: 'Inputs or suppliers that are hard to replace and could slow down the whole supply chain.' },
 ];
 
-interface TopCompany {
-  symbol: string;
-  total: number;
-}
+type Sort = 'confidence' | 'capitalFlow' | 'crowdingRisk';
+const OPTIONS: { value: Sort; label: string }[] = [
+  { value: 'confidence', label: 'Highest score' }, { value: 'capitalFlow', label: 'Most capital' }, { value: 'crowdingRisk', label: 'Least crowded' },
+];
 
-interface LatestEvent {
-  summary: string;
-  date: string;
-}
-
-interface ThemeRadarProps {
-  themes: Theme[];
-  topBySlug: Record<string, TopCompany[]>;
-  latestEventBySlug: Record<string, LatestEvent | null>;
-}
-
-interface StatDef {
-  label: string;
-  value: number;
-  /** Risk-flavoured stat: high is bad (crowding). */
-  risk?: boolean;
-}
-
-/** Crowding runs red when hot (>=60); every other stat runs green when strong (>=70). */
-function statTone(stat: StatDef): string {
-  if (stat.risk) return stat.value >= 60 ? 'text-negative-soft' : 'text-ink';
-  return stat.value >= 70 ? 'text-positive' : 'text-ink';
-}
-
-function themeStats(t: Theme): StatDef[] {
-  return [
-    { label: 'Momentum', value: t.momentum },
-    { label: 'Capital', value: t.capitalFlow },
-    { label: 'Policy', value: t.policySupport },
-    { label: 'SmallCap', value: t.smallCapOpportunity },
-    { label: 'Crowding', value: t.crowdingRisk, risk: true },
-    { label: 'News', value: t.newsVelocity },
-  ];
-}
-
-/**
- * World Radar - the theme grid. Every card is a tappable doorway into a theme's
- * supply chain (/themes/[slug]). The six scores are authored research context from
- * content/themes.jsonl - set when the theme research is written, not engine-computed.
- */
-export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarProps) {
-  const sorted = [...themes].sort((a, b) => b.momentum - a.momentum);
-
+export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: CapitalEvent[] }) {
+  const [sort, setSort] = useState<Sort>('confidence');
+  const [all, setAll] = useState(false);
+  const sorted = [...themes].sort((a, b) => sort === 'crowdingRisk' ? a[sort] - b[sort] : b[sort] - a[sort]);
+  const label = sort === 'crowdingRisk' ? 'Crowding' : sort === 'capitalFlow' ? 'Capital' : 'Confidence';
+  const count = 6;
+  if (!themes.length) return (
+    <>
+      <PageHeader title="World Radar" />
+      <Notice kind="trouble" headline="Data unavailable" lines={['Lyra could not read the themes.']} />
+      <Action quiet onClick={() => window.location.reload()}>Try again</Action>
+    </>
+  );
   return (
-    <section className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <h1 className={pageTitleClass}>Themes</h1>
-        <span className="font-mono text-[10px] max-md:text-xs text-ink-3">{sorted.length} themes</span>
-        <p className="text-[10px] max-md:text-xs text-ink-dim">
-          Themes mapped from first principles - follow the bottlenecks, not the noise. Scores are authored research, updated with content releases.
-        </p>
-        <HelpDrawer
-          title="What the scores mean"
-          subtitle="The six theme scores, maturity and bottlenecks"
-          ariaLabel="What the World Radar scores mean"
-          intro="Every theme card carries six analyst-authored 0-100 scores plus a maturity tag - set when the theme research is written or revised, updated with content releases, not computed per scan. Here is what each one reads."
-          terms={THEME_RADAR_TERMS}
-          footnote="Theme scores are authored research context mapped from first principles - they update with content releases, not with the market tick. Lyra surfaces where the energy and the bottlenecks are - it never tells you to buy or sell. Research only."
-        />
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <PageHeader title="World Radar" sub={`${themes.length} themes and the companies in them`} />
+        <HelpDrawer title="What the scores mean" ariaLabel="What the World Radar scores mean" terms={TERMS}
+          intro={`These research scores run from 0 to 100. They were written up to ${RESEARCH_AS_OF}.`}
+          footnote="Only the momentum part of a company score comes from the scanner." />
       </div>
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {sorted.map((t) => {
-          const top = topBySlug[t.slug] ?? [];
-          const latest = latestEventBySlug[t.slug] ?? null;
-
-          return (
-            <Link
-              key={t.slug}
-              href={`/themes/${t.slug}`}
-              className="terminal-panel block rounded-panel p-3 transition hover:border-line-hair hover:bg-panel max-md:min-h-11"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="text-sm leading-none" aria-hidden>
-                    {t.emoji}
+      <Notice headline={`Written research to ${RESEARCH_AS_OF}`}
+        lines={[`${label} scores run from 0 to 100. These are research scores, not live readings.`]} />
+      <div className="min-w-0 overflow-x-auto pb-1 [&>div]:flex-nowrap [&_button]:shrink-0 [&_button]:px-[10px]">
+        <Chips<Sort> label="Order themes" value={sort} options={OPTIONS} onChange={setSort} />
+      </div>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-[12px] lg:grid-cols-2">
+        <div className="min-w-0 space-y-[12px]">
+          <ListCard label={`Themes by ${label.toLowerCase()}`}>
+            {sorted.slice(0, all ? undefined : count).map((theme) => {
+              const companies = getThemeCompanies(theme.slug).length;
+              return (
+                <li key={theme.slug} className="border-b border-line last:border-0">
+                  <Link href={`/themes/${theme.slug}`} className="flex min-h-11 items-center gap-[10px] py-[10px] hover:bg-well">
+                    <IconTile group="discover" icon={ICONS[theme.slug] ?? Network} row />
+                    <span className="min-w-0 flex-1 break-words">
+                      <span className="block text-body font-semibold leading-tight text-ink">{theme.name}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-ink-3">
+                        <span className={`rounded border px-1 capitalize ${MATURITY_TONE[theme.maturity]}`}>{theme.maturity}</span>
+                        <span>· {companies} {companies === 1 ? 'company' : 'companies'}</span>
+                      </span>
+                      <span className="sr-only" data-testid="theme-score-scale">Research scores, 0 to 100, written up to {RESEARCH_AS_OF}</span>
+                    </span>
+                    <span className="sr-only">{label}</span>
+                    {sort === 'crowdingRisk' ? <span className="rounded-cell bg-well px-2 py-1 font-mono text-sm font-semibold text-ink">{theme[sort]}</span> : <ScoreChip score={theme[sort]} />}
+                    <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ListCard>
+          {themes.length > count && <Action quiet wide onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${themes.length}`}</Action>}
+        </div>
+        <ListCard title="Newest capital news">
+          {newest.map((event) => (
+            <li key={event.id} className="border-b border-line last:border-0">
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-start justify-between gap-3 py-[10px] hover:bg-well">
+                  <span className="min-w-0 break-words">
+                    <span className="block text-body font-semibold leading-tight text-ink">{event.actor}{event.beneficiary && ` → ${event.beneficiary}`}</span>
+                    <span className="block text-xs text-ink-3">{themes.find((t) => t.slug === event.theme)?.name ?? event.theme} · {event.sourceName}</span>
                   </span>
-                  <h2 className="text-[13px] font-semibold text-ink">{t.name}</h2>
-                </div>
-                <span
-                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${MATURITY_TONE[t.maturity]}`}
-                >
-                  {t.maturity}
-                </span>
-              </div>
-
-              <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2 ">{t.thesis}</p>
-
-              <p className="mt-2 text-[10px] max-md:text-xs text-ink-3" data-testid="theme-score-scale">
-                Research scores, 0 to 100, written up to {RESEARCH_AS_OF}
-              </p>
-              {/* Three across needs a box wider than one word of the label; on a phone each figure is a row instead. */}
-              <div className="mt-1 grid grid-cols-3 gap-1 max-md:grid-cols-1">
-                {themeStats(t).map((stat) => (
-                  <div key={stat.label} className="rounded border border-line bg-panel px-1.5 py-1 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3">
-                    <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
-                    <p className={`mt-0.5 font-mono text-[11px] max-md:text-xs font-semibold leading-none max-md:mt-0 ${statTone(stat)}`}>
-                      {stat.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {t.bottlenecks.length > 0 && (
-                <div className="mt-2">
-                  <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Bottlenecks</p>
-                  <div className="mt-0.5 flex flex-wrap gap-1">
-                    {t.bottlenecks.slice(0, 3).map((b) => (
-                      <span
-                        key={b}
-                        className="max-w-full rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2"
-                      >
-                        {b}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {top.length > 0 && (
-                <div className="mt-2">
-                  <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Top companies</p>
-                  <div className="mt-0.5 flex flex-wrap gap-1">
-                    {top.map((c) => (
-                      <span
-                        key={c.symbol}
-                        className="flex items-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5"
-                      >
-                        <TickerLogo symbol={c.symbol} size={13} />
-                        <span className="font-mono text-[10px] max-md:text-xs font-semibold text-ink">{c.symbol}</span>
-                        <span className={`font-mono text-[10px] max-md:text-xs ${scoreTone(c.total)}`}>{c.total}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {latest && (
-                <p className="mt-2 text-[10px] max-md:text-xs text-ink-3">
-                  <span className="font-mono text-[9px] max-md:text-xs">{latest.date}</span> {latest.summary}
-                </p>
-              )}
-            </Link>
-          );
-        })}
+                  <span className="shrink-0 text-right">
+                    {typeof event.amountUsdM === 'number' && <span className="block font-mono text-sub font-semibold text-ink">US{capitalAmount.format(event.amountUsdM * 1_000_000)}</span>}
+                    <time className="block text-xs text-ink-3" dateTime={event.date}>
+                      {new Date(event.date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}
+                    </time>
+                  </span>
+                </summary>
+                <p className="pb-3 text-sub text-ink-2">{event.summary}</p>
+              </details>
+            </li>
+          ))}
+          {!newest.length && <li className="py-3 text-sub text-ink-3">No capital events tracked yet.</li>}
+        </ListCard>
       </div>
-    </section>
+    </>
   );
 }

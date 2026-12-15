@@ -109,7 +109,9 @@ describe('44px targets on a phone', () => {
     const controls = [...container.querySelectorAll('input, select, button')];
     expect(controls.length).toBeGreaterThanOrEqual(5);
     for (const control of controls) {
-      expect(classesOf(control)).toEqual(expect.arrayContaining(['min-h-[44px]', 'xl:min-h-0']));
+      // The kit's segmented side buttons use min-h-11 (44px). All other controls set the floor directly.
+      expect(classesOf(control)).toContain(control.getAttribute('role') === 'radio' ? 'min-h-11' : 'min-h-[44px]');
+      expect(classesOf(control)).not.toContain('xl:min-h-0');
       expect(classesOf(control)).not.toContain('md:min-h-0');
     }
   });

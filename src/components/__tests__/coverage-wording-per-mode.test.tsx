@@ -19,7 +19,7 @@ const radarStep = () => {
   Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage });
   const view = render(<ProductTour />);
   fireEvent.click(screen.getByText('Next'));
-  fireEvent.click(screen.getByText('Next'));
+  expect(screen.getByRole('heading', { name: 'Each name gets a score' })).toBeTruthy();
   return view.container.textContent;
 };
 

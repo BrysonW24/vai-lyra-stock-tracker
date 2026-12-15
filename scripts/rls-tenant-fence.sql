@@ -117,3 +117,6 @@ end $$;
 
 reset request.jwt.claim.sub;
 reset role;
+
+-- Also prove the signed-in setup writes with the disposable Supabase grants.
+\ir ../tests/sql/mobile-setup.sql

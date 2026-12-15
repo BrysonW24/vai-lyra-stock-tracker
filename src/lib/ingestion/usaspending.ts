@@ -137,6 +137,7 @@ export function normaliseAward(row: UsaspendingRow, entry: WatchlistRecipient): 
     tickers: [entry.symbol],
     theme: entry.theme,
     amount: formatUsd(amount),
+    amountUsd: typeof row['Award Amount'] === 'number' && Number.isFinite(amount) ? amount : null,
     date,
     summary: description.length > 240 ? `${description.slice(0, 237)}...` : description,
     why: `Federal contract naming ${recipient} - official demand is an early, pre-consensus read on the ${entry.theme} thesis.`,

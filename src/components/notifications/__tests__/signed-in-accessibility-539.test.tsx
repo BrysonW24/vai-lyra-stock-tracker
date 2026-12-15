@@ -24,16 +24,21 @@ describe('signed-in notification controls', () => {
     const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
 
-    const controls = [...settings.querySelectorAll('button, input')];
+    fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
+    const more = screen.getByRole('dialog', { name: 'More alerts' });
+    const controls = [...settings.querySelectorAll('button, input'), ...more.querySelectorAll('button[role=switch]'), ...screen.getByRole('group', { name: 'Alerts' }).querySelectorAll('button')];
     expect(controls.length).toBeGreaterThan(20);
     for (const control of controls) {
       expect(control.className, control.getAttribute('aria-label') || control.textContent || control.tagName).toMatch(/(?:^| )(?:min-h-11|h-11)(?: |$)/);
     }
-    for (const button of settings.querySelectorAll('button')) {
-      expect(button.className).toContain('focus-visible:outline');
+    for (const button of controls) {
+      // The kit text actions use the global :focus-visible rule. All controls must receive keyboard focus.
+      (button as HTMLElement).focus();
+      expect(document.activeElement).toBe(button);
     }
-    expect(within(settings).getAllByRole('switch')).toHaveLength(11);
-    expect(within(settings).getByRole('switch', { name: 'Instant alerts' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(settings).getAllByRole('switch')).toHaveLength(4);
+    expect(within(more).getAllByRole('switch')).toHaveLength(7);
+    expect(within(more).getByRole('switch', { name: 'Instant alerts' }).getAttribute('aria-checked')).toBe('true');
     expect(container.querySelectorAll('[class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"]')).toHaveLength(0);
   });
 
@@ -46,14 +51,16 @@ describe('signed-in notification controls', () => {
     render(<PushNotificationSetup />);
     const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
-    const instant = within(settings).getByRole('switch', { name: 'Instant alerts' });
+    fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
+    const instant = screen.getByRole('switch', { name: 'Instant alerts' });
     fireEvent.click(instant);
     expect(instant.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(within(settings).getAllByRole('button', { name: /save preferences/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(within(settings).getByRole('button', { name: /save preferences/i }));
     await waitFor(() => expect(requests.some(({ method }) => method === 'PATCH')).toBe(true));
     const sent = JSON.parse(requests.find(({ method }) => method === 'PATCH')!.body!);
     expect(sent.preferences.instantAlerts).toBe(false);
-    expect(sent.preferences.minRelevanceScore).toBe(DEFAULT_NOTIFICATION_PREFERENCES.minRelevanceScore);
+    expect(sent.preferences).toEqual({ instantAlerts: false });
     expect(sent.preferences.alertMode).toBeUndefined();
   });
 });

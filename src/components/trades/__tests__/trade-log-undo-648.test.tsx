@@ -28,6 +28,9 @@ afterEach(() => {
 });
 
 async function logBuy(symbol: string, shares: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Log a trade' }));
+  expect(screen.getByRole('dialog', { name: 'Log a trade' })).toBeTruthy();
+  expect(screen.getByRole('form', { name: 'Log a trade' })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: symbol } });
   fireEvent.change(screen.getByLabelText('Shares'), { target: { value: shares } });
   fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '150' } });
@@ -36,15 +39,16 @@ async function logBuy(symbol: string, shares: string) {
 }
 
 function undoTrade(trade: RegExp) {
-  const row = screen.getByRole('row', { name: trade });
+  const row = screen.getByRole('button', { name: trade }).closest('tr')!;
   fireEvent.click(within(row).getByRole('button', { name: 'Undo' }));
+  expect(screen.getByRole('dialog', { name: 'Undo this trade?' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo trade' }));
   return row;
 }
 
 describe('Solo Trade log Undo', () => {
   it('keeps newest first until sorted and still undoes the selected trade', async () => {
     render(<TradeLogView />);
-    await screen.findByRole('form', { name: 'Log a trade' });
     await logBuy('AMD', '1');
     await logBuy('NVDA', '1');
 
@@ -59,9 +63,23 @@ describe('Solo Trade log Undo', () => {
     expect(loadLocalHoldings()).toMatchObject([{ symbol: 'NVDA', quantity: 1 }]);
   });
 
+  it('opens the journal on demand and leaves holdings untouched when Undo is cancelled', async () => {
+    render(<TradeLogView solo />);
+    await logBuy('AMD', '2');
+    expect(screen.queryByRole('region', { name: 'Decision journal' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /BUY AMD.*reason/ }));
+    expect(await screen.findByLabelText('Your reason for the AMD trade')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Undo this trade?' });
+    expect(dialog.textContent).toContain('Bought 2 AMD at $150.00');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+    expect(loadLocalTradeLogs()[0].status).toBe('applied');
+    expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(700);
+    expect(loadLocalHoldings()).toMatchObject([{ symbol: 'AMD', quantity: 2 }]);
+  });
+
   it('announces reversal of the just-logged trade and restores the book', async () => {
     render(<TradeLogView />);
-    await screen.findByRole('form', { name: 'Log a trade' });
 
     await logBuy('AMD', '2');
     expect(loadLocalHoldings()).toMatchObject([{ symbol: 'AMD', quantity: 2 }]);
@@ -79,7 +97,6 @@ describe('Solo Trade log Undo', () => {
 
   it('keeps the acknowledgement for an applied trade through a failed undo and an unrelated successful undo', async () => {
     render(<TradeLogView />);
-    await screen.findByRole('form', { name: 'Log a trade' });
     await logBuy('NVDA', '1');
     await logBuy('AMD', '1');
     await logBuy('AMD', '2');

@@ -36,8 +36,17 @@ export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
       if ((event as CustomEvent<LauncherSlot>).detail === 'feedback') setFeedbackOpen(true);
       else setChatOpen(true);
     };
+    // A replay can be requested from outside Home. Never leave a second sheet underneath it.
+    const onTour = () => {
+      setChatOpen(false);
+      setFeedbackOpen(false);
+    };
     window.addEventListener(OPEN_LAUNCHER_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_LAUNCHER_EVENT, onOpen);
+    window.addEventListener('lyra:tour-open:shown', onTour);
+    return () => {
+      window.removeEventListener(OPEN_LAUNCHER_EVENT, onOpen);
+      window.removeEventListener('lyra:tour-open:shown', onTour);
+    };
   }, []);
 
   const slot = SLOTS.find((s) => s.id === active)!;

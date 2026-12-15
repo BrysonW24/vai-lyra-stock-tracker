@@ -4,8 +4,11 @@ import { TAP } from '@/lib/tap';
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
+import { Action, IconTile } from '@/components/ScreenKit';
+import { Sheet } from '@/components/ScreenKitForms';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, BellRing, BrainCircuit, Compass, LogIn, LogOut, Rss, Settings, User, Wand2 } from 'lucide-react';
+import { Activity, BellRing, BrainCircuit, ChevronRight, Compass, LogOut, Play, Rss, Settings, Sparkles, Target, User, Wand2 } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
 import { readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { ALERTS_CHOICES, alertsChoice, alertsChoicePatch } from '@/lib/alerts-control';
@@ -38,6 +41,8 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
   // them flicker and nobody is told "Not signed in" before it is known.
   const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
 
+  const soloMode = !isSupabaseConfigured();
+  const demoTour = !soloMode && session === 'out';
   const { prefs, update, tempMuted, muteFor } = useAlertPrefs();
 
   useEffect(() => {
@@ -77,7 +82,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || demoTour) return;
     const onClick = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
@@ -90,7 +95,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
       document.removeEventListener('mousedown', onClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, demoTour]);
 
   async function signOut() {
     const supabase = createSupabaseBrowserClient();
@@ -102,18 +107,31 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
     setOpen(false);
   }
 
+  function takeTour() {
+    setOpen(false);
+    if (pathname === '/') {
+      ref.current?.querySelector('button')?.focus();
+      window.dispatchEvent(new Event(OPEN_TOUR_EVENT));
+      return;
+    }
+    try {
+      window.localStorage.setItem(TOUR_REPLAY_KEY, 'true');
+    } catch {
+      // The app still takes the reader Home if this device blocks storage.
+    }
+    router.push('/');
+  }
+
   const releaseDescription = useId();
-  const soloMode = !isSupabaseConfigured();
-  const demoTour = !soloMode && session === 'out';
-  const label = name.trim() || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
-  const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
+  const label = name.trim() || (soloMode ? 'This device' : 'Your account');
+  const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : '';
 
   return (
     <div className="relative" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-haspopup="menu"
+        aria-haspopup={demoTour ? 'dialog' : 'menu'}
         aria-expanded={open}
         aria-label="Account menu"
         aria-describedby={unseenRelease ? releaseDescription : undefined}
@@ -128,7 +146,11 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
         )}
       </button>
 
-      {open && (
+      {open && demoTour && createPortal(
+        <GuestMenu daily={daily} onClose={() => setOpen(false)} onTour={takeTour} unseenRelease={unseenRelease} />,
+        document.body,
+      )}
+      {open && !demoTour && (
         <div role="menu" className="absolute right-0 top-11 z-40 max-h-[82vh] w-64 overflow-y-auto rounded-cell border border-line-strong bg-panel-deep shadow-2xl">
           <div className="flex items-center gap-2.5 border-b border-line px-3 py-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line-strong bg-panel text-lg" aria-hidden>
@@ -147,7 +169,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
           )}
 
           {/* The Alerts control - colour-coded, lives here so it is actually discovered */}
-          {!soloMode && session !== 'out' && (
+          {!soloMode && (
           <div className="border-b border-line px-3 py-2.5">
             <p id="menu-alerts-label" className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Alerts</p>
             {/* Sized to their words, so "Quiet hours" stays on one line in the 256px menu. */}
@@ -252,19 +274,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             type="button"
             role="menuitem"
             data-testid="take-the-tour"
-            onClick={() => {
-              setOpen(false);
-              if (pathname === '/') {
-                window.dispatchEvent(new Event(OPEN_TOUR_EVENT));
-                return;
-              }
-              try {
-                window.localStorage.setItem(TOUR_REPLAY_KEY, 'true');
-              } catch {
-                /* the tour then simply does not replay */
-              }
-              router.push('/');
-            }}
+            onClick={takeTour}
             className="flex min-h-11 w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
           >
             <Compass size={15} className="text-ink-3" /> Take the tour
@@ -277,7 +287,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
           >
             <Wand2 size={15} className="text-ink-3" /> Change my setup
           </Link>
-          {isSupabaseConfigured() && session !== 'out' && (
+          {!soloMode && (
             <button
               type="button"
               role="menuitem"
@@ -287,17 +297,6 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
               <LogOut size={15} /> Sign out
             </button>
           )}
-          {demoTour && (
-            <Link
-              href="/auth/signup"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-blue-info transition hover:bg-panel max-sm:min-h-11"
-            >
-              <LogIn size={15} /> Create a free account
-            </Link>
-          )}
-
           <Link
             href="/whats-new"
             role="menuitem"
@@ -315,5 +314,48 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
         </div>
       )}
     </div>
+  );
+}
+
+/** The accountless tour gets one way to replay and both account doors. Account holds the
+ * other settings. Keep Activity reachable while it has no row in the account hub. */
+function GuestMenu({ daily, onClose, onTour, unseenRelease }: {
+  daily: boolean;
+  onClose: () => void;
+  onTour: () => void;
+  unseenRelease: boolean;
+}) {
+  const row = 'flex min-h-[56px] w-full items-center gap-[12px] border-b border-line py-[6px] text-left text-body font-medium text-ink last:border-0';
+  const pages = [
+    { label: 'Change my setup', icon: Target, href: CHANGE_SETUP_HREF, group: 'research' },
+    { label: 'Account', icon: User, href: '/account', group: 'desk' },
+    { label: 'Your Activity', icon: Activity, href: '/usage', group: 'discover' },
+    { label: "What's new", icon: Sparkles, href: '/whats-new', group: 'learn' },
+  ] as const;
+  return (
+    <Sheet open title="Not signed in" onClose={onClose}>
+      {daily && <div className="hidden xl:block"><ViewModeToggle mode="simple" hint={false} /></div>}
+      <div role="menu" aria-label="Account menu">
+        <button type="button" className={row} role="menuitem" data-testid="take-the-tour" onClick={onTour}>
+          <IconTile icon={Play} group="learn" row />
+          <span className="flex-1">Take the tour</span>
+          <ChevronRight size={16} aria-hidden className="text-ink-3" />
+        </button>
+        {pages.map(({ label, icon, href, group }) => (
+          <Link href={href} key={href} role="menuitem" className={row} onClick={onClose}>
+            <IconTile icon={icon} group={group} row />
+            <span className="flex-1">{label}</span>
+            {unseenRelease && href === '/whats-new' && (
+              <span data-testid="unseen-release-row-dot" className="h-2 w-2 rounded-full bg-accent" aria-hidden />
+            )}
+            <ChevronRight size={16} aria-hidden className="text-ink-3" />
+          </Link>
+        ))}
+      </div>
+      <div className="mt-[12px] grid gap-[8px]">
+        <Action block href="/auth/signup">Create account</Action>
+        <Action block quiet href="/auth/login">Sign in</Action>
+      </div>
+    </Sheet>
   );
 }

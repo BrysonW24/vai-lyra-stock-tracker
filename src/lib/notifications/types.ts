@@ -173,6 +173,7 @@ export interface NotificationPreferences {
   minRelevanceScore: number;
   paperTradeAlerts: boolean;
   orderApprovalAlerts: boolean;
+  strongSetupAlerts?: boolean;
   watchlistMovementAlerts: boolean;
   /** The "your level" alert, on a level the reader set. On unless they switch it off. */
   levelAlerts: boolean;

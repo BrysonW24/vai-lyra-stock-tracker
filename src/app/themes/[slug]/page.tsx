@@ -1,6 +1,5 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { SourceLine } from '@/components/ScreenKit';
 import { AppShell } from '@/components/AppShell';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
@@ -32,7 +31,7 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
   }
 
   const data = await getDashboardData();
-  const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score] as const));
+  const momentumBySymbol = Object.fromEntries(data.signals.filter((s) => !s.sample).map((s) => [s.symbol, s.score] as const));
 
   const nodes = getNodesForTheme(slug);
   const companies = scoreThemeCompanies(slug, momentumBySymbol);
@@ -46,18 +45,9 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="theme_open" entityType="theme" entityId={slug} />
-        <Link
-          href="/themes"
-          className="inline-flex items-center gap-1 max-md:min-h-11 font-mono text-xs text-ink-3 transition hover:text-ink"
-        >
-          <ArrowLeft size={12} /> Themes
-        </Link>
-
         <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} investors={investors} />
 
-        <p className="text-[10px] max-md:text-xs text-ink-dim">
-          Research only - not financial advice. Scores are deterministic research rankings, not recommendations.
-        </p>
+        <SourceLine source="Lyra research" />
       </div>
     </AppShell>
   );

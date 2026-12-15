@@ -2,8 +2,11 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Send, Smartphone } from 'lucide-react';
-import { Action, AlertBell, AlertsLine, GroupLabel, TextAction } from '@/components/ScreenKit';
+import { Action, AlertBell, AlertsLine, GroupLabel, IconTile, TextAction } from '@/components/ScreenKit';
 import { Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
+import { PhoneRow, TelegramConnect, usePhonePush, verifiedDestination, type NotificationApiState } from '@/components/notifications/DeliveryChannels';
+import { TickerLogo } from '@/components/TickerLogo';
+import { Toggle } from '@/components/Toggle';
 import { accountSave } from '@/lib/account-save';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
@@ -14,7 +17,7 @@ import type { NotificationPreferences } from '@/lib/notifications/types';
 
 type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
 type Book = { kind: 'portfolio' | 'watchlist'; names: Name[]; solo: boolean };
-type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts'>;
+type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts' | 'strongSetupAlerts'>;
 const settings = '/account/notifications';
 const endpoint = '/api/notifications';
 
@@ -36,7 +39,7 @@ async function readAlerts(signal?: AbortSignal) {
   const prefs: NotificationPreferences | undefined = result.preferences;
   if (!response.ok || !result.ok || !Array.isArray(prefs?.mutedSymbols) ||
       !prefs.mutedSymbols.every((value: unknown) => typeof value === 'string')) throw new Error();
-  return prefs;
+  return { account: result as NotificationApiState, prefs };
 }
 
 const BellContext = createContext<(symbol: string) => ReactNode>(() => undefined);
@@ -53,18 +56,20 @@ export function SoloAlertsLine() {
 export function useBookAlerts({ kind, names, solo }: Book) {
   const unique = [...new Map(names.map((name) => [name.symbol, name])).values()];
   const account = !solo && unique.length > 0;
-  const [prefs, setPrefs] = useState<NotificationPreferences | null>();
+  const [delivery, setDelivery] = useState<NotificationApiState | null>();
+  const prefs = delivery?.preferences;
   const [readFailed, setReadFailed] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [open, setOpen] = useState<{ symbol?: string } | null>(null);
+  const phone = usePhonePush(delivery ?? {}, !!delivery?.push && !!open && account);
   useEffect(() => {
     if (!account) return;
     const controller = new AbortController();
     readAlerts(controller.signal).then((next) => {
       if (!controller.signal.aborted) {
-        setPrefs(next);
+        setDelivery(next?.account ?? null);
         setReadFailed(false);
       }
     }).catch(() => {
@@ -74,9 +79,9 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   }, [account]);
 
   const noBell = () => undefined;
-  if (solo || prefs === null) return { bell: noBell, line: <SoloAlertsLine /> };
+  if (solo || delivery === null) return { bell: noBell, line: <SoloAlertsLine /> };
   if (readFailed) return { bell: noBell, line: <AlertsLine line="Alerts unavailable." action={{ label: 'Settings', href: settings }} /> };
-  if (!prefs || !account) return { bell: noBell, line: null };
+  if (!prefs || !delivery || !account) return { bell: noBell, line: null };
 
   // A PATCH replaces the whole muted-symbol list. Merge the requested edit into a fresh account
   // read, including names outside this book. The route caps its list at 100 names.
@@ -88,7 +93,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     try {
       const current = await readAlerts();
       if (!current) throw new Error();
-      const patch = change(current);
+      const patch = change(current.prefs);
       if (patch.mutedSymbols && patch.mutedSymbols.length > 100) {
         setError('Turn one name back on before muting more than 100.');
         return;
@@ -100,7 +105,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
       });
       const result = await response.json();
       if (!response.ok || !result.ok || result.demo) throw new Error();
-      setPrefs({ ...current, ...patch });
+      setDelivery({ ...current.account, preferences: { ...current.prefs, ...patch } });
     } catch {
       setError('Could not save your alerts.');
     } finally {
@@ -122,7 +127,9 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const muted = new Set(prefs.mutedSymbols.map((symbol) => symbol.toUpperCase()));
   const count = unique.filter(({ symbol }) => !muted.has(symbol)).length;
   const paused = prefs.muteAll || prefs.alertMode === 'muted' || !prefs.instantAlerts;
-  const connected = prefs.pushEnabled || prefs.telegramEnabled || prefs.whatsappEnabled || prefs.slackEnabled;
+  const telegram = !!verifiedDestination(delivery, 'telegram');
+  const connected = phone.accountEnabled || telegram ||
+    !!verifiedDestination(delivery, 'whatsapp') || !!verifiedDestination(delivery, 'slack');
   const setup = paused ? 'Alerts paused' : !connected ? 'Connect alerts' : prefs.perStockPings === false ? 'Choose your alerts' : null;
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
@@ -134,6 +141,15 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const level = selected?.targetBuyZone;
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
     ? formatCurrency(level, currencyForSymbol(selected!.symbol)) : 'No level set';
+  function description(name: Name) {
+    if (muted.has(name.symbol)) return 'Off';
+    const parts: string[] = [];
+    const sizes = moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
+    if (prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
+    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, currencyForSymbol(name.symbol))} level`);
+    if (prefs?.strongSetupAlerts) parts.push('Strong setup');
+    return parts.join(' · ') || name.symbol;
+  }
   const clearMutes = () => setEnabled(unique.map(({ symbol }) => symbol), true);
   const close = () => setOpen(null);
   const levelAction = selected?.id ? {
@@ -148,9 +164,9 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const line = (
     <>
       <AlertsLine
-        line={setup ?? `Alerts on for ${count} of ${unique.length}`}
+        line={setup ?? (count === 0 && portfolio && prefs.portfolioMovementAlerts ? 'Hear when a holding moves 5%.' : `Alerts on for ${count} of ${unique.length}`)}
         onOpen={() => setOpen({})}
-        action={setup ? { label: 'Settings', href: settings } : count < unique.length ? { label: 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined}
+        action={setup ? { label: 'Settings', href: settings } : count < unique.length ? { label: count === 0 ? 'Turn on' : 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined}
       />
       {!open && saveError}
     </>
@@ -176,25 +192,55 @@ export function useBookAlerts({ kind, names, solo }: Book) {
                 </li>
               )}
               <SwitchRow name="Crosses my price level" second={levelText} action={levelAction} />
-              <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE}`} action={{ label: 'Settings', href: settings }} />
-            </ul>
-            <GroupLabel>Send to</GroupLabel>
-            <ul>
-              <SwitchRow icon={Smartphone} name="This phone" action={{ label: 'Settings', href: settings }} />
-              <SwitchRow icon={Send} name="Telegram" action={{ label: prefs.telegramEnabled ? 'Settings' : 'Connect', href: settings }} />
+              {typeof prefs.strongSetupAlerts === 'boolean' ? (
+                <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE} · all names`}
+                  checked={prefs.strongSetupAlerts} disabled={busy} onChange={(strongSetupAlerts) => void save(() => ({ strongSetupAlerts }))} />
+              ) : <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE}`} action={{ label: 'Settings', href: settings }} />}
             </ul>
           </>
         ) : (
-          <ul>
-            {unique.map(({ symbol, companyName }) => (
-              <SwitchRow key={symbol} name={symbol} second={companyName} checked={!muted.has(symbol)}
-                disabled={busy} onChange={(on) => setEnabled([symbol], on)} />
-            ))}
-          </ul>
+          <>
+            <AlertsLine line={`Alerts on for ${count} of ${unique.length}`}
+              action={!setup && count < unique.length ? { label: 'Alert me on all', onClick: clearMutes, disabled: busy } : undefined} />
+            <ul>
+              {unique.map((name) => (
+                <li key={name.symbol} className="flex items-center gap-3 border-b border-line py-1.5 last:border-0">
+                  <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                    onClick={() => setOpen({ symbol: name.symbol })}>
+                    <TickerLogo symbol={name.symbol} size={36} drawn />
+                    <span className="min-w-0 break-words text-body font-medium text-ink">
+                      {name.companyName || name.symbol}
+                      <span className="block text-xs font-normal text-ink-3">{description(name)}</span>
+                    </span>
+                  </button>
+                  <Toggle label={name.symbol} largeTarget checked={!muted.has(name.symbol)}
+                    onClassName="bg-blue" offClassName="bg-line-strong"
+                    disabled={busy} onChange={(on) => setEnabled([name.symbol], on)} />
+                </li>
+              ))}
+            </ul>
+          </>
         )}
+        <GroupLabel>Send to</GroupLabel>
+        <ul>
+          {delivery.push ? <PhoneRow phone={phone} disabled={busy} />
+            : <SwitchRow icon={Smartphone} name="This phone" action={{ label: 'Settings', href: settings }} />}
+          {telegram || !delivery.telegramConnect ? (
+            <SwitchRow icon={Send} name="Telegram" second={telegram ? 'On' : undefined}
+              action={{ label: telegram ? 'Manage' : 'Connect', href: settings }} />
+          ) : (
+            <li className="flex items-center gap-3 py-2">
+              <IconTile icon={Send} row />
+              <span className="min-w-0 flex-1 text-body font-medium text-ink">Telegram</span>
+              <div className="min-w-0 max-w-[52%]">
+                <TelegramConnect compact account={delivery} onPaired={setDelivery} disabled={busy} inSheet />
+              </div>
+            </li>
+          )}
+        </ul>
         {saveError}
         <Action block onClick={close}>Done</Action>
-        <p className="text-center text-xs text-ink-3">Lyra reports the move without telling you what to do. <TextAction href={settings} label="How alerts work" /></p>
+        <p className="text-center text-xs text-ink-3">{selected ? 'Lyra reports the move without telling you what to do.' : 'Tap a name to change its alerts.'} <TextAction href={settings} label="How alerts work" /></p>
       </div>
     </Sheet>
   );

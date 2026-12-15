@@ -83,6 +83,7 @@ describe('choosing in the Alerts control on the notification screen', () => {
     await chooseOn();
     const [save] = screen.getAllByRole('button', { name: /save preferences/i });
     await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    fireEvent.click(screen.getByRole('switch', { name: 'My holdings' }));
     fireEvent.click(save);
 
     await waitFor(() => expect(patches).toHaveLength(2));
@@ -107,6 +108,8 @@ describe('minimum notification score (row 515)', () => {
     const patches = account(false, null);
     render(<PushNotificationSetup />);
 
+    await screen.findByRole('button', { name: 'On' });
+    fireEvent.click(screen.getByRole('button', { name: /^Minimum score/ }));
     const score = screen.getByRole('textbox', { name: 'Minimum signal score' }) as HTMLInputElement;
     await waitFor(() => expect(score.matches(':disabled')).toBe(false));
     expect(score.getAttribute('inputmode')).toBe('numeric');
@@ -123,6 +126,7 @@ describe('minimum notification score (row 515)', () => {
 
     fireEvent.change(score, { target: { value: '0' } });
     expect(score.getAttribute('aria-invalid')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(saveButtons()[0]);
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0]?.minRelevanceScore).toBe(0);

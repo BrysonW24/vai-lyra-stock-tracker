@@ -1,164 +1,81 @@
-import { SourceLink } from '@/components/SourceLink';
-import { Award, FileText, Landmark, type LucideIcon } from 'lucide-react';
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { ArrowUpRight, Landmark } from 'lucide-react';
+import { DetailDrawer } from '@/components/DetailDrawer';
+import { LocalTime } from '@/components/LocalTime';
+import { Action, HeadlineFigure, IconTile, ListCard } from '@/components/ScreenKit';
+import { Chips } from '@/components/ScreenKitForms';
+import { safeSourceUrl } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
-import { SourceFavicon } from '@/components/SourceFavicon';
+import { awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import type { GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
-import { relativeTime } from '@/lib/format';
 
-/** A live USAspending row carries the `usa-` id the ingest gives it; every other row is a curated example. */
+/** Only an actual USAspending result can name a company beside a dollar amount. */
 export function isLiveAward(award: Pick<GovAward, 'id'>): boolean {
   return award.id.startsWith('usa-');
 }
 
-const KIND_ICON: Record<GovAward['kind'], LucideIcon> = { contract: FileText, grant: Award };
-
-/**
- * Audit V4-065: every amount names its currency. Australian amounts already read "A$"; a US amount
- * written "$3.1B" becomes "US$3.1B" so it is never read as Australian dollars beside them.
- */
 export function amountWithCode(award: GovAward): string {
-  const a = award.amount.trim();
-  if (a.startsWith('$')) return `${award.region === 'AU' ? 'A' : 'US'}${a}`;
-  return a;
+  if (award.amountUsd === null) return 'Not reported';
+  if (award.amountUsd != null && award.amountUsd < 0) return `-US$${Math.abs(award.amountUsd).toLocaleString('en-US')}`;
+  const amount = award.amount.trim();
+  if (amount.startsWith('$')) return `${award.region === 'AU' ? 'A' : 'US'}${amount}`;
+  return amount;
 }
 
-function AwardCard({ award, readAt = null }: { award: GovAward; readAt?: string | null }) {
-  const Icon = KIND_ICON[award.kind];
+/** Older six-hour cache entries only carry the compact string. */
+function dollars(award: GovAward): number {
+  if (award.amountUsd !== undefined) return award.amountUsd ?? -Infinity;
+  const match = award.amount.replaceAll(',', '').match(/^(?:US)?\$([\d.]+)([KMB]?)$/i);
+  if (!match) return -Infinity;
+  const scale: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 };
+  return Number(match[1]) * (scale[match[2].toUpperCase()] ?? 1);
+}
+
+function started(award: GovAward) {
+  // 1970 is the ingest's missing-date sentinel.
+  return award.date === '1970-01-01' ? null : awardDate(award.date);
+}
+
+function AwardDetail({ award, theme, readAt, close }: { award: GovAward; theme: string; readAt: string; close: () => void }) {
+  const url = safeSourceUrl(award.source.url);
+  const date = started(award);
   return (
-    <div className="rounded-cell border border-line bg-panel p-2.5">
-      <div className="flex items-start gap-2">
-        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-cell border border-line-strong bg-chrome text-blue-info">
-          <Icon size={12} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[12px] font-semibold leading-snug text-ink">{award.agency}</span>
-            <span className="rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-2">{award.kind}</span>
-            <span className="font-mono text-[9px] text-ink-dim">{award.date}</span>
-            {!isLiveAward(award) && (
-              <span data-example-mark className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-accent">
-                Example, made-up figures
-              </span>
-            )}
+    <DetailDrawer open title={nameCase(award.recipient)} subtitle={award.tickers.join(' · ')} onClose={close}>
+      <div className="terminal-panel rounded-card p-[16px]">
+        <HeadlineFigure label="Award" value={amountWithCode(award)}
+          note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ?? 'Start date unavailable'}`} />
+      </div>
+      <dl className="terminal-panel divide-y divide-line rounded-card px-[16px]">
+        {[['From', award.agency], ['Theme', theme], ['Described as', award.summary]].map(([key, value]) => (
+          <div key={key} className="grid gap-1 py-[12px]">
+            <dt className="text-xs font-semibold text-ink-3">{key}</dt>
+            <dd className="break-words text-body text-ink">{value}</dd>
           </div>
-          <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{award.summary}</p>
-        </div>
-        <span className="shrink-0 font-mono text-sm font-semibold text-positive">{amountWithCode(award)}</span>
-      </div>
-
-      <p className="mt-1.5 text-[10px] leading-snug text-ink-2">
-        <span className="font-semibold text-positive">Why: </span>{award.why}
-      </p>
-
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2">{award.theme}</span>
-        {award.tickers.map((t) => (
-          <span key={t} className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-ink-title">
-            <TickerLogo symbol={t} size={12} /> {t}
-          </span>
         ))}
-        {isLiveAward(award) ? (
-          // A live award is the record as read: its own source link and the time it was read (row 579).
-          <SourceLink name={award.source.name} href={award.source.url} readAt={readAt} className="ml-auto" />
-        ) : (
-          <a
-            href={award.source.url}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-auto inline-flex items-center gap-1 font-mono text-[9px] text-ink-3 transition hover:text-ink-title"
-          >
-            <SourceFavicon domain={award.source.domain} sourceName={award.source.name} /> {award.source.name}
-          </a>
-        )}
-      </div>
-    </div>
+      </dl>
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer" data-source-link="link"
+          className="flex min-h-[52px] flex-col items-center justify-center rounded-control bg-[image:var(--lyra-brand-gradient)] p-2 text-center text-body font-semibold text-[color:var(--lyra-on-brand)]">
+          <span className="inline-flex items-center gap-1">Open on {award.source.name} <ArrowUpRight aria-hidden size={16} /></span>
+          {readAt && <span className="text-xs font-normal">Record read <LocalTime iso={readAt} /></span>}
+        </a>
+      ) : <p className="text-sub text-ink-3">No source link was recorded.</p>}
+    </DetailDrawer>
   );
 }
 
-function RegionSection({ title, flag, awards, readAt = null }: { title: string; flag: string; awards: GovAward[]; readAt?: string | null }) {
-  return (
-    <div>
-      <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-        <span aria-hidden>{flag}</span> {title} <span className="font-mono text-ink-dim">· {awards.length}</span>
-      </p>
-      <div className="grid gap-2 lg:grid-cols-2">
-        {awards.map((a) => (
-          <AwardCard key={a.id} award={a} readAt={readAt} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Provenance line under the live list. */
 type ReadStatus = 'complete' | 'partial' | 'failed';
 
-function ProvenanceBadge({ fetchedAt, liveAwardCount, readStatus, recipientsSucceeded, recipientsQueried }: {
-  fetchedAt: string;
-  liveAwardCount: number;
-  readStatus?: ReadStatus;
-  recipientsSucceeded: number;
-  recipientsQueried: number;
-}) {
-  return (
-    <p className="flex flex-wrap items-center gap-1.5 border-t border-line pt-1.5 font-mono text-[10px] leading-snug text-ink-3">
-      <span className="inline-flex items-center gap-1 rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 text-positive">
-        <span className="inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
-        Live · USAspending
-      </span>
-      {/* The age is worked out on the server and again in the browser, so the two can differ. */}
-      <span suppressHydrationWarning>{liveAwardCount} live federal award{liveAwardCount === 1 ? '' : 's'} · synced {relativeTime(fetchedAt)}.</span>
-      {readStatus === 'partial' && <span>{recipientsSucceeded} of {recipientsQueried} company searches succeeded; some awards may be missing.</span>}
-      <span className="text-ink-dim">Research context, never advice.</span>
-    </p>
-  );
-}
-
-/** Audit V4-059: with no live awards the page says what will appear and where from, and shows no made-up rows. */
-function NoLiveAwards({ fetchedAt, readStatus, recipientsSucceeded, recipientsQueried }: {
-  fetchedAt: string;
-  readStatus?: ReadStatus;
-  recipientsSucceeded: number;
-  recipientsQueried: number;
-}) {
-  return (
-    <div data-testid="awards-empty" className="space-y-1.5 rounded-cell border border-line bg-panel p-3 text-xs leading-relaxed text-ink-3">
-      <p className="font-semibold text-ink">{readStatus === 'failed' ? 'Awards could not be checked' : 'No live awards yet'}</p>
-      <p>
-        This page will list federal contract awards to companies on Lyra&apos;s watchlist, pulled from USAspending.gov, the
-        US government&apos;s public spending record. Each row links to the award&apos;s own record there.
-      </p>
-      <p>Australian awards from AusTender and GrantConnect are not connected yet.</p>
-      {fetchedAt && (
-        <p suppressHydrationWarning className="font-mono text-[10px] text-ink-dim">
-          {readStatus === 'complete' && <>Last checked {relativeTime(fetchedAt)}: nothing matched.</>}
-          {readStatus === 'failed' && <>Last attempted {relativeTime(fetchedAt)}: USAspending could not be read. No award records are available.</>}
-          {readStatus === 'partial' && <>Last attempted {relativeTime(fetchedAt)}: {recipientsSucceeded} of {recipientsQueried} company searches succeeded, with no matches in those results. Some searches failed.</>}
-          {!readStatus && <>Last attempted {relativeTime(fetchedAt)}. No award records are available.</>}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * Government awards - official contracts + grants tied to tickers and themes, Australian
- * sources first-class (AusTender / GrantConnect / ARENA / data.gov.au) alongside US
- * (USAspending / SAM.gov / Grants.gov). Official spend that can move the outlook before
- * consensus adjusts. Only live USAspending rows are shown; with none, an honest empty state
- * (audit V4-059). Research only.
- */
 export function GovAwardsView({
-  awards,
-  fetchedAt = '',
-  liveAwardCount = 0,
-  readStatus,
-  recipientsSucceeded = 0,
-  recipientsQueried = 0,
+  awards, companies = {}, themes = {}, fetchedAt = '', readStatus, recipientsSucceeded = 0, recipientsQueried = 0,
 }: {
   awards?: GovAward[];
-  /** Kept for callers; only live rows are shown whatever it says. */
+  companies?: Record<string, string>;
+  themes?: Record<string, string>;
   source?: GovAwardsProvenance;
   fetchedAt?: string;
   liveAwardCount?: number;
@@ -166,30 +83,78 @@ export function GovAwardsView({
   recipientsSucceeded?: number;
   recipientsQueried?: number;
 }) {
-  // Only live USAspending rows are shown. The curated examples named real companies with made-up figures (V4-059).
-  const live = (awards ?? []).filter(isLiveAward).sort((a, b) => b.date.localeCompare(a.date));
-
-  return (
-    <section className="terminal-panel space-y-3 rounded-panel p-3">
-      <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-accent">
-          <Landmark size={14} />
-        </span>
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Government awards</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-ink-2">
-            Official contracts + grants that move the outlook before consensus - tied to themes + tickers.
-          </p>
+  const [order, setOrder] = useState<'largest' | 'newest'>('largest');
+  const [filter, setFilter] = useState('');
+  const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<GovAward | null>(null);
+  const live = readStatus === 'failed' ? [] : (awards ?? []).filter(isLiveAward);
+  const coverage = `${recipientsSucceeded} of ${recipientsQueried} company searches succeeded`;
+  if (!live.length) {
+    const failed = readStatus === 'failed';
+    const outcome = failed ? 'USAspending could not be read.' : readStatus === 'complete' ? 'The search finished and nothing matched.'
+      : readStatus === 'partial' ? `${coverage}, with no matches in those results. Some searches failed.` : 'No award records are available.';
+    return (
+      <div data-testid="awards-empty" className="grid gap-[12px]">
+        <div role={failed ? 'alert' : 'status'} className={failed ? 'rounded-card bg-negative-tint p-[16px]' : 'rounded-card bg-blue-tint p-[16px]'}>
+          <h2 className="text-body font-semibold text-ink">{failed ? 'Awards could not be checked' : 'No live awards yet'}</h2>
+          <p className="text-sub text-ink-2">{outcome}</p>
         </div>
+        <p className="text-sub text-ink-2">US contracts come from USAspending.gov.<br />AusTender and GrantConnect are not connected yet.</p>
+        {fetchedAt && <p className="text-xs text-ink-3">{readStatus === 'complete' ? 'Last checked' : 'Last attempted'} <LocalTime iso={fetchedAt} /></p>}
+        {readStatus !== 'complete' && <Action quiet onClick={() => window.location.reload()}>Try again</Action>}
       </div>
-
-      {live.length > 0 && <RegionSection title="Live: United States, from USAspending" flag="🇺🇸" awards={live} readAt={fetchedAt || null} />}
-
-      {live.length > 0 ? (
-        <ProvenanceBadge fetchedAt={fetchedAt} liveAwardCount={liveAwardCount || live.length} readStatus={readStatus} recipientsSucceeded={recipientsSucceeded} recipientsQueried={recipientsQueried} />
-      ) : (
-        <NoLiveAwards fetchedAt={fetchedAt} readStatus={readStatus} recipientsSucceeded={recipientsSucceeded} recipientsQueried={recipientsQueried} />
-      )}
+    );
+  }
+  const groups = [...new Set(live.map((award) => award.theme))];
+  const ordered = live.filter((award) => !filter || award.theme === filter).sort((a, b) =>
+    (order === 'largest' ? dollars(b) - dollars(a) : 0) || b.date.localeCompare(a.date));
+  const first = 4;
+  return (
+    <section className="grid min-w-0 grid-cols-1 gap-[12px]">
+      <div className="terminal-panel rounded-card p-[16px]">
+        <HeadlineFigure label="Awards on record" value={String(live.length)} note="Live: United States, from USAspending" />
+      </div>
+      {readStatus === 'partial' && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{coverage}, so some awards may be missing.</p>}
+      <div className="flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
+        <Chips<'largest' | 'newest'> label="Order awards" options={[{ value: 'largest', label: 'Largest' }, { value: 'newest', label: 'Newest' }]}
+          value={order} onChange={(next) => { setOrder(next); setAll(false); }} />
+        {groups.map((group) => (
+          <button type="button" key={group} aria-pressed={filter === group}
+            onClick={() => { setFilter(filter === group ? '' : group); setAll(false); }}
+            className={`min-h-11 shrink-0 rounded-full border px-[12px] text-sub ${filter === group ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}>
+            {themes[group] ?? nameCase(group.replaceAll('-', ' '))}
+          </button>
+        ))}
+      </div>
+      <ListCard label="US government awards">
+        {ordered.slice(0, all ? undefined : first).map((award) => {
+          const symbol = award.tickers[0];
+          const name = (symbol && companies[symbol]) || nameCase(award.recipient);
+          return (
+            <li key={award.id} className="border-b border-line last:border-0">
+              <button type="button" aria-haspopup="dialog" onClick={() => setOpened(award)}
+                className="flex min-h-11 w-full items-center gap-[10px] py-[12px] text-left hover:bg-well">
+                {symbol ? <TickerLogo symbol={symbol} companyName={name} size={36} drawn /> : <IconTile icon={Landmark} group="discover" row />}
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="line-clamp-2 text-body font-semibold leading-tight text-ink">{sentenceCase(award.summary)}</span>
+                  <span className="mt-1 block text-xs text-ink-3">
+                    {[symbol || award.agency, name, themes[award.theme] ?? award.theme].join(' · ')}
+                  </span>
+                </span>
+                <span className="max-w-[36%] break-words text-right">
+                  <span className="block font-mono text-body font-semibold text-ink">{amountWithCode(award)}</span>
+                  <span className="block text-xs text-ink-3">{started(award) ?? 'Date unavailable'}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ListCard>
+      {ordered.length > first && <Action quiet wide onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${ordered.length}`}</Action>}
+      <p className="text-xs leading-relaxed text-ink-3">Awards from USAspending{fetchedAt && <>, read <LocalTime iso={fetchedAt} /></>} ·{' '}
+        <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info underline underline-offset-2">How it works</Link>
+      </p>
+      {opened && <AwardDetail award={opened} theme={themes[opened.theme] ?? opened.theme} readAt={fetchedAt} close={() => setOpened(null)} />}
     </section>
   );
 }
