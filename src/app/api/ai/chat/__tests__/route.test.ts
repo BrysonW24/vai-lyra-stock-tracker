@@ -127,7 +127,7 @@ describe('POST /api/ai/chat with the free pool', () => {
       const reply = await ask(question, page);
       expect(reply).toEqual({
         ok: true,
-        text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram. For delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
+        text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram.\n\nFor delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
       });
       expect(mocks.answerWith).not.toHaveBeenCalled();
     });

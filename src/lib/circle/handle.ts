@@ -266,7 +266,7 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
     if (existing.setup) {
       await reply(welcomeText(existing, await ownerNames(store)), { replyMarkup: READS_KEYBOARD });
     } else {
-      await reply(`You're already in, ${existing.name || 'friend'}. Ask me anything, or send /help.`);
+      await reply(`You're already in, ${existing.name || 'friend'}.\nAsk me anything, or send /help.`);
     }
     return;
   }
@@ -520,19 +520,19 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       if (!owner) break;
       const { botUsername, inviteCode, maxMembers } = io.config;
       if (!botUsername || !inviteCode) {
-        await reply('Invites are unavailable right now. Please try again later.');
+        await reply('Invites are unavailable right now.');
         return;
       }
       // Prefer a guided invite. Preserve direct links for installations without a web front door.
       if (io.appUrl) {
         const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
         if (!secret || !io.appUrl.startsWith('https://')) {
-          await reply('Invites are unavailable right now. Please try again later.');
+          await reply('Invites are unavailable right now.');
           return;
         }
         const link = new URL('/telegram', io.appUrl);
         link.hash = `join=${issueGuestTicket(nowOf(io), inviteCode, secret)}`;
-        await reply(`✉️ Invite a friend\n\nShare privately. Anyone with this link can join for the next 7 days, up to ${maxMembers} members.\n\n${link.href}`);
+        await reply(`✉️ Invite a friend\n\nShare privately.\nAnyone with this link can join for the next 7 days, up to ${maxMembers} members.\n\n${link.href}`);
       } else {
         await reply(`Share this link - anyone who opens it joins (up to ${maxMembers} people): https://t.me/${botUsername}?start=c${inviteCode}`);
       }

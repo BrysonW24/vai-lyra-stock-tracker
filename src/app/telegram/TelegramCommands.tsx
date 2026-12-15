@@ -11,7 +11,7 @@ const groups = [
   { name: 'Personal alerts', hint: 'Link your account with /connect first', rows: available.filter(({ name }) => linked.has(name)) },
   {
     name: 'Private circle',
-    hint: 'Invitation only. You can also ask questions here in plain English.',
+    hint: 'Ask questions in an invite-only chat',
     rows: COMMANDS.filter((row) => row.menus?.includes('member') && !['help', 'checkin'].includes(row.name))
       .map((row) => ({ ...row, description: ({
         today: 'Read the latest circle update',
@@ -61,7 +61,7 @@ export function TelegramCommands({ bot }: { bot: string | null }) {
                       {copied === key ? <Check size={17} aria-hidden /> : <Copy size={16} aria-hidden />}
                     </button>
                     <span role="status" className="block text-xs font-semibold text-blue-info">
-                      {copied === key ? 'Copied. Paste in Telegram.' : failed === key ? 'Select the command to copy it.' : ''}
+                      {copied === key ? 'Copied for Telegram' : failed === key ? 'Select the command to copy it.' : ''}
                     </span>
                   </dd>
                 </div>

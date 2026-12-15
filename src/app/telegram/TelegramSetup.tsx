@@ -69,9 +69,9 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
       ) : (
         <>
           <p className="mt-1 text-sm leading-5 text-ink-2">
-            {commands ? 'Find a command, then type it in your private chat with Lyra.' : invite ? 'Join a private circle for market reads and questions. No Lyra account needed.'
+            {commands ? 'Find a command, then type it in your private chat with Lyra.' : invite ? 'Join a private circle for market reads and questions without a Lyra account.'
               : alerts ? 'Connect your own Lyra account to get personal alerts.'
-                : 'Get market updates in a private chat. No Lyra account needed.'}
+                : 'Get market updates in a private chat without a Lyra account.'}
           </p>
           {!invite && <nav aria-label="Setup type" className="mt-4 flex rounded-control border border-line bg-well p-1">
             {([['basic', 'Start'], ['alerts', 'Alerts'], ['commands', 'Commands']] as const).map(([mode, name]) => (
@@ -81,7 +81,7 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
           </nav>}
           {commands ? <TelegramCommands bot={bot} /> : <ol className="relative mt-6 before:absolute before:bottom-6 before:left-[13px] before:top-2 before:border-l before:border-line-strong">
             <Step number={1} title="Get Telegram">
-              <p>Install the app, sign in and return here. Already have Telegram? Skip to step 2.</p>
+              <p>If you already use Telegram, skip to step 2.</p><p>Otherwise, install it, sign in and come back here.</p>
               <div className="mt-3 flex gap-2">
                 <a href="https://telegram.org/dl/ios" target="_blank" rel="noopener noreferrer" className={store}>iPhone <ExternalLink size={14} aria-hidden /></a>
                 <a href="https://telegram.org/dl/android" target="_blank" rel="noopener noreferrer" className={store}>Android <ExternalLink size={14} aria-hidden /></a>
@@ -90,7 +90,7 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
             <Step number={2} title={alerts ? 'Connect your account' : invite ? 'Open your invite' : 'Open Lyra'}>
               {alerts ? (
                 <>
-                  <p>Sign in to Lyra. In Notifications, tap <strong>Connect Telegram</strong>. The link lasts 10 minutes.</p>
+                  <p>Sign in to Lyra and tap <strong>Connect Telegram</strong> in Notifications.</p><p>The link lasts 10 minutes.</p>
                   <a href={destination} className={`${primary} mt-3`}>Open Notifications <ArrowRight size={17} aria-hidden /></a>
                 </>
               ) : url ? (
@@ -100,24 +100,24 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
                 </>
               ) : solo && !invite ? (
                 <a href={`${PROD_ORIGIN}/telegram`} className={`${primary} mt-3`}>Continue on Lyra <ArrowRight size={17} aria-hidden /></a>
-              ) : <p role="alert">Telegram setup is temporarily unavailable. Reopen this link later.</p>}
+              ) : <div role="alert"><p>Telegram setup is temporarily unavailable.</p><p>Reopen this link later.</p></div>}
             </Step>
             <Step number={3} title={alerts ? 'Confirm in Telegram' : invite ? 'Choose your reads' : 'Check the reply'}>
-              {alerts ? <p>Press <strong>Start</strong>, then <strong>Yes, connect this chat</strong>. Only confirm a request you made.</p>
-                : invite ? <p>Pick morning, evening or both. You can choose stocks and topics later.</p>
-                  : <p>Send <strong>/status</strong>. “Lyra is online” confirms the bot works. “Not linked” is normal without personal alerts.</p>}
+              {alerts ? <p>Press <strong>Start</strong>, then <strong>Yes, connect this chat</strong> only if you started the request.</p>
+                : invite ? <p>Pick morning, evening or both.<br />Choose stocks and topics later.</p>
+                  : <p>Send <strong>/status</strong> and look for “Lyra is online”.<br />“Not linked” is normal without personal alerts.</p>}
             </Step>
             {(invite || alerts) && <Step number={4} title={invite ? 'Review and finish' : 'Check your connection'}>
-              {invite ? <p>Tap <strong>Looks right</strong>. Try <strong>/read</strong> for the latest market read or <strong>/pause</strong> to pause delivery.</p>
-                : <p>Send <strong>/status</strong> and look for <strong>Account · Connected</strong>. Return to Notifications to choose your alerts.</p>}
+              {invite ? <p>Tap <strong>Looks right</strong>.<br />Try <strong>/read</strong> for the latest market read or <strong>/pause</strong> to pause delivery.</p>
+                : <p>Send <strong>/status</strong> and look for <strong>Account · Connected</strong>.<br />Return to Notifications to choose your alerts.</p>}
             </Step>}
           </ol>}
           <details className="mt-5 border-t border-line py-1 text-sm text-ink-2">
             <summary className="group flex min-h-11 cursor-pointer list-none items-center justify-between font-medium text-ink">Need a hand? <ChevronDown aria-hidden size={17} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" /></summary>
-            <p>{invite ? 'If the invite expired, ask the owner to send a new /invite. If the circle is full, only the owner can make room.' : alerts ? 'If the link expired, return to Notifications and tap Connect Telegram again. Signing into Telegram alone does not link your Lyra account.' : 'If the chat is already open, type /help. If a friend invited you, reopen their original link to join the circle.'}</p>
+            <p>{invite ? 'Ask the owner for a fresh /invite or a spot if the circle is full.' : alerts ? 'If the link expired, return to Notifications and tap Connect Telegram again.' : 'Type /help in the bot chat or reopen your friend’s original invitation to join their circle.'}</p>
             <a href="https://telegram.org/apps" rel="noopener noreferrer" target="_blank" className="inline-flex min-h-11 items-center font-medium text-blue-info underline">Telegram for desktop and web</a>
           </details>
-          <p className="flex gap-2 text-xs leading-5 text-ink-2"><ShieldCheck size={16} aria-hidden className="mt-0.5 shrink-0" />Keep your login codes private. Lyra never asks for them in chat.</p>
+          <p className="flex gap-2 text-xs leading-5 text-ink-2"><ShieldCheck size={16} aria-hidden className="mt-0.5 shrink-0" />Lyra never asks for login codes in chat.</p>
         </>
       )}
     </main>

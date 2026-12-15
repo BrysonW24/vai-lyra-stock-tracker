@@ -37,7 +37,7 @@ export function guideReply(page: GuidePage, base: string, account: 'unpaired' | 
         '/status  Check this chat',
         '/help  Find a command',
         '',
-        'Research only. Lyra never places trades.',
+        'Lyra provides research and never places trades.',
       ], 'setup', 'updates');
     case 'help':
       return reply([
@@ -80,19 +80,19 @@ export function guideReply(page: GuidePage, base: string, account: 'unpaired' | 
     case 'briefing':
       return reply(['🌙 Evening briefing', subscriberBriefingIsOn()
         ? `Sent ${BRIEFING_WHEN}.`
-        : 'Delivery is paused. You can sign up now for when it starts.',
+        : 'Delivery is paused.\nSign up now for when it starts.',
         '', '/status  Check your signup'], 'briefing', 'updates');
     case 'today':
-      return reply(['📈 Market update', 'Open the latest available read in Lyra. Check its date for the session covered.', '', '/briefing  Evening delivery'], 'updates');
+      return reply(['📈 Market update', 'Open the latest read in Lyra and check the date.', '', '/briefing  Evening delivery'], 'updates');
     case 'portfolio':
       return reply(['💼 Portfolio', 'Sign in to Lyra to view your holdings and their latest value.'], 'portfolio');
     case 'watchlist':
       return reply(['⭐ Watchlist', 'Open Lyra to review the names you follow and their price levels.', '', paired ? '/level  Check your levels' : '/connect  Set up alerts'], 'watchlist');
     case 'paper':
-      return reply(['📝 Paper Bot', 'Review simulated trades in Lyra. No real orders are placed.'], 'paper');
+      return reply(['📝 Paper Bot', 'Review simulated trades in Lyra.\nNo real orders are placed.'], 'paper');
     case 'invalid':
       return reply(['That link is no longer valid.', 'Ask for a fresh invite or open setup to connect your own account.'], 'setup');
     case 'unknown':
-      return reply(['Unknown command. Try one of these.', '', '/help  Show commands', '/today  Market update', '/status  Check this chat']);
+      return reply(['Unknown command.\nTry one of these.', '', '/help  Show commands', '/today  Market update', '/status  Check this chat']);
   }
 }

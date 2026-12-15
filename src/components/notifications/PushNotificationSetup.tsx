@@ -382,7 +382,7 @@ export function PushNotificationSetup() {
       {ready && !connected && <TelegramConnect account={account} onPaired={paired} disabled={waiting} />}
       {(status === 'signedOut' || (ready && !connected)) && (
         <a href="/telegram#alerts" className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info underline underline-offset-4">
-          New to Telegram? See the setup guide
+          Set up Lyra on Telegram
         </a>
       )}
       {ready && (

@@ -860,7 +860,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
                       What can I do? <ChevronDown aria-hidden size={ICON.small} className="group-open:rotate-180" />
                     </summary>
-                    <p>Explore signals, understand a score or check upcoming events. Pick a question below to start.</p>
+                    <p>Explore signals, understand a score or check upcoming events.</p>
                     <p className="mt-2">On Telegram, read market updates, connect alerts or join a friend’s private circle.</p>
                     {commandGuide}
                   </details>

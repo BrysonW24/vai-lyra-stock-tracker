@@ -54,10 +54,10 @@ it('groups every public command, keeps owner tools private and copies without se
   for (const { command } of menuFor('default')) expect(screen.getAllByText('/' + command).length).toBeGreaterThan(0);
   expect(screen.getByText('/status').closest('details')?.open).toBe(true);
   expect(screen.getByText('/level').closest('details')?.textContent).toContain('Link your account');
-  expect(screen.getByText('/world').closest('details')?.textContent).toContain('Invitation only');
+  expect(screen.getByText('/world').closest('details')?.textContent).toContain('invite-only');
   expect(screen.queryByText('/announce')).toBeNull();
   fireEvent.click(screen.getByLabelText('Copy /status'));
-  await screen.findByText('Copied. Paste in Telegram.');
+  await screen.findByText('Copied for Telegram');
   expect(writeText).toHaveBeenCalledWith('/status');
   expect(screen.getByRole('link', { name: 'Open Telegram' }).getAttribute('href')).toBe('https://t.me/lyra_test_bot');
 });

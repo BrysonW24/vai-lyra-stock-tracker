@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
     if (soloMode && screen === '/account/notifications' && last?.role === 'user' && asksAboutDelivery(last.content)) {
       return NextResponse.json({
         ok: true,
-        text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram. For delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
+        text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram.\n\nFor delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
       });
     }
 
@@ -203,9 +203,9 @@ export async function POST(request: NextRequest) {
         ok: true,
         guide: 'telegram',
         text: [
-          ...(guide === 'lyra' ? ['Ask me to explain a score, compare signals or find upcoming events. Try “What moved the market today?”'] : []),
-          'On Telegram, send /today for the latest market read or /status to check your connection. Neither needs a Lyra account.',
-          soloMode ? 'For personal alerts, use /connect with an account on the main Lyra site. Solo cannot send alerts.' : 'Link your account with /connect for personal alerts, then try /level or /week.',
+          ...(guide === 'lyra' ? ['Ask me to explain a score, compare signals or find upcoming events.'] : []),
+          'On Telegram, send /today for the latest market read or /status to check your connection.\nNeither needs a Lyra account.',
+          soloMode ? 'For personal alerts, use /connect with an account on the main Lyra site.\nSolo cannot send alerts.' : 'Link your account with /connect for personal alerts, then try /level or /week.',
           'Invited friends can ask questions in the private circle and choose topics with /topics.',
         ].join('\n\n'),
       });
