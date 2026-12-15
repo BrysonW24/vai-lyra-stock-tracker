@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.366.0',
+    date: '2026-12-16',
+    title: 'Three short Telegram briefings',
+    highlights: [
+      'An optional Sydney schedule groups news, filings and market themes into morning and evening messages, with a shortlist of stocks near recent lows at noon.',
+      'The schedule replaces individual stock alerts and keeps Telegram quiet between briefings.',
+    ],
+  },
+  {
     version: '0.365.0',
     date: '2026-12-16',
     title: 'A shorter welcome',
