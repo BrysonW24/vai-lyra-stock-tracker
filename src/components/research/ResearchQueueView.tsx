@@ -1,13 +1,15 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Bookmark, Trash2 } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import { loadQueue, QUEUE_EVENT, removeSaved, updateNote, type SavedItem } from '@/lib/research-queue';
-import { TickerLogo } from '@/components/TickerLogo';
+import { Action, HeadlineFigure, IconTile, ListCard, RowActions, SourceLine, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
+import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
+import { companyLine } from '@/lib/group-names';
+import { currencyForSymbol } from '@/lib/symbols';
 import { priceSinceSaved } from '@/lib/saved-price-since';
 import type { Split } from '@/lib/holding-splits';
-import { formatSignedNumber, formatSignedPercent, relativeTime, toneClass } from '@/lib/format';
+import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
 
 export interface CurrentSnapshot {
   score: number;
@@ -16,6 +18,7 @@ export interface CurrentSnapshot {
   /** When the close was read. A split is counted only if it took effect by that session. */
   closeAt?: string;
   companyName: string;
+  group?: string;
   status: string;
 }
 
@@ -57,7 +60,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
       .then((body: { actions?: Record<string, { splits?: Split[] } | null> } | null) => {
         if (!live) return;
         const next: Record<string, Split[]> = {};
-        for (const [symbol, actions] of Object.entries(body?.actions ?? {})) if (actions) next[symbol] = actions.splits ?? [];
+        for (const [symbol, actions] of Object.entries(body?.actions ?? {})) if (Array.isArray(actions?.splits)) next[symbol] = actions.splits;
         setSplits(next);
       })
       // The request itself failed: no name's history was read.
@@ -72,87 +75,105 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
 
   if (items.length === 0) {
     return (
-      <section className="terminal-panel rounded-panel p-5 text-center">
-        <Bookmark className="mx-auto text-ink-dim" size={22} />
-        <p className="mt-2 text-sm font-semibold text-ink">Nothing saved yet</p>
-        <p className="mx-auto mt-1 max-w-sm text-xs leading-snug text-ink-3">
-          Open any ticker and tap <span className="text-accent">Save</span> (the bookmark). Saved names appear here, and Lyra shows
-          what has changed since you saved them - score, price, and your own notes.
-        </p>
-        <Link href="/radar" className="mt-2 inline-flex min-h-11 items-center px-3 text-xs font-semibold text-accent underline underline-offset-2">
-          Find a name on the Radar
-        </Link>
-      </section>
+      <>
+        <section className="terminal-panel grid justify-items-center rounded-panel p-[24px] text-center">
+          <IconTile icon={Bookmark} />
+          <p className="mt-[10px] text-body font-semibold text-ink">Nothing saved yet</p>
+          <p className="mt-1 text-sub text-ink-3">Save a name to see what changes after.</p>
+          <Action wide href="/radar" className="mt-[16px] max-w-sm">Find a name</Action>
+        </section>
+        <SourceLine words="Tap the bookmark on any name to save it." />
+      </>
     );
   }
 
+  const rows = items.map((item) => {
+    const cur = current[item.symbol];
+    const scoreSince = cur && Number.isFinite(cur.score) && item.savedScore != null && Number.isFinite(item.savedScore)
+      ? cur.score - item.savedScore
+      : null;
+    return { item, cur, scoreSince };
+  });
+  // Never advertise a partial count when a saved score or the corresponding scan is missing.
+  const improved = rows.every(({ scoreSince }) => scoreSince !== null)
+    ? rows.filter(({ scoreSince }) => scoreSince !== null && scoreSince > 0).length
+    : null;
+
   return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="border-b border-line px-3 py-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Saved · {items.length}</p>
-        <p className="mt-0.5 font-mono text-[10px] text-ink-2">Saved ideas, and what has changed since you saved them.</p>
-      </div>
-      <div className="divide-y divide-line">
-        {items.map((item) => {
-          const cur = current[item.symbol];
-          const scoreSince = cur && item.savedScore != null ? cur.score - item.savedScore : null;
+    <>
+      <HeadlineFigure value={String(items.length)} unit="saved" tags={improved === null ? null : <Tag kind={improved ? 'good' : 'info'}>{`${improved} improved`}</Tag>} />
+      <ListCard label="Saved names">
+        {rows.map(({ item, cur, scoreSince }) => {
           const history = splits?.[item.symbol] ?? null;
           const priceSince = cur && item.savedPrice ? priceSinceSaved(item.symbol, cur.close, item.savedPrice, item.savedAt, history, cur.closeAt) : null;
-          // The split history could not be read, so a change in price may be a split. Say so; do not
-          // leave the figure out without a word, and do not show one that may be wrong.
           const priceNotChecked = Boolean(cur && item.savedPrice) && splitReadEnded && history === null;
+          const day = shortDay(item.savedAt);
+          const company = cur?.companyName || item.label;
           return (
-            <div key={item.symbol} className="px-3 py-2.5">
-              <div className="flex items-center gap-2">
-                <TickerLogo symbol={item.symbol} companyName={item.label} size={16} />
-                <Link prefetch={false} href={`/tickers/${item.symbol}?view=setup`} className="font-mono text-[12px] font-semibold text-ink">
-                  {item.symbol}
-                </Link>
-                {cur && <span className="font-mono text-[10px] text-ink-2">{cur.score}/100</span>}
-                <span className="ml-auto font-mono text-[9px] text-ink-dim">saved {relativeTime(item.savedAt)}</span>
-                <button
-                  type="button"
-                  onClick={() => removeSaved(item.symbol)}
-                  aria-label={`Remove ${item.symbol}`}
-                  className="text-ink-dim transition hover:text-negative"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-
-              <p className="mt-1 font-mono text-[10px] text-ink-3">
-                Since saved:{' '}
-                {scoreSince != null ? (
-                  <span className={toneClass(scoreSince)}>score {formatSignedNumber(scoreSince, 0)}</span>
-                ) : (
-                  <span>score n/a</span>
-                )}
-                {priceSince != null && (
-                  <>
-                    {' · '}
-                    <span className={toneClass(priceSince)}>{formatSignedPercent(priceSince)} price</span>
-                  </>
-                )}
-                {priceNotChecked && (
-                  <>
-                    {' · '}
-                    <span title="Lyra could not read this name's share-split history, so a change in price since you saved it might be a split. The figure is held back, not checked.">
-                      price change not checked
-                    </span>
-                  </>
-                )}
-              </p>
-
-              <input
-                defaultValue={item.note ?? ''}
-                placeholder="Add a note..."
-                onBlur={(e) => updateNote(item.symbol, e.target.value)}
-                className="mt-1.5 w-full rounded-cell border border-line bg-chrome px-2 py-1 text-[11px] text-ink-title outline-none placeholder:text-ink-dim focus:border-blue-focus/40"
-              />
-            </div>
+            <TickerRow
+              key={item.symbol}
+              symbol={item.symbol}
+              company={companyLine(company === item.symbol ? null : company, cur?.group)}
+              href={`/tickers/${item.symbol}?view=setup`}
+              prefetch={false}
+              score={cur && Number.isFinite(cur.score) ? cur.score : undefined}
+              word="inside"
+              below={
+                <>
+                  <p className="mt-[8px] text-sub text-ink-2">
+                    Since you saved it:{' '}
+                    {scoreSince != null ? <span className={toneClass(scoreSince)}>score {formatSignedNumber(scoreSince, 0)}</span> : 'score n/a'}
+                    {priceSince != null && <> · <span className={toneClass(priceSince)}>{formatSignedPercent(priceSince)} price</span></>}
+                    {priceNotChecked && <> · <span title="Lyra could not read this name's share-split history, so the price change is hidden.">price change not checked</span></>}
+                  </p>
+                  <p className="mt-[2px] break-words text-xs text-ink-3">Saved {day}{item.note && ` · “${item.note}”`}</p>
+                </>
+              }
+              opened={
+                <>
+                  <Snapshot label={`When saved, ${day}`} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} />
+                  <Snapshot label={cur?.closeAt ? `Scan, ${shortDay(cur.closeAt)}` : 'Now'} symbol={item.symbol} score={cur?.score} price={cur?.close} />
+                  {priceNotChecked && <p className="text-xs text-ink-3">Split history unavailable. A split could explain a difference between these two prices.</p>}
+                  {history && history.length > 0 && priceSince != null && <p className="text-xs text-ink-3">The change accounts for share splits. Prices are shown as recorded.</p>}
+                  <label className="my-1 min-w-0">
+                    <span className={fieldLabelClass}>Note</span>
+                    <input
+                      defaultValue={item.note ?? ''}
+                      placeholder="Add a note..."
+                      onBlur={(e) => updateNote(item.symbol, e.target.value)}
+                      className={compactFieldClass}
+                    />
+                  </label>
+                  <RowActions>
+                    <TextAction label="Open Watchlist" href="/watchlist#watch-rule" />
+                    <TextAction label="Remove" ariaLabel={`Remove ${item.symbol}`} danger onClick={() => removeSaved(item.symbol)} />
+                  </RowActions>
+                </>
+              }
+            />
           );
         })}
-      </div>
-    </section>
+      </ListCard>
+      <SourceLine words="Saved on this device · Scores from the latest available scan." />
+    </>
+  );
+}
+
+function shortDay(stamp: string) {
+  return Number.isFinite(Date.parse(stamp))
+    ? new Date(stamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })
+    : 'date unavailable';
+}
+
+function Snapshot({ label, symbol, score, price }: { label: string; symbol: string; score?: number; price?: number }) {
+  const figures = [
+    Number.isFinite(score) ? `score ${score}` : null,
+    price && price > 0 ? formatCurrency(price, currencyForSymbol(symbol)) : null,
+  ].filter(Boolean);
+  return (
+    <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className="text-ink-3">{label}</span>
+      <b className="break-words tabular-nums">{figures.join(' · ') || 'Unavailable'}</b>
+    </p>
   );
 }

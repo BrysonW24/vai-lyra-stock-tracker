@@ -130,6 +130,39 @@ describe('POST /api/ai/chat with the free pool', () => {
     }
   });
 
+  it('stops an explicit AI-off request before model dispatch even with a reader key', async () => {
+    const reply = await ask('What does the scan show?', { ai: { ...AI, mode: 'off', apiKey: 'synthetic-reader-key' } });
+    expect(reply).toEqual({ ok: false, reason: 'disabled' });
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+    expect(mocks.recordAiRun).not.toHaveBeenCalled();
+  });
+
+  it('keeps Solo without a key and explicit free on figures after exhaustion even if chat permits paid fallback', async () => {
+    // Force the riskier configuration. The normal open-only switch would mask a missing route fence.
+    mocks.chatMode = 'paid';
+    vi.stubEnv('OPENAI_API_KEY', 'test-house-key');
+    vi.stubEnv('LYRA_OPEN_FIRST', '1');
+    mocks.answerWith.mockResolvedValue(failed('free_pool_exhausted', 'free_pool'));
+    try {
+      for (const signedIn of [false, true]) {
+        mocks.authenticated = signedIn;
+        mocks.aiIncluded = signedIn;
+        const ai = signedIn ? { ...AI, mode: 'free', apiKey: 'synthetic-reader-key' } : AI;
+        const reply = await ask('What does the scan show?', { ai });
+        expect(reply).toMatchObject({ ok: true, figuresOnly: true });
+        const credentials = mocks.answerWith.mock.calls.at(-1)?.[0];
+        expect(credentials).toMatchObject({ source: 'free_pool', apiKey: '' });
+        expect(credentials).not.toHaveProperty('houseFallback');
+      }
+      expect(mocks.answerWith).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllEnvs();
+      mocks.authenticated = false;
+      mocks.aiIncluded = false;
+      mocks.chatMode = null;
+    }
+  });
+
   it('keeps explicit free mode isolated from entitled house and client keys', async () => {
     mocks.authenticated = true;
     mocks.aiIncluded = true;

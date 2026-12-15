@@ -1,53 +1,50 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import {
-  ArrowRight,
-  BriefcaseBusiness,
-  GraduationCap,
-  Radar,
-  Sparkles,
-  X,
-} from 'lucide-react';
-import { shouldAutoOpenProductTour, TOUR_SEEN_KEY } from '@/lib/product-tour';
+import { Gauge, House, Sparkles } from 'lucide-react';
+import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
+import { markProductTourSeen, shouldAutoOpenProductTour, TOUR_SEEN_KEY } from '@/lib/product-tour';
 import { SOLO_SCORED } from '@/lib/onboarding';
-import { TAP } from '@/lib/tap';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { IconTile } from '@/components/ScreenKit';
 import { useModalDialog } from '@/components/useModalDialog';
 
-/**
- * First-run product tour - a sequence of modern glass flashcards that walk a new user
- * through what's around (4 short steps). Shows once (localStorage), can be skipped any time,
- * and never blocks the app. A "Take a tour" entry point can re-open it by clearing the
- * flag, but by default it self-dismisses after the first run.
- */
+const STEPS = [
+  { icon: House, group: 'desk', title: 'This is Home', body: ['Your names come first.'] },
+  { icon: Gauge, group: 'research', title: 'Each name gets a score', body: ['From 0 to 100.', 'Higher means more signs of a recovery.'] },
+  { icon: Sparkles, group: 'learn', title: 'Ask anything', body: ['Tap Ask for a plain answer about any name.'] },
+] as const;
 
-type IconType = typeof Sparkles;
-
-interface TourStep {
-  icon: IconType;
-  title: string;
-  body: string;
-  href?: string;
-  hrefLabel?: string;
-}
-
-const STEPS: TourStep[] = [
-  { icon: Sparkles, title: 'Welcome to Lyra', body: 'This is Home. It shows how your book is doing and the setups turning up, in plain English, and nothing here places a trade.' },
-  { icon: BriefcaseBusiness, title: 'Your book', body: 'Add what you own in Portfolio and what you follow in Watchlist, and Home starts to talk about your names.', href: '/portfolio', hrefLabel: 'Open Portfolio' },
-  { icon: Radar, title: 'Setups worth a look', body: 'Each US name in the scan, about twice an hour, is scored 0-100 from hard maths - RSI, MACD, trend, volume, price location. Ranked so you always know what deserves attention.' },
-  { icon: GraduationCap, title: 'Ask and learn', body: 'Tap Ask Lyra with a question, or open Education to see what each number means. This tour is always under your account menu as Take the tour.', href: '/education', hrefLabel: 'Open Education' },
-];
-
-/** Opens the tour again from anywhere: the account menu's "Take the tour". */
 export const OPEN_TOUR_EVENT = 'lyra:tour-open';
 export const CLOSE_TOUR_EVENT = 'lyra:tour-close';
 export const TOUR_REPLAY_KEY = 'lyra.tourReplay';
 
+/** A window in the dimmer over the real Ask tab. The overlay still catches taps there. */
+function AskSpotlight() {
+  const [tab, setTab] = useState<DOMRect | null>(null);
+  useEffect(() => {
+    const update = () => {
+      const buttons = document.querySelectorAll('button[aria-label="Ask Lyra"]');
+      const box = Array.from(buttons, (b) => b.getBoundingClientRect()).find((b) => b.width && b.height);
+      setTab(box ?? null);
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return tab ? (
+    <div aria-hidden className="pointer-events-none fixed rounded-control border-2 border-blue bg-blue-tint/20 shadow-[0_0_0_200vmax_rgb(0_0_0/40%)]"
+      style={{ left: tab.left, top: tab.top, width: tab.width, height: tab.height }} />
+  ) : <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/40" />;
+}
+
+/** Shown once per device, or replayed on request from the profile menu. */
 export function ProductTour() {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
+  const card = useRef<HTMLDivElement>(null);
+  const forward = useRef<HTMLButtonElement>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const openAgain = () => {
@@ -57,103 +54,101 @@ export function ProductTour() {
     };
     try {
       const seen = window.localStorage.getItem(TOUR_SEEN_KEY) === 'true';
-      // "Take the tour" from another page leaves a note here, then comes Home.
       const replay = window.localStorage.getItem(TOUR_REPLAY_KEY) === 'true';
       if (replay) window.localStorage.removeItem(TOUR_REPLAY_KEY);
-      if (replay || shouldAutoOpenProductTour(seen)) {
-        setOpen(true);
-        window.dispatchEvent(new Event(OPEN_TOUR_EVENT + ':shown'));
-      }
+      if (replay || shouldAutoOpenProductTour(seen)) openAgain();
     } catch {
-      /* ignore */
+      // A reader with storage disabled can still replay the tour from Home.
     }
     window.addEventListener(OPEN_TOUR_EVENT, openAgain);
     return () => window.removeEventListener(OPEN_TOUR_EVENT, openAgain);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    // Ignore requests from shortcuts behind the dialog. There is nothing to replay on Done.
+    const blockLauncher = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener(OPEN_LAUNCHER_EVENT, blockLauncher, true);
+    return () => window.removeEventListener(OPEN_LAUNCHER_EVENT, blockLauncher, true);
+  }, [open]);
+
   function close() {
     setOpen(false);
-    try {
-      window.localStorage.setItem(TOUR_SEEN_KEY, 'true');
-    } catch {
-      /* ignore */
-    }
+    markProductTourSeen();
     window.dispatchEvent(new Event(CLOSE_TOUR_EVENT));
   }
 
-  // Keyboard (audit V4-159): focus starts on the tour's main button and stays inside the card,
-  // Escape skips the tour like every other panel, and focus goes back to where it was.
-  const cardRef = useRef<HTMLDivElement>(null);
-  const forwardRef = useRef<HTMLButtonElement>(null);
-  useModalDialog({ open, container: cardRef, initialFocus: forwardRef, onEscape: close });
-
+  useModalDialog({ open, container: card, initialFocus: forward, onEscape: close });
   if (!open) return null;
 
-  const shown = STEPS[index];
-  const step =
-    shown.title === 'Setups worth a look' && !isSupabaseConfigured()
-      ? { ...shown, body: `Lyra scores ${SOLO_SCORED}. Each score is 0-100 from hard maths - RSI, MACD, trend, volume, price location - and ranked.` }
-      : shown;
-  const isLast = index === STEPS.length - 1;
-  const Icon = step.icon;
+  const step = STEPS[index];
+  const last = index === STEPS.length - 1;
+  function move(by: number) {
+    setIndex((i) => Math.max(0, Math.min(STEPS.length - 1, i + by)));
+    forward.current?.focus();
+  }
 
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-end justify-center bg-ground/70 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:place-items-center sm:pb-0">
+    <div className="fixed inset-0 z-[90] flex items-end justify-center overflow-hidden px-[10px] pb-[calc(84px+env(safe-area-inset-bottom))] sm:items-center sm:pb-0">
+      {last ? <AskSpotlight /> : <div aria-hidden className="absolute inset-0 bg-black/40" />}
       <div
-        ref={cardRef}
+        ref={card}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="tour-step-title"
-        className="w-full max-w-md overflow-hidden rounded-panel border border-line-strong bg-panel-deep/95 shadow-2xl backdrop-blur"
+        aria-labelledby="tour-progress"
+        aria-describedby="tour-step-title tour-step-body"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            move(e.key === 'ArrowLeft' ? -1 : 1);
+          }
+        }}
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          start.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchEnd={(e) => {
+          const from = start.current;
+          start.current = null;
+          const to = e.changedTouches[0];
+          if (from && to && to.clientX - from.x > Math.max(44, Math.abs(to.clientY - from.y))) move(-1);
+        }}
+        onTouchCancel={() => { start.current = null; }}
+        className="terminal-panel relative max-h-[calc(100dvh-96px-env(safe-area-inset-bottom))] w-full max-w-md touch-pan-y overflow-y-auto rounded-panel bg-panel p-[16px] shadow-xl sm:max-h-[90dvh]"
       >
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">
-            <Sparkles size={13} className="text-accent" /> Quick tour
-          </span>
-          <button type="button" onClick={close} aria-label="Skip tour" className={`grid h-11 w-11 place-items-center rounded text-ink-3 transition hover:text-ink sm:h-7 sm:w-7 ${TAP}`}>
-            <X size={15} />
-          </button>
-        </div>
-
-        <div className="px-5 py-6">
-          <span className="grid h-11 w-11 place-items-center rounded-cell border border-accent-border/50 bg-accent-tint/80 text-accent">
-            <Icon size={20} />
-          </span>
-          <h2 id="tour-step-title" className="mt-4 text-lg font-semibold text-ink">{step.title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-2">{step.body}</p>
-
-          {step.href && (
-            <Link href={step.href} onClick={close} className={`mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline ${TAP}`}>
-              {step.hrefLabel} <ArrowRight size={13} />
-            </Link>
+        <div className="flex min-h-[44px] items-center justify-between">
+          <IconTile icon={step.icon} group={step.group} row />
+          {!last && (
+            <button type="button" aria-label="Skip tour" onClick={close}
+              className="min-h-[44px] min-w-[44px] rounded-control border border-line-strong bg-panel px-[16px] text-body font-medium text-ink hover:bg-well">
+              Skip
+            </button>
           )}
         </div>
-
-        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
-          <div className="flex items-center gap-1.5">
-            {STEPS.map((_, i) => (
-              <span
-                key={i}
-                className={`h-1.5 rounded-full transition-all ${i === index ? 'w-5 bg-accent' : 'w-1.5 bg-line-strong'}`}
-              />
+        <div aria-live="polite" aria-atomic="true">
+          <p id="tour-progress" className="sr-only">Quick tour, {index + 1} of {STEPS.length}</p>
+          <h2 id="tour-step-title" className="mt-[8px] text-title font-bold tracking-[-0.01em] text-ink">{step.title}</h2>
+          <div id="tour-step-body" className="mt-[8px] text-body text-ink-2">
+            {step.body.map((line) => <p key={line}>{line}</p>)}
+            {index === 1 && (
+              <p className="mt-[8px] text-xs text-ink-3">
+                {isSupabaseConfigured()
+                  ? 'Each US name in the scan, about twice an hour, gets a score.'
+                  : `Lyra scores ${SOLO_SCORED}.`}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="mt-[16px] flex items-center justify-between gap-3">
+          <div aria-hidden className="flex gap-[6px]">
+            {STEPS.map(({ title }, i) => (
+              <span key={title} className={`h-[8px] rounded-full ${i === index ? 'w-[22px] bg-blue' : 'w-[8px] bg-well'}`} />
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            {index > 0 && (
-              <button type="button" onClick={() => setIndex((i) => i - 1)} className={`rounded-cell border border-line-strong bg-panel px-3 py-1.5 text-xs text-ink-2 transition hover:text-ink ${TAP}`}>
-                Back
-              </button>
-            )}
-            {isLast ? (
-              <button ref={forwardRef} type="button" onClick={close} className={`rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint ${TAP}`}>
-                Finish
-              </button>
-            ) : (
-              <button ref={forwardRef} type="button" onClick={() => setIndex((i) => i + 1)} className={`inline-flex items-center gap-1 rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint ${TAP}`}>
-                Next <ArrowRight size={13} />
-              </button>
-            )}
-          </div>
+          <button ref={forward} type="button" onClick={() => last ? close() : move(1)}
+            className="min-h-[44px] min-w-[44px] rounded-control bg-[image:var(--lyra-brand-gradient)] px-[16px] py-[6px] text-body font-semibold text-[color:var(--lyra-on-brand)]">
+            {last ? 'Done' : 'Next'}
+          </button>
         </div>
       </div>
     </div>

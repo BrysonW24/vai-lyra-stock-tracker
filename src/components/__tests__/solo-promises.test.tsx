@@ -37,13 +37,13 @@ describe('Solo promises nothing it cannot do', () => {
   it('offers no alert setup in Solo, and offers it with a backend', () => {
     solo();
     render(<SimpleSetup status={status} />);
-    expect(screen.queryByText('Turn on alerts')).toBeNull();
+    expect(screen.queryByText('Alert channels and times')).toBeNull();
     expect(screen.getByText('0 of 3 done')).toBeTruthy();
     cleanup();
 
     configured();
     render(<SimpleSetup status={status} />);
-    expect(screen.getByText('Turn on alerts')).toBeTruthy();
+    expect(screen.getByText('Alert channels and times')).toBeTruthy();
   });
 
   it('shows no price-alert chips on the watchlist in Solo', () => {

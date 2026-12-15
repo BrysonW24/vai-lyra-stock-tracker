@@ -36,15 +36,9 @@ const momentum = Object.fromEntries(demoDashboardData.signals.map((s) => [s.symb
 
 /** The themes list as the page builds it. */
 function radar() {
-  const themes = getThemes();
-  const topBySlug: Record<string, { symbol: string; total: number }[]> = {};
-  const latestEventBySlug: Record<string, { summary: string; date: string } | null> = {};
-  for (const theme of themes) {
-    topBySlug[theme.slug] = scoreThemeCompanies(theme.slug, momentum).slice(0, 3).map((c) => ({ symbol: c.symbol, total: c.score.total }));
-    const latest = getCapitalEvents(theme.slug)[0];
-    latestEventBySlug[theme.slug] = latest ? { summary: latest.summary, date: latest.date } : null;
-  }
-  return render(<ThemeRadar themes={themes} topBySlug={topBySlug} latestEventBySlug={latestEventBySlug} />);
+  const view = render(<ThemeRadar themes={getThemes()} newest={getCapitalEvents().slice(0, 8)} />);
+  fireEvent.click(view.getByRole('button', { name: `Show all ${getThemes().length}` }));
+  return view;
 }
 /** One theme's dossier as its page builds it, with every closed row opened. */
 function dossier(slug: string) {
@@ -116,7 +110,7 @@ describe('/themes on a phone', () => {
     const { container } = radar();
     expect(container.querySelectorAll('a[href^="/themes/"]').length).toBe(slugs.length);
     expect(textUnder12(container)).toEqual([]);
-    expect(container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(20);
+    expect(container.querySelectorAll('a[href^="/themes/"] .text-xs').length).toBeGreaterThanOrEqual(slugs.length);
     expect(cutShort(container)).toEqual([]);
     expect(smallTargets(container)).toEqual([]);
   });
@@ -136,11 +130,17 @@ describe('a theme dossier on a phone', () => {
 });
 
 describe('labels and names that must fit on a phone', () => {
-  it('lists each theme card figure as a row, not three tiles across', () => {
+  it('shows one score per row and keeps all six readings on the opened theme', () => {
     const { container } = radar();
-    const threeAcross = [...container.querySelectorAll('.grid')].filter((el) => classesOf(el).includes('grid-cols-3') && !classesOf(el).includes('max-md:grid-cols-1'));
-    expect(threeAcross.map((el) => el.textContent?.slice(0, 40))).toEqual([]);
-    expect(container.querySelectorAll('.grid.grid-cols-3').length).toBeGreaterThan(3);
+    for (const row of container.querySelectorAll('a[href^="/themes/"]')) {
+      expect(row.querySelectorAll('.tabular-nums')).toHaveLength(1);
+      expect(row.querySelector('.grid-cols-3')).toBeNull();
+    }
+    const opened = dossier('agi-infrastructure');
+    for (const label of ['Price momentum', 'Capital going in', 'Policy support', 'Room for small companies', 'Crowding', 'News']) {
+      expect(opened.container.textContent).toContain(label);
+    }
+    expect(opened.container.querySelector('a[href="/supply-chain?theme=agi-infrastructure"]')).toBeTruthy();
   });
 
   it('shows the dossier scores two across and gives a company name its own line', () => {
@@ -168,4 +168,20 @@ describe('labels and names that must fit on a phone', () => {
     const { container } = dossier(slugs[0]);
     expect(container.textContent).toContain(`This dossier was written up to ${RESEARCH_AS_OF}. Its scores run 0 to 100.`);
   });
+});
+
+it('ranks six themes by the selected reading and keeps the order when expanded', () => {
+  const themes = getThemes();
+  const view = render(<ThemeRadar themes={themes} />);
+  const paths = () => [...view.container.querySelectorAll('a[href^="/themes/"]')].map((a) => a.getAttribute('href'));
+  for (const [button, compare] of [
+    ['Highest score', (a, b) => b.confidence - a.confidence],
+    ['Most capital', (a, b) => b.capitalFlow - a.capitalFlow],
+    ['Least crowded', (a, b) => a.crowdingRisk - b.crowdingRisk],
+  ] as [string, (a: typeof themes[number], b: typeof themes[number]) => number][]) {
+    fireEvent.click(view.getByRole('button', { name: button }));
+    expect(paths()).toEqual([...themes].sort(compare).slice(0, 6).map((t) => `/themes/${t.slug}`));
+  }
+  fireEvent.click(view.getByRole('button', { name: `Show all ${themes.length}` }));
+  expect(paths()).toEqual([...themes].sort((a, b) => a.crowdingRisk - b.crowdingRisk).map((t) => `/themes/${t.slug}`));
 });

@@ -45,7 +45,7 @@ const GATE_QUESTION: Question = {
 };
 
 // Shown when the user HAS traded - the original operator questions.
-const EXPERIENCED_QUESTIONS: Question[] = [
+export const EXPERIENCED_QUESTIONS: Question[] = [
   {
     key: 'experienceLevel',
     prompt: 'How experienced are you?',

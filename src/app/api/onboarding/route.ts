@@ -17,6 +17,8 @@ interface OnboardingRequest {
   completionPct?: number;
   capital?: CapitalContext;
   alerts?: AlertPreferences;
+  /** First run asks only about name alerts and strong setups, never the detailed switches. */
+  firstAlerts?: boolean;
   strategy?: StrategySelection;
   /** The device's IANA zone - quiet hours are evaluated in it. */
   timezone?: string;
@@ -88,6 +90,10 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as OnboardingRequest;
 
     const { profile, capital, strategy } = body;
+    if (body.firstAlerts === true && (!body.alerts ||
+      [body.alerts.strongSetupAlerts, body.alerts.watchlistTriggerAlerts, body.alerts.portfolioRiskAlerts].some(value => typeof value !== 'boolean'))) {
+      return NextResponse.json({ ok: false, error: 'Choose the alerts you want.' }, { status: 400 });
+    }
     if (!profile && !capital && !strategy && !body.alerts) {
       return NextResponse.json({ ok: false, error: 'Nothing to save' }, { status: 400 });
     }
@@ -140,18 +146,19 @@ export async function POST(request: NextRequest) {
     }
 
     // Base currency lives in profiles (the table the cross-currency trade guard reads). Capturing it
-    // here means a new AU user's AUD trades work without first visiting Account settings. Best-effort:
+    // here means a new AU user's AUD trades work without first visiting Account settings. On failure the setup stays open for a retry:
     // the profiles row exists from the signup trigger, so this only updates the one column.
     if (body.capital?.baseCurrency) {
       const { error: currencyError } = await supabase
         .from('profiles')
         .update({ base_currency: body.capital.baseCurrency, updated_at: new Date().toISOString() })
         .eq('id', user.id);
-      if (currencyError) console.warn('Failed to save base currency:', currencyError.message);
+      if (currencyError) return NextResponse.json({ ok: false, error: 'Could not save your currency.' }, { status: 400 });
     }
 
     if (body.alerts) {
       const timezone = validTimezone(body.timezone);
+      const namesOn = body.alerts.strongSetupAlerts || body.alerts.watchlistTriggerAlerts || body.alerts.portfolioRiskAlerts;
       const { error: alertsError } = await supabase
         .from('user_alert_preferences')
         .upsert(
@@ -161,22 +168,30 @@ export async function POST(request: NextRequest) {
             strong_setup_enabled: body.alerts.strongSetupAlerts,
             portfolio_risk_enabled: body.alerts.portfolioRiskAlerts,
             watchlist_trigger_enabled: body.alerts.watchlistTriggerAlerts,
-            invalidation_enabled: body.alerts.signalInvalidationAlerts,
+
             // Left out when not sent: a second run on a browser that has not granted Push shows the
             // switch off by itself, and that must not be written over a saved "on".
             ...(typeof body.alerts.pushEnabled === 'boolean' ? { push_enabled: body.alerts.pushEnabled } : {}),
-            min_signal_score: body.alerts.minSignalScore ?? STRONG_SCORE,
-            paper_bot_alerts: body.alerts.paperBotAlerts,
-            order_approval_alerts: body.alerts.orderApprovalAlerts,
-            macro_alerts: body.alerts.macroAlerts,
-            theme_alerts: body.alerts.themeAlerts,
-            watchlist_movement_alerts: body.alerts.watchlistMovementAlerts,
-            portfolio_movement_alerts: body.alerts.portfolioMovementAlerts,
-            digest_enabled: Boolean(body.alerts.dailyDigest || body.alerts.hourlyDigest),
-            frequency: body.alerts.hourlyDigest ? 'hourly' : 'daily',
-            hourly_digest_enabled: body.alerts.hourlyDigest,
-            weekly_digest_enabled: true,
-            digest_time: body.alerts.digestTime || '08:00',
+            // One upsert records the mode and its switches. A network interruption must not leave
+            // the dispatch router using an older mode while the screen says setup is finished.
+            ...(body.firstAlerts === true ? {
+              alert_mode: namesOn ? 'live' : 'muted',
+              mute_all: !namesOn,
+            } : {
+              invalidation_enabled: body.alerts.signalInvalidationAlerts,
+              min_signal_score: body.alerts.minSignalScore ?? STRONG_SCORE,
+              paper_bot_alerts: body.alerts.paperBotAlerts,
+              order_approval_alerts: body.alerts.orderApprovalAlerts,
+              macro_alerts: body.alerts.macroAlerts,
+              theme_alerts: body.alerts.themeAlerts,
+              watchlist_movement_alerts: body.alerts.watchlistMovementAlerts,
+              portfolio_movement_alerts: body.alerts.portfolioMovementAlerts,
+              digest_enabled: Boolean(body.alerts.dailyDigest || body.alerts.hourlyDigest),
+              frequency: body.alerts.hourlyDigest ? 'hourly' : 'daily',
+              hourly_digest_enabled: body.alerts.hourlyDigest,
+              weekly_digest_enabled: true,
+              digest_time: body.alerts.digestTime || '08:00',
+            }),
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'user_id' },

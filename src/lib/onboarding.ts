@@ -135,6 +135,9 @@ export interface StrategySelection {
 }
 
 export interface OnboardingState {
+  /** Phone first run. Older resumable questionnaires keep their original step numbers. */
+  firstQuestion?: number;
+  firstAmounts?: Record<string, { quantity?: string; averageBuyPrice?: string }>;
   path: SetupPath;
   profile?: OperatorProfile;
   marketUniverse?: MarketUniverseSelection;

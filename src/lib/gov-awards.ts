@@ -26,6 +26,8 @@ export interface GovAward {
   theme: string;
   /** Pre-formatted amount with its own currency. */
   amount: string;
+  /** Unrounded USAspending amount for ordering. Absent on older cache entries. */
+  amountUsd?: number | null;
   /** ISO date the award was announced. */
   date: string;
   summary: string;

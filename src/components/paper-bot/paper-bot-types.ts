@@ -38,6 +38,7 @@ export interface Intent {
 }
 
 export interface Check {
+  detail?: string;
   id: string;
   label: string;
   severity: string;

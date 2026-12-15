@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Landmark } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import {
   daysUntil,
@@ -14,14 +14,22 @@ import {
   eventRiskClass,
   groupEventsByDate,
   type CalendarEvent,
+  type EventType,
 } from '@/lib/calendar';
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
+import { Action, EmptyState, IconTile, ListCard, SourceLine } from '@/components/ScreenKit';
+import { dayLabel, DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { TickerLogo } from '@/components/TickerLogo';
+import { eventInZone } from './event-time';
 import { DataMark } from '@/components/phone/DataLabel';
 
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 
 interface CalendarViewProps {
+  zone?: string;
+  holdingSymbols?: string[];
+  watchSymbols?: string[];
   ownSymbols?: string[];
   solo?: boolean;
   signals: SignalRow[];
@@ -34,17 +42,73 @@ interface CalendarViewProps {
   todayIso: string;
 }
 
-export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, ownSymbols, solo }: CalendarViewProps) {
-  const [viewMode, setViewMode] = useState<'agenda' | 'month'>('agenda');
-  const [filterType, setFilterType] = useState<string | null>(null);
+const TYPES: Record<EventType, string> = {
+  earnings: 'Earnings', macro: 'Economy', ipo: 'Listings', conference: 'Conferences',
+  product_launch: 'Product launches', investor_day: 'Investor days', options_expiry: 'Options expiry',
+};
+
+function chip(on: boolean) {
+  return `inline-flex items-center justify-center whitespace-nowrap rounded-full border px-[12px] text-sub min-h-11 max-md:min-h-11 ${on ? 'bg-blue-tint border-transparent font-semibold text-blue-info' : 'bg-panel border-line-strong text-ink-2 hover:bg-well'}`;
+}
+
+/** A swipe lands on the next Monday. Days without an event have no action. */
+function WeekStrip({ today, events, selected, onSelect }: {
+  today: string;
+  events: CalendarEvent[];
+  selected: string | null;
+  onSelect: (day: string | null) => void;
+}) {
+  const start = Date.parse(today);
+  const before = (new Date(start).getUTCDay() + 6) % 7;
+  const days = new Set(events.map((event) => event.date));
+  return (
+    <div aria-label="Weeks with upcoming events" role="group"
+      className="flex min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain max-[344px]:-mx-[10px] xl:hidden">
+      {Array.from({ length: Math.ceil((30 + before) / 7) }, (_, week) => (
+        <div key={week} className="grid w-full min-w-[308px] shrink-0 snap-start snap-always grid-cols-7">
+          {Array.from({ length: 7 }, (_, index) => {
+            const day = new Date(start + (week * 7 + index - before) * 86400000).toISOString().slice(0, 10);
+            const on = (selected ?? today) === day;
+            const hasEvents = days.has(day);
+            return (
+              <button key={day} type="button" aria-pressed={day === selected} aria-current={day === today ? 'date' : undefined}
+                disabled={!hasEvents} aria-label={`${dayLabel(day)}${hasEvents ? ', events' : ''}`}
+                onClick={() => onSelect(selected === day ? null : day)}
+                className={`grid min-h-[58px] min-w-11 justify-items-center gap-[2px] rounded-control py-[5px] text-xs ${on ? 'bg-blue-tint font-semibold text-blue-info' : 'text-ink-3 enabled:hover:bg-panel'}`}>
+                <span>{'MTWTFSS'[index]}</span>
+                <span className={`font-mono text-body font-semibold leading-none ${on ? '' : 'text-ink'}`}>{Number(day.slice(-2))}</span>
+                <span className={`h-[5px] w-[5px] rounded-full ${hasEvents ? 'bg-blue' : ''}`} />
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
+  const [month, setMonth] = useState(false);
+  const [filterType, setFilterType] = useState<string>('');
   const [showPortfolioOnly, setShowPortfolioOnly] = useState(ownSymbols !== undefined || !!solo);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const today = new Date(todayIso + 'T00:00:00Z');
-
-  const [deviceSymbols, setDeviceSymbols] = useState<string[]>([]);
+  const [local, setLocal] = useState<{ held: string[]; watched: string[] }>({ held: [], watched: [] });
+  useEffect(() => {
+    const wide = window.matchMedia?.('(min-width: 1280px)');
+    if (!wide) return;
+    const follow = () => setMonth(wide.matches);
+    follow();
+    wide.addEventListener?.('change', follow);
+    return () => wide.removeEventListener?.('change', follow);
+  }, []);
   useEffect(() => {
     if (!solo) return;
-    const sync = () => setDeviceSymbols([...loadLocalHoldings(), ...loadLocalWatchlist()].map((item) => item.symbol));
+    const sync = () => setLocal({
+      held: loadLocalHoldings().map((item) => item.symbol),
+      watched: loadLocalWatchlist().map((item) => item.symbol),
+    });
     sync();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
     window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
@@ -53,230 +117,119 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
       window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
     };
   }, [solo]);
-  const portfolioSymbols = new Set((solo ? deviceSymbols : ownSymbols ?? []).map((symbol) => symbol.toUpperCase()));
-
-  // Filter events based on active filters
-  const filteredEvents = allEvents.filter((event) => {
-    // Filter by type if selected
-    if (filterType && event.type !== filterType) {
-      return false;
-    }
-
-    // Filter by portfolio only
-    if (showPortfolioOnly && event.ticker !== null && !portfolioSymbols.has(event.ticker.toUpperCase())) {
-      return false;
-    }
-
-    // Include future and today
+  const held = solo ? local.held : holdingSymbols ?? [];
+  const watched = solo ? local.watched : watchSymbols ?? [];
+  const mine = new Set((solo ? [...held, ...watched] : ownSymbols ?? []).map((s) => s.toUpperCase()));
+  const { events, times } = useMemo(() => {
+    const placed = allEvents.map((event) => eventInZone(event, zone ?? DEFAULT_DAY_ZONE));
+    return { events: placed.map((item) => item.event), times: new Map(placed.map(({ event, time }) => [event.id, time])) };
+  }, [allEvents, zone]);
+  const filtered = events.filter((event) => {
+    if (filterType && event.type !== filterType) return false;
+    if (showPortfolioOnly && event.ticker && !mine.has(event.ticker.toUpperCase())) return false;
     const days = daysUntil(event.date, today);
-    return days >= 0 && days <= 29;
+    return days >= 0 && days < 30;
   });
-
-  // Find tickers with elevated event risk
-  // Never from the sample set: its dates are made up, so a risk alert built on them would be invented.
-  const elevatedRiskTickers = (source === 'sample' ? [] : signals)
-    .filter((signal) => {
-      // The warning covers the names the list below shows: never one the filter has hidden.
-      if (showPortfolioOnly && !portfolioSymbols.has(signal.symbol.toUpperCase())) return false;
-      const risk = eventRiskForTicker(signal.symbol, signals, allEvents, today);
-      return risk === 'elevated' || risk === 'moderate';
-    })
-    .sort((a, b) => {
-      const riskA = eventRiskForTicker(a.symbol, signals, allEvents, today);
-      const riskB = eventRiskForTicker(b.symbol, signals, allEvents, today);
-      // Sort "elevated" first, then "moderate"
-      if (riskA === 'elevated' && riskB !== 'elevated') return -1;
-      if (riskA !== 'elevated' && riskB === 'elevated') return 1;
-      return a.symbol.localeCompare(b.symbol);
-    });
+  const shown = selectedDay ? filtered.filter((event) => event.date === selectedDay) : filtered;
+  const byName = new Map(signals.map((signal) => [signal.symbol, signal]));
+  // Warnings use only visible, confirmed events. A made-up date cannot raise a warning.
+  const risks = (source === 'sample' ? [] : signals).flatMap((signal) => {
+    if (signal.sample) return [];
+    const risk = eventRiskForTicker(signal.symbol, signals, shown, today);
+    if (risk === 'low') return [];
+    const next = shown.find((event) => event.ticker === signal.symbol && event.importance === (risk === 'elevated' ? 'high' : 'medium'));
+    return next ? [{ symbol: signal.symbol, risk, days: daysUntil(next.date, today) }] : [];
+  }).sort((a, b) => a.risk.localeCompare(b.risk) || a.days - b.days);
+  function choose(type: string) {
+    setFilterType(type);
+    setSelectedDay(null);
+  }
+  function clear() {
+    choose('');
+    setShowPortfolioOnly(false);
+  }
+  const active = selectedEvent?.ticker?.toUpperCase();
+  const sourceTime = updatedAt && Number.isFinite(Date.parse(updatedAt))
+    ? zone ? new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(updatedAt)) : updatedAt.slice(0, 10)
+    : null;
+  const advanced = filterType && !['earnings', 'macro', 'ipo'].includes(filterType);
 
   return (
-    <div className="space-y-3 pb-20 md:pb-0">
-      {/* Event Risk Callout */}
-      {elevatedRiskTickers.length > 0 && (
-        <section className="terminal-panel rounded-panel border-l-4 border-negative p-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-negative">
-            ⚠ Event Risk Alert
-            {/* The "in Nd" chips below count down to re-anchored seed dates when the
-                calendar is the sample set - a risk alert must never imply a confirmed
-                date it does not have (2026-08-11 audit). */}
-            {source === 'sample' && (
-              <DataMark kind="sample" />
-            )}
-          </h2>
-          <p className="mt-2 text-xs text-ink-2">
-            {elevatedRiskTickers.length} ticker
-            {elevatedRiskTickers.length !== 1 ? 's have' : ' has'} active signals with upcoming high or medium importance
-            events within 7 days.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {elevatedRiskTickers.map((signal) => {
-              const risk = eventRiskForTicker(signal.symbol, signals, allEvents, today);
-              const upcomingEvent = allEvents.find(
-                (e) =>
-                  e.ticker === signal.symbol &&
-                  daysUntil(e.date, today) >= 0 &&
-                  daysUntil(e.date, today) <= 7 &&
-                  e.importance === 'high',
-              );
-              const days = upcomingEvent ? daysUntil(upcomingEvent.date, today) : null;
-
-              return (
-                <div
-                  key={signal.symbol}
-                  className={`rounded-cell border px-3 py-1 font-mono text-xs ${eventRiskClass(risk)}`}
-                >
-                  <span className="font-semibold">{signal.symbol}</span>
-                  {days !== null && <span className="ml-2 text-[10px] max-md:text-xs">in {days}d</span>}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Controls */}
-      <section className="terminal-panel rounded-panel p-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setViewMode(viewMode === 'agenda' ? 'month' : 'agenda')}
-              className="inline-flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:border-accent hover:text-accent max-md:min-h-11"
-            >
-              {viewMode === 'agenda' ? 'Month View' : 'Agenda View'}
-            </button>
-
-            <select
-              value={filterType || ''}
-              onChange={(e) => setFilterType(e.target.value || null)}
-              aria-label="Show event type"
-              className="rounded-cell border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:border-accent hover:text-accent max-md:min-h-11 max-md:text-base"
-            >
-              <option value="">All event types</option>
-              <option value="earnings">Earnings</option>
-              <option value="ipo">IPOs</option>
-              <option value="macro">Macro Events</option>
-              <option value="conference">Conferences</option>
-              <option value="product_launch">Product Launches</option>
-              <option value="investor_day">Investor Days</option>
-              <option value="options_expiry">Options Expiry</option>
-            </select>
-
-            <button
-              type="button"
-              aria-pressed={showPortfolioOnly}
-              onClick={() => setShowPortfolioOnly(!showPortfolioOnly)}
-              className={`inline-flex items-center gap-2 rounded-cell border px-3 py-1 font-mono text-xs transition max-md:min-h-11 ${
-                showPortfolioOnly
-                  ? 'border-accent-border bg-accent-tint text-accent'
-                  : 'border-line-strong bg-panel text-ink-2 hover:border-accent hover:text-accent'
-              }`}
-            >
-              {showPortfolioOnly ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
-              <span>My names</span>
-            </button>
-          </div>
-
-          <div className="text-right text-xs text-ink-3">
-            {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} upcoming
-            <span className="block font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-dim">
-              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Latest event source read ${updatedAt.slice(0, 10)}` : 'Event source read time not recorded'}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Agenda View */}
-      {viewMode === 'agenda' && (
-        <section className="terminal-panel rounded-panel overflow-hidden">
-          <div className="border-b border-line px-3 py-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Event Agenda</h2>
-            <p className="mt-1 font-mono text-xs text-ink-3">Grouped by date. Future events next 30 days.</p>
-          </div>
-
-          <div className="divide-y divide-line">
-            {groupEventsByDate(filteredEvents).length === 0 ? (
-              <div className="px-3 py-4">
-                <p className="text-xs text-ink-3">No events match filters.</p>
+    <div className="grid min-w-0 grid-cols-1 gap-[12px]">
+      <div className="flex min-w-0 gap-[6px] overflow-x-auto pb-[2px]" role="group" aria-label="Calendar filters">
+        <button type="button" className={chip(!showPortfolioOnly && !filterType)} aria-pressed={!showPortfolioOnly && !filterType} onClick={clear}>All</button>
+        <button type="button" className={chip(showPortfolioOnly)} aria-pressed={showPortfolioOnly}
+          onClick={() => { setSelectedDay(null); setShowPortfolioOnly(!showPortfolioOnly); }}>My names</button>
+        {(['earnings', 'macro', 'ipo'] as const).map((type) => (
+          <button key={type} type="button" className={chip(filterType === type)} aria-pressed={filterType === type}
+            onClick={() => choose(filterType === type ? '' : type)}>{TYPES[type]}</button>
+        ))}
+        <label className={`relative shrink-0 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue ${chip(!!advanced)}`}>
+          {advanced ? TYPES[filterType as EventType] : 'More'}
+          <select value={filterType} onChange={(e) => choose(e.target.value)} aria-label="Show event type"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 max-md:min-h-11 max-md:text-base">
+            <option value="">All event types</option>
+            {Object.entries(TYPES).map(([type, name]) => <option key={type} value={type}>{name}</option>)}
+          </select>
+        </label>
+        <button type="button" className={chip(month)} aria-pressed={month}
+          onClick={() => { setMonth(!month); setSelectedDay(null); }}>{month ? 'Agenda View' : 'Month View'}</button>
+      </div>
+      {!month && <WeekStrip today={todayIso} events={filtered} selected={selectedDay} onSelect={setSelectedDay} />}
+      {selectedDay && <button type="button" onClick={() => setSelectedDay(null)} className="min-h-11 justify-self-start text-sub text-blue-info">Show all dates</button>}
+      {risks.length > 0 && (
+        <section className="rounded-card bg-accent-tint px-[16px] py-[10px]">
+          <h2 className="text-sub font-semibold text-ink">Event Risk Alert</h2>
+          <p className="text-xs text-ink-2">Active setups with upcoming high or medium importance events within 7 days</p>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {risks.map(({ symbol, risk, days }) => (
+              <div key={symbol} className={`rounded-cell border px-2 py-1 font-mono text-xs ${eventRiskClass(risk)}`}>
+                <span className="font-semibold">{symbol}</span><span className="ml-2">in {days}d</span>
               </div>
-            ) : (
-              groupEventsByDate(filteredEvents).map(({ date, events }) => {
-                const days = daysUntil(date, today);
-                const dayLabel =
-                  days === 0
-                    ? 'Today'
-                    : days === 1
-                      ? 'Tomorrow'
-                      : new Date(date + 'T00:00:00Z').toLocaleDateString('en-AU', {
-                          weekday: 'short',
-                          month: 'short',
-                          day: 'numeric',
-                        });
-
-                return (
-                  <div key={date}>
-                    <div className="flex items-center justify-between border-b border-line-strong bg-chrome px-3 py-2">
-                      <div>
-                        <p className="font-mono text-xs font-semibold text-ink">{dayLabel}</p>
-                        <p className="text-xs text-ink-3">{date}</p>
-                      </div>
-                      <div className="font-mono text-xs text-ink-2">
-                        {events.length} event{events.length !== 1 ? 's' : ''}
-                      </div>
-                    </div>
-
-                    <div className="divide-y divide-line">
-                      {events.map((event) => (
-                        <button
-                          key={event.id}
-                          type="button"
-                          onClick={() => setSelectedEvent(event)}
-                          className={`flex min-h-11 w-full flex-col gap-1.5 border-l-2 px-3 py-2 text-left transition hover:bg-line/30 sm:flex-row sm:items-start sm:justify-between ${eventTypeClass(event.type).split(' ')[0]}`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-start gap-2">
-                              <div className={`rounded-cell border px-2 py-1 font-mono text-xs font-semibold ${eventTypeClass(event.type)}`}>
-                                {eventBadgeLabel(event)}
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-[13px] font-medium leading-snug text-ink">{event.title}</p>
-                                <p className="text-[11px] max-md:text-xs text-ink-3">{eventTypeLabel(event.type)}</p>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-                            <div className={`rounded-cell border px-2 py-1 font-mono text-xs font-semibold ${importanceClass(event.importance)}`}>
-                              {event.importance}
-                            </div>
-                            {/* Per-row provenance: the one 9px footnote in the toolbar was
-                                the only sample tell on the whole board - each row a trader
-                                might act on carries its own chip (2026-08-11 audit). */}
-                            <div className="flex items-center gap-1.5">
-                              {source === 'sample' && (
-                                <DataMark kind="sample" />
-                              )}
-                              <span className="font-mono text-xs text-ink-2">in {days}d</span>
-                            </div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })
-            )}
+            ))}
           </div>
         </section>
       )}
-
-      {/* Month View */}
-      {viewMode === 'month' && <MonthCalendar events={filteredEvents} source={source} todayIso={todayIso} onSelectEvent={setSelectedEvent} />}
-
-
-      {/* Event detail drawer (reusable right-slide explainer) */}
-      <CalendarEventDrawer event={selectedEvent} signals={signals} events={allEvents} source={source} todayIso={todayIso} onClose={() => setSelectedEvent(null)} />
+      <div className={`grid min-w-0 items-start gap-[12px] ${month ? 'xl:grid-cols-[minmax(560px,1.25fr)_minmax(0,1fr)]' : ''}`}>
+        {month && <MonthCalendar events={filtered} source={source} todayIso={todayIso} onSelectEvent={setSelectedEvent} />}
+        <div className={`min-w-0 space-y-[12px] ${month ? 'max-xl:hidden' : ''}`}>
+          {!shown.length && (
+            <EmptyState line="Nothing in the next 30 days"
+              second={selectedDay ? 'No events on this date.' : showPortfolioOnly ? 'No matching events for your names or the wider market.' : 'No events match these filters.'}
+              action={(showPortfolioOnly || filterType || selectedDay) && <Action quiet onClick={clear}>Show all events</Action>} />
+          )}
+          {groupEventsByDate(shown).map(({ date, events: dayEvents }) => (
+            <ListCard key={date} title={dayLabel(date)} titleLook="label">
+              {dayEvents.map((event) => {
+                const company = event.ticker && byName.get(event.ticker)?.companyName;
+                const kind = event.type === 'macro' ? 'Economy' : eventTypeLabel(event.type);
+                const time = times.get(event.id);
+                return (
+                  <li key={event.id} className="border-b border-line last:border-0">
+                    <button type="button" onClick={() => setSelectedEvent(event)}
+                      className="flex min-h-11 w-full items-center gap-[10px] py-[10px] text-left hover:bg-well">
+                      {event.ticker ? <TickerLogo symbol={event.ticker} companyName={company || undefined} size={36} drawn /> : <IconTile icon={Landmark} group="discover" row />}
+                      <span className="min-w-0 flex-1 break-words">
+                        <span className="block text-body font-semibold leading-tight text-ink">{event.title}</span>
+                        <span className="block text-sub text-ink-3">{company || (event.ticker && !event.title.includes(event.ticker) ? event.ticker : kind)}</span>
+                        {source === 'sample' && <DataMark kind="sample" />}
+                      </span>
+                      <span className="flex max-w-[36%] flex-col items-end gap-1 text-right text-xs max-md:text-xs">
+                        {time && <span className="break-words font-mono text-ink">{time}</span>}
+                        <span className={`rounded-cell border px-2 py-0.5 text-xs ${importanceClass(event.importance)}`}>{event.importance}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ListCard>
+          ))}
+        </div>
+      </div>
+      <SourceLine words={source === 'sample' ? 'Sample set - not live events' : sourceTime ? `Latest event source read ${sourceTime}` : 'Event source read time not recorded'} />
+      <CalendarEventDrawer event={selectedEvent} signals={signals} events={events} source={source} todayIso={todayIso}
+        time={selectedEvent && times.get(selectedEvent.id)} held={!!active && held.includes(active)} watched={!!active && watched.includes(active)}
+        onClose={() => setSelectedEvent(null)} />
     </div>
   );
 }
@@ -296,7 +249,8 @@ function MonthCalendar({
   onSelectEvent: (event: CalendarEvent) => void;
 }) {
   const MIN_OFFSET = 0;
-  const MAX_OFFSET = 6; // current month plus six forward
+  const last = new Date(Date.parse(todayIso) + 29 * 86400000);
+  const MAX_OFFSET = (last.getUTCFullYear() - Number(todayIso.slice(0, 4))) * 12 + last.getUTCMonth() + 1 - Number(todayIso.slice(5, 7));
   const [monthOffset, setMonthOffset] = useState(0);
   // A day shows two events; "+N more" opens the rest of that day in its cell.
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -334,7 +288,7 @@ function MonthCalendar({
   }
 
   return (
-    <section className="terminal-panel rounded-panel overflow-hidden">
+    <section className="terminal-panel min-w-0 overflow-hidden rounded-panel">
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">
@@ -351,7 +305,7 @@ function MonthCalendar({
             onClick={() => setMonthOffset((o) => Math.max(MIN_OFFSET, o - 1))}
             disabled={monthOffset <= MIN_OFFSET}
             aria-label="Previous month"
-            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7"
+            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7 md:min-h-11 md:min-w-11"
           >
             <ChevronLeft size={15} />
           </button>
@@ -360,7 +314,7 @@ function MonthCalendar({
             onClick={() => setMonthOffset((o) => Math.min(MAX_OFFSET, o + 1))}
             disabled={monthOffset >= MAX_OFFSET}
             aria-label="Next month"
-            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7"
+            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7 md:min-h-11 md:min-w-11"
           >
             <ChevronRight size={15} />
           </button>
@@ -368,7 +322,7 @@ function MonthCalendar({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="min-w-full text-xs">
+        <table className="w-full min-w-[560px] table-fixed text-xs">
           <thead className="bg-chrome font-mono text-ink-3">
             <tr>
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
@@ -411,7 +365,7 @@ function MonthCalendar({
                                     type="button"
                                     key={event.id}
                                     onClick={() => onSelectEvent(event)}
-                                    className={`flex w-full items-center gap-1 truncate rounded border px-1 py-0.5 text-left text-[10px] font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs ${eventTypeClass(event.type)}`}
+                                    className={`flex w-full items-center gap-1 break-all rounded border px-1 py-0.5 text-left text-xs font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11 ${eventTypeClass(event.type)}`}
                                     title={`${event.title} - ${eventTypeLabel(event.type)}`}
                                   >
                                     <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${eventTypeDot(event.type)}`} />
@@ -423,7 +377,7 @@ function MonthCalendar({
                                     type="button"
                                     aria-expanded={openDay === dateStr}
                                     onClick={() => setOpenDay(openDay === dateStr ? null : dateStr)}
-                                    className="flex w-full items-center whitespace-nowrap rounded px-1 text-left text-[10px] text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs"
+                                    className="flex w-full items-center rounded px-1 text-left text-xs text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
                                   >
                                     {openDay === dateStr ? 'Show fewer' : `+${dayEvents.length - 2} more`}
                                   </button>

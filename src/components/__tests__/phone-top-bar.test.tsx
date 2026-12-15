@@ -275,19 +275,40 @@ describe('one row on Home while looking around', () => {
     expect(await screen.findByText('A free account keeps your setup.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe('/auth/signup');
     expect(screen.getByText('0 of 3 done')).toBeTruthy();
-    expect(screen.queryByText('Turn on alerts')).toBeNull();
+    expect(screen.queryByText('Alert channels and times')).toBeNull();
     expect(screen.queryByText('You are looking around.')).toBeNull();
   });
 });
 
 describe('the sign-up nudge while looking around', () => {
-  it('uses the welcome screen\'s words and 44px links', async () => {
+  it('uses the welcome screen\'s words and one 44px account door', async () => {
     document.cookie = 'lyra_demo=1; path=/';
     pathname = '/radar';
     render(<DemoConversionCta />);
     expect(await screen.findByText('You are looking around.')).toBeTruthy();
     expect(screen.queryByText(/Demo tour/)).toBeNull();
-    for (const name of ['Sign in', /Create account/]) expect(screen.getByRole('link', { name }).className).toContain('max-sm:min-h-11');
+    const door = screen.getByRole('link', { name: 'Create account' });
+    expect(door.getAttribute('href')).toBe('/auth/signup');
+    expect(door.className).toContain('max-sm:min-h-11');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('offers setup only while exploring on an unfinished Solo device', async () => {
+    configured = false;
+    pathname = '/radar';
+    document.cookie = 'lyra_explore=1; path=/';
+    try {
+      const view = render(<DemoConversionCta />);
+      expect((await screen.findByRole('link', { name: 'Set up' })).getAttribute('href')).toBe('/onboarding');
+      expect(screen.queryByText('Create account')).toBeNull();
+      document.cookie = 'lyra_onboarded=1; path=/';
+      pathname = '/watchlist';
+      view.rerender(<DemoConversionCta />);
+      expect(screen.queryByRole('link')).toBeNull();
+    } finally {
+      document.cookie = 'lyra_explore=; path=/; max-age=0';
+      document.cookie = 'lyra_onboarded=; path=/; max-age=0';
+    }
   });
 
   it('leaves Home to its one setup row', async () => {

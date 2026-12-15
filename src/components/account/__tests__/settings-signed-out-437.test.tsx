@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SchedulePicker } from '@/components/account/SchedulePicker';
 import { PushNotificationSetup } from '@/components/notifications/PushNotificationSetup';
@@ -35,7 +35,8 @@ describe('the alert preview (V4-072)', () => {
     vi.stubGlobal('fetch', signedOut);
     render(<PushNotificationSetup />);
     await screen.findByRole('status');
-    const preview = screen.getByText(/Preview - a sample alert/).parentElement as HTMLElement;
+    fireEvent.click(screen.getByText('Preview a sample alert'));
+    const preview = screen.getByText('Sample alert').parentElement as HTMLElement;
     const text = preview.textContent ?? '';
     expect(text).not.toMatch(/crossed 80/i);
     expect(text).toContain('NVDA strong setup');

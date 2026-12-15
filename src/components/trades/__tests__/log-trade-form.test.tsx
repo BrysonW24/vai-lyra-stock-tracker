@@ -54,7 +54,7 @@ describe('LogTradeForm', () => {
     fill('NVDA', '10', '100');
     submit();
     await waitFor(() => expect(loadLocalTradeLogs()).toHaveLength(1));
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'sell' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Sold' }));
     fill('NVDA', '50', '100');
     submit();
     await waitFor(() => expect(screen.getByPlaceholderText('e.g. 10').getAttribute('aria-invalid')).toBe('true'));
@@ -65,6 +65,17 @@ describe('LogTradeForm', () => {
     submit();
     await waitFor(() => expect(screen.getByPlaceholderText('e.g. NVDA').getAttribute('aria-invalid')).toBe('true'));
     expect(loadLocalTradeLogs()).toHaveLength(1);
+  });
+
+  it('previews a signed direction and the ticker currency only for plain, valid numbers', () => {
+    render(<LogTradeForm />);
+    fill('BHP.AX', '1e3', '55');
+    expect(screen.queryByText(/Cash out/)).toBeNull();
+    fill('BHP.AX', '0.5', '55');
+    expect(screen.getByText(/Cash out/).textContent).toContain('A$27.50');
+    fireEvent.click(screen.getByRole('radio', { name: 'Sold' }));
+    expect(screen.getByText(/Cash in/).textContent).toContain('A$27.50');
+    expect(loadLocalTradeLogs()).toHaveLength(0);
   });
 
   it('keeps the button a 44px target on a phone', () => {

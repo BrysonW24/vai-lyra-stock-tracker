@@ -116,8 +116,8 @@ export async function fetchRbaSeries(spec: RbaSeriesSpec, options: RbaFetchOptio
       },
       { policy: { maxAttempts: options.maxAttempts ?? 2 }, sleep: options.sleep },
     );
-    // The full table runs back to 1969; the read needs the recent run only.
-    return observations.slice(-24);
+    // Keep up to ten years of monthly points plus the starting point for the chart.
+    return observations.slice(-121);
   } catch {
     return [];
   }

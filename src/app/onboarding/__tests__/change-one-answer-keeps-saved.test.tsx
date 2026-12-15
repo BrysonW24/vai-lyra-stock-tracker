@@ -77,16 +77,26 @@ const pressContinue = async () => {
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
 };
 const setupWrites = () => writes.filter((write) => write.url === '/api/onboarding');
-const currencyBox = () => screen.getByRole('combobox', { name: /Account currency/ }) as HTMLSelectElement;
+const currency = () => {
+  const buttons = screen.getByRole('group', { name: 'Account currency' });
+  return buttons.querySelector('[aria-pressed="true"]')?.textContent;
+};
+const finishMoney = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(setupWrites()).toEqual([]);
+  expect(replace).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+};
 
 describe('Money to invest, opened from "Change my setup"', () => {
   it('on a device: opens on the saved figure, and an untouched Continue keeps it', async () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'NZD', cashAvailable: 25000 } });
     open('capital');
     expect((await cashBox()).value).toBe('25,000');
-    expect((screen.getByRole('combobox', { name: /Account currency/ }) as HTMLSelectElement).value).toBe('NZD');
+    expect(currency()).toBe('NZD');
 
-    await pressContinue();
+    await finishMoney();
     expect(loadOnboardingSummary()?.capital).toEqual({ baseCurrency: 'NZD', cashAvailable: 25000 });
   });
 
@@ -95,7 +105,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     open('capital');
     fireEvent.change(await cashBox(), { target: { value: '30000' } });
 
-    await pressContinue();
+    await finishMoney();
     expect(loadOnboardingSummary()?.capital).toEqual({ baseCurrency: 'NZD', cashAvailable: 30000, monthlyContribution: 500 });
   });
 
@@ -104,9 +114,9 @@ describe('Money to invest, opened from "Change my setup"', () => {
     account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, maxPositionSizePct: 10, simulationEnabled: false }, alerts: null };
     open('capital');
     expect((await cashBox()).value).toBe('80,000');
-    expect((screen.getByRole('combobox', { name: /Account currency/ }) as HTMLSelectElement).value).toBe('USD');
+    expect(currency()).toBe('USD');
 
-    await pressContinue();
+    await finishMoney();
     expect(setupWrites()).toEqual([]);
   });
 
@@ -116,7 +126,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     open('capital');
     fireEvent.change(await cashBox(), { target: { value: '90000' } });
 
-    await pressContinue();
+    await finishMoney();
     expect(setupWrites()).toHaveLength(1);
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 90000, maxPositionSizePct: 10, simulationEnabled: false });
     expect(setupWrites()[0].body.profile).toBeUndefined();
@@ -140,9 +150,9 @@ describe('Money to invest, opened from "Change my setup"', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect((await cashBox()).value).toBe('80,000');
-    expect(currencyBox().value).toBe('USD');
+    expect(currency()).toBe('USD');
 
-    await pressContinue();
+    await finishMoney();
     expect(setupWrites()).toEqual([]);
   });
 
@@ -151,9 +161,9 @@ describe('Money to invest, opened from "Change my setup"', () => {
     account = { ...NOTHING_SAVED, baseCurrency: 'USD' };
     open('capital');
     await cashBox();
-    expect(currencyBox().value).toBe('USD');
+    expect(currency()).toBe('USD');
 
-    await pressContinue();
+    await finishMoney();
     for (const write of setupWrites()) expect((write.body.capital as Record<string, unknown>).baseCurrency).toBe('USD');
   });
 
@@ -163,7 +173,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     open('capital');
     fireEvent.change(await cashBox(), { target: { value: '5000' } });
 
-    await pressContinue();
+    await finishMoney();
     expect(setupWrites()).toHaveLength(1);
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 5000 });
   });
@@ -175,7 +185,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     open('capital');
     fireEvent.change(await cashBox(), { target: { value: '90000' } });
 
-    await pressContinue();
+    await finishMoney();
     expect(setupWrites()).toHaveLength(1);
     expect(setupWrites()[0].body.capital).toEqual({ cashAvailable: 90000, simulationEnabled: false });
   });
@@ -185,11 +195,51 @@ describe('Money to invest, opened from "Change my setup"', () => {
     account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
     open('capital');
     await cashBox();
-    fireEvent.change(currencyBox(), { target: { value: 'NZD' } });
+    fireEvent.click(screen.getByRole('button', { name: '4 more' }));
+    fireEvent.click(screen.getByRole('button', { name: /NZD.*New Zealand dollar/ }));
 
-    await pressContinue();
+    await finishMoney();
     expect(setupWrites()).toHaveLength(1);
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'NZD', cashAvailable: 80000, simulationEnabled: false });
+  });
+
+  it('can explicitly select the displayed AUD after an unread currency without editing cash', async () => {
+    configured = true;
+    account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
+    open('capital');
+    await cashBox();
+    fireEvent.click(screen.getByRole('button', { name: 'AUD' }));
+    await finishMoney();
+    expect(setupWrites()).toHaveLength(1);
+    expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'AUD', cashAvailable: 80000, simulationEnabled: false });
+  });
+
+  it('validates each step and keeps an explicit simulation choice with its amount', async () => {
+    configured = true;
+    open('capital');
+    const cash = await cashBox();
+    fireEvent.change(cash, { target: { value: '5,000 dollars' } });
+    expect(screen.getByRole('alert').textContent).toBe('Numbers only.');
+    expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.change(cash, { target: { value: '5,000.75' } });
+    fireEvent.change(screen.getByLabelText('Added each month'), { target: { value: '500' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: '10%' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Dividend income' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable portfolio simulations' }));
+    fireEvent.change(screen.getByLabelText('Default trade amount'), { target: { value: '-200' } });
+    expect(screen.getByRole('button', { name: 'Done' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect((await cashBox()).value).toBe('5,000.75');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(screen.getByLabelText('Default trade amount'), { target: { value: '200' } });
+    expect(setupWrites()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(setupWrites()[0].body.capital).toEqual({
+      cashAvailable: 5000.75, monthlyContribution: 500, baseCurrency: 'AUD', simulationEnabled: true,
+      defaultTradeAmount: 200, primaryOutcome: 'dividend_income', maxPositionSizePct: 10,
+    });
   });
 
   it('a first answer (nothing saved yet) is still saved as shown', async () => {
@@ -197,7 +247,7 @@ describe('Money to invest, opened from "Change my setup"', () => {
     open('capital');
     await cashBox();
 
-    await pressContinue();
+    await finishMoney();
     expect(setupWrites()).toHaveLength(1);
     expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'AUD' });
   });

@@ -1,5 +1,6 @@
 import { AppShell } from '@/components/AppShell';
 import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
+import { groupsBySymbol } from '@/lib/group-names';
 import { getDashboardData } from '@/lib/data';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getThemeCompanies } from '@/lib/world-radar';
@@ -25,6 +26,7 @@ export default async function PlanPage() {
   );
   const constraints = await getUserConstraints().catch(() => null);
   const companies = getThemeCompanies();
+  const groups = groupsBySymbol(data.tickers ?? []);
 
   // Real portfolio context so the plan is portfolio-aware, not just single-position: total open
   // exposure feeds the portfolio-heat guard, and same-theme exposure feeds the concentration guard.
@@ -55,6 +57,8 @@ export default async function PlanPage() {
       return {
         symbol: s.symbol,
         name: s.companyName,
+        group: groups[s.symbol],
+        lastUpdated: s.lastUpdated,
         close: Number(s.close) || 0,
         status: String(s.status),
         liquidity: company?.liquidity,
@@ -85,12 +89,9 @@ export default async function PlanPage() {
 
   return (
     <AppShell data={data}>
-      {emptyWhy && (
-        <p role="status" data-plan-empty className="mb-3 rounded-panel border border-line bg-panel px-3 py-2 text-sm leading-snug text-ink-2">
-          {emptyWhy}
-        </p>
-      )}
       <TradePlanCard
+        emptyWhy={emptyWhy}
+        onlySamples={onlySamples}
         mine={[...data.portfolio, ...data.watchlist].map((item) => item.symbol)}
         symbols={symbols}
         defaultAccountSize={defaultAccountSize}

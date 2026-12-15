@@ -109,19 +109,18 @@ describe('buttons that wait on the reader say why (row 583)', () => {
     expectReady(save, 'Write a reason to save it.');
   });
 
-  it('adding a holding: Next says what each step waits for', () => {
+  it('adding a holding: the compact Save action says what each field waits for', () => {
     render(<HoldingsEditor data={{ mode: 'solo', generatedFrom: 'demo', portfolio: [] } as unknown as DashboardData} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add a holding' }));
-    const next = () => screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement;
-    expectWaiting(next(), 'Type a ticker symbol, like NVDA, to go on.');
-    fireEvent.click(next());
-    expect(screen.queryByLabelText(/how many/i)).toBeNull();
-    fireEvent.change(screen.getByLabelText(/which share/i), { target: { value: 'zzz' } });
-    expectReady(next(), 'Type a ticker symbol, like NVDA, to go on.');
-    fireEvent.click(next());
-    expectWaiting(next(), 'Enter how many shares you hold to go on.');
-    fireEvent.change(screen.getByLabelText(/how many/i), { target: { value: '2' } });
-    fireEvent.click(next());
-    expectWaiting(next(), 'Enter the price you paid to go on.');
+    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
+    const add = screen.getByRole('button', { name: 'Add holding' }) as HTMLButtonElement;
+    expectWaiting(add, 'Type a ticker symbol, like NVDA, to go on.');
+    fireEvent.click(add);
+    expect(window.localStorage.getItem('lyra.portfolio.holdings')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'zzz' } });
+    expectWaiting(add, 'Enter how many shares you hold to go on.');
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
+    expectWaiting(add, 'Enter the price you paid to go on.');
+    fireEvent.change(screen.getByLabelText(/Average buy price/), { target: { value: '8' } });
+    expectReady(add, 'Enter the price you paid to go on.');
   });
 });

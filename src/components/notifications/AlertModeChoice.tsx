@@ -4,30 +4,20 @@ import { Toggle } from '@/components/Toggle';
 import { snoozeEndLabel } from '@/lib/alert-prefs';
 import { ALERTS_CHOICES, ONLY_IMPORTANT, type AlertsChoice } from '@/lib/alerts-control';
 
-/**
- * The Alerts control on the Notifications page: On, Quiet hours, Muted, the same three words and
- * state as the account menu (src/lib/alerts-control.ts, Lyra-comms' ruling N1).
- *
- * The only-the-important-ones switch sits under it until the page gets its "More alerts" sheet,
- * where the render puts it. Single-stock alerts are off until a choice is made, and this is where a
- * reader is told and chooses. `choice` is null for an account that never chose.
- */
+import { kitLabelClass } from '@/components/ScreenKit';
+
+/** One control, using the account menu's labels and preserving a timed snooze. */
 export function AlertModeChoice({
   choice,
-  important,
   snoozedUntil,
   busy,
   onChoose,
-  onImportant,
 }: {
   choice: AlertsChoice | null;
-  /** The stored Quiet mode: only portfolio risk, strong setups, levels and summaries. */
-  important: boolean;
   /** When a running snooze ends. A choice leaves it running. */
   snoozedUntil?: string | null;
   busy: boolean;
   onChoose: (choice: AlertsChoice) => void;
-  onImportant: (on: boolean) => void;
 }) {
   const snoozeEnds = snoozedUntil ? snoozeEndLabel(snoozedUntil) : null;
   const muted = choice === 'muted';
@@ -40,11 +30,11 @@ export function AlertModeChoice({
         ? ['Alerts about a single stock are off until you choose On or Quiet hours.', 'Levels you set yourself still arrive.']
         : [];
   return (
-    <section className="space-y-2 border-t border-line pt-3" aria-labelledby="alert-mode-heading">
-      <h3 id="alert-mode-heading" className="text-sm font-semibold text-ink-title">
+    <section className="terminal-panel space-y-2 rounded-panel px-4 py-3" aria-labelledby="alert-mode-heading">
+      <h2 id="alert-mode-heading" className={kitLabelClass}>
         Alerts
-      </h3>
-      <div role="group" aria-labelledby="alert-mode-heading" className="grid grid-cols-3 gap-1.5">
+      </h2>
+      <div role="group" aria-labelledby="alert-mode-heading" className="flex flex-wrap gap-2">
         {ALERTS_CHOICES.map((entry) => (
           <button
             key={entry.value}
@@ -52,8 +42,8 @@ export function AlertModeChoice({
             aria-pressed={choice === entry.value}
             disabled={busy}
             onClick={() => onChoose(entry.value)}
-            className={`min-h-11 rounded-cell border px-2 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40 ${
-              choice === entry.value ? 'border-accent-border bg-accent-tint text-accent' : 'border-line text-ink-title hover:border-line-strong'
+            className={`min-h-11 rounded-full border px-4 py-2 text-sub max-[375px]:px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40 ${
+              choice === entry.value ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong text-ink-2 hover:bg-well'
             }`}
           >
             {entry.label}
@@ -69,14 +59,23 @@ export function AlertModeChoice({
           ))}
         </p>
       )}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <span className="min-w-0">
-          <span className="block text-[13px] font-medium text-ink">{ONLY_IMPORTANT.label}</span>
-          <span className="block text-sm leading-snug text-ink-2">{ONLY_IMPORTANT.line}</span>
-        </span>
-        {/* Muted sends nothing, so there is nothing to narrow: the switch waits until alerts are back on. */}
-        <Toggle checked={important} onChange={onImportant} label={ONLY_IMPORTANT.label} disabled={busy || muted} largeTarget />
-      </div>
     </section>
+  );
+}
+
+export function ImportantAlerts({ important, muted, busy, onImportant }: {
+  important: boolean;
+  muted: boolean;
+  busy: boolean;
+  onImportant: (on: boolean) => void;
+}) {
+  return (
+    <li className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line py-2">
+      <span className="min-w-0">
+        <span className="block text-body font-medium text-ink">{ONLY_IMPORTANT.label}</span>
+        <span className="block text-xs text-ink-3">{ONLY_IMPORTANT.line}</span>
+      </span>
+      <Toggle checked={important} onChange={onImportant} label={ONLY_IMPORTANT.label} disabled={busy || muted} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+    </li>
   );
 }

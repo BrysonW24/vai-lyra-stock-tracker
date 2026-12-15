@@ -50,28 +50,22 @@ describe('HoldingsEditor', () => {
   it('adds a holding in Solo without a request', async () => {
     hoisted.account = false;
     render(<HoldingsEditor data={solo} />);
-    press('Add a holding');
-    type(/which share/i, 'zzz');
-    press('Next');
-    type(/how many/i, '2');
-    press('Next');
-    type(/average price/i, '3');
-    press('Next');
-    press('Save');
+    press('Add holding');
+    type(/ticker/i, 'zzz');
+    type(/quantity/i, '2');
+    type(/average buy price/i, '3');
+    press('Add holding');
     await waitFor(() => expect(loadLocalHoldings()).toHaveLength(1));
     expect(calls).toEqual([]);
   });
 
-  it('adds a holding one question at a time', async () => {
+  it('accepts grouped quantities on the compact add screen', async () => {
     render(<HoldingsEditor data={solo} />);
-    press('Add a holding');
-    type(/which share/i, 'zzz');
-    press('Next');
-    type(/how many/i, '1,000');
-    press('Next');
-    type(/average price/i, '12.5');
-    press('Next');
-    press('Save');
+    press('Add holding');
+    type(/ticker/i, 'zzz');
+    type(/quantity/i, '1,000');
+    type(/average buy price/i, '12.5');
+    press('Add holding');
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved ZZZ.'));
     expect(loadLocalHoldings()).toEqual([{ symbol: 'ZZZ', quantity: 1000, averageBuyPrice: 12.5 }]);
   });
@@ -79,10 +73,9 @@ describe('HoldingsEditor', () => {
   it('changes a holding and keeps its note and fee', async () => {
     saveLocalHoldings([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100, brokerageFee: 5, notes: 'long hold' }]);
     render(<HoldingsEditor data={solo} />);
-    press('Change NVDA');
-    type(/how many/i, '12');
-    press('Next');
-    press('Next');
+    press('NVDA details');
+    press('Edit NVDA');
+    type(/quantity/i, '12');
     press('Save');
     await waitFor(() => expect(loadLocalHoldings()[0].quantity).toBe(12));
     expect(loadLocalHoldings()[0]).toMatchObject({ brokerageFee: 5, notes: 'long hold' });
@@ -92,10 +85,9 @@ describe('HoldingsEditor', () => {
   it('opens a holding with no cost empty and saves it back without one', async () => {
     reply({ ok: true });
     render(<HoldingsEditor data={account([{ id: 'a1', symbol: 'NVDA', quantity: 10, averagePrice: null }])} />);
-    press('Change NVDA');
-    press('Next');
-    expect((screen.getByLabelText(/average price/i) as HTMLInputElement).value).toBe('');
-    press('Next');
+    press('NVDA details');
+    press('Edit NVDA');
+    expect((screen.getByLabelText(/average buy price/i) as HTMLInputElement).value).toBe('');
     expect(screen.getByText('10 NVDA, no cost saved')).toBeTruthy();
     press('Save');
     await waitFor(() => expect(calls).toHaveLength(1));
@@ -105,6 +97,7 @@ describe('HoldingsEditor', () => {
   it('removes only after a second tap', async () => {
     saveLocalHoldings([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }]);
     render(<HoldingsEditor data={solo} />);
+    press('NVDA details');
     press('Remove NVDA');
     expect(loadLocalHoldings()).toHaveLength(1);
     press('Remove NVDA');
@@ -114,9 +107,8 @@ describe('HoldingsEditor', () => {
   it('changes an account holding through the replace path', async () => {
     reply({ ok: true });
     render(<HoldingsEditor data={account([{ id: 'a1', symbol: 'AMD', quantity: 3, averagePrice: 90, brokerageFee: 2 }])} />);
-    press('Change AMD');
-    press('Next');
-    press('Next');
+    press('AMD details');
+    press('Edit AMD');
     press('Save');
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({
@@ -128,6 +120,52 @@ describe('HoldingsEditor', () => {
   it('does not offer to change a name bought more than once', () => {
     const lot = { symbol: 'AMD', quantity: 3, averagePrice: 90 };
     render(<HoldingsEditor data={account([{ ...lot, id: 'a1' }, { ...lot, id: 'a2' }])} />);
-    expect(screen.queryByRole('button', { name: 'Change AMD' })).toBeNull();
+    const lots = screen.getAllByRole('button', { name: /AMD details/ });
+    expect(lots).toHaveLength(2);
+    fireEvent.click(lots[0]);
+    expect(screen.queryByRole('button', { name: 'Edit AMD' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove AMD' })).toBeTruthy();
+  });
+
+  it('keeps invalid quantities and costs editable, then records an unknown cost without fees', async () => {
+    hoisted.account = false;
+    render(<HoldingsEditor data={solo} />);
+    press('Add holding');
+    type(/ticker/i, 'ASX:BHP');
+    type(/average buy price/i, '40');
+    for (const value of ['0', '-2', '1,2', '2e', '1e4']) {
+      type(/quantity/i, value);
+      press('Add holding');
+      expect(loadLocalHoldings()).toEqual([]);
+    }
+    type(/quantity/i, '2.5');
+    press('More');
+    type(/brokerage/i, '6');
+    type(/notes/i, 'Initial holding');
+    fireEvent.click(screen.getByRole('checkbox', { name: /know my cost/i }));
+    expect(screen.getByLabelText(/brokerage/i).matches(':disabled')).toBe(true);
+    press('Add holding');
+    await screen.findByText('Saved BHP.AX.');
+    expect(loadLocalHoldings()).toEqual([{ symbol: 'BHP.AX', quantity: 2.5, averageBuyPrice: 0, notes: 'Initial holding' }]);
+    press('Add holding');
+    type(/ticker/i, 'BHP.ASX');
+    expect(screen.getByText(/already in your holdings/i)).toBeTruthy();
+    expect(calls).toEqual([]);
+  });
+
+  it('brings a reviewed broker holding into the list and exposes its existing row actions', async () => {
+    hoisted.account = false;
+    render(<HoldingsEditor data={solo} />);
+    press('Import from a broker');
+    fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+      target: { files: [{ name: 'lots.csv', size: 52, text: async () => 'Symbol,Quantity,Price,Fees\nNVDA,2,55,4' }] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save 1 name' }));
+    await screen.findByText('Saved 1 name.');
+    press('View holdings');
+    press('NVDA details');
+    expect(screen.getByText('Fees $4.00')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit NVDA' })).toBeTruthy();
+    expect(calls).toEqual([]);
   });
 });

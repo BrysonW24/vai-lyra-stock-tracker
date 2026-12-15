@@ -8,7 +8,7 @@
  *   not 70% of it.
  * Both screens' small lines are 12px on a phone.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TradingReadiness } from '@/components/trading/TradingReadiness';
 import { TradeLogView } from '@/components/trades/TradeLogView';
@@ -33,6 +33,7 @@ describe('/trading says why a check failed in full colour (row 572)', () => {
 
   it('draws the reasons in full red and full amber, and every small line 12px on a phone', () => {
     const { container } = render(<TradingReadiness report={report} killSwitches={[]} demoIntent={{ symbol: 'NVDA', side: 'buy', orderType: 'limit', quantity: 10, notionalValue: 1850, strategyId: 'momentum_recovery', reasonCode: 'momentum_recovery_entry' }} />);
+    fireEvent.click(screen.getByRole('button', { name: /Example blocked order/ }));
     const red = screen.getByText(blocked.detail);
     const amber = screen.getByText(warned.detail);
     expect(classesOf(red)).toContain('text-negative-soft');

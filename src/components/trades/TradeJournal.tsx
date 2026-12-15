@@ -1,6 +1,6 @@
 'use client';
 
-import { dayLabel } from '@/lib/local-day';
+import { compactFieldClass } from '@/components/ScreenKitForms';
 import { useCallback, useEffect, useId, useState } from 'react';
 import {
   OUTCOME_DAYS,
@@ -21,6 +21,7 @@ import { postSymbol } from '@/lib/request-signal';
 interface Trade {
   id: string;
   symbol: string;
+  side?: string;
   created_at: string;
   /** The day the reader said they bought (YYYY-MM-DD): the day the journal names and counts from. */
   traded_on?: string;
@@ -37,8 +38,6 @@ interface ReasonsResponse {
 
 /** When the trade counts from: the day the reader said, else the moment it was logged. */
 const tradeAt = (trade: Trade) => (trade.traded_on ? `${trade.traded_on}T00:00:00Z` : trade.created_at);
-
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 async function readingNow(symbol: string): Promise<{ score: number | null; status: string | null }> {
   try {
@@ -81,28 +80,24 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
     }
   };
 
-  const title = (
-    <p className="font-mono text-[11px] font-semibold text-ink">
-      {trade.symbol} <span className="font-normal text-ink-3">· {trade.traded_on ? dayLabel(trade.traded_on) : shortDay(trade.created_at)}</span>
-    </p>
-  );
+  const title = <p className="text-sub font-semibold text-ink">Why did you {trade.side === 'sell' ? 'sell' : 'buy'} it?</p>;
 
   if (!saved) {
     return (
-      <li className="border-t border-line/70 py-2">
+      <li>
         {title}
         <div className="mt-1 flex gap-2">
           <input
             aria-label={`Your reason for the ${trade.symbol} trade`}
-            className="min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-2 py-1.5 text-xs text-ink"
+            className={`${compactFieldClass} flex-1`}
             maxLength={REASON_MAX}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Why did you buy it?"
+            placeholder="Add your reason"
             value={text}
           />
           <button
             type="button"
-            className="rounded-cell border border-line-strong px-2.5 text-[11px] text-ink-2 disabled:opacity-40 aria-disabled:opacity-40 max-md:min-h-11 max-md:text-xs"
+            className="min-h-11 min-w-11 text-sub font-medium text-blue-info disabled:opacity-60 aria-disabled:text-ink-3"
             disabled={busy}
             aria-disabled={!cleanReason(text)}
             aria-describedby={!cleanReason(text) ? whyId : undefined}
@@ -124,16 +119,16 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
 
   const late = daysAfterTrade(tradeAt(trade), saved.createdAt);
   return (
-    <li className="border-t border-line/70 py-2">
+    <li>
       {title}
-      <p className="mt-1 text-xs leading-5 text-ink-title">{saved.reason}</p>
-      <p className="text-[11px] leading-4 text-ink-3">
+      <p className="my-1 break-words text-sub leading-5 text-ink-title">{saved.reason}</p>
+      <p className="text-xs leading-4 text-ink-3">
         {late > 0 ? `Written ${late} day${late === 1 ? '' : 's'} after the trade. ` : ''}
         {saved.engineScore !== null
           ? `Engine when you wrote it: score ${Math.round(saved.engineScore)}, ${(saved.engineStatus ?? 'no status').replaceAll('_', ' ')}.`
           : 'No engine reading was recorded.'}
       </p>
-      <p className="text-[11px] leading-4 text-ink-2">
+      <p className="text-xs leading-4 text-ink-2">
         {OUTCOME_DAYS.map((days) => {
           const outcome = outcomeAfter(series ?? null, tradeAt(trade), days);
           const value =
@@ -147,7 +142,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           return `${days} days on: ${value}.`;
         }).join(' ')}
       </p>
-      <button type="button" className="mt-1 text-[10px] text-ink-dim underline disabled:opacity-40" disabled={busy} onClick={() => run(onRemove)}>
+      <button type="button" className="min-h-11 text-sub font-medium text-negative-soft hover:underline disabled:opacity-60" disabled={busy} onClick={() => run(onRemove)}>
         Remove reason
       </button>
     </li>
@@ -214,15 +209,10 @@ export function TradeJournal({ trades }: { trades: Trade[] }) {
   };
 
   return (
-    <section aria-label="Decision journal">
-      <h2 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Decision journal</h2>
-      <p className="mt-1 text-[11px] leading-4 text-ink-3">
-        Your reason for each buy, shown back with the price change 30 and 90 days later, from the close on the day you logged it. Not advice.
-        {reasons && !account ? ' Saved on this device only.' : ''}
-      </p>
-      {error && <p role="alert" className="mt-1 text-[11px] text-negative-soft">{error}</p>}
+    <section aria-label="Decision journal" className="rounded-control bg-ground p-[12px]">
+      {error && <p role="alert" className="mt-1 text-xs text-negative-soft">{error}</p>}
       {reasons && (
-        <ul className="mt-2">
+        <ul>
           {trades.map((trade) => (
             <Entry
               key={trade.id}
@@ -234,6 +224,10 @@ export function TradeJournal({ trades }: { trades: Trade[] }) {
           ))}
         </ul>
       )}
+      <p className="mt-2 text-xs leading-4 text-ink-3">
+        Changes after 30 and 90 days use the close on the trade day.
+        {reasons && !account ? ' Saved on this device only.' : ''}
+      </p>
     </section>
   );
 }

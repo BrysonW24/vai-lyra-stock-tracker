@@ -1,3 +1,4 @@
+import { pageGuide } from './prompts/page-guide';
 /**
  * What the chat is told about HOW FRESH its figures are and WHERE the reader is (board row 561).
  * Facts, not instructions the model can ignore: the scan's age and basis go into the grounding, the
@@ -112,13 +113,11 @@ export function removeRealTimeClaims(text: string, truth: string): { text: strin
 
 const SCREENS: Array<[RegExp, string]> = [
   [/^\/$/, 'Today (the home screen)'],
-  [/^\/trades$/, 'the Trade log'],
   [/^\/portfolio/, 'Portfolio'],
   [/^\/watchlist/, 'Watchlist'],
   [/^\/radar/, 'Radar'],
   [/^\/updates/, 'Updates'],
   [/^\/story/, 'Today in the market'],
-  [/^\/calendar/, 'the Calendar'],
   [/^\/alerts/, 'Alerts'],
   [/^\/briefing/, 'the Briefing'],
   [/^\/charts/, 'Charts'],
@@ -131,14 +130,13 @@ export function cleanScreen(value: unknown): string | null {
   return typeof value === 'string' && /^\/(?!\/)(?:tickers\/[A-Za-z0-9.-]{1,12}|[A-Za-z0-9/_-]{0,60})$/.test(value) ? value : null;
 }
 
-export function screenLine(path: string | null): string {
+export function screenLine(path: string | null, soloMode = false): string {
   if (!path) return '';
   const ticker = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(path);
-  const label = ticker ? `the page for ${ticker[1]!.toUpperCase()}` : SCREENS.find(([re]) => re.test(path))?.[1];
-  const tradeLog = path === '/trades'
-    ? ' The Trade log is the reader’s own record of buys and sells they logged through Lyra, newest first, with the trade date, symbol, share count, cash out, fill price, status and Undo. An empty log says no trades have been logged yet. It is for tracking and research, not brokerage. Explain "fill price" as the price recorded for each share and "cash out" as the cash change including any fee when those labels matter. Do not claim to see their entries unless trade history is present in the context.'
-    : '';
+  const guide = pageGuide(path, soloMode);
+  const label = guide?.[0] ?? (ticker ? `the page for ${ticker[1]!.toUpperCase()}` : SCREENS.find(([re]) => re.test(path))?.[1]);
+  const facts = guide ? ` ${guide[1]} These are page features only. Never invent visible rows, settings, figures or actions taken.` : '';
   return label
-    ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market.${tradeLog} If the reader is new, first explain this page in plain words and what they can do here. Explain any term you use, including regime, VIX or RSI, in a few plain words; avoid those market terms when the question is only about this page. Keep to short paragraphs.`
+    ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market.${facts} If the reader is new, first explain this page in plain words and what they can do here. Explain any term you use, including regime, VIX or RSI, in a few plain words. Avoid those market terms when the question is only about this page. Keep to short paragraphs.`
     : '';
 }

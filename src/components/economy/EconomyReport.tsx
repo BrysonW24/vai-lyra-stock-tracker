@@ -1,18 +1,21 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { DetailDrawer } from '@/components/DetailDrawer';
+import { Action, GroupLabel, HeadlineFigure, Notice } from '@/components/ScreenKit';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { economySeriesById } from '@/lib/economy/series';
+import { openLauncher } from '@/lib/launcher-events';
+import {
+  ChartPack, GROUPS, IndicatorChart, PACK_HOME, PACK_PDF, amount, available,
+  companion, externalClass, labelOf, matchingSection, observation, when,
+} from './IndicatorCharts';
 import { ArrowUpRight } from 'lucide-react';
 import { periodLabel } from '@/lib/economy/period';
 import { THRESHOLDS } from '@/lib/economy/read';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead } from '@/lib/economy/types';
 import { VerdictChip } from '@/components/economy/VerdictChip';
 import { QUESTION_SHORT, primaryFigure, secondaryFigure } from '@/components/economy/economy-format';
-
-/**
- * The Australian economy, read as a whole (founder brief 2026-11-18: the numbers were there,
- * "however it doesn't actually tell me what it means").
- *
- * Layout follows the brief's own shape - what happened, why, who feels it, what to watch -
- * and Simple view's rules: no charts, nothing that moves, plain words first, the evidence one
- * tap down. Every figure links to the agency that published it.
- */
 
 const CONTRIBUTION_IDS = new Set([
   'contribHousehold',
@@ -45,7 +48,7 @@ function IndicatorRow({ indicator }: { indicator: EconomyIndicator }) {
 export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
   return (
     <details className="group mt-3 rounded-cell border border-line bg-well/40 px-3 py-2">
-      <summary className="cursor-pointer select-none text-[12px] font-medium text-ink-3 transition hover:text-ink-2 max-md:py-3.5">
+      <summary className="min-h-11 cursor-pointer select-none text-[12px] font-medium text-ink-3 transition hover:text-ink-2 max-md:py-3.5">
         Where these numbers come from
       </summary>
       <ul className="mt-2 space-y-1.5 max-md:space-y-0">
@@ -54,7 +57,7 @@ export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
             <span className="min-w-0">
               <span className="text-ink-2">{i.label}</span>
               {' - '}
-              <span className="font-mono">{i.seriesKey}</span>
+              <span className="break-all font-mono">{i.seriesKey}</span>
               {i.period && <span>{` - ${periodLabel(i.period)}`}</span>}
               {i.annualSpan && <span>{` (yearly change ${i.annualSpan})`}</span>}
             </span>
@@ -80,11 +83,11 @@ function QuestionCard({ question }: { question: EconomyQuestion }) {
   const main = question.indicators.filter((i) => !CONTRIBUTION_IDS.has(i.id));
   const quarter = contributions.find((i) => i.period)?.period;
   return (
-    <section id={question.id} className="terminal-panel scroll-mt-24 overflow-hidden rounded-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h2 className="text-[15px] font-semibold text-ink-title">{question.question}</h2>
+    <details id={question.id} className="terminal-panel scroll-mt-24 overflow-hidden rounded-panel">
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <span className="text-[15px] font-semibold text-ink-title">{question.question}</span>
         <VerdictChip verdict={question.verdict} />
-      </div>
+      </summary>
       <div className="px-4 py-3">
         <p className="text-[14px] leading-relaxed text-ink-2">{question.answer}</p>
 
@@ -122,88 +125,16 @@ function QuestionCard({ question }: { question: EconomyQuestion }) {
         </p>
         <SourceList indicators={question.indicators} />
       </div>
-    </section>
+    </details>
   );
 }
 
-/** "June quarter 2026 national accounts, September 2026 jobs and prices, October 2026 cash rate". */
-function freshness(read: EconomyRead): string {
-  const find = (qid: string, iid: string) =>
-    read.questions.find((q) => q.id === qid)?.indicators.find((i) => i.id === iid && i.provenance === 'live');
-  const parts: string[] = [];
-  const gdp = find('growth', 'gdp');
-  if (gdp) parts.push(`${periodLabel(gdp.period)} national accounts`);
-  const jobs = find('jobs', 'unemployment');
-  const cpi = find('prices', 'cpi') ?? find('prices', 'cpiTrimmed');
-  if (jobs && cpi && jobs.period === cpi.period) parts.push(`${periodLabel(jobs.period)} jobs and prices`);
-  else {
-    if (jobs) parts.push(`${periodLabel(jobs.period)} jobs`);
-    if (cpi) parts.push(`${periodLabel(cpi.period)} prices`);
-  }
-  const cash = find('prices', 'cashRate');
-  if (cash) parts.push(`${periodLabel(cash.period)} cash rate`);
-  return parts.join(', ');
-}
 
-export function EconomyReport({ read }: { read: EconomyRead }) {
-  if (read.empty) {
-    return (
-      <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
-        <section className="terminal-panel rounded-panel px-4 py-5">
-          <h1 className="text-[18px] font-semibold text-ink-title">Australia&apos;s economy</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
-            Lyra could not reach the Australian Bureau of Statistics or the Reserve Bank just now, so there is nothing to
-            read yet. It does not fill the gap with old or made-up figures - try again shortly.
-          </p>
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
-            <a className="inline-flex items-center text-ink-2 hover:text-accent max-md:min-h-11" href="https://www.abs.gov.au/statistics/economy" target="_blank" rel="noopener noreferrer">
-              ABS economy statistics
-            </a>
-            <a className="inline-flex items-center text-ink-2 hover:text-accent max-md:min-h-11" href="https://www.rba.gov.au/statistics/" target="_blank" rel="noopener noreferrer">
-              RBA statistics
-            </a>
-          </p>
-        </section>
-      </div>
-    );
-  }
-
-  const when = freshness(read);
+function Explanations() {
   return (
-    <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
-      <section className="terminal-panel overflow-hidden rounded-panel">
-        <div className="px-4 py-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[18px] font-semibold text-ink-title">Australia&apos;s economy</h1>
-            <span className="rounded-full border border-positive/40 bg-positive-tint px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-positive">
-              Live - ABS and RBA
-            </span>
-          </div>
-          <p className="mt-3 text-[16px] leading-relaxed text-ink-title">{read.headline}</p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {read.questions.map((q) => (
-              <a key={q.id} href={`#${q.id}`} className="inline-flex items-center rounded-full transition hover:opacity-80 max-md:min-h-11">
-                <VerdictChip verdict={q.verdict} prefix={QUESTION_SHORT[q.id] ?? q.id} />
-              </a>
-            ))}
-          </div>
-          {when && <p className="mt-3 text-[12px] text-ink-3">Latest figures: {when}.</p>}
-          {read.missing.length > 0 && (
-            <p className="mt-2 text-[12px] text-pending">
-              Not loaded this time: {read.missing.join(', ')}. The read leaves them out rather than guess.
-            </p>
-          )}
-        </div>
-      </section>
-
-      {read.questions.map((q) => (
-        <QuestionCard key={q.id} question={q} />
-      ))}
-
-      <section className="terminal-panel overflow-hidden rounded-panel">
-        <div className="border-b border-line px-4 py-3">
-          <h2 className="text-[15px] font-semibold text-ink-title">How to read these numbers</h2>
-        </div>
+    <>
+      <details className="terminal-panel overflow-hidden rounded-panel">
+        <summary className="min-h-11 cursor-pointer px-4 py-3 text-sub font-semibold text-ink-title">How to read these numbers</summary>
         <div className="space-y-3 px-4 py-3 text-[13px] leading-relaxed text-ink-2">
           <p>
             <span className="font-medium text-ink-title">Bigger is not the same as better off. </span>
@@ -226,10 +157,10 @@ export function EconomyReport({ read }: { read: EconomyRead }) {
             how it was paid for, or whether it pushed private activity out.
           </p>
         </div>
-      </section>
+      </details>
 
       <details className="terminal-panel group overflow-hidden rounded-panel">
-        <summary className="cursor-pointer select-none px-4 py-3 text-[13px] font-medium text-ink-2 hover:text-ink-title max-md:py-3.5">
+        <summary className="min-h-11 cursor-pointer select-none px-4 py-3 text-[13px] font-medium text-ink-2 hover:text-ink-title max-md:py-3.5">
           The rules Lyra reads by
         </summary>
         <div className="space-y-1.5 border-t border-line px-4 py-3 text-[12px] leading-relaxed text-ink-3">
@@ -260,6 +191,214 @@ export function EconomyReport({ read }: { read: EconomyRead }) {
           </p>
         </div>
       </details>
+    </>
+  );
+}
+
+// Colour the comparison, never the headline or a different series in its place.
+function comparisonTone(i: EconomyIndicator) {
+  const favourable = economySeriesById(i.id)?.favourable;
+  if (!favourable || i.id === 'cpi' || i.id === 'gdpPerCapita') return 'text-ink-2';
+  const change = Number.isFinite(i.annual) && i.annualSpan.endsWith(i.period)
+    ? Math.sign(i.value) : i.direction === 'up' ? 1 : i.direction === 'down' ? -1 : 0;
+  if (!change) return 'text-ink-2';
+  return (change > 0) === (favourable === 'up') ? 'text-positive' : 'text-negative-soft';
+}
+
+function EconomyTile({ indicator: i, indicators, open, decision }: {
+  indicator: EconomyIndicator;
+  indicators: EconomyIndicator[];
+  open: () => void;
+  decision: string | null;
+}) {
+  const line = companion(i, indicators);
+  const summary = available(i) ? [amount(i), line, when(i)].filter(Boolean).join(', ') : 'Not available';
+  const title = labelOf(i);
+  return (
+    <button type="button" aria-label={`${title} ${summary}`} aria-haspopup="dialog" onClick={open}
+      className="terminal-panel flex min-h-11 min-w-0 flex-col items-start rounded-card px-[12px] py-[10px] text-left transition hover:border-blue/50">
+      <span className="w-full break-words text-sub font-semibold text-ink">{labelOf(i)}</span>
+      {available(i) ? <>
+        <span className="mt-1 w-full break-words font-mono text-[23px] font-semibold leading-tight tracking-tight text-ink">{amount(i)}</span>
+        {line && <span className={`mt-1 text-xs tabular-nums ${comparisonTone(i)}`}>{line}</span>}
+        <span className="mt-auto w-full pt-[6px]"><IndicatorChart indicator={i} tiny /></span>
+        <span className="mt-1 text-xs text-ink-3">{when(i)}</span>
+        {i.id === 'cashRate' && decision && <span className="mt-1 text-xs text-ink-2">Next decision {decision}</span>}
+      </> : <Unavailable indicator={i} />}
+    </button>
+  );
+}
+
+function Unavailable({ indicator }: { indicator: EconomyIndicator }) {
+  return <>
+    <span className="mt-1 text-body font-semibold text-ink-2">Not available</span>
+    <span className="mt-1 text-xs text-ink-3">
+      {indicator.id === 'realWages' ? 'No matching wages and prices.' : `${indicator.agency} figure did not load.`}
+    </span>
+  </>;
+}
+
+function Finding({ indicators }: { indicators: EconomyIndicator[] }) {
+  const total = indicators.find((i) => i.id === 'gdp');
+  const each = indicators.find((i) => i.id === 'gdpPerCapita');
+  if (!available(total) || !available(each) || total.period !== each.period || when(total) !== when(each)) return null;
+  return (
+    <p className="rounded-card bg-blue/10 px-[14px] py-[12px] text-sub text-ink">
+      <strong>{when(total)}</strong> · Output {amount(total)} overall and {amount(each)} per person.
+    </p>
+  );
+}
+
+function PackCard({ indicators, open, dated }: { indicators: EconomyIndicator[]; open: () => void; dated: boolean }) {
+  // Compare successive observations only. The data feed has no archived pack snapshots.
+  const readings = ['cashRate', 'cpi', 'gdp', 'unemployment', 'savingRatio', 'wages']
+    .map((id) => indicators.find((i) => i.id === id))
+    .filter(available)
+    .filter((i) => Number.isFinite(i.previous) && i.history.length > 1);
+  return (
+    <section className="terminal-panel rounded-card p-[16px]">
+      <h2 className="text-body font-semibold text-ink">RBA Chart Pack</h2>
+      {dated && <p className="mt-1 text-sub text-ink-2">Released 9 Dec 2026 · 110 charts</p>}
+      <div className="my-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Action quiet onClick={open}>Read in Lyra</Action>
+        <a href={PACK_PDF} className={externalClass} target="_blank" rel="noopener noreferrer">Open the RBA PDF <ArrowUpRight size={14} /></a>
+      </div>
+      {dated && <p className="text-xs text-ink-3">Next pack due 10 Feb 2027.</p>}
+      {readings.length > 0 && <>
+        <h3 className="mt-4 text-body font-semibold text-ink">Changes since the previous reading</h3>
+        <ul className="divide-y divide-line">
+          {readings.map((i) => {
+            const prior = observation(i, i.previous);
+            const latest = observation(i, i.value);
+            const label = i.id === 'gdp' ? 'Quarterly GDP growth' : labelOf(i);
+            return <li key={i.id} className="py-[10px]">
+              <p className="text-sub text-ink">{label} {prior === latest ? `held at ${latest}` : `moved from ${prior} to ${latest}`}.</p>
+              <p className="mt-0.5 text-xs text-ink-3">{i.agency} · {periodLabel(i.history[i.history.length - 2].period)} to {periodLabel(i.period)}</p>
+            </li>;
+          })}
+        </ul>
+        <p className="text-xs text-ink-3">Lyra compares each series with its previous reading.<br />The RBA publishes charts only.</p>
+      </>}
+    </section>
+  );
+}
+
+function TileDetail({ indicator: i, question, openPack, ask }: {
+  indicator: EconomyIndicator;
+  question: EconomyQuestion;
+  openPack: (section: string) => void;
+  ask: () => void;
+}) {
+  const match = matchingSection(i.id);
+  return (
+    <>
+      {available(i) ? <>
+        <HeadlineFigure label={when(i)} value={amount(i)} note={companion(i, question.indicators)} />
+        {i.id === 'cpi' && <p className="text-sub text-ink-2">The RBA aims for {THRESHOLDS.targetLow} to {THRESHOLDS.targetHigh}% inflation.</p>}
+        <IndicatorChart indicator={i} />
+      </> : <div className="flex flex-col"><Unavailable indicator={i} /></div>}
+      <div>
+        <h3 className="text-sub font-semibold text-ink">What this measures</h3>
+        <p className="mt-1 text-sub text-ink-2">{i.measures}</p>
+        {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
+      </div>
+      <div className="space-y-2">
+        <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />
+        <p className="text-sub leading-relaxed text-ink-2">{question.answer}</p>
+        <details className="border-y border-line">
+          <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink">Related figures</summary>
+          <ul className="divide-y divide-line">{question.indicators.map((item) => <IndicatorRow key={item.id} indicator={item} />)}</ul>
+        </details>
+        <SourceList indicators={question.indicators} />
+      </div>
+      {match && <Action quiet wide onClick={() => openPack(match)}>In the Chart Pack · {match}</Action>}
+      <Action wide onClick={ask}>Ask Lyra</Action>
+    </>
+  );
+}
+
+function showQuestion(id: string) {
+  const details = document.getElementById(id);
+  if (details instanceof HTMLDetailsElement) details.open = true;
+}
+
+export function EconomyReport({ read, today }: { read: EconomyRead; today?: string }) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const [pack, setPack] = useState<string | null>(null);
+  const close = useCallback(() => { setOpened(null); setPack(null); }, []);
+  const indicators = read.questions.flatMap((q) => q.indicators);
+  const selected = indicators.find((i) => i.id === opened);
+  const question = read.questions.find((q) => q.indicators.some((i) => i.id === opened));
+  // The dated edition and meeting are from the reviewed December 2026 RBA calendar.
+  // Keep the evergreen PDF and source links after that edition expires.
+  const dated = !!today && today >= '2026-12-09' && today < '2027-02-10';
+  const decision = dated && today < '2027-02-09' ? '9 Feb 2027' : null;
+  useEffect(() => {
+    function reveal() {
+      const section = read.questions.find((q) => `#${q.id}` === window.location.hash);
+      if (section) showQuestion(section.id);
+    }
+    reveal();
+    window.addEventListener('hashchange', reveal);
+    return () => window.removeEventListener('hashchange', reveal);
+  }, [read.questions]);
+
+  if (read.empty) {
+    return <div className="mx-auto max-w-2xl space-y-4">
+      <PageHeader title="Australia's economy" />
+      <Notice kind="trouble" headline="No official figures available" lines={['Lyra could not reach the ABS or RBA.']} />
+      <Action onClick={() => window.location.reload()}>Try again</Action>
+      <div className="flex flex-wrap gap-x-4">
+        <a className={externalClass} href="https://www.abs.gov.au/statistics/economy" target="_blank" rel="noopener noreferrer">ABS economy statistics</a>
+        <a className={externalClass} href="https://www.rba.gov.au/statistics/" target="_blank" rel="noopener noreferrer">RBA statistics</a>
+      </div>
+    </div>;
+  }
+
+  return (
+    <div className="mx-auto min-w-0 max-w-[1200px] space-y-4 pb-24 xl:pb-6">
+      <PageHeader title="Australia's economy" sub="Latest official figures · ABS and RBA" />
+      <Finding indicators={indicators} />
+      {read.missing.length > 0 && <Notice headline="Some figures could not be fetched" lines={[read.missing.join(', ')]} />}
+      {GROUPS.map(({ title, ids }) => {
+        const rows = ids.map((id) => indicators.find((i) => i.id === id)).filter((item) => item !== undefined);
+        for (const [id, companionId] of [['cpi', 'cpiTrimmed'], ['gdpPerCapita', 'population']]) {
+          if (!ids.includes(id) || rows.some((i) => i.id === id && available(i))) continue;
+          const other = indicators.find((i) => i.id === companionId);
+          if (available(other)) rows.push(other);
+        }
+        return rows.length ? (
+          <section key={title} className="space-y-2">
+            <GroupLabel>{title}</GroupLabel>
+            <div className="grid grid-cols-2 gap-[8px] md:grid-cols-3 xl:grid-cols-6">
+              {rows.map((i) => <EconomyTile key={i.id} indicator={i} indicators={indicators} decision={decision} open={() => setOpened(i.id)} />)}
+            </div>
+          </section>
+        ) : null;
+      })}
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start">
+        <PackCard indicators={indicators} dated={dated} open={() => setPack('')} />
+        <section className="min-w-0 space-y-3">
+          <GroupLabel>What these figures mean</GroupLabel>
+          <p className="text-sub leading-relaxed text-ink-2">{read.headline}</p>
+          <div className="flex flex-wrap gap-x-2">
+            {read.questions.map((q) => (
+              <a key={q.id} href={`#${q.id}`} onClick={() => showQuestion(q.id)} className="inline-flex min-h-11 items-center">
+                <VerdictChip verdict={q.verdict} prefix={QUESTION_SHORT[q.id] ?? q.id} />
+              </a>
+            ))}
+          </div>
+          {read.questions.map((q) => <QuestionCard key={q.id} question={q} />)}
+          <Explanations />
+        </section>
+      </div>
+      <DetailDrawer open={pack !== null || !!selected} onClose={close} title={pack !== null ? 'RBA Chart Pack' : selected ? labelOf(selected) : ''}>
+        {pack !== null ? <>
+          {selected && <Action quiet onClick={() => setPack(null)}>Back to {labelOf(selected)}</Action>}
+          <a href={PACK_HOME} className={externalClass} target="_blank" rel="noopener noreferrer">RBA Chart Pack site <ArrowUpRight size={14} /></a>
+          <ChartPack indicators={indicators} initial={pack} />
+        </> : selected && question ? <TileDetail indicator={selected} question={question} openPack={setPack} ask={() => { close(); openLauncher('chat'); }} /> : null}
+      </DetailDrawer>
     </div>
   );
 }

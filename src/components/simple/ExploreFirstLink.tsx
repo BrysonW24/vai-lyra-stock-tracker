@@ -1,7 +1,6 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
@@ -19,7 +18,7 @@ export function ExploreFirstLink({ className }: { className?: string }) {
   const router = useRouter();
   // The cookie is read only by the unconfigured (Solo/demo) middleware branch. On a configured site it
   // does nothing and the visitor is sent straight back to /welcome, so the door is not drawn there:
-  // "Explore the demo first" (/api/demo) is that site's one working door.
+  // "Look around first" on that site is a normal link to /api/demo.
   if (isSupabaseConfigured()) return null;
   return (
     <button
@@ -30,10 +29,10 @@ export function ExploreFirstLink({ className }: { className?: string }) {
       }}
       className={
         className ??
-        'inline-flex items-center gap-2 rounded-md border border-[#0E1E3A]/10 bg-white/70 px-5 py-3 text-sm font-medium text-[#0E1E3A] backdrop-blur transition hover:border-[#1E63FF]/30'
+        'inline-flex min-h-[44px] items-center justify-center rounded-control border border-line-strong bg-panel px-[16px] text-body font-medium text-ink'
       }
     >
-      Look around first <ArrowRight size={15} />
+      Look around first
     </button>
   );
 }

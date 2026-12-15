@@ -130,4 +130,23 @@ describe('alerts for a book', () => {
     expect(screen.queryByRole('button', { name: 'Alert me on all' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Alerts for NVDA' })).toBeNull();
   });
+
+  it('opens a named rule from the list and writes only the global strong-setup setting', async () => {
+    const writes: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'GET') return Response.json({ ok: true, preferences: { ...preferences, strongSetupAlerts: true } });
+      writes.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true });
+    });
+    watch();
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts on for 1 of 2' }));
+    const list = screen.getByRole('dialog', { name: 'Watchlist alerts' });
+    fireEvent.click(within(list).getByRole('button', { name: /NVIDIA/ }));
+    expect(screen.getByRole('dialog', { name: 'Alert me about NVIDIA' })).toBeTruthy();
+    expect(screen.getByText('Score reaches 75 · all names')).toBeTruthy();
+    const toggle = screen.getByRole('switch', { name: 'Strong setup' });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(writes).toEqual([{ preferences: { strongSetupAlerts: false } }]);
+  });
 });

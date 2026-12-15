@@ -19,6 +19,7 @@ test('the Log a trade form keeps 44px boxes at 768px, where the touch tab bar st
   await page.setViewportSize({ width: 768, height: 1024 });
   await asReturningVisitor(page);
   await page.goto('/trades');
+  await page.getByRole('button', { name: 'Log a trade' }).click();
   const form = page.getByRole('form', { name: 'Log a trade' });
   await expect(form).toBeVisible();
   // The premise: at this width the touch tab bar is still on screen.

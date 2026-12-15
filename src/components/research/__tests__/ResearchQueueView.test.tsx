@@ -26,7 +26,7 @@ const now: Record<string, CurrentSnapshot> = {
 };
 const save = (symbol: string) =>
   toggleSave({ symbol, kind: 'ticker', savedScore: 60, savedPrice: 100, savedAt: new Date().toISOString() });
-const since = () => screen.getByText(/Since saved:/).textContent;
+const since = () => screen.getByText(/Since you saved it:/).textContent;
 
 describe('ResearchQueueView', () => {
   it('says the queue is empty before anything is saved', () => {
@@ -38,17 +38,18 @@ describe('ResearchQueueView', () => {
     save('AAA');
     render(<ResearchQueueView current={now} />);
     await waitFor(() => expect(since()).toContain('price'));
-    expect(since()).toBe('Since saved: score +12 · +10.0% price');
+    expect(since()).toBe('Since you saved it: score +12 · +10.0% price');
   });
 
   it('shows no price words while the split history is still being read', () => {
     vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
     save('AAA');
     render(<ResearchQueueView current={now} />);
-    expect(since()).toBe('Since saved: score +12');
+    expect(since()).toBe('Since you saved it: score +12');
   });
 
   it.each([
+    ['the split list is missing', async () => new Response(JSON.stringify({ actions: { AAA: {} } }))],
     ['the request fails', async () => Promise.reject(new Error('offline'))],
     ['the server answers with an error', async () => new Response('nope', { status: 500 })],
     ['this name has no history in the answer', async () => new Response(JSON.stringify({ actions: { AAA: null } }))],
@@ -58,7 +59,7 @@ describe('ResearchQueueView', () => {
     render(<ResearchQueueView current={now} />);
     await waitFor(() => expect(since()).toContain('not checked'));
     // Said in words, with no figure that might be a split.
-    expect(since()).toBe('Since saved: score +12 · price change not checked');
+    expect(since()).toBe('Since you saved it: score +12 · price change not checked');
     expect(since()).not.toMatch(/%/);
     expect(screen.getByText('price change not checked').getAttribute('title')).toMatch(/share-split history/);
   });
@@ -66,12 +67,17 @@ describe('ResearchQueueView', () => {
   it('says n/a for a saved name that is not in the current scan', () => {
     save('ZZZ');
     render(<ResearchQueueView current={now} />);
-    expect(since()).toBe('Since saved: score n/a');
+    expect(since()).toBe('Since you saved it: score n/a');
   });
 
   it('keeps a note and removes a name on request', () => {
     save('AAA');
     render(<ResearchQueueView current={now} />);
+    expect(screen.queryByRole('button', { name: 'Remove AAA' })).toBeNull();
+    expect(screen.getByText('1 improved')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'AAA details' }));
+    expect(screen.getByText('score 60 · $100.00')).toBeTruthy();
+    expect(screen.getByText('score 72 · $110.00')).toBeTruthy();
     fireEvent.blur(screen.getByPlaceholderText('Add a note...'), { target: { value: 'wait for earnings' } });
     expect(loadQueue()[0].note).toBe('wait for earnings');
 
