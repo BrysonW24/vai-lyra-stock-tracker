@@ -1,4 +1,5 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { voiceFirstName } from './voice';
 import { withProvenTelegram } from './chat-proof';
 import { cardMessageLines } from '@/lib/ai/card-lines';
 import { randomUUID } from 'node:crypto';
@@ -141,7 +142,7 @@ async function loadPreferences(
   ]);
 
   const prefsRow = (row || {}) as PreferenceRow;
-  const displayName = ((profileRow as { display_name?: string | null } | null)?.display_name || '').split(/\s+/)[0] || undefined;
+  const displayName = voiceFirstName(profileRow);
   const hasTelegram = channels.some((channel) => channel.channel_type === 'telegram');
   const hasWhatsApp = channels.some((channel) => channel.channel_type === 'whatsapp');
   const hasSlack = channels.some((channel) => channel.channel_type === 'slack');

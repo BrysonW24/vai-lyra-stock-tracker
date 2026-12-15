@@ -1,5 +1,6 @@
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useState } from 'react';
-import { Check, ChevronDown, Copy, Send } from 'lucide-react';
+import { Check, ChevronDown, Copy } from 'lucide-react';
 import { COMMANDS } from '@/lib/notifications/telegram-menu';
 
 const app = new Set(['portfolio', 'watch']);
@@ -72,7 +73,7 @@ export function TelegramCommands({ bot }: { bot: string | null }) {
       ))}
       {bot && <a href={`https://t.me/${bot}`} target="_blank" rel="noopener noreferrer"
         className="flex min-h-11 items-center justify-center gap-2 rounded-control bg-[image:var(--lyra-brand-gradient)] text-sm font-semibold text-[color:var(--lyra-on-brand)]">
-        <Send aria-hidden size={16} /> Open Telegram
+        <ChannelLogo channel="telegram" size={20} /> Open Telegram
       </a>}
     </section>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
@@ -28,6 +29,7 @@ export interface CommandSectionNode {
 }
 
 function Tile({ id }: { id: string }) {
+  if (id === 'telegram') return <ChannelLogo channel="telegram" />;
   const [icon, group] = HOME_WIDGET_TILES[id] ?? [Plus, 'desk'];
   return <IconTile icon={icon} group={group} />;
 }

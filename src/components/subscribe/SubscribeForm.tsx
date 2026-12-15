@@ -1,8 +1,9 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN } from '@/lib/briefing-schedule';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Mail, Send } from 'lucide-react';
+import { ArrowRight, Check, Mail } from 'lucide-react';
 import { MAX_HOLDINGS, SUBSCRIBE_TOPICS, normaliseHoldings, type SubscribeChannel, type SubscribeTopic } from '@/lib/subscribe';
 
 interface SubscribeFormProps {
@@ -148,7 +149,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
           The button opens Lyra&apos;s bot. Pressing Start tells it which chat is yours - you never have to find or type a chat ID.
         </p>
         <a href={stage.url} target="_blank" rel="noopener noreferrer" className={ctaClass}>
-          <Send size={16} /> Open Telegram
+          <ChannelLogo channel="telegram" size={20} /> Open Telegram
         </a>
         <p className="flex items-center gap-2 text-xs text-[#5A6B82]" aria-live="polite">
           <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#1E63FF]" /> Waiting for Start... this page updates by itself.
@@ -230,7 +231,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         <div hidden={launchEmail} className={launchEmail ? 'hidden' : 'flex gap-2'} role="radiogroup" aria-label="Channel">
           {telegram && (
             <button type="button" role="radio" aria-checked={channel === 'telegram'} onClick={() => setChannel('telegram')} className={channel === 'telegram' ? channelOn : channelOff}>
-              <Send size={15} /> Telegram
+              <ChannelLogo channel="telegram" size={18} /> Telegram
             </button>
           )}
           {email && (

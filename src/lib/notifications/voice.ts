@@ -17,6 +17,11 @@
  */
 import type { NotificationEvent, NotificationType, VoiceId } from './types';
 
+// Preview and dispatch use the same account profile, including the nameless fallback.
+export function voiceFirstName(profile: { display_name?: string | null } | null | undefined): string | undefined {
+  return profile?.display_name?.trim().split(/\s+/)[0] || undefined;
+}
+
 export type EventFamily = 'research' | 'portfolio' | 'watchlist' | 'paper' | 'orders' | 'digest' | 'test';
 
 const FAMILY_BY_TYPE: Record<NotificationType, EventFamily> = {

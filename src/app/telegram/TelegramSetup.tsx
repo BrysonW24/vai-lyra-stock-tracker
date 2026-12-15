@@ -1,8 +1,9 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, ExternalLink, Send, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ChevronDown, ExternalLink, ShieldCheck } from 'lucide-react';
 import { TelegramCommands } from './TelegramCommands';
 import { BrandLogo } from '@/components/BrandLogo';
 import { PROD_ORIGIN } from '@/lib/community-contract';
@@ -57,7 +58,7 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
       <div className="mb-5 flex items-center gap-3">
         <Link href="/welcome" aria-label="Lyra home" className="inline-flex min-h-11 min-w-11 items-center"><BrandLogo size={44} /></Link>
         <span aria-hidden className="w-6 border-t-2 border-dotted border-line-strong" />
-        <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-blue-info/10 text-blue-info"><Send size={23} /></span>
+        <ChannelLogo channel="telegram" size={44} />
       </div>
       <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Lyra on Telegram</h1>
       {!setup ? <p role="status" className="mt-2 text-sm text-ink-2">Opening setup…</p> : expired ? (

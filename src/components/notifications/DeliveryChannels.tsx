@@ -1,7 +1,8 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Send, Smartphone } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import { Action, IconTile } from '@/components/ScreenKit';
 import { OfferCard } from '@/components/ScreenKitCards';
 import { SwitchRow } from '@/components/ScreenKitForms';
@@ -15,6 +16,7 @@ export type NotificationApiState = {
   ok?: boolean;
   preferences?: NotificationPreferences;
   telegramConnect?: boolean;
+  voiceFirstName?: string;
   marketReads?: { on: boolean } | null;
   snoozedUntil?: string | null;
   channels?: Array<{ channel_type: Channel; destination: string | null; is_active?: boolean; is_verified?: boolean | null; verified_at?: string | null }>;
@@ -182,7 +184,7 @@ export function TelegramConnect({
   }
   if (!link && available && !busy && !disabled) {
     return (
-      <OfferCard icon={<IconTile icon={Send} row />} title="Get Lyra on Telegram" line={line}
+      <OfferCard icon={<ChannelLogo channel="telegram" />} title="Get Lyra on Telegram" line={line}
         action={{ label, onClick: connect }}
         under={error ? <span role="alert" className="text-negative-soft">{error}</span> : undefined} />
     );
@@ -190,7 +192,7 @@ export function TelegramConnect({
   return (
     <section className="terminal-panel space-y-3 rounded-panel p-4">
       <div className="flex items-center gap-3">
-        <IconTile icon={Send} row />
+        <ChannelLogo channel="telegram" />
         <h2 className="text-body font-semibold text-ink">{link ? 'Finish in Telegram' : 'Get Lyra on Telegram'}</h2>
       </div>
       {content}

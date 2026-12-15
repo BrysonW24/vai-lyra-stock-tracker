@@ -99,13 +99,13 @@ type SwitchEnd =
 /**
  * A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green
  * means up. As the renders' .srow: 52px high, the name 16px medium, the muted line 12px. `icon` puts a
- * 36px tile first, as in the alerts sheet's "Send to" rows; `action` puts a word where the switch goes.
+ * 36px tile first. Use `mark` for custom artwork and `action` for a word in place of the switch.
  */
-export function SwitchRow(props: { name: string; second?: string; icon?: LucideIcon; group?: TileGroup } & SwitchEnd) {
-  const { name, second, icon, group } = props;
+export function SwitchRow(props: { name: string; second?: string; icon?: LucideIcon; mark?: ReactNode; group?: TileGroup } & SwitchEnd) {
+  const { name, second, icon, mark, group } = props;
   return (
     <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-1.5 last:border-b-0">
-      {icon ? <IconTile icon={icon} group={group} row /> : null}
+      {mark ?? (icon ? <IconTile icon={icon} group={group} row /> : null)}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-ink">{name}</span>
         {second ? <span className="block truncate text-xs text-ink-3">{second}</span> : null}
@@ -450,12 +450,13 @@ type ChoiceListProps<T extends string> = {
   label: string;
   choices: Choice<T>[];
   /**
-   * How the chosen one shows. `tag`: a green "On" at its end, on 52px rows, as the Voice sheet draws it.
+   * How the chosen one shows. `tag`: a green "On" at its end, on 52px rows, as in a settings list.
+   * `tile`: two columns of compact choices so the selected example remains visible.
    * `check`: a blue check on 44px lines with no rules between, as the radar's Sort by draws it.
    * `pick`: a round mark (square for `multiple`) on a blue-tinted 56px row, with an optional tile, as
    * setup's answers draw it.
    */
-  mark?: 'tag' | 'check' | 'pick';
+  mark?: 'tag' | 'check' | 'pick' | 'tile';
   /** The word on the chosen row for `mark="tag"`. */
   tagWord?: string;
 } & (
@@ -480,18 +481,19 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
       props.onChange(value);
     }
   };
-  const size = mark === 'check' ? 'min-h-11' : mark === 'pick' ? 'min-h-[56px] px-[16px] py-[8px]' : 'min-h-[52px] px-[16px] py-[6px]';
+  const tile = mark === 'tile';
+  const size = tile ? 'min-h-[52px] h-full rounded-cell px-2 py-1.5' : mark === 'check' ? 'min-h-11' : mark === 'pick' ? 'min-h-[56px] px-[16px] py-[8px]' : 'min-h-[52px] px-[16px] py-[6px]';
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <ul>
+      <ul className={tile ? 'grid grid-cols-2 gap-2' : undefined}>
         {choices.map((choice, index) => {
           const on = chosen(choice.value);
           // The name alone names the button; the muted line describes it.
           const nameId = `${name}-${index}-name`;
           const secondId = `${name}-${index}-second`;
           return (
-            <li key={choice.value} className={mark === 'check' ? undefined : 'border-b border-line last:border-b-0'}>
+            <li key={choice.value} className={tile ? `min-w-0 rounded-cell border ${on ? 'border-blue bg-blue-tint' : 'border-line'}` : mark === 'check' ? undefined : 'border-b border-line last:border-b-0'}>
               <label className={`flex w-full cursor-pointer items-center gap-[12px] text-left ${size} ${mark === 'pick' && on ? 'bg-blue-tint' : ''} ${FOCUS_ROW}`}>
                 <input
                   type={props.multiple ? 'checkbox' : 'radio'}
@@ -506,7 +508,7 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
                 {mark === 'pick' && choice.icon ? <IconTile icon={choice.icon} group={choice.group} row /> : null}
                 <span className="min-w-0 flex-1">
                   <span id={nameId} className={`block text-body text-ink ${mark === 'check' ? '' : 'font-semibold'}`}>
-                    {choice.label}
+                    {choice.label}{tile && on && <Check aria-hidden size={15} strokeWidth={3} className="ml-1 inline text-blue-info" />}
                   </span>
                   {choice.second ? (
                     <span id={secondId} className="block text-xs text-ink-3">

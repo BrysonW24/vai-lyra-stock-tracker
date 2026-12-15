@@ -157,8 +157,21 @@ describe('connecting a delivery channel', () => {
     expect(sub.unsubscribe).toHaveBeenCalledOnce();
   });
 
+  it('labels each delivery option once and loads the bundled brand artwork', async () => {
+    serve(() => ({ ...fixture, channels: [verified] }));
+    render(<PushNotificationSetup />);
+    await screen.findByRole('button', { name: 'Manage' });
+    const channels = screen.getByRole('region', { name: 'Send to' });
+    for (const brand of ['Telegram', 'WhatsApp', 'Slack']) {
+      const logo = within(channels).getByText(brand).closest('li')?.querySelector('img');
+      expect(logo?.getAttribute('src')).toBe(`/logos/${brand.toLowerCase()}.svg`);
+      expect(logo?.getAttribute('alt')).toBe('');
+    }
+    expect(writes).toEqual([]);
+  });
+
   it('renders the actual voice preview in a sheet and saves one selection without a channel write', async () => {
-    serve(() => fixture);
+    serve(() => ({ ...fixture, voiceFirstName: 'Kay' }));
     render(<PushNotificationSetup />);
     await screen.findByRole('button', { name: 'On' });
     fireEvent.click(button(/^Voice/));
@@ -166,6 +179,7 @@ describe('connecting a delivery channel', () => {
     expect(within(sheet).getAllByRole('radio')).toHaveLength(4);
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Coach' }));
     expect(sheet.textContent).toContain('Score 78/100 (+6)');
+    expect(sheet.textContent).toContain('Kay, worth a look');
     fireEvent.click(button('Done'));
     expect(writes).toEqual([]);
     fireEvent.click(button('Save preferences'));

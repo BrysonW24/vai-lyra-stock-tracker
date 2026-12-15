@@ -1,7 +1,8 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useState } from 'react';
-import { Send, Smartphone } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import { Action, IconTile, Notice, Tag } from '@/components/ScreenKit';
 import { TelegramConnect, telegramOfferLine, usePhonePush, verifiedDestination, type NotificationApiState } from './DeliveryChannels';
 
@@ -29,7 +30,7 @@ export function OnboardingChannels({ onContinue, busy = false }: { onContinue: (
           <>
             <section className="terminal-panel space-y-3 rounded-panel p-4">
               <div className="flex items-center gap-3">
-                <IconTile icon={Send} row />
+                <ChannelLogo channel="telegram" />
                 <div className="min-w-0 flex-1">
                   <h2 className="text-body font-semibold text-ink">Telegram</h2>
                   <p className="text-sub text-ink-2">{telegramOfferLine(account)}</p>
