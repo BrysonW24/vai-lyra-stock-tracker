@@ -172,7 +172,7 @@ export function useBookAlerts({ kind, names, solo }: Book) {
                 disabled={busy} onChange={(on) => void save(() => ({ [movement]: on }))} />
               {chips.length > 0 && (
                 <li className="border-b border-line py-[12px]">
-                  <StaticChips items={chips} label={`Move sizes for ${selected.symbol}. Unsigned moves apply in both directions.`} />
+                  <StaticChips items={chips} label={`Move sizes for ${selected.symbol}, up or down unless a plus or minus sign specifies the direction`} />
                 </li>
               )}
               <SwitchRow name="Crosses my price level" second={levelText} action={levelAction} />
