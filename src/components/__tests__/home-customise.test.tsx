@@ -26,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('Customise Home', () => {
@@ -82,6 +83,19 @@ describe('Customise Home', () => {
     fireEvent.click(screen.getByText('Reset'));
     expect(drawn()).toEqual(['markets-tape', 'book', 'watching']);
     expect(saved()).toBeNull();
+  });
+
+  it('groups the default laptop stacks and honours manual moves immediately', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1100px)' }));
+    const ids = ['markets-tape', 'book', 'watching', 'telegram', 'setups', 'movers', 'news-tape', 'coming-up', 'alerts'];
+    const { container } = render(<CommandLayout sections={ids.map((id) => ({ id, node: <p>{id}</p> }))} />);
+    const stack = (id: string) => Array.from(container.querySelector(`[data-widget="${id}"]`)!.parentElement!.children)
+      .map((cell) => cell.getAttribute('data-widget'));
+    expect(stack('book')).toEqual(['book', 'setups', 'coming-up', 'alerts']);
+    expect(stack('watching')).toEqual(['watching', 'telegram', 'movers']);
+    fireEvent.click(screen.getByText('Customise'));
+    fireEvent.click(button('Move Names you watch up'));
+    expect(drawn().slice(0, 4)).toEqual(['markets-tape', 'watching', 'book', 'telegram']);
   });
 
   it('turns the Australia tape on by default only for a reader in Australia', () => {

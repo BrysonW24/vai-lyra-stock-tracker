@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { computeGoalProgress } from '@/lib/goal';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
-import { bookOf, bookTotals, fxFromAudUsd, totalsByCurrency } from '@/lib/portfolio-totals';
+import { bookOf, bookTotals, fxFromAudUsd, rowWeightText, totalsByCurrency } from '@/lib/portfolio-totals';
+import { formatWholeCurrency } from '@/lib/format';
 import type { SignalRow } from '@/types/scanner';
 
 const signal = (symbol: string, close: number) => ({ symbol, close, score: 50, scoreDelta: 0, status: 'no_signal' }) as SignalRow;
@@ -154,5 +155,25 @@ describe('every account surface draws the same book total (row 297)', () => {
     expect(nvda.value / total).toBeLessThan(0.5);
     expect(nvda.value / total).toBeGreaterThan(0.2);
     expect(book.valued.map((v) => v.holding.symbol).sort()).toEqual(['BHP.AX', 'NVDA']);
+  });
+});
+
+/** The Portfolio render's figures (portfolio.html, 15 Dec): whole dollars for book money, a whole percent of the book. */
+describe('the figures a holding row draws', () => {
+  it('writes book money in whole dollars, in the holding\'s currency, never as -$0', () => {
+    expect(formatWholeCurrency(10078.4)).toBe('$10,078');
+    expect(formatWholeCurrency(2404)).toBe('$2,404');
+    expect(formatWholeCurrency(-57.6)).toBe('-$58');
+    expect(formatWholeCurrency(-0.4)).toBe('$0');
+    expect(formatWholeCurrency(360000, 'AUD')).toBe('A$360,000');
+    expect(formatWholeCurrency(Number.NaN)).toBe('-');
+  });
+
+  it('gives a row its share of the book as a whole percent, or of its own currency in a two-currency book', () => {
+    expect(rowWeightText({ portfolioWeight: 43.6, currency: 'USD' })).toBe('44% of book');
+    expect(rowWeightText({ portfolioWeight: 30, currencyWeight: 61.5, currency: 'AUD' })).toBe('62% of AUD');
+    // Until the split check is done there is no share to give, and the row says so.
+    expect(rowWeightText({ portfolioWeight: 43.6, currency: 'USD', splitCheck: 'pending' })).toBe('Checking splits');
+    expect(rowWeightText({ portfolioWeight: Number.NaN, currency: 'USD' })).toBe('-');
   });
 });

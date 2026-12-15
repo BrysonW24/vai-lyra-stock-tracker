@@ -15,25 +15,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The three choices; the switch is a switch, not a button.
 const pressed = () => screen.getAllByRole('button').map((button) => button.getAttribute('aria-pressed'));
+const important = () => screen.getByRole('switch', { name: 'Only the important ones' });
 
-describe('choosing an alert mode', () => {
-  it('says single-stock alerts are off and marks nothing when no mode was chosen', () => {
+describe('the Alerts control on the Notifications page', () => {
+  it('says single-stock alerts are off and marks nothing when nothing was chosen', () => {
     const onChoose = vi.fn();
-    // `mode` is the default the app loads; it is not a choice.
-    render(<AlertModeChoice mode="live" chosen={false} muted={false} busy={false} onChoose={onChoose} />);
-    expect(screen.getByText(/off unless you choose an alert mode/)).toBeTruthy();
+    render(<AlertModeChoice choice={null} important={false} busy={false} onChoose={onChoose} onImportant={() => {}} />);
+    expect(screen.getByText(/off until you choose On or Quiet hours/)).toBeTruthy();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['On', 'Quiet hours', 'Muted']);
     expect(pressed()).toEqual(['false', 'false', 'false']);
-    fireEvent.click(screen.getByRole('button', { name: /^Quiet/ }));
-    expect(onChoose).toHaveBeenCalledWith('quiet');
+    fireEvent.click(screen.getByRole('button', { name: 'Quiet hours' }));
+    expect(onChoose).toHaveBeenCalledWith('quiet-hours');
   });
 
-  it('marks the chosen mode, and says when alerts are muted', () => {
-    render(<AlertModeChoice mode="custom" chosen muted={false} busy={false} onChoose={() => {}} />);
-    expect(pressed()).toEqual(['false', 'false', 'true']);
+  it('marks the choice, and says when alerts are muted', () => {
+    render(<AlertModeChoice choice="quiet-hours" important={false} busy={false} onChoose={() => {}} onImportant={() => {}} />);
+    expect(pressed()).toEqual(['false', 'true', 'false']);
+    expect(screen.queryByText(/Your alerts are muted/)).toBeNull();
     cleanup();
-    render(<AlertModeChoice mode="muted" chosen={false} muted busy={false} onChoose={() => {}} />);
-    expect(screen.getByText(/Your alerts are muted/)).toBeTruthy();
+    render(<AlertModeChoice choice="muted" important={false} busy={false} onChoose={() => {}} onImportant={() => {}} />);
+    expect(pressed()).toEqual(['false', 'false', 'true']);
+    expect(screen.getByText('Your alerts are muted.')).toBeTruthy();
+  });
+
+  it('shows the only-the-important-ones switch, which waits while alerts are muted', () => {
+    const onImportant = vi.fn();
+    render(<AlertModeChoice choice="on" important busy={false} onChoose={() => {}} onImportant={onImportant} />);
+    expect(important().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(important());
+    expect(onImportant).toHaveBeenCalledWith(false);
+    cleanup();
+    render(<AlertModeChoice choice="muted" important={false} busy={false} onChoose={() => {}} onImportant={onImportant} />);
+    expect(important().hasAttribute('disabled')).toBe(true);
   });
 
   it('does not send a mode when a snooze is saved, and does when one is picked', () => {

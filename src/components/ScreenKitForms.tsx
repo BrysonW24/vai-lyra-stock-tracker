@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown, ChevronLeft, X } from 'lucide-react';
-import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Action, ICON, Notice } from '@/components/ScreenKit';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
+import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Action, ICON, IconTile, Notice, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
+import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -11,50 +12,109 @@ import { Toggle } from '@/components/Toggle';
  * or practice page needs beyond the reading pieces in ScreenKit.tsx.
  */
 
-const FIELD = 'h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus';
-const LABEL = 'mb-1 block text-sm font-semibold text-ink';
+/**
+ * The kit's .field box on the control radius, its example at the box's 16px as the renders draw it (the app's
+ * other placeholders stay small). 48px tall (sign in, setup), or 44px compact (Watchlist, alerts). Focus is a
+ * 1.5px blue border in a 4px blue-tint ring; an error keeps a 1.5px red border.
+ */
+const FIELD = 'min-w-0 w-full rounded-control bg-panel px-[12px] text-body text-ink outline-none transition placeholder:text-body focus:ring-4 focus:ring-blue-tint';
+const FIELD_TALL = 'h-[48px]';
+/** The Watchlist and alerts renders' .field: a 44px box, what is typed in semibold, the example not. */
+const FIELD_COMPACT = 'max-[375px]:px-2 h-11 font-semibold placeholder:font-normal';
+const FIELD_CALM = 'border border-line-strong focus:border-[1.5px] focus:border-blue';
+const FIELD_ERROR = 'border-[1.5px] border-negative';
+const LABEL = 'mb-[4px] block text-sub font-semibold text-ink';
+// The same controls on forms that keep a native input for parsing and paste handling.
+export const compactFieldClass = `${FIELD} ${FIELD_COMPACT} ${FIELD_CALM}`;
+export const fieldLabelClass = LABEL;
 const HINT = 'mt-1 block text-xs text-ink-3';
 const ERROR = 'mt-1 block text-xs text-negative-soft';
 
-/** Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name. */
-export function PageHeader({ title, sub, backHref, mark }: { title: string; sub?: string; backHref?: string; mark?: ReactNode }) {
+const BACK = '-ml-[12px] grid h-11 w-11 shrink-0 place-items-center text-ink-2';
+
+/**
+ * Back, the page's name, and one muted line. A page outside the app shell shows the Lyra mark before its name.
+ * `large` puts the name on its own line under the back arrow and the mark, at 34px: the renders' .q, for sign
+ * in, create account and the setup steps. `onBack` is a back button for a step inside one page (a form's
+ * second state), in place of a link.
+ */
+export function PageHeader({
+  title,
+  sub,
+  backHref,
+  onBack,
+  mark,
+  large = false,
+}: {
+  title: string;
+  sub?: string;
+  backHref?: string;
+  onBack?: () => void;
+  mark?: ReactNode;
+  large?: boolean;
+}) {
+  const back = onBack ? (
+    <button type="button" onClick={onBack} aria-label="Back" className={BACK}>
+      <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+    </button>
+  ) : backHref ? (
+    <Link href={backHref} aria-label="Back" className={BACK}>
+      <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
+    </Link>
+  ) : null;
+  if (large) {
+    return (
+      <div>
+        {back || mark ? (
+          <div className="flex items-center gap-[8px]">
+            {back}
+            {mark ? <span className="inline-flex shrink-0">{mark}</span> : null}
+          </div>
+        ) : null}
+        <h1 className={`${back || mark ? 'mt-[12px]' : ''} text-figure font-bold leading-[1.1] tracking-[-0.02em] text-ink`}>{title}</h1>
+        {sub ? <p className="mt-[12px] text-sub text-ink-2">{sub}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2">
-      {backHref ? (
-        <Link href={backHref} aria-label="Back" className="-ml-3 grid h-11 w-11 shrink-0 place-items-center text-ink-2">
-          <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
-        </Link>
-      ) : null}
+      {back}
       {mark ? <span className="mr-1 inline-flex shrink-0">{mark}</span> : null}
       <div className="min-w-0">
-        <h1 className="text-xl font-bold leading-tight tracking-tight text-ink">{title}</h1>
+        <h1 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">{title}</h1>
         {sub ? <p className="text-sm text-ink-3">{sub}</p> : null}
       </div>
     </div>
   );
 }
 
-/** A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green means up. */
-export function SwitchRow({
-  name,
-  second,
-  checked,
-  onChange,
-  disabled,
-}: {
-  name: string;
-  second?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-}) {
+/** How a SwitchRow ends: the switch, or a word that acts in its place. */
+type SwitchEnd =
+  | { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }
+  | {
+      /** A word in place of the switch, as the alerts sheet's "Connect" on a Telegram not yet joined. */
+      action: { label: string; href?: string; onClick?: () => void };
+    };
+
+/**
+ * A setting that is on or off: its name, at most one muted line, and the switch. Blue when on: green
+ * means up. As the renders' .srow: 52px high, the name 16px medium, the muted line 12px. `icon` puts a
+ * 36px tile first, as in the alerts sheet's "Send to" rows; `action` puts a word where the switch goes.
+ */
+export function SwitchRow(props: { name: string; second?: string; icon?: LucideIcon; group?: TileGroup } & SwitchEnd) {
+  const { name, second, icon, group } = props;
   return (
-    <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-1.5 last:border-b-0">
+    <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-1.5 last:border-b-0">
+      {icon ? <IconTile icon={icon} group={group} row /> : null}
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold text-ink">{name}</span>
-        {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
+        <span className="block text-body font-medium text-ink">{name}</span>
+        {second ? <span className="block truncate text-xs text-ink-3">{second}</span> : null}
       </span>
-      <Toggle checked={checked} onChange={onChange} label={name} disabled={disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+      {'action' in props ? (
+        <TextAction label={props.action.label} href={props.action.href} onClick={props.action.onClick} />
+      ) : (
+        <Toggle checked={props.checked} onChange={props.onChange} label={name} disabled={props.disabled} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+      )}
     </li>
   );
 }
@@ -71,6 +131,9 @@ export function TextField({
   placeholder,
   input,
   suffix,
+  compact = false,
+  hideLabel = false,
+  below,
 }: {
   label: ReactNode;
   value: string;
@@ -81,16 +144,39 @@ export function TextField({
   type?: 'text' | 'email' | 'number' | 'search' | 'password';
   inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
   placeholder?: string;
-  /** Anything else the box needs: name, autoComplete, pattern. */
-  input?: Pick<InputHTMLAttributes<HTMLInputElement>, 'name' | 'autoComplete' | 'pattern'>;
+  /** Anything else the box needs: name, autoComplete, pattern, and what a suggestion list needs. */
+  input?: Pick<
+    InputHTMLAttributes<HTMLInputElement>,
+    | 'name'
+    | 'autoComplete'
+    | 'pattern'
+    | 'required'
+    | 'maxLength'
+    | 'autoCapitalize'
+    | 'enterKeyHint'
+    | 'onFocus'
+    | 'onBlur'
+    | 'onKeyDown'
+    | 'role'
+    | 'aria-expanded'
+    | 'aria-controls'
+    | 'aria-activedescendant'
+    | 'aria-autocomplete'
+  >;
   /** A control inside the box on the right, such as "Show". */
   suffix?: ReactNode;
+  /** The 44px box of a one-line add row (Watchlist, alerts): what is typed reads semibold. */
+  compact?: boolean;
+  /** Keeps the label for screen readers only, where the box's example names it ("Ticker"). */
+  hideLabel?: boolean;
+  /** Something anchored under the box, such as a suggestion list placed `absolute top-full`. */
+  below?: ReactNode;
 }) {
   const id = useId();
   const note = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div>
-      <label htmlFor={id} className={LABEL}>
+    <div className="min-w-0">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
         {label}
       </label>
       <span className="relative block">
@@ -104,9 +190,10 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={note}
           onChange={(event) => onChange(event.target.value)}
-          className={suffix ? `${FIELD} pr-16` : FIELD}
+          className={`${FIELD} ${error ? FIELD_ERROR : FIELD_CALM} ${compact ? FIELD_COMPACT : FIELD_TALL} ${suffix ? 'pr-16' : ''}`}
         />
         {suffix ? <span className="absolute right-1 top-0 flex h-full items-center">{suffix}</span> : null}
+        {below}
       </span>
       {error ? (
         <span id={`${id}-error`} role="alert" className={ERROR}>
@@ -144,7 +231,7 @@ export function SelectField<T extends string>({
         {label}
       </label>
       <span className="relative block">
-        <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} appearance-none pr-9`}>
+        <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={`${FIELD} ${FIELD_TALL} ${FIELD_CALM} appearance-none pr-9`}>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -171,7 +258,7 @@ export function Segmented<T extends string>({
   options: Option<T>[];
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-cell bg-well p-1">
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-[4px] rounded-control bg-well p-[4px]">
       {options.map((option) => {
         const on = option.value === value;
         return (
@@ -181,7 +268,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(option.value)}
-            className={`min-h-11 rounded-md px-2 text-sm ${on ? 'bg-panel font-semibold text-ink shadow-sm' : 'text-ink-2'}`}
+            className={`min-h-11 rounded-[7px] px-[8px] text-sub ${on ? 'bg-panel font-semibold text-ink shadow-[0_1px_2px_rgba(0,0,0,0.15)]' : 'text-ink-2'}`}
           >
             {option.label}
           </button>
@@ -223,24 +310,59 @@ export function Chips<T extends string>({
   );
 }
 
-/** A row that opens to show one or two more lines. */
-export function OpeningRow({ name, children, open, second }: { name: string; children: ReactNode; open?: boolean; /** A line under the name while closed. */ second?: string }) {
+/**
+ * A row that opens to show one or two more lines. `icon` puts a tile before the name (the Portfolio
+ * render's "How your book is split"); `chevron="right"` draws its right-pointing mark, turned down
+ * while open. The default points down, as the Updates render draws it.
+ */
+export function OpeningRow({
+  name,
+  preview,
+  children,
+  open,
+  second,
+  icon,
+  group = 'desk',
+  chevron = 'down',
+}: {
+  name: string;
+  children: ReactNode;
+  open?: boolean;
+  /** A preview below the header, replaced by the full content when open. */
+  preview?: ReactNode;
+  /** A line under the name while closed. */
+  second?: string;
+  icon?: LucideIcon;
+  group?: TileGroup;
+  chevron?: 'down' | 'right';
+}) {
+  const Mark = chevron === 'right' ? ChevronRight : ChevronDown;
+  const turn = chevron === 'right' ? 'group-open:rotate-90' : 'group-open:rotate-180';
+  const title = second ? (
+    <span className="min-w-0 py-2">
+      <span className="block">{name}</span>
+      <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open:hidden">{second}</span>
+    </span>
+  ) : (
+    <span className="min-w-0">{name}</span>
+  );
   return (
     <li className="border-b border-line last:border-b-0">
-      <details open={open} className="group">
-        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-ink [&::-webkit-details-marker]:hidden">
-          {second ? (
-            <span className="min-w-0 py-2">
-              <span className="block">{name}</span>
-              <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open:hidden">{second}</span>
+      <details open={open} className="group peer">
+        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          {icon ? (
+            <span className="flex min-w-0 items-center gap-[12px]">
+              <IconTile icon={icon} group={group} />
+              {title}
             </span>
           ) : (
-            name
+            title
           )}
-          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
+          <Mark aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${turn}`} />
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
       </details>
+      {preview ? <div className="pb-[12px] text-sub text-ink-2 peer-open:hidden">{preview}</div> : null}
     </li>
   );
 }
@@ -248,19 +370,14 @@ export function OpeningRow({ name, children, open, second }: { name: string; chi
 /** A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it. */
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const id = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const container = useRef<HTMLDivElement>(null);
+  useModalDialog({ open, container, onEscape: onClose });
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
       <div
+        ref={container}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
@@ -268,7 +385,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
       >
         <span aria-hidden className="mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden" />
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id={id} className="text-xl font-bold tracking-tight text-ink">
+          <h2 id={id} className="text-title font-bold tracking-[-0.01em] text-ink">
             {title}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2">
@@ -318,5 +435,254 @@ export function ConfirmSheet({
         </Action>
       </div>
     </Sheet>
+  );
+}
+
+/** One choice in a ChoiceList: its name, at most one muted line, and for `pick` an optional icon tile. */
+export type Choice<T extends string> = { value: T; label: string; second?: string; icon?: LucideIcon; group?: TileGroup };
+
+/** The keyboard mark for a row whose input is hidden: the app's 2px blue ring, drawn inside the row. */
+const FOCUS_ROW =
+  'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-blue-focus';
+
+type ChoiceListProps<T extends string> = {
+  /** The question, for a screen reader: the sheet or page shows it as its title. */
+  label: string;
+  choices: Choice<T>[];
+  /**
+   * How the chosen one shows. `tag`: a green "On" at its end, on 52px rows, as the Voice sheet draws it.
+   * `check`: a blue check on 44px lines with no rules between, as the radar's Sort by draws it.
+   * `pick`: a round mark (square for `multiple`) on a blue-tinted 56px row, with an optional tile, as
+   * setup's answers draw it.
+   */
+  mark?: 'tag' | 'check' | 'pick';
+  /** The word on the chosen row for `mark="tag"`. */
+  tagWord?: string;
+} & (
+  | { multiple?: false; value: T | null; onChange: (value: T) => void }
+  | { multiple: true; value: T[]; onChange: (value: T[]) => void }
+);
+
+/**
+ * One choice from a short list, in a sheet or a card, on the browser's own radio buttons (checkboxes
+ * for `multiple`): arrow keys move between them, and a screen reader hears the question and which one
+ * is chosen. The rows carry their own 16px sides (`tag`, `pick`), so put them straight in a sheet or
+ * a `terminal-panel rounded-card overflow-hidden` card; `check` lines sit in a padded sheet.
+ */
+export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
+  const { label, choices, mark = 'tag', tagWord = 'On' } = props;
+  const name = useId();
+  const chosen = (value: T) => (props.multiple ? props.value.includes(value) : props.value === value);
+  const choose = (value: T) => {
+    if (props.multiple) {
+      props.onChange(props.value.includes(value) ? props.value.filter((item) => item !== value) : [...props.value, value]);
+    } else {
+      props.onChange(value);
+    }
+  };
+  const size = mark === 'check' ? 'min-h-11' : mark === 'pick' ? 'min-h-[56px] px-[16px] py-[8px]' : 'min-h-[52px] px-[16px] py-[6px]';
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">{label}</legend>
+      <ul>
+        {choices.map((choice, index) => {
+          const on = chosen(choice.value);
+          // The name alone names the button; the muted line describes it.
+          const nameId = `${name}-${index}-name`;
+          const secondId = `${name}-${index}-second`;
+          return (
+            <li key={choice.value} className={mark === 'check' ? undefined : 'border-b border-line last:border-b-0'}>
+              <label className={`flex w-full cursor-pointer items-center gap-[12px] text-left ${size} ${mark === 'pick' && on ? 'bg-blue-tint' : ''} ${FOCUS_ROW}`}>
+                <input
+                  type={props.multiple ? 'checkbox' : 'radio'}
+                  name={name}
+                  value={choice.value}
+                  checked={on}
+                  onChange={() => choose(choice.value)}
+                  aria-labelledby={nameId}
+                  aria-describedby={choice.second ? secondId : undefined}
+                  className="sr-only"
+                />
+                {mark === 'pick' && choice.icon ? <IconTile icon={choice.icon} group={choice.group} row /> : null}
+                <span className="min-w-0 flex-1">
+                  <span id={nameId} className={`block text-body text-ink ${mark === 'check' ? '' : 'font-semibold'}`}>
+                    {choice.label}
+                  </span>
+                  {choice.second ? (
+                    <span id={secondId} className="block text-xs text-ink-3">
+                      {choice.second}
+                    </span>
+                  ) : null}
+                </span>
+                {mark === 'tag' && on ? (
+                  <span aria-hidden className="shrink-0">
+                    <Tag kind="good">{tagWord}</Tag>
+                  </span>
+                ) : null}
+                {mark === 'check' && on ? <Check aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="shrink-0 text-blue-info" /> : null}
+                {mark === 'pick' ? (
+                  <span
+                    aria-hidden
+                    className={`grid h-[24px] w-[24px] shrink-0 place-items-center border-[1.5px] ${props.multiple ? 'rounded-[7px]' : 'rounded-full'} ${on ? 'border-blue bg-blue text-white' : 'border-line-strong bg-panel'}`}
+                  >
+                    {on ? <Check size={14} strokeWidth={3} /> : null}
+                  </span>
+                ) : null}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+/**
+ * Pills that show settings, all on and not a choice, as the Notifications render draws the move sizes
+ * ("5%", "10%", "20%"): the look of a chosen chip, but plain text, so nothing offers a tap.
+ */
+export function StaticChips({ items, label }: { items: string[]; label: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-[8px]">
+      {items.map((item) => (
+        <li key={item} className="inline-flex min-h-11 items-center rounded-full bg-blue-tint px-[16px] text-sub font-semibold text-blue-info">
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One answer to a lesson question, with the one line that says why it helps or not. */
+export type LessonAnswer<T extends string> = { value: T; label: string; why: string };
+
+/**
+ * The answers to a lesson question, as learn-lesson.html draws them, on the browser's own radio
+ * buttons: before a tap every answer is 16px medium; a tap shows that answer's one-line why under it
+ * (14px ink-2, the answer semibold) and tags the right one "Yes". No score: the reader may tap another.
+ * Sits in a `LessonCard` under its question, with a line above the first answer, as drawn.
+ */
+export function LessonAnswers<T extends string>({
+  label,
+  answers,
+  right,
+  picked,
+  onPick,
+}: {
+  /** The question, for a screen reader: the card shows it as its big line. */
+  label: string;
+  answers: LessonAnswer<T>[];
+  right: T;
+  picked: T | null;
+  onPick: (value: T) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">{label}</legend>
+      <ul>
+        {answers.map((answer, index) => {
+          const on = picked === answer.value;
+          const nameId = `${name}-${index}-name`;
+          const whyId = `${name}-${index}-why`;
+          return (
+            <li key={answer.value} className="border-t border-line">
+              <label className={`flex min-h-[52px] w-full cursor-pointer items-center gap-[12px] px-[16px] py-[6px] text-left ${FOCUS_ROW}`}>
+                <input
+                  type="radio"
+                  name={name}
+                  value={answer.value}
+                  checked={on}
+                  onChange={() => onPick(answer.value)}
+                  aria-labelledby={nameId}
+                  aria-describedby={on ? whyId : undefined}
+                  className="sr-only"
+                />
+                <span className="min-w-0 flex-1">
+                  <span id={nameId} className={`block text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
+                    {answer.label}
+                  </span>
+                  {on ? (
+                    <span id={whyId} className="block text-sub text-ink-2">
+                      {answer.why}
+                    </span>
+                  ) : null}
+                </span>
+                {picked !== null && answer.value === right ? <Tag kind="good">Yes</Tag> : null}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+/**
+ * Where the reader is in setup, as onboarding.html draws it: a back arrow, a 6px bar with "1 of 8"
+ * under it, and a quiet Skip. Leave out back where there is nowhere to go back to, and Skip on a step
+ * that cannot be skipped. The page gives it its 10px 16px space.
+ */
+export function StepHeader({
+  step,
+  of,
+  label = 'Setup',
+  onBack,
+  backHref,
+  onSkip,
+  skipHref,
+  skipLabel = 'Skip',
+}: {
+  step: number;
+  of: number;
+  /** Names the bar for a screen reader. */
+  label?: string;
+  onBack?: () => void;
+  backHref?: string;
+  onSkip?: () => void;
+  skipHref?: string;
+  skipLabel?: string;
+}) {
+  const total = Math.max(1, Math.round(of));
+  const at = Math.min(Math.max(Math.round(step), 1), total);
+  const words = `${at} of ${total}`;
+  const arrow = <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />;
+  return (
+    <div className="flex items-center gap-[12px]">
+      {onBack ? (
+        <button type="button" onClick={onBack} aria-label="Back" className={BACK}>
+          {arrow}
+        </button>
+      ) : backHref ? (
+        <Link href={backHref} aria-label="Back" className={BACK}>
+          {arrow}
+        </Link>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <div
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={at}
+          aria-valuetext={words}
+          className="h-[6px] overflow-hidden rounded-full bg-well"
+        >
+          <span className="block h-full rounded-full bg-blue" style={{ width: `${(at / total) * 100}%` }} />
+        </div>
+        <p aria-hidden className="mt-[4px] text-xs text-ink-3">
+          {words}
+        </p>
+      </div>
+      {onSkip ? (
+        <Action quiet onClick={onSkip}>
+          {skipLabel}
+        </Action>
+      ) : skipHref ? (
+        <Action quiet href={skipHref}>
+          {skipLabel}
+        </Action>
+      ) : null}
+    </div>
   );
 }

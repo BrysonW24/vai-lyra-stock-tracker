@@ -100,30 +100,40 @@ test('the Quick tour: Tab stays inside the card and Escape skips it', async ({ p
   await expect(dialog).toHaveCount(0);
 });
 
-test('saving an edited holding plan returns focus to its Edit button', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]));
-    window.localStorage.setItem('lyra.holding.plans', JSON.stringify([{ symbol: 'BHP.AX', reason: 'iron ore', level: 40, reviewDate: null }]));
+for (const width of [375, 1280]) {
+  test(`saving an edited holding plan returns focus to its opener at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]));
+      window.localStorage.setItem('lyra.holding.plans', JSON.stringify([{ symbol: 'BHP.AX', reason: 'iron ore', level: 40, reviewDate: null }]));
+    });
+    await page.goto('/portfolio');
+    if (width < 768) {
+      const details = page.getByRole('button', { name: 'BHP.AX details', exact: true });
+      await details.focus();
+      await page.keyboard.press('Enter');
+      await expect(details).toHaveAttribute('aria-expanded', 'true');
+    }
+    const opener = page.getByRole('button', { name: width < 768 ? 'Edit plan for BHP.AX' : /Open your plan for BHP\.AX/ });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const reason = page.getByRole('textbox', { name: 'Why you own it' });
+    await expect(reason).toBeFocused();
+    await reason.fill('iron ore and copper');
+    await page.getByRole('button', { name: 'Save plan' }).click();
+    const plans = page.locator('[data-card="plans"]');
+    await expect(plans.getByRole('button', { name: 'Edit plan for BHP.AX' })).toBeFocused();
+    await plans.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(opener).toBeFocused();
   });
-  await page.goto('/portfolio');
-  await page.locator('summary', { hasText: 'Your plans' }).click();
-  const opener = page.getByRole('button', { name: 'Edit plan for BHP.AX' });
-  await opener.focus();
-  await page.keyboard.press('Enter');
-  const reason = page.getByRole('textbox', { name: 'Why you own it' });
-  await expect(reason).toBeFocused();
-  await reason.fill('iron ore and copper');
-  await page.getByRole('button', { name: 'Save plan' }).click();
-  await expect(opener).toBeFocused();
-});
+}
 
 test('on the radar, after the skip link the Tab order stays in the page and reaches a ticker link', async ({ page }) => {
   await page.goto('/radar');
   await page.keyboard.press('Tab'); // skip link
   await page.keyboard.press('Enter');
-  // The radar has a filter bar (search, sort, column and density buttons, the filter chips) before its
-  // first row, so the count is about 20, not 12; the point is that none of those stops is back in the
-  // header or the rail, and that a row is reached at all.
+  // The radar has a back link and five status chips before its first row; the point is that none of
+  // those stops is back in the header or the rail, and that a row is reached at all.
   const outside: string[] = [];
   const presses = await tabUntil(
     page,

@@ -335,6 +335,7 @@
         "src/lib/notifications/",
         "src/lib/push/",
         "src/lib/alert-prefs.ts",
+        "src/lib/alerts-control.ts",
         "src/lib/alert-health.ts",
         "src/lib/timezone.ts",
         "contracts/"
@@ -487,6 +488,7 @@
         "src/lib/market-context-live.ts",
         "src/lib/small-cap-lifecycle.ts",
         "src/lib/small-cap-research.ts",
+        "src/lib/small-caps-view.ts",
         "src/lib/research-as-of.ts",
         "src/lib/smart-money.ts",
         "src/lib/smart-money-live.ts",
@@ -789,6 +791,8 @@
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",
         "src/lib/command-layout.ts",
+        "src/lib/home-account.ts",
+        "src/lib/home-words.ts",
         "src/lib/education.ts",
         "src/lib/flags.ts",
         "src/lib/focus-trap.ts",
@@ -817,7 +821,10 @@
         "src/lib/figures/",
         "src/lib/tap.ts",
         "src/lib/scan-coverage.ts",
-        "src/lib/sentences.ts"
+        "src/lib/sentences.ts",
+        "src/lib/group-names.ts",
+        "src/lib/how-it-works-links.ts",
+        "src/lib/ticker-screen.ts"
       ],
       "chains": [
         "ux-surface"

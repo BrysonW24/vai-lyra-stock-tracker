@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-/** A holding card opens on the reader's plan, then weight, with gain against cost last. */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+/**
+ * A holding card in the render's order (portfolio.html, approved 15 Dec; order ruled by Lyra-comms,
+ * D3): its share of the book, then the gain on cost, then the plan as a tag. The plan in full and the
+ * button that opens it are in the opened row.
+ */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import type { DashboardData } from '@/types/scanner';
@@ -29,37 +33,56 @@ const holding = {
 };
 
 describe('holding card order', () => {
-  it('shows plan status, then weight, then gain on cost', async () => {
+  it('shows weight, then gain on cost, then the plan as a tag, with the plan in full in the opened row', async () => {
     // Account mode with the plans saved on this device, so the book is the one passed in.
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, account: false, owner: null, plans: [] })));
     const data = { portfolio: [holding], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
-    const card = container.querySelector('[data-view="list"] > li')!.textContent!;
-    const [status, weight, gain] = ['Above your level', 'of book', 'since bought'].map((words) => card.indexOf(words));
-    expect(status).toBeGreaterThan(-1);
-    expect(weight).toBeGreaterThan(status);
+    const row = container.querySelector('[data-view="list"] > li')!;
+    const opener = within(row as HTMLElement).getByRole('button', { name: 'NVDA details' });
+    const opened = document.getElementById(opener.getAttribute('aria-controls')!)!;
+    expect(opened.hidden).toBe(true);
+    fireEvent.click(opener);
+    expect(opened.hidden).toBe(false);
+    const face = row.textContent!.replace(opened.textContent!, '');
+    const [weight, gain, tag] = ['of book', 'since bought', 'Plan: level $90'].map((words) => face.indexOf(words));
+    expect(weight).toBeGreaterThan(-1);
     expect(gain).toBeGreaterThan(weight);
+    expect(tag).toBeGreaterThan(gain);
+    // The full sentence waits in the opened row, beside the button that edits the plan.
+    expect(face).not.toContain('Above your level');
+    expect(opened.textContent).toContain('Above your level of $90.00');
+    expect(within(opened).getByRole('button', { name: 'Edit plan for NVDA' })).toBeTruthy();
     // The ticker link is the name alone: the plan is not read with it, and tapping it does not leave the page.
-    expect(container.querySelector('[data-view="list"] > li a')!.textContent).not.toContain('Above your level');
+    const link = row.querySelector('a')!.textContent!;
+    expect(link).not.toContain('Above your level');
+    expect(link).not.toContain('Plan:');
   });
 });
 
 describe('asking for a plan', () => {
-  it('opens the plans row again for a second holding after the reader closed it', async () => {
+  it('opens the plan again for a second holding after the reader closed the first', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, account: false, owner: null, plans: [] })));
     const data = { portfolio: [holding, { ...holding, symbol: 'MSFT' }], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
-    const ask = (index: number) => fireEvent.click(container.querySelectorAll('[data-view="list"] > li')[index].querySelector('details button')!);
-    const plans = () => container.querySelector('[data-card="plans"]')!.closest('details')!;
-    expect(plans().open).toBe(false);
+    const ask = (index: number) => {
+      const row = within(container.querySelectorAll<HTMLElement>('[data-view="list"] > li')[index]);
+      fireEvent.click(row.getByRole('button', { name: index === 0 ? 'NVDA details' : 'MSFT details' }));
+      fireEvent.click(row.getByRole('button', { name: index === 0 ? 'Edit plan for NVDA' : 'Add plan for MSFT' }));
+    };
+    // There is no plans section to open: the plan shows for the holding a row asks about, and Done closes it.
+    const plans = () => container.querySelector('[data-card="plans"]') as HTMLElement;
+    expect(plans().hidden).toBe(true);
     ask(0);
     await waitFor(() => expect(document.getElementById('plan-reason-NVDA')).not.toBeNull());
-    expect(plans().open).toBe(true);
-    plans().open = false;
+    expect(plans().hidden).toBe(false);
+    expect(plans().textContent).toContain('Your plan for NVDA');
+    fireEvent.click(within(plans()).getByRole('button', { name: 'Done' }));
+    expect(plans().hidden).toBe(true);
     ask(1);
     await waitFor(() => expect(document.getElementById('plan-reason-MSFT')).not.toBeNull());
-    expect(plans().open).toBe(true);
+    expect(plans().hidden).toBe(false);
   });
 });

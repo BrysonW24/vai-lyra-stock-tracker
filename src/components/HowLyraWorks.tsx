@@ -1,5 +1,8 @@
-import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
-import { Cpu, Gauge, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
+import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
+import { SCORE_BANDS_SENTENCE, STRONG_SCORE } from '@/lib/score-bands';
+import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
+import { Briefcase, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
 
 /**
  * In-app "How Lyra Works" explainer - a readable, grounded walk through the decision process:
@@ -11,16 +14,18 @@ import { Cpu, Gauge, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lu
 const REPO_DOC = 'https://github.com/BrysonW24/vai-lyra-stock-tracker/blob/main/HOW-LYRA-WORKS.md';
 
 function Section({
+  id,
   icon: Icon,
   title,
   children,
 }: {
+  id?: string;
   icon: typeof Cpu;
   title: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-panel border border-line bg-chrome p-4">
+    <section id={id} className="scroll-mt-20 rounded-panel border border-line bg-chrome p-4">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line-strong bg-panel text-blue-info">
           <Icon size={14} />
@@ -53,11 +58,15 @@ export function HowLyraWorks() {
         </p>
       </div>
 
-      <Section icon={Cpu} title="1. The pipeline, end to end">
+      <Section id={HOW_IT_WORKS_ANCHOR.pipeline} icon={Cpu} title="1. The pipeline, end to end">
         <p>
           Data is pulled by ordinary API calls, turned into a score by a fixed formula, ranked by
           a relevance number, routed to your channels by a pure function, then every published
           number is measured against reality so the ranking can be checked and corrected.
+        </p>
+        <p>
+          The scan runs about twice an hour; the score shown is recomputed on daily bars, and alerts
+          use the bars the scan stored.
         </p>
         <Mono>{`DATA ─▶ indicators ─▶ SCORE 0-100 ─▶ status/action
        ─▶ your portfolio & watchlist overlays
@@ -68,7 +77,7 @@ export function HowLyraWorks() {
           arm human retuning  (the audit trail)`}</Mono>
       </Section>
 
-      <Section icon={Gauge} title="2. The score (how 'analysed' works)">
+      <Section id={HOW_IT_WORKS_ANCHOR.score} icon={Gauge} title="2. The score (how 'analysed' works)">
         <p>
           Each stock gets an additive <strong className="text-ink">0-100</strong> score from
           five hard-capped blocks. Every rule reads a raw indicator and contributes 0 when its
@@ -86,6 +95,11 @@ export function HowLyraWorks() {
           <strong className="text-ink">{SCORE_BANDS_SENTENCE}</strong> A drop of more than 8
           weakens it. It is a dip / early-turn read: a high score means &quot;beaten-down name
           turning up&quot;, not a breakout to new highs.
+        </p>
+        <p>It is not a price target, and not a rating of the company&apos;s fundamentals.</p>
+        <p>
+          Today&apos;s scan works each score out on daily bars, while an alert sent during the day reads
+          hourly bars, so the two can show different scores for the same name.
         </p>
       </Section>
 
@@ -152,6 +166,43 @@ export function HowLyraWorks() {
           the top and how to frame them. The AI reasons about the policy once, when you say it; the
           engine then runs that policy for free on every hourly brief. It reshapes what you look at,
           never crossing into &quot;buy this / sell that&quot; - Lyra stays research, not advice.
+        </p>
+      </Section>
+
+      <Section id={HOW_IT_WORKS_ANCHOR.watchlistPortfolio} icon={Briefcase} title="8. Your watchlist and portfolio">
+        <p>Prices, and how close each one is to your level, come from the latest market prices Lyra can read.</p>
+        <p>Each list says when its prices were read: under the list when they share one close, and on each row when they do not.</p>
+        <p>On your watchlist, a rule is met when the score reaches your threshold and, if you set a price level, the price is at or under it.</p>
+        <p>On an account, alerts go out at {STRONG_SCORE} or more.</p>
+        <p>Gain is on what you paid, as if sold today, before tax.</p>
+        <p>Prices only, no dividends.</p>
+        <p>
+          {"Cost basis, average price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell."}
+        </p>
+        <p>On Solo, your watchlist and holdings are saved in this browser.</p>
+        <p>Solo sends no alerts.</p>
+        <p>On Solo, scores are recomputed from daily prices.</p>
+        <p>{SOLO_NOT_SCORED_NOTE}</p>
+      </Section>
+
+      <Section icon={Layers} title="9. The small company research (Small Caps)">
+        <p>
+          Small Caps ranks the small and micro companies in Lyra&apos;s written research, which runs to{' '}
+          {RESEARCH_AS_OF} and is not a live feed.
+        </p>
+        <p>
+          Each research score is built from six parts you can open on a name: how directly it fits its
+          theme, how hard its step in the supply chain is to replace, the evidence on record, price
+          momentum, financial quality and how easy it is to trade.
+        </p>
+        <p>The theme&apos;s own capital flow and confidence count too, and a penalty for crowding, hype and dilution is taken off.</p>
+        <p>
+          Only price momentum comes from the scan, and only for a name the scan covers; otherwise that part
+          is left out and the rest rescaled, so no score rests on a placeholder.
+        </p>
+        <p>
+          Several signals marks a name where two or more independent kinds of signal meet, such as a
+          bottleneck, a government award, an institutional holder or a capital event.
         </p>
       </Section>
 

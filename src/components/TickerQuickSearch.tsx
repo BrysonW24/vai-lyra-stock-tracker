@@ -14,15 +14,16 @@ import { TickerLogo } from '@/components/TickerLogo';
  */
 const PHONE = '(max-width: 639px)';
 const NARROW = '(max-width: 359px)';
-type Room = 'narrow' | 'phone' | 'wide';
-const HINT: Record<Room, string> = { narrow: 'Search', phone: 'Search ticker', wide: 'Search a ticker - e.g. NVDA' };
+const LAPTOP = '(min-width: 1280px)';
+type Room = 'narrow' | 'phone' | 'wide' | 'laptop';
+const HINT = { narrow: 'Search', phone: 'Search ticker', wide: 'Search a ticker - e.g. NVDA' };
 function onRoomChange(notify: () => void) {
-  const queries = [PHONE, NARROW].map((query) => window.matchMedia?.(query));
+  const queries = [PHONE, NARROW, LAPTOP].map((query) => window.matchMedia?.(query));
   queries.forEach((query) => query?.addEventListener('change', notify));
   return () => queries.forEach((query) => query?.removeEventListener('change', notify));
 }
 const room = (): Room =>
-  window.matchMedia?.(NARROW).matches ? 'narrow' : window.matchMedia?.(PHONE).matches ? 'phone' : 'wide';
+  window.matchMedia?.(NARROW).matches ? 'narrow' : window.matchMedia?.(PHONE).matches ? 'phone' : window.matchMedia?.(LAPTOP).matches ? 'laptop' : 'wide';
 
 /**
  * Header ticker quick-search - a REAL control, not the old decorative "Search: NVDA" label
@@ -31,14 +32,15 @@ const room = (): Room =>
  * pick is one tap; an off-universe symbol still routes (the ticker page owns the honest
  * "not scanned yet" state rather than a bare 404).
  */
-export function TickerQuickSearch() {
+export function TickerQuickSearch({ daily = false }: { daily?: boolean } = {}) {
   const router = useRouter();
   const [value, setValue] = useState('');
   const [focused, setFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   // The server renders the desktop hint; a phone swaps to its own as it hydrates.
-  const hint = HINT[useSyncExternalStore<Room>(onRoomChange, room, () => 'wide')];
+  const size = useSyncExternalStore<Room>(onRoomChange, room, () => 'wide');
+  const hint = size === 'laptop' ? (daily ? HINT.phone : HINT.wide) : HINT[size];
 
   const query = value.trim();
   const suggestions = useUniverseSearch(query, 6);
@@ -69,9 +71,9 @@ export function TickerQuickSearch() {
 
   // Never squeezed to nothing: at 768 the header left this 1px wide (row 641).
   return (
-    <div className="relative flex min-w-0 flex-1 items-center sm:min-w-[8rem] md:min-w-[10rem] lg:max-w-[380px]">
-      <div className="flex w-full items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 max-sm:gap-1 max-sm:px-2 [@media(pointer:coarse)]:py-0 focus-within:border-blue-focus focus-within:ring-1 focus-within:ring-blue-focus transition-all">
-        <Search size={14} className="shrink-0 text-ink-3" />
+    <div className={`relative flex min-w-0 flex-1 items-center sm:min-w-[8rem] md:min-w-[10rem] lg:max-w-[380px] ${daily ? 'xl:max-w-[420px]' : ''}`}>
+      <div className={`flex w-full items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 max-sm:h-11 max-sm:gap-[8px] max-sm:rounded-control max-sm:border-0 max-sm:px-[12px] max-sm:py-0 max-sm:ring-1 max-sm:ring-inset max-sm:ring-line-strong max-sm:focus-within:ring-blue-focus [@media(pointer:coarse)]:py-0 focus-within:border-blue-focus focus-within:ring-1 focus-within:ring-blue-focus transition-all ${daily ? 'xl:h-11 xl:gap-[8px] xl:rounded-control xl:px-[12px]' : ''}`}>
+        <Search size={16} strokeWidth={1.75} className={`shrink-0 text-ink-3 sm:size-[14px] ${daily ? 'xl:size-4' : ''}`} />
         <input
           ref={inputRef}
           type="text"
@@ -102,7 +104,7 @@ export function TickerQuickSearch() {
               inputRef.current?.blur();
             }
           }}
-          className={`min-w-0 flex-1 bg-transparent text-xs text-ink-title placeholder:text-ink-3 outline-none ${TAP}`}
+          className={`min-w-0 flex-1 bg-transparent text-xs text-ink-title placeholder:text-ink-3 ${daily ? 'xl:text-body xl:placeholder:text-body' : ''} max-sm:text-body max-sm:placeholder:text-body outline-none ${TAP}`}
         />
       </div>
 

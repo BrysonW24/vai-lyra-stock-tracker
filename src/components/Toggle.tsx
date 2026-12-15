@@ -45,7 +45,8 @@ export function Toggle({
     >
       {largeTarget ? (
         <span className={`relative h-[28px] w-[46px] rounded-full ${checked ? onClassName : offClassName}`}>
-          <span className={`absolute top-[2px] h-[24px] w-[24px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />
+          {/* left-0: with no left, the knob took the button's centred text position (23px in) and slid past the track's end. */}
+          <span className={`absolute left-0 top-[2px] h-[24px] w-[24px] rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />
         </span>
       ) : (
         <span className={`inline-block h-[24px] w-[24px] transform rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${checked ? 'translate-x-[20px]' : 'translate-x-[2px]'}`} />

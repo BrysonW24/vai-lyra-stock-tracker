@@ -43,6 +43,7 @@ const page = () => (
 describe('an account watch row', () => {
   it('saves an edited level to that row', async () => {
     render(page());
+    fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit watch rule for NVDA' }));
     const level = document.querySelector<HTMLInputElement>('input[name="targetPrice"]')!;
     await waitFor(() => expect(level.value).toBe('100'));
@@ -55,6 +56,7 @@ describe('an account watch row', () => {
 
   it('removes by id and reads the page again', async () => {
     render(page());
+    fireEvent.click(screen.getByRole('button', { name: 'NVDA details' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop watching NVDA' }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(sent).toEqual([{ method: 'DELETE', body: { id: 'row-1' } }]);

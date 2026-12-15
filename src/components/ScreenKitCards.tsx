@@ -2,11 +2,11 @@
  * Kit cards for Home (mockup revision 3): the mover pair ("What moved", up beside down) and the
  * offer card (the Telegram card). Kept apart from ScreenKit.tsx so these can land on their own.
  */
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { Sparkles, X, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Action, ICON, kitLabelClass } from '@/components/ScreenKit';
+import { Action, ICON, kitLabelClass, ScoreChip, Tag, TextAction } from '@/components/ScreenKit';
 
 /** One name in the mover pair. The caller formats the move, sign included ("+8.7%", "-8.8%"). */
 export type Mover = {
@@ -24,7 +24,8 @@ export type Mover = {
 const MOVE_TONE = { up: 'text-positive', down: 'text-negative-soft' } as const;
 
 function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[]; divided: boolean }) {
-  const id = `movers-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  // From useId, so two pairs on one page never share a list label.
+  const id = useId();
   return (
     <div className={`min-w-0 px-4 py-3 ${divided ? 'border-l border-line' : ''}`}>
       <p id={id} className={kitLabelClass}>
@@ -36,9 +37,10 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
           const inside = (
             <>
               <span className="flex min-w-0 items-center gap-2">
-                <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} />
+                <TickerLogo symbol={mover.symbol} companyName={mover.company} size={28} drawn />
                 <span className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{mover.symbol}</span>
-                <span className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
+                {/* 14px, not the render's 16: at 375px wide, 16 cuts four-letter symbols beside "+12.3%"; 14 cuts only the widest five-letter ones. */}
+                <span className={`shrink-0 font-mono text-sub font-semibold tabular-nums ${MOVE_TONE[mover.tone]}`}>{mover.move}</span>
               </span>
               {second ? <span className="mt-0.5 block break-words text-xs text-ink-3">{second}</span> : null}
             </>
@@ -47,7 +49,7 @@ function MoverColumn({ label, movers, divided }: { label: string; movers: Mover[
           return (
             <li key={mover.symbol}>
               {mover.href ? (
-                <Link href={mover.href} prefetch={false} className={`${look} rounded-cell transition hover:bg-panel`}>
+                <Link href={mover.href} prefetch={false} className={`${look} rounded-control`}>
                   {inside}
                 </Link>
               ) : (
@@ -92,6 +94,7 @@ export function OfferCard({
   icon,
   title,
   line,
+  preview,
   action,
   under,
   onDismiss,
@@ -101,8 +104,9 @@ export function OfferCard({
   icon: ReactNode;
   title: string;
   line: string;
+  preview?: ReactNode;
   action: OfferAction;
-  under?: string;
+  under?: ReactNode;
   /** Leave out for an offer that cannot be put away. */
   onDismiss?: () => void;
   quiet?: boolean;
@@ -122,12 +126,13 @@ export function OfferCard({
             type="button"
             onClick={onDismiss}
             aria-label={`Close: ${title}`}
-            className="-mr-3 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-3 transition hover:text-ink"
+            className="-mr-3 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-2 transition hover:text-ink"
           >
             <X aria-hidden size={ICON.small} strokeWidth={ICON.stroke} />
           </button>
         ) : null}
       </div>
+      {preview ? <div className="mt-3">{preview}</div> : null}
       <div className="mt-3">
         {action.href ? (
           <Action href={action.href} wide quiet={quiet}>
@@ -139,7 +144,269 @@ export function OfferCard({
           </Action>
         )}
       </div>
-      {under ? <p className="mt-2 text-center text-xs text-ink-3">{under}</p> : null}
+      {under ? <p className="mt-[12px] text-center text-xs text-ink-3">{under}</p> : null}
+    </section>
+  );
+}
+
+/**
+ * The top card of the Account pages, as account-hub.html draws it: the reader's icon in a 56px circle,
+ * then their name large and one muted line under it ("Signed in"). On Profile the line beside the icon
+ * is the action that changes it ("Change icon"), and the card goes on with the form as `children`.
+ * The icon is 14px, as the approved render paints it: its own rule asks for 28px, but the render's
+ * `.who span` rule wins over it.
+ */
+export function WhoCard({
+  avatar,
+  name,
+  status,
+  action,
+  children,
+}: {
+  /** The reader's icon, an emoji such as the lizard every new account starts with. */
+  avatar: string;
+  name?: string;
+  /** One muted line under the name: "Signed in", "This device". */
+  status?: string;
+  /** In place of the name, as Profile draws "Change icon". */
+  action?: { label: string; href?: string; onClick?: () => void };
+  /** The rest of the card, under the who line: Profile's form. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="terminal-panel rounded-card">
+      <div className="flex items-center gap-[12px] p-[16px]">
+        <span className="grid h-[56px] w-[56px] shrink-0 place-items-center rounded-full border border-line-strong bg-well text-sub">{avatar}</span>
+        <div className="min-w-0">
+          {name ? <p className="break-words text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{name}</p> : null}
+          {status ? <p className="text-sub text-ink-3">{status}</p> : null}
+          {action ? <TextAction label={action.label} href={action.href} onClick={action.onClick} /> : null}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * An answer from Lyra in Ask, as ask.html draws it: one card holding the words, then the names they are
+ * about as `TickerRow`s (drawn by code from the scan, never typed by the model), then the answer chart.
+ * `sample` puts the Sample data tag first, for an answer read from the built-in sample scan. A plain
+ * answer is the words alone. Row lines run to the card's edges, as drawn.
+ */
+export function AnswerCard({ sample = false, children, rows, chart }: { sample?: boolean; children: ReactNode; rows?: ReactNode; chart?: ReactNode }) {
+  return (
+    <div className="terminal-panel rounded-card">
+      <div className={`grid gap-[12px] p-[16px] text-body ${rows || chart ? 'pb-[8px]' : ''}`}>
+        {sample ? (
+          <span>
+            <Tag kind="caution">Sample data</Tag>
+          </span>
+        ) : null}
+        {children}
+      </div>
+      {rows ? <ul className="[&>li]:px-[16px]">{rows}</ul> : null}
+      {chart ? <div className="p-[16px] pt-[8px]">{chart}</div> : null}
+    </div>
+  );
+}
+
+/** Where a line sits in each drawn chart's box: Ask's runs from 22 to 78 of 96, the ticker page's from 38 to 104 of 120. */
+const CHART = { 96: { width: 300, top: 22, bottom: 78 }, 120: { width: 320, top: 38, bottom: 104 } } as const;
+
+/**
+ * A line with no axes, as the renders draw a small chart: Ask's answer chart (96px high, blue, a 2.5px
+ * line) and the ticker page's price card (`height={120}`, `tone="range"`: green when the range ends
+ * up, red when it ends down, a 2px line, with a dashed line-strong line at the reader's `level`).
+ * `label` is what a screen reader hears, in words the caller builds from the same numbers ("NVDA
+ * score over 30 days, from 62 to 88"). Fewer than two figures draw nothing.
+ */
+export function LineChart({
+  values,
+  label,
+  height = 96,
+  tone = 'blue',
+  level,
+}: {
+  values: number[];
+  label: string;
+  height?: keyof typeof CHART;
+  tone?: 'blue' | 'range';
+  level?: number | null;
+}) {
+  const points = values.filter((value) => Number.isFinite(value));
+  if (points.length < 2) return null;
+  const box = CHART[height];
+  const line = level != null && Number.isFinite(level) ? level : null;
+  const all = line == null ? points : [...points, line];
+  const low = Math.min(...all);
+  const high = Math.max(...all);
+  const y = (value: number) => (high === low ? (box.top + box.bottom) / 2 : box.bottom - ((value - low) / (high - low)) * (box.bottom - box.top));
+  const x = (index: number) => (index / (points.length - 1)) * box.width;
+  const ended = points[points.length - 1]! >= points[0]! ? 'stroke-positive' : 'stroke-negative';
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox={`0 0 ${box.width} ${height}`}
+      preserveAspectRatio="none"
+      className={`block w-full ${height === 120 ? 'h-[120px]' : 'h-[96px]'}`}
+    >
+      <polyline
+        points={points.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')}
+        fill="none"
+        className={tone === 'blue' ? 'stroke-blue' : ended}
+        strokeWidth={tone === 'blue' ? 2.5 : 2}
+        strokeLinecap={tone === 'blue' ? 'round' : undefined}
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+      {line != null ? (
+        <line x1="0" x2={box.width} y1={y(line).toFixed(1)} y2={y(line).toFixed(1)} className="stroke-line-strong" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+      ) : null}
+    </svg>
+  );
+}
+
+const STEP = { ask: 'bg-blue-tint text-blue-info', do: 'bg-accent-tint text-accent', go: 'bg-positive-tint text-positive' } as const;
+
+/**
+ * One next step under an answer. `ask` asks Lyra the question (a spark unless `icon` says otherwise),
+ * `do` opens the confirm card (the icon of where it goes), `go` is a link to a Lyra page (that page's icon).
+ */
+export type NextStep = { kind: keyof typeof STEP; label: string; icon?: LucideIcon; href?: string; onClick?: () => void };
+
+/**
+ * The next steps under an answer, as ai-next-step-chips.html draws them: Ask in blue, Do in amber, Go in
+ * green. One row of at most three, in the order Ask, Ask or Do, Go: the caller picks them, from code.
+ */
+export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; label?: string }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap gap-[8px]">
+      {steps.map((step) => {
+        const Icon = step.icon ?? Sparkles;
+        const look = `inline-flex min-h-11 max-w-full items-center gap-[6px] rounded-full px-[14px] py-[6px] text-left text-sub font-medium ${STEP[step.kind]}`;
+        const inside = (
+          <>
+            <Icon aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{step.label}</span>
+          </>
+        );
+        return (
+          <li key={`${step.kind}-${step.label}`} className="min-w-0 max-w-full">
+            {step.kind === 'go' && step.href ? (
+              <Link href={step.href} className={look}>
+                {inside}
+              </Link>
+            ) : (
+              <button type="button" onClick={step.onClick} className={look}>
+                {inside}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * A company at the head of a card, as the confirm card draws it (ai-confirm-card.html): logo, symbol,
+ * company · industry, then the score chip with its word inside. Not a link: the card is about acting.
+ */
+export function TickerHead({ symbol, company, score }: { symbol: string; company?: string; score?: number | null }) {
+  return (
+    <div className="flex items-center gap-[12px]">
+      <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
+        {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+      </span>
+      {score !== undefined ? <ScoreChip score={score} word="inside" /> : null}
+    </div>
+  );
+}
+
+/** Which card of a lesson the reader is on, as learn-lesson.html draws it: 8px dots, the current one a 22px blue bar. */
+export function LessonDots({ count, current }: { count: number; current: number }) {
+  const total = Math.max(1, Math.round(count));
+  const at = Math.min(Math.max(Math.round(current), 1), total);
+  return (
+    <div role="img" aria-label={`Card ${at} of ${total}`} className="flex justify-center gap-[6px]">
+      {Array.from({ length: total }, (_, index) => (
+        <span key={index} className={`block h-[8px] rounded-full ${index + 1 === at ? 'w-[22px] bg-blue' : 'w-[8px] bg-line-strong'}`} />
+      ))}
+    </div>
+  );
+}
+
+/** The lesson card's head: a small label, then the one big line at 20px. */
+function LessonHead({ label, line }: { label: string; line: string }) {
+  return (
+    <div className="p-[16px]">
+      <p className={kitLabelClass}>{label}</p>
+      <h2 className="mt-[4px] text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{line}</h2>
+    </div>
+  );
+}
+
+/**
+ * One card of a lesson, as learn-lesson.html draws it: a small label, one big line, an optional
+ * picture, then up to three short lines at 16px. A question card passes its answers as `children`
+ * (`LessonAnswers`) in place of the lines.
+ */
+export function LessonCard({ label, line, lines = [], picture, children }: { label: string; line: string; lines?: string[]; picture?: ReactNode; children?: ReactNode }) {
+  return (
+    <section className="terminal-panel rounded-card">
+      <LessonHead label={label} line={line} />
+      {picture ? <div className="px-[16px] pb-[14px]">{picture}</div> : null}
+      {lines.length ? (
+        <div className="px-[16px] pb-[14px] text-body">
+          {lines.slice(0, 3).map((text) => (
+            <p key={text} className="mb-[6px]">
+              {text}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The end of a lesson, as learn-lesson.html draws it: a green medal that pops in once (and is still
+ * under reduced motion), the title, one line, then where the reader is on the track with its bar.
+ */
+export function WinCard({ title = 'Lesson done', line, track }: { title?: string; line: string; track: { label: string; done: number; of: number } }) {
+  const of = Math.max(1, track.of);
+  const done = Math.min(Math.max(track.done, 0), of);
+  return (
+    <section className="terminal-panel rounded-card">
+      <div className="px-[16px] pb-[20px] pt-[26px] text-center">
+        <span aria-hidden className="mx-auto mb-[12px] grid h-[84px] w-[84px] animate-pop place-items-center rounded-full bg-positive-tint text-positive motion-reduce:animate-none">
+          {/* The render's own tick, a touch narrower than lucide's. */}
+          <svg width={44} height={44} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12l5 5 9-11" />
+          </svg>
+        </span>
+        <h2 className="text-title font-bold leading-[1.15] tracking-[-0.01em] text-ink">{title}</h2>
+        <p className="mt-[6px] text-body text-ink-2">{line}</p>
+      </div>
+      <div className="px-[16px] pb-[16px]">
+        <p className="pb-[6px] text-xs leading-[1.6] text-ink-3">{`${track.label} · ${done} of ${of}`}</p>
+        <div
+          role="progressbar"
+          aria-label={track.label}
+          aria-valuemin={0}
+          aria-valuemax={of}
+          aria-valuenow={done}
+          aria-valuetext={`${done} of ${of}`}
+          className="h-[8px] overflow-hidden rounded-full bg-well"
+        >
+          <span className="block h-full rounded-full bg-blue" style={{ width: `${(done / of) * 100}%` }} />
+        </div>
+      </div>
     </section>
   );
 }

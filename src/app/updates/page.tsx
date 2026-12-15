@@ -1,85 +1,118 @@
 import { Suspense } from 'react';
+import { Sunrise } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { LatestBriefing } from '@/components/briefing/LatestBriefing';
 import { CheckInCard } from '@/components/preferences/CheckInCard';
-import { MarketReadView } from '@/components/updates/MarketReadView';
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
-import { SourceLine } from '@/components/ScreenKit';
-import { OpeningRow } from '@/components/ScreenKitForms';
+import { PlainRow } from '@/components/ScreenKit';
+import { TelegramOffer } from '@/components/simple/TelegramOffer';
+import { BriefingPreview } from '@/components/updates/BriefingPreview';
+import { MarketReadView, sessionDay } from '@/components/updates/MarketReadView';
 import { SoloMarketRead, SoloMarketReadView } from '@/components/updates/SoloMarketRead';
+import { UpdateRow } from '@/components/updates/UpdateRow';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
+import { briefingDayLabel, briefingHasStopped } from '@/lib/briefing';
 import { getBriefings } from '@/lib/briefing-live';
 import { getDashboardData } from '@/lib/data';
+import { companyLine, knownGroupName } from '@/lib/group-names';
+import { getTelegramConnected } from '@/lib/home-account';
 import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
 import { loadFacts, loadLatestRead, updatesAvailable, type PublishedRead } from '@/lib/updates/store';
 import { sessionView } from '@/lib/updates/session-view';
-import { briefingDayLabel, briefingHasStopped } from '@/lib/briefing';
-import { panelClass } from '@/lib/ui';
 
 export const metadata = { title: 'Updates' };
 export const dynamic = 'force-dynamic';
 /** Solo's first reader after a close waits for a price read of every listed name. */
 export const maxDuration = 60;
 
-/**
- * Updates - the home of what Lyra writes for its readers, free and with no account: the market
- * read of the last US session and the newest evening briefing, both published by writers on GitHub
- * runners through /api/updates/publish and kept in the shared store. The words are the same for
- * everyone; the briefing's items are ordered by the reader's own book, in their browser or from
- * their account.
- *
- * Solo is not sent that read. It has no writer, so it works out its own figures (solo-read.ts).
- */
+/** The board and Telegram are independent of the read. Neither should delay its first paint. */
 export default async function UpdatesPage() {
   const available = updatesAvailable();
-  // A store that does not answer is "no read to show", and a board that cannot be read is no board -
-  // never a broken page. The board streams in behind its own Suspense boundary, so the read is never
-  // held up by forty quotes from Yahoo, however slowly they come.
   const [data, briefings] = await Promise.all([getDashboardData(), getBriefings(1)]);
   const solo = data.mode === 'solo';
-  const read = !solo && available ? await loadLatestRead().catch(() => null as PublishedRead | null) : null;
-
-  // The rows are drawn only from the very facts the published words were written from.
-  const view = read ? await viewFor(read) : null;
+  const read = !solo && available ? await loadLatestRead().catch(() => null) : null;
+  const figures = read ? await viewFor(read) : null;
   const briefing = briefings.briefings[0];
+  const now = new Date();
+  const rows = (
+    <>
+      <Suspense fallback={null}>
+        <WorldBoardLoader />
+      </Suspense>
+      {!briefing || briefingHasStopped(briefing.date, now.getTime()) ? (
+        <PlainRow
+          name="Evening briefing"
+          icon={Sunrise}
+          group="research"
+          second={briefing ? `None since ${briefingDayLabel(briefing.date)}` : 'None published yet'}
+          href="/briefing"
+          chevron
+        />
+      ) : (
+        <UpdateRow name="Evening briefing" second={briefingDayLabel(briefing.date)}>
+          <BriefingPreview
+            briefing={briefing}
+            book={bookFor(data)}
+            companies={Object.fromEntries(briefing.items.map(({ ticker }) => {
+              const name = data.tickers.find((item) => item.symbol === ticker);
+              return [ticker, companyLine(name?.companyName, knownGroupName(name?.category))];
+            }))}
+          />
+        </UpdateRow>
+      )}
+    </>
+  );
+  const afterRows = (
+    <>
+      {checkInOn() && <CheckInCard />}
+      {data.mode === 'supabase' && (
+        <Suspense fallback={null}>
+          <UpdatesTelegram closed={sessionDay(now).closed} />
+        </Suspense>
+      )}
+    </>
+  );
 
   return (
     <AppShell data={data} publicPage>
-      <div className="space-y-3 pb-28 xl:pb-6">
-        {solo ? (
-          <Suspense fallback={<SoloMarketReadView read={undefined} />}>
-            <SoloMarketRead />
-          </Suspense>
-        ) : (
-          <MarketReadView read={read} available={available} view={view} />
-        )}
-        <ul className={`${panelClass} px-4`}>
-          <Suspense fallback={null}>
-            <WorldBoardLoader />
-          </Suspense>
-          <OpeningRow name="Evening briefing" second={briefingLine(briefing?.date)}>
-            <LatestBriefing briefing={briefing} book={bookFor(data)} />
-          </OpeningRow>
-        </ul>
-        {checkInOn() && <CheckInCard />}
-        {!solo && <ScanCoverageLine data={data} />}
-        <SourceLine source="Daily closes: Yahoo Finance" />
-      </div>
+      {solo ? (
+        <Suspense fallback={<SoloMarketReadView now={now} read={undefined}>{rows}</SoloMarketReadView>}>
+          <SoloMarketRead now={now} afterRows={afterRows}>{rows}</SoloMarketRead>
+        </Suspense>
+      ) : (
+        <MarketReadView read={read} available={available} view={figures?.view} computedAt={figures?.computedAt} now={now} coverage={<ScanCoverageLine data={data} />} afterRows={afterRows}>
+          {rows}
+        </MarketReadView>
+      )}
     </AppShell>
   );
 }
 
+async function UpdatesTelegram({ closed }: { closed: boolean }) {
+  return (
+    <TelegramOffer
+      connected={await getTelegramConnected()}
+      primary={!closed}
+      preview={!closed && (
+        <div className="rounded-control bg-well p-[12px]">
+          <p className="mb-1 text-xs text-ink-3">Example</p>
+          <p className="w-fit max-w-full rounded-panel rounded-bl-[4px] bg-panel px-[11px] py-[8px] text-sub leading-[1.35] text-ink">
+            <b className="font-semibold">Fell below your US$170 level</b>
+            <span className="block">Texas Instruments (TXN) · Chips</span>
+            <span className="block"><b className="font-semibold text-negative">US$168.40</b> at the last hourly close</span>
+          </p>
+        </div>
+      )}
+    />
+  );
+}
+
+/** Never combine a writer's words with numbers or a timestamp from a different read. */
 async function viewFor(read: PublishedRead) {
   try {
     const facts = await loadFacts(read.session);
-    return facts && facts.hash === read.factsHash ? sessionView(facts, 'worker') : null;
+    return facts && facts.hash === read.factsHash ? { view: sessionView(facts, 'worker'), computedAt: facts.computedAt } : null;
   } catch {
     return null;
   }
-}
-
-function briefingLine(date: string | undefined): string {
-  if (!date) return 'None published yet';
-  return briefingHasStopped(date, Date.now()) ? `None since ${briefingDayLabel(date)}` : briefingDayLabel(date);
 }

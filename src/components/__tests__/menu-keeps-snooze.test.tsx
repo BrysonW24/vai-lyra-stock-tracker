@@ -20,7 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('picking a mode in the account menu during a snooze', () => {
+describe('choosing in the account menu\'s Alerts control during a snooze', () => {
   it('keeps a snooze set on another device and says when it ends', async () => {
     const until = new Date(Date.now() + 3_600_000).toISOString();
     const patches: Array<Record<string, unknown>> = [];
@@ -35,12 +35,14 @@ describe('picking a mode in the account menu during a snooze', () => {
     render(<AccountMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     await screen.findByText(/Snoozed until/);
-    fireEvent.click(screen.getByRole('button', { name: 'Quiet' }));
+    // This device starts at Quiet hours (the default), so On is a change: quiet hours off, unmuted.
+    fireEvent.click(screen.getByRole('button', { name: 'On' }));
 
     await waitFor(() => expect(patches).toHaveLength(1));
-    expect(patches[0]).toMatchObject({ alertMode: 'quiet', muteAll: false });
+    expect(patches[0]).toMatchObject({ alertMode: 'live', muteAll: false, quietHoursEnabled: false });
     expect(patches[0]).not.toHaveProperty('mutedUntil');
-    expect(loadAlertPrefs()).toMatchObject({ mode: 'quiet', mutedUntil: Date.parse(until) });
+    expect(loadAlertPrefs()).toMatchObject({ mode: 'live', quietHoursEnabled: false, mutedUntil: Date.parse(until) });
+    expect(screen.getByRole('button', { name: 'On' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText(/Snoozed until/)).toBeTruthy();
   });
 

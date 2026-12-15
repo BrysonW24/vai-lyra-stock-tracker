@@ -22,28 +22,16 @@ interface TapeEntry {
 }
 
 /**
- * Market context as a ticker-tape (same UX as the Intel marquee): the regime badge
+ * Market context as a ticker-tape (same UX as the Intel marquee): the title
  * sits fixed on the left while indices, vol, yields, commodities and sentiment
  * stream behind it. Every item is tappable and opens its primary source. It moves at every
- * width, with a pause button; under reduced motion it is a still list instead.
+ * width, with a pause button; under reduced motion it is a still, horizontally scrollable row.
  */
 export function MarketContextStrip({ data }: MarketContextStripProps) {
   const { paused, toggle } = useTapePause();
-  const regime = useMemo(() => {
-    switch (data.regime) {
-      case 'risk_on':
-        return { text: 'text-positive', dot: 'bg-positive' };
-      case 'risk_off':
-        return { text: 'text-negative', dot: 'bg-negative' };
-      case 'neutral':
-      default:
-        return { text: 'text-blue-focus', dot: 'bg-blue-focus' };
-    }
-  }, [data.regime]);
-
   const items = useMemo<TapeEntry[]>(() => {
     const tone = (pct: number | null) => (pct === null ? 'text-ink-2' : pct >= 0 ? 'text-positive' : 'text-negative');
-    const pct = (val: number | null) => (val === null ? '-' : `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`);
+    const pct = (val: number | null) => (val === null ? '-' : `${val >= 0 ? '+' : ''}${val.toFixed(1)}%`);
 
     const out: TapeEntry[] = [];
     if (data.sp500Price !== null)
@@ -71,69 +59,45 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
     return <TapeNote label="Markets" text="Market data unavailable - no figures are shown until the next read succeeds." />;
   }
 
+  if (items.length === 0) return null;
+
+  const quote = (item: TapeEntry, copy = false) => (
+    <a
+      key={copy ? `copy-${item.key}` : item.key}
+      href={item.href}
+      aria-hidden={copy || undefined}
+      tabIndex={copy ? -1 : undefined}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Open source for ${item.label}`}
+      className="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap pr-4 text-sub tabular-nums transition hover:bg-well"
+    >
+      <span className="text-ink-2">{item.label}</span>
+      <span className="font-semibold text-ink">{item.value}</span>
+      <span className={item.changeTone}>{item.change}</span>
+    </a>
+  );
+
   return (
-    <div data-paused={paused || undefined} className="intel-marquee terminal-panel glass-hero relative flex items-center overflow-hidden rounded-panel">
-      {/* Fixed feed title - same treatment as the Intel tape. Dot stays regime-coloured. */}
-      <div className="z-20 flex shrink-0 items-center gap-1.5 border-r border-line bg-chrome px-2.5 py-1 sm:px-3">
-        <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${regime.dot}`} />
-        {/* Regime as a WORD, not just an unlabeled dot - and honest sourcing: frozen
-            demo numbers must never present as live (same convention as LiveWire). On a phone the
-            word sits under the title, so the label leaves most of the width to the tape. */}
-        <span className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-1.5">
-          <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-pending">Markets</span>
-          <span className={`font-mono text-xs uppercase tracking-[0.08em] ${regime.text}`}>
-            {data.regime.replace('_', ' ')}
-          </span>
-          {data.source === 'sample' && (
-            <span className="self-start sm:self-auto">
-              <DataMark kind="sample" />
-            </span>
-          )}
-        </span>
+    <div data-paused={paused || undefined} className="intel-marquee terminal-panel relative flex min-h-[46px] items-center overflow-hidden rounded-panel">
+      <div className="flex shrink-0 flex-col items-start justify-center pl-4 pr-3 leading-tight">
+        <span className="text-xs font-semibold uppercase tracking-[0.08em] text-blue-info">Markets</span>
+        {data.source === 'sample' && <DataMark kind="sample" />}
       </div>
 
-      {/* Audit V5B-028: every figure can be read. Under reduced motion the figures stand still, each
-          once; otherwise the tape moves and the pause button holds it. */}
-      <ul className="hidden min-w-0 flex-1 flex-wrap items-center motion-reduce:flex" aria-label="Markets figures">
+      {/* All quotes remain reachable by scrolling, or with Tab, in one static rail. */}
+      <ul className={`no-scrollbar min-w-0 flex-1 items-center overflow-x-auto motion-reduce:flex ${paused ? 'flex' : 'hidden'}`} aria-label="Markets figures">
         {items.map((item) => (
-          <li key={item.key} className="border-r border-line">
-            <a
-              href={item.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={`Open source for ${item.label}`}
-              className="inline-flex min-h-11 items-center gap-1.5 px-3 font-mono transition hover:bg-line/30"
-            >
-              <span className="text-xs uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
-              <span className="text-xs font-semibold text-ink-title">{item.value}</span>
-              <span className={`text-xs ${item.changeTone}`}>{item.change}</span>
-            </a>
-          </li>
+          <li key={item.key} className="flex shrink-0">{quote(item)}</li>
         ))}
       </ul>
 
-      {/* Scrolling track (items duplicated for a seamless loop) */}
-      <div className="relative min-w-0 flex-1 overflow-hidden motion-reduce:hidden">
+      <div className={`relative min-w-0 flex-1 overflow-hidden motion-reduce:hidden ${paused ? 'hidden' : ''}`}>
         <div className="context-track flex w-max items-center">
-          {[...items, ...items].map((item, i) => (
-            <a
-              key={`${item.key}-${i}`}
-              href={item.href}
-              aria-hidden={i >= items.length || undefined}
-              tabIndex={i >= items.length ? -1 : undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={`Open source for ${item.label}`}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 border-r border-line px-4 font-mono transition hover:bg-line/30"
-            >
-              <span className="text-xs uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
-              <span className="text-xs font-semibold text-ink-title">{item.value}</span>
-              <span className={`text-xs ${item.changeTone}`}>{item.change}</span>
-            </a>
-          ))}
+          {items.map((item) => quote(item))}
+          {items.map((item) => quote(item, true))}
         </div>
-        {/* Right edge fade */}
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-chrome to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-panel to-transparent" />
       </div>
       <TapePause name="Markets" paused={paused} onToggle={toggle} />
     </div>

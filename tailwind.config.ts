@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /*
- * Tailwind mirror of the LYRA DESIGN TOKENS - v1.3.0 (2026-12-14).
+ * Tailwind mirror of the LYRA DESIGN TOKENS - v1.5.0 (2026-12-15).
  * Source of truth: lyra-ux/TOKENS.md + src/styles/lyra-tokens.css (same version).
  * v1.1.0 THEMING: colours reference the token RGB-channel vars via
  * `rgb(var(--lyra-x-rgb) / <alpha-value>)` - this keeps opacity modifiers (bg-panel/60)
@@ -64,8 +64,12 @@ const config: Config = {
         negative: {
           DEFAULT: 'rgb(var(--lyra-negative-rgb) / <alpha-value>)',
           soft: 'rgb(var(--lyra-negative-soft-rgb) / <alpha-value>)',
+          tint: 'rgb(var(--lyra-negative-tint-rgb) / <alpha-value>)',
         },
-        pending: 'rgb(var(--lyra-pending-rgb) / <alpha-value>)',
+        pending: {
+          DEFAULT: 'rgb(var(--lyra-pending-rgb) / <alpha-value>)',
+          tint: 'rgb(var(--lyra-pending-tint-rgb) / <alpha-value>)',
+        },
         blue: {
           DEFAULT: 'rgb(var(--lyra-blue-rgb) / <alpha-value>)',
           deep: 'rgb(var(--lyra-blue-deep-rgb) / <alpha-value>)',
@@ -77,6 +81,14 @@ const config: Config = {
       // The root is 15px, so Tailwind's stock `xs` painted at 11.25px - under the 12px floor.
       fontSize: {
         xs: ['0.8rem', { lineHeight: '1.15rem' }],
+        // The kit's five sizes in pixels (lyra-ux/TOKENS.md), so a screen can match its render exactly:
+        // the root is 15px, which puts `text-base` at 15 and `text-sm` at 13.1. Size only: the line
+        // height stays as inherited.
+        small: '12px',
+        sub: '14px',
+        body: '16px',
+        title: '20px',
+        figure: '34px',
       },
       // The root is 15px, so Tailwind's stock `11` (2.75rem) painted at 41px - under the 44px touch
       // target it is used for. Sizes only: `spacing` would also move offsets and indents.
@@ -84,9 +96,19 @@ const config: Config = {
       width: { 11: '44px' },
       minHeight: { 11: '44px' },
       minWidth: { 11: '44px' },
+      // The lesson win card's medal pops once, as learn-lesson.html draws its first 0.6s; under reduced
+      // motion it is still (`motion-reduce:animate-none`).
+      keyframes: {
+        pop: { '0%': { transform: 'scale(0.6)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } },
+      },
+      animation: { pop: 'pop 0.6s ease-out' },
       borderRadius: {
-        panel: '0.75rem',
-        cell: '0.5rem',
+        // The kit's two radii in pixels, as every render draws them: cards 14, controls 10. `card` and
+        // `control` are the renders' names (--r-card, --r-control) for the same two values.
+        panel: '14px',
+        cell: '10px',
+        card: '14px',
+        control: '10px',
       },
       // Apple's system face everywhere. `mono` is the same stack on purpose: `font-mono` marks
       // figures, which line up with tabular numerals (globals.css), not with a typewriter face.

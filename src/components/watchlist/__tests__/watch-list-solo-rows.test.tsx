@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
-import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { outsideScan, SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => undefined }));
@@ -33,8 +33,8 @@ describe('Solo names on the one list', () => {
     const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode simple />);
     await waitFor(() => expect(container.textContent).toContain('COST'));
     expect(container.querySelector('[data-watch-list] > li')!.textContent).toContain('priced, not scored');
-    const source = render(<WatchlistSource bands="" cadence="" soloMode />);
-    expect(source.container.textContent).toContain(SOLO_NOT_SCORED_NOTE);
+    const source = render(<HowLyraWorks />).container.querySelector('#watchlist-portfolio');
+    expect(source?.textContent).toContain(SOLO_NOT_SCORED_NOTE);
   });
 
   it('says nothing when every name is in the scan', async () => {
@@ -51,6 +51,10 @@ describe('Solo names on the one list', () => {
     const seen: unknown[] = [];
     window.addEventListener('lyra:watchlist-edit', (event) => seen.push((event as CustomEvent).detail), { once: true });
     const { container } = render(<WatchTriggers rows={[]} signals={[{ symbol: 'BHP.AX', companyName: 'BHP Group' } as never]} soloMode simple />);
+    const toggle = await screen.findByRole('button', { name: 'BHP.AX details' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const edit = await screen.findByRole('button', { name: 'Edit watch rule for BHP.AX' });
     const row = container.querySelector('[data-watch-list] > li')!;
     expect(row.textContent).toContain('BHP Group');

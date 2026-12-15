@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-/**
- * Row 485: the Simple left rail pins Watchlist and Radar, the two pages a new reader comes back
- * to, in place of Gov Awards and Small Caps. Those two stay reachable from the Explore menu.
- */
+/** Simple uses the six daily destinations on desktop. Research stays reachable through Explore. */
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShellClient } from '@/components/AppShellClient';
@@ -51,15 +48,15 @@ function shell(viewMode: ViewMode, shortNav = false) {
 
 const rail = () => Array.from(document.querySelectorAll('aside nav a'), (el) => el.getAttribute('href'));
 
-describe('the Simple rail (row 485)', () => {
-  it('pins Watchlist and Radar, not Gov Awards or Small Caps', () => {
+describe('desktop navigation', () => {
+  it('keeps Watchlist in the header and lists Radar in Explore', () => {
     shell('simple');
-    expect(rail()).toContain('/watchlist');
-    expect(rail()).toContain('/radar');
-    expect(rail()).not.toContain('/awards');
-    expect(rail()).not.toContain('/small-caps');
-    const labels = Array.from(document.querySelectorAll('aside nav a'), (el) => el.textContent?.trim());
-    expect(labels).toEqual(expect.arrayContaining(['Watchlist', 'Radar']));
+    const nav = document.querySelector<HTMLElement>('header nav[aria-label="Sections"]')!;
+    expect(nav.querySelector('a[href="/watchlist"]')?.textContent).toBe('Watchlist');
+    expect(nav.querySelector('a[href="/awards"]')).toBeNull();
+    expect(nav.querySelector('a[href="/small-caps"]')).toBeNull();
+    fireEvent.click(nav.querySelector('button[aria-expanded]')!);
+    expect(document.querySelector('[role="dialog"] a[href="/radar"]')).not.toBeNull();
   });
 
   it('keeps Gov Awards and Small Caps one menu away', () => {
@@ -73,6 +70,7 @@ describe('the Simple rail (row 485)', () => {
 
   it('leaves the Full rail alone', () => {
     shell('full');
+    expect(rail().length).toBeGreaterThan(0);
     expect(rail()).not.toEqual(['/', '/portfolio', '/intelligence', '/watchlist', '/radar', '/themes']);
   });
 });

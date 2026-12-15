@@ -128,8 +128,15 @@ describe('a Solo book on first open', () => {
     expect(form.classList.contains('hidden')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
     expect(form.classList.contains('hidden')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Add holding' })).toBeTruthy();
+    expect(screen.queryByText('No holdings yet.')).toBeNull();
+    expect(screen.getByText('Fees, date and a note are behind More.', { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: 'Portfolio' })).toBeTruthy();
+    expect(screen.getByText('No holdings yet.')).toBeTruthy();
     const page = document.body.textContent ?? '';
-    for (const words of ['Total value', '$0.00', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
+    // No zero total in any form: book money is drawn in whole dollars now.
+    for (const words of ['Total value', '$0', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
   });
 
   it('says it is reading prices until the read ends, never $0.00 or "not priced"', async () => {
@@ -140,9 +147,10 @@ describe('a Solo book on first open', () => {
     expect(total.textContent).toContain('Reading prices');
     expect(total.textContent).toContain('BHP.AX: A$405.00');
     expect(total.textContent).toContain('Current value and gain are unavailable');
-    expect(total.textContent).not.toContain('A$773.00');
+    expect(total.textContent).not.toContain('A$773');
     const loading = document.body.textContent ?? '';
-    expect(loading).not.toContain('$0.00');
+    // No zero total in either form: "$0" in whole dollars or "$0.00".
+    expect(loading).not.toMatch(/\$0(?![\d,])/);
     expect(loading).not.toContain('not priced');
     expect(loading).toContain('Reading price');
     expect(loading).not.toContain('Not counted');
@@ -151,7 +159,7 @@ describe('a Solo book on first open', () => {
     await act(async () => {
       lookups.forEach((answer) => answer({ valid: true, price: 77.3, currency: 'AUD' }));
     });
-    await waitFor(() => expect(total.textContent).toContain('A$773.00'));
+    await waitFor(() => expect(total.textContent).toContain('A$773'));
     expect(document.body.textContent).not.toContain('Reading prices');
     expect(total.textContent).not.toContain('Saved cost as entered');
   });

@@ -3,7 +3,7 @@ import { cached } from '@/lib/cache';
 import { fxRate } from '@/lib/fx';
 import type { FxRates } from '@/lib/portfolio-totals';
 import { applyLiveSignals, type DashboardPriceHistory } from '@/lib/live-signals';
-import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
+import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE, watchMoveSteps } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
@@ -122,6 +122,8 @@ type PortfolioOverlayRecord = {
 };
 
 type WatchlistItemRecord = {
+  movement_alert_pcts?: number[] | null;
+  move_steps_already_past?: number[] | null;
   id: string;
   symbol: string;
   target_price: number | null;
@@ -501,6 +503,7 @@ function mapWatchlist(
       }
       return {
         ...(item.id ? { id: item.id } : {}),
+        ...(item.movement_alert_pcts !== undefined ? { movementAlertPcts: watchMoveSteps(item) } : {}),
         symbol: item.symbol,
         companyName: ticker?.companyName ?? signal?.companyName ?? item.symbol,
         category: ticker?.category ?? ticker?.sector ?? 'Tracked',

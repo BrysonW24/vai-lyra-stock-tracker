@@ -35,7 +35,7 @@ Pattern rule: a stat box is label-over-value, tight gap (`gap-1.5`), no decorati
 
 ### 4. Accordions for depth
 
-Deep content collapses behind native-feel accordions so pages stay short: `src/components/themes/ThemeDossier.tsx`, `src/components/smallcaps/SmallCapDiscovery.tsx`, `src/components/education/LearningPath.tsx`. Summary first, expansion on intent.
+Deep content collapses behind native-feel accordions so pages stay short: `src/components/themes/ThemeDossier.tsx`, `src/components/education/LearningPath.tsx`. Small Caps instead shows its top five names with Show all, and opens a name on its own page. Summary first, expansion on intent.
 
 ### 5. Drawers for detail
 

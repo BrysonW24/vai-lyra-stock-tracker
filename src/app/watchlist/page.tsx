@@ -1,4 +1,3 @@
-import { scoreBandsText } from '@/lib/score-bands';
 import { cookies } from 'next/headers';
 import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
@@ -7,8 +6,9 @@ import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import { SoloWatchlistMetrics } from '@/components/watchlist/LocalWatchRules';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { getDashboardData } from '@/lib/data';
-import { scoreCadence } from '@/lib/format';
-import { WatchlistHeading, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { groupsBySymbol } from '@/lib/group-names';
+import { WatchlistAlerts } from '@/components/watchlist/BookAlerts';
+import { WatchlistHeading } from '@/components/watchlist/WatchlistIntro';
 
 export const metadata = { title: 'Watchlist' };
 
@@ -25,7 +25,7 @@ export default async function WatchlistPage() {
   return (
     <AppShell data={data}>
       {/* One order on every width: the count, one line to add a name, the list, then one muted
-          line on where it all comes from. */}
+          line on where it all comes from (WatchTriggers draws the list's card and that line). */}
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
         <WatchlistHeading />
         {soloMode ? (
@@ -34,15 +34,13 @@ export default async function WatchlistPage() {
           <WatchlistCounts rows={watchlist} simple={simple} />
         )}
 
-        <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel p-3">
-          <AddWatchRuleForm />
-        </section>
+        <WatchlistAlerts names={watchlist}>
+          <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel p-3">
+            <AddWatchRuleForm />
+          </section>
 
-        <section className="overflow-hidden rounded-panel border border-line bg-panel">
-          <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} />
-        </section>
-
-        <WatchlistSource bands={scoreBandsText(!soloMode)} cadence={scoreCadence(soloMode)} soloMode={soloMode} />
+          <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} groups={groupsBySymbol(data.tickers ?? [])} />
+        </WatchlistAlerts>
       </div>
     </AppShell>
   );

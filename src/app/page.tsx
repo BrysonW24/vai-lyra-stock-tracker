@@ -50,12 +50,19 @@ import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
+import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
+import { TelegramOffer } from '@/components/simple/TelegramOffer';
+import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
-import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
+
+const NEEDS_DASHBOARD = new Set([
+  'goal-cockpit', 'runners', 'metrics', 'daily-brief', 'next-best', 'prime', 'charts', 'signals',
+  'watchlist', 'portfolio-exposure', 'compact-feed', 'strongest', 'gov-caps',
+]);
 
 /**
  * HOME - one screen for everyone, made of widgets (founder, 2026-12-13: "bring it all back...
@@ -69,9 +76,9 @@ export default async function OverviewPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
-  // These four are independent - fetch them concurrently instead of one-after-another
+  // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, awards] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, account] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -88,7 +95,7 @@ export default async function OverviewPage() {
     getSessionUser().catch(() => null),
     // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
     getFxRatesLive().catch(() => null),
-    resolveGovAwards().catch(() => null),
+    getHomeAccount(),
   ]);
 
   // Small caps whose backing profile names a GOVERNMENT body - the join the founder
@@ -185,9 +192,6 @@ export default async function OverviewPage() {
   const calm = new Map(
     homeWidgets({
       data,
-      awards: awards?.awards ?? [],
-      awardsSource: awards?.source ?? 'none',
-      awardsFetchedAt: awards?.fetchedAt,
       govBackedCaps,
       themes,
       themeCount: allThemes.length,
@@ -208,6 +212,8 @@ export default async function OverviewPage() {
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
     calmWidget('book'),
     calmWidget('watching'),
+    // A public scan may be available even when the reader has no account.
+    { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} /> : null },
     calmWidget('setups'),
     calmWidget('movers'),
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
@@ -215,6 +221,7 @@ export default async function OverviewPage() {
     // page payload even though the tape never drew them.
     { id: 'news-tape', node: <IntelligenceTicker feed={orientationNews} source={intel?.source ?? 'sample'} pageMode={data.mode} /> },
     calmWidget('coming-up'),
+    { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
@@ -390,26 +397,39 @@ export default async function OverviewPage() {
     node: <WhenNoTopRow signedIn={setupStatus.signedIn}>{setupWidget.node}</WhenNoTopRow>,
   });
 
+  // The default cards explain failed reads inline. Keep optional boards that would mistake a
+  // failed read for an empty account out of the page until it recovers, preserving saved positions.
+  const availableSections = data.unavailable
+    ? sections.map((section) => NEEDS_DASHBOARD.has(section.id) ? { ...section, node: null } : section)
+    : sections;
+
+  const header = {
+    leading: <HomeDate />,
+    afterHeader: (
+      <>
+        <AlertsMutedNotice alerts={setupStatus.alerts} />
+        <GettingStartedBanner status={setupStatus} waitForTour />
+      </>
+    ),
+  };
+
   return (
     <AppShell data={data}>
-      <div className="mx-auto max-w-6xl space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-[1072px] space-y-3 pb-28 min-[1100px]:space-y-4 xl:pb-6">
         <ProductTour />
-        <AlertsMutedNotice alerts={setupStatus.alerts} />
-
-        <GettingStartedBanner status={setupStatus} waitForTour />
 
         {soloMode ? (
           <SoloCommandLayout
             sourceData={data}
             market={marketContext}
-            sections={sections}
-            leading={<HomeDate />}
+            sections={availableSections}
+            {...header}
           />
         ) : (
-          <CommandLayout sections={sections} leading={<HomeDate />} />
+          <CommandLayout sections={availableSections} {...header} />
         )}
 
-        <HomeFootLink />
+        <HomeFootLink data={data} />
       </div>
     </AppShell>
   );

@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 import { saveLocalHoldings } from '@/lib/local-portfolio';
 import type { DashboardData } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
@@ -70,14 +70,15 @@ describe.each(splitMarkets)('Portfolio split confidence for $symbol', ({ symbol,
     await within(detail).findByText('No dividend listed in the last 12 months.');
     const headline = screen.getByRole('region', { name: 'Portfolio total' });
     const gain = screen.getByRole('region', { name: 'Portfolio total' });
-    await waitFor(() => expect(gain.textContent).toContain(formatCurrency(90, currency)));
+    // The headline and the phone rows draw book money in whole dollars (portfolio.html); the table keeps cents.
+    await waitFor(() => expect(gain.textContent).toContain(formatWholeCurrency(90, currency)));
     const desktopRow = screen.getByRole('row', { name: new RegExp(symbol, 'i') });
     const phoneList = container.querySelector('[data-view="list"]')!;
 
-    expect(headline.textContent).toContain(formatCurrency(450, currency));
+    expect(headline.textContent).toContain(formatWholeCurrency(450, currency));
     expect(desktopRow.textContent).toContain(formatCurrency(450, currency));
     expect(desktopRow.textContent).toContain(formatCurrency(90, currency));
-    expect(phoneList.textContent).toContain(formatCurrency(450, currency));
+    expect(phoneList.textContent).toContain(formatWholeCurrency(450, currency));
     expect(phoneList.textContent).toContain('25.0% since bought');
     expect(screen.queryByText(/share count unclear/i)).toBeNull();
     expect(within(detail).queryByText(/no value or gain is shown/i)).toBeNull();
@@ -113,8 +114,8 @@ it('keeps the dated holding in the total when the other currency has an unresolv
   const headline = screen.getByRole('region', { name: 'Portfolio total' });
   const gain = screen.getByRole('region', { name: 'Portfolio total' });
   await screen.findByText(/left out of value, cost and gain/i);
-  expect(headline.textContent).toContain(formatCurrency(450, 'USD'));
-  expect(gain.textContent).toContain(formatCurrency(90, 'USD'));
-  expect(headline.textContent).not.toContain(formatCurrency(450, 'AUD'));
+  expect(headline.textContent).toContain(formatWholeCurrency(450, 'USD'));
+  expect(gain.textContent).toContain(formatWholeCurrency(90, 'USD'));
+  expect(headline.textContent).not.toContain(formatWholeCurrency(450, 'AUD'));
   expect(screen.queryByTestId('book-together')).toBeNull();
 });

@@ -114,6 +114,114 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   builds: `TextField` error, input, suffix, password and a ReactNode label, `PageHeader mark`,
   `TickerRow word`, `note` and `prefetch`.
 - The Simple and Full note opens in the page's flow under the header, never over the page.
+- For sign in, create account and setup (15 Dec, from the auth renders): `Action` is the kit's .btn
+  at 16px on the control radius, the quiet one a panel with a strong border and ink text; `wide` is
+  full width at 44px and `block` is full width at 52px (the renders' .btn.block, for the main action
+  at the foot of a form or a step). `PageHeader large` puts the title on its own line at 34px under
+  the back arrow and the mark; `onBack` is a back button for a step inside one page. `TextField` is a
+  48px box: a 1.5px blue border in a 4px blue-tint ring on focus, a 1.5px red border with an error.
+  `Notice` sets its first line at 16px, the rest at 14px in ink-2 and dates at 12px, on card corners.
+  These use the kit's pixel sizes (`text-body`, `rounded-control`...), because the 15px root puts
+  rem sizes a pixel or two under the renders.
+- Where the code differs from those renders on purpose: the error line under a box stays
+  `negative-soft`, because the renders' `#dc2626` at 12px is under 4.5 to 1 on the light ground. The
+  box's example text is 16px as drawn, while the app's other placeholders stay at 12px.
+- Field heights: the sign-in, setup and subscribe renders draw a 48px box, which is what `TextField`
+  and `SelectField` draw. Watchlist, the alerts sheet, Ask, the desk plan and the practice pages draw
+  44px: a lane matching one of those asks the kit for a compact size rather than overriding it.
+- For Watchlist and Portfolio (15 Dec, from their renders, after Lyra-comms' ruling that a render
+  wins over an older kit ruling): `HeadlineFigure` draws the figure at 34px bold as every render
+  does, takes no label for a count, a `unit` word and `tags` beside the figure ("4 watching"), and
+  `lines` under it, each a toned figure and muted words, the first at 16px and the rest at 14px.
+  `change` now sits on its own line at 16px. It is all spans, so it can sit inside the count's link
+  or button. `EmptyState` without an icon is the renders' form: a 20px bold line, a muted line, an
+  optional button and a link. `SourceLine words` is the screen's own words then "How it works", with
+  no disclaimer; the link follows a full stop with a space, otherwise a middle dot. The small-capitals
+  label is tracked at 0.08em, as all 100 renders draw it.
+- Rows for Watchlist and Portfolio (K3, K4, K7, K8): `TickerRow subTone` keeps a holding's value in
+  ink at 16px and tones the line under it at 14px ("+0.6% today"). `factsJoin="space"` joins the second
+  line by spaces as the Watchlist render does, and `factsTag` ends it with a tag; Saved keeps the
+  middle dot, the default. A figure that moved is semibold, as the renders draw .up and .down.
+  `OpeningRow icon` puts a tile before the name and `chevron="right"` draws Portfolio's right mark,
+  turned down while open; Updates keeps the down mark. `TextField compact` is the 44px add-row box
+  with what is typed in semibold, `hideLabel` keeps the label for screen readers only, `below`
+  anchors a suggestion list under the box, and `input` passes the list's keys and ARIA through.
+- The token pass (15 Dec, against all 100 renders): `rounded-panel` and `rounded-cell` are the
+  renders' 14px and 10px, the same as `rounded-card` and `rounded-control` (either name works; new
+  kit code uses card and control). `TickerLogo drawn` rounds a logo at 0.28 of its size (10px at
+  36px, 8px at Home's 28px movers): the kit's rows pass it, and a screen matched to its render passes
+  it too; without it a logo keeps its old corner, which keeps the landing page as it is. The score
+  chip is 8px and a segment 7px inside a 4px-padded control. The Research tile is `pending-tint`
+  and the trouble notice `negative-tint`; light `blue-tint` is the renders' `#e3ecff`. `ink-3`
+  stays darker than drawn, for 4.5:1 on the tints, and light `blue` stays `#2563eb`: the landing
+  page's version dot reads it. Home's mover move is 14px, not the drawn 16: at 16 a symbol beside "+12.3%" is cut
+  at 375px wide.
+- Rows that open (15 Dec, from the Watchlist and Portfolio renders): a `TickerRow` given `opened` or
+  `bell` is the renders' row. A tap anywhere on it opens `opened` underneath, in the ground-coloured
+  box, from a button laid over the row ("MSFT details" to a screen reader, no word on the row); only
+  the ticker stays a link to the name page, and the bell (`AlertBell`) sits at the head's right edge
+  outside it. Anything else that acts inside the row sits above the row's button (`relative z-10`).
+  A score chip is drawn top right but read after the second line and the level. The `below` slot
+  brings its own space: `LevelBar short` has the render's 10px, a tag line under a holding `mt-[6px]`.
+  Fill the opened box with `KeyValueLine` (label muted, value bold), a line of words and `RowActions`
+  (`TextAction`s 20px apart, drawn 28px high with 44px targets). Remove is `danger`, in
+  `negative-soft`: the drawn `#dc2626` is 4.4:1 on the ground colour at 14px.
+- The alert bell opens the screen's alert sheet, so it is a button with `aria-haspopup="dialog"` and a
+  label that carries the state ("Alerts on for NVDA"): filled blue when on, a grey outline when off,
+  drawn with the renders' own bell. `AlertsLine` is the line under a list's headline ("Alerts on for
+  3 of 4" ... "Alert me on all"); without an action it is the one line Solo shows.
+- `ScoreChip word="inside"` puts "Watch" or "Strong" inside the chip, as the Watchlist render draws
+  it; `word` alone keeps it beside the chip, as Home draws it. The chip is 28px high, as drawn.
+- `SwitchRow` is the renders' .srow: the name 16px medium, the muted line cut to one line. `icon`
+  puts a 36px tile first, as the alerts sheet's "Send to" rows; `action` puts a word ("Connect")
+  where the switch goes.
+- `WhoCard` is the top card of the Account pages (account-hub.html): the reader's icon in a 56px
+  circle, the name 20px bold, one muted line under it. On Profile, `action` ("Change icon") takes the
+  name's place and the form follows as `children`. The icon is 14px because that is what the
+  approved render paints: its `.av` asks for 28px, but its `.who span` rule wins.
+- Ask's answers (15 Dec, from ask.html, ai-next-step-chips.html, ai-confirm-card.html): `AnswerCard`
+  holds the words, then the names as `TickerRow`s (from the scan, never typed by the model), then the
+  chart: a `GroupLabel` caption over a `LineChart`. `sample` puts the Sample data tag first. Row lines
+  run to the card's edges, as drawn. `NextSteps` tints by kind: Ask blue with a spark, Do amber with
+  the icon of where it goes (it opens the confirm card), Go green with that page's icon (a link).
+  The caller picks at most three, in the order Ask, Ask or Do, Go. `TickerHead` heads the confirm card:
+  logo, symbol, company · industry, the score with its word inside, no link.
+- `LineChart` is the renders' bare line, no axes: 96px, blue and 2.5px for Ask; `height={120}
+  tone="range"` for the ticker page's price card, green when the range ends up and red when down,
+  2px, with a dashed line-strong line at `level`. Its `label` is the words a screen reader hears,
+  built by the caller from the same numbers. The line keeps its width however wide the card is.
+- A plain `TickerRow` (no second line) carries the line between rows on its `li`. Until 15 Dec it sat
+  on the row's only child, where `last:` always matched, so Updates and Home lists drew no lines.
+- `ChoiceList` is one choice from a short list, on the browser's own radio buttons (checkboxes with
+  `multiple`), so arrow keys move between them; each is named by its name and described by its muted
+  line. `mark="tag"` tags the chosen one "On" on 52px rows (the Voice sheet); `mark="check"` puts a
+  blue check on 44px lines with no rules (the radar's Sort by, the Calendar's Show); `mark="pick"` is
+  setup's answer list: 56px rows, optional tile, a round mark (square with `multiple`) and the chosen
+  row in blue tint. `tag` and `pick` rows carry their own 16px sides. `StaticChips` draws settings as
+  on chips that are plain text (Notifications' move sizes): the drawn look, with nothing to tap.
+- The beginner walkthrough (15 Dec, learn-lesson.html): `LessonDots` under the header (8px dots, the
+  current card a 22px blue bar); `LessonCard` with a small label, the one big line at 20px, an optional
+  picture and up to three 16px lines; a question card passes `LessonAnswers` as children (real radio
+  buttons; a tap shows that answer's why and tags the right one "Yes", even after a wrong tap; no
+  score). `WinCard` ends a lesson: an 84px green medal that pops in once (still under reduced
+  motion), "Lesson done", one line, then the track ("Managing emotions · 3 of 5") over its bar.
+- Setup's `StepHeader` (onboarding.html): back, a 6px bar with "1 of 8" under it, a quiet Skip. The
+  page gives it its 10px 16px space. Setup's answers are `ChoiceList mark="pick"` in a card.
+- `ListCard title="Your book"` draws a card's own title inside it, 16px at weight 650, 12px above and
+  4px below, 16px in, with no line before the first row (ticker.html). `titleLook="label"` draws a
+  settings section's name the same way in the small capitals (account-notifications.html "Send to").
+  Where a render draws the name inside the card, use this, not `GroupLabel` above it.
+- `HeadlineRow` is ticker.html's news row: a 16px title to two lines at line height 1.3, the source
+  and age in 12px ink-3, a 16px ink-3 chevron when it opens the story, 8px above and below, the line
+  on the row.
+- `ScoreMeter` sits under the big score (ticker.html): an 8px track filled to the score in its band's
+  colour (amber Watch as drawn, green Strong, grey below the watch line) and a 2px ink-2 tick at the
+  strong line, with the render's 12px above and 6px below. Keep "Strong setups start at 75" in words
+  under it.
+- The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
+  are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
+- A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no
+  dependable winner in the stylesheet. Leave padding and size to the kit.
 - Not built yet: the bottom bar, option card, step progress and Lyra's answer bubble are drawn in
   the mockup `kit.html` and have no component.
 

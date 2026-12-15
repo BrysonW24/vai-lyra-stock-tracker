@@ -8,7 +8,8 @@ import { finishChatReply } from '@/lib/ai/chat-reply';
 import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
-import { nextSteps } from '@/lib/ai/next-steps';
+import { companyLine, groupsBySymbol } from '@/lib/group-names';
+import { namedIn, nextSteps } from '@/lib/ai/next-steps';
 import { sanitiseSoloContext } from '@/lib/ai/solo-context';
 import { readerInterests } from '@/lib/ai/reader-interests';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
@@ -93,6 +94,27 @@ function validZone(value: unknown): string | null {
   }
 }
 
+// Text can select names, never provide the numbers or company labels drawn under an answer.
+// Solo's strong-setup list uses the same session close as Updates. Never mix in a sample score.
+function answerRows(
+  text: string,
+  data: Awaited<ReturnType<typeof getDashboardData>>,
+  close: Awaited<ReturnType<typeof soloCloseSetups>> = null,
+) {
+  const signals = new Map(data.signals.filter((row) => !row.sample).map((row) => [row.symbol, row]));
+  const strong = new Map(close?.strong.map((row) => [row.symbol, row.score]));
+  const groups = groupsBySymbol(data.tickers ?? []);
+  const names = namedIn(text, new Set([...signals.keys(), ...strong.keys()]));
+  const rows = names.flatMap((symbol) => {
+    const signal = signals.get(symbol);
+    const score = strong.get(symbol) ?? signal?.score;
+    if (score == null || !Number.isFinite(score) || score < 0 || score > 100) return [];
+    const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
+    return [{ symbol, company: companyLine(name === symbol ? null : name, groups[symbol]), score }];
+  }).slice(0, 3);
+  return rows.length ? { rows } : {};
+}
+
 export async function POST(request: NextRequest) {
   const routeStartedAt = Date.now();
   try {
@@ -167,17 +189,17 @@ export async function POST(request: NextRequest) {
     const figuresReply = async (data: Awaited<ReturnType<typeof getDashboardData>>, market: Awaited<ReturnType<typeof getMarketContextLive>> | null, usedUp = false) => {
       const ownSymbols = [...data.portfolio.map((holding) => holding.symbol), ...(soloContext?.holdings ?? []).map((holding) => holding.symbol)];
       const question = last?.role === 'user' ? last.content : '';
+      const text = figuresOnlyAnswer(
+        question,
+        data,
+        market?.source === 'live' ? buildDailyBrief(data, market) : null,
+        ownSymbols,
+        usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
+      );
       return NextResponse.json({
         ok: true,
-        // The brief leans on the market backdrop: with no live capture it is sample data, and sample
-        // data is never printed as today's figures.
-        text: figuresOnlyAnswer(
-          question,
-          data,
-          market?.source === 'live' ? buildDailyBrief(data, market) : null,
-          ownSymbols,
-          usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
-        ),
+        text,
+        ...answerRows(text, data),
         ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false })),
         figuresOnly: true,
       });
@@ -406,7 +428,7 @@ export async function POST(request: NextRequest) {
       ]).catch(() => {});
     }
 
-    return NextResponse.json({ ok: true, text: finalText, ...next, action, answeredBy: completion.via });
+    return NextResponse.json({ ok: true, text: finalText, ...answerRows(finalText, data, closeSetups), ...next, action, answeredBy: completion.via });
   } catch (error) {
     console.error(
       JSON.stringify({

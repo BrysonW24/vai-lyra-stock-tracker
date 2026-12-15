@@ -71,11 +71,11 @@ describe('Your desk comes first', () => {
     expect(within(menu).getByText('What you own and how it is doing')).toBeTruthy();
   });
 
-  it('calls the first page Home, as its own heading and the rail do', () => {
+  it('calls the first page Home, as its own heading and the desktop header do', () => {
     const { pages } = openMenu('simple');
     expect(pages()[0].textContent).toContain('Home');
     expect(pages()[0].textContent).not.toContain('Command');
-    expect(document.querySelector('aside nav a[href="/"]')!.textContent).toContain('Home');
+    expect(document.querySelector('header nav a[href="/"]')!.textContent).toContain('Home');
   });
 });
 
@@ -87,7 +87,7 @@ describe('on a phone the other pages are one tap away, in four folded groups', (
     for (const name of GROUPS) {
       const fold = within(menu).getByRole('button', { name: new RegExp(`^${name}`) });
       expect(fold.getAttribute('aria-expanded')).toBe('false');
-      expect(fold.className).toContain('min-h-14');
+      expect(fold.className).toContain('min-h-[56px]');
       expect(fold.textContent).toMatch(/\d+$/);
     }
   });
@@ -104,7 +104,7 @@ describe('on a phone the other pages are one tap away, in four folded groups', (
     expect(group(menu, 'Discover')).toEqual([]);
   });
 
-  it('never hides the page you are on behind the fold', () => {
+  it('opens with the group holding the page you are on unfolded, and that row marked', () => {
     phone = true;
     path = '/radar';
     const { menu } = openMenu('simple');
@@ -112,11 +112,51 @@ describe('on a phone the other pages are one tap away, in four folded groups', (
     expect(menu.querySelector('a[aria-current="page"]')!.getAttribute('href')).toBe('/radar');
   });
 
+  it('closes the group holding the page you are on when you tap it, and opens it again', () => {
+    phone = true;
+    path = '/radar';
+    const { menu } = openMenu('simple');
+    const fold = within(menu).getByRole('button', { name: /^Discover/ });
+    fireEvent.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(group(menu, 'Discover')).toEqual([]);
+    fireEvent.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(group(menu, 'Discover')).toContain('/radar');
+  });
+
   it('gives Close a 44px target and group names 12px type', () => {
     phone = true;
     const { menu } = openMenu('simple');
     expect(within(menu).getByLabelText('Close').className).toMatch(/\bh-11 w-11\b/);
     expect(within(menu).getByText('Your desk').className).toContain('text-xs');
+  });
+
+  it('gives Customise a 44px target and 12px type at every width, not only on a phone', () => {
+    const { menu } = openMenu('full');
+    // By text, not role: jsdom cannot work out the header's safe-area padding that a role query reads.
+    const customise = within(menu).getByText('Customise', { selector: 'button' });
+    expect(customise.className).toMatch(/(^|\s)min-h-11(\s|$)/);
+    expect(customise.className).toMatch(/(^|\s)text-xs(\s|$)/);
+  });
+});
+
+describe('the evening briefing', () => {
+  it('is called Evening Brief in the menu while it is switched on', () => {
+    const { menu } = openMenu('full');
+    expect(within(menu).getByRole('link', { name: 'Evening Brief' }).getAttribute('href')).toBe('/briefing');
+  });
+
+  it('says paused on a bar that pinned it while it is switched off, and is not in the menu', () => {
+    window.localStorage.setItem('lyra.nav.primaries.v1', JSON.stringify(['/', '/briefing']));
+    render(
+      <AppShellClient data={data} viewMode="full" showBriefingInExplore={false}>
+        <p>page</p>
+      </AppShellClient>,
+    );
+    expect(document.querySelector('a[href="/briefing"][title]')!.getAttribute('title')).toBe('Evening Brief (paused)');
+    fireEvent.click(document.querySelector<HTMLElement>('button[aria-haspopup="dialog"][aria-expanded]')!);
+    expect(screen.getByRole('dialog').querySelector('a[href="/briefing"]')).toBeNull();
   });
 });
 
@@ -194,7 +234,7 @@ describe('Search pages', () => {
 
   it('says so when nothing matches, and brings the menu back when the box is cleared', () => {
     const { menu, hrefs } = search('zzzz');
-    expect(within(menu).getByText('No page matches')).toBeTruthy();
+    expect(within(menu).getByText('No page matches "zzzz"')).toBeTruthy();
     fireEvent.change(within(menu).getByLabelText('Search pages'), { target: { value: '' } });
     expect(hrefs().slice(0, 6)).toEqual(DESK);
   });
@@ -205,5 +245,28 @@ describe('what moved off the rows is still reachable', () => {
     const { menu, hrefs } = openMenu('full');
     expect(hrefs().slice(-2)).toEqual(['/settings', '/whats-new']);
     expect(within(menu).getByRole('button', { name: 'Send feedback' })).toBeTruthy();
+  });
+
+  it('hides the foot while searching, and a search still finds Settings, What\'s new and Send feedback', () => {
+    const { menu, hrefs } = openMenu('full');
+    const box = within(menu).getByLabelText('Search pages');
+    const results = () => within(within(menu).getByRole('region', { name: 'Search results' }));
+
+    fireEvent.change(box, { target: { value: 'radar' } });
+    expect(hrefs()).not.toContain('/settings');
+    expect(hrefs()).not.toContain('/whats-new');
+    expect(within(menu).queryByRole('button', { name: 'Send feedback' })).toBeNull();
+
+    fireEvent.change(box, { target: { value: 'settings' } });
+    expect(results().getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
+    expect(hrefs().filter((href) => href === '/settings')).toHaveLength(1);
+    expect(results().getByText('1 page')).toBeTruthy();
+
+    fireEvent.change(box, { target: { value: "what's new" } });
+    expect(results().getByRole('link', { name: "What's new" }).getAttribute('href')).toBe('/whats-new');
+
+    fireEvent.change(box, { target: { value: 'feedback' } });
+    expect(results().getByRole('button', { name: 'Send feedback' })).toBeTruthy();
+    expect(results().getByText('1 result')).toBeTruthy();
   });
 });

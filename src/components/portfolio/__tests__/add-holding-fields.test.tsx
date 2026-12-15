@@ -147,15 +147,15 @@ describe('the boxes on a phone', () => {
     render(<AddHoldingForm />);
     for (const name of ['Ticker', 'Quantity', 'Average buy price', 'Brokerage / fees', 'Purchase date', 'Notes']) {
       const classes = (box(name).getAttribute('class') ?? '').split(/\s+/);
-      expect(classes).toEqual(expect.arrayContaining(['max-md:h-11', 'max-md:text-base']));
+      expect(classes).toEqual(expect.arrayContaining(['h-11', 'text-body', 'min-w-0']));
     }
-    expect((screen.getByRole('button', { name: 'Add holding' }).getAttribute('class') ?? '').split(/\s+/)).toContain('max-md:min-h-11');
+    expect((screen.getByRole('button', { name: 'Add holding' }).getAttribute('class') ?? '').split(/\s+/)).toContain('min-h-11');
   });
 });
 
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 /** Font size in px on a phone, from the size classes an element carries. The page font is 15px. */
-const SIZES: Record<string, number> = { xs: 12, sm: 13.125, base: 15, lg: 16.875, xl: 18.75, '2xl': 22.5 };
+const SIZES: Record<string, number> = { body: 16, sub: 14, xs: 12, sm: 13.125, base: 15, lg: 16.875, xl: 18.75, '2xl': 22.5 };
 function phoneSize(el: Element): number | null {
   const classes = classesOf(el);
   const phone = classes.map((cls) => cls.match(/^max-(?:sm|md):text-(xs|sm|base|lg|xl|2xl)$/)).find(Boolean);
@@ -163,7 +163,7 @@ function phoneSize(el: Element): number | null {
   for (const cls of classes) {
     const px = cls.match(/^text-\[(\d+(?:\.\d+)?)px\]$/);
     if (px) return Number(px[1]);
-    const named = cls.match(/^text-(xs|sm|base|lg|xl|2xl)$/);
+    const named = cls.match(/^text-(body|sub|xs|sm|base|lg|xl|2xl)$/);
     if (named) return SIZES[named[1]];
   }
   return null;
@@ -185,7 +185,11 @@ describe('add holding text on a phone', () => {
   it('has no text under 12px, empty or with every box wrong', () => {
     const { container } = render(<AddHoldingForm />);
     expect(textUnder12(container)).toEqual([]);
-    expect(container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(0);
+    const more = screen.getByRole('button', { name: 'More' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(screen.getByRole('button', { name: 'Less' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('spinbutton', { name: 'Brokerage / fees' })).toBeTruthy();
     // The sentences under the boxes count too.
     add();
     expect(screen.getAllByRole('alert').length + container.querySelectorAll('[id][class*="text-"]').length).toBeGreaterThan(0);

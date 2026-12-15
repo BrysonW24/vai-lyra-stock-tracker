@@ -43,9 +43,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const shell = () =>
+const shell = (viewMode: 'simple' | 'full' = 'simple') =>
   render(
-    <AppShellClient data={data} viewMode="simple" shortNav={false}>
+    <AppShellClient data={data} viewMode={viewMode} shortNav={false}>
       <p>page</p>
     </AppShellClient>,
   );
@@ -64,12 +64,12 @@ describe('the start of the Tab order', () => {
     expect(main.getAttribute('tabindex')).toBe('-1');
   });
 
-  it('names every home link, and keeps the rail logo out of the Tab order', () => {
-    shell();
+  it.each(['simple', 'full'] as const)('names every %s home link, and keeps the Full rail logo out of the Tab order', (mode) => {
+    shell(mode);
     const home = [...document.querySelectorAll<HTMLAnchorElement>('aside a[href="/"], header a[href="/"]')].filter((a) => !a.closest('nav'));
-    expect(home.length).toBe(3);
+    expect(home.length).toBe(mode === 'simple' ? 2 : 3);
     for (const link of home) expect(link.getAttribute('aria-label')).toBe('Lyra home');
-    expect(document.querySelector<HTMLElement>('aside > a[href="/"]')!.tabIndex).toBe(-1);
+    if (mode === 'full') expect(document.querySelector<HTMLElement>('aside > a[href="/"]')!.tabIndex).toBe(-1);
   });
 });
 

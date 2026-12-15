@@ -6,8 +6,10 @@ import { getDashboardData } from '@/lib/data';
 
 export const metadata = { title: 'Who supplies whom' };
 
-export default async function SupplyChainPage() {
+/** A link can name the theme to open on: /supply-chain?theme=power-grid (Small Caps, See its value chain). */
+export default async function SupplyChainPage({ searchParams }: { searchParams?: Promise<{ theme?: string }> }) {
   const data = await getDashboardData();
+  const { theme } = (await searchParams) ?? {};
 
   return (
     <AppShell data={data}>
@@ -16,7 +18,7 @@ export default async function SupplyChainPage() {
         <SampleNote label="Written research, not a live feed">
           The supply chains and the companies in them were written up to June 2026.
         </SampleNote>
-        <SupplyChainGraph />
+        <SupplyChainGraph initialSlug={theme} />
       </div>
     </AppShell>
   );

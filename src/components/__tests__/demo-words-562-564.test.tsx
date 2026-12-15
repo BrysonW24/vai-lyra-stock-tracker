@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Rows 562 and 564 (v0.184.0 second looker): no raw UTC stamp or internal id on /trading and /small-caps, no
- * internal words on the home tiles, and no "Finish" button that is not the end of the tour.
+ * Rows 562 and 564 (v0.184.0 second looker): no raw UTC stamp or internal id on /trading, no internal words
+ * on the home tiles, and no "Finish" button that is not the end of the tour. (/small-caps no longer shows a
+ * worked-out time: its research is dated by month, in small-caps-screens.test.tsx.)
  */
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +15,6 @@ Object.defineProperty(window, 'matchMedia', {
 
 import { ActivationSequence } from '@/components/activation/ActivationSequence';
 import { MetricStrip } from '@/components/MetricStrip';
-import { SignalIntelligenceBoard } from '@/components/smallcaps/SignalIntelligenceBoard';
 import { TradingReadiness } from '@/components/trading/TradingReadiness';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
@@ -43,16 +43,6 @@ describe('row 562: times and ids the reader sees', () => {
     expect(text).not.toContain('2026-12-10T14');
     expect(text).not.toContain('demo-momentum_recovery-nvda-2026-12-10');
     expect(text).not.toMatch(/intent demo/);
-  });
-
-  it('/small-caps writes when the board was worked out as visible text, not a hover note', () => {
-    sydney();
-    const { container } = render(
-      <SignalIntelligenceBoard convergence={[]} stats={{ dataPoints: 4, convergentEntities: 1 } as never} generatedAt="2026-12-10T14:01:53.685Z" />,
-    );
-    expect(container.textContent).toMatch(/Worked out 11 Dec, 1:01 am Sydney time/);
-    expect(container.textContent).not.toContain('2026-12-10T14');
-    expect(container.querySelector('[title^="Generated"]')).toBeNull();
   });
 });
 

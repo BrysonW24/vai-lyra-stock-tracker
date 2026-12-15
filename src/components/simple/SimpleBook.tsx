@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Briefcase } from 'lucide-react';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
@@ -8,16 +8,16 @@ import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
-import { bookOf, isPriced, NO_COST, hasCost, splitCaveat, splitUnclearNote } from '@/lib/portfolio-totals';
+import { bookOf, isPriced, splitUnclearNote } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { TickerLogo } from '@/components/TickerLogo';
-import { Action, EmptyState } from '@/components/ScreenKit';
-import { FigureText, SKELETON } from '@/components/phone/Figure';
-import { ListRow } from '@/components/phone/ListRow';
+import { HeadlineFigure, Notice } from '@/components/ScreenKit';
+import { SKELETON } from '@/components/phone/Figure';
+import { SimpleSection } from '@/components/simple/SimpleSection';
+import { latestSession } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 
-/** How long a Solo price read may take before the book is shown with what it has. */
+/** How long a Solo price read may take before the book says what it could not read. */
 export const PRICE_WAIT_MS = 8000;
 
 /** "BHP.AX's price", or "prices for BHP.AX, CBA.AX". */
@@ -25,14 +25,7 @@ function priceOf(rows: PortfolioHolding[]): string {
   return rows.length === 1 ? `${rows[0]!.symbol}'s price` : `prices for ${rows.map((row) => row.symbol).join(', ')}`;
 }
 
-type PriorQuote = { symbol: string; price: number; currency: string; asOf?: string | null; sessionDate?: string; source?: string };
-
-function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | null {
-  if (!quote || !Number.isFinite(quote.price) || (quote.price ?? 0) <= 0 || !quote.currency) return null;
-  if (!(quote.asOf && Number.isFinite(Date.parse(quote.asOf))) && !(quote.sessionDate && /^\d{4}-\d{2}-\d{2}$/.test(quote.sessionDate))) return null;
-  return { symbol, price: quote.price!, currency: quote.currency, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source };
-}
-
+/** The last good read of a held name, with its date: a fact about one name, never part of a total. */
 function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boolean }) {
   if (rows.length === 0) return null;
   return <div className="space-y-1 text-sm text-ink-2">
@@ -44,23 +37,57 @@ function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boo
   </div>;
 }
 
+/** The widget's card: the header row, and a body only when there is something to say. */
+function BookCard({ sub, children }: { sub?: string; children?: ReactNode }) {
+  return (
+    <SimpleSection title="Your book" icon={Briefcase} href="/portfolio" linkLabel="Open portfolio" sub={sub}>
+      {children}
+    </SimpleSection>
+  );
+}
+
 /**
- * "Your book" in Simple view: what you own, what it is worth, and what each name is
- * doing. No donut, no sparkline, no sector split - the founder asked for no charts, and
- * a list of five rows answers "how am I doing" faster than a chart does anyway.
+ * The book's move over the latest session, in the total's currency, or null when any holding in the
+ * total has no move read: a change over only part of the book is not the book's change.
+ */
+export function bookDayChange(
+  data: DashboardData,
+  holdings: PortfolioHolding[],
+  quotes: LocalQuotes,
+  book: { value: number; currency: string },
+): { money: number; pct: number } | null {
+  const signals = new Map(data.signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal]));
+  const before = holdings.map((holding) => {
+    const scanned = signals.get(holding.symbol)?.priceChange1d;
+    const move = scanned !== undefined && Number.isFinite(scanned) ? scanned : quotes[holding.symbol]?.changePercent;
+    return typeof move === 'number' && Number.isFinite(move) && move > -100
+      ? { ...holding, marketValue: holding.marketValue / (1 + move / 100) }
+      : null;
+  });
+  if (before.length === 0 || before.some((holding) => holding === null)) return null;
+  const then = bookOf({ ...data, baseCurrency: book.currency }, before as PortfolioHolding[]).value;
+  return then > 0 ? { money: book.value - then, pct: (book.value / then - 1) * 100 } : null;
+}
+
+/**
+ * "Your book" on Home: one total and its move over the latest session. The holdings, their price
+ * dates and split checks are on Portfolio.
  *
- * Solo keeps holdings in this browser, so this is a client component that layers local
- * holdings exactly as PortfolioView does. Unscanned rows read "Not priced yet" (they carry NaN by
- * contract) rather than echoing your own buy price back as a market price.
+ * Solo keeps holdings in this browser, so this is a client component that layers local holdings
+ * exactly as PortfolioView does.
  *
  * Nothing is stated before it is known (phone standard 3a): until this device's copy has been read,
- * and in Solo until the first price read has ended, the card shows a skeleton - never "No holdings
- * yet" or "$0.00" to someone who has a book.
- *
- * The rows are worked out while rendering, from this device's holdings and the prices read so far.
- * They used to be rebuilt in an effect, one paint after a price arrived, and that one frame paired
- * the new "prices are in" with the old unpriced rows: "1 holding not priced" flashed on a slow read.
+ * and in Solo until the first price read has ended, the card shows its reading state. A total is
+ * never built with a price missing: the card names what could not be read instead.
  */
+type PriorQuote = { symbol: string; price: number; currency: string; asOf?: string | null; sessionDate?: string; source?: string };
+
+function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | null {
+  if (!quote || !Number.isFinite(quote.price) || (quote.price ?? 0) <= 0 || !quote.currency) return null;
+  if (!(quote.asOf && Number.isFinite(Date.parse(quote.asOf))) && !(quote.sessionDate && /^\d{4}-\d{2}-\d{2}$/.test(quote.sessionDate))) return null;
+  return { symbol, price: quote.price!, currency: quote.currency, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source };
+}
+
 export function SimpleBook({ data }: { data: DashboardData }) {
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
@@ -141,112 +168,68 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   // The quote read writes an entry for every held name when it ends, priced or not.
   const pricesPending = soloMode && !waitedLongEnough && (local ?? []).some((holding) => !visibleQuotes[holding.symbol]);
 
-  if (!localRead || pricesPending) {
+  if (data.unavailable) {
     return (
-      <div aria-busy="true" className="space-y-3">
-        <span data-skeleton className={`block h-6 w-32 ${SKELETON}`} />
-        <ul className="divide-y divide-line/70">
-          <ListRow title="" loading />
-          <ListRow title="" loading />
-        </ul>
-        <p role="status" className="text-sm text-ink-2">{localRead ? 'Reading prices for your book' : 'Loading your book'}</p>
-        <PriorPrices rows={priorRows} refreshing={refreshing} />
-      </div>
+      <BookCard>
+        <Notice kind="trouble" headline="Your book did not load." lines={['This is not an empty book.']} />
+      </BookCard>
     );
   }
 
-  if (holdings.length === 0) {
+  // A share count still being checked is waited for, but never past the price wait.
+  const splitsPending = !waitedLongEnough && soloMode && holdings.some((h) => h.splitCheck === 'pending');
+  if (!localRead || pricesPending || refreshing || splitsPending) {
     return (
-      <EmptyState
-        icon={Briefcase}
-        line="No holdings yet."
-        action={<Action href="/onboarding?beat=holdings&only=1">Add what you own</Action>}
-      />
+      <BookCard>
+        <div aria-busy="true" className="space-y-2">
+          <span data-skeleton className={`block h-8 w-40 ${SKELETON}`} />
+          <p role="status" className="text-sm text-ink-2">{localRead ? 'Reading prices for your book' : 'Loading your book'}</p>
+          <PriorPrices rows={priorRows} refreshing={refreshing} />
+        </div>
+      </BookCard>
     );
   }
 
-  // In Solo a name with no price is spoken for below, by why it has none, so the total's own note
-  // ("1 holding not priced") is left to the other currencies.
-  const unpriced = soloMode ? holdings.filter((h) => !isPriced(h)) : [];
-  const reading = unpriced.filter((h) => !h.retired && !visibleQuotes[h.symbol]);
-  // A share count that cannot be told across a split is not a failed price read, and Portfolio says so too.
-  const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && visibleQuotes[h.symbol]);
-  const unclear = soloMode ? splitUnclearNote(holdings) : null;
-  const retired = unpriced.filter((h) => h.retired);
-  const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, soloMode ? holdings.filter(isPriced) : holdings);
-  // With no price at all there is no total: zero would be a figure nobody read.
-  const nothingPriced = holdings.every((h) => !isPriced(h));
-  const shown = [...holdings].sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0)).slice(0, 5);
-  // A gain that may only be an unread split is not coloured as a gain or a loss.
-  const unsure = holdings.some((h) => h.splitCheck);
+  if (holdings.length === 0) return <BookCard sub="Nothing added yet" />;
+
+  const unpriced = holdings.filter((h) => !isPriced(h));
+  if (unpriced.length > 0) {
+    const reading = unpriced.filter((h) => soloMode && !h.retired && !visibleQuotes[h.symbol]);
+    const retired = unpriced.filter((h) => h.retired);
+    const failed = unpriced.filter((h) => !h.retired && !h.splitUnclear && !reading.includes(h));
+    const unclear = splitUnclearNote(holdings);
+    return (
+      <BookCard>
+        <div className="space-y-1 text-sm text-accent">
+          <p>No total until every holding can be valued.</p>
+          {reading.length > 0 && <p role="status">Reading {priceOf(reading)}.</p>}
+          {failed.length > 0 && <p>Could not read {priceOf(failed)} just now.</p>}
+          {retired.length > 0 && <p>No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>}
+          {unclear && <p>{unclear}.</p>}
+          <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
+        </div>
+      </BookCard>
+    );
+  }
+
+  const book = bookOf({ ...data, baseCurrency: data.baseCurrency ?? deviceCurrency }, holdings);
+  const change = bookDayChange(data, holdings, soloMode ? visibleQuotes : {}, book);
+  const session = latestSession(data);
+  const when = session ? (session.open ? 'today' : `on ${session.day}`) : 'over the last session';
+  const sign = change && change.money < 0 ? '-' : '+';
+  const doubted = holdings.some((h) => h.splitCheck);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <FigureText
-          figure={{ kind: 'currency', value: nothingPriced ? Number.NaN : book.value, currency: book.currency }}
-          missing={reading.length > 0 ? 'Reading prices' : 'Not priced yet'}
-          size="hero"
-          tone="neutral"
+    <BookCard>
+      <div className="space-y-2 py-2">
+        <HeadlineFigure
+          value={formatWholeCurrency(book.value, book.currency)}
+          change={change ? `${sign}${formatWholeCurrency(Math.abs(change.money), book.currency)} (${sign}${Math.abs(change.pct).toFixed(2)}%) ${when}` : undefined}
+          tone={!change || doubted ? 'flat' : change.money > 0 ? 'up' : change.money < 0 ? 'down' : 'flat'}
         />
-        {nothingPriced ? null : Number.isFinite(book.pnl) ? (
-          <FigureText figure={{ kind: 'currency', value: book.pnl, currency: book.currency, change: true }} missing={book.noGain} tone={unsure ? 'neutral' : undefined} />
-        ) : (
-          <span className="text-sm text-ink-2">{book.noGain}</span>
-        )}
-        {Number.isFinite(book.pnlPct) && (
-          <FigureText figure={{ kind: 'percent', value: book.pnlPct }} missing={book.noGain} tone={unsure ? 'neutral' : undefined} />
-        )}
-        <span className="text-sm text-ink-2">
-          {holdings.length} {holdings.length === 1 ? 'holding' : 'holdings'}
-        </span>
+        {book.note && <p className="text-xs text-ink-3">{book.note}</p>}
+        {doubted && <p className="text-xs text-accent">Portfolio names the holding whose share split is not checked.</p>}
       </div>
-
-      {book.note && <p className="text-sm text-accent">{book.note}</p>}
-      <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
-      {reading.length > 0 && (
-        <p role="status" className="text-sm text-ink-2">
-          Reading {priceOf(reading)}. {reading.length === 1 ? 'It is' : 'They are'} not in the total above yet.
-        </p>
-      )}
-      {failed.length > 0 && (
-        <p className="text-sm text-accent">
-          Could not read {priceOf(failed)} just now. {failed.length === 1 ? 'It is' : 'They are'} not in the total above.
-        </p>
-      )}
-      {retired.length > 0 && (
-        <p className="text-sm text-accent">No longer covered, so not priced: {retired.map((h) => h.symbol).join(', ')}.</p>
-      )}
-      {unclear && <p className="text-sm text-accent">{unclear}.</p>}
-      {book.gainNote && <p className="text-sm text-accent">{book.gainNote}</p>}
-
-      <ul className="-mx-3 divide-y divide-line/70">
-        {shown.map((h) => (
-          <ListRow
-            key={h.symbol}
-            href={`/tickers/${h.symbol}`}
-            leading={<TickerLogo symbol={h.symbol} companyName={h.symbol} size={24} />}
-            title={<span className="font-mono font-semibold">{h.symbol}</span>}
-            supportWraps
-            support={
-              <>
-                {h.splitUnclear ? 'Share count unclear after a split' : splitCaveat(h) ? 'Gain not checked for a share split' : h.retired ? 'No longer covered, not priced' : h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
-                {isPriced(h) && <PriceAsOf stamp={h.priceAsOf} symbol={h.symbol} sessionDate={h.priceSessionDate} priceDay={h.priceBarDay} priceFinal={h.priceFinal} source={h.priceSource} className="block" />}
-              </>
-            }
-            figures={[
-              { figure: { kind: 'currency', value: h.marketValue, currency: h.currency ?? 'USD' }, missing: h.splitUnclear ? 'Share count unclear' : reading.includes(h) ? 'Reading price' : 'Not priced', label: 'Value' },
-              { figure: { kind: 'percent', value: hasCost(h) ? h.unrealisedPnlPercent : null }, missing: !hasCost(h) ? NO_COST : h.splitUnclear ? 'Share count unclear' : h.splitCheck === 'pending' ? 'Checking splits' : 'Not priced', label: 'Gain', tone: h.splitCheck ? 'neutral' : undefined },
-            ]}
-          />
-        ))}
-      </ul>
-
-      {holdings.length > shown.length && (
-        <p className="text-sm text-ink-2">
-          +{holdings.length - shown.length} more in your portfolio
-        </p>
-      )}
-    </div>
+    </BookCard>
   );
 }

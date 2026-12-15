@@ -316,12 +316,13 @@ describe('the holdings table', () => {
     expect(showing).toEqual(['Ticker', 'Your plan', 'Avg Price', 'Market Value', 'Unrealised P/L', 'Remove']);
   });
 
-  it('gives the plans their own row under the table, apart from the add form', () => {
+  it('keeps the plans under the table, apart from the add form, until a holding asks for its plan', () => {
     const { container } = render(<PortfolioView data={bookData} />);
-    // HoldingPlans is mocked away here, so the row is found by its name.
-    const row = [...container.querySelectorAll('summary')].find((node) => node.textContent === 'Your plans')!;
-    expect(document.getElementById('add-holding')!.contains(row)).toBe(false);
-    expect(screen.getByRole('table').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // HoldingPlans is mocked away here, so the plans are found by their card.
+    const plans = container.querySelector('[data-card="plans"]') as HTMLElement;
+    expect(document.getElementById('add-holding')!.contains(plans)).toBe(false);
+    expect(screen.getByRole('table').compareDocumentPosition(plans) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(plans.hidden).toBe(true);
   });
 
   it('shows every column behind "Show all columns"', () => {
@@ -333,15 +334,20 @@ describe('the holdings table', () => {
     expect(fixedRem(table, 'min-w')).toBeGreaterThanOrEqual(neededRem(table, 0) - 0.5);
   });
 
-  it('has one Add holding button that opens the form under the table', () => {
+  it('opens the dedicated Add holding view and restores the book with Back', () => {
     render(<PortfolioView data={bookData} />);
     const form = document.getElementById('add-holding') as HTMLElement;
     expect(form.classList.contains('hidden')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
-    expect(form.classList.contains('hidden')).toBe(false);
-    expect(within(form).getByRole('heading', { name: 'Add holding' })).toBeTruthy();
     const table = screen.getByRole('table');
     expect(table.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(form.contains(table)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
+    expect(form.classList.contains('hidden')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Add holding', level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(form.classList.contains('hidden')).toBe(true);
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Portfolio', level: 1 })).toBeTruthy();
   });
 });

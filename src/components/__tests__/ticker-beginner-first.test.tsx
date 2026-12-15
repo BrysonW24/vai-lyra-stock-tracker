@@ -17,10 +17,19 @@ const at = (needle: string) => html.indexOf(needle);
 
 describe('ticker page is beginner-first', () => {
   it('shows the reading, chart and reader’s book before the longer research detail', () => {
+    // The render (mockups/ticker.html) runs the price, the buttons, the score and your book to the source line.
+    // The month chart sits just below the source line until the render's own chart is built (Lyra-comms ruling,
+    // 15 Dec 2026), still before the longer research detail. The score in words moved into More detail.
     expect(at('ticker-plain-read')).toBeGreaterThan(-1);
+    expect(at('ticker-score')).toBeGreaterThan(-1);
     expect(at('Price')).toBeLessThan(at('chart-slot'));
-    expect(at('ticker-plain-read')).toBeLessThan(at('chart-slot'));
-    expect(at('chart-slot')).toBeLessThan(at('book-slot'));
+    expect(at('ticker-more')).toBeLessThan(at('ticker-plain-read'));
+    expect(at('Price')).toBeLessThan(at('ticker-score'));
+    expect(at('ticker-score')).toBeLessThan(at('book-slot'));
+    expect(at('book-slot')).toBeLessThan(at('ticker-source'));
+    expect(at('ticker-source')).toBeLessThan(at('chart-slot'));
+    expect(at('chart-slot')).toBeLessThan(at('Setup read'));
+    expect(at('chart-slot')).toBeLessThan(at('ticker-more'));
     expect(at('book-slot')).toBeLessThan(at('Setup read'));
     expect(at('book-slot')).toBeLessThan(at('ticker-more'));
   });
@@ -67,5 +76,19 @@ describe('ticker page is beginner-first', () => {
     expect(read('watchlist_setup', 64)).toContain('in the watchlist band');
     expect(read('no_signal', 12)).not.toContain('strong setup band');
     expect(read('no_signal', 12)).toContain('research, not a call to buy or sell');
+  });
+
+  it('shows the band on the score card as the tag the engine decided, with the strong line under it', () => {
+    // The render's score card: the score, the band the engine decided as a tag, and the strong line under it.
+    const card = (status: typeof signal.status, score: number) => {
+      const out = renderToStaticMarkup(<TickerDetail signal={{ ...signal, status, score, sample: undefined }} intel={intel} />);
+      return out.match(/data-testid="ticker-score"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+    };
+    expect(card('no_signal', 12)).toMatch(/>12<\/span>/);
+    expect(card('no_signal', 12)).toContain('Strong setups start at 75');
+    expect(card('no_signal', 12)).not.toMatch(/>(Strong|Watch)</);
+    expect(card('strong_setup', 82)).toContain('>Strong<');
+    expect(card('watchlist_setup', 64)).toContain('>Watch<');
+    expect(html).toContain('Research,\u00a0not\u00a0advice');
   });
 });

@@ -45,7 +45,9 @@ describe('notification settings, signed out', () => {
     expect(controls.length).toBeGreaterThan(10);
     expect(controls.filter((control) => !control.matches(':disabled')).map((control) => control.textContent || control.getAttribute('aria-label'))).toEqual([]);
     const switches = within(settings).getAllByRole('switch');
-    expect(switches).toHaveLength(11);
+    // 10: quiet hours on or off is the Alerts control's choice now, and that control (with its
+    // only-the-important-ones switch) shows only once the account's settings have loaded.
+    expect(switches).toHaveLength(10);
     expect(switches.every((control) => control.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(switches.every((control) => !control.className.includes('bg-positive'))).toBe(true);
   });
