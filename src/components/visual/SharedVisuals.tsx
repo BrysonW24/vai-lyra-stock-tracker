@@ -58,8 +58,12 @@ const pct = (n: number) => `${Math.max(0, Math.min(100, n)).toFixed(1)}%`;
  * Where a price sits against the reader's level. `distance` is the engine's own percent gap when the
  * screen has one (row 522: a page shows the figure the backend worked out, never a second sum); the
  * bar works it out only where no engine figure exists, as in the component gallery.
+ *
+ * `short` is the Watchlist render's .lvl, with its 10px above for a row: an 8px track, the level as a
+ * 2px mark, the price as a 12px blue dot, and one line, "2% above your $430 level", with no price and no date on it (the label
+ * keeps both). Whole percents from 1% up, one decimal under it; a whole-dollar level drops its cents.
  */
-export function LevelBar({ current, level, currency, asOf, distance: given }: { current: number | null; level: number | null; currency: string; asOf: string; distance?: number | null }) {
+export function LevelBar({ current, level, currency, asOf, distance: given, short = false }: { current: number | null; level: number | null; currency: string; asOf: string; distance?: number | null; short?: boolean }) {
   if (current == null || level == null || !Number.isFinite(current) || !Number.isFinite(level) || level <= 0) return <p className="text-sm text-ink-2">Set a level and read a price to see the distance.</p>;
   const low = Math.min(current, level) * 0.9;
   const high = Math.max(current, level) * 1.1;
@@ -67,7 +71,19 @@ export function LevelBar({ current, level, currency, asOf, distance: given }: { 
   const distance = given != null && Number.isFinite(given) ? given : ((current - level) / level) * 100;
   const near = Math.abs(distance) <= 5;
   const relation = Math.abs(distance) < 0.05 ? 'at' : distance < 0 ? 'below' : 'above';
-  return <div className="space-y-2" aria-label={`${formatCurrency(current, currency)} is ${Math.abs(distance).toFixed(1)} percent ${relation} your ${formatCurrency(level, currency)} level, as of ${asOf}`}>
+  const label = `${formatCurrency(current, currency)} is ${Math.abs(distance).toFixed(1)} percent ${relation} your ${formatCurrency(level, currency)} level, as of ${asOf}`;
+  if (short) {
+    const gap = Math.abs(distance);
+    const words = relation === 'at' ? 'At' : `${gap >= 1 ? Math.round(gap) : gap.toFixed(1)}% ${relation}`;
+    return <div className="mt-[10px]" aria-label={label}>
+      <div className="relative h-[8px] rounded-full bg-well" aria-hidden>
+        <span className="absolute -top-[3px] h-[14px] w-[2px] rounded-[2px] bg-ink" style={{ left: place(level) }} />
+        <span className="absolute -top-[2px] -ml-[6px] h-[12px] w-[12px] rounded-full border-2 border-panel bg-blue" style={{ left: place(current) }} />
+      </div>
+      <p className="mt-[8px] text-sub text-ink-2"><b className="text-ink">{words}</b> your {formatCurrency(level, currency).replace(/\.00$/, '')} level</p>
+    </div>;
+  }
+  return <div className="space-y-2" aria-label={label}>
     <div className="relative h-5 rounded bg-line" aria-hidden>
       <span className="absolute top-0 h-5 w-0.5 bg-ink" style={{ left: place(level) }} />
       <span className={`absolute top-0 h-5 w-1 ${near ? 'bg-accent' : 'bg-blue-info'}`} style={{ left: place(current) }} />
