@@ -32,9 +32,9 @@ const POLL_MS = 3_000;
 const POLL_LIMIT_MS = 15 * 60_000;
 
 const labelClass = fieldLabelClass;
-const inputClass = compactFieldClass;
+const inputClass = `${compactFieldClass} placeholder:text-[#5A6B82]`;
 // 44px tall on a phone (the touch floor); the words stay 12px.
-const chipBase = 'min-h-11 rounded-control border px-3 py-1.5 text-sub font-medium transition';
+const chipBase = 'max-md:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded-control border px-3 py-1.5 text-sub font-medium transition';
 const chipOn = `${chipBase} border-[#1E63FF] bg-[#1E63FF] text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
 const chipOff = `${chipBase} border-[#0E1E3A]/15 bg-white/70 text-[#0E1E3A] hover:border-[#1E63FF]/50`;
 // 44px boxes, not just hit areas: these are the form's main choices and its one button (row 582).

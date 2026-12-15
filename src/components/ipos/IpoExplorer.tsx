@@ -226,6 +226,11 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">New listings</h1>
+        {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
+        {source === 'stale' ? <DataMark kind="stale" /> : null}
+      </div>
       {source === 'sample' && (
         <div role="note" className="rounded-panel border border-accent-border/60 bg-accent-tint px-3 py-2.5 text-sm leading-snug text-ink-title">
           <p className="font-semibold">These are example figures, not real listings.</p>

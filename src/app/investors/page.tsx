@@ -20,6 +20,9 @@ export default async function InvestorsPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <PageHeader title="Well-known investors" sub="What managers disclosed in their latest 13F filings." />
+        <p className="text-sub text-ink-2">
+          <strong>Small caps held</strong> counts reported positions, so it reads 0 when no tracked book holds a small cap this quarter.
+        </p>
         <InvestorRadar investors={investors} themesBySlug={themesBySlug} smallCapSymbols={smallCapSymbols} />
 
         <p className="text-xs text-ink-3">

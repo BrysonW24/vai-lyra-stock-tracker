@@ -18,7 +18,9 @@ export default async function IposPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <PageHeader title="New listings" sub="Recent and upcoming IPOs." />
+        {(ipoData.source === 'unavailable' || !ipoData.ipos.length) && (
+          <PageHeader title="New listings" sub="Recent and upcoming IPOs." />
+        )}
         {ipoData.source === 'unavailable' ? (
           <DataUnavailable what="the IPO calendar" />
         ) : ipoData.ipos.length === 0 ? (
