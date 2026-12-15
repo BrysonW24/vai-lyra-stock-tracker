@@ -1,7 +1,14 @@
 'use client';
 
-import { AlertModeChoice, type ChoosableMode } from '@/components/notifications/AlertModeChoice';
-import { saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
+import { AlertModeChoice } from '@/components/notifications/AlertModeChoice';
+import { saveAlertPrefsOnDevice, type AlertPrefs } from '@/lib/alert-prefs';
+import {
+  accountAlertsChoice,
+  accountAlertsPatch,
+  onlyImportantPatch,
+  type AccountAlertsPatch,
+  type AlertsChoice,
+} from '@/lib/alerts-control';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -352,8 +359,8 @@ export function PushNotificationSetup() {
   }
 
   async function savePrefs(nextPrefs = prefs) {
-    // This screen has no mute control, and what it loads says "muted" during a timed snooze too.
-    // Sending that back would store an indefinite mute, so the mute is never sent from here.
+    // Muted is written by the Alerts control at once, and what this screen loads says "muted"
+    // during a timed snooze too. Sending that back would store an indefinite mute, so Save never sends it.
     nextPrefs = { ...nextPrefs };
     delete (nextPrefs as Partial<typeof nextPrefs>).muteAll;
     setBusy('prefs');
@@ -377,18 +384,22 @@ export function PushNotificationSetup() {
     }
   }
 
-  async function chooseMode(mode: ChoosableMode) {
+  /**
+   * The Alerts control and its switch write the account at once (src/lib/alerts-control.ts). No
+   * mutedUntil is ever sent: a running snooze stays. On and Quiet hours send muteAll false, which
+   * ends a mute with no end time; the switch sends only the mode, so it never unmutes.
+   */
+  async function writeAlerts(patch: AccountAlertsPatch) {
     setBusy('prefs');
     setError(null);
     try {
       const response = await fetch('/api/notifications', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        // No mutedUntil: a running snooze stays. muteAll false still ends a mute with no end time.
-        body: JSON.stringify({ preferences: { alertMode: mode, muteAll: false, timezone: deviceTimezone() } }),
+        body: JSON.stringify({ preferences: { ...patch, timezone: deviceTimezone() } }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.ok === false) throw new Error(data.error || 'Could not save your alert mode.');
+      if (!response.ok || data.ok === false) throw new Error(data.error || 'Could not save your alerts.');
       // Read again, as a snooze may have started since this screen loaded.
       const account = await fetch('/api/notifications', { cache: 'no-store' })
         .then((res) => res.json() as Promise<NotificationApiState>)
@@ -396,11 +407,16 @@ export function PushNotificationSetup() {
       const answered = account !== null && account.snoozedUntil !== undefined;
       const until = answered ? (account.snoozedUntil ?? null) : snoozedUntil;
       setSnoozedUntil(until);
-      updatePrefs({ alertMode: mode, perStockPings: true, muteAll: until !== null });
+      // Muted, or a snooze: what this screen loads as muteAll. The switch is off while muted, so
+      // after any other write the only mute left is a running snooze.
+      const muted = patch.alertMode === 'muted';
+      const quiet = 'quietHoursEnabled' in patch ? { quietHoursEnabled: patch.quietHoursEnabled } : {};
+      updatePrefs({ alertMode: patch.alertMode, perStockPings: !muted, muteAll: muted || until !== null, ...quiet });
       // The device follows the account's snooze; with no answer it keeps its own.
-      saveAlertPrefsOnDevice(answered ? { mode, mutedUntil: until ? Date.parse(until) : null } : { mode });
+      const device: Partial<AlertPrefs> = { mode: patch.alertMode, ...quiet };
+      saveAlertPrefsOnDevice(answered ? { ...device, mutedUntil: until ? Date.parse(until) : null } : device);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save your alert mode.');
+      setError(err instanceof Error ? err.message : 'Could not save your alerts.');
     } finally {
       setBusy(null);
     }
@@ -584,12 +600,12 @@ export function PushNotificationSetup() {
 
       {settingsLoaded && (
         <AlertModeChoice
-          mode={prefs.alertMode}
-          chosen={prefs.perStockPings === true}
-          muted={prefs.muteAll}
+          choice={accountAlertsChoice(prefs, snoozedUntil)}
+          important={prefs.alertMode === 'quiet'}
           snoozedUntil={snoozedUntil}
           busy={busy !== null}
-          onChoose={(mode) => void chooseMode(mode)}
+          onChoose={(choice: AlertsChoice) => void writeAlerts(accountAlertsPatch(choice, prefs))}
+          onImportant={(on) => void writeAlerts(onlyImportantPatch(on))}
         />
       )}
 
@@ -945,7 +961,7 @@ export function PushNotificationSetup() {
             </p>
             <div className="divide-y divide-line/50">
               <ToggleRow label="Instant alerts" checked={showPreferences && prefs.instantAlerts} onChange={(checked) => updatePrefs({ instantAlerts: checked })} />
-              <ToggleRow label="Quiet hours" checked={showPreferences && prefs.quietHoursEnabled} onChange={(checked) => updatePrefs({ quietHoursEnabled: checked })} />
+              {/* Quiet hours on or off is the Alerts control's Quiet hours or On; its times are above. */}
               <ToggleRow label="Theme alerts" checked={showPreferences && prefs.themeAlerts} onChange={(checked) => updatePrefs({ themeAlerts: checked })} />
               <ToggleRow label="Macro alerts" checked={showPreferences && prefs.macroAlerts} onChange={(checked) => updatePrefs({ macroAlerts: checked })} />
               <ToggleRow label="Daily digest" checked={showPreferences && prefs.dailyDigest} onChange={(checked) => updatePrefs({ dailyDigest: checked })} />

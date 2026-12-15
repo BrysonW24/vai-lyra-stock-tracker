@@ -172,11 +172,11 @@ describe('the alert pill', () => {
     window.removeEventListener('lyra:account-menu-open', opened);
   });
 
-  it('still shows a live mode in its own colour', async () => {
+  it('still shows alerts that are on in their own colour', async () => {
     client = browser({ user: { id: 'u1' } });
     accountAnswers('live', true);
     render(<AlertStatusBadge />);
-    expect((await screen.findByRole('button', { name: 'Live' })).className).toContain('#43d18b');
+    expect((await screen.findByRole('button', { name: 'Alerts on' })).className).toContain('#43d18b');
   });
 
   it('is a 44px target on a phone while the account is still being read', () => {

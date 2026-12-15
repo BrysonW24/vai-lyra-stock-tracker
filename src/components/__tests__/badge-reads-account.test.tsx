@@ -21,7 +21,7 @@ import { AlertStatusBadge } from '@/components/AlertStatusBadge';
 import { loadAlertPrefs, readAccountSnooze } from '@/lib/alert-prefs';
 
 const calls: { url: string; method?: string; body?: string }[] = [];
-let account = { perStockPings: false, alertMode: 'live', timezone: 'Australia/Sydney' };
+let account: { perStockPings: boolean; alertMode: string; timezone: string; quietHoursEnabled?: boolean } = { perStockPings: false, alertMode: 'live', timezone: 'Australia/Sydney' };
 
 beforeEach(() => {
   calls.length = 0;
@@ -49,27 +49,27 @@ describe('alert badge when the account read fails', () => {
     ['offline', () => Promise.reject(new Error('offline'))],
     ['non-JSON', () => Promise.resolve({ json: async () => { throw new Error('not json'); } })],
     ['a demo reply', () => Promise.resolve({ json: async () => ({ demo: true }) })],
-  ])('stays neutral, never a green Live, on %s', async (_name, reply) => {
+  ])('stays neutral, never a green Alerts on, on %s', async (_name, reply) => {
     vi.stubGlobal('fetch', vi.fn(reply));
     render(<AlertStatusBadge />);
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.getByText('Alerts')).toBeTruthy();
-    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByText('Alerts on')).toBeNull();
   });
 });
 
 describe('alert badge on a fresh load', () => {
-  it('shows a neutral placeholder, never Live, before the account read returns', async () => {
+  it('shows a neutral placeholder, never Alerts on, before the account read returns', async () => {
     render(<AlertStatusBadge />);
     expect(screen.getByText('Alerts')).toBeTruthy();
-    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByText('Alerts on')).toBeNull();
     await waitFor(() => expect(screen.queryByText('Alerts')).toBeNull());
   });
 
-  it('says Not set, not Live, for an account with no chosen mode, without the menu being opened', async () => {
+  it('says Not set, not Alerts on, for an account with no chosen mode, without the menu being opened', async () => {
     render(<AlertStatusBadge />);
     await waitFor(() => expect(screen.getByText('Not set')).toBeTruthy());
-    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByText('Alerts on')).toBeNull();
   });
 
   it('stores the device timezone on load', async () => {
@@ -78,15 +78,15 @@ describe('alert badge on a fresh load', () => {
     expect(JSON.parse(calls.find((c) => c.method === 'PATCH')!.body!)).toEqual({ preferences: { timezone: 'America/New_York' } });
   });
 
+  // This device's default is Quiet hours over Live; each row differs from it, so the badge must have read the account.
   it.each([
-    ['muted', 'Alerts off', false],
-    ['quiet', 'Quiet', true],
-    ['custom', 'Custom', true],
-  ])('shows the account\'s %s mode, not the device default Live, without the menu', async (alertMode, label, perStockPings) => {
-    account = { perStockPings, alertMode, timezone: 'America/New_York' };
+    ['muted', false, true, 'Alerts off', 'Alerts off - tap to turn them on'],
+    ['quiet', true, true, 'Alerts on', 'Alerts: Quiet hours, only the important ones - tap to change'],
+    ['custom', true, false, 'Alerts on', 'Alerts: On - tap to change'],
+  ])('shows the account\'s %s mode, not the device default, without the menu', async (alertMode, perStockPings, quietHoursEnabled, label, title) => {
+    account = { perStockPings, alertMode, timezone: 'America/New_York', quietHoursEnabled };
     render(<AlertStatusBadge />);
-    await waitFor(() => expect(screen.getByText(label)).toBeTruthy());
-    expect(screen.queryByText('Live')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: label }).getAttribute('title')).toBe(title));
     expect(screen.queryByText('Not set')).toBeNull();
   });
 
@@ -97,12 +97,12 @@ describe('alert badge on a fresh load', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('reads a neutral Alerts, never Live, for a signed-out visitor (the demo tour has no alerts)', async () => {
+  it('reads a neutral Alerts, never Alerts on, for a signed-out visitor (the demo tour has no alerts)', async () => {
     session.current = null;
     render(<AlertStatusBadge />);
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(screen.getByText('Alerts')).toBeTruthy();
-    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByText('Alerts on')).toBeNull();
   });
 });
 
@@ -134,7 +134,8 @@ describe('a neutral badge recovers and explains itself', () => {
   it('keeps a settled badge when a later refresh fails, and reads at most once every 30 seconds', async () => {
     account = { perStockPings: true, alertMode: 'quiet', timezone: 'America/New_York' };
     render(<AlertStatusBadge />);
-    await waitFor(() => expect(screen.getByText('Quiet')).toBeTruthy());
+    const settled = () => screen.getByRole('button', { name: 'Alerts on' }).getAttribute('title');
+    await waitFor(() => expect(settled()).toBe('Alerts: Quiet hours, only the important ones - tap to change'));
     const fetchCount = () => (fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
     const afterFirst = fetchCount();
     // A focus straight away is throttled: no request.
@@ -148,7 +149,7 @@ describe('a neutral badge recovers and explains itself', () => {
     act(() => void window.dispatchEvent(new Event('focus')));
     await waitFor(() => expect((fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.getByText('Quiet')).toBeTruthy();
+    expect(settled()).toBe('Alerts: Quiet hours, only the important ones - tap to change');
     expect(screen.queryByText('Alerts')).toBeNull();
   });
 
@@ -185,18 +186,18 @@ describe('an account change never shows the last account\'s mode', () => {
   it('SIGNED_OUT inside the throttle window goes neutral at once; then a failing read for account B stays neutral', async () => {
     account = { perStockPings: true, alertMode: 'live', timezone: 'America/New_York' };
     render(<AlertStatusBadge />);
-    await waitFor(() => expect(screen.getByText('Live')).toBeTruthy());
-    // Signed out within 30 seconds of the last read: not throttled, no read, neutral Alerts and no Live.
+    await waitFor(() => expect(screen.getByText('Alerts on')).toBeTruthy());
+    // Signed out within 30 seconds of the last read: not throttled, no read, neutral Alerts and no Alerts on.
     session.current = null;
     act(() => session.authListener?.('SIGNED_OUT', null));
     await waitFor(() => expect(screen.getByText('Alerts')).toBeTruthy());
-    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByText('Alerts on')).toBeNull();
     // Account B signs in, and its read fails: neutral, never account A's label from this device's saved prefs.
     vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({}) })));
     session.current = { user: { id: 'u2' } };
     act(() => session.authListener?.('SIGNED_IN', session.current));
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.getByText('Alerts')).toBeTruthy();
-    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByText('Alerts on')).toBeNull();
   });
 });
