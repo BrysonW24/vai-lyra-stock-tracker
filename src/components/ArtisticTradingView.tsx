@@ -5,7 +5,7 @@ import { DataMark } from '@/components/phone/DataLabel';
  * Artistic trading view for the light premium "Why Lyra" band.
  * A stylised momentum-recovery chart in the brand palette: muted candles, a glowing
  * electric-blue momentum line with an area wash, a "setup detected" signal marker, and
- * floating glass stat chips at depth. Deterministic + presentational (server-safe).
+ * a score below the chart. Deterministic + presentational (server-safe).
  * See onboarding-aesthetic-prompt.md.
  */
 
@@ -56,7 +56,7 @@ export function ArtisticTradingView() {
   const { candles, bodyW, line, area, signal, last } = buildChart();
 
   return (
-    <div className="relative" style={{ perspective: '1400px' }}>
+    <div className="relative">
       {/* soft brand glow behind the panel */}
       <div className="pointer-events-none absolute -inset-2 rounded-[28px] bg-gradient-to-tr from-[#1E63FF]/15 via-transparent to-[#5BC8FF]/20 blur-2xl" />
 
@@ -66,13 +66,13 @@ export function ArtisticTradingView() {
 
         {/* header */}
         <div className="mb-3 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm">
+          <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm">
             {/* The stored mark when there is one, else the letter badge: never an empty image. */}
             <TickerLogo symbol="NVDA" companyName="NVIDIA" size={24} />
           </span>
           <div className="leading-tight">
             <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
-            <p className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">1D · momentum recovery</p>
+            <p className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">1D · Recovery</p>
           </div>
           {/* Honesty mark: the candles, percent, score and RSI on this panel are an authored
               illustration of the product, not a live NVDA reading (2026-08-11 audit). Row 518, D2:
@@ -142,22 +142,13 @@ export function ArtisticTradingView() {
           </div>
           <span className="font-mono text-xs font-semibold text-[#1E63FF]">32 → 48</span>
         </div>
-      </div>
-
-      {/* floating glass stat chips - depth, echoing the hero */}
-      <div
-        className="absolute -right-3 -top-3 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.55)] backdrop-blur-md"
-        style={{ transform: 'translateZ(60px)' }}
-      >
-        <p className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">Score</p>
-        <p className="font-mono text-sm font-semibold text-[#1E63FF]">84 · strong</p>
-      </div>
-      <div
-        className="absolute -bottom-3 left-6 inline-flex items-center gap-1.5 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
-        style={{ transform: 'translateZ(40px)' }}
-      >
-        <span className="h-2 w-2 rounded-full bg-[#1E63FF]" />
-        <span className="text-xs font-semibold text-[#0E1E3A]">Setup detected</span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-sm font-semibold">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#1E63FF]" />
+            Strong setup
+          </span>
+          <span className="font-mono text-[#1E63FF]">Score 84/100</span>
+        </div>
       </div>
     </div>
   );

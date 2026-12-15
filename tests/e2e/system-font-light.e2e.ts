@@ -23,7 +23,8 @@ test('a first visit is light from first paint, in the system face, figures inclu
 
   const family = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontFamily);
   expect(await family('body')).toMatch(SYSTEM);
-  const figure = page.locator('main [class*="font-mono"]').filter({ hasText: /\d/ }).first();
+  // The phone layout replaces the desktop illustration with a visible chart.
+  const figure = page.locator('main [class*="font-mono"]').filter({ visible: true, hasText: /\d/ }).first();
   await expect(figure).toBeVisible();
   const style = await figure.evaluate((el) => ({ family: getComputedStyle(el).fontFamily, numeric: getComputedStyle(el).fontVariantNumeric }));
   expect(style.family).toMatch(SYSTEM);
