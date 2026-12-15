@@ -1,8 +1,0 @@
-{
-  "title": "Clearer holding and watch rows",
-  "highlights": [
-    "A holding shows its value over today's move in green or red.",
-    "A watched name's price and move read on one line, with its tag at the end.",
-    "Rows that open show their icon, and the box for adding a name is easier to read."
-  ]
-}

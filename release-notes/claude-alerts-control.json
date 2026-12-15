@@ -1,9 +1,0 @@
-{
-  "title": "Alerts: On, Quiet hours or Muted",
-  "highlights": [
-    "The account menu and Notifications now share one Alerts control: On, Quiet hours or Muted.",
-    "Only the important ones is its own switch on Notifications.",
-    "Custom is gone, as it always sent the same as On, and nothing you had set has changed.",
-    "The alert pill in the header says Alerts on or Alerts off, and its tooltip names your choice."
-  ]
-}

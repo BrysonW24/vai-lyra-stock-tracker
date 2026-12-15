@@ -6,6 +6,213 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.361.0] - 2026-12-15
+
+Your day in Lyra.
+
+### Changed
+
+- See your holdings and the names you watch on Home. Tap a row for the details.
+- Read the latest market session in Updates, with the biggest moves and changes in strong setups together.
+- Ask Lyra shows scores beside names in an answer when the scan has a score.
+
+## [0.360.0] - 2026-12-15
+
+Watchlist and Portfolio match their drawings.
+
+### Changed
+
+- Watchlist rows show the company and its industry where Lyra knows it, the price, today's move and one level bar, with the rule and the indicators one tap into the row.
+- The count line now tags how many names are near your level and how many are strong, a score of 75 or more.
+- Adding a name shows two boxes, Ticker and Price level, with the setup score to watch for and a note behind More.
+- One line under each list says which close the prices are from and links to the part of How it works that explains it.
+- Portfolio rows read their value in whole dollars, share of the book and gain since bought, then your plan and any flag as short tags, with your plan in full, what you paid and Add plan in the opened row.
+- How it works has a new section, Your watchlist and portfolio, holding the notes that used to sit in folds on both screens.
+
+## [0.359.0] - 2026-12-15
+
+A simpler page for each stock.
+
+### Changed
+
+- A stock's page now opens with its price, the day's move in dollars and percent, and the close it is from.
+- Add to watchlist and Log a trade sit under the price. Once the stock is on your watchlist, the button says so.
+- The score shows Strong or Watch beside it, with the line where strong setups start.
+- One small line says where the prices came from and when they were read. The chart, news, Save and the rest of the research follow it.
+- When prices do not load, a red notice says so above the price, instead of example figures.
+- The score in words, the signal state and where each figure comes from are under More detail.
+- On a laptop, the buttons, the score and your book sit in a column on the right.
+
+## [0.358.0] - 2026-12-15
+
+Small companies matches its design.
+
+### Changed
+
+- Small companies opens on one list of the small companies in Lyra's research, best research score first, with a chip for each theme and the top five names to start.
+- A notice at the top says the research is written to June 2026 and that these are research scores, not today's scan.
+- Tap a name to see its research score and the six parts behind it, why it matters and the evidence, then open its value chain or its ticker page.
+- Several signals is a chip of its own: the names where two or more kinds of signal meet.
+- If today's scan cannot be read, the research still shows, and only the price momentum part says Data unavailable.
+
+## [0.357.0] - 2026-12-15
+
+Today's scan matches its design.
+
+### Changed
+
+- Today's scan opens on the count scanned today and the six best scores, with Show all for the rest.
+- Five chips pick the names: All, Strong, Forming, Your list and Portfolio.
+- The indicator filters and the sort sit together in one Filter and sort sheet, in plain words.
+- Each row opens the ticker page, where the price, the five factors and the setup's history are.
+- A failed read says so under the heading, with Try again, and a scan of examples says Sample data.
+
+## [0.356.0] - 2026-12-15
+
+Clearer holding and watch rows.
+
+### Changed
+
+- A holding shows its value over today's move in green or red.
+- A watched name's price and move read on one line, with its tag at the end.
+- Rows that open show their icon, and the box for adding a name is easier to read.
+
+## [0.355.0] - 2026-12-15
+
+Headline figures and empty lists as drawn.
+
+### Changed
+
+- The big number at the top of a screen is larger, with today's change on its own line.
+- An empty list says what is missing in a bold line, with what to do next under it.
+- The How it works link at the foot of a screen is blue.
+
+## [0.354.0] - 2026-12-15
+
+Watchlist, Portfolio and Account pieces, as drawn.
+
+### Changed
+
+- The pieces for Watchlist and Portfolio rows are ready: tap a row to see more under it, while the ticker still opens the company page.
+- Each row can show an alert bell, filled when alerts are on, and a short level bar that says how far the price sits from your level.
+- A line under the list says how many names have alerts on, with a link to turn them on for all.
+- Switch rows can show an icon first, or a word such as Connect where the switch goes, as the alert sheet draws them.
+- The top card of your Account page is ready to draw as designed: your icon in a circle, your name large, and how you are signed in under it.
+
+## [0.353.0] - 2026-12-15
+
+Corners and colours as drawn.
+
+### Changed
+
+- Switches draw their knob inside the track again: on settings and Notifications it had slipped past the end.
+- Cards, buttons and boxes have the rounder corners the designs draw, on every screen, and so do the company logos in lists.
+- The Research tiles, error notices and pale blue fills use the designed colours.
+- Home: the What moved lists stay apart when a page shows two, and the Telegram card's close button and small print sit where they are drawn.
+
+## [0.352.0] - 2026-12-15
+
+Ticker page pieces, as drawn.
+
+### Changed
+
+- Cards can carry their title inside, and news rows show a chevron when they open a story.
+- A score meter shows how far a score runs and where strong setups start.
+
+## [0.351.0] - 2026-12-15
+
+Lesson and setup pieces, as drawn.
+
+### Changed
+
+- The pieces for the beginner lessons are ready: dots that show which card you are on, lesson cards, questions that explain each answer, and a win card whose medal pops in once.
+- Setup steps can show where you are, with a back arrow, a progress bar and a Skip.
+
+## [0.350.0] - 2026-12-15
+
+Clearer buttons, boxes and notices.
+
+### Changed
+
+- Buttons read at a larger size, and the quieter ones have a clear border.
+- Text boxes are taller, and show a soft blue ring while you type and a red edge when something needs fixing.
+- Notices put their first line a little larger than the rest.
+
+## [0.349.0] - 2026-12-15
+
+Ask answers, choice lists, and lines between rows.
+
+### Changed
+
+- The pieces for Ask's answers are ready: the names an answer is about sit in the same card, with a small chart and next steps tinted by what they do.
+- A list to pick one option from is ready for the alert voice, the radar sort and setup questions, and it works with arrow keys and screen readers.
+- Lists of companies on Updates and Home now draw the thin line between rows, as designed.
+
+## [0.348.0] - 2026-12-15
+
+Home matches its new design.
+
+### Changed
+
+- Your book is one total with its move over the last session; the holdings stay on Portfolio. While a price is missing it shows no total and says which.
+- An empty book or watchlist is one quiet line.
+- Names you watch and Setups turning up show each name's score and sector.
+- Coming up is one line, and a new Your alerts line counts the names you have alerts on.
+- The Australia tape is named Australia.
+
+## [0.347.0] - 2026-12-15
+
+Explore tidied to match its design.
+
+### Changed
+
+- The menu is more compact, and a search with no result now says which words found nothing.
+- A search also finds Settings, What's new and Send feedback, so the foot steps aside while you type.
+- On a phone, the group holding the page you are on opens by itself and now closes on a tap like the others.
+- The evening briefing is called Evening Brief, and says paused only while it is switched off.
+
+## [0.346.0] - 2026-12-15
+
+Sign in and create account match the approved design.
+
+### Changed
+
+- Under the form, How it works opens Support, which now says what to do if you forget your PIN.
+
+## [0.345.0] - 2026-12-15
+
+Ask matches its design.
+
+### Changed
+
+- A failed answer says so plainly, and Try again keeps anything you typed meanwhile.
+- When the day's free answers run out, Ask says when they come back on your own clock and links today's scan.
+- A proposed change shows its figures in boxes, stays dim until they are valid, and says what is now true once done.
+- Include my book is a switch of its own, and saved questions sit under More questions.
+- Ask closes itself when you open a page from it.
+
+## [0.344.0] - 2026-12-15
+
+Alerts: On, Quiet hours or Muted.
+
+### Changed
+
+- The account menu and Notifications now share one Alerts control: On, Quiet hours or Muted.
+- Only the important ones is its own switch on Notifications.
+- Custom is gone, as it always sent the same as On, and nothing you had set has changed.
+- The alert pill in the header says Alerts on or Alerts off, and its tooltip names your choice.
+
+## [0.343.0] - 2026-12-15
+
+Account list matches its design.
+
+### Changed
+
+- The Appearance row shows whether Lyra is light or dark.
+- In Solo, the Message times row shows your morning and evening times, leaving out a time set for no days.
+- Account rows are taller, with bigger icons and names.
+- In Solo the page is called Account, and the top card says This device.
+
 ## [0.342.0] - 2026-12-15
 
 Building blocks for the new Home.
@@ -5526,7 +5733,26 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.342.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.361.0...HEAD
+[0.361.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.360.0...v0.361.0
+[0.360.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.359.0...v0.360.0
+[0.359.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.358.0...v0.359.0
+[0.358.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.357.0...v0.358.0
+[0.357.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.356.0...v0.357.0
+[0.356.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.355.0...v0.356.0
+[0.355.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.354.0...v0.355.0
+[0.354.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.353.0...v0.354.0
+[0.353.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.352.0...v0.353.0
+[0.352.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.351.0...v0.352.0
+[0.351.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.350.0...v0.351.0
+[0.350.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.349.0...v0.350.0
+[0.349.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.348.0...v0.349.0
+[0.348.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.347.0...v0.348.0
+[0.347.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.346.0...v0.347.0
+[0.346.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.345.0...v0.346.0
+[0.345.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.344.0...v0.345.0
+[0.344.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.343.0...v0.344.0
+[0.343.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.342.0...v0.343.0
 [0.342.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.341.0...v0.342.0
 [0.341.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.340.0...v0.341.0
 [0.340.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.339.0...v0.340.0
