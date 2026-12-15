@@ -1,0 +1,235 @@
+// @vitest-environment jsdom
+/** Ask's states as the render draws them: a failed answer, the daily limit, the confirm card and what becomes of it. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { MouseEvent, ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChatWidget } from '@/components/chat/ChatWidget';
+
+const hoisted = vi.hoisted(() => ({ accounts: true, path: '/' }));
+vi.mock('@/lib/supabase/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
+  isSupabaseConfigured: () => hoisted.accounts,
+}));
+vi.mock('next/navigation', () => ({ usePathname: () => hoisted.path }));
+// The reader's clock is Sydney's in every case here, so no case depends on the machine's zone.
+vi.mock('@/lib/timezone', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/timezone')>()),
+  deviceTimezone: () => 'Australia/Sydney',
+}));
+// A plain link that goes nowhere: these cases are about Ask, not about the router.
+vi.mock('next/link', () => ({
+  default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
+    <a href={href} className={className} onClick={(event: MouseEvent) => event.preventDefault()}>
+      {children}
+    </a>
+  ),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  hoisted.accounts = true;
+  hoisted.path = '/';
+});
+
+/** The gradient controls: buttons and links only, since the reader's own question is drawn in the gradient too. */
+const gradientControls = () => [...document.querySelectorAll('button[class*="brand-gradient"], a[class*="brand-gradient"]')];
+
+/** Answers each question with the next reply in the list; a save to the watchlist answers with `saveReply`. */
+function boot(
+  replies: Array<Record<string, unknown>>,
+  { authenticated = true, saveReply = { ok: true, data: { id: 'w1' } } as Record<string, unknown>, store = {} as Record<string, string> } = {},
+) {
+  const asked: string[][] = [];
+  Element.prototype.scrollTo = () => {};
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: (key: string) => store[key] ?? null, setItem: () => {}, removeItem: () => {} } });
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/ai/status') return Response.json({ freeAvailable: true, authenticated });
+    if (url === '/api/watchlist') return Response.json(init?.method === 'DELETE' ? { ok: true } : saveReply);
+    const body = JSON.parse(String(init?.body ?? '{}')) as { messages: { content: string }[] };
+    asked.push(body.messages.map((m) => m.content));
+    return Response.json(replies.shift() ?? { ok: true, text: 'Noted.' });
+  }));
+  return asked;
+}
+
+async function ask(question: string, onClose = () => {}) {
+  const view = render(<ChatWidget open onClose={onClose} />);
+  const box = await screen.findByPlaceholderText('Ask a question');
+  fireEvent.change(box, { target: { value: question } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  return view;
+}
+
+const WATCH_OFFER = { ok: true, text: 'I can add ADBE to your watchlist.', action: { type: 'add_watchlist', symbol: 'ADBE' } };
+
+describe('when an answer fails', () => {
+  it('keeps the question, says so, and Try again asks it once more without a second copy', async () => {
+    const asked = boot([{ ok: false, reason: 'provider_unavailable' }, { ok: true, text: 'Three names lead.' }]);
+    await ask('Which names are strongest today?');
+    expect(await screen.findByText('No answer this time')).toBeTruthy();
+    expect(screen.getByText('Lyra could not reach its answer service.')).toBeTruthy();
+    expect(screen.getAllByText('Which names are strongest today?')).toHaveLength(1);
+    const again = screen.getByText('Try again', { selector: 'button' });
+    expect(again.className).toContain('w-full');
+    fireEvent.click(again);
+    expect(await screen.findByText('Three names lead.')).toBeTruthy();
+    expect(asked[1]).toEqual(['Which names are strongest today?']);
+    expect(screen.getAllByText('Which names are strongest today?')).toHaveLength(1);
+  });
+
+  it('keeps a question typed meanwhile when Try again is pressed', async () => {
+    boot([{ ok: false, reason: 'provider_unavailable' }, { ok: true, text: 'Three names lead.' }]);
+    await ask('Which names are strongest today?');
+    await screen.findByText('No answer this time');
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Message to Lyra');
+    fireEvent.change(box, { target: { value: 'And NVDA?' } });
+    fireEvent.click(screen.getByText('Try again', { selector: 'button' }));
+    await screen.findByText('Three names lead.');
+    expect(box.value).toBe('And NVDA?');
+  });
+
+  it('still says what went wrong when it is the reader\'s own key', async () => {
+    boot([{ ok: false, reason: 'invalid_key' }]);
+    await ask('Which names are strongest today?');
+    expect(await screen.findByText(/That key was rejected/)).toBeTruthy();
+  });
+});
+
+describe('when the shared daily allowance is spent', () => {
+  it('says when it comes back on the reader\'s own clock, keeps the box dimmed, and pushes no key', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T05:00:00Z'));
+    boot([{ ok: false, reason: 'budget' }]);
+    await ask('Which names are strongest today?');
+    expect(await screen.findByText('Free answers are used up for today')).toBeTruthy();
+    expect(screen.getByText('They come back at 11am Sydney time.')).toBeTruthy();
+    expect(screen.getByText('The allowance is shared by everyone using Lyra.')).toBeTruthy();
+    const key = screen.getByText('Use my own AI key').closest('a')!;
+    expect(key.getAttribute('href')).toBe('/account/ai');
+    expect(key.className).not.toContain('brand-gradient');
+    expect(screen.getByText("Today's scan").closest('a')?.getAttribute('href')).toBe('/radar');
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Message to Lyra');
+    expect(box.disabled).toBe(true);
+    expect(box.placeholder).toBe('Back at 11am');
+    expect(screen.getByLabelText<HTMLButtonElement>('Send').disabled).toBe(true);
+    expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
+  });
+});
+
+describe('a confirm card', () => {
+  it('sits under the answer with Confirm as the only gradient and the promise under the buttons, and Not now sets it aside', async () => {
+    boot([WATCH_OFFER]);
+    await ask('Add ADBE to my watchlist');
+    const answer = await screen.findByText('I can add ADBE to your watchlist.');
+    expect(screen.getByText('Add ADBE to my watchlist').className).toContain('brand-gradient');
+    const confirm = screen.getByText('Confirm', { selector: 'button' });
+    expect(gradientControls()).toEqual([confirm]);
+    expect(screen.getByText('Add to watchlist')).toBeTruthy();
+    expect(answer.closest('[class*="terminal-panel"]')?.contains(confirm)).toBe(false);
+    expect(confirm.compareDocumentPosition(screen.getByText('Lyra never acts on its own.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByText('Not now'));
+    expect(screen.queryByText('Confirm', { selector: 'button' })).toBeNull();
+    expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
+  });
+
+  it('asks for the figures it needs, says which is missing, and keeps Confirm dim until they are valid', async () => {
+    boot([{ ok: true, text: 'I can add MSFT to your portfolio.', action: { type: 'add_portfolio', symbol: 'MSFT' } }]);
+    await ask('Put MSFT in my portfolio');
+    await screen.findByText('I can add MSFT to your portfolio.');
+    expect(screen.getByText('Add to portfolio')).toBeTruthy();
+    const confirm = screen.getByText<HTMLButtonElement>('Confirm', { selector: 'button' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '10' } });
+    expect(screen.getByText('Enter the price you paid.', { selector: '[role="alert"]' })).toBeTruthy();
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Buy price'), { target: { value: '410' } });
+    expect(screen.queryByText('Enter the price you paid.')).toBeNull();
+    expect(confirm.disabled).toBe(false);
+  });
+
+  it('names a trade as bought, with Shares and Price per share', async () => {
+    boot([{ ok: true, text: 'I can log that trade.', action: { type: 'log_trade', symbol: 'NVDA', side: 'buy', notional: 2404 } }]);
+    await ask('Log that I bought NVDA');
+    await screen.findByText('I can log that trade.');
+    expect(screen.getByText('Log a trade · bought')).toBeTruthy();
+    expect(screen.getByLabelText('Shares')).toBeTruthy();
+    expect(screen.getByLabelText('Price per share')).toBeTruthy();
+  });
+
+  it('gives way to a notice when the save fails, and Send takes the gradient back', async () => {
+    boot([WATCH_OFFER], { saveReply: { ok: false } });
+    await ask('Add ADBE to my watchlist');
+    await screen.findByText('I can add ADBE to your watchlist.');
+    fireEvent.click(screen.getByText('Confirm', { selector: 'button' }));
+    expect(await screen.findByText('Could not add ADBE.')).toBeTruthy();
+    expect(screen.getByText('Nothing changed.')).toBeTruthy();
+    expect(screen.getByText('Try again.')).toBeTruthy();
+    expect(screen.queryByText('Confirm', { selector: 'button' })).toBeNull();
+    expect(screen.getByText('Try again', { selector: 'button' }).className).toContain('w-full');
+    expect(gradientControls()).toEqual([screen.getByLabelText('Send')]);
+  });
+
+  it('says what is now true on one line with Undo, and what is true again once undone', async () => {
+    boot([WATCH_OFFER]);
+    await ask('Add ADBE to my watchlist');
+    await screen.findByText('I can add ADBE to your watchlist.');
+    fireEvent.click(screen.getByText('Confirm', { selector: 'button' }));
+    expect(await screen.findByText('ADBE is on your watchlist.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Undo', { selector: 'button' }));
+    expect(await screen.findByText('Undone. ADBE is off your watchlist.')).toBeTruthy();
+    expect(screen.queryByText('Undo', { selector: 'button' })).toBeNull();
+  });
+});
+
+describe('the empty screen', () => {
+  it('puts the sign-in line straight under the starters, and keeps saved questions under More questions', async () => {
+    boot([], { authenticated: false, store: { 'lyra.savedPrompts.v1': JSON.stringify(['Which signals improved the most this scan?']) } });
+    render(<ChatWidget open onClose={() => {}} />);
+    const signIn = await screen.findByText('Sign in to ask about your own holdings.', { exact: false });
+    const starters = screen.getByText('What does the score mean?').closest('ul')!;
+    const more = screen.getByText('More questions').closest('details')!;
+    expect(starters.nextElementSibling).toBe(signIn);
+    expect(signIn.nextElementSibling).toBe(more);
+    expect(more.textContent).toContain('Which signals improved the most this scan?');
+    expect(more.querySelectorAll('[aria-label="Unsave prompt"]').length).toBeGreaterThan(0);
+    expect(more.querySelector('[aria-pressed]')).toBeNull();
+  });
+
+  it('gives Include my book its own row under the starters, off to begin with', async () => {
+    hoisted.accounts = false;
+    boot([], { authenticated: false });
+    render(<ChatWidget open onClose={() => {}} />);
+    const row = await screen.findByText('Include my book');
+    expect(screen.getByText('Off: your book stays on this device.')).toBeTruthy();
+    const starters = screen.getByText('What does the score mean?').closest('ul')!;
+    expect(starters.nextElementSibling?.contains(row)).toBe(true);
+  });
+});
+
+describe('the source line', () => {
+  it('names the book for a signed-in reader, whose book goes with the question, and not for a visitor', async () => {
+    boot([], { authenticated: true });
+    render(<ChatWidget open onClose={() => {}} />);
+    expect(await screen.findByText("Answers come from today's scan and your book")).toBeTruthy();
+    cleanup();
+    boot([], { authenticated: false });
+    render(<ChatWidget open onClose={() => {}} />);
+    expect(await screen.findByText("Answers come from today's scan")).toBeTruthy();
+  });
+});
+
+describe('Ask closes itself', () => {
+  it('when a link inside it is tapped, and when the page changes', async () => {
+    const onClose = vi.fn();
+    boot([{ ok: false, reason: 'budget' }]);
+    const view = await ask('Which names are strongest today?', onClose);
+    await screen.findByText('Free answers are used up for today');
+    fireEvent.click(screen.getByText("Today's scan"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    hoisted.path = '/radar';
+    view.rerender(<ChatWidget open onClose={onClose} />);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
