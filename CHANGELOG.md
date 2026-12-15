@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.366.0] - 2026-12-16
+
+Three short Telegram briefings.
+
+### Changed
+
+- An optional Sydney schedule groups news, filings and market themes into morning and evening messages, with a shortlist of stocks near recent lows at noon.
+- The schedule replaces individual stock alerts and keeps Telegram quiet between briefings.
+
 ## [0.365.0] - 2026-12-16
 
 A shorter welcome.
@@ -5772,7 +5781,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.365.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.366.0...HEAD
+[0.366.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.365.0...v0.366.0
 [0.365.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.364.0...v0.365.0
 [0.364.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.363.0...v0.364.0
 [0.363.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.362.0...v0.363.0
