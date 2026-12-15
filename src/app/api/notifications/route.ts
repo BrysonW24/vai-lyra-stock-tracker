@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { accountReadsOn, marketReadsOf } from '@/lib/preferences/market-reads';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
+import { voiceFirstName } from '@/lib/notifications/voice';
 import { chatProofAvailable, withProvenTelegram } from '@/lib/notifications/chat-proof';
 import { DEFAULT_NOTIFICATION_PREFERENCES, isVoiceId, type NotificationPreferences } from '@/lib/notifications/types';
 import { record } from '@/lib/messaging/ledger';
@@ -208,7 +209,7 @@ export async function GET() {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const [{ data: prefRow }, { data: channels }, { count: activePushCount }] = await Promise.all([
+    const [{ data: prefRow }, { data: channels }, { count: activePushCount }, { data: profile }] = await Promise.all([
       supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
       supabase
         .from('notification_channels')
@@ -220,6 +221,7 @@ export async function GET() {
         .select('id', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('is_active', true),
+      supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     ]);
 
     // The proof is server-only, so it is read with the service key.
@@ -236,6 +238,7 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       marketReads,
+      voiceFirstName: voiceFirstName(profile),
       preferences: coercePrefs(prefRow as PreferenceRow | null, connected, activePushCount || 0),
       // Kept apart from the preferences, so a screen that saves them all back never writes it.
       snoozedUntil: runningSnooze(prefRow as PreferenceRow | null),

@@ -1,10 +1,10 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertPreferences } from '@/lib/onboarding';
 import { Toggle } from '@/components/Toggle';
 import { BellRing, Smartphone } from 'lucide-react';
-import { LetterMark } from '@/components/LetterMark';
 import { getPushSupportStatus, subscribeToPush } from '@/lib/push/client';
 import { useIsNativeShell } from '@/lib/native/platform';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -203,14 +203,14 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
             name="Telegram"
             status="Settings"
             logo={
-              <LetterMark name="Telegram" size={16} />
+              <ChannelLogo channel="telegram" size={20} />
             }
           />
           <ChannelCard
             name="WhatsApp"
             status="Settings"
             logo={
-              <LetterMark name="WhatsApp" size={16} />
+              <ChannelLogo channel="whatsapp" size={20} />
             }
           />
         </div>

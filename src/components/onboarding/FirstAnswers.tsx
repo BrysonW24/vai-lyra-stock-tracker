@@ -1,10 +1,11 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   Bell, BookOpen, ChartNoAxesColumnIncreasing, Check, Clock, Cpu, Eye, Flag,
-  Flower2, Gauge, Hourglass, Layers, Moon, Plus, Send, Shield, Smartphone, Sprout, Star, Sun, Target,
+  Flower2, Gauge, Hourglass, Layers, Moon, Plus, Shield, Smartphone, Sprout, Star, Sun, Target,
   TrendingUp, Waves, X, Zap, type LucideIcon,
 } from 'lucide-react';
 import { Action, IconTile } from '@/components/ScreenKit';
@@ -268,7 +269,7 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
           {preview && <>
             <p className="text-sub text-ink-2">It runs on this device only.<br />A free account adds</p>
             <ul className={list}>
-              <li className={row}><IconTile icon={Send} row /><span>Telegram<span className="block text-xs font-normal text-ink-3">Alerts on your names and market updates</span></span></li>
+              <li className={row}><ChannelLogo channel="telegram" /><span>Telegram<span className="block text-xs font-normal text-ink-3">Alerts on your names and market updates</span></span></li>
               <li className={row}><IconTile icon={Smartphone} row /><span>This phone<span className="block text-xs font-normal text-ink-3">Push alerts when you turn them on</span></span></li>
             </ul>
           </>}

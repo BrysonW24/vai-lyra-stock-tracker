@@ -1,17 +1,18 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Hash, MessageCircle, Send } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { communitySignupHref } from '@/lib/community';
 import { Action, ICON, ListCard, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
 import { ChoiceList, compactFieldClass, Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
-import { loadNotifications, loadProfile, saveNotifications } from '@/lib/account';
+import { loadNotifications, saveNotifications } from '@/lib/account';
 import { saveAlertPrefsOnDevice, type AlertPrefs } from '@/lib/alert-prefs';
 import { accountAlertsChoice, accountAlertsPatch, onlyImportantPatch, type AccountAlertsPatch } from '@/lib/alerts-control';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { saveNotificationPreferences } from '@/lib/notifications/preferences';
-import { buildSlackTextForEvent } from '@/lib/notifications/slack-templates';
-import { DEFAULT_NOTIFICATION_PREFERENCES, type NotificationEvent, type NotificationPreferences, type VoiceId } from '@/lib/notifications/types';
+import { VoicePreview } from './VoicePreview';
+import { DEFAULT_NOTIFICATION_PREFERENCES, type NotificationPreferences, type VoiceId } from '@/lib/notifications/types';
 import { VOICE_PRESETS, voicePreset } from '@/lib/notifications/voice';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { deviceTimezone } from '@/lib/timezone';
@@ -36,44 +37,9 @@ interface NotificationTestResult {
   routeReason?: string;
 }
 
-/**
- * Deterministic sample event the voice wizard previews - never sent. It is worded as the scanner words a
- * real one (workers/stock_scanner: alert_engine.signal_alert_decision for the reason, main._route_signal_alert
- * for the title, main._signal_dispatch_body for the body), so the preview shows what an alert really says.
- */
-const VOICE_PREVIEW_EVENT: NotificationEvent = {
-  id: 'preview',
-  type: 'signal_alert',
-  userId: 'preview',
-  triggerReason: 'New strong setup.',
-  title: 'NVDA strong setup',
-  body: 'Score 78/100 (+6), RSI 42, MACD hist -0.12, vol 2.4x',
-  evidenceRefs: ['signal:NVDA', 'ohlcv:NVDA:1h'],
-  relatedEntityType: 'symbol',
-  relatedEntityId: 'NVDA',
-  relevanceScore: 85,
-  dedupeKey: 'preview',
-  idempotencyKey: 'preview',
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-
-/** Shortcode -> emoji, preview only - the wire format keeps shortcodes for Slack. */
-const PREVIEW_EMOJI: Record<string, string> = {
-  ':dart:': '🎯',
-  ':point_right:': '👉',
-  ':red_circle:': '🔴',
-  ':rotating_light:': '🚨',
-};
-
-function previewVoiceText(voice: VoiceId, name?: string): string {
-  let text = buildSlackTextForEvent(VOICE_PREVIEW_EVENT, { voice, name });
-  for (const [code, emoji] of Object.entries(PREVIEW_EMOJI)) text = text.split(code).join(emoji);
-  return text.replace(/[*_>`]/g, '').replace(/<([^|>]+)\|([^>]+)>/g, '$2');
-}
-
 type Panel = Channel | 'Voice' | 'More alerts' | 'Minimum score' | 'How alerts work';
 const channels = { telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' };
-const voices = { analyst: 'Precise and neutral', coach: 'Warm and direct', minimal: 'Just the numbers', narrator: 'Told as a story' };
+const voices = { analyst: 'Neutral', coach: 'Warm and direct', minimal: 'No introduction', narrator: 'Story style' };
 const moreAlerts = [
   ['instantAlerts', 'Instant alerts'],
   ['orderApprovalAlerts', 'Order approval alerts'],
@@ -97,15 +63,6 @@ function SheetRow({ title, value, second, onClick }: { title: string; value?: st
         <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
       </button>
     </li>
-  );
-}
-
-function VoicePreview({ voice, firstName }: { voice: VoiceId; firstName?: string }) {
-  return (
-    <div className="rounded-control bg-well p-3 text-sub text-ink">
-      <h3 className="font-semibold">Sample alert</h3>
-      <p className="mt-1 whitespace-pre-wrap break-words">{previewVoiceText(voice, firstName)}</p>
-    </div>
   );
 }
 
@@ -150,7 +107,6 @@ export function PushNotificationSetup() {
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [firstName, setFirstName] = useState<string>();
   const [testResult, setTestResult] = useState<NotificationTestResult | null>(null);
   const ready = status === 'ready';
   const phone = usePhonePush(account, ready);
@@ -177,7 +133,6 @@ export function PushNotificationSetup() {
       savedPrefs.current = data.preferences;
       setPrefs(data.preferences);
       saveNotificationPreferences(data.preferences);
-      setFirstName(loadProfile().displayName.trim().split(/\s+/)[0] || undefined);
       setSnoozedUntil(data.snoozedUntil ?? null);
       setAccount(data);
       setStatus('ready');
@@ -392,11 +347,11 @@ export function PushNotificationSetup() {
       <fieldset disabled={!ready || waiting} aria-label="Notification settings" aria-busy={status === 'loading'}
         className={`min-w-0 space-y-3 ${!ready && status !== 'loading' ? 'opacity-60' : ''}`}>
         <ListCard title="Send to" titleLook="label">
-          {connected && <SwitchRow icon={Send} name="Telegram" second="On" action={{ label: 'Manage', onClick: () => open('telegram') }} />}
-          {ready ? <PhoneRow phone={phone} /> : <SwitchRow icon={Send} name="Telegram" action={{ label: 'Connect', onClick: () => open('telegram') }} />}
-          <SwitchRow icon={MessageCircle} name="WhatsApp" second={channelState('whatsapp')}
+          {connected && <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" second="On" action={{ label: 'Manage', onClick: () => open('telegram') }} />}
+          {ready ? <PhoneRow phone={phone} /> : <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" action={{ label: 'Connect', onClick: () => open('telegram') }} />}
+          <SwitchRow mark={<ChannelLogo channel="whatsapp" />} name="WhatsApp" second={channelState('whatsapp')}
             action={{ label: savedChannel(account, 'whatsapp') ? 'Edit number' : 'Add number', onClick: () => open('whatsapp') }} />
-          <SwitchRow icon={Hash} name="Slack" second={channelState('slack')}
+          <SwitchRow mark={<ChannelLogo channel="slack" />} name="Slack" second={channelState('slack')}
             action={{ label: savedChannel(account, 'slack') ? 'Edit webhook' : 'Add webhook', onClick: () => open('slack') }} />
         </ListCard>
         <ListCard title="Tell me about" titleLook="label">
@@ -472,11 +427,11 @@ export function PushNotificationSetup() {
           )}
           {panel === 'Voice' && (
             <>
-              <ChoiceList<VoiceId> label="Voice" value={prefs.voice}
+              <ChoiceList<VoiceId> mark="tile" label="Voice" value={prefs.voice}
                 choices={VOICE_PRESETS.map(({ id, name }) => ({ value: id, label: name, second: voices[id] }))}
                 onChange={(voice) => updatePrefs({ voice })} />
-              <VoicePreview voice={prefs.voice} firstName={firstName} />
-              <p className="text-xs text-ink-3">The numbers stay the same whichever voice you choose.</p>
+              <VoicePreview voice={prefs.voice} firstName={account.voiceFirstName} />
+              <p className="text-xs text-ink-3">Voice changes the introduction on Telegram and Slack, while WhatsApp uses fixed wording.</p>
             </>
           )}
           {panel === 'How alerts work' && (

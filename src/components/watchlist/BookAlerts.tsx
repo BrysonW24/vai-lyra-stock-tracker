@@ -1,8 +1,9 @@
 'use client';
 
+import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Send, Smartphone } from 'lucide-react';
-import { Action, AlertBell, AlertsLine, GroupLabel, IconTile, TextAction } from '@/components/ScreenKit';
+import { Smartphone } from 'lucide-react';
+import { Action, AlertBell, AlertsLine, GroupLabel, TextAction } from '@/components/ScreenKit';
 import { Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
 import { PhoneRow, TelegramConnect, usePhonePush, verifiedDestination, type NotificationApiState } from '@/components/notifications/DeliveryChannels';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -226,11 +227,11 @@ export function useBookAlerts({ kind, names, solo }: Book) {
           {delivery.push ? <PhoneRow phone={phone} disabled={busy} />
             : <SwitchRow icon={Smartphone} name="This phone" action={{ label: 'Settings', href: settings }} />}
           {telegram || !delivery.telegramConnect ? (
-            <SwitchRow icon={Send} name="Telegram" second={telegram ? 'On' : undefined}
+            <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" second={telegram ? 'On' : undefined}
               action={{ label: telegram ? 'Manage' : 'Connect', href: settings }} />
           ) : (
             <li className="flex items-center gap-3 py-2">
-              <IconTile icon={Send} row />
+              <ChannelLogo channel="telegram" />
               <span className="min-w-0 flex-1 text-body font-medium text-ink">Telegram</span>
               <div className="min-w-0 max-w-[52%]">
                 <TelegramConnect compact account={delivery} onPaired={setDelivery} disabled={busy} inSheet />
