@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.365.0] - 2026-12-16
+
+A shorter welcome.
+
+### Changed
+
+- Start setup or look around straight away. Open the models and roadmap when you want more detail.
+
 ## [0.364.0] - 2026-12-15
 
 See how your alerts will look.
@@ -5764,7 +5772,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.364.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.365.0...HEAD
+[0.365.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.364.0...v0.365.0
 [0.364.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.363.0...v0.364.0
 [0.363.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.362.0...v0.363.0
 [0.362.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.361.0...v0.362.0

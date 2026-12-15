@@ -290,6 +290,7 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.365.0  2026-12-16  A shorter welcome
 0.364.0  2026-12-15  See how your alerts will look
 0.363.0  2026-12-15  Set up Lyra on Telegram
 0.362.0  2026-12-15  A shorter setup and clearer mobile screens
@@ -825,7 +826,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(534 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(535 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
