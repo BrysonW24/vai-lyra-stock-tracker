@@ -77,6 +77,9 @@ function Reflection({ twin }: { twin: TwinReflection }) {
 export default async function TwinPage() {
   const data = await getDashboardData();
   const twin = await loadTwinReflection();
+  const source = data.mode === 'solo'
+    ? 'Your watchlist stays on this device'
+    : twin?.hasEnoughData ? 'Private to you · From your watchlist and practice trades' : 'Private to you';
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 text-ink xl:pb-6">
@@ -88,13 +91,13 @@ export default async function TwinPage() {
               group="research"
               line={twin
                 ? twin.observations[0] ?? 'Lyra is still learning how you trade'
-                : data.mode === 'solo' ? 'Trading profiles need an account. You can still watch names on this device.'
+                : data.mode === 'solo' ? 'Trading profiles need an account'
                   : 'Your trading profile is unavailable right now.'}
               action={<Action href="/watchlist" className="min-h-[44px]">Add a name to watch</Action>}
             />
           </section>
         )}
-        <SourceLine source={twin?.hasEnoughData ? 'Private to you · From your watchlist and practice trades' : 'Private to you'} />
+        <SourceLine source={source} />
       </div>
     </AppShell>
   );
