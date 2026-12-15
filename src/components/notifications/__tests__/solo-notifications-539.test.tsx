@@ -11,6 +11,7 @@ import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/account/notifications' }));
 
+import { BackToAccount } from '@/components/account/BackToAccount';
 import { AccountSettings } from '@/components/AccountSettings';
 
 beforeEach(() => {
@@ -24,7 +25,8 @@ afterEach(() => {
 
 describe('/account/notifications on Solo (V6-017)', () => {
   it('says there is no delivery on Solo and offers nothing that would send', async () => {
-    const { container } = render(<AccountSettings section="notifications" />);
+    const { container } = render(<><BackToAccount /><AccountSettings section="notifications" /></>);
+    expect(container.querySelectorAll('a[href="/account"]')).toHaveLength(1);
     expect(await screen.findByText('No notification delivery in Solo')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Notification limits');
     // None of the account controls: no settings group, no channel pills, no push or Telegram buttons.

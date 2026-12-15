@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => '/' }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
-vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({}) }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ mode: 'solo' }) }));
 vi.mock('@/lib/twin/repo', () => ({ loadTwinReflection: async () => null }));
 vi.mock('@/components/Insight', () => ({ Insight: () => null }));
 
@@ -91,6 +91,8 @@ describe('Trade log signed out (V4-043)', () => {
 describe('Your trading twin while it learns (V4-047)', () => {
   it('offers one way forward: a button to add a name to watch', async () => {
     render(await TwinPage());
+    expect(screen.getByText(/Trading profiles need an account/)).toBeTruthy();
+    expect(screen.queryByText(/still learning how you trade/)).toBeNull();
     const link = await waitFor(() => screen.getByRole('link', { name: /Add a name to watch/ }));
     expect(link.getAttribute('href')).toBe('/watchlist');
     expect(link.className).toContain('min-h-[44px]');

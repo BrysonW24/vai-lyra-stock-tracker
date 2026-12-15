@@ -44,6 +44,13 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   const button = (name: string) => main.getByRole('button', { name, exact: true });
   const heading = (name: RegExp) => expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
 
+  await heading(/How experienced are you\?/);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 812 });
+    await fits(page, 'experience at ' + width + 'px');
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+
   for (const [step, answer] of [
     ['experience', /^Intermediate/], ['style', /^Long-term investor/], ['goal', /^Grow my portfolio/],
     ['timeframe', /^Weekly$/], ['risk', /^Balanced/],

@@ -80,13 +80,16 @@ export default async function TwinPage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 text-ink xl:pb-6">
-        <PageHeader title="How you trade" sub="Learned from what you watch and practise" backHref="/" />
+        <PageHeader title="How you trade" sub={twin ? 'Learned from what you watch and practise' : 'Watchlist and practice trades'} backHref="/" />
         {twin?.hasEnoughData ? <Reflection twin={twin} /> : (
           <section className="terminal-panel rounded-panel">
             <EmptyState
               icon={Fingerprint}
               group="research"
-              line={twin?.observations[0] ?? 'Lyra is still learning how you trade'}
+              line={twin
+                ? twin.observations[0] ?? 'Lyra is still learning how you trade'
+                : data.mode === 'solo' ? 'Trading profiles need an account. You can still watch names on this device.'
+                  : 'Your trading profile is unavailable right now.'}
               action={<Action href="/watchlist" className="min-h-[44px]">Add a name to watch</Action>}
             />
           </section>

@@ -21,6 +21,15 @@ export function pageGuide(path: string, solo: boolean): [label: string, facts: s
       return ["Australia's economy", 'This shows Australian Bureau of Statistics (ABS) and Reserve Bank of Australia (RBA) releases. Tap an available figure for its period and details. What these figures mean uses fixed rules. Read each figure at its own date. A missing figure is unknown. Never substitute the market strip or a forecast.'];
     case '/awards':
       return ['Gov Awards', 'US government contracts from USAspending that match tracked companies. Use Largest or Newest and open an award for its details. A complete search with no matches differs from a failed or partial search. AusTender and GrantConnect are not connected. An award amount does not establish profit.'];
+    case '/saved':
+      return ['Saved', [
+        'Bookmarks are saved on this device. Find a name opens Radar when the list is empty. Tap a saved row to compare its original figures with the latest available scan, edit a note, open Watchlist or remove the bookmark.',
+        'A score change is not a return. A missing price comparison does not mean the price stayed flat. Never infer saved names, notes or holdings from the page path.',
+      ].join(' ')];
+    case '/twin':
+      return ['How you trade', solo
+        ? 'Solo has no account trading profile. Add a name to watch opens the device watchlist. Never suggest a local watchlist will generate a risk assessment.'
+        : 'With enough account history, this page compares a stated risk preference with practice trades. Why Lyra says so explains the comparison. If no profile is available, Add a name to watch opens Watchlist. Never infer a risk preference or trading pattern from missing history.'];
     case '/trades':
       return ['the Trade log', [
         'The Trade log is the reader’s own record of buys and sells, newest first by default. An empty log says no trades have been logged yet. Explain "fill price" as the price recorded for each share. Cash shows money in or out including any fee. Open an applied entry to record a reason. Undo reverses the log entry after confirmation and cannot reverse a broker trade.',

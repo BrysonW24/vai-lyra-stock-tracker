@@ -253,7 +253,7 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
         <StepHeader label="Question" step={count} of={total} onBack={previous}
           onSkip={preview || channels ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
         <section key={first} className="mt-4 space-y-3">
-          <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.3125rem,6.7vw,1.625rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
+          <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.25rem,6.1vw,1.5rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
             <span className="sr-only">Question {count} of {total} · </span>{title}
           </h1>
           {error}

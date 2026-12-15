@@ -43,7 +43,7 @@ export function SetupAnswerFrame({ label, title, eyebrow, step, total, done, bac
       </div>
       <fieldset disabled={saving} className="grid min-w-0 gap-[12px]">
         {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{eyebrow}</p>}
-        <h1 tabIndex={-1} ref={heading} className="text-[clamp(1.3125rem,6.7vw,1.625rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">{title}</h1>
+        <h1 tabIndex={-1} ref={heading} className="text-[clamp(1.25rem,6.1vw,1.5rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">{title}</h1>
         {children}
       </fieldset>
       {(action || note) && <footer className="mt-auto pt-6">

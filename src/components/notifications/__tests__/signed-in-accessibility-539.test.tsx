@@ -60,7 +60,7 @@ describe('signed-in notification controls', () => {
     await waitFor(() => expect(requests.some(({ method }) => method === 'PATCH')).toBe(true));
     const sent = JSON.parse(requests.find(({ method }) => method === 'PATCH')!.body!);
     expect(sent.preferences.instantAlerts).toBe(false);
-    expect(sent.preferences.minRelevanceScore).toBe(DEFAULT_NOTIFICATION_PREFERENCES.minRelevanceScore);
+    expect(sent.preferences).toEqual({ instantAlerts: false });
     expect(sent.preferences.alertMode).toBeUndefined();
   });
 });

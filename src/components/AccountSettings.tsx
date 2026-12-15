@@ -116,7 +116,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const solo = !isSupabaseConfigured();
   return (
     <div id="notifications" className="mx-auto max-w-xl space-y-3">
-      <PageHeader title={solo ? 'Notification limits' : 'Notifications'} backHref="/account" />
+      <PageHeader title={solo ? 'Notification limits' : 'Notifications'} />
       {solo ? <SoloNotificationLimits /> : <NotificationsSetup />}
     </div>
   );

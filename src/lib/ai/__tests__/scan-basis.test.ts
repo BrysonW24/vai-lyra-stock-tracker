@@ -166,6 +166,8 @@ describe('page help in the rendered Ask Lyra prompt', () => {
     ['/trading', 'Live trading', 'Safety switches are display only', 'no broker execution'],
     ['/paper-bot', 'Paper Bot', 'A blocked order cannot be approved', 'Tour fills are examples'],
     ['/holdings', 'Your holdings', 'CSV on the device', 'unless replacement is explicitly chosen'],
+    ['/saved', 'Saved', 'Bookmarks are saved on this device', 'A score change is not a return'],
+    ['/twin', 'How you trade', 'Why Lyra says so', 'Never infer a risk preference'],
     ['/trades', 'the Trade log', 'money in or out including any fee', 'cannot reverse a broker trade'],
     ['/account/notifications', 'Notifications', 'Quiet hours opens the schedule', 'needs push enabled on that device'],
   ])('explains the actual controls and limitations on %s', (path, label, detail, limit) => {
@@ -181,6 +183,8 @@ describe('page help in the rendered Ask Lyra prompt', () => {
     expect(notifications).toContain('opened Ask Lyra from Notification limits');
     expect(notifications).toContain('no notification delivery in Solo');
     expect(notifications).not.toContain('Save preferences');
+    expect(ask('/twin', true)).toContain('Solo has no account trading profile');
+    expect(ask('/twin', true)).not.toContain('Why Lyra says so');
     expect(ask('/holdings', true)).toContain('An unknown cost is left out along with fees');
     expect(ask('/trades', true)).toContain('Logging updates the device portfolio');
     expect(ask('/trades')).not.toContain('Logging updates the device portfolio');
