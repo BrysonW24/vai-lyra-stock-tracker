@@ -23,6 +23,7 @@ import {
   FileText,
   Gem,
   HeartPulse,
+  House,
   FlaskConical,
   Gauge,
   GitCompare,
@@ -258,7 +259,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
   const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
 
   const phoneHrefs = short ? primaryHrefs : !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
-  const phoneItems = phoneHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
+  const phoneItems = phoneHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named).map((item) => ({
+    ...item,
+    icon: item.href === '/' ? House : item.href === '/updates' ? TrendingUp : item.icon,
+  }));
 
   // Persist an edited bar. Landing exactly on the defaults clears the override, so a future change to the
   // defaults still reaches the user; any other layout is saved as their explicit choice.
@@ -438,12 +442,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         >
           {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
                 compact logo, a smaller gap and the time alone in the scan chip make room for it. */}
-          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5 md:max-lg:gap-2">
+          <div className="flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 md:max-lg:gap-2">
             <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center lg:hidden">
-              <BrandLogo size={24} />
+            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] lg:hidden">
+              <BrandLogo size={32} className="sm:[&_svg]:size-[24px]" />
             </Link>
             <TickerQuickSearch />
 
@@ -600,7 +604,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         <OfflineBanner />
 
-        <main id="main" tabIndex={-1} className="px-3 py-2.5 outline-none md:px-5 md:py-4">
+        <main id="main" tabIndex={-1} className="px-[16px] py-[12px] outline-none md:px-5 md:py-4">
           <DemoConversionCta />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
@@ -614,24 +618,24 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
       <nav
         className="glass-chrome fixed bottom-0 left-0 right-0 z-30 border-t border-line xl:hidden"
         style={{
-          paddingBottom: 'calc(env(safe-area-inset-bottom) + 10px)',
+          paddingBottom: 'max(env(safe-area-inset-bottom), 14px)',
           paddingLeft: 'env(safe-area-inset-left)',
           paddingRight: 'env(safe-area-inset-right)',
         }}
         aria-label="Primary"
       >
-        <div ref={navScrollRef} className="flex items-stretch gap-0.5 px-1.5 pt-2 pb-1">
-          {phoneItems.map((item, i) => (
+        <div ref={navScrollRef} className="flex items-stretch px-[2px] pt-[6px]">
+          {phoneItems.map((item) => (
             <Link
               href={item.href}
               key={item.href}
               aria-current={isActive(item.href) ? 'page' : undefined}
-              className={`flex flex-1 flex-col items-center gap-1 rounded-cell px-0.5 py-1.5 text-[10px] font-medium transition ${
-                isActive(item.href) ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
+              className={`flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-[2px] py-[7px] text-[12px] transition ${
+                isActive(item.href) ? 'font-semibold text-blue-info' : 'text-ink-3 active:bg-panel'
               }`}
             >
-              <item.icon size={20} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-80'} />
-              <span className="whitespace-nowrap leading-none tracking-tight">{item.short}</span>
+              <item.icon size={18} strokeWidth={1.75} />
+              <span className="whitespace-nowrap leading-[17px] tracking-tight">{item.short}</span>
             </Link>
           ))}
           <button
@@ -639,22 +643,22 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             onClick={() => openLauncher('chat')}
             aria-label="Ask Lyra"
             aria-haspopup="dialog"
-            className="flex flex-1 flex-col items-center gap-1 rounded-cell px-0.5 py-1.5 text-[10px] font-medium text-ink-3 transition active:bg-panel"
+            className="flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-[2px] py-[7px] text-[12px] text-ink-3 transition active:bg-panel"
           >
-            <Sparkles size={20} className="text-pending" />
-            <span className="whitespace-nowrap leading-none tracking-tight">Ask</span>
+            <Sparkles size={18} strokeWidth={1.75} />
+            <span className="whitespace-nowrap leading-[17px] tracking-tight">Ask</span>
           </button>
           <button
             type="button"
             onClick={() => setExploreOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
-            className={`flex flex-1 flex-col items-center gap-1 rounded-cell px-0.5 py-1.5 text-[10px] font-medium transition ${
-              phoneExploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
+            className={`flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-[2px] py-[7px] text-[12px] transition ${
+              phoneExploreActive ? 'font-semibold text-blue-info' : 'text-ink-3 active:bg-panel'
             }`}
           >
-            <LayoutGrid size={20} className={phoneExploreActive ? undefined : 'opacity-80'} />
-            <span className="whitespace-nowrap leading-none tracking-tight">{exploreName}</span>
+            <LayoutGrid size={18} strokeWidth={1.75} />
+            <span className="whitespace-nowrap leading-[17px] tracking-tight">{exploreName}</span>
           </button>
         </div>
       </nav>

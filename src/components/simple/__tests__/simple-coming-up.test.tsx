@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { comingUpLine, SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import type { CalendarEvent } from '@/lib/calendar';
 import { demoDashboardData } from '@/lib/demo-data';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
 const event: CalendarEvent = { id: '1', date, type: 'earnings', ticker: 'BHP.AX', title: 'BHP results', importance: 'medium' };
@@ -27,11 +28,49 @@ describe('Simple Home next event for a saved name', () => {
     expect(document.body.textContent).not.toContain('NVDA');
   });
 
+  it('opens a saved name in place and keeps a separate way to the full calendar', () => {
+    store([], [{ symbol: 'BHP.AX' }]);
+    render(<SimpleComingUp data={solo} events={[event]} source="live" />);
+    const header = screen.getByText('Coming up');
+    expect(header.closest('details')?.open).toBe(false);
+    fireEvent.click(header);
+    expect(header.closest('details')?.open).toBe(true);
+    expect(screen.getByText('Earnings')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open calendar' }).getAttribute('href')).toBe('/calendar');
+  });
+
+  it('unfolds only confirmed sends and keeps alert settings reachable', () => {
+    const sent = { ...demoDashboardData.alerts[0], symbol: 'TXN', sentAt: '2026-12-11T19:00:00Z', sentStatus: 'sent', alertType: 'reader_level_below' };
+    const alerts = [sent, { ...sent, symbol: 'MSFT', sentStatus: 'failed' }];
+    render(<SimpleAlerts data={{ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', alerts }} alerts={{ state: 'on', names: 1 }} />);
+    const header = screen.getByText('Your alerts');
+    fireEvent.click(header);
+    expect(header.closest('details')?.open).toBe(true);
+    expect(screen.getByText('Below level')).toBeTruthy();
+    expect(screen.queryByText('MSFT')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open alert settings' }).getAttribute('href')).toBe('/account/notifications');
+  });
+
   it('counts the names with a date today, and asks for a name when there is none', () => {
     const today = new Date().toISOString().slice(0, 10);
     expect(comingUpLine(['BHP.AX', 'NVDA'], [{ ...event, date: today }], today)).toBe('1 name reports today');
     expect(comingUpLine([], [event], today)).toBe('Add a name to see its next date');
     expect(comingUpLine(['BHP.AX'], [], today)).toBe('No dates for your names yet');
+  });
+
+  it('keeps today on the New York day after UTC has crossed midnight', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T01:30:00Z'));
+    store([], [{ symbol: 'BHP.AX' }]);
+    render(<SimpleComingUp data={solo} events={[{ ...event, date: '2026-12-14' }]} source="live" />);
+    expect(screen.getByText('1 name reports today')).toBeTruthy();
+  });
+
+  it('does not suggest adding a name when the list failed to load', () => {
+    store();
+    render(<SimpleComingUp data={{ ...solo, mode: 'supabase', unavailable: true }} events={[event]} source="live" />);
+    expect(screen.getByText('Your dates did not load.').closest('[role="alert"]')).toBeTruthy();
+    expect(screen.queryByText(/Add a name/)).toBeNull();
   });
 
   it('does not borrow sample events for a Solo holding', () => {

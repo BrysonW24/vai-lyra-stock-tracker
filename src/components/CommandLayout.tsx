@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { DetailDrawer } from '@/components/DetailDrawer';
-import { Action, IconTile } from '@/components/ScreenKit';
+import { Action, ICON, IconTile } from '@/components/ScreenKit';
 import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
 import {
   HOME_WIDGETS,
@@ -36,10 +36,15 @@ interface CommandLayoutProps {
   sections: CommandSectionNode[];
   /** Rendered on the left of the top row (e.g. the local context bar). */
   leading?: ReactNode;
+  afterHeader?: ReactNode;
 }
 
+// Home revision 3 groups the default cards into independent stacks on a laptop. A saved
+// order always takes precedence, so a move in Customise has the same effect at every width.
+const LAPTOP_STACKS = [['book', 'setups', 'coming-up', 'alerts'], ['watching', 'telegram', 'movers']];
+
 const ICON_BUTTON =
-  'grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition enabled:hover:text-ink disabled:opacity-30';
+  'grid h-11 w-11 shrink-0 place-items-center rounded-control border border-line-strong bg-panel text-ink-2 transition enabled:hover:text-ink disabled:opacity-30';
 
 /**
  * Home's widget frame. The server page builds every widget; this draws the ones that are on, in
@@ -47,7 +52,7 @@ const ICON_BUTTON =
  * on this device. The first paint is the plain default (the same on the server); the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
@@ -56,6 +61,15 @@ export function CommandLayout({ sections, leading }: CommandLayoutProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
+  const [laptop, setLaptop] = useState(false);
+  useEffect(() => {
+    const screen = window.matchMedia?.('(min-width: 1100px)');
+    if (!screen) return;
+    const sync = () => setLaptop(screen.matches);
+    sync();
+    screen.addEventListener?.('change', sync);
+    return () => screen.removeEventListener?.('change', sync);
+  }, []);
 
   // Manual hard refresh: re-run the server components (re-fetch the latest scan / prices) without a
   // full page reload. The spinner is a brief visual; data swaps in when the refetch resolves.
@@ -83,12 +97,26 @@ export function CommandLayout({ sections, leading }: CommandLayoutProps) {
   const hiddenSet = new Set(state.hidden);
   const shown = state.order.filter((id) => !hiddenSet.has(id) && byId.has(id));
   const off = knownIds.filter((id) => hiddenSet.has(id));
+  const defaultShown = knownIds.filter((id) => HOME_WIDGETS[id]?.on === true);
+  const useStacks = laptop && shown.includes('book') && shown.includes('watching')
+    && shown.filter((id) => id !== 'au-tape').join(',') === defaultShown.join(',')
+    && (!shown.includes('au-tape') || shown.at(-1) === 'au-tape');
+  const cell = (id: string) => shown.includes(id) ? (
+    <div
+      key={id}
+      data-widget={id}
+      className={`min-w-0 empty:hidden ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide ? '' : 'min-[1100px]:col-span-2'}`}
+    >
+      {/* One widget that fails to draw never takes the rest of Home with it. */}
+      <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
+    </div>
+  ) : null;
 
   return (
     <>
-      {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
-      <h1 className="sr-only">Home</h1>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-2 min-[375px]:gap-3">
+        {/* Keep the page heading inside the row so it doesn't add an extra stack gap. */}
+        <h1 className="sr-only">Home</h1>
         <div className="min-w-0 flex-1">{leading}</div>
         <button
           type="button"
@@ -96,31 +124,30 @@ export function CommandLayout({ sections, leading }: CommandLayoutProps) {
           disabled={refreshing}
           aria-label="Refresh data"
           title="Refresh - re-pull the latest scan"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:border-line-hair hover:text-ink disabled:opacity-60"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-control border border-line-strong bg-panel text-ink-3 transition hover:border-line-hair hover:text-ink disabled:opacity-60"
         >
-          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+          <RefreshCw size={ICON.small} strokeWidth={ICON.stroke} className={refreshing ? 'animate-spin' : ''} />
         </button>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 text-sm font-semibold text-ink transition hover:border-line-hair"
-        >
-          <SlidersHorizontal size={14} aria-hidden /> Customise
-        </button>
+        <Action quiet className="shrink-0" onClick={() => setOpen(true)}>
+          <SlidersHorizontal size={ICON.small} strokeWidth={ICON.stroke} aria-hidden /> Customise
+        </Action>
       </div>
+      {afterHeader}
 
       {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. */}
-      <div data-home-widgets className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start">
-        {shown.map((id) => (
-          <div
-            key={id}
-            data-widget={id}
-            className={`min-w-0 empty:hidden ${HOME_WIDGETS[id] && !HOME_WIDGETS[id].wide ? '' : 'min-[1100px]:col-span-2'}`}
-          >
-            {/* One widget that fails to draw never takes the rest of Home with it. */}
-            <CardErrorBoundary>{byId.get(id)}</CardErrorBoundary>
-          </div>
-        ))}
+      <div data-home-widgets className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-4">
+        {useStacks ? (
+          <>
+            {cell('markets-tape')}
+            {LAPTOP_STACKS.map((stack) => (
+              <div key={stack[0]} className="grid min-w-0 gap-3">
+                {stack.map(cell)}
+              </div>
+            ))}
+            {cell('news-tape')}
+            {cell('au-tape')}
+          </>
+        ) : shown.map(cell)}
       </div>
 
       <DetailDrawer open={open} onClose={() => setOpen(false)} title="Customise Home" subtitle="Saved on this device.">

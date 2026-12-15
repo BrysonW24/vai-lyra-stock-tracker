@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ArrowRight, ChevronDown } from 'lucide-react';
+import { Check, ArrowRight, ChevronDown, SquareCheckBig } from 'lucide-react';
+import { IconTile, Tag } from '@/components/ScreenKit';
 import type { SetupStatus } from '@/lib/setup-status';
 import type { Beat } from '@/lib/onboarding-beat';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
@@ -168,18 +169,18 @@ export function SimpleSetup({
   // Someone who has not been through setup yet starts it; everyone else changes it.
   const fresh = !status.signedIn && !local?.onboarded;
 
-  // One line until the reader opens it: the home page leads with the market, not with admin.
+  // Show the first steps to a new account. A returning reader can open the same compact row.
+  const firstDay = status.signedIn && !status.hasPortfolio && !status.hasWatchlist;
   return (
-    <div className="overflow-hidden rounded-panel border border-accent-border/50 bg-accent-tint/40">
-    <details className="group">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
-        <span className="text-base font-semibold text-ink-title">Finish setting up</span>
-        <span className="flex shrink-0 items-center gap-2 text-ink-2">
-          <span className="font-mono text-xs tabular-nums">
-            {doneCount} of {items.length} done
-          </span>
-          <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" />
+    <div className="terminal-panel overflow-hidden rounded-panel">
+    <details className="group" open={firstDay}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-1.5 [&::-webkit-details-marker]:hidden">
+        <IconTile icon={SquareCheckBig} group="learn" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold leading-[1.4] text-ink">Finish setting up</span>
+          <span className="block text-xs tabular-nums text-ink-3">{doneCount} of {items.length} done</span>
         </span>
+        <ChevronDown size={16} aria-hidden className="text-ink-3 transition-transform group-open:rotate-180" />
       </summary>
       <p className="border-t border-line/70 px-4 pt-3 text-sm leading-relaxed text-ink-2">
         None of this is required. Each answer takes about a minute and makes every read yours.
@@ -208,21 +209,21 @@ export function SimpleSetup({
             </Link>
           </li>
         ) : null}
-        {items.map((item) => (
+        {items.map((item, i) => (
           <li key={item.id}>
             {item.done ? (
               <div className="flex min-h-11 items-center gap-3 px-4 py-2.5">
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-positive/50 bg-positive-tint text-positive">
-                  <Check size={12} strokeWidth={3} aria-hidden />
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-positive-tint text-positive">
+                  <Check size={16} strokeWidth={2} aria-hidden />
                 </span>
-                <span className="text-base text-ink-3 line-through decoration-ink-dim/60">{item.label}</span>
-                <span className="sr-only">done</span>
+                <span className="min-w-0 flex-1 text-body font-semibold text-ink">{item.label}</span>
+                <Tag kind="good">Done</Tag>
               </div>
             ) : (
               <Link href={item.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
-                <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
+                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-well text-sub font-semibold text-ink-2">{i + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-base font-medium text-ink-title">{item.label}</span>
+                  <span className="block text-body font-semibold text-ink">{item.label}</span>
                   <span className="block text-sm leading-snug text-ink-2">{item.unlocks}</span>
                 </span>
                 <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />

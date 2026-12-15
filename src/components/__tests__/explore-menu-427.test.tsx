@@ -87,7 +87,7 @@ describe('on a phone the other pages are one tap away, in four folded groups', (
     for (const name of GROUPS) {
       const fold = within(menu).getByRole('button', { name: new RegExp(`^${name}`) });
       expect(fold.getAttribute('aria-expanded')).toBe('false');
-      expect(fold.className).toContain('min-h-14');
+      expect(fold.className).toContain('min-h-[56px]');
       expect(fold.textContent).toMatch(/\d+$/);
     }
   });
@@ -270,4 +270,3 @@ describe('what moved off the rows is still reachable', () => {
     expect(results().getByText('1 result')).toBeTruthy();
   });
 });
-

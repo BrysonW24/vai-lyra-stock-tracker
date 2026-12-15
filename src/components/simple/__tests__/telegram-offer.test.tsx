@@ -11,12 +11,24 @@ beforeEach(() => installMemoryStorage());
 afterEach(cleanup);
 
 describe('Get Lyra on Telegram on Home', () => {
-  it('offers the existing connect page with a quiet button', () => {
+  it('offers the existing connect page with the primary button', () => {
     render(<TelegramOffer connected={false} />);
     const connect = screen.getByRole('link', { name: 'Connect Telegram' });
     expect(connect.getAttribute('href')).toBe('/account/notifications');
-    expect(connect.className).not.toMatch(/gradient/);
-    expect(screen.getByText('Free, two taps in Telegram')).toBeTruthy();
+    expect(connect.className).toContain('lyra-brand-gradient');
+    expect(screen.getByText('Free.')).toBeTruthy();
+    expect(screen.getByText('Two taps in Telegram.')).toBeTruthy();
+  });
+
+  it('shows the Updates example and can defer the gradient to another primary action', () => {
+    render(<TelegramOffer connected={false} preview={<p>Example message</p>} primary={false} />);
+    expect(screen.getByText('Example message')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Connect Telegram' }).className).not.toMatch(/gradient/);
+  });
+
+  it('offers no connection before the channel is known', () => {
+    render(<TelegramOffer connected={null} />);
+    expect(screen.queryByRole('link', { name: 'Connect Telegram' })).toBeNull();
   });
 
   it('the X hides it, and it stays hidden on this device', () => {
@@ -29,7 +41,17 @@ describe('Get Lyra on Telegram on Home', () => {
     expect(screen.queryByText('Get Lyra on Telegram')).toBeNull();
   });
 
-  it('is not drawn for a reader already connected', () => {
+  it('shows only confirmed preferences on Home and links to Manage without promising a send time', () => {
+    render(<TelegramOffer connected summary={{ instant: true, daily: true, weekly: false, muted: true }} />);
+    expect(screen.getByRole('heading', { name: 'Telegram is on' })).toBeTruthy();
+    expect(screen.getByText('Messages are muted')).toBeTruthy();
+    expect(screen.getByText('Weekly review').nextElementSibling?.textContent).toBe('Off');
+    expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/account/notifications');
+    expect(screen.queryByText('Connect Telegram')).toBeNull();
+    expect(screen.queryByText(/Next summary/)).toBeNull();
+  });
+
+  it('hides the offer for a reader already connected', () => {
     render(<TelegramOffer connected />);
     expect(screen.queryByText('Get Lyra on Telegram')).toBeNull();
   });

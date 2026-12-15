@@ -94,7 +94,8 @@ describe('no cost saved', () => {
 
   it('the Home book shows the worth alone, never a gain against a cost that was not saved', () => {
     const html = renderToStaticMarkup(createElement(SimpleBook, { data: { mode: 'supabase', generatedFrom: 'supabase', portfolio: [free], signals: [] } as unknown as DashboardData }));
-    expect(html).toContain('Value');
+    expect(html).toContain('$5,000');
+    expect(html).not.toContain('>Value<');
     expect(html).not.toContain('0.0%');
     expect(html).not.toContain('+$5,000');
   });

@@ -6,9 +6,9 @@ import type { DashboardData } from '@/types/scanner';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { isStrongSetup } from '@/lib/strong-setups';
 import { DataLabel } from '@/components/phone/DataLabel';
-import { TickerRow } from '@/components/ScreenKit';
+import { Notice, TickerRow } from '@/components/ScreenKit';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
-import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
+import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine, latestSession } from '@/lib/home-words';
 
 /** Strong setups on names the reader does not already watch, highest score first. */
@@ -35,11 +35,11 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
   const watched = solo ? local : data.watchlist.map((row) => row.symbol);
   if (watched === null) return null;
   const card = (sub: string | undefined, children: React.ReactNode) => (
-    <SimpleSection title="Setups turning up" icon={Target} group="research" href="/radar" linkLabel="Open radar" sub={sub}>
+    <SimpleSection title="Setups turning up" icon={Target} group="research" href="/radar" linkLabel="Open radar" sub={sub} rows={!data.unavailable}>
       {children}
     </SimpleSection>
   );
-  if (data.unavailable) return card(undefined, <SimpleEmpty>Scores are unavailable just now, so Lyra shows none rather than old ones.</SimpleEmpty>);
+  if (data.unavailable) return card(undefined, <Notice kind="trouble" headline="Scores are unavailable just now." />);
 
   const setups = newSetups(data, watched);
   if (setups.length === 0) return null;

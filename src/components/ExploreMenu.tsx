@@ -129,7 +129,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
 
   return (
     <div>
-      <label className="flex min-h-11 items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-ink-3 focus-within:border-blue-focus">
+      <label className="flex h-[44px] items-center gap-[8px] rounded-control border border-line-strong bg-panel px-3 text-ink-3 focus-within:border-blue-focus">
         <Search size={ICON.small} aria-hidden className="shrink-0" />
         <input
           type="search"
@@ -137,7 +137,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search pages"
           aria-label="Search pages"
-          className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3"
+          className="min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-3"
         />
       </label>
 
@@ -156,7 +156,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
           )}
         </div>
       ) : (
-        <div className="mt-3 space-y-3">
+        <div className="mt-[12px] space-y-[12px]">
           {buckets.map((bucket) => {
             const pages = items.filter((item) => item.bucket === bucket.id);
             if (pages.length === 0) return null;
@@ -164,7 +164,7 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
               return (
                 <section key={bucket.id} aria-label={bucket.label}>
                   <h3 className={GROUP_NAME}>{bucket.label}</h3>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-[12px] grid gap-[8px] sm:grid-cols-2">
                     {pages.map((item) => {
                       const active = isActive(item.href);
                       return (
@@ -173,13 +173,13 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                           href={item.href}
                           onClick={onNavigate}
                           aria-current={active ? 'page' : undefined}
-                          className={`flex min-h-[60px] items-center gap-3 rounded-panel border bg-panel px-3 py-2 transition ${
+                          className={`flex min-h-[60px] items-center gap-[12px] rounded-panel border bg-panel px-[12px] py-[8px] transition ${
                             active ? 'border-blue ring-[3px] ring-blue-tint' : 'border-line hover:border-line-strong'
                           }`}
                         >
                           <IconTile icon={item.icon} group={item.bucket} />
                           <span className="min-w-0">
-                            <span className="block text-base font-semibold leading-tight text-ink-title">{item.label}</span>
+                            <span className="block text-body font-semibold leading-tight text-ink-title">{item.label}</span>
                             {item.gloss && <span className="block text-xs leading-snug text-ink-2">{item.gloss}</span>}
                           </span>
                           {pinned.includes(item.href) && !active && <Pin size={11} aria-label="On your bar" className="ml-auto shrink-0 text-accent" />}
@@ -208,10 +208,10 @@ export function ExploreMenu({ items, buckets, isActive, pinned, onNavigate, onFe
                   type="button"
                   aria-expanded={open}
                   onClick={() => setFlipped((now) => (now.includes(bucket.id) ? now.filter((id) => id !== bucket.id) : [...now, bucket.id]))}
-                  className="flex min-h-14 w-full items-center gap-3 px-3 text-left"
+                  className="flex min-h-[56px] w-full items-center gap-[12px] px-[12px] text-left"
                 >
                   <IconTile icon={bucket.icon} group={bucket.id} />
-                  <span className="text-base font-semibold text-ink-title">{bucket.label}</span>
+                  <span className="text-body font-semibold text-ink-title">{bucket.label}</span>
                   <span className="rounded-full bg-well px-2.5 py-0.5 text-xs font-semibold text-ink-2">{pages.length}</span>
                   <ChevronDown size={ICON.body} aria-hidden className={`ml-auto shrink-0 text-ink-3 transition ${open ? 'rotate-180' : ''}`} />
                 </button>

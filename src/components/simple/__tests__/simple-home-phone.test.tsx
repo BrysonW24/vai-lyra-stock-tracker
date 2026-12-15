@@ -175,6 +175,22 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(html).not.toContain('$0.00');
   });
 
+  it('gives the book total and its change in whole dollars, without a separate Value label', () => {
+    const holding = { ...demoDashboardData.portfolio[0]!, symbol: 'NVDA', currency: 'USD', quantity: 1, marketValue: 1010.41, currentPrice: 1010.41 };
+    const signal = { ...demoDashboardData.signals[0]!, symbol: 'NVDA', sample: false, priceChange1d: 1, priceFinal: false };
+    render(<SimpleBook data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', portfolio: [holding], signals: [signal] }} />);
+    expect(screen.getByText('$1,010')).toBeTruthy();
+    expect(screen.queryByText('Value')).toBeNull();
+    expect(screen.getByText('+$10 (+1.00%) today')).toBeTruthy();
+  });
+
+  it('shows a failed read, never an empty book or sample value on a failed account load', () => {
+    render(<SimpleBook data={{ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', unavailable: true }} />);
+    expect(screen.getByText('Your book did not load.').closest('[role="alert"]')).toBeTruthy();
+    expect(screen.queryByText('Nothing added yet')).toBeNull();
+    expect(document.body.textContent).not.toContain('$');
+  });
+
   it('Solo: an empty book, once read, is one quiet line with no button', () => {
     const { container } = render(<SimpleBook data={solo} />);
     expect(screen.getByText('Nothing added yet')).toBeTruthy();
@@ -193,7 +209,7 @@ describe('nothing is stated before it is known (V4-127)', () => {
     quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' } };
     rerender(<SimpleBook data={solo} />);
     expect(container.querySelector('[data-skeleton]')).toBeNull();
-    expect(container.textContent).toContain('A$773.00');
+    expect(container.textContent).toContain('A$773');
     // One total: the holdings themselves are on Portfolio.
     expect(container.querySelector('li')).toBeNull();
   });
@@ -206,17 +222,17 @@ describe('a dated prior Solo quote during refresh (V5-064)', () => {
     store([BHP]);
     quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', asOf: '2026-12-10T05:00:00Z', splitsRead: 'ok' } };
     const { rerender } = render(<SimpleBook data={solo} />);
-    expect(screen.getAllByText('A$773.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('A$773').length).toBeGreaterThan(0);
 
     act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
     expect(screen.getByText(/BHP.AX: last known A\$77.30 per share; refreshing/)).toBeTruthy();
     expect(screen.getByTestId('price-as-of').textContent).toContain('as of');
-    expect(screen.queryByText('A$773.00')).toBeNull();
+    expect(screen.queryByText('A$773')).toBeNull();
     expect(screen.getByText('Prior prices are not in the current book total.')).toBeTruthy();
 
     quotes.current = { 'BHP.AX': { price: 80, currency: 'AUD', asOf: '2026-12-11T05:00:00Z', splitsRead: 'ok' } };
     rerender(<SimpleBook data={solo} />);
-    expect(screen.getAllByText('A$800.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('A$800').length).toBeGreaterThan(0);
     expect(screen.queryByText(/last known A\$77.30/)).toBeNull();
   });
 
@@ -229,7 +245,7 @@ describe('a dated prior Solo quote during refresh (V5-064)', () => {
     rerender(<SimpleBook data={solo} />);
     expect(screen.getByText(/BHP.AX: last known A\$77.30 per share; latest read failed/)).toBeTruthy();
     expect(screen.getByTestId('price-as-of').textContent).toContain('as of');
-    expect(screen.queryByText('A$773.00')).toBeNull();
+    expect(screen.queryByText('A$773')).toBeNull();
 
     store([{ symbol: 'CBA.AX', quantity: 1, averageBuyPrice: 100 }]);
     act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
@@ -264,7 +280,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     rerender(<SimpleBook data={solo} />);
 
     const text = drawn();
-    expect(text).toContain('A$773.00');
+    expect(text).toContain('A$773');
     expect(text).not.toMatch(/not priced|not in (this|the) total|\$0\.00/i);
   });
 
@@ -306,7 +322,7 @@ describe('a slow or failed Solo price read (follow-up to #336)', () => {
     try {
       const { container } = render(<SimpleBook data={solo} />);
       act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
-      expect(container.textContent).not.toContain('A$773.00');
+      expect(container.textContent).not.toContain('A$773');
       expect(container.textContent).toContain("Reading WES.AX's price.");
       expect(container.textContent).toContain("Could not read CBA.AX's price just now.");
       expect(container.textContent).toContain('No longer covered, so not priced: OLD.');

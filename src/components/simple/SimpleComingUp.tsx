@@ -6,16 +6,23 @@ import type { CalendarEvent } from '@/lib/calendar';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import type { DashboardData } from '@/types/scanner';
+import { newYorkDay } from '@/lib/live-signals';
+import { Notice, TickerRow } from '@/components/ScreenKit';
+import { companyLine } from '@/lib/home-words';
 import { DataMark } from '@/components/phone/DataLabel';
 import { SimpleSection } from '@/components/simple/SimpleSection';
+
+function datesFor(names: string[], events: CalendarEvent[], today: string) {
+  const mine = new Set(names);
+  return events
+    .filter((event): event is CalendarEvent & { ticker: string } => Boolean(event.ticker && mine.has(event.ticker) && event.date >= today))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
 
 /** The one line: how many of the reader's names have a date today, else the next one. */
 export function comingUpLine(names: string[], events: CalendarEvent[], today: string): string {
   if (names.length === 0) return 'Add a name to see its next date';
-  const mine = new Set(names);
-  const ahead = events
-    .filter((event) => event.ticker && mine.has(event.ticker) && event.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const ahead = datesFor(names, events, today);
   const next = ahead[0];
   if (!next) return 'No dates for your names yet';
   const todays = ahead.filter((event) => event.date === today);
@@ -54,11 +61,13 @@ export function SimpleComingUp({ data, events, source }: {
     : localNames;
   // Bundled calendar rows may appear only in the explicitly labelled demo tour.
   const unreadable = source === 'sample' && data.mode !== 'demo' && Boolean(names?.length);
+  const today = newYorkDay(Date.now() / 1000);
+  const nextDates = !data.unavailable && names && !unreadable ? datesFor(names, events, today).slice(0, 3) : [];
   const line = !names
     ? 'Checking events for your names'
     : unreadable
       ? 'No live dates just now'
-      : comingUpLine(names, events, new Date().toISOString().slice(0, 10));
+      : comingUpLine(names, events, today);
 
   return (
     <SimpleSection
@@ -66,8 +75,22 @@ export function SimpleComingUp({ data, events, source }: {
       icon={CalendarDays}
       href="/calendar"
       linkLabel="Open calendar"
-      sub={line}
-      chip={source === 'sample' && data.mode === 'demo' && Boolean(names?.length) ? <DataMark kind="sample" /> : undefined}
-    />
+      sub={data.unavailable ? undefined : line}
+      expandable={nextDates.length > 0}
+      rows={nextDates.length > 0}
+      chip={!data.unavailable && source === 'sample' && data.mode === 'demo' && Boolean(names?.length) ? <DataMark kind="sample" /> : undefined}
+    >
+      {data.unavailable ? <Notice kind="trouble" headline="Your dates did not load." /> : nextDates.length > 0 ? (
+        <ul aria-label="Upcoming dates for your names">
+          {nextDates.map((event) => {
+            const symbol = event.ticker;
+            const company = data.tickers.find((row) => row.symbol === symbol)?.companyName ?? symbol;
+            const date = event.date === today ? 'Today' : new Date(`${event.date}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+            const kind = event.type === 'ipo' ? 'IPO' : event.type.replaceAll('_', ' ');
+            return <TickerRow key={event.id} symbol={symbol} company={companyLine(data, symbol, company)} value={date} sub={kind[0].toUpperCase() + kind.slice(1)} />;
+          })}
+        </ul>
+      ) : null}
+    </SimpleSection>
   );
 }

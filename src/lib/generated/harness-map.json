@@ -335,6 +335,7 @@
         "src/lib/notifications/",
         "src/lib/push/",
         "src/lib/alert-prefs.ts",
+        "src/lib/alerts-control.ts",
         "src/lib/alert-health.ts",
         "src/lib/timezone.ts",
         "contracts/"

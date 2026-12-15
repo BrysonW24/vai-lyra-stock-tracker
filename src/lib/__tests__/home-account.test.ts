@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
+const { client } = vi.hoisted(() => ({ client: vi.fn().mockResolvedValue(null) }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: client }));
 
-const { alertsNow, getHomeAccount } = await import('@/lib/home-account');
+const { alertsNow, getHomeAccount, getTelegramConnected } = await import('@/lib/home-account');
 const { alertsLine } = await import('@/components/simple/SimpleAlerts');
 
 const row = (symbol: string, over: Partial<{ target_price: number | null; movement_alert_pcts: number[] | null; move_steps_already_past: number[] | null }> = {}) => ({
@@ -47,7 +48,29 @@ describe('Your alerts: the names an alert would go out for now', () => {
     expect(alertsLine(alertsNow([], null, [], now))).toBe('No alerts on yet');
   });
 
+  it('counts only after an account snooze ends, using the send time even across time zones', () => {
+    const rows = [row('TXN', { target_price: 170 })];
+    const prefs = { muted_until: '2026-12-15T11:01:00+11:00' };
+    expect(alertsLine(alertsNow(rows, prefs, [], now))).toBe('Muted for every name');
+    expect(alertsLine(alertsNow(rows, prefs, [], new Date('2026-12-15T00:01:00Z')))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_until: 'bad' }, [], now))).toBe('On for 1 name');
+  });
+
+  it('reads only the verified Telegram channel for Updates, withholding the offer on failure', async () => {
+    const result = vi.fn().mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ id: 'chat' }] }).mockResolvedValueOnce({ error: {} });
+    const eq = vi.fn().mockReturnThis();
+    const from = vi.fn().mockReturnValue({ select: vi.fn().mockReturnThis(), eq, limit: result });
+    const session = { auth: { getUser: async () => ({ data: { user: { id: 'reader' } } }) }, from };
+    client.mockResolvedValueOnce(session).mockResolvedValueOnce(session).mockResolvedValueOnce(session);
+    expect(await getTelegramConnected()).toBe(false);
+    expect(await getTelegramConnected()).toBe(true);
+    expect(await getTelegramConnected()).toBeNull();
+    expect(from.mock.calls).toEqual(Array(3).fill(['notification_channels']));
+    expect(eq.mock.calls.slice(0, 4)).toEqual([['user_id', 'reader'], ['channel_type', 'telegram'], ['is_active', true], ['is_verified', true]]);
+  });
+
   it('claims nothing without an account to read', async () => {
-    expect(await getHomeAccount()).toEqual({ telegramConnected: false, alerts: null });
+    expect(await getHomeAccount()).toEqual({ telegramConnected: null, alerts: null });
+    expect(await getTelegramConnected()).toBeNull();
   });
 });

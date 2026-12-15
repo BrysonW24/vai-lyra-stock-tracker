@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
@@ -35,9 +35,23 @@ function weekdayBars(tail: number[], lastDay: string, timezone: string, hourUtc:
 }
 
 /** The card a region heading sits in. */
-const card = (label: string) => screen.getByText(label).closest('div.p-3') as HTMLElement;
+const card = (label: string) => screen.getByText(label).closest('details') as HTMLDetailsElement;
 
 describe('WorldBoardView', () => {
+  it('opens a region in place without losing the other market closes', () => {
+    const snapshot = buildWorldSnapshot(new Map([
+      ['^N225', bars(series([100, 97]), 'Asia/Tokyo')],
+      ['^GDAXI', bars(series([100, 101]), 'Europe/Berlin')],
+    ]), NOW);
+    render(<WorldBoardView snapshot={snapshot} />);
+    fireEvent.click(screen.getByText('World markets'));
+    expect(card('Asia').open).toBe(false);
+    fireEvent.click(screen.getByText('Asia'));
+    expect(card('Asia').open).toBe(true);
+    expect(card('Asia').querySelector('ul')?.textContent).toContain('Nikkei 225');
+    expect(card('Europe').open).toBe(false);
+  });
+
   it('lets a long market name wrap, never cuts it', () => {
     // The six the live walk found cut off at 375 wide (row 212).
     const long = ['005930.KS', '^STOXX', 'ASM.AS', 'BESI.AS', 'STMPA.PA', '^SOX'];

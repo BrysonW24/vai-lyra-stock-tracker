@@ -7,6 +7,7 @@ import { SoloWatchlistMetrics } from '@/components/watchlist/LocalWatchRules';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { getDashboardData } from '@/lib/data';
 import { groupsBySymbol } from '@/lib/group-names';
+import { WatchlistAlerts } from '@/components/watchlist/BookAlerts';
 import { WatchlistHeading } from '@/components/watchlist/WatchlistIntro';
 
 export const metadata = { title: 'Watchlist' };
@@ -33,11 +34,13 @@ export default async function WatchlistPage() {
           <WatchlistCounts rows={watchlist} simple={simple} />
         )}
 
-        <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel p-3">
-          <AddWatchRuleForm />
-        </section>
+        <WatchlistAlerts names={watchlist}>
+          <section id="watch-rule" className="scroll-mt-20 rounded-panel border border-line bg-panel p-3">
+            <AddWatchRuleForm />
+          </section>
 
-        <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} groups={groupsBySymbol(data.tickers ?? [])} />
+          <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} simple={simple} groups={groupsBySymbol(data.tickers ?? [])} />
+        </WatchlistAlerts>
       </div>
     </AppShell>
   );

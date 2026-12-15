@@ -94,6 +94,7 @@ export function OfferCard({
   icon,
   title,
   line,
+  preview,
   action,
   under,
   onDismiss,
@@ -103,8 +104,9 @@ export function OfferCard({
   icon: ReactNode;
   title: string;
   line: string;
+  preview?: ReactNode;
   action: OfferAction;
-  under?: string;
+  under?: ReactNode;
   /** Leave out for an offer that cannot be put away. */
   onDismiss?: () => void;
   quiet?: boolean;
@@ -130,6 +132,7 @@ export function OfferCard({
           </button>
         ) : null}
       </div>
+      {preview ? <div className="mt-3">{preview}</div> : null}
       <div className="mt-3">
         {action.href ? (
           <Action href={action.href} wide quiet={quiet}>
@@ -282,15 +285,15 @@ export function NextSteps({ steps, label = 'Next steps' }: { steps: NextStep[]; 
     <ul aria-label={label} className="flex flex-wrap gap-[8px]">
       {steps.map((step) => {
         const Icon = step.icon ?? Sparkles;
-        const look = `inline-flex min-h-11 items-center gap-[6px] rounded-full px-[14px] text-left text-sub font-medium ${STEP[step.kind]}`;
+        const look = `inline-flex min-h-11 max-w-full items-center gap-[6px] rounded-full px-[14px] py-[6px] text-left text-sub font-medium ${STEP[step.kind]}`;
         const inside = (
           <>
             <Icon aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
-            {step.label}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{step.label}</span>
           </>
         );
         return (
-          <li key={`${step.kind}-${step.label}`}>
+          <li key={`${step.kind}-${step.label}`} className="min-w-0 max-w-full">
             {step.kind === 'go' && step.href ? (
               <Link href={step.href} className={look}>
                 {inside}

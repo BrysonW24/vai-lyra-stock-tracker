@@ -10,12 +10,12 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useDeviceCurrency } from '@/lib/use-device-currency';
 import { bookOf, isPriced, splitUnclearNote } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { HeadlineFigure } from '@/components/ScreenKit';
+import { HeadlineFigure, Notice } from '@/components/ScreenKit';
 import { SKELETON } from '@/components/phone/Figure';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { latestSession } from '@/lib/home-words';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatWholeCurrency } from '@/lib/format';
 
 /** How long a Solo price read may take before the book says what it could not read. */
 export const PRICE_WAIT_MS = 8000;
@@ -168,10 +168,10 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   // The quote read writes an entry for every held name when it ends, priced or not.
   const pricesPending = soloMode && !waitedLongEnough && (local ?? []).some((holding) => !visibleQuotes[holding.symbol]);
 
-  if (data.unavailable && serverIsTruth) {
+  if (data.unavailable) {
     return (
       <BookCard>
-        <div className="text-sm text-accent"><p>Your book did not load.</p><p>This is not an empty book.</p></div>
+        <Notice kind="trouble" headline="Your book did not load." lines={['This is not an empty book.']} />
       </BookCard>
     );
   }
@@ -221,11 +221,10 @@ export function SimpleBook({ data }: { data: DashboardData }) {
 
   return (
     <BookCard>
-      <div className="space-y-2 py-1">
+      <div className="space-y-2 py-2">
         <HeadlineFigure
-          label="Value"
-          value={formatCurrency(book.value, book.currency)}
-          change={change ? `${sign}${formatCurrency(Math.abs(change.money), book.currency)} (${sign}${Math.abs(change.pct).toFixed(2)}%) ${when}` : undefined}
+          value={formatWholeCurrency(book.value, book.currency)}
+          change={change ? `${sign}${formatWholeCurrency(Math.abs(change.money), book.currency)} (${sign}${Math.abs(change.pct).toFixed(2)}%) ${when}` : undefined}
           tone={!change || doubted ? 'flat' : change.money > 0 ? 'up' : change.money < 0 ? 'down' : 'flat'}
         />
         {book.note && <p className="text-xs text-ink-3">{book.note}</p>}

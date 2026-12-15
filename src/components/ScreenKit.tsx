@@ -155,9 +155,9 @@ export function PlainRow({
     ) : (
       text
     );
-  const look = `flex ${icon ? 'min-h-[52px]' : 'min-h-11'} border-b border-line py-1.5 last:border-b-0 ${icon || chevron ? 'items-center gap-3' : 'flex-col justify-center'}`;
+  const look = `flex ${icon ? 'min-h-[52px]' : 'min-h-11'} py-1.5 ${icon || chevron ? 'items-center gap-3' : 'flex-col justify-center'}`;
   return (
-    <li>
+    <li className="border-b border-line last:border-b-0">
       {href ? (
         <Link href={href} className={`${look} transition hover:bg-panel`}>
           {inside}
@@ -323,20 +323,29 @@ export function Tag({ children, kind = 'info' }: { children: string; kind?: keyo
   return <span className={`inline-block rounded-full px-[10px] py-[2px] text-xs font-semibold ${TAG[kind]}`}>{children}</span>;
 }
 
-const TEXT_ACTION = 'inline-flex min-h-11 shrink-0 items-center text-sub font-medium hover:underline';
+const TEXT_ACTION = 'inline-flex min-h-11 min-w-11 justify-center shrink-0 items-center text-sub font-medium hover:underline';
 
 /**
  * A word that acts, in the link colour, as the renders' .link: "Alert me on all", "Edit", "Connect".
  * `danger` is for Remove, in the softer red that holds 4.5:1 at 14px on the ground colour.
  */
-export function TextAction({ label, href, onClick, danger = false }: { label: string; href?: string; onClick?: () => void; danger?: boolean }) {
+type TextActionProps = {
+  label: string;
+  ariaLabel?: string;
+  danger?: boolean;
+  href?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+};
+
+export function TextAction({ label, ariaLabel, href, onClick, danger = false, disabled }: TextActionProps) {
   const look = `${TEXT_ACTION} ${danger ? 'text-negative-soft' : 'text-blue-info'}`;
-  return href ? (
-    <Link href={href} className={look}>
+  return href && !disabled ? (
+    <Link href={href} aria-label={ariaLabel} className={look}>
       {label}
     </Link>
   ) : (
-    <button type="button" onClick={onClick} className={look}>
+    <button type="button" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className={look}>
       {label}
     </button>
   );
@@ -405,16 +414,26 @@ export function AlertBell({ on, label, onClick }: { on: boolean; label: string; 
  * ("Alerts on for 3 of 4" ... "Alert me on all"). Without an action it is one line, as on Solo
  * ("Alerts need an account.").
  */
-export function AlertsLine({ line, action }: { line: string; action?: { label: string; href?: string; onClick?: () => void } }) {
+export function AlertsLine({ line, action, onOpen }: { line: string; action?: TextActionProps; onOpen?: () => void }) {
+  const summary = (
+    <>
+      <span className="flex text-blue-info">
+        <BellGlyph size={ICON.small} />
+      </span>
+      <span className="min-w-0">{line}</span>
+    </>
+  );
+  const look = 'inline-flex min-w-0 items-center gap-[6px] text-left font-medium text-ink';
   return (
     <div className="-my-[6px] flex min-h-11 items-center justify-between gap-[8px] text-sub">
-      <span className="inline-flex min-w-0 items-center gap-[6px] font-medium text-ink">
-        <span className="flex text-blue-info">
-          <BellGlyph size={ICON.small} />
-        </span>
-        <span className="min-w-0">{line}</span>
-      </span>
-      {action ? <TextAction label={action.label} href={action.href} onClick={action.onClick} /> : null}
+      {onOpen ? (
+        <button type="button" aria-haspopup="dialog" className={`${look} min-h-11`} onClick={onOpen}>
+          {summary}
+        </button>
+      ) : (
+        <span className={look}>{summary}</span>
+      )}
+      {action ? <TextAction {...action} /> : null}
     </div>
   );
 }
@@ -494,7 +513,14 @@ export function TickerRow({
 }) {
   const figure =
     score !== undefined ? (
-      <ScoreChip score={score} word={word} />
+      sub ? (
+        <span className="flex shrink-0 flex-col items-end gap-[2px]">
+          <ScoreChip score={score} word={word} />
+          <span className="text-xs text-ink-3">{sub}</span>
+        </span>
+      ) : (
+        <ScoreChip score={score} word={word} />
+      )
     ) : subTone ? (
       <span className="shrink-0 text-right font-mono tabular-nums">
         <span className="block text-body font-semibold text-ink">{value}</span>
@@ -712,9 +738,10 @@ export function GroupLabel({ children }: { children: string }) {
  * A headline in a list, as ticker.html draws its news: up to two lines at 16px, its source and age
  * small below, and a chevron when it opens the story. The line under a row sits on the row itself.
  */
-export function HeadlineRow({ title, meta, href }: { title: string; meta?: string; href?: string }) {
+export function HeadlineRow({ title, meta, href, symbol }: { title: string; meta?: string; href?: string; symbol?: string }) {
   const inside = (
     <>
+      {symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
         {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}

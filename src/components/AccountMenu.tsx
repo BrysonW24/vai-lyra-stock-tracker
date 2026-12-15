@@ -1,10 +1,10 @@
 'use client';
 import { TAP } from '@/lib/tap';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, BellRing, BrainCircuit, Compass, LogIn, LogOut, Rss, Settings, Wand2 } from 'lucide-react';
+import { Activity, BellRing, BrainCircuit, Compass, LogIn, LogOut, Rss, Settings, User, Wand2 } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
 import { readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { ALERTS_CHOICES, alertsChoice, alertsChoicePatch } from '@/lib/alerts-control';
@@ -101,6 +101,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
     setOpen(false);
   }
 
+  const releaseDescription = useId();
   const soloMode = !isSupabaseConfigured();
   const demoTour = !soloMode && session === 'out';
   const label = name.trim() || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
@@ -114,13 +115,14 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        aria-description={unseenRelease ? 'New release notes are available in What’s new.' : undefined}
+        aria-describedby={unseenRelease ? releaseDescription : undefined}
         className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${TAP}`}
       >
-        <span aria-hidden>{avatar}</span>
+        <User aria-hidden size={20} strokeWidth={1.75} className="text-ink-2 sm:hidden" />
+        <span aria-hidden className="hidden sm:inline">{avatar}</span>
         {unseenRelease && (
           <span data-testid="unseen-release-dot" className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden">
-            <span className="sr-only">New release notes</span>
+            <span id={releaseDescription} className="sr-only">New release notes are available in What’s new.</span>
           </span>
         )}
       </button>

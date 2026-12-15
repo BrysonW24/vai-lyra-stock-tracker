@@ -128,6 +128,12 @@ describe('a Solo book on first open', () => {
     expect(form.classList.contains('hidden')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
     expect(form.classList.contains('hidden')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Add holding' })).toBeTruthy();
+    expect(screen.queryByText('No holdings yet.')).toBeNull();
+    expect(screen.getByText('Fees, date and a note are behind More.', { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: 'Portfolio' })).toBeTruthy();
+    expect(screen.getByText('No holdings yet.')).toBeTruthy();
     const page = document.body.textContent ?? '';
     // No zero total in any form: book money is drawn in whole dollars now.
     for (const words of ['Total value', '$0', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);

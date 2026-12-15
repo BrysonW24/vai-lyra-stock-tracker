@@ -334,15 +334,20 @@ describe('the holdings table', () => {
     expect(fixedRem(table, 'min-w')).toBeGreaterThanOrEqual(neededRem(table, 0) - 0.5);
   });
 
-  it('has one Add holding button that opens the form under the table', () => {
+  it('opens the dedicated Add holding view and restores the book with Back', () => {
     render(<PortfolioView data={bookData} />);
     const form = document.getElementById('add-holding') as HTMLElement;
     expect(form.classList.contains('hidden')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
-    expect(form.classList.contains('hidden')).toBe(false);
-    expect(within(form).getByRole('heading', { name: 'Add holding' })).toBeTruthy();
     const table = screen.getByRole('table');
     expect(table.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(form.contains(table)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
+    expect(form.classList.contains('hidden')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Add holding', level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(form.classList.contains('hidden')).toBe(true);
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Portfolio', level: 1 })).toBeTruthy();
   });
 });

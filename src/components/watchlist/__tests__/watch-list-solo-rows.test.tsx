@@ -51,6 +51,10 @@ describe('Solo names on the one list', () => {
     const seen: unknown[] = [];
     window.addEventListener('lyra:watchlist-edit', (event) => seen.push((event as CustomEvent).detail), { once: true });
     const { container } = render(<WatchTriggers rows={[]} signals={[{ symbol: 'BHP.AX', companyName: 'BHP Group' } as never]} soloMode simple />);
+    const toggle = await screen.findByRole('button', { name: 'BHP.AX details' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const edit = await screen.findByRole('button', { name: 'Edit watch rule for BHP.AX' });
     const row = container.querySelector('[data-watch-list] > li')!;
     expect(row.textContent).toContain('BHP Group');

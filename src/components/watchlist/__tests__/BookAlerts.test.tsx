@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useBookAlerts, useBookBell, WatchlistAlerts } from '@/components/watchlist/BookAlerts';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
+import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
+
+const names = [
+  { id: 'a', symbol: 'NVDA', companyName: 'NVIDIA', targetBuyZone: 140, targetSignalScore: 68, notes: 'chips' },
+  { id: 'b', symbol: 'AMD', companyName: 'Advanced Micro Devices' },
+];
+const preferences = { ...DEFAULT_NOTIFICATION_PREFERENCES, pushEnabled: true, mutedSymbols: ['AMD', 'BHP.AX'] };
+
+function Portfolio({ solo = false }: { solo?: boolean }) {
+  const { line, sheet, bell } = useBookAlerts({ names, kind: 'portfolio', solo });
+  return <>{line}{bell('NVDA')}{sheet}</>;
+}
+
+function WatchBells() {
+  const bell = useBookBell();
+  return <>{bell('NVDA')}{bell('AMD')}</>;
+}
+
+const watch = () => render(<WatchlistAlerts names={names}><WatchBells /></WatchlistAlerts>);
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('alerts for a book', () => {
+  it('keeps Solo entirely local, without any bell or delivery claim', () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    render(<Portfolio solo />);
+    expect(screen.getByText('Alerts need an account.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('shares the read, edits the correct level and preserves the existing rule id', async () => {
+    const fetch = vi.fn(async () => Response.json({ ok: true, preferences }));
+    vi.stubGlobal('fetch', fetch);
+    watch();
+    const seen = vi.fn();
+    window.addEventListener(WATCHLIST_EDIT_EVENT, seen, { once: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
+    expect(screen.getByRole('dialog', { name: 'Alert me about NVIDIA' }).textContent).toContain('$140.00');
+    expect(screen.getByRole('link', { name: 'Connect' }).getAttribute('href')).toBe('/account/notifications');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(seen.mock.calls[0][0].detail).toMatchObject({ id: 'a', symbol: 'NVDA', targetBuyPrice: 140, targetSignalScore: 68, notes: 'chips' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears only the named mutes, including another device’s latest edit in the save', async () => {
+    let reads = 0;
+    const writes: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'GET') {
+        reads += 1;
+        return Response.json({ ok: true, preferences: reads === 1 ? preferences : { ...preferences, mutedSymbols: ['BHP.AX', 'AMD', 'AAPL'] } });
+      }
+      writes.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true });
+    });
+    watch();
+    expect(await screen.findByRole('button', { name: 'Alerts on for 1 of 2' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Alert me on all' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts on for 2 of 2' }));
+    expect(writes).toEqual([{ preferences: { mutedSymbols: ['BHP.AX', 'AAPL'] } }]);
+    expect(screen.getByRole('switch', { name: 'AMD' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('changes movement alerts only for the stated book and only when saved', async () => {
+    const writes: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'GET') return Response.json({ ok: true, preferences });
+      writes.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true });
+    });
+    render(<Portfolio />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
+    expect(screen.getByText('All holdings')).toBeTruthy();
+    const moves = screen.getByRole('switch', { name: 'Moves since you bought' });
+    fireEvent.click(moves);
+    await waitFor(() => expect(moves.getAttribute('aria-checked')).toBe('false'));
+    expect(writes).toEqual([{ preferences: { portfolioMovementAlerts: false } }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('retains the saved switch after a rejected write and offers settings when paused', async () => {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => init.method === 'GET'
+      ? Response.json({ ok: true, preferences: { ...preferences, muteAll: true } })
+      : Response.json({ ok: false }, { status: 403 }));
+    watch();
+    expect(await screen.findByText('Alerts paused')).toBeTruthy();
+    expect(screen.queryByText('Alert me on all')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Alerts for NVDA' }));
+    const toggle = screen.getByRole('switch', { name: 'Alerts for NVDA' });
+    fireEvent.click(toggle);
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not save');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('never assumes all names are enabled when the initial read fails', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: false }, { status: 500 }));
+    watch();
+    expect(await screen.findByText('Alerts unavailable.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Alert me on all' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Alerts for NVDA' })).toBeNull();
+  });
+});

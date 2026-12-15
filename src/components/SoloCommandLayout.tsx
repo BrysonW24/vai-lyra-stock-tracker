@@ -58,6 +58,7 @@ interface Props {
   market: MarketContextSnapshot;
   sections: CommandSectionNode[];
   leading?: ReactNode;
+  afterHeader?: ReactNode;
 }
 
 function buildStripPanels(
@@ -240,6 +241,7 @@ export function SoloCommandLayout({
   market,
   sections,
   leading,
+  afterHeader,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   // The book lives in this browser: until it has been read, and its first prices have been read,
@@ -416,6 +418,6 @@ export function SoloCommandLayout({
   }));
 
   return (
-    <CommandLayout sections={personalisedSections} leading={leading} />
+    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} />
   );
 }

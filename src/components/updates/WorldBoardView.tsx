@@ -3,7 +3,8 @@ import { dayChangeSince, type InstrumentMove, type RegionMoves, type WorldSnapsh
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
 import { panelClass, panelSoftClass } from '@/lib/ui';
-import { OpeningRow } from '@/components/ScreenKitForms';
+import { UpdateRow } from './UpdateRow';
+import { ChevronRight } from 'lucide-react';
 import { WorldThemes } from './WorldThemes';
 
 /**
@@ -29,28 +30,24 @@ function ownDay(move: InstrumentMove, against: string | null | undefined): strin
   return against && move.session !== against ? move.session : null;
 }
 
-/**
- * One set of columns for the header and every row. Tighter on a phone, to leave the name room: there
- * a change column is as narrow as 3rem and grows for a long figure, so none is ever cut.
- */
-const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-2 sm:gap-x-3';
-const CHANGE = 'min-w-12 text-right sm:w-14';
-
 function Row({ move, against }: { move: InstrumentMove; against: string | null }) {
   const own = ownDay(move, against);
   const since = dayChangeSince(move);
   return (
-    <li className={`${COLUMNS} items-baseline py-1 text-xs`}>
-      <span className="min-w-0 break-words text-ink" title={`${move.label} (${move.market})`}>
-        {move.label}
-        <span className="ml-1.5 text-[10px] text-ink-3">{move.market}</span>
-        {move.trading ? <span className="ml-1.5 text-[10px] uppercase tracking-wide text-ink-3">live</span> : null}
-        {own ? <span className="ml-1.5 text-[10px] text-ink-3">{sessionLabel(own)}</span> : null}
-        {since ? <span className="ml-1.5 text-[10px] text-ink-3">day column since {sessionLabel(since)}</span> : null}
+    <li className="flex min-h-[52px] items-center gap-3 py-2">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-body font-semibold text-ink" title={`${move.label} (${move.market})`}>{move.label}</span>
+        <span className="block text-xs text-ink-3">
+          {formatLevel(move)} · five days {formatChange(move.change5d, move.unit)} · {move.market}
+          {move.trading ? ' · live' : ''}
+          {own ? ` · ${sessionLabel(own)}` : ''}
+          {since ? ` · change since ${sessionLabel(since)}` : ''}
+        </span>
       </span>
-      <span className="text-right tabular-nums text-ink-2">{formatLevel(move)}</span>
-      <span className={`${CHANGE} tabular-nums ${tone(move, move.change1d)}`}>{formatChange(move.change1d, move.unit)}</span>
-      <span className={`${CHANGE} tabular-nums ${tone(move, move.change5d)}`}>{formatChange(move.change5d, move.unit)}</span>
+      <span className={`text-body font-semibold tabular-nums ${tone(move, move.change1d)}`}>
+        <span className="sr-only">{dayPeriod(move)} </span>
+        {formatChange(move.change1d, move.unit)}
+      </span>
     </li>
   );
 }
@@ -59,7 +56,7 @@ function Row({ move, against }: { move: InstrumentMove; against: string | null }
 function Group({ title, moves }: { title: string; moves: InstrumentMove[] }) {
   return (
     <div className="mt-1.5 border-t border-line pt-1">
-      <p className="text-[10px] uppercase tracking-wide text-ink-3">{title}</p>
+      <p className="text-xs uppercase tracking-wide text-ink-3">{title}</p>
       <ul className="divide-y divide-line/50">
         {moves.map((move) => (
           <Row key={move.symbol} move={move} against={null} />
@@ -75,20 +72,29 @@ function RegionCard({ region }: { region: RegionMoves }) {
   const cash = current.length > 0 || earlier.length > 0;
   // The macro gauges trade on different calendars, so the card names the day its undated rows are from.
   const status = region.region === 'macro' ? `${sessionLabel(region.session)} unless dated` : !cash ? '' : region.trading ? 'Trading now' : `${sessionLabel(region.session)} close`;
+  // Do not mix yesterday's holiday closes, later sessions or overnight futures into the breadth count.
+  const sameDay = current.filter((move) => move.session === region.session && move.change1d !== null);
+  const index = sameDay.find((move) => move.kind === 'index');
+  const up = sameDay.filter((move) => move.change1d! > 0).length;
+  const down = sameDay.filter((move) => move.change1d! < 0).length;
+  const breadth = index && sameDay.length > 1 && up !== down ? `${Math.max(up, down)} of ${sameDay.length} ${up > down ? 'up' : 'down'}` : '';
   return (
-    <div className={`${panelClass} p-3`}>
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h3 className="text-xs font-semibold text-ink">{region.label}</h3>
-        <span className="text-[11px] text-ink-3">{status}</span>
-      </div>
-      <div className={`${COLUMNS} border-b border-line pb-1 text-[10px] uppercase tracking-wide text-ink-3`}>
-        <span>Market</span>
-        <span className="text-right">Level</span>
-        <span className={CHANGE}>Day</span>
-        <span className={CHANGE}>5 days</span>
-      </div>
+    <details className="group/region">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-1 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink">{region.label}</span>
+          <span className="block text-xs text-ink-3">{[breadth, status].filter(Boolean).join(' · ')}</span>
+        </span>
+        {index && (
+          <span className="max-w-[45%] text-right">
+            <span className={`block text-body font-semibold tabular-nums ${tone(index, index.change1d)}`}>{formatChange(index.change1d, index.unit)}</span>
+            <span className="block text-xs text-ink-3">{index.label}</span>
+          </span>
+        )}
+        <ChevronRight aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-ink-3 group-open/region:rotate-90" />
+      </summary>
       {current.length ? (
-        <ul className="divide-y divide-line/50">
+        <ul className="divide-y divide-line">
           {current.map((move) => (
             <Row key={move.symbol} move={move} against={region.session} />
           ))}
@@ -100,7 +106,7 @@ function RegionCard({ region }: { region: RegionMoves }) {
       {earlier.map((group) => (
         <Group key={`earlier-${group.session}`} title={`As of ${sessionLabel(group.session)}`} moves={group.moves} />
       ))}
-    </div>
+    </details>
   );
 }
 
@@ -114,57 +120,59 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
-  const summary = pulse.level !== 'unknown' ? `${pulse.down5d} of ${pulse.count} tech names and gauges down over five days` : undefined;
+  const summary = pulse.level !== 'unknown' ? `Tech · ${pulse.down5d} of ${pulse.count} down in 5 sessions` : undefined;
   return (
-    <OpeningRow name="World markets" second={summary}>
-    <section className="space-y-3" aria-labelledby="world-board-title">
-      <div className="space-y-1">
-        <h2 id="world-board-title" className="text-sm font-semibold text-ink">
-          The world right now
-        </h2>
-        <p className="text-xs text-ink-muted">
-          Asia, Europe, the US and Australia, with each region&apos;s technology leaders. Daily closes from Yahoo. Board read at <LocalTime iso={snapshot.asOf} />
-          {snapshot.recorded ? `, ${snapshot.recorded} of them saved after their market closed` : ''}. Each card says which day. Moves over five sessions,
-          not forecasts.
-        </p>
-      </div>
-
-      {pulse.level !== 'unknown' ? (
-        <div className={`${panelSoftClass} space-y-1 p-3`}>
-          <p className="text-xs text-ink">
-            <span className="font-semibold">Tech pulse: {PULSE_WORDS[pulse.level]}.</span> {pulse.down5d} of {pulse.count} technology names and gauges are down over
-            five sessions (average {formatChange(pulse.avg5d)}).
-          </p>
-          {pulse.worst.length ? <p className="text-[11px] text-ink-muted">Biggest falls: {pulse.worst.map(pulseChip).join(' · ')}</p> : null}
+    <UpdateRow name="World markets" second={summary}>
+      <section className="space-y-3" aria-labelledby="world-board-title">
+        <div className="divide-y divide-line">
+          {snapshot.regions.map((region) => (
+            <RegionCard key={region.region} region={region} />
+          ))}
         </div>
-      ) : null}
 
-      <div className="grid gap-3 md:grid-cols-2">
-        {snapshot.regions.map((region) => (
-          <RegionCard key={region.region} region={region} />
-        ))}
-      </div>
+        <details className="space-y-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sub text-blue-info">Themes and sources</summary>
+          <div className="space-y-1">
+            <h2 id="world-board-title" className="text-sm font-semibold text-ink">
+              The world right now
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Asia, Europe, the US and Australia, with each region&apos;s technology leaders. Daily closes from Yahoo. Board read at <LocalTime iso={snapshot.asOf} />
+              {snapshot.recorded ? `, ${snapshot.recorded} of them saved after their market closed` : ''}. Each region names its day. The figure on the right is the change for that session.
+            </p>
+          </div>
 
-      {notable.length ? (
-        <div className={`${panelClass} space-y-1 p-3`}>
-          <h3 className="text-xs font-semibold text-ink">Worth knowing</h3>
-          <ul className="space-y-1">
-            {notable.map((move) => (
-              <li key={move.symbol} className="text-xs leading-relaxed text-ink-muted">
-                <span className="text-ink">{move.label}</span>
-                {` (${sessionLabel(move.session)})`}: {formatChange(move.change1d, move.unit)} {dayPeriod(move)}, {formatChange(move.change5d, move.unit)} over five sessions
-                {move.fromHigh !== null && move.fromHigh < 0 ? `, ${Math.abs(move.fromHigh).toFixed(1)}% below its three-month high` : ''}.
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+          {pulse.level !== 'unknown' ? (
+            <div className={`${panelSoftClass} space-y-1 p-3`}>
+              <p className="text-xs text-ink">
+                <span className="font-semibold">Tech pulse: {PULSE_WORDS[pulse.level]}.</span> {pulse.down5d} of {pulse.count} technology names and gauges are down over
+                five sessions (average {formatChange(pulse.avg5d)}).
+              </p>
+              {pulse.worst.length ? <p className="text-xs text-ink-muted">Biggest falls: {pulse.worst.map(pulseChip).join(' · ')}</p> : null}
+            </div>
+          ) : null}
 
-      <WorldThemes snapshot={snapshot} />
+          {notable.length ? (
+            <div className={`${panelClass} space-y-1 p-3`}>
+              <h3 className="text-xs font-semibold text-ink">Worth knowing</h3>
+              <ul className="space-y-1">
+                {notable.map((move) => (
+                  <li key={move.symbol} className="text-xs leading-relaxed text-ink-muted">
+                    <span className="text-ink">{move.label}</span>
+                    {` (${sessionLabel(move.session)})`}: {formatChange(move.change1d, move.unit)} {dayPeriod(move)}, {formatChange(move.change5d, move.unit)} over five sessions
+                    {move.fromHigh !== null && move.fromHigh < 0 ? `, ${Math.abs(move.fromHigh).toFixed(1)}% below its three-month high` : ''}.
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
-      {snapshot.missing.length ? <p className="text-[11px] text-ink-3">Not read this time: {snapshot.missing.join(', ')}.</p> : null}
-    </section>
-    </OpeningRow>
+          <WorldThemes snapshot={snapshot} />
+
+          {snapshot.missing.length ? <p className="text-xs text-ink-3">Not read this time: {snapshot.missing.join(', ')}.</p> : null}
+        </details>
+      </section>
+    </UpdateRow>
   );
 }
 

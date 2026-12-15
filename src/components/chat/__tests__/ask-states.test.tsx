@@ -65,6 +65,17 @@ async function ask(question: string, onClose = () => {}) {
 const WATCH_OFFER = { ok: true, text: 'I can add ADBE to your watchlist.', action: { type: 'add_watchlist', symbol: 'ADBE' } };
 
 describe('when an answer fails', () => {
+  it('shows the confirmed scan rows and lets the reader ask the suggested follow-up', async () => {
+    const questions = boot([{ ok: true, text: 'A score from the scan.', rows: [{ symbol: 'ADBE', company: 'Adobe', score: 72 }], suggestions: ['How is that scored?'] }]);
+    await ask('What was the score?');
+    expect(await screen.findByText('Adobe')).toBeTruthy();
+    expect(screen.getByText('ADBE')).toBeTruthy();
+    expect(screen.getByText('72')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'How is that scored?' }));
+    expect(await screen.findByText('Noted.')).toBeTruthy();
+    expect(questions[1].at(-1)).toBe('How is that scored?');
+  });
+
   it('keeps the question, says so, and Try again asks it once more without a second copy', async () => {
     const asked = boot([{ ok: false, reason: 'provider_unavailable' }, { ok: true, text: 'Three names lead.' }]);
     await ask('Which names are strongest today?');

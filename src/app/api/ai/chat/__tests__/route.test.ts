@@ -64,6 +64,7 @@ interface Reply {
   ok: boolean;
   text?: string;
   reason?: string;
+  rows?: Array<{ symbol: string; score: number }>;
   figuresOnly?: boolean;
   answeredBy?: string;
   action?: { type: string; symbol: string };
@@ -95,7 +96,16 @@ describe('POST /api/ai/chat with the free pool', () => {
     mocks.answerWith.mockResolvedValue({ ok: true, text: 'ADBE is the only strong setup today.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
     const reply = await ask('Which strong setups are there today?');
     expect(shown()).toContain('at the close of the US session of Friday 11 December 2026 - the same list Updates shows): ADBE score 72, SWKS score 66');
+    expect(reply.rows?.map(({ symbol, score }) => [symbol, score])).toEqual([['ADBE', 72], ['SWKS', 66]]);
     expect(reply).toMatchObject({ ok: true, text: 'The scan has 2 strong setups: ADBE, SWKS.' });
+  });
+
+  it('uses only real scan values in answer cards, even when the text names sample or unknown stocks', async () => {
+    const live = { ...demoDashboardData.signals[0]!, symbol: 'ABCD', companyName: 'Real Co', sample: false, score: 78 };
+    mocks.data = { ...demoDashboardData, mode: 'solo', signals: [live, { ...live, symbol: 'SEED', sample: true }] };
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'ABCD, SEED, ZZZZZ, ABCD.', provider: 'groq', model: 'test', via: 'free_pool' });
+    const reply = await ask('Tell me about ABCD.');
+    expect(reply.rows).toEqual([{ symbol: 'ABCD', company: 'Real Co', score: 78 }]);
   });
 
   it('answers an anonymous reader from the pool and says who answered', async () => {

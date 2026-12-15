@@ -34,6 +34,20 @@ const headers = (container: HTMLElement) =>
 
 /** Row 418: value, gain and each holding in plain terms first; the detail behind More. */
 describe('the portfolio first view', () => {
+  it('shows the same daily move on the book and each holding, separately from the gain on cost', () => {
+    const signals = [{ symbol: 'NVDA', priceChange1d: 20 }] as DashboardData['signals'];
+    const { container, rerender } = render(<PortfolioView data={{ ...data, signals }} firstView />);
+    const total = screen.getByRole('region', { name: 'Portfolio total' });
+    expect(total.textContent).toContain('+$200 (+20.0%) today');
+    expect(total.textContent).toContain('+$200 (+20.0%) since you bought');
+    expect(container.querySelector('[data-view="list"]')?.textContent).toContain('+20.0% today');
+    rerender(<PortfolioView data={{ ...data, signals, portfolio: [holding, { ...holding, symbol: 'AAPL' }] }} firstView />);
+    expect(total.textContent).not.toContain('today');
+    rerender(<PortfolioView data={{ ...data, signals: signals.map((row) => ({ ...row, sample: true })) }} firstView />);
+    expect(total.textContent).not.toContain('today');
+    expect(container.querySelector('[data-view="list"]')?.textContent).not.toContain('today');
+  });
+
   it('sorts raw gain percentages, leaves unknown cost last and describes each heading', () => {
     const portfolio: PortfolioHolding[] = [
       { ...holding, symbol: 'NVDA', unrealisedPnlPercent: 20 },

@@ -1,7 +1,7 @@
 import { AppShell } from '@/components/AppShell';
 import { RadarList } from '@/components/radar/RadarList';
 import { getDashboardData } from '@/lib/data';
-import { groupName } from '@/lib/updates/session-view';
+import { groupName } from '@/lib/group-names';
 
 export const metadata = { title: "Today's scan" };
 

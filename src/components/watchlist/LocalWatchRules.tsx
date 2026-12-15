@@ -1,5 +1,6 @@
 'use client';
 
+import { SoloAlertsLine } from '@/components/watchlist/BookAlerts';
 import { CountLine, STRONG_RULE, strongCount, type Count } from '@/components/watchlist/WatchlistCounts';
 import { APPROACHING_RULE, nearPriceLevel } from '@/lib/watchlist-rule';
 import { useEffect, useState } from 'react';
@@ -34,21 +35,23 @@ export function SoloWatchlistMetrics({ signals, simple = false }: { signals: Sig
   const nearCount: Count = { label: 'Near your level', value: String(near), rule: APPROACHING_RULE };
   const strongLine: Count = { label: 'Strong', value: String(strong), rule: STRONG_RULE };
   if (items.length === 0) return null;
-  if (simple) return <CountLine watching={items.length} near={near} strong={strong} counts={[watching, nearCount, strongLine]} />;
   const triggered = rows.filter((row) => row.triggerState === 'triggered').length;
   return (
-    <CountLine
-      watching={items.length}
-      near={near}
-      strong={strong}
-      counts={[
-        watching,
-        nearCount,
-        strongLine,
-        { label: 'With targets', value: String(items.filter((item) => typeof item.targetBuyPrice === 'number').length), rule: 'Names where you set a price level.' },
-        { label: 'Approaching', value: String(rows.filter((row) => row.triggerState === 'approaching').length), rule: APPROACHING_RULE },
-        { label: 'Triggered', value: String(triggered), rule: 'Names whose price or score has reached the level you set.' },
-      ]}
-    />
+    <>
+      <CountLine
+        watching={items.length}
+        near={near}
+        strong={strong}
+        counts={simple ? [watching, nearCount, strongLine] : [
+          watching,
+          nearCount,
+          strongLine,
+          { label: 'With targets', value: String(items.filter((item) => typeof item.targetBuyPrice === 'number').length), rule: 'Names where you set a price level.' },
+          { label: 'Approaching', value: String(rows.filter((row) => row.triggerState === 'approaching').length), rule: APPROACHING_RULE },
+          { label: 'Triggered', value: String(triggered), rule: 'Names whose price or score has reached the level you set.' },
+        ]}
+      />
+      <SoloAlertsLine />
+    </>
   );
 }

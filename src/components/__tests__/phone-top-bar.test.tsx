@@ -103,7 +103,7 @@ describe('the unseen-release dot on a phone', () => {
     );
     const dot = await screen.findByTestId('unseen-release-dot');
     expect(byLabel('Account menu').contains(dot)).toBe(true);
-    expect(byLabel('Account menu').getAttribute('aria-description')).toContain('New release notes');
+    expect(screen.getByRole('button', { name: 'Account menu', description: /New release notes/ })).toBeTruthy();
     // Phone only: from 640px the megaphone carries its own dot.
     expect(dot.className).toContain('sm:hidden');
     fireEvent.click(byLabel('Account menu'));

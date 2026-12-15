@@ -7,7 +7,7 @@ import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { ListRow } from '@/components/phone/ListRow';
-import { TickerRow } from '@/components/ScreenKit';
+import { Notice, TickerRow } from '@/components/ScreenKit';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine } from '@/lib/home-words';
@@ -36,7 +36,7 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
   }, [soloMode]);
 
   const card = (sub: string | undefined, children?: React.ReactNode) => (
-    <SimpleSection title="Names you watch" icon={Eye} href="/watchlist" linkLabel="Open watchlist" sub={sub}>
+    <SimpleSection title="Names you watch" icon={Eye} href="/watchlist" linkLabel="Open watchlist" sub={sub} rows={!data.unavailable}>
       {children}
     </SimpleSection>
   );
@@ -51,7 +51,7 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
       </div>
     ));
   }
-  if (data.unavailable && !soloMode) return card(undefined, <div className="text-sm text-accent"><p>Your names did not load.</p><p>This is not an empty list.</p></div>);
+  if (data.unavailable) return card(undefined, <Notice kind="trouble" headline="Your names did not load." lines={['This is not an empty list.']} />);
 
   const signals = new Map(data.signals.map((signal) => [signal.symbol, signal]));
   const symbols = soloMode ? (items ?? []).map((item) => item.symbol) : data.watchlist.map((row) => row.symbol);

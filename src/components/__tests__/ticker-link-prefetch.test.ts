@@ -32,7 +32,7 @@ const OWN: Record<string, number> = {
   // Today's scan has Your list and Portfolio chips, so the same row also lists the reader's own names.
   'components/radar/RadarList.tsx': 1,
   'components/research/ResearchQueueView.tsx': 1,
-  'components/simple/SimpleBook.tsx': 1,
+  'components/simple/SimpleSetups.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,
 };
@@ -48,8 +48,8 @@ const PUBLIC: Record<string, number> = {
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
-  // The small caps list, setup ticker link, and other public ticker link.
-  'components/simple/SimpleHome.tsx': 3,
+  // The public small caps list. Setup rows live in SimpleSetups and can contain personal names.
+  'components/simple/SimpleHome.tsx': 1,
   'components/strategy/StrategyLab.tsx': 2,
 };
 

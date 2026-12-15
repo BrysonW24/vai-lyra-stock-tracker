@@ -1,83 +1,117 @@
-import { PILOT_OPENING } from '@/lib/pilot';
-import { AiGeneratedLabel } from '@/components/AiGeneratedLabel';
-import { Notice } from '@/components/ScreenKit';
-import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
-import { SessionRows } from '@/components/updates/SessionRows';
-import type { PublishedRead } from '@/lib/updates/store';
-import type { SessionView } from '@/lib/updates/session-view';
-import { paragraphs, readMayBeStale, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
-import { sessionLabel } from '@/lib/world/text';
-import { panelClass } from '@/lib/ui';
 import type { ReactNode } from 'react';
+import { AiGeneratedLabel } from '@/components/AiGeneratedLabel';
+import { LocalTime } from '@/components/LocalTime';
+import { Notice, TextAction } from '@/components/ScreenKit';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { SessionRows } from '@/components/updates/SessionRows';
+import { UpdateRow } from '@/components/updates/UpdateRow';
+import { dayLabel, localDayIso } from '@/lib/local-day';
+import { closeOn, isTradingDay, shiftDay, US_MARKET_CALENDAR_END } from '@/lib/market-story/load';
+import { PILOT_OPENING } from '@/lib/pilot';
+import { keepLastWords, splitSentences } from '@/lib/sentences';
+import type { SessionView } from '@/lib/updates/session-view';
+import type { PublishedRead } from '@/lib/updates/store';
+import { paragraphs, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
+import { panelClass } from '@/lib/ui';
 
-/**
- * The market read, as published. With the session's facts to hand (`view`) the figures are drawn as
- * rows and the published blocks fold away; without them the blocks are shown as written. The prose
- * is the part that can be missing, and when it is the page says why instead of leaving a gap.
- */
-export function MarketReadView({ read, available, view, now = new Date() }: { read: PublishedRead | null; available: boolean; view?: SessionView | null; now?: Date }) {
-  const about = (
-    <p>
-      {PILOT_OPENING} A read of the last US session: what moved, and what it did to the setups. It covers the names in this read, which can be fewer than the names the scan scores. The figures come from the
-      engine; the commentary is written by an open-source model and checked against them.
-    </p>
-  );
+/** The same New York holiday and half-day calendar as Market Story. */
+export function sessionDay(now: Date) {
+  const today = localDayIso(now, 'America/New_York');
+  const closed = !isTradingDay(today);
+  let last = !closed && now >= closeOn(today) ? today : shiftDay(today, -1);
+  while (!isTradingDay(last)) last = shiftDay(last, -1);
+  let next = shiftDay(today, 1);
+  while (!isTradingDay(next)) next = shiftDay(next, 1);
+  return { today, last, closed, next: next >= '2026-01-01' && next <= US_MARKET_CALENDAR_END ? next : null };
+}
+
+function ReadRow({ read, closed }: { read: PublishedRead; closed: boolean }) {
+  const parts = paragraphs(read.prose);
+  const sentences = parts.flatMap(splitSentences);
+  if (!sentences.length) return null;
+  const preview = sentences.slice(0, 2).join(' ');
   return (
-    <section className="space-y-3">
-      <PageHeader title="Updates" sub={read ? `US session · ${sessionLabel(read.session)}` : undefined} />
-
-      {!read ? (
-        <>
-          <div className={`${panelClass} p-4 text-sm text-ink-muted`}>
-            {available
-              ? 'No read has been published yet. One is written after each US session closes and appears here once it has been checked.'
-              : 'Updates are not switched on for this deployment.'}
-          </div>
-          <ul className={`${panelClass} px-4`}>
-            <OpeningRow name="About these figures">{about}</OpeningRow>
-          </ul>
-        </>
-      ) : (
-        <ReadBody read={read} view={view} now={now} about={about}>
-          {read.prose ? (
-            <ul className={`${panelClass} px-4`}>
-              <OpeningRow name="Lyra's read" second={paragraphs(read.prose)[0]}>
-                <div className="space-y-3">
-                  <AiGeneratedLabel size={12} />
-                  {paragraphs(read.prose).map((paragraph, index) => (
-                    <p key={index} className="text-sm leading-relaxed text-ink">
-                      {paragraph}
-                    </p>
-                  ))}
-                  <p className="text-xs leading-relaxed text-ink-3">{writerLabel(read)}</p>
-                </div>
-              </OpeningRow>
-            </ul>
-          ) : (
-            <p className="text-sm text-ink-2">{read.proseNote ?? 'Figures only for this session.'}</p>
-          )}
-        </ReadBody>
-      )}
-    </section>
+    <UpdateRow
+      name="Lyra's read"
+      second={closed ? sentences[0] : undefined}
+      preview={closed ? undefined : <p className="leading-[1.4]">{keepLastWords(preview)}</p>}
+    >
+      <div className="space-y-3">
+        <AiGeneratedLabel size={12} />
+        {parts.map((paragraph, index) => (
+          <p key={index} className="text-sub leading-relaxed text-ink">{keepLastWords(paragraph)}</p>
+        ))}
+        {read.writer && <p className="text-xs leading-relaxed text-ink-3">{writerLabel(read)}</p>}
+      </div>
+      <TextAction label="How it works" href="/account/how-it-works" />
+    </UpdateRow>
   );
 }
 
-/** What a published read and Solo's own share: the stale note, the rows and the folded detail. */
-export function ReadBody({ read, view, now, about, children }: { read: PublishedRead; view?: SessionView | null; now: Date; about: ReactNode; children?: ReactNode }) {
+interface MarketReadProps {
+  read: PublishedRead | null | undefined;
+  available: boolean;
+  solo?: boolean;
+  view?: SessionView | null;
+  computedAt?: string;
+  now?: Date;
+  children?: ReactNode;
+  coverage?: ReactNode;
+  afterRows?: ReactNode;
+}
+
+/** Only draw the interactive figures from a matching session. Otherwise keep the original published blocks. */
+export function MarketReadView({ read, available, solo, view, computedAt, now = new Date(), children, coverage, afterRows }: MarketReadProps) {
+  const { today, last, next, closed } = sessionDay(now);
+  const stale = read && read.session < last;
+  const unavailable = solo
+    ? ['Market read: data unavailable.', 'The prices for the last session could not be read.']
+    : available
+      ? ['No read has been published yet.', 'One appears after the US close once it has been checked.']
+      : ['Updates are not switched on here.'];
+  const weekday = read && new Date(`${read.session}T12:00:00Z`).toLocaleDateString('en-AU', { weekday: 'long', timeZone: 'UTC' });
   return (
-    <>
-      {readMayBeStale(read.session, now) && <Notice headline={STALE_READ_NOTE} />}
-      {view ? <SessionRows view={view} /> : <FigureGrid figures={read.figures} />}
-      {children}
-      <ul className={`${panelClass} px-4`}>
-        {view ? (
-          <OpeningRow name="Every figure">
-            <FigureGrid figures={read.figures} />
-          </OpeningRow>
-        ) : null}
-        <OpeningRow name="About these figures">{about}</OpeningRow>
-      </ul>
-    </>
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-[12px]">
+      <PageHeader title="Updates" sub={read ? (closed && !stale ? dayLabel(today) : `US session · ${dayLabel(read.session)}`) : undefined} />
+      {read === undefined ? (
+        <Notice headline="Working out the last session from public prices…" />
+      ) : !read ? (
+        <Notice kind="trouble" headline="Today's read is unavailable right now." lines={unavailable} />
+      ) : stale ? (
+        <Notice kind="trouble" headline="Today's read is unavailable right now." lines={[`The figures below are from ${dayLabel(read.session)}.`]} facts={[STALE_READ_NOTE]} />
+      ) : closed ? (
+        <Notice headline="No US session today." lines={[`These are ${weekday}'s figures.`]} facts={next ? [`Next session ${dayLabel(next)}, 9:30am New York`] : undefined} />
+      ) : null}
+      {read && !view && <FigureGrid figures={read.figures} />}
+      <SessionRows closed={closed} view={view} readRow={read?.prose ? <ReadRow read={read} closed={closed} /> : null}>
+        {children}
+      </SessionRows>
+      {afterRows}
+      <details className="text-xs leading-relaxed text-ink-3">
+        <summary className="min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          Daily closes: Yahoo Finance{computedAt && <>, read <LocalTime iso={computedAt} /></>} · Research,&nbsp;not&nbsp;advice · <span className="text-blue-info underline underline-offset-2">How it works</span>
+        </summary>
+        <div className="space-y-2 text-sub text-ink-2">
+          <p>{PILOT_OPENING}</p>
+          <p>The US session covers the names in this read, which can be fewer than the names the scan scores.</p>
+          {solo ? (
+            <>
+              <p>This copy works the figures out itself from Yahoo Finance daily prices.</p>
+              <p>No model writes commentary here.</p>
+            </>
+          ) : (
+            <>
+              <p>An open-source model writes the commentary.</p>
+              <p>Lyra checks its figures against the engine before publication.</p>
+            </>
+          )}
+          {read && <p>{solo ? 'Prices worked out ' : 'Read published '}<LocalTime iso={read.publishedAt} />.</p>}
+          {read?.proseNote && !read.prose && <p>{read.proseNote}</p>}
+          {coverage}
+          {read && view && <FigureGrid figures={read.figures} />}
+        </div>
+      </details>
+    </section>
   );
 }
 

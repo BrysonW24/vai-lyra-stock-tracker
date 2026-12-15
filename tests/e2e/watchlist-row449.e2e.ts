@@ -18,7 +18,7 @@ test('Solo saved rule shows dated price context and opens its level for editing'
   await expect(row).toContainText('+1.5% today');
   await expect(row).toContainText('as of');
   await expect(row.getByRole('link', { name: /BHP\.AX/ })).toHaveAttribute('href', '/tickers/BHP.AX');
-  await row.getByText('More', { exact: true }).click();
+  await row.getByRole('button', { name: 'BHP.AX details', exact: true }).click();
   await row.getByRole('button', { name: 'Edit watch rule for BHP.AX' }).click();
   const level = page.locator('#watch-rule input[name="targetPrice"]');
   await expect(level).toHaveValue('50');

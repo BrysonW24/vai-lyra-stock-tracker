@@ -19,6 +19,8 @@ export function SimpleSection({
   label,
   children,
   bare = false,
+  rows = false,
+  expandable = false,
 }: {
   title: string;
   icon?: LucideIcon;
@@ -37,34 +39,60 @@ export function SimpleSection({
   children?: ReactNode;
   /** The body draws its own edge and padding (a kit piece such as the mover pair). */
   bare?: boolean;
+  /** Ticker rows carry their own vertical padding and full-width dividers. */
+  rows?: boolean;
+  /** Tap the title to see saved names. The separate arrow still opens the full page. */
+  expandable?: boolean;
 }) {
-  return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className={`flex min-h-[52px] items-center gap-3 py-1 pl-3 pr-1 ${(children || label) && !bare ? 'border-b border-line' : ''}`}>
-        {icon ? <IconTile icon={icon} group={group} /> : null}
-        <div className="min-w-0 flex-1 py-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold leading-snug text-ink">{title}</h2>
-            {chip}
-          </div>
-          {sub ? <p className="text-xs text-ink-3">{sub}</p> : null}
+  const heading = (
+    <>
+      {icon ? <IconTile icon={icon} group={group} /> : null}
+      <div className="min-w-0 flex-1 py-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-body font-semibold leading-[1.4] text-ink">{title}</h2>
+          {chip}
         </div>
-        {href && (
-          <Link
-            href={href}
-            title={linkLabel ?? 'See all'}
-            className="grid min-h-11 min-w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink"
-          >
-            <ChevronRight size={ICON.body} strokeWidth={ICON.stroke} aria-hidden />
-            <span className="sr-only">{linkLabel ?? 'See all'}</span>
-          </Link>
-        )}
+        {sub ? <p className="text-xs text-ink-3">{sub}</p> : null}
       </div>
-      {bare ? children : (children || label) && (
-        <div className="px-4 py-2">
-          {label}
-          {children}
-        </div>
+    </>
+  );
+  const arrow = href && (
+    <Link
+      href={href}
+      title={linkLabel ?? 'See all'}
+      className={`grid min-h-11 min-w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink ${expandable ? 'absolute right-[2px] top-1' : chip ? '' : 'after:absolute after:inset-0'}`}
+    >
+      <ChevronRight size={ICON.small} strokeWidth={ICON.stroke} aria-hidden />
+      <span className="sr-only">{linkLabel ?? 'See all'}</span>
+    </Link>
+  );
+  const body = bare ? children : (children || label) && (
+    <div className={rows ? 'px-4 [&>ul]:-mx-4 [&>ul>li]:px-4' : 'px-4 py-2'}>
+      {label}
+      {children}
+    </div>
+  );
+  const header = 'flex min-h-[52px] items-center gap-3 pl-4';
+  return (
+    <section className="terminal-panel relative overflow-hidden rounded-panel">
+      {expandable ? (
+        <>
+          <details>
+            <summary className={`${header} cursor-pointer list-none pr-[46px] [&::-webkit-details-marker]:hidden`}>
+              {heading}
+            </summary>
+            <div className="border-t border-line">{body}</div>
+          </details>
+          {arrow}
+        </>
+      ) : (
+        <>
+          <div className={`${header} relative pr-[2px] ${(children || label) && !bare ? 'border-b border-line' : ''}`}>
+            {heading}
+            {arrow}
+          </div>
+          {body}
+        </>
       )}
     </section>
   );

@@ -41,7 +41,7 @@ export function WatchlistSource({ closeDay, soloMode }: { closeDay: string | nul
   const { source, href } = watchlistSource({ closeDay, formMore, soloMode });
   return (
     <div className="px-1" data-watchlist-source>
-      <SourceLine source={source} href={href} />
+      <SourceLine words={`${source}.`} href={href} />
     </div>
   );
 }

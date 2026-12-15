@@ -1,99 +1,112 @@
-import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
-import { HeadlineFigure, ICON, PlainRow, Tag, TickerRow } from '@/components/ScreenKit';
-import { OpeningRow } from '@/components/ScreenKitForms';
+import type { ReactNode } from 'react';
+import { Target } from 'lucide-react';
+import { HeadlineFigure, PlainRow, TextAction, TickerRow } from '@/components/ScreenKit';
+import { MoverPair, type Mover } from '@/components/ScreenKitCards';
+import { UpdateRow } from '@/components/updates/UpdateRow';
 import { formatMove } from '@/lib/updates/flat-band';
 import type { SessionView, ViewName } from '@/lib/updates/session-view';
-import { panelClass, statLabelClass } from '@/lib/ui';
+import { panelClass } from '@/lib/ui';
 
-const STRONG_SHOWN = 8;
-
-const subtitle = (name: ViewName) => (name.company ? `${name.company} · ${name.group}` : name.group);
 const tickerHref = (symbol: string) => `/tickers/${encodeURIComponent(symbol)}`;
+const card = `${panelClass} px-[16px] [&>li>a]:py-[2px]`;
 
-/** The session as a figure, the strong setups as rows, then moves and groups folded. */
-export function SessionRows({ view }: { view: SessionView }) {
-  const fresh = view.strong.filter((name) => name.isNew).length;
-  const changes = [fresh ? `${fresh} new` : '', view.left.length ? `${view.left.length} left` : ''].filter(Boolean).join(' · ');
-  const rows = [
-    ...view.strong.slice(0, STRONG_SHOWN).map((name) => ({ name, mark: name.isNew ? 'New' : null })),
-    ...view.left.map((name) => ({ name, mark: 'Left' })),
-  ];
-  const moveRow = (name: ViewName & { move: number }) => (
-    <TickerRow key={name.symbol} symbol={name.symbol} company={subtitle(name)} value={formatMove(name.move)} tone={name.move > 0 ? 'up' : 'down'} href={tickerHref(name.symbol)} />
-  );
+// The closed row uses the short labels in the phone design. The open list keeps each full group.
+const shortGroup: Record<string, string> = { Semiconductors: 'Chips', 'Cloud and data': 'Cloud' };
+
+const mover = (name: ViewName & { move: number }): Mover => ({
+  ...name,
+  move: formatMove(name.move),
+  tone: name.move > 0 ? 'up' : 'down',
+  href: tickerHref(name.symbol),
+});
+
+function MovesAndGroups({ view }: { view: SessionView }) {
   const [best] = view.rises;
   const [worst] = view.falls;
   const top = view.groups[0];
   const bottom = view.groups.length > 1 ? view.groups[view.groups.length - 1] : undefined;
-
   return (
     <>
-      {view.middle !== null && (
-        <div className={`${panelClass} p-4`}>
+      {(best || worst) && (
+        <UpdateRow
+          name="Biggest moves"
+          second={[best ? `Up to ${formatMove(best.move)}` : '', worst ? `down to ${formatMove(worst.move)}` : ''].filter(Boolean).join(' · ')}
+        >
+          <TextAction label={`Among ${view.names} names`} ariaLabel={`Among ${view.names} names, open Radar`} href="/radar" />
+          <div className="-mx-[16px]">
+            <MoverPair up={view.rises.map(mover)} down={view.falls.map(mover)} />
+          </div>
+        </UpdateRow>
+      )}
+      {top && (
+        <UpdateRow name="By group" second={[top, bottom].map((group) => (group ? `${shortGroup[group.name] ?? group.name} ${formatMove(group.mean)}` : '')).filter(Boolean).join(' · ')}>
+          <p className="text-xs text-ink-3">Average move</p>
+          <ul className="divide-y divide-line">
+            {view.groups.map((group) => (
+              <PlainRow key={group.name} name={group.name} value={formatMove(group.mean)} tone={group.mean > 0 ? 'up' : group.mean < 0 ? 'down' : 'flat'} />
+            ))}
+          </ul>
+        </UpdateRow>
+      )}
+    </>
+  );
+}
+
+/** Only changes at this close belong here. Radar still opens the full list, including names that stayed strong. */
+function SetupChanges({ view, closed }: { view: SessionView; closed: boolean }) {
+  const fresh = view.strong.filter((name) => name.isNew);
+  const changes = [fresh.length ? `${fresh.length} new` : '', view.left.length ? `${view.left.length} left` : ''].filter(Boolean).join(' · ') || 'No changes';
+  const names = [
+    ...fresh.map((name) => ({ name, mark: 'New' })),
+    ...view.left.map((name) => ({ name, mark: 'Left' })),
+  ].map(({ name, mark }) => (
+    <TickerRow
+      key={name.symbol}
+      symbol={name.symbol}
+      company={[name.company, name.group].filter(Boolean).join(' · ')}
+      score={name.score}
+      word={mark === 'New' && name.score >= 75}
+      sub={mark}
+      prefetch={false}
+      href={tickerHref(name.symbol)}
+    />
+  ));
+  return closed && names.length ? (
+    <UpdateRow name="Strong setups" second={changes}>
+      <ul>{names}</ul>
+      <TextAction label="Open Radar" href="/radar" />
+    </UpdateRow>
+  ) : (
+    <>
+      <PlainRow name="Strong setups" icon={Target} group="research" second={changes} href="/radar" chevron />
+      {names}
+    </>
+  );
+}
+
+/** The weekend layout condenses the same rows into one card. The streamed world board sits before the briefing. */
+export function SessionRows({ view, closed, readRow, children }: { view?: SessionView | null; closed: boolean; readRow?: ReactNode; children?: ReactNode }) {
+  const changes = view && <SetupChanges view={view} closed={closed} />;
+  return (
+    <>
+      {view && view.middle !== null && (
+        <div className={`${panelClass} p-[16px]`}>
           <HeadlineFigure
             label="Middle move"
             value={formatMove(view.middle)}
-            note={`${view.up} higher · ${view.down} lower${view.flat ? ` · ${view.flat} flat` : ''} · ${view.names} names read`}
+            change={`${view.up} higher · ${view.down} lower`}
+            note={`${view.names} ${view.names === 1 ? 'name' : 'names'} read`}
           />
         </div>
       )}
-
-      <section className={`${panelClass} px-4`} aria-labelledby="strong-setups">
-        <div className="flex items-center justify-between gap-2 border-b border-line">
-          <h2 id="strong-setups" className={statLabelClass}>
-            Strong setups
-          </h2>
-          <span className="ml-auto text-xs text-ink-3">{changes}</span>
-          <Link href="/radar" className="-mr-2 grid min-h-11 min-w-11 place-items-center text-ink-2">
-            <ChevronRight size={ICON.body} strokeWidth={ICON.stroke} aria-hidden />
-            <span className="sr-only">Open radar</span>
-          </Link>
-        </div>
-        {rows.length ? (
-          <ul>
-            {rows.map(({ name, mark }) => (
-              <TickerRow
-                key={name.symbol}
-                symbol={name.symbol}
-                company={subtitle(name)}
-                score={name.score}
-                word={mark !== 'Left'}
-                note={mark ? <Tag kind={mark === 'New' ? 'good' : 'caution'}>{mark}</Tag> : null}
-                href={tickerHref(name.symbol)}
-              />
-            ))}
-            {view.strong.length > STRONG_SHOWN ? <PlainRow name={`${view.strong.length - STRONG_SHOWN} more strong`} value="Radar" href="/radar" /> : null}
-          </ul>
-        ) : (
-          <p className="py-3 text-sm text-ink-2">No strong setups at this close.</p>
-        )}
-      </section>
-
-      {(best || worst || top) && (
-        <ul className={`${panelClass} px-4`}>
-          {(best || worst) && (
-            <OpeningRow
-              name="Biggest moves"
-              second={[best ? `Up to ${formatMove(best.move)}` : '', worst ? `down to ${formatMove(worst.move)}` : ''].filter(Boolean).join(' · ')}
-            >
-              {view.rises.length ? <h3 className={statLabelClass}>Up</h3> : null}
-              <ul>{view.rises.map(moveRow)}</ul>
-              {view.falls.length ? <h3 className={`${statLabelClass} mt-2`}>Down</h3> : null}
-              <ul>{view.falls.map(moveRow)}</ul>
-            </OpeningRow>
-          )}
-          {top && (
-            <OpeningRow name="By group" second={[top, bottom].map((group) => (group ? `${group.name} ${formatMove(group.mean)}` : '')).filter(Boolean).join(' · ')}>
-              <ul>
-                {view.groups.map((group) => (
-                  <PlainRow key={group.name} name={group.name} value={formatMove(group.mean)} tone={group.mean > 0 ? 'up' : group.mean < 0 ? 'down' : 'flat'} />
-                ))}
-              </ul>
-            </OpeningRow>
-          )}
-        </ul>
-      )}
+      {!closed && readRow && <ul className={card}>{readRow}</ul>}
+      {!closed && changes && <ul className={card}>{changes}</ul>}
+      <ul className={`${card} empty:hidden`}>
+        {closed && readRow}
+        {closed && changes}
+        {view && <MovesAndGroups view={view} />}
+        {children}
+      </ul>
     </>
   );
 }

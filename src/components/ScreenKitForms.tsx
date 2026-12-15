@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Action, ICON, IconTile, Notice, Tag, TextAction, type TileGroup } from '@/components/ScreenKit';
+import { useModalDialog } from '@/components/useModalDialog';
 import { Toggle } from '@/components/Toggle';
 
 /**
@@ -16,13 +17,16 @@ import { Toggle } from '@/components/Toggle';
  * other placeholders stay small). 48px tall (sign in, setup), or 44px compact (Watchlist, alerts). Focus is a
  * 1.5px blue border in a 4px blue-tint ring; an error keeps a 1.5px red border.
  */
-const FIELD = 'w-full rounded-control bg-panel px-[12px] text-body text-ink outline-none transition placeholder:text-body focus:ring-4 focus:ring-blue-tint';
+const FIELD = 'min-w-0 w-full rounded-control bg-panel px-[12px] text-body text-ink outline-none transition placeholder:text-body focus:ring-4 focus:ring-blue-tint';
 const FIELD_TALL = 'h-[48px]';
 /** The Watchlist and alerts renders' .field: a 44px box, what is typed in semibold, the example not. */
-const FIELD_COMPACT = 'h-11 font-semibold placeholder:font-normal';
+const FIELD_COMPACT = 'max-[375px]:px-2 h-11 font-semibold placeholder:font-normal';
 const FIELD_CALM = 'border border-line-strong focus:border-[1.5px] focus:border-blue';
 const FIELD_ERROR = 'border-[1.5px] border-negative';
 const LABEL = 'mb-[4px] block text-sub font-semibold text-ink';
+// The same controls on forms that keep a native input for parsing and paste handling.
+export const compactFieldClass = `${FIELD} ${FIELD_COMPACT} ${FIELD_CALM}`;
+export const fieldLabelClass = LABEL;
 const HINT = 'mt-1 block text-xs text-ink-3';
 const ERROR = 'mt-1 block text-xs text-negative-soft';
 
@@ -171,7 +175,7 @@ export function TextField({
   const id = useId();
   const note = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div>
+    <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : LABEL}>
         {label}
       </label>
@@ -313,6 +317,7 @@ export function Chips<T extends string>({
  */
 export function OpeningRow({
   name,
+  preview,
   children,
   open,
   second,
@@ -323,6 +328,8 @@ export function OpeningRow({
   name: string;
   children: ReactNode;
   open?: boolean;
+  /** A preview below the header, replaced by the full content when open. */
+  preview?: ReactNode;
   /** A line under the name while closed. */
   second?: string;
   icon?: LucideIcon;
@@ -341,7 +348,7 @@ export function OpeningRow({
   );
   return (
     <li className="border-b border-line last:border-b-0">
-      <details open={open} className="group">
+      <details open={open} className="group peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon ? (
             <span className="flex min-w-0 items-center gap-[12px]">
@@ -355,6 +362,7 @@ export function OpeningRow({
         </summary>
         <div className="pb-3 text-sm text-ink-2">{children}</div>
       </details>
+      {preview ? <div className="pb-[12px] text-sub text-ink-2 peer-open:hidden">{preview}</div> : null}
     </li>
   );
 }
@@ -362,19 +370,14 @@ export function OpeningRow({
 /** A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it. */
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const id = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const container = useRef<HTMLDivElement>(null);
+  useModalDialog({ open, container, onEscape: onClose });
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
       <div
+        ref={container}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}

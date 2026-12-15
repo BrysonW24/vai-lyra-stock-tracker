@@ -40,7 +40,11 @@ describe('holding card order', () => {
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
     const row = container.querySelector('[data-view="list"] > li')!;
-    const opened = row.querySelector('details')!;
+    const opener = within(row as HTMLElement).getByRole('button', { name: 'NVDA details' });
+    const opened = document.getElementById(opener.getAttribute('aria-controls')!)!;
+    expect(opened.hidden).toBe(true);
+    fireEvent.click(opener);
+    expect(opened.hidden).toBe(false);
     const face = row.textContent!.replace(opened.textContent!, '');
     const [weight, gain, tag] = ['of book', 'since bought', 'Plan: level $90'].map((words) => face.indexOf(words));
     expect(weight).toBeGreaterThan(-1);
@@ -49,7 +53,7 @@ describe('holding card order', () => {
     // The full sentence waits in the opened row, beside the button that edits the plan.
     expect(face).not.toContain('Above your level');
     expect(opened.textContent).toContain('Above your level of $90.00');
-    expect(within(opened).getByRole('button', { name: 'Edit plan' })).toBeTruthy();
+    expect(within(opened).getByRole('button', { name: 'Edit plan for NVDA' })).toBeTruthy();
     // The ticker link is the name alone: the plan is not read with it, and tapping it does not leave the page.
     const link = row.querySelector('a')!.textContent!;
     expect(link).not.toContain('Above your level');
@@ -63,7 +67,11 @@ describe('asking for a plan', () => {
     const data = { portfolio: [holding, { ...holding, symbol: 'MSFT' }], signals: [], mode: 'supabase', generatedFrom: 'supabase', latestRun: { timeframe: '1h' } } as unknown as DashboardData;
     const { container } = render(<PortfolioView data={data} />);
     await waitFor(() => expect(screen.getAllByText(/Above your level of/).length).toBeGreaterThan(0));
-    const ask = (index: number) => fireEvent.click(container.querySelectorAll('[data-view="list"] > li')[index].querySelector('details button')!);
+    const ask = (index: number) => {
+      const row = within(container.querySelectorAll<HTMLElement>('[data-view="list"] > li')[index]);
+      fireEvent.click(row.getByRole('button', { name: index === 0 ? 'NVDA details' : 'MSFT details' }));
+      fireEvent.click(row.getByRole('button', { name: index === 0 ? 'Edit plan for NVDA' : 'Add plan for MSFT' }));
+    };
     // There is no plans section to open: the plan shows for the holding a row asks about, and Done closes it.
     const plans = () => container.querySelector('[data-card="plans"]') as HTMLElement;
     expect(plans().hidden).toBe(true);

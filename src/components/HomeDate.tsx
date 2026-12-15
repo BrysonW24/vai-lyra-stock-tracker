@@ -6,8 +6,8 @@ import { useEffect, useState } from 'react';
 export function HomeDate() {
   const [date, setDate] = useState('');
   useEffect(() => {
-    setDate(new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }));
+    setDate(new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''));
   }, []);
   // The height is kept before the date is read, so the row never jumps.
-  return <p className="flex min-h-11 items-center text-xs text-ink-2">{date}</p>;
+  return <p className="flex min-h-11 items-center text-sub text-ink-3">{date}</p>;
 }

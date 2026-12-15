@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, Clock, Eye, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { WhoCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { loadProfile } from '@/lib/account';
 import { loadDeviceProfile } from '@/lib/preferences/device';
@@ -96,9 +97,7 @@ export function AccountHub() {
   return (
     <div className="mx-auto max-w-xl space-y-3">
       <PageHeader title="Account" />
-      <ListCard>
-        <PlainRow name={`${profile.avatar} ${name}`} value={status} />
-      </ListCard>
+      <WhoCard avatar={profile.avatar} name={name} status={status} />
       <Card
         label="Your settings"
         group="desk"

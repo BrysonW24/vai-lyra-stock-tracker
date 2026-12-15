@@ -24,14 +24,14 @@ describe('the Simple watchlist row leads with the level bar (A5)', () => {
   it('draws the bar and says the engine gap before the setup score', () => {
     const row = card({ ...sample, symbol: 'MSFT', currentPrice: 103, targetBuyZone: 100, distanceToTarget: 3, levelUnchecked: false, priceFinal: true });
     const gap = row.querySelector('[data-level-gap]') as HTMLElement;
-    expect(gap.textContent).toContain('3.0% above your $100.00 level · last close');
-    expect(gap.querySelector('.bg-line')).toBeTruthy();
+    expect(gap.textContent).toContain('3% above your $100 level');
+    expect(gap.querySelector('[aria-label]')?.getAttribute('aria-label')).toContain('3.0 percent above your $100.00 level, as of last close');
     expect(row.textContent!.indexOf('above your')).toBeLessThan(row.textContent!.indexOf('Score '));
   });
 
   it('shows the engine figure, not a second sum of its own', () => {
     const row = card({ ...sample, symbol: 'MSFT', currentPrice: 103, targetBuyZone: 100, distanceToTarget: 2.5, levelUnchecked: false });
-    expect(row.querySelector('[data-level-gap]')?.textContent).toContain('2.5% above');
+    expect(row.querySelector('[data-level-gap] [aria-label]')?.getAttribute('aria-label')).toContain('2.5 percent above');
   });
 
   it('keeps the words for a score-only rule or an unchecked level', () => {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HomeAwards } from '@/components/simple/SimpleAwards';
 import { AllWidgets, type SimpleHomeProps } from './home-widgets';
 import { demoDashboardData } from '@/lib/demo-data';
 import { GOV_AWARDS } from '@/lib/gov-awards';
@@ -33,9 +34,32 @@ const live = {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('Simple Home award and theme context', () => {
+  it('caps the optional awards request and never treats a timeout as an empty feed', async () => {
+    vi.useFakeTimers();
+    const request = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', request);
+    render(<HomeAwards />);
+    expect(screen.getByText('Checking USAspending')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    expect(request.mock.calls[0][1].signal?.aborted).toBe(true);
+    expect(screen.getByText('Awards did not load.')).toBeTruthy();
+    expect(screen.queryByText('No award records available.')).toBeNull();
+  });
+
+  it('uses the live award and read time after the reader enables the widget', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, source: 'live', awards: [live], fetchedAt: '2026-12-10T20:00:00Z' }),
+    }));
+    render(<HomeAwards />);
+    expect(await screen.findByText('Example recipient')).toBeTruthy();
+    expect(screen.getByText(/USAspending check/)).toBeTruthy();
+  });
+
   it('shows the real award source, currency, date, age and fetch date distinctly', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-11T00:00:00Z'));

@@ -73,9 +73,9 @@ test.describe('someone already set up', () => {
     await page.locator('#watch-rule').getByLabel('Ticker', { exact: true }).fill('AMD');
     await page.locator('#watch-rule').getByLabel(/^Price level/).fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    // The row names the level in its rule ("at or under your $460.00 level") and, once the price is read, in the bar.
+    // The compact gap bar formats a whole-dollar level without the cents.
     const row = page.locator('[data-watch-list] > li', { hasText: 'AMD' });
-    const level = /(target|your) \$460\.00/;
+    const level = /your \$460 level/;
     await expect(row).toContainText(level);
 
     await page.reload();
@@ -94,12 +94,11 @@ test.describe('someone already set up', () => {
     await page.getByRole('button', { name: 'Add holding' }).click();
 
     const remove = page.getByRole('button', { name: 'Remove AMD' }).filter({ visible: true }).first();
-    // On a phone, Remove sits behind the holding's More.
-    const openMore = () => page.locator('[data-view="list"] > li').filter({ hasText: 'AMD' }).locator('summary').click();
-    await openMore();
+    const openHolding = () => page.getByRole('button', { name: 'AMD details', exact: true }).click();
+    await openHolding();
     await expect(remove).toBeVisible();
     await page.reload();
-    await openMore();
+    await openHolding();
     await expect(remove).toBeVisible();
 
     await remove.click();

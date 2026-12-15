@@ -6,9 +6,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
-import { X, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Gauge, KeyRound, Loader2, Newspaper, RotateCcw, Sparkles, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
+import { X, ArrowUp, ArrowUpRight, Check, ChevronDown, ChevronRight, Gauge, KeyRound, Loader2, Newspaper, RotateCcw, SquarePen, Star, TrendingUp, Undo2 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
-import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, kitLabelClass } from '@/components/ScreenKit';
+import { Action, GroupLabel, ICON, IconTile, ListCard, Notice, PlainRow, TickerRow, kitLabelClass } from '@/components/ScreenKit';
 import { SwitchRow, TextField } from '@/components/ScreenKitForms';
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
@@ -17,6 +17,7 @@ import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/li
 import { NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
 import { Sentences } from '@/components/Sentences';
+import { AnswerCard, NextSteps } from '@/components/ScreenKitCards';
 import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
@@ -87,7 +88,14 @@ const positiveDraft = (value?: string): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
+interface AnswerRow {
+  symbol: string;
+  company?: string;
+  score: number;
+}
+
 interface ChatMessage {
+  rows?: AnswerRow[];
   role: 'user' | 'assistant';
   content: string;
   action?: ProposedAction;
@@ -389,16 +397,18 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       // key, an account, or has switched on "Include my book". The route applies the same rule.
       const tradesShared = hasOwnKey || runtime?.authenticated === true || (soloMode && !bookWithheld);
       if (!figuresAvailable) bumpAiUsage();
+      const turns = tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []);
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
+        body: JSON.stringify({ messages: turns.map(({ role, content }) => ({ role, content })), ai: freeOnly ? { ...ai, apiKey: '' } : ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
         text?: string;
         reason?: string;
         suggestions?: string[];
+        rows?: AnswerRow[];
         action?: ProposedAction | null;
         figuresOnly?: boolean;
         answeredBy?: string;
@@ -417,6 +427,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           {
             role: 'assistant',
             content: data.text as string,
+            rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             action,
             actionStatus: action ? 'proposed' : undefined,
             ...typed,
@@ -579,7 +590,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         disabled={limitReached}
         aria-label="Message to Lyra"
         placeholder={limitReached ? `Back at ${backAt}` : empty ? 'Ask a question' : 'Ask a follow-up'}
-        className="max-h-28 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-base leading-snug text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
+        className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
       />
       <button
         type="button"
@@ -782,9 +793,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         }}
       >
         {/* Header */}
-        <div className="flex items-center gap-3 px-4 py-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+        <div className="flex items-center gap-[12px] px-[16px] py-[12px]" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
           <BrandLogo size={32} />
-          <p className="min-w-0 flex-1 text-xl font-bold tracking-tight text-ink">Ask Lyra</p>
+          <p className="min-w-0 flex-1 text-title font-bold tracking-tight text-ink">Ask Lyra</p>
           {messages.length > 0 && (
             <button
               type="button"
@@ -839,9 +850,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   <ul className={`${panelClass} overflow-hidden`}>
                     {starters.map(({ q, icon, group }) => (
                       <li key={q} className="border-b border-line last:border-b-0">
-                        <button type="button" onClick={() => send(q)} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-1.5 text-left transition hover:bg-blue-tint">
+                        <button type="button" onClick={() => send(q)} className="flex min-h-[52px] w-full items-center gap-[12px] px-[16px] py-1.5 text-left transition hover:bg-blue-tint">
                           <IconTile icon={icon} group={group} />
-                          <span className="min-w-0 flex-1 text-base font-semibold leading-snug text-ink">{q}</span>
+                          <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink">{q}</span>
                           <ChevronRight aria-hidden size={ICON.small} className="shrink-0 text-ink-3" />
                         </button>
                       </li>
@@ -877,15 +888,19 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   </div>
                 ) : (
                   <div key={i} className="space-y-3">
-                    <div className={`${panelClass} min-w-0 p-4 text-base leading-relaxed text-ink [overflow-wrap:anywhere]`}>
-                      <RichText text={m.content} />
+                    <AnswerCard
+                      rows={m.rows?.map(({ symbol, company, score }) => (
+                        <TickerRow key={symbol} symbol={symbol} company={company} score={score} word={false} />
+                      ))}
+                    >
+                      <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
                       {m.freeStandIn && (
                         <p className="mt-1.5 text-xs text-ink-dim">
                           The hosted model could not answer, so Lyra&apos;s free open-source model (hosted by Cloudflare or Groq) wrote this reply.
                         </p>
                       )}
-                    </div>
+                    </AnswerCard>
                     {m.action && m.actionStatus !== 'dismissed' && actionBlock(m, i, m.action)}
                   </div>
                 ),
@@ -939,20 +954,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {status === 'idle' && messages.length > 0 && suggestions.length > 0 && (
                 <div className="space-y-2">
                   <GroupLabel>Next</GroupLabel>
-                  <div className="flex flex-wrap gap-2">
-                    {/* Every suggestion is a follow-up question: the render's "Ask" chip, blue with a spark. */}
-                    {suggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => send(s)}
-                        className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full bg-blue-tint px-3.5 py-1.5 text-left text-sm font-medium text-blue-info"
-                      >
-                        <Sparkles aria-hidden size={ICON.small} className="shrink-0" />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{s}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <NextSteps steps={suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }))} />
                 </div>
               )}
             </div>
