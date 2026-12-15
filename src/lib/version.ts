@@ -23,6 +23,32 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.342.0',
+    date: '2026-12-15',
+    title: 'Building blocks for the new Home',
+    highlights: [
+      'What moved can show the names that rose beside the names that fell, each one tap from its page.',
+      'A tidy card for one offer at a time, such as getting Lyra on Telegram, with a close button.',
+    ],
+  },
+  {
+    version: '0.341.0',
+    date: '2026-12-15',
+    title: 'Tidier Watchlist and Portfolio rows',
+    highlights: [
+      'Each name reads as one short line of figures under its logo, the same way on both screens.',
+      'The Watchlist ticker box hint now fits on a phone.',
+    ],
+  },
+  {
+    version: '0.340.0',
+    date: '2026-12-15',
+    title: 'The setup count appears once',
+    highlights: [
+      'Signed in, the Finish setting up total no longer jumps as Home loads.',
+    ],
+  },
+  {
     version: '0.339.0',
     date: '2026-12-14',
     title: 'One setup row when you are signed in',

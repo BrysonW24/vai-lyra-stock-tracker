@@ -6,6 +6,32 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.342.0] - 2026-12-15
+
+Building blocks for the new Home.
+
+### Changed
+
+- What moved can show the names that rose beside the names that fell, each one tap from its page.
+- A tidy card for one offer at a time, such as getting Lyra on Telegram, with a close button.
+
+## [0.341.0] - 2026-12-15
+
+Tidier Watchlist and Portfolio rows.
+
+### Changed
+
+- Each name reads as one short line of figures under its logo, the same way on both screens.
+- The Watchlist ticker box hint now fits on a phone.
+
+## [0.340.0] - 2026-12-15
+
+The setup count appears once.
+
+### Changed
+
+- Signed in, the Finish setting up total no longer jumps as Home loads.
+
 ## [0.339.0] - 2026-12-14
 
 One setup row when you are signed in.
@@ -5500,7 +5526,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.339.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.342.0...HEAD
+[0.342.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.341.0...v0.342.0
+[0.341.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.340.0...v0.341.0
+[0.340.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.339.0...v0.340.0
 [0.339.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.338.0...v0.339.0
 [0.338.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.337.0...v0.338.0
 [0.337.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.336.0...v0.337.0
