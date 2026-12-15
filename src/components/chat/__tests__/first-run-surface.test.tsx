@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The chat's first-run surface (row 511): header, disclosure, starters, accessibility and the withheld-book chips. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 
@@ -37,6 +37,18 @@ describe('ChatWidget first-run surface, book kept on the device', () => {
     expect(screen.getByText('Start here')).toBeTruthy();
     expect(screen.queryByText('Watchlist')).toBeNull();
     expect(container.textContent).not.toMatch(/Lyra answers only from your data/);
+  });
+
+  it('makes the command guide visible before typing a question and from a discovery answer', async () => {
+    boot(false);
+    const { container } = render(<ChatWidget open onClose={() => {}} />);
+    fireEvent.click(await screen.findByText('What can I do?'));
+    expect(screen.getByText('Browse Telegram commands').closest('a')?.getAttribute('href')).toBe('/telegram#commands');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, text: 'Try /today.', guide: 'telegram' })));
+    fireEvent.change(screen.getByLabelText('Message to Lyra'), { target: { value: 'What can I do?' } });
+    fireEvent.click(screen.getByLabelText('Send'));
+    await screen.findByText('Try /today.');
+    expect(container.querySelector('a[href="/telegram#commands"]')).toBeTruthy();
   });
 
   it('is announced to a screen reader and the box is labelled', async () => {

@@ -238,6 +238,9 @@ export interface DeliveryRecord {
 /** High-risk inbound commands require an exact pending-approval match - never free-form.
  * 'stop' (also the bare word STOP) ends a briefing subscription for the chat. */
 export type InboundCommand =
+  | 'connect'
+  | 'briefing'
+  | 'alerts'
   | 'status'
   | 'portfolio'
   | 'watchlist'
