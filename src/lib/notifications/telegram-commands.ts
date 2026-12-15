@@ -5,7 +5,7 @@
  * Every string here is untrusted user input: it is matched against a fixed table, and a /start
  * argument is bounded data handed to a lookup - never interpreted, never logged.
  */
-import { commandMap } from './telegram-menu';
+import { asksForGuide, commandMap } from './telegram-menu';
 import type { InboundCommand } from './types';
 
 const COMMAND_MAP = commandMap('account') as ReadonlyMap<string, InboundCommand>;
@@ -22,7 +22,7 @@ export type ParsedMessage =
 
 export function parseMessage(text: string): ParsedMessage {
   const trimmed = text.trim();
-  if (trimmed === '/' || /^help[.!?]?$/i.test(trimmed)) return { kind: 'command', command: 'help', args: '' };
+  if (asksForGuide(trimmed) || trimmed === '/' || /^help[.!?]?$/i.test(trimmed)) return { kind: 'command', command: 'help', args: '' };
   if (!trimmed.startsWith('/')) {
     // "Stop." or "STOP!" is still the bare word; "Stop?" is a question (the morning guide talks about
     // the stops a reader set) and a sentence that merely contains the word is not one either.

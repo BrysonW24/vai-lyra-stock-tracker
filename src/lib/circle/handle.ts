@@ -394,7 +394,9 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'help':
       // Also gives anyone who joined before the menu existed theirs.
       await io.setMenu?.(message.chatId, member.role);
-      await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT);
+      await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT, io.appUrl?.startsWith('https://') ? {
+        replyMarkup: { inline_keyboard: [[{ text: 'Browse commands', url: new URL('/telegram#commands', io.appUrl).href }]] },
+      } : undefined);
       return;
     case 'why':
       await reply(whyThisText(member));

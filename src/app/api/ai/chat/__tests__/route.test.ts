@@ -90,6 +90,22 @@ describe('POST /api/ai/chat with the free pool', () => {
     mocks.answerWith.mockResolvedValue({ ok: true, text: 'The scan is mixed today.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
   });
 
+  it.each(['What can Lyra do?', 'What can you do for me?', 'What can I do on Telegram?', 'What’s available to me?', 'Show me the Telegram commands', 'What commands are available?', '/help'])('explains access without a provider call for %s', async (q) => {
+    const reply = await ask(q);
+    expect(reply).toMatchObject({ ok: true, guide: 'telegram' });
+    expect(reply.text).toContain('/today');
+    expect(reply.text).toContain('/connect');
+    expect(reply.text).toContain('/topics');
+    expect(reply.action).toBeUndefined();
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('leaves questions about a specific screen or company with the research assistant', async () => {
+    await ask('What can I do on this page?', { screen: '/trades' });
+    await ask('What can Lyra do with my NVDA position?');
+    expect(mocks.answerWith).toHaveBeenCalledTimes(2);
+  });
+
   describe('delivery help on Notification limits', () => {
     const page = { screen: '/account/notifications' };
     const accountEnv = { ...env };

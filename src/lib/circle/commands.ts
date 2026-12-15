@@ -17,7 +17,7 @@
  * pairing - while /pause pauses the circle's reads only.
  */
 import { isCheckInItem, type CheckInItem } from '@/lib/preferences/check-in';
-import { commandMap } from '@/lib/notifications/telegram-menu';
+import { asksForGuide, commandMap } from '@/lib/notifications/telegram-menu';
 import { demoDashboardData } from '@/lib/demo-data';
 import { SCANNED_NAMES } from '@/lib/sec/names';
 import { QUOTE_SYMBOL_RE, YAHOO_SUFFIXES } from '@/lib/world/fetch';
@@ -132,6 +132,7 @@ const STOP_WORDS = new Set(['STOP', 'UNSUBSCRIBE', 'CANCEL']);
 
 export function parseCircleMessage(text: string): CircleCommand {
   const trimmed = text.trim().slice(0, MAX_TEXT_CHARS);
+  if (asksForGuide(trimmed) || trimmed === '/') return { kind: 'help' };
   if (!trimmed.startsWith('/')) {
     if (STOP_WORDS.has(trimmed.replace(/[\s.!]+$/u, '').toUpperCase())) return { kind: 'stop' };
     return { kind: 'ask', text: trimmed };

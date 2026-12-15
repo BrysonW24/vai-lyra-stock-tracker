@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { env } from '@/lib/env';
+import { asksForGuide } from '@/lib/notifications/telegram-menu';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
@@ -193,6 +194,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram. For delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
+      });
+    }
+
+    const guide = last?.role === 'user' ? asksForGuide(last.content) : null;
+    if (guide) {
+      return NextResponse.json({
+        ok: true,
+        guide: 'telegram',
+        text: [
+          ...(guide === 'lyra' ? ['Ask me to explain a score, compare signals or find upcoming events. Try “What moved the market today?”'] : []),
+          'On Telegram, send /today for the latest market read or /status to check your connection. Neither needs a Lyra account.',
+          soloMode ? 'For personal alerts, use /connect with an account on the main Lyra site. Solo cannot send alerts.' : 'Link your account with /connect for personal alerts, then try /level or /week.',
+          'Invited friends can ask questions in the private circle and choose topics with /topics.',
+        ].join('\n\n'),
       });
     }
 

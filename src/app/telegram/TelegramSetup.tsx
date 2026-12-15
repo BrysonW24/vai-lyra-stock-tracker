@@ -3,14 +3,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, ExternalLink, Send, ShieldCheck } from 'lucide-react';
+import { TelegramCommands } from './TelegramCommands';
 import { BrandLogo } from '@/components/BrandLogo';
 import { PROD_ORIGIN } from '@/lib/community-contract';
 
-type Mode = 'basic' | 'alerts' | 'invite' | 'expired';
+type Mode = 'commands' | 'basic' | 'alerts' | 'invite' | 'expired';
 type Setup = { mode: Mode; ticket?: string };
 
 function currentSetup(): Setup {
   const hash = window.location.hash;
+  if (hash === '#commands') return { mode: 'commands' };
   if (hash === '#alerts') return { mode: 'alerts' };
   if (!hash.startsWith('#join')) return { mode: 'basic' };
   // Only forward time-limited member tickets. The bot checks their signature and capacity.
@@ -44,6 +46,7 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
+  const commands = setup?.mode === 'commands';
   const invite = setup?.mode === 'invite';
   const alerts = setup?.mode === 'alerts';
   const expired = setup?.mode === 'expired';
@@ -66,17 +69,17 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
       ) : (
         <>
           <p className="mt-1 text-sm leading-5 text-ink-2">
-            {invite ? 'Join a private circle for market reads and questions. No Lyra account needed.'
+            {commands ? 'Find a command, then type it in your private chat with Lyra.' : invite ? 'Join a private circle for market reads and questions. No Lyra account needed.'
               : alerts ? 'Connect your own Lyra account to get personal alerts.'
                 : 'Get market updates in a private chat. No Lyra account needed.'}
           </p>
           {!invite && <nav aria-label="Setup type" className="mt-4 flex rounded-control border border-line bg-well p-1">
-            {([['basic', 'Meet the bot'], ['alerts', 'Personal alerts']] as const).map(([mode, name]) => (
+            {([['basic', 'Start'], ['alerts', 'Alerts'], ['commands', 'Commands']] as const).map(([mode, name]) => (
               <a key={mode} href={`#${mode}`} aria-current={mode === setup.mode ? 'page' : undefined}
-                className={`${tap} flex-1 px-1 text-center ${mode === setup.mode ? 'bg-panel text-blue-info shadow-sm' : 'text-ink-2'}`}>{name}</a>
+                className={`${tap} min-w-0 flex-1 !px-1 text-center ${mode === setup.mode ? 'bg-panel text-blue-info shadow-sm' : 'text-ink-2'}`}>{name}</a>
             ))}
           </nav>}
-          <ol className="relative mt-6 before:absolute before:bottom-6 before:left-[13px] before:top-2 before:border-l before:border-line-strong">
+          {commands ? <TelegramCommands bot={bot} /> : <ol className="relative mt-6 before:absolute before:bottom-6 before:left-[13px] before:top-2 before:border-l before:border-line-strong">
             <Step number={1} title="Get Telegram">
               <p>Install the app, sign in and return here. Already have Telegram? Skip to step 2.</p>
               <div className="mt-3 flex gap-2">
@@ -108,7 +111,7 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
               {invite ? <p>Tap <strong>Looks right</strong>. Try <strong>/read</strong> for the latest market read or <strong>/pause</strong> to pause delivery.</p>
                 : <p>Send <strong>/status</strong> and look for <strong>Account · Connected</strong>. Return to Notifications to choose your alerts.</p>}
             </Step>}
-          </ol>
+          </ol>}
           <details className="mt-5 border-t border-line py-1 text-sm text-ink-2">
             <summary className="group flex min-h-11 cursor-pointer list-none items-center justify-between font-medium text-ink">Need a hand? <ChevronDown aria-hidden size={17} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" /></summary>
             <p>{invite ? 'If the invite expired, ask the owner to send a new /invite. If the circle is full, only the owner can make room.' : alerts ? 'If the link expired, return to Notifications and tap Connect Telegram again. Signing into Telegram alone does not link your Lyra account.' : 'If the chat is already open, type /help. If a friend invited you, reopen their original link to join the circle.'}</p>

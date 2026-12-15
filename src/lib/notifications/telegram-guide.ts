@@ -5,6 +5,7 @@ export type GuidePage = 'start' | 'help' | 'status' | 'connect' | 'alerts' | 'br
 
 const destinations = {
   setup: ['Set up Telegram', '/telegram'],
+  commands: ['Browse commands', '/telegram#commands'],
   notifications: ['Open Notifications', '/account/notifications'],
   updates: ['Open Updates', '/updates'],
   portfolio: ['Open Portfolio', '/portfolio'],
@@ -50,7 +51,7 @@ export function guideReply(page: GuidePage, base: string, account: 'unpaired' | 
         '/alerts  Delivery settings',
         '',
         'Send STOP to disconnect and end delivery.',
-      ], paired ? 'notifications' : 'setup');
+      ], 'commands', paired ? 'notifications' : 'setup');
     case 'status':
       return reply(['🟢 Lyra is online', '', ...(account === 'unknown' ? [] : [paired ? 'Account · Connected' : 'Account · Not linked'])],
         ...(account === 'unknown' ? [] : [paired ? 'notifications' as const : 'setup' as const]));

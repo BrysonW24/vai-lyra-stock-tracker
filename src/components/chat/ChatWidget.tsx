@@ -95,6 +95,7 @@ interface AnswerRow {
 }
 
 interface ChatMessage {
+  commandGuide?: boolean;
   rows?: AnswerRow[];
   role: 'user' | 'assistant';
   content: string;
@@ -412,6 +413,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         action?: ProposedAction | null;
         figuresOnly?: boolean;
         answeredBy?: string;
+        guide?: string;
       };
       if (data.ok && data.text) {
         const action =
@@ -427,6 +429,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           {
             role: 'assistant',
             content: data.text as string,
+            commandGuide: data.guide === 'telegram',
             rows: Array.isArray(data.rows) ? data.rows.slice(0, 3) : undefined,
             action,
             actionStatus: action ? 'proposed' : undefined,
@@ -535,6 +538,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   };
 
   if (!open) return null;
+
+  const commandGuide = (
+    <Link href="/telegram#commands" prefetch={false} className="flex min-h-11 items-center justify-between gap-2 text-sm font-semibold text-blue-info hover:underline">
+      Browse Telegram commands <ArrowUpRight size={ICON.small} aria-hidden />
+    </Link>
+  );
 
   const empty = messages.length === 0;
   // The source line names the book whenever it goes with the question: a signed-in reader's account
@@ -839,6 +848,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             >
               <KeyRound size={13} /> Open AI settings
             </Link>
+            {commandGuide}
           </div>
         ) : (
           <>
@@ -846,6 +856,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {empty && (
                 <div className="space-y-3">
                   {composer}
+                  <details className="group rounded-control border border-line bg-panel px-3 text-sm leading-relaxed text-ink-2">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                      What can I do? <ChevronDown aria-hidden size={ICON.small} className="group-open:rotate-180" />
+                    </summary>
+                    <p>Explore signals, understand a score or check upcoming events. Pick a question below to start.</p>
+                    <p className="mt-2">On Telegram, read market updates, connect alerts or join a friend’s private circle.</p>
+                    {commandGuide}
+                  </details>
                   <GroupLabel>Try one</GroupLabel>
                   <ul className={`${panelClass} overflow-hidden`}>
                     {starters.map(({ q, icon, group }) => (
@@ -894,6 +912,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                       ))}
                     >
                       <div className="min-w-0 leading-relaxed text-ink [overflow-wrap:anywhere]"><RichText text={m.content} /></div>
+                      {m.commandGuide && commandGuide}
                       {m.figuresOnly && <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>}
                       {m.freeStandIn && (
                         <p className="mt-1.5 text-xs text-ink-dim">

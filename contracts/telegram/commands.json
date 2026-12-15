@@ -1,7 +1,7 @@
 {
   "_about": "Every Telegram command Lyra answers, once. The circle parser and the account parser both read it, and the menus registered with setMyCommands are built from it. `circle` and `account` name what each side does with it; `menus` says whose menu lists it (default = any private chat, member = circle member, owner = circle owner).",
   "commands": [
-    {"name": "help", "description": "Find a command", "circle": "help", "account": "help", "menus": ["default", "member", "owner"], "aliases": ["commands", "menu"]},
+    {"name": "help", "description": "Find a command", "circle": "help", "account": "help", "menus": ["default", "member", "owner"], "aliases": ["commands", "menu", "features"]},
     {"name": "status", "description": "Check your connection and briefing", "account": "status", "menus": ["default"]},
     {"name": "today", "description": "Open the latest market update", "circle": "read", "account": "today", "menus": ["default", "member", "owner"], "aliases": ["read", "update", "updates", "digest"]},
     {"name": "connect", "description": "Connect Telegram to Lyra alerts", "account": "connect", "menus": ["default"], "aliases": ["link", "setup"]},

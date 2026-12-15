@@ -75,12 +75,13 @@ describe.each([false, true])('private slash menu, paired = %s', (paired) => {
   });
 });
 
-it.each(['/', '/menu', '/commands', 'help', '/HELP@viva_lyra_trading_bot', '/help'])('recovers %s without a wall of text', async (query) => {
+it.each(['/', 'What can I do?', 'What commands are available?', 'What’s available to me?', '/features', '/menu', '/commands', 'help', '/HELP@viva_lyra_trading_bot', '/help'])('recovers %s without a wall of text', async (query) => {
   const { text, paths } = await say(query);
   expect(text).toContain('/status');
   expect(text).toContain('/today');
   expect(text).toContain('/connect');
-  expect(paths).toEqual(['/telegram']);
+  expect(paths).toEqual(['/telegram', '/telegram']);
+  expect(f.sent.mock.calls[0]![3].replyMarkup.inline_keyboard[0][0].url).toBe(origin + '/telegram#commands');
 });
 it.each([
   ['/start', '/telegram'], ['/link', '/account/notifications'], ['/setup', '/account/notifications'],

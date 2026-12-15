@@ -91,6 +91,16 @@ const owner = (overrides: Partial<CircleMember> = {}) => member({ chatId: '9000'
 // --- commands ----------------------------------------------------------------------------------
 
 describe('circle commands', () => {
+  it('answers a discovery question with circle-specific help and the command list', async () => {
+    const h = harness({ appUrl: 'https://lyra.example/updates' });
+    await h.store.saveMember(member());
+    await handleCircleMessage(message('What can I do?'), h.io);
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]?.text).toContain('/topics');
+    expect(h.sent[0]?.text).not.toContain('/announce');
+    expect(h.sent[0]?.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Browse commands', url: 'https://lyra.example/telegram#commands' }]] });
+  });
+
   it('reads tickers the way people type them, and sets aside what is not one', () => {
     expect(parseSymbols('nvda, $TSLA cba.ax 005930.KS NVDA <b>')).toEqual({ symbols: ['NVDA', 'TSLA', 'CBA.AX', '005930.KS'], rejected: ['<b>'] });
   });

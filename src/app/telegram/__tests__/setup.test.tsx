@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { menuFor } from '@/lib/notifications/telegram-menu';
+import { afterEach, expect, it, vi } from 'vitest';
 import { TelegramSetup } from '../TelegramSetup';
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
 
@@ -43,6 +45,21 @@ it.each([false, true])('requires an account for alerts, even from Solo (%s)', (s
   expect(screen.getAllByRole('listitem')).toHaveLength(4);
   expect(screen.getByRole('link', { name: 'Open Notifications' }).getAttribute('href')).toBe((solo ? 'https://lyra.vivacityai.com.au' : '') + '/account/notifications');
   expect(screen.getByText('Yes, connect this chat')).toBeTruthy();
+});
+
+it('groups every public command, keeps owner tools private and copies without sending', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+  open('#commands');
+  for (const { command } of menuFor('default')) expect(screen.getAllByText('/' + command).length).toBeGreaterThan(0);
+  expect(screen.getByText('/status').closest('details')?.open).toBe(true);
+  expect(screen.getByText('/level').closest('details')?.textContent).toContain('Link your account');
+  expect(screen.getByText('/world').closest('details')?.textContent).toContain('Invitation only');
+  expect(screen.queryByText('/announce')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Copy /status'));
+  await screen.findByText('Copied. Paste in Telegram.');
+  expect(writeText).toHaveBeenCalledWith('/status');
+  expect(screen.getByRole('link', { name: 'Open Telegram' }).getAttribute('href')).toBe('https://t.me/lyra_test_bot');
 });
 
 it('explains unavailability without inventing a bot name', () => {
