@@ -288,6 +288,8 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
     except Exception as exc:  # noqa: BLE001 - this read only chooses the sound
         LOGGER.warning("Quiet hours could not be read: %s", type(exc).__name__)
         quiet_prefs = {}
+    if quiet_prefs.get("frequency") == "briefings_only":
+        return 0
     return _send_and_log_alert(
         repository, signal_id, ticker, signal, decision.symbol, decision.alert_type,
         message, {"reason": decision.reason, **decision.payload}, decision.cooldown_hours, settings,

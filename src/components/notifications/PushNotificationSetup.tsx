@@ -206,16 +206,16 @@ export function PushNotificationSetup() {
       const response = await fetch('/api/notifications', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferences: { ...patch, timezone: deviceTimezone() } }),
+        body: JSON.stringify({ preferences: { ...patch, timezone: account.briefingsOnly ? 'Australia/Sydney' : deviceTimezone() } }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save your alerts.');
       // Read again, as a snooze may have started since this screen loaded.
-      const account = await fetch('/api/notifications', { cache: 'no-store' })
+      const refreshed = await fetch('/api/notifications', { cache: 'no-store' })
         .then((res) => res.json() as Promise<NotificationApiState>)
         .catch(() => null);
-      const answered = account !== null && account.snoozedUntil !== undefined;
-      const until = answered ? (account.snoozedUntil ?? null) : snoozedUntil;
+      const answered = refreshed !== null && refreshed.snoozedUntil !== undefined;
+      const until = answered ? (refreshed.snoozedUntil ?? null) : snoozedUntil;
       setSnoozedUntil(until);
       // Muted, or a snooze: what this screen loads as muteAll. The switch is off while muted, so
       // after any other write the only mute left is a running snooze.
@@ -340,6 +340,14 @@ export function PushNotificationSetup() {
           Set up Lyra on Telegram
         </a>
       )}
+      {ready && account.briefingsOnly && (
+        <ListCard title="Telegram briefings">
+          <p className="px-4 py-2 text-sub text-ink-2">Daily in Sydney time · Individual stock alerts off</p>
+          <PlainRow name="Morning news and themes" value="8 am" />
+          <PlainRow name="Stocks near recent lows" value="Noon" />
+          <PlainRow name="ASX and evening news" value="6 pm" />
+        </ListCard>
+      )}
       {ready && (
         <AlertModeChoice choice={choice} snoozedUntil={snoozedUntil} busy={waiting}
           onChoose={(next) => void writeAlerts(accountAlertsPatch(next, prefs))} />
@@ -348,12 +356,15 @@ export function PushNotificationSetup() {
         className={`min-w-0 space-y-3 ${!ready && status !== 'loading' ? 'opacity-60' : ''}`}>
         <ListCard title="Send to" titleLook="label">
           {connected && <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" second="On" action={{ label: 'Manage', onClick: () => open('telegram') }} />}
+          {!account.briefingsOnly && <>
           {ready ? <PhoneRow phone={phone} /> : <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" action={{ label: 'Connect', onClick: () => open('telegram') }} />}
           <SwitchRow mark={<ChannelLogo channel="whatsapp" />} name="WhatsApp" second={channelState('whatsapp')}
             action={{ label: savedChannel(account, 'whatsapp') ? 'Edit number' : 'Add number', onClick: () => open('whatsapp') }} />
           <SwitchRow mark={<ChannelLogo channel="slack" />} name="Slack" second={channelState('slack')}
             action={{ label: savedChannel(account, 'slack') ? 'Edit webhook' : 'Add webhook', onClick: () => open('slack') }} />
+          </>}
         </ListCard>
+        {!account.briefingsOnly && <>
         <ListCard title="Tell me about" titleLook="label">
           <SwitchRow name="My holdings" second="Moves since you bought" checked={ready && prefs.portfolioMovementAlerts}
             onChange={(portfolioMovementAlerts) => updatePrefs({ portfolioMovementAlerts })} />
@@ -387,6 +398,8 @@ export function PushNotificationSetup() {
           Each channel stays off until you turn it on.{' '}
           <button type="button" className={`min-h-11 text-blue-info underline ${focusButton}`} onClick={() => open('How alerts work')}>How alerts work</button>
         </p>
+        </>}
+        {account.briefingsOnly && !panel && feedback}
       </fieldset>
       {status === 'signedOut' && (
         <details className="terminal-panel rounded-panel px-4">
@@ -447,7 +460,7 @@ export function PushNotificationSetup() {
           {channel === 'telegram' && (
             <>
               <p className="text-sub text-ink-2">Telegram is connected.</p>
-              {account.marketReads && (
+              {!account.briefingsOnly && account.marketReads && (
                 <ul>
                   <SwitchRow name="Morning and evening read" checked={account.marketReads.on} onChange={saveMarketReads} disabled={waiting} />
                   <PlainRow name="Message times" href="/account/schedule" chevron />

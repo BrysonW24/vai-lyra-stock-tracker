@@ -187,6 +187,14 @@ def harness(monkeypatch):
     return SimpleNamespace(db=db, sent=sent, quote=lambda symbol, now: quotes.get(symbol), earnings=lambda symbol, today: None)
 
 
+def test_guide_skips_only_the_confirmed_summary_destination(harness):
+    harness.db["user_alert_preferences"] = [{"user_id": "user-1", "frequency": "briefings_only"}]
+    harness.db["telegram_chat_proofs"] = [{"user_id": "user-1", "chat_id": "chat-1"}]
+    assert mg.run(now=MORNING, quote_fn=harness.quote, earnings_fn=harness.earnings) == 0
+    assert harness.sent == []
+    assert not mg.scheduled_chat(_FakeClient(harness.db), "user-1", "another-chat")
+
+
 def test_run_sends_one_guide_a_morning_on_the_record_with_buttons(harness):
     early = datetime(2026, 10, 7, 8, 0, tzinfo=SYDNEY).astimezone(UTC)
     assert mg.run(now=early, quote_fn=harness.quote, earnings_fn=harness.earnings) == 0 and harness.sent == [], "08:00 is before the send time"

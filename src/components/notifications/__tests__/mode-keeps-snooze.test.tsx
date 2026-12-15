@@ -22,7 +22,7 @@ afterEach(() => {
 const inAnHour = () => new Date(Date.now() + 3_600_000).toISOString();
 
 /** The account as the screen sees it; `patches` is what the screen wrote back. */
-function account(muteAll: boolean, snoozedUntil: string | null) {
+function account(muteAll: boolean, snoozedUntil: string | null, briefingsOnly = false) {
   const patches: Array<Record<string, unknown>> = [];
   const state = { muteAll };
   vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
@@ -33,11 +33,20 @@ function account(muteAll: boolean, snoozedUntil: string | null) {
       return new Response('{"ok":true}');
     }
     return new Response(
-      JSON.stringify({ ok: true, preferences: { ...DEFAULT_NOTIFICATION_PREFERENCES, muteAll: state.muteAll }, snoozedUntil }),
+      JSON.stringify({ ok: true, briefingsOnly, preferences: { ...DEFAULT_NOTIFICATION_PREFERENCES, muteAll: state.muteAll }, snoozedUntil }),
     );
   });
   return patches;
 }
+
+it('shows the three Sydney editions instead of per-stock controls for a briefing-only account', async () => {
+  account(false, null, true);
+  render(<PushNotificationSetup />);
+  expect(await screen.findByText('Telegram briefings')).toBeTruthy();
+  for (const label of ['8 am', 'Noon', '6 pm']) expect(screen.getByText(label)).toBeTruthy();
+  expect(screen.queryByText('Minimum score')).toBeNull();
+  expect(screen.getByRole('button', {name:'Muted'})).toBeTruthy();
+});
 
 // The Alerts control's On: quiet hours off, unmuted (Lyra-comms N1).
 const on = () => screen.getByRole('button', { name: 'On' });

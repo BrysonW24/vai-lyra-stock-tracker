@@ -51,6 +51,15 @@ describe('dispatch enforces user mutes (server-side, all channels)', () => {
     expect(fetchSpy).not.toHaveBeenCalled(); // the Slack webhook was never touched
   });
 
+  it('does not release or hold individual alerts for a briefing-only account', async () => {
+    const tables = baseTables();
+    tables.user_alert_preferences = [prefsRow({ frequency: 'briefings_only', mute_all: false })];
+    const result = await dispatchNotificationEvent(fakeSupabase(tables), nvdaAlert());
+    expect(result.routeReason).toBe('muted all');
+    expect(tables.notification_deliveries?.some(d => d.status === 'held')).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('the global "Muted" mode (mute_all) suppresses a normal alert', async () => {
     const tables = baseTables();
     tables.user_alert_preferences = [prefsRow({ mute_all: true })];

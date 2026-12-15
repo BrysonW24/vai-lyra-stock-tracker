@@ -17,6 +17,7 @@ export type NotificationApiState = {
   preferences?: NotificationPreferences;
   telegramConnect?: boolean;
   voiceFirstName?: string;
+  briefingsOnly?: boolean;
   marketReads?: { on: boolean } | null;
   snoozedUntil?: string | null;
   channels?: Array<{ channel_type: Channel; destination: string | null; is_active?: boolean; is_verified?: boolean | null; verified_at?: string | null }>;

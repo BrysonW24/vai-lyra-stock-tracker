@@ -14,6 +14,7 @@
  * Once per chat, slot and date: claimed right before the send, given back if the send fails. A board
  * that cannot be read sends nothing and claims nothing, so a later firing tries again.
  */
+import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { randomUUID } from 'node:crypto';
 import { actionKeyboard, readsStopRow } from '@/lib/notifications/telegram-actions';
 import { withProvenTelegram } from '@/lib/notifications/chat-proof';
@@ -117,7 +118,7 @@ export async function loadAccountReaders(client: SupabaseLike, nowMs: number, fo
   for (const userId of ids) {
     const pref = byUser(prefs, userId)[0] ?? {};
     const until = Date.parse(text(pref.muted_until));
-    if (pref.telegram_enabled === false || pref.mute_all || pref.alert_mode === 'muted' || until > nowMs) continue;
+    if (pref.frequency === BRIEFINGS_ONLY || pref.telegram_enabled === false || pref.mute_all || pref.alert_mode === 'muted' || until > nowMs) continue;
 
     const stored = byUser(profiles, userId)[0]?.profile;
     const reads = marketReadsOf(stored);
