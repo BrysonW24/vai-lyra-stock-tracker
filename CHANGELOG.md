@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.363.0] - 2026-12-15
+
+Set up Lyra on Telegram.
+
+### Changed
+
+- Open the Telegram guide to install the app, join a private circle or connect personal alerts.
+- Ask Lyra what you can do or browse Telegram commands by access. Check your connection with /status.
+- On the Notification limits screen, Ask Lyra explains why connecting Telegram requires an account.
+
 ## [0.362.0] - 2026-12-15
 
 A shorter setup and clearer mobile screens.
@@ -5745,7 +5755,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.362.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.363.0...HEAD
+[0.363.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.362.0...v0.363.0
 [0.362.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.361.0...v0.362.0
 [0.361.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.360.0...v0.361.0
 [0.360.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.359.0...v0.360.0
