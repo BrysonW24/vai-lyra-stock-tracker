@@ -148,7 +148,7 @@ const navItems: NavItem[] = [
 
 // The daily destinations on the phone bar and the standard Simple desktop header.
 function desktopTab(current: boolean) {
-  return `inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-[14px] text-body font-semibold ${current ? 'bg-blue-tint text-blue-info' : 'text-ink-2 hover:bg-well hover:text-ink'}`;
+  return `inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-[12px] text-sub ${current ? 'font-semibold text-blue-info' : 'text-ink-2 hover:bg-well hover:text-ink'}`;
 }
 
 const PHONE_NAV_HREFS = ['/', '/watchlist', '/portfolio', '/updates'];
@@ -450,16 +450,16 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         >
           {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
                 compact logo, a smaller gap and the time alone in the scan chip make room for it. */}
-          <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 md:max-lg:gap-2 ${daily ? 'xl:h-[64px] xl:gap-[16px] xl:px-[24px]' : ''}`}>
+          <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 md:max-lg:gap-2 ${daily ? 'xl:h-[64px] xl:gap-[12px] xl:px-[16px]' : ''}`}>
             <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${daily ? 'xl:hidden' : ''} ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] lg:hidden ${daily ? 'xl:flex' : ''}`}>
+            <Link href="/" aria-label="Lyra home" className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] lg:hidden ${daily ? 'xl:-mx-[6px] xl:flex' : ''}`}>
               <BrandLogo size={32} className="sm:max-xl:[&_svg]:size-[24px]" />
             </Link>
             <TickerQuickSearch daily={daily} />
             {daily && (
-              <nav aria-label="Sections" className="hidden flex-1 items-center justify-center gap-[8px] xl:flex">
+              <nav aria-label="Sections" className="mx-[4px] hidden flex-1 items-center xl:flex">
                 {phoneItems.map((item) => (
                   <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className={desktopTab(isActive(item.href))}>
                     {item.short}
