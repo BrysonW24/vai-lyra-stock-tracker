@@ -9,6 +9,10 @@ test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
 test('welcome drawings at 375: every label inside its drawing, none under 12px', async ({ page }) => {
   await page.goto('/welcome');
+  const roadmap = page.locator('details#goal');
+  await expect(roadmap.locator('summary')).toHaveText('Lyra roadmap');
+  await expect(roadmap).not.toHaveAttribute('open', '');
+  await roadmap.locator('summary').click();
   await expect(page.getByText('From signal to', { exact: false }).first()).toBeVisible();
   const problems = await page.evaluate(() => {
     const out: string[] = [];
@@ -37,3 +41,24 @@ test('welcome drawings at 375: every label inside its drawing, none under 12px',
   });
   expect(problems).toEqual([]);
 });
+
+for (const width of [320, 390]) {
+  test(`welcome at ${width}: the main actions fit and the sample chart is labelled`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('/welcome');
+    const welcome = page.getByRole('region', { name: 'Which stocks are bouncing back?' });
+    for (const name of ['Set up Lyra', 'Look around first', 'Telegram setup']) {
+      const control = welcome.getByText(name, { exact: true });
+      await expect(control).toBeInViewport({ ratio: 1 });
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    const chart = page.locator('#why');
+    await expect(chart.getByRole('img', { name: 'Stylised momentum recovery chart' })).toBeVisible();
+    const mark = chart.locator('[data-mark="example"]').first();
+    await expect(mark).toBeInViewport({ ratio: 1 });
+    expect(await mark.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    })).toBe(true);
+  });
+}
