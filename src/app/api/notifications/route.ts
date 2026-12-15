@@ -1,3 +1,4 @@
+import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { randomUUID } from 'node:crypto';
 import { accountReadsOn, marketReadsOf } from '@/lib/preferences/market-reads';
 import { NextRequest, NextResponse } from 'next/server';
@@ -238,6 +239,7 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       marketReads,
+      ...(prefRow?.frequency === BRIEFINGS_ONLY ? { briefingsOnly: true } : {}),
       voiceFirstName: voiceFirstName(profile),
       preferences: coercePrefs(prefRow as PreferenceRow | null, connected, activePushCount || 0),
       // Kept apart from the preferences, so a screen that saves them all back never writes it.

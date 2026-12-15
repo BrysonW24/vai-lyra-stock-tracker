@@ -46,6 +46,7 @@ import requests
 
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.daily_read import (
+    scheduled_chat,
     DEFAULT_TIMEZONE,
     GROUP_NAMES,
     NEW_YORK,
@@ -632,6 +633,9 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         LOGGER.info("Supabase is not configured - demo mode, no guide.")
         return 0
     client = repository.client
+    if not rehearsal and scheduled_chat(client, settings.default_user_id, chat_id):
+        LOGGER.info("This chat receives scheduled briefings only.")
+        return 0
     force = rehearsal or _truthy("MORNING_FORCE")
     reader_zone = ZoneInfo(os.getenv("SUMMARY_TIMEZONE", "").strip() or DEFAULT_TIMEZONE)
     local_now = now.astimezone(reader_zone)

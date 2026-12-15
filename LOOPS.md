@@ -949,6 +949,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
+| `vercel:/api/notifications/briefings` | 3g | Opted-in Telegram briefs at 08, 12 and 18 Sydney, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |

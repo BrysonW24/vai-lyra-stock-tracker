@@ -266,6 +266,9 @@ def should_send_alert_to_user(
     if current_time is None:
         current_time = datetime.now(timezone.utc)
 
+    if user_prefs.get("frequency") == "briefings_only":
+        return False, "Scheduled briefings only"
+
     # Check user-level alerts_enabled
     if not user_prefs.get("alerts_enabled", True):
         return False, "User alerts disabled globally"
