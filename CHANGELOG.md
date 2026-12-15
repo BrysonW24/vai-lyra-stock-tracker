@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.362.0] - 2026-12-15
+
+A shorter setup and clearer mobile screens.
+
+### Changed
+
+- Answer one question at a time, then choose a strategy and set money limits from Home.
+- Browse the calendar, themes, Australian economy and government awards with filters and source details.
+- Connect Telegram, review phone alerts and choose which updates reach you.
+- Review a holdings import, log a trade or check a practice order before approving it.
+- Ask Lyra explains the controls on the screen you are using and distinguishes practice from live trading.
+
 ## [0.361.0] - 2026-12-15
 
 Your day in Lyra.
@@ -5733,7 +5745,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.361.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.362.0...HEAD
+[0.362.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.361.0...v0.362.0
 [0.361.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.360.0...v0.361.0
 [0.360.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.359.0...v0.360.0
 [0.359.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.358.0...v0.359.0
