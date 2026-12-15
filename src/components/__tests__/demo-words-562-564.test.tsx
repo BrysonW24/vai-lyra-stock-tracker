@@ -32,13 +32,15 @@ describe('row 562: times and ids the reader sees', () => {
   it('/trading shows when it was checked in the reader\'s zone and never the intent id or a raw stamp', () => {
     sydney();
     const report: PreTradeReport = { intentId: 'demo-momentum_recovery-nvda-2026-12-10', passed: false, requiresApproval: true, checks: [], blocking: [], warnings: [], evaluatedAt: '2026-12-10T14:08:31.778Z' };
-    const text = render(
+    const view = render(
       <TradingReadiness
         report={report}
         killSwitches={[]}
         demoIntent={{ symbol: 'NVDA', side: 'buy', orderType: 'limit', quantity: 10, notionalValue: 1850, strategyId: 'momentum_recovery', reasonCode: 'momentum_recovery_entry' }}
       />,
-    ).container.textContent ?? '';
+    );
+    fireEvent.click(view.getByRole('button', { name: /Example blocked order/ }));
+    const text = view.getByRole('dialog').textContent ?? '';
     expect(text).toMatch(/Checked 11 Dec, 1:08 am Sydney time/);
     expect(text).not.toContain('2026-12-10T14');
     expect(text).not.toContain('demo-momentum_recovery-nvda-2026-12-10');

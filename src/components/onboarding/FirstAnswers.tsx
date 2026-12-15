@@ -246,50 +246,52 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
   }
   const previous = () => first === 0 ? back() : move(state, first === 8 && beginner ? 6 : first - 1);
   const count = Math.min(total, first + 1);
-  return <main className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))] text-ink">
+  return <main className="min-h-[100dvh] bg-[var(--lyra-ground)] text-ink">
     {notice}
-    <fieldset disabled={busy} className="flex min-w-0 grow flex-col">
-      <StepHeader label="Question" step={count} of={total} onBack={previous}
-        onSkip={preview || channels ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
-      <section key={first} className="mt-4 space-y-3">
-        <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.3125rem,6.7vw,1.625rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
-          <span className="sr-only">Question {count} of {total} · </span>{title}
-        </h1>
-        {error}
-        {question && <RadioAnswers choices={profileChoices(first)} picked={picked} answer={choose} />}
-        {picked && question && <p className="text-sub text-ink-2">Tap another answer to change it.</p>}
-        {first === 5 && <><p className="text-sub text-ink-2">Pick any, or leave blank for every size.</p><Sizes state={state} update={update} /></>}
-        {(first === 6 || first === 7) && <>
-          <p className="text-sub text-ink-2">{first === 6 ? 'US or ASX. Add more any time.' : 'You can start with just one holding.'}</p>
-          <Names state={state} update={next => { update(next); setProblem(''); }} book={first === 7} held={held} />
-          {problem && <p role="alert" className="text-sub text-negative-soft">{problem}</p>}
-        </>}
-        {preview && <>
-          <p className="text-sub text-ink-2">It runs on this device only.<br />A free account adds</p>
-          <ul className={list}>
-            <li className={row}><IconTile icon={Send} row /><span>Telegram<span className="block text-xs font-normal text-ink-3">Alerts on your names and market updates</span></span></li>
-            <li className={row}><IconTile icon={Smartphone} row /><span>This phone<span className="block text-xs font-normal text-ink-3">Push alerts when you turn them on</span></span></li>
-          </ul>
-        </>}
-        {first === 8 && !device && <>
-          <RadioAnswers choices={alertChoices} answer={alerts} picked={state.completedSteps.includes(8) ? (state.alerts?.strongSetupAlerts ? 'strong' : state.alerts?.portfolioRiskAlerts ? 'names' : 'off') : undefined} />
-          <p className="text-sub text-ink-2">Choose channels and times in Account.</p>
-        </>}
-        {channels && <>
-          <p className="text-sub text-ink-2">Pick one, both or neither.</p>
-          <OnboardingChannels busy={busy} onContinue={enabled => finish({ ...state, alerts: { ...state.alerts!, pushEnabled: enabled } })} />
-        </>}
-      </section>
-      <footer className="mt-auto pt-6 md:flex md:flex-col">
-        {first >= 5 && first <= 7 && <Action block onClick={() => multi()}>{first === 7 && device ? 'Finish' : 'Continue'}</Action>}
-        {preview ? <>
-          <Action block onClick={() => finish(state)}>Finish</Action>
-          <Action quiet wide className="mt-3" href="https://lyra.vivacityai.com.au">Open Lyra with accounts</Action>
-        </> : (first !== 5 && first !== 6) && <p className="text-xs text-ink-3 md:order-first">
-          {first === 7 && 'Leave the price blank if unknown. '}{channels ? 'Change these in Account, Notifications' : device ? 'Saved on this device' : 'Saved to your account'} · <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info">How it works</Link>
-        </p>}
-        {first === 0 && <button type="button" onClick={skipSetup} className="min-h-11 text-sub text-ink-3 underline">Skip setup</button>}
-      </footer>
+    <fieldset disabled={busy} className="min-w-0">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-[375px] flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))]">
+        <StepHeader label="Question" step={count} of={total} onBack={previous}
+          onSkip={preview || channels ? undefined : () => question ? choose() : multi(true)} skipLabel="Skip" />
+        <section key={first} className="mt-4 space-y-3">
+          <h1 id="first-heading" ref={heading} tabIndex={-1} className="text-[clamp(1.3125rem,6.7vw,1.625rem)] font-bold leading-[1.15] tracking-[-0.025em] outline-none">
+            <span className="sr-only">Question {count} of {total} · </span>{title}
+          </h1>
+          {error}
+          {question && <RadioAnswers choices={profileChoices(first)} picked={picked} answer={choose} />}
+          {picked && question && <p className="text-sub text-ink-2">Tap another answer to change it.</p>}
+          {first === 5 && <><p className="text-sub text-ink-2">Pick any, or leave blank for every size.</p><Sizes state={state} update={update} /></>}
+          {(first === 6 || first === 7) && <>
+            <p className="text-sub text-ink-2">{first === 6 ? 'US or ASX. Add more any time.' : 'You can start with just one holding.'}</p>
+            <Names state={state} update={next => { update(next); setProblem(''); }} book={first === 7} held={held} />
+            {problem && <p role="alert" className="text-sub text-negative-soft">{problem}</p>}
+          </>}
+          {preview && <>
+            <p className="text-sub text-ink-2">It runs on this device only.<br />A free account adds</p>
+            <ul className={list}>
+              <li className={row}><IconTile icon={Send} row /><span>Telegram<span className="block text-xs font-normal text-ink-3">Alerts on your names and market updates</span></span></li>
+              <li className={row}><IconTile icon={Smartphone} row /><span>This phone<span className="block text-xs font-normal text-ink-3">Push alerts when you turn them on</span></span></li>
+            </ul>
+          </>}
+          {first === 8 && !device && <>
+            <RadioAnswers choices={alertChoices} answer={alerts} picked={state.completedSteps.includes(8) ? (state.alerts?.strongSetupAlerts ? 'strong' : state.alerts?.portfolioRiskAlerts ? 'names' : 'off') : undefined} />
+            <p className="text-sub text-ink-2">Choose channels and times in Account.</p>
+          </>}
+          {channels && <>
+            <p className="text-sub text-ink-2">Pick one, both or neither.</p>
+            <OnboardingChannels busy={busy} onContinue={enabled => finish({ ...state, alerts: { ...state.alerts!, pushEnabled: enabled } })} />
+          </>}
+        </section>
+        <footer className="mt-auto pt-6 md:flex md:flex-col">
+          {first >= 5 && first <= 7 && <Action block onClick={() => multi()}>{first === 7 && device ? 'Finish' : 'Continue'}</Action>}
+          {preview ? <>
+            <Action block onClick={() => finish(state)}>Finish</Action>
+            <Action quiet wide className="mt-3" href="https://lyra.vivacityai.com.au">Open Lyra with accounts</Action>
+          </> : (first !== 5 && first !== 6) && <p className="text-xs text-ink-3 md:order-first">
+            {first === 7 && 'Leave the price blank if unknown. '}{channels ? 'Change these in Account, Notifications' : device ? 'Saved on this device' : 'Saved to your account'} · <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info">How it works</Link>
+          </p>}
+          {first === 0 && <button type="button" onClick={skipSetup} className="min-h-11 text-sub text-ink-3 underline">Skip setup</button>}
+        </footer>
+      </div>
     </fieldset>
   </main>;
 }

@@ -18,6 +18,11 @@ async function fits(page: Page, step: string) {
     bodyFloor: 14,
   });
   if (new URL(page.url()).pathname === '/onboarding') {
+    const heading = page.getByRole('main').getByRole('heading', { level: 1 }).first();
+    if (await heading.isVisible()) {
+      const lines = await heading.evaluate(h => Math.round(h.offsetHeight / parseFloat(getComputedStyle(h).lineHeight)));
+      expect.soft(lines, step + ' heading fits on one line').toBe(1);
+    }
     const { cut } = await page.evaluate(measureFit, TAP_FLOOR_PX);
     expect.soft(cut, step + ': clipped labels').toEqual([]);
   }

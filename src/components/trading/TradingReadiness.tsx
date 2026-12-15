@@ -161,8 +161,8 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
             </li>
           ))}</ul>
           {!all && checks.length > 2 && <Action block quiet onClick={() => setAll(true)}>Show all {checks.length} checks</Action>}
-          {all && <p className="break-words text-xs text-ink-3">US${demoIntent.notionalValue.toLocaleString('en-US')} · {demoIntent.strategyId} · {demoIntent.reasonCode}<br />
-            Checked <LocalTime iso={report.evaluatedAt} /> · needs approval: {report.requiresApproval ? 'yes' : 'no'}</p>}
+          <p className="break-words text-xs text-ink-3">US${demoIntent.notionalValue.toLocaleString('en-US')} · {demoIntent.orderType} order<br />
+            Checked <LocalTime iso={report.evaluatedAt} /> · needs approval: {report.requiresApproval ? 'yes' : 'no'}</p>
         </div>}
       </Sheet>
     </div>

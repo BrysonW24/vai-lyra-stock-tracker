@@ -9,6 +9,11 @@ import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { MATURITY_TONE, getThemeCompanies, type Theme, type CapitalEvent } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 
+// Set both precision bounds so Node and browsers agree on whole amounts.
+const capitalAmount = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1,
+});
+
 const ICONS: Record<string, LucideIcon> = {
   'agi-infrastructure': BrainCircuit, 'space-economy': Rocket, 'power-grid': Zap,
   'nuclear-uranium': Atom, semiconductors: Cpu, 'critical-minerals': Gem,
@@ -96,7 +101,7 @@ export function ThemeRadar({ themes, newest = [] }: { themes: Theme[]; newest?: 
                     <span className="block text-xs text-ink-3">{themes.find((t) => t.slug === event.theme)?.name ?? event.theme} · {event.sourceName}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    {typeof event.amountUsdM === 'number' && <span className="block font-mono text-sub font-semibold text-ink">US{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(event.amountUsdM * 1_000_000)}</span>}
+                    {typeof event.amountUsdM === 'number' && <span className="block font-mono text-sub font-semibold text-ink">US{capitalAmount.format(event.amountUsdM * 1_000_000)}</span>}
                     <time className="block text-xs text-ink-3" dateTime={event.date}>
                       {new Date(event.date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}
                     </time>

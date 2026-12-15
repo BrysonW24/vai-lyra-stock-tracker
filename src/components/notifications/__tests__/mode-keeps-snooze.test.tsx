@@ -83,6 +83,7 @@ describe('choosing in the Alerts control on the notification screen', () => {
     await chooseOn();
     const [save] = screen.getAllByRole('button', { name: /save preferences/i });
     await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    fireEvent.click(screen.getByRole('switch', { name: 'My holdings' }));
     fireEvent.click(save);
 
     await waitFor(() => expect(patches).toHaveLength(2));

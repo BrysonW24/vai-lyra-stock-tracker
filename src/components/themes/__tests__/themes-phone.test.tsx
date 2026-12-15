@@ -185,3 +185,11 @@ it('ranks six themes by the selected reading and keeps the order when expanded',
   fireEvent.click(view.getByRole('button', { name: `Show all ${themes.length}` }));
   expect(paths()).toEqual([...themes].sort((a, b) => a.crowdingRisk - b.crowdingRisk).map((t) => `/themes/${t.slug}`));
 });
+
+it('renders compact US amounts without a trailing decimal on whole millions', () => {
+  const [event] = getCapitalEvents();
+  const newest = [350, 350.5].map((amountUsdM) => ({ ...event, id: String(amountUsdM), amountUsdM }));
+  const view = render(<ThemeRadar themes={getThemes()} newest={newest} />);
+  expect(view.getByText('US$350M')).toBeTruthy();
+  expect(view.getByText('US$350.5M')).toBeTruthy();
+});

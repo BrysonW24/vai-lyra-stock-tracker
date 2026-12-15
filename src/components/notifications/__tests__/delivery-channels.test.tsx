@@ -93,10 +93,11 @@ describe('connecting a delivery channel', () => {
     expect(holdings.getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByRole('link', { name: /Open Telegram/ })).toBeNull();
     fireEvent.click(button('Save preferences'));
-    expect(writes[1].body).toMatchObject({ preferences: { portfolioMovementAlerts: false } });
-    for (const key of ['alertMode', 'muteAll', 'mutedSymbols', 'telegramEnabled', 'pushEnabled', 'quietStart']) {
-      expect(writes[1].body).not.toHaveProperty(`preferences.${key}`);
-    }
+    expect(writes[1].body).toEqual({ preferences: { portfolioMovementAlerts: false } });
+    await screen.findByText('Preferences saved.');
+    fireEvent.click(button('Save preferences'));
+    expect(writes).toHaveLength(2);
+    expect(screen.getByText('No changes to save.')).toBeTruthy();
   });
 
   it('opens only a Telegram deep link, closing an unused window when the response is invalid', async () => {

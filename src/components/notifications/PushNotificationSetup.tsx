@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, Hash, MessageCircle, Send } from 'lucide-react';
 import { communitySignupHref } from '@/lib/community';
 import { Action, ICON, ListCard, Notice, PlainRow, TextAction } from '@/components/ScreenKit';
@@ -138,6 +138,9 @@ export function SoloNotificationLimits() {
 
 export function PushNotificationSetup() {
   const [account, setAccount] = useState<NotificationApiState>({});
+  // Pairing refreshes the channels. Keep the original form values separate so a save
+  // never replays unchanged fields over settings changed from another device.
+  const savedPrefs = useRef<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [status, setStatus] = useState<'loading' | 'signedOut' | 'failed' | 'ready' | 'solo'>('loading');
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -171,6 +174,7 @@ export function PushNotificationSetup() {
         return;
       }
       if (!res.ok || !data.ok || !data.preferences) throw new Error();
+      savedPrefs.current = data.preferences;
       setPrefs(data.preferences);
       saveNotificationPreferences(data.preferences);
       setFirstName(loadProfile().displayName.trim().split(/\s+/)[0] || undefined);
@@ -205,12 +209,18 @@ export function PushNotificationSetup() {
   // and message times. Saving a form must never opt someone in or turn a snooze indefinite.
   async function savePrefs() {
     if (!ready || waiting || invalidScore) return;
-    const { portfolioMovementAlerts, watchlistMovementAlerts, levelAlerts, paperTradeAlerts,
-      voice, minRelevanceScore, orderApprovalAlerts, instantAlerts, themeAlerts, macroAlerts,
-      dailyDigest, weeklyDigest } = prefs;
-    const patch = { portfolioMovementAlerts, watchlistMovementAlerts, levelAlerts, paperTradeAlerts,
-      voice, minRelevanceScore, orderApprovalAlerts, instantAlerts, themeAlerts, macroAlerts,
-      dailyDigest, weeklyDigest, timezone: deviceTimezone() };
+    const fields = [
+      'portfolioMovementAlerts', 'watchlistMovementAlerts', 'levelAlerts', 'paperTradeAlerts',
+      'voice', 'minRelevanceScore', 'orderApprovalAlerts', 'instantAlerts', 'themeAlerts', 'macroAlerts',
+      'dailyDigest', 'weeklyDigest',
+    ] as const;
+    const changed = fields.filter((field) => prefs[field] !== savedPrefs.current[field]);
+    if (!changed.length) {
+      setError(null);
+      setNotice('No changes to save.');
+      return;
+    }
+    const patch: Partial<NotificationPreferences> = Object.fromEntries(changed.map((field) => [field, prefs[field]]));
     setBusy('save');
     setError(null);
     setNotice(null);
@@ -219,6 +229,7 @@ export function PushNotificationSetup() {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preferences: patch }),
       });
       if (!res.ok || !(await res.json()).ok) throw new Error();
+      savedPrefs.current = { ...savedPrefs.current, ...patch };
       saveNotificationPreferences(patch);
       setNotice('Preferences saved.');
     } catch {
