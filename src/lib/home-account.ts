@@ -1,4 +1,5 @@
 import 'server-only';
+import { watchMoveSteps } from '@/lib/watchlist-rule';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -42,9 +43,6 @@ export interface NameMuteRow {
   muted_until?: string | null;
 }
 
-/** The worker's default move steps (migration default), used when a row has none saved. */
-const DEFAULT_MOVE_STEPS = [-15, -10, -5, 5, 10, 15];
-
 /**
  * The same gates the worker and the router apply before a watched name's level or move alert goes
  * out (workers/stock_scanner/alert_engine.should_send_alert_to_user, setup-status readAlertHealth):
@@ -60,11 +58,9 @@ export function alertsNow(rows: WatchAlertRow[], prefs: AlertPrefsRow | null, mu
   const muted = new Set(
     mutes.filter((row) => row.is_muted && row.muted_until && Date.parse(row.muted_until) > now.getTime()).map((row) => row.symbol),
   );
-  const steps = (row: WatchAlertRow) =>
-    (row.movement_alert_pcts ?? DEFAULT_MOVE_STEPS).filter((step) => !(row.move_steps_already_past ?? []).includes(step));
   const names = new Set(
     rows
-      .filter((row) => !muted.has(row.symbol) && ((levels && row.target_price !== null) || (moves && steps(row).length > 0)))
+      .filter((row) => !muted.has(row.symbol) && ((levels && row.target_price !== null) || (moves && watchMoveSteps(row).length > 0)))
       .map((row) => row.symbol),
   );
   return { state: 'on', names: names.size };

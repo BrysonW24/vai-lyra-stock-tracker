@@ -195,6 +195,8 @@ export interface PortfolioHolding {
 }
 
 export interface WatchlistRow {
+  /** Signed move sizes from the saved rule. Absent when the source did not return them. */
+  movementAlertPcts?: number[];
   /** The account's row, for edit and remove. Absent in Solo and the demo. */
   id?: string;
   symbol: string;

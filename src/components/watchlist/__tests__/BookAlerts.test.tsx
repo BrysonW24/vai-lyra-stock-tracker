@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useBookAlerts, useBookBell, WatchlistAlerts } from '@/components/watchlist/BookAlerts';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
+import { watchMoveSteps } from '@/lib/watchlist-rule';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true }));
@@ -39,6 +40,18 @@ describe('alerts for a book', () => {
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     expect(screen.queryByRole('button')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('shows only the saved sizes for that name, with signs for one-way steps and no fake controls', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, preferences })));
+    const movementAlertPcts = watchMoveSteps({ movement_alert_pcts: [5, -5, -10, 10, -15], move_steps_already_past: [-10] });
+    render(<WatchlistAlerts names={[{ ...names[0], movementAlertPcts }]}><WatchBells /></WatchlistAlerts>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
+    const chips = within(screen.getByRole('list', { name: /Move sizes for NVDA/ }));
+    expect(chips.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['5%', '+10%', '-15%']);
+    expect(chips.queryByRole('button')).toBeNull();
+    expect(screen.getByText('All watchlist names')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('shares the read, edits the correct level and preserves the existing rule id', async () => {
@@ -85,9 +98,12 @@ describe('alerts for a book', () => {
     render(<Portfolio />);
     fireEvent.click(await screen.findByRole('button', { name: 'Alerts for NVDA' }));
     expect(screen.getByText('All holdings')).toBeTruthy();
+    const chips = within(screen.getByRole('list', { name: /Move sizes for NVDA/ }));
+    expect(chips.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['5%', '10%', '15%', '20%']);
     const moves = screen.getByRole('switch', { name: 'Moves since you bought' });
     fireEvent.click(moves);
     await waitFor(() => expect(moves.getAttribute('aria-checked')).toBe('false'));
+    expect(screen.queryByRole('list', { name: /Move sizes for NVDA/ })).toBeNull();
     expect(writes).toEqual([{ preferences: { portfolioMovementAlerts: false } }]);
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();

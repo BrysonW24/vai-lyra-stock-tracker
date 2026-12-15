@@ -1,3 +1,11 @@
+import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
+
+/** Saved move sizes, excluding the steps already past when migration 113 widened the list. */
+export function watchMoveSteps(row: { movement_alert_pcts?: number[] | null; move_steps_already_past?: number[] | null }): number[] {
+  const saved = row.movement_alert_pcts ?? DEFAULT_WATCHLIST_ALERT_PCTS;
+  return saved.filter((step) => Number.isInteger(step) && step !== 0 && !row.move_steps_already_past?.includes(step));
+}
+
 /**
  * Watch-rule persistence helpers (server-side).
  *

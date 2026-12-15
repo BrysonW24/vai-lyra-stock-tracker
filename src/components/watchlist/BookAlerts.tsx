@@ -3,19 +3,31 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Send, Smartphone } from 'lucide-react';
 import { Action, AlertBell, AlertsLine, GroupLabel, TextAction } from '@/components/ScreenKit';
-import { Sheet, SwitchRow } from '@/components/ScreenKitForms';
+import { Sheet, StaticChips, SwitchRow } from '@/components/ScreenKitForms';
 import { accountSave } from '@/lib/account-save';
 import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
+import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { formatCurrency } from '@/lib/format';
 import { currencyForSymbol } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
 
-type Name = { id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
+type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
 type Book = { kind: 'portfolio' | 'watchlist'; names: Name[]; solo: boolean };
 type Setting = Pick<NotificationPreferences, 'mutedSymbols' | 'watchlistMovementAlerts' | 'portfolioMovementAlerts'>;
 const settings = '/account/notifications';
 const endpoint = '/api/notifications';
+
+// The account switch applies to every name. The chips describe the selected rule and
+// never pretend to edit it. A one-way threshold must keep its direction.
+function moveLabels(steps: number[]): string[] {
+  const signed = new Set(steps);
+  const sizes = [...new Set(steps.map(Math.abs))].sort((a, b) => a - b);
+  return sizes.map((size) => {
+    if (signed.has(-size) && signed.has(size)) return `${size}%`;
+    return `${signed.has(size) ? '+' : '-'}${size}%`;
+  });
+}
 
 async function readAlerts(signal?: AbortSignal) {
   const response = await accountSave(endpoint, { method: 'GET', cache: 'no-store', signal });
@@ -115,6 +127,10 @@ export function useBookAlerts({ kind, names, solo }: Book) {
   const selected = unique.find((name) => name.symbol === open?.symbol);
   const portfolio = kind === 'portfolio';
   const movement = portfolio ? 'portfolioMovementAlerts' : 'watchlistMovementAlerts';
+  // Holdings use the scanner's default sizes. Watchlist names can have different saved steps.
+  const chips = selected && prefs[movement] && !muted.has(selected.symbol)
+    ? moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : selected.movementAlertPcts ?? [])
+    : [];
   const level = selected?.targetBuyZone;
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
     ? formatCurrency(level, currencyForSymbol(selected!.symbol)) : 'No level set';
@@ -154,6 +170,11 @@ export function useBookAlerts({ kind, names, solo }: Book) {
               <SwitchRow name={portfolio ? 'Moves since you bought' : 'Moves since you added it'}
                 second={portfolio ? 'All holdings' : 'All watchlist names'} checked={prefs[movement]}
                 disabled={busy} onChange={(on) => void save(() => ({ [movement]: on }))} />
+              {chips.length > 0 && (
+                <li className="border-b border-line py-[12px]">
+                  <StaticChips items={chips} label={`Move sizes for ${selected.symbol}. Unsigned moves apply in both directions.`} />
+                </li>
+              )}
               <SwitchRow name="Crosses my price level" second={levelText} action={levelAction} />
               <SwitchRow name="Strong setup" second={`Score reaches ${STRONG_SCORE}`} action={{ label: 'Settings', href: settings }} />
             </ul>

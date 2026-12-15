@@ -16,6 +16,11 @@ const row = (symbol: string, over: Partial<{ target_price: number | null; moveme
 const now = new Date('2026-12-15T00:00:00Z');
 
 describe('Your alerts: the names an alert would go out for now', () => {
+  it('keeps a name with the default 20% move still ahead after the smaller sizes have passed', () => {
+    const watched = row('AMD', { movement_alert_pcts: null, move_steps_already_past: [-15, -10, -5, 5, 10, 15] });
+    expect(alertsNow([watched], null, [], now)).toEqual({ state: 'on', names: 1 });
+  });
+
   it('counts each name once, by a level or a move step, with no saved steps meaning the default ones', () => {
     const rows = [
       row('TXN', { target_price: 170 }),
