@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.363.0',
+    date: '2026-12-15',
+    title: 'Set up Lyra on Telegram',
+    highlights: [
+      'Open the Telegram guide to install the app, join a private circle or connect personal alerts.',
+      'Ask Lyra what you can do or browse Telegram commands by access. Check your connection with /status.',
+      'On the Notification limits screen, Ask Lyra explains why connecting Telegram requires an account.',
+    ],
+  },
+  {
     version: '0.362.0',
     date: '2026-12-15',
     title: 'A shorter setup and clearer mobile screens',
