@@ -52,8 +52,9 @@ export function NothingSyncedYet({
 }
 
 /** Pages that are only meaningful with the live scan or the user's own rows behind them. */
+// /radar is not here: it draws its own failed read, under its heading, with Try again.
 const DATA_ROUTES = [
-  '/portfolio', '/watchlist', '/radar', '/wire', '/plan', '/trades', '/tickers', '/twin', '/charts',
+  '/portfolio', '/watchlist', '/wire', '/plan', '/trades', '/tickers', '/twin', '/charts',
   '/comparison', '/simulation', '/strategy-lab', '/small-caps', '/paper-bot', '/saved',
 ];
 

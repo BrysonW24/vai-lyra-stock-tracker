@@ -96,6 +96,10 @@ export function HowLyraWorks() {
           turning up&quot;, not a breakout to new highs.
         </p>
         <p>It is not a price target, and not a rating of the company&apos;s fundamentals.</p>
+        <p>
+          Today&apos;s scan works each score out on daily bars, while an alert sent during the day reads
+          hourly bars, so the two can show different scores for the same name.
+        </p>
       </Section>
 
       <Section icon={ListChecks} title="3. What gets sent (the ranking)">
