@@ -1,4 +1,5 @@
 'use client';
+import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { TAP } from '@/lib/tap';
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -24,7 +25,7 @@ import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version'
  * `unseenRelease`: this version's notes have not been opened. A phone has no megaphone in the bar
  * (no room), so its dot sits on this button there, and on the "What's new" row at every width.
  */
-export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean } = {}) {
+export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRelease?: boolean; daily?: boolean } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -116,12 +117,12 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
         aria-expanded={open}
         aria-label="Account menu"
         aria-describedby={unseenRelease ? releaseDescription : undefined}
-        className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${TAP}`}
+        className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${daily ? 'xl:h-11 xl:w-11' : ''} ${TAP}`}
       >
-        <User aria-hidden size={20} strokeWidth={1.75} className="text-ink-2 sm:hidden" />
-        <span aria-hidden className="hidden sm:inline">{avatar}</span>
+        <User aria-hidden size={20} strokeWidth={1.75} className={daily ? 'text-ink-2 sm:max-xl:hidden' : 'text-ink-2 sm:hidden'} />
+        <span aria-hidden className={daily ? 'hidden sm:max-xl:inline' : 'hidden sm:inline'}>{avatar}</span>
         {unseenRelease && (
-          <span data-testid="unseen-release-dot" className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden">
+          <span data-testid="unseen-release-dot" className={`absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden ${daily ? 'xl:block' : ''}`}>
             <span id={releaseDescription} className="sr-only">New release notes are available in What’s new.</span>
           </span>
         )}
@@ -138,6 +139,12 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
               {status && <p className="text-[11px] text-ink-3">{status}</p>}
             </div>
           </div>
+
+          {daily && (
+            <div className="hidden border-b border-line px-3 py-2.5 xl:block">
+              <ViewModeToggle mode="simple" hint={false} />
+            </div>
+          )}
 
           {/* The Alerts control - colour-coded, lives here so it is actually discovered */}
           {!soloMode && session !== 'out' && (
@@ -221,7 +228,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             href="/wire"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 sm:hidden"
+            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 ${daily ? 'sm:max-xl:hidden' : 'sm:hidden'}`}
           >
             <Rss size={15} className="text-ink-3" /> Latest news
           </Link>

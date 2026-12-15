@@ -81,7 +81,7 @@ export function PageHeader({
       {back}
       {mark ? <span className="mr-1 inline-flex shrink-0">{mark}</span> : null}
       <div className="min-w-0">
-        <h1 className="text-xl font-bold leading-tight tracking-tight text-ink">{title}</h1>
+        <h1 className="text-title font-bold leading-tight tracking-[-0.01em] text-ink">{title}</h1>
         {sub ? <p className="text-sm text-ink-3">{sub}</p> : null}
       </div>
     </div>
@@ -385,7 +385,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
       >
         <span aria-hidden className="mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden" />
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id={id} className="text-xl font-bold tracking-tight text-ink">
+          <h2 id={id} className="text-title font-bold tracking-[-0.01em] text-ink">
             {title}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2">

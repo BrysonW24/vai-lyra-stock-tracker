@@ -551,7 +551,7 @@ export function TickerRow({
           ) : (
             <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
           )}
-          {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+          {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
           {note}
         </span>
         {score === undefined ? <span className={corner}>{figure}</span> : null}
@@ -576,7 +576,7 @@ export function TickerRow({
       <TickerLogo symbol={symbol} companyName={company} size={36} drawn />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-body font-semibold text-ink">{symbol}</span>
-        {company ? <span className="block truncate text-xs text-ink-3">{company}</span> : null}
+        {company ? <span className="block break-words text-xs text-ink-3">{company}</span> : null}
         {note}
       </span>
       {figure}

@@ -689,7 +689,7 @@ pre[class*='font-mono'] {
 @media (prefers-reduced-motion: reduce) { .lyra-rise { animation: none; } }
 
 /* Screen kit cards use a solid reading surface in both themes. */
-:root[data-theme] .terminal-panel:is(.rounded-panel, .rounded-card) {
+:root .terminal-panel:is(.rounded-panel, .rounded-card) {
   background: var(--lyra-panel);
   border-color: var(--lyra-line);
   -webkit-backdrop-filter: none;

@@ -573,7 +573,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const resting = status === 'sending' || limitReached;
   const composer = (
     <div
-      className={`flex gap-2 rounded-panel border bg-panel p-1.5 pl-4 transition-opacity ${
+      className={`flex gap-[8px] rounded-panel border bg-panel p-[6px] pl-[16px] transition-opacity ${
         empty ? 'min-h-[60px] items-center border-blue-focus ring-[3px] ring-blue-tint' : 'items-end border-line-strong focus-within:border-blue-focus'
       } ${resting ? 'opacity-[.55]' : ''}`}
     >
@@ -590,14 +590,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         disabled={limitReached}
         aria-label="Message to Lyra"
         placeholder={limitReached ? `Back at ${backAt}` : empty ? 'Ask a question' : 'Ask a follow-up'}
-        className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
+        className="max-h-28 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug text-ink outline-none placeholder:text-body placeholder:text-ink-3 disabled:cursor-not-allowed"
       />
       <button
         type="button"
         onClick={() => send(input)}
         disabled={!input.trim() || status === 'sending' || checkingRuntime || limitReached}
         aria-label="Send"
-        className={`grid h-11 w-11 shrink-0 place-items-center rounded-cell transition disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-cell transition disabled:cursor-not-allowed ${resting ? 'disabled:opacity-50' : ''} ${
           openCard < 0 ? 'bg-[image:var(--lyra-brand-gradient)] text-[color:var(--lyra-on-brand)] hover:brightness-105' : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
         }`}
       >
@@ -842,7 +842,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           </div>
         ) : (
           <>
-            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+            <div ref={scrollRef} role="log" aria-live="polite" aria-label="Conversation with Lyra" className="flex-1 space-y-[12px] overflow-y-auto px-[16px] py-[12px]">
               {empty && (
                 <div className="space-y-3">
                   {composer}
@@ -960,7 +960,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             </div>
 
             {/* Dock: once a conversation starts the box sits beside the newest answer. */}
-            <div className={`space-y-2 px-4 py-3 ${empty ? '' : 'border-t border-line'}`}>
+            <div className={`space-y-2 px-[16px] py-[12px] ${empty ? '' : 'border-t border-line'}`}>
               {figuresAvailable && <p className="text-xs text-ink-3">Lyra can answer with figures from the scan.</p>}
               {bookChoice && !empty && <ul>{bookSwitch}</ul>}
               {!empty && composer}

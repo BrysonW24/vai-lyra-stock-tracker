@@ -146,8 +146,11 @@ const navItems: NavItem[] = [
   { href: '/models', label: 'AI models', was: 'Model Lab', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
 ];
 
-// The phone bar: the screens a trader opens every day, one tap each, plus Ask and Explore. A bar
-// the reader customised in Full view is theirs and is used instead. Desktop keeps its own rail.
+// The daily destinations on the phone bar and the standard Simple desktop header.
+function desktopTab(current: boolean) {
+  return `inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-[14px] text-body font-semibold ${current ? 'bg-blue-tint text-blue-info' : 'text-ink-2 hover:bg-well hover:text-ink'}`;
+}
+
 const PHONE_NAV_HREFS = ['/', '/watchlist', '/portfolio', '/updates'];
 
 // The menu's groups. Each has its own tint (ExploreMenu) so the eye learns the group by colour.
@@ -240,6 +243,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
   // Simple view pins its own six (or the short bar, if chosen); a custom bar belongs to Full view.
   const short = isSimple && shortNav;
+  // The everyday view has the same six destinations at both sizes. Full view keeps
+  // its custom rail, as does the separately chosen short navigation.
+  const daily = isSimple && !short;
   const primaryHrefs: string[] = short
     ? [...SHORT_NAV_HREFS]
     : isSimple
@@ -381,75 +387,92 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
       >
         Skip to content
       </a>
-      <aside className="glass-chrome fixed bottom-0 left-0 top-0 z-30 hidden w-[72px] flex-col border-r border-line xl:flex">
-        <Link href="/" aria-label="Lyra home" tabIndex={-1} className="grid h-14 shrink-0 place-items-center border-b border-line">
-          <BrandLogo size={30} />
-        </Link>
-        {/* Slim rail: the daily-drivers, then one Explore door to everything else. The 30 research
-            surfaces used to live here as an icon wall that outran the viewport - they now sit grouped
-            in the Explore drawer, so the rail is scannable and the cockpit owns the screen. */}
-        <nav
-          aria-label="Sections"
-          className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {primaryItems.map((item, i) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={item.label}
-              aria-current={isActive(item.href) ? 'page' : undefined}
-              className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
-                isActive(item.href) ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'hover:bg-panel'
-              }`}
-            >
-              <item.icon size={18} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{item.short}</span>
-            </Link>
-          ))}
-          {short && (
+      {!daily && (
+        <aside className="glass-chrome fixed bottom-0 left-0 top-0 z-30 hidden w-[72px] flex-col border-r border-line xl:flex">
+          <Link href="/" aria-label="Lyra home" tabIndex={-1} className="grid h-14 shrink-0 place-items-center border-b border-line">
+            <BrandLogo size={30} />
+          </Link>
+          {/* Slim rail: the daily-drivers, then one Explore door to everything else. The 30 research
+              surfaces used to live here as an icon wall that outran the viewport - they now sit grouped
+              in the Explore drawer, so the rail is scannable and the cockpit owns the screen. */}
+          <nav
+            aria-label="Sections"
+            className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {primaryItems.map((item, i) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={item.label}
+                aria-current={isActive(item.href) ? 'page' : undefined}
+                className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
+                  isActive(item.href) ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'hover:bg-panel'
+                }`}
+              >
+                <item.icon size={18} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
+                <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{item.short}</span>
+              </Link>
+            ))}
+            {short && (
+              <button
+                type="button"
+                onClick={() => openLauncher('chat')}
+                aria-label="Ask Lyra"
+                aria-haspopup="dialog"
+                className="group relative flex min-h-11 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-cell py-1 text-ink-2 transition hover:bg-panel"
+              >
+                <Sparkles size={18} className="text-pending opacity-75 transition group-hover:opacity-100" />
+                <span data-rail-label className="max-w-full truncate text-[11px] leading-none">Ask</span>
+              </button>
+            )}
+            <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
             <button
               type="button"
-              onClick={() => openLauncher('chat')}
-              aria-label="Ask Lyra"
+              onClick={() => setExploreOpen(true)}
+              title={short ? exploreName : 'Explore everything'}
               aria-haspopup="dialog"
-              className="group relative flex min-h-11 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-cell py-1 text-ink-2 transition hover:bg-panel"
+              aria-expanded={exploreOpen}
+              className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
+                exploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-2 hover:bg-panel'
+              }`}
             >
-              <Sparkles size={18} className="text-pending opacity-75 transition group-hover:opacity-100" />
-              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">Ask</span>
+              <LayoutGrid size={18} className={exploreActive ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
+              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{short ? exploreName : 'Explore'}</span>
             </button>
-          )}
-          <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
-          <button
-            type="button"
-            onClick={() => setExploreOpen(true)}
-            title={short ? exploreName : 'Explore everything'}
-            aria-haspopup="dialog"
-            aria-expanded={exploreOpen}
-            className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
-              exploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-2 hover:bg-panel'
-            }`}
-          >
-            <LayoutGrid size={18} className={exploreActive ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-            <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{short ? exploreName : 'Explore'}</span>
-          </button>
-        </nav>
-      </aside>
+          </nav>
+        </aside>
+      )}
 
-      <div className="xl:pl-[72px]">
+      <div className={daily ? undefined : 'xl:pl-[72px]'}>
         <header
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
                 compact logo, a smaller gap and the time alone in the scan chip make room for it. */}
-          <div className="flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 md:max-lg:gap-2">
-            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${TAP}`}>
+          <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 md:max-lg:gap-2 ${daily ? 'xl:h-[64px] xl:gap-[16px] xl:px-[24px]' : ''}`}>
+            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${daily ? 'xl:hidden' : ''} ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] lg:hidden">
-              <BrandLogo size={32} className="sm:[&_svg]:size-[24px]" />
+            <Link href="/" aria-label="Lyra home" className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center max-sm:-mx-[6px] lg:hidden ${daily ? 'xl:flex' : ''}`}>
+              <BrandLogo size={32} className="sm:max-xl:[&_svg]:size-[24px]" />
             </Link>
-            <TickerQuickSearch />
+            <TickerQuickSearch daily={daily} />
+            {daily && (
+              <nav aria-label="Sections" className="hidden flex-1 items-center justify-center gap-[8px] xl:flex">
+                {phoneItems.map((item) => (
+                  <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className={desktopTab(isActive(item.href))}>
+                    {item.short}
+                  </Link>
+                ))}
+                <button type="button" aria-haspopup="dialog" aria-label="Ask Lyra" onClick={() => openLauncher('chat')} className={desktopTab(false)}>
+                  Ask
+                </button>
+                <button type="button" aria-haspopup="dialog" aria-expanded={exploreOpen} onClick={() => setExploreOpen(true)} className={desktopTab(phoneExploreActive)}>
+                  Explore
+                </button>
+              </nav>
+            )}
 
             {/* Market status: honest about demo vs live vs stale. Green pulse when the scan is
                 live and fresh; amber static DEMO chip on sample data; amber/red "Stale" chip
@@ -514,7 +537,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
             {/* The one switch between the calm front door and the full desk. Hidden on the
                 narrowest screens where the header has no room - Settings carries it there. */}
-            <span className="hidden sm:inline-flex">
+            <span className={`hidden sm:inline-flex ${daily ? 'xl:hidden' : ''}`}>
               <ViewModeToggle mode={viewMode} />
             </span>
 
@@ -522,7 +545,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 Live Wire bell step out of the bar; the account menu carries both (its button opens on
                 the alert mode, and it lists Live Wire). */}
             {!signedOut && (
-              <span className="hidden sm:contents">
+              <span className={`hidden sm:contents ${daily ? 'xl:hidden' : ''}`}>
             <AlertStatusBadge />
 
             {/* Live Wire shortcut - the feed is one tap from anywhere. The icon has no
@@ -546,7 +569,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
+              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -569,12 +592,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={CHANGE_SETUP_HREF}
               title="Change my setup"
               aria-label="Change my setup"
-              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
+              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
             >
               <Wand2 size={16} />
             </Link>
 
-            <AccountMenu unseenRelease={hasUnseenRelease} />
+            <AccountMenu unseenRelease={hasUnseenRelease} daily={daily} />
               </>
             )}
           </div>
@@ -582,7 +605,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         {/* The Simple / Full note opens here, in the page's flow, so it never covers the page.
             Hidden below 640 with the switch itself. */}
-        <div id={VIEW_HINT_SLOT_ID} className="hidden px-3 sm:block md:px-5" />
+        <div id={VIEW_HINT_SLOT_ID} className={`hidden px-3 sm:block md:px-5 ${daily ? 'xl:hidden' : ''}`} />
 
         {data.generatedFrom === 'demo' && (
           <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-[11px] text-accent md:px-5">
@@ -604,7 +627,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
         <OfflineBanner />
 
-        <main id="main" tabIndex={-1} className="px-[16px] py-[12px] outline-none md:px-5 md:py-4">
+        <main id="main" tabIndex={-1} className="min-h-[calc(100dvh-64px)] px-[16px] py-[12px] outline-none md:px-5 md:py-4">
           <DemoConversionCta />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
@@ -675,11 +698,11 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
             <div
-              className="flex items-center gap-3 px-4 py-3"
-              style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
+              className="flex items-center gap-[12px] px-[16px] py-[12px]"
+              style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}
             >
               {!customizing && <BrandLogo size={32} />}
-              <h2 className="text-xl font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
+              <h2 className="text-title font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
               {customizing && <span className="hidden text-xs text-ink-3 sm:inline">Drag to reorder, add or remove</span>}
               <div className="ml-auto flex items-center gap-2">
                 {/* Customising the bar is a Full-view power: Simple pins its own bar and has
@@ -709,7 +732,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-0">
+            <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-0">
               {customizing ? (
                 <NavCustomizer
                   items={exploreItems}
@@ -739,7 +762,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         </div>
       )}
 
-      <DualLauncher />
+      <DualLauncher floating={!daily} />
       <RatingPrompt />
     </div>
   );

@@ -51,10 +51,16 @@ const names = (bar: HTMLElement) => Array.from(bar.querySelectorAll('a, button')
 const rail = () => Array.from(document.querySelectorAll('aside nav a'), (el) => el.getAttribute('href'));
 
 describe('the navigation a reader gets', () => {
-  it('changes nothing for a reader who has not turned it on', () => {
+  it('keeps the six daily destinations in order on the desktop header and the phone bar', () => {
     expect(names(shell('simple'))).toEqual(['Home', 'Watchlist', 'Portfolio', 'Updates', 'Ask', 'Explore']);
-    expect(rail()).toEqual(['/', '/portfolio', '/intelligence', '/watchlist', '/radar', '/themes']);
-    expect(document.querySelectorAll('button[aria-label="Ask Lyra"]')).toHaveLength(1);
+    const header = document.querySelector<HTMLElement>('header nav[aria-label="Sections"]')!;
+    expect(names(header)).toEqual(['Home', 'Watchlist', 'Portfolio', 'Updates', 'Ask', 'Explore']);
+    expect(rail()).toEqual([]);
+    const opened = vi.fn();
+    window.addEventListener(OPEN_LAUNCHER_EVENT, opened);
+    fireEvent.click(header.querySelector('button[aria-label="Ask Lyra"]')!);
+    expect(opened).toHaveBeenCalledTimes(1);
+    window.removeEventListener(OPEN_LAUNCHER_EVENT, opened);
   });
 
   it('is off unless the stored value says on', () => {

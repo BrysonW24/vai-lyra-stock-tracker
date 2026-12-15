@@ -71,11 +71,11 @@ describe('Your desk comes first', () => {
     expect(within(menu).getByText('What you own and how it is doing')).toBeTruthy();
   });
 
-  it('calls the first page Home, as its own heading and the rail do', () => {
+  it('calls the first page Home, as its own heading and the desktop header do', () => {
     const { pages } = openMenu('simple');
     expect(pages()[0].textContent).toContain('Home');
     expect(pages()[0].textContent).not.toContain('Command');
-    expect(document.querySelector('aside nav a[href="/"]')!.textContent).toContain('Home');
+    expect(document.querySelector('header nav a[href="/"]')!.textContent).toContain('Home');
   });
 });
 
