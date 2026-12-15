@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.364.0] - 2026-12-15
+
+See how your alerts will look.
+
+### Changed
+
+- Telegram, WhatsApp and Slack show their own logos in notification settings.
+- Preview the same sample signal in Telegram or Slack before saving a voice. Switch between Analyst, Coach, Minimal and Narrator to compare the introductions.
+
 ## [0.363.0] - 2026-12-15
 
 Set up Lyra on Telegram.
@@ -5755,7 +5764,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.363.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.364.0...HEAD
+[0.364.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.363.0...v0.364.0
 [0.363.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.362.0...v0.363.0
 [0.362.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.361.0...v0.362.0
 [0.361.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.360.0...v0.361.0

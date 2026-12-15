@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.364.0',
+    date: '2026-12-15',
+    title: 'See how your alerts will look',
+    highlights: [
+      'Telegram, WhatsApp and Slack show their own logos in notification settings.',
+      'Preview the same sample signal in Telegram or Slack before saving a voice. Switch between Analyst, Coach, Minimal and Narrator to compare the introductions.',
+    ],
+  },
+  {
     version: '0.363.0',
     date: '2026-12-15',
     title: 'Set up Lyra on Telegram',
