@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.362.0',
+    date: '2026-12-15',
+    title: 'A shorter setup and clearer mobile screens',
+    highlights: [
+      'Answer one question at a time, then choose a strategy and set money limits from Home.',
+      'Browse the calendar, themes, Australian economy and government awards with filters and source details.',
+      'Connect Telegram, review phone alerts and choose which updates reach you.',
+      'Review a holdings import, log a trade or check a practice order before approving it.',
+      'Ask Lyra explains the controls on the screen you are using and distinguishes practice from live trading.',
+    ],
+  },
+  {
     version: '0.361.0',
     date: '2026-12-15',
     title: 'Your day in Lyra',
