@@ -1,8 +1,7 @@
-import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ArrowUpDown, Briefcase, CalendarDays, Eye, Landmark, Layers, Sprout, Target } from 'lucide-react';
-import { SourceLine, TickerRow } from '@/components/ScreenKit';
+import { ArrowUpDown, CalendarDays, Landmark, Layers, Sprout } from 'lucide-react';
+import { SourceLine } from '@/components/ScreenKit';
 import type { CommandSectionNode } from '@/components/CommandLayout';
 import type { DashboardData } from '@/types/scanner';
 import { GOV_AWARDS, type GovAward } from '@/lib/gov-awards';
@@ -10,13 +9,17 @@ import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme, ThemeMaturity } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
-import { formatSignedNumber, relativeTime } from '@/lib/format';
+import { relativeTime } from '@/lib/format';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { SimpleWatching } from '@/components/simple/SimpleWatching';
+import { SimpleSetups } from '@/components/simple/SimpleSetups';
+import { industryOf, latestSession } from '@/lib/home-words';
+import { MoverPair, type Mover } from '@/components/ScreenKitCards';
+import { formatMove, moveSide } from '@/lib/updates/flat-band';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 
@@ -32,30 +35,22 @@ import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
  * on the demo tour under a label, and a live surface with no feed says so instead of inventing one.
  */
 
-/** The names setting up now, strong setups first, then by score. A name with no signal is not one. */
-function topSetups(data: DashboardData) {
-  const rank = (status: string) => (status === 'strong_setup' ? 0 : 1);
-  return data.signals
-    .filter((signal) => !signal.sample && (signal.status === 'strong_setup' || signal.status === 'watchlist_setup') && Number.isFinite(signal.score))
-    .sort((a, b) => rank(a.status) - rank(b.status) || b.score - a.score)
-    .slice(0, 3);
-}
-
 /**
- * Row 519, audit A2: "what moved" in three lines at most, from the scan's own quotes. Used when there
- * are no live headlines (Solo, or a quiet feed), so the home still answers "did anything move?".
- * Only a real read counts: a database scan, or a Solo row recomputed from public daily prices. An
- * authored row (the demo set, or a Solo row whose refresh failed) never does, nor a name that did not
- * move. The biggest moves, either way, come first.
+ * Row 519, audit A2, drawn as revision 3: "what moved" as the two biggest rises beside the two
+ * biggest falls, from the scan's own quotes. Only a real read counts: a database scan, or a Solo row
+ * recomputed from public daily prices. An authored row (the demo set, or a Solo row whose refresh
+ * failed) never does, nor a move inside the flat band.
  */
-export function topMovers(data: DashboardData) {
-  if (data.unavailable) return [];
+export function topMovers(data: DashboardData, each = 2) {
+  if (data.unavailable) return { up: [], down: [] };
   const realRead = (signal: DashboardData['signals'][number]) =>
     !signal.sample && (data.generatedFrom === 'supabase' || signal.scoredOn === 'daily');
-  return data.signals
-    .filter((signal) => realRead(signal) && Number.isFinite(signal.priceChange1d) && signal.priceChange1d !== 0)
-    .sort((a, b) => Math.abs(b.priceChange1d) - Math.abs(a.priceChange1d))
-    .slice(0, 3);
+  const moved = data.signals.filter((signal) => realRead(signal) && Number.isFinite(signal.priceChange1d));
+  const side = (which: 'up' | 'down') => moved.filter((signal) => moveSide(signal.priceChange1d) === which);
+  return {
+    up: side('up').sort((a, b) => b.priceChange1d - a.priceChange1d).slice(0, each),
+    down: side('down').sort((a, b) => a.priceChange1d - b.priceChange1d).slice(0, each),
+  };
 }
 
 const SAMPLE_AWARD_IDS = new Set(GOV_AWARDS.map(({ id }) => id));
@@ -69,11 +64,12 @@ const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
   cooling: { term: 'Cooling', what: 'Interest and investment are slowing.' },
 };
 
-/** The one small line under the widgets: that this is research, and the link to how it works. */
-export function HomeFootLink() {
+/** The one small line under the widgets: which close the figures are from, that this is research, and how it works. */
+export function HomeFootLink({ data }: { data?: DashboardData }) {
+  const session = data ? latestSession(data) : null;
   return (
     <div className="px-1 pt-1">
-      <SourceLine />
+      <SourceLine source={session ? (session.open ? 'Session open' : `${session.day}'s close`) : undefined} />
     </div>
   );
 }
@@ -114,8 +110,16 @@ export function homeWidgets({
   economySlot,
   comingUpSlot,
 }: SimpleHomeProps): CommandSectionNode[] {
-  const setups = topSetups(data);
   const movers = topMovers(data);
+  const session = latestSession(data);
+  const mover = (signal: DashboardData['signals'][number]): Mover => ({
+    symbol: signal.symbol,
+    move: formatMove(signal.priceChange1d),
+    tone: signal.priceChange1d > 0 ? 'up' : 'down',
+    company: signal.companyName === signal.symbol ? undefined : signal.companyName,
+    group: industryOf(data, signal.symbol),
+    href: `/tickers/${signal.symbol}`,
+  });
   const awardCheckDate = awardsFetchedAt && (awardsSource === 'live' || awardsSource === 'none')
     ? awardDate(awardsFetchedAt)
     : null;
@@ -124,91 +128,24 @@ export function homeWidgets({
     .slice(0, 3);
 
   return [
-    {
-      id: 'book',
-      node: (
-        <SimpleSection title="Your book" icon={Briefcase} href="/portfolio" linkLabel="Open portfolio">
-          <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary>
-        </SimpleSection>
-      ),
-    },
-    {
-      id: 'watching',
-      node: (
-        <SimpleSection title="Names you watch" icon={Eye} href="/watchlist" linkLabel="Open watchlist">
-          <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary>
-        </SimpleSection>
-      ),
-    },
-    {
-      id: 'setups',
-      node: (
-        <SimpleSection
-          title="Setups turning up"
-          icon={Target}
-          group="research"
-          href="/radar"
-          linkLabel="Open radar"
-          label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
-        >
-          {data.unavailable ? (
-            <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>
-          ) : setups.length === 0 ? (
-            <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
-          ) : (
-            <ul>
-              {setups.map((signal) => (
-                <TickerRow
-                  key={signal.symbol}
-                  symbol={signal.symbol}
-                  company={signal.companyName}
-                  score={signal.score}
-                  word
-                  note={<AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />}
-                  href={`/tickers/${signal.symbol}`}
-                  prefetch={false}
-                />
-              ))}
-            </ul>
-          )}
-        </SimpleSection>
-      ),
-    },
+    { id: 'book', node: <CardErrorBoundary><SimpleBook data={data} /></CardErrorBoundary> },
+    { id: 'watching', node: <CardErrorBoundary><SimpleWatching data={data} /></CardErrorBoundary> },
+    { id: 'setups', node: <CardErrorBoundary><SimpleSetups data={data} /></CardErrorBoundary> },
     {
       // With no real move to show there is no card at all: an empty box only said it was empty.
       id: 'movers',
-      node: movers.length === 0 ? null : (
-        <SimpleSection
-          title="What moved"
-          icon={ArrowUpDown}
-          group="discover"
-          sub={movers.some((signal) => signal.priceFinal === false) ? 'Moving in the session now' : 'Move to the last close'}
-          href="/radar"
-          linkLabel="Open radar"
-        >
-          <ul data-movers>
-            {movers.map((signal) => (
-              <TickerRow
-                key={signal.symbol}
-                symbol={signal.symbol}
-                company={signal.companyName}
-                value={`${formatSignedNumber(signal.priceChange1d, 1)}%`}
-                tone={signal.priceChange1d > 0 ? 'up' : 'down'}
-                note={<AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />}
-                href={`/tickers/${signal.symbol}`}
-                prefetch={false}
-              />
-            ))}
-          </ul>
+      node: movers.up.length + movers.down.length === 0 ? null : (
+        <SimpleSection title="What moved" icon={ArrowUpDown} group="discover" sub={session ? (session.open ? 'Moving in the session now' : session.day) : undefined} href="/radar" linkLabel="Open radar" bare>
+          <div data-movers>
+            <MoverPair up={movers.up.map(mover)} down={movers.down.map(mover)} />
+          </div>
         </SimpleSection>
       ),
     },
     {
       id: 'coming-up',
-      node: (
-        <SimpleSection title="Coming up" icon={CalendarDays} href="/calendar" linkLabel="Open calendar">
-          {comingUpSlot ?? <p className="text-sm text-ink-2">Checking upcoming events…</p>}
-        </SimpleSection>
+      node: comingUpSlot ?? (
+        <SimpleSection title="Coming up" icon={CalendarDays} href="/calendar" linkLabel="Open calendar" sub="Checking upcoming events" />
       ),
     },
     { id: 'setup', node: <SimpleSetup status={setupStatus} /> },

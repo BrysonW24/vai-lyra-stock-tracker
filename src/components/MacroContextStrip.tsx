@@ -25,7 +25,11 @@ const DIR_GLYPH: Record<DeltaDirection, string> = { up: '▲', down: '▼', flat
  * Macro deltas stay muted (not green/red): a rise in GDP and a rise in
  * unemployment both point "up" but mean opposite things - direction, not sentiment.
  */
+/** The tape's name: the country's, in words, as Home's revision 3 names it. */
+const tapeName = (code: string) => (code === 'AU' ? 'Australia' : `${code} Macro`);
+
 export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
+  const name = tapeName(data.countryCode);
   const { paused, toggle } = useTapePause();
   const items = [
     {
@@ -60,7 +64,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
   ] as { key: string; label: string; value: string; change: string; href?: string; source?: string; implication?: string; sample?: boolean }[];
 
   if (data.indicators.length === 0) {
-    return <TapeNote label={`${data.countryCode} Macro`} text="Economy figures unavailable just now." />;
+    return <TapeNote label={name} text="Economy figures unavailable just now." />;
   }
 
   return (
@@ -68,7 +72,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       {/* Fixed feed title - same treatment as the Intel tape. Dot stays stance-coloured. */}
       <div className="z-20 flex shrink-0 items-center gap-1.5 border-r border-line bg-chrome px-3 py-1.5">
         <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${STANCE_COLOR[data.stance].dot}`} />
-        <span className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-pending">{data.countryCode} Macro</span>
+        <span className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-pending">{name}</span>
         {/* Honesty chip. This strip was the ONLY sample surface in the app with no badge -
             a frozen cash rate read as live. 'Partly live' once the hourly snapshot overlays
             AUD/USD + ASX 200 (getMacroContextLive); fully seeded rows stay 'Sample'. */}
@@ -81,7 +85,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
 
       {/* Audit V5B-028: every figure can be read. Under reduced motion the figures stand still, each
           once; otherwise the tape moves and the pause button holds it. */}
-      <ul className="hidden min-w-0 flex-1 flex-wrap items-center motion-reduce:flex" aria-label={`${data.countryCode} Macro figures`}>
+      <ul className="hidden min-w-0 flex-1 flex-wrap items-center motion-reduce:flex" aria-label={`${name} figures`}>
         {items.map((item) => (
           <li key={item.key} className="inline-flex items-baseline gap-1.5 border-r border-line px-3 py-1.5 font-mono">
             <span className="text-xs uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
@@ -138,7 +142,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
         {/* Right edge fade */}
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-chrome to-transparent" />
       </div>
-      <TapePause name={`${data.countryCode} Macro`} paused={paused} onToggle={toggle} />
+      <TapePause name={name} paused={paused} onToggle={toggle} />
     </div>
   );
 }

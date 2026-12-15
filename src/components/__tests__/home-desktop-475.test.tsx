@@ -76,17 +76,17 @@ describe('the market strips can be read (V5B-028)', () => {
     expect(strip.hasAttribute('data-paused')).toBe(false);
   });
 
-  it('AU Macro: every figure once with its full sentence, no cut at the edge', async () => {
+  it('Australia: every figure once with its full sentence, no cut at the edge', async () => {
     const macro = await getMacroContext('AU');
     render(<MacroContextStrip data={macro} />);
-    const still = screen.getByRole('list', { name: 'AU Macro figures' });
+    const still = screen.getByRole('list', { name: 'Australia figures' });
     expect(still.className).toContain('motion-reduce:flex');
     const labels = within(still).getAllByRole('listitem').map((li) => li.querySelector('span')?.textContent);
     expect(new Set(labels).size).toBe(labels.length);
     for (const indicator of macro.indicators) expect(labels).toContain(indicator.label);
     const tape = still.parentElement?.querySelector('.macro-track')?.parentElement;
     expect(tape?.className).toContain('motion-reduce:hidden');
-    fireEvent.click(screen.getByRole('button', { name: 'Pause the AU Macro tape' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause the Australia tape' }));
     expect((still.parentElement as HTMLElement).hasAttribute('data-paused')).toBe(true);
   });
 });

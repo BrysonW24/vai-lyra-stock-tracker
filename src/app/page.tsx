@@ -50,6 +50,9 @@ import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
+import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
+import { TelegramOffer } from '@/components/simple/TelegramOffer';
+import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
@@ -71,7 +74,7 @@ export default async function OverviewPage() {
   );
   // These four are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, awards] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, awards, account] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -89,6 +92,7 @@ export default async function OverviewPage() {
     // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
     getFxRatesLive().catch(() => null),
     resolveGovAwards().catch(() => null),
+    getHomeAccount(),
   ]);
 
   // Small caps whose backing profile names a GOVERNMENT body - the join the founder
@@ -208,6 +212,8 @@ export default async function OverviewPage() {
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
     calmWidget('book'),
     calmWidget('watching'),
+    // Telegram links to an account, so Solo (no database) has nothing to connect.
+    { id: 'telegram', node: soloMode ? null : <TelegramOffer connected={account.telegramConnected} /> },
     calmWidget('setups'),
     calmWidget('movers'),
     // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
@@ -215,6 +221,7 @@ export default async function OverviewPage() {
     // page payload even though the tape never drew them.
     { id: 'news-tape', node: <IntelligenceTicker feed={orientationNews} source={intel?.source ?? 'sample'} pageMode={data.mode} /> },
     calmWidget('coming-up'),
+    { id: 'alerts', node: <SimpleAlerts alerts={account.alerts} /> },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
@@ -409,7 +416,7 @@ export default async function OverviewPage() {
           <CommandLayout sections={sections} leading={<HomeDate />} />
         )}
 
-        <HomeFootLink />
+        <HomeFootLink data={data} />
       </div>
     </AppShell>
   );
