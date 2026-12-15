@@ -1,0 +1,5 @@
+{
+  "title": "Clearer help with Solo alerts",
+  "highlights": ["On the Notification limits screen, Ask Lyra explains why connecting Telegram requires an account and where to sign in."],
+  "bump": "patch"
+}

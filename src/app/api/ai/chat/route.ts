@@ -115,6 +115,13 @@ function answerRows(
   return rows.length ? { rows } : {};
 }
 
+function asksAboutDelivery(question: string): boolean {
+  const channel = /\b(?:telegram|whatsapp|push|e-?mail|alerts?|notifications?|delivery)\b/i;
+  const setup = /\b(?:connect(?:ing)?|pair(?:ing)?|link(?:ing)?|enable|set ?up|turn on|send|test|receive|configure|activate)\b/i;
+  const controls = /\b(?:which|what)\s+(?:controls|buttons|options)\b|\bwhat can I do (?:here|on this (?:page|screen))\b/i;
+  return (channel.test(question) && setup.test(question)) || controls.test(question);
+}
+
 export async function POST(request: NextRequest) {
   const routeStartedAt = Date.now();
   try {
@@ -177,6 +184,16 @@ export async function POST(request: NextRequest) {
     if (last?.role === 'user' && asksForAdvice(last.content) && !parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) })) {
       if (authenticated) recordQuestionSignal(last.content);
       return NextResponse.json({ ok: true, ...adviceRefusal(last.content, Boolean(soloContext?.withheld)) });
+    }
+
+    const soloMode = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+    // A model can invent a pairing button even with the correct page guide. Use the
+    // same deployment boundary as the screen and answer without dispatching a request.
+    if (soloMode && screen === '/account/notifications' && last?.role === 'user' && asksAboutDelivery(last.content)) {
+      return NextResponse.json({
+        ok: true,
+        text: 'Solo shows changes while Lyra is open and cannot send notifications or connect Telegram. For delivery, choose “Create a free account” or sign in on the main Lyra site and open Account → Notifications.',
+      });
     }
 
     // What can be tapped next: chosen by code from the reader's own names and subjects, never by the model.
@@ -362,7 +379,6 @@ export async function POST(request: NextRequest) {
     // Signed in: the same card a message is written from. A device-held book is its own authority.
     const card = authenticated && !soloContext ? await loadReaderCard() : null;
     const constraintsBlock = constraints ? buildConstraintsBlock(constraints, Boolean(card?.goal)) : '';
-    const soloMode = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
     // Solo's Updates lists the strong setups of every listed name at the last close; the chat answers from that list.
     const closeSetups = soloMode ? await soloCloseSetups() : null;
     const completion = await askModel(
