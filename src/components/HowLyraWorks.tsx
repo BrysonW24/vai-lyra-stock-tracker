@@ -25,14 +25,14 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-panel border border-line bg-chrome p-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line-strong bg-panel text-blue-info">
-          <Icon size={14} />
+    <section id={id} className="terminal-panel scroll-mt-20 rounded-panel p-4">
+      <h2 className="flex items-center gap-3 text-body font-semibold text-ink">
+        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-blue-tint text-blue-info">
+          <Icon aria-hidden size={20} />
         </span>
         {title}
       </h2>
-      <div className="mt-2.5 space-y-2.5 text-xs leading-relaxed text-ink-2">{children}</div>
+      <div className="mt-2.5 space-y-2.5 text-sub leading-relaxed text-ink-2">{children}</div>
     </section>
   );
 }
@@ -40,7 +40,7 @@ function Section({
 function Mono({ children }: { children: string }) {
   return (
     <div className="overflow-x-auto rounded-cell border border-line bg-well p-3">
-      <pre className="font-mono text-[10.5px] leading-relaxed text-ink-2">{children}</pre>
+      <pre className="font-mono text-xs leading-relaxed text-ink-2">{children}</pre>
     </div>
   );
 }
@@ -48,14 +48,9 @@ function Mono({ children }: { children: string }) {
 export function HowLyraWorks() {
   return (
     <div className="space-y-3">
-      <div className="rounded-panel border border-accent-border/40 bg-accent-tint p-4">
-        <p className="text-sm font-semibold text-accent">The one law</p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-2">
-          The deterministic engine decides, the AI only explains, and the AI never invents a
-          number. Scoring, ranking, signal state, and every notification are computed by plain
-          code you can audit. The model is a bounded narrator - it is structurally kept out of
-          the decision path.
-        </p>
+      <div className="rounded-panel bg-blue-tint p-4">
+        <p className="text-body font-semibold text-ink">The maths decides. AI explains.</p>
+        <p className="mt-1 text-sub text-ink-2">Lyra uses fixed rules to score and rank stocks and choose which alerts to send.</p>
       </div>
 
       <Section id={HOW_IT_WORKS_ANCHOR.pipeline} icon={Cpu} title="1. The pipeline, end to end">
@@ -159,7 +154,7 @@ export function HowLyraWorks() {
       </Section>
 
       <Section icon={Target} title="7. Coming: your goal shapes what you see">
-        <p className="text-[11px] uppercase tracking-wide text-ink-dim">Design / roadmap</p>
+        <p className="text-xs uppercase tracking-wide text-ink-dim">Design / roadmap</p>
         <p>
           Tell Lyra your goal in plain words - &quot;grow steadily&quot; or &quot;max upside, high
           risk&quot; - and the AI translates that into a ranking policy: which setups to float to
@@ -215,7 +210,7 @@ export function HowLyraWorks() {
         >
           Read the full, code-cited version →
         </a>
-        <p className="mt-1 text-[10.5px] text-ink-dim">
+        <p className="mt-1 text-xs text-ink-dim">
           Every claim above is grounded in the source and traceable to a file and line.
         </p>
       </div>

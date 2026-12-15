@@ -104,7 +104,7 @@ export function FindingsFeed({ findings }: { findings?: Finding[] }) {
       </p>
       {groups.map(({ sec, findings }) => (
         <section key={sec}>
-          <h2 className="mb-1.5 text-[10px] uppercase tracking-[0.14em] text-ink-3">{FEED_SECTION_LABELS[sec]}</h2>
+          <h2 className="mb-1.5 text-xs uppercase tracking-[0.14em] text-ink-3">{FEED_SECTION_LABELS[sec]}</h2>
           <div className="grid gap-1.5 md:grid-cols-2">
             {findings.map((f) => (
               <FindingCard key={f.id} finding={f} onOpen={openFinding} />

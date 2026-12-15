@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
@@ -16,9 +17,9 @@ export default async function EmergingWinnersPage() {
   const [data, queue] = await Promise.all([getDashboardData(), loadEmergingWinnerQueue()]);
   return (
     <AppShell data={data}>
-      {queue.unavailable ? <DataUnavailable what="the Emerging Winner run" /> : queue.demo ? (
+      {queue.unavailable ? <><PageHeader title="Rising names" /><DataUnavailable what="the Emerging Winner run" /></> : queue.demo ? (
         <section className="terminal-panel rounded-panel p-4">
-          <h1 className="text-xl font-semibold">Rising names</h1>
+          <PageHeader title="Rising names" sub="Small companies that resemble past winners." />
           <p className="mt-2 text-sm text-ink-2">The engine is not live yet. Candidates will appear here after a run is available.</p>
         </section>
       ) : <EmergingWinnerView queue={queue} />}

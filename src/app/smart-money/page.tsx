@@ -1,10 +1,10 @@
+import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink, safeSourceUrl } from '@/components/SourceLink';
 import { SmartMoneyCard } from '@/components/SmartMoneyCard';
 import { getDashboardData } from '@/lib/data';
 import { fetchLiveSmartMoney } from '@/lib/smart-money-live';
-import { pageTitleClass } from '@/lib/ui';
 
 export const metadata = { title: 'Government and big-tech backing' };
 
@@ -19,21 +19,17 @@ export default async function SmartMoneyPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <section className="terminal-panel glass-hero rounded-panel p-3">
-          <h1 className={pageTitleClass}>Government and big-tech backing</h1>
-          <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
-            Follow government, big-tech and big-AI money into small caps - a news-driven edge that sits outside the price
-            engine.
-          </p>
-          {read.status === 'extracted' && <div className="mt-2 grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-3">
+        <PageHeader title="Government and big-tech backing" sub="Small companies mentioned in funding and contract news." />
+        <section className="space-y-2">
+          {read.status === 'extracted' && <div className="mt-2 grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">
             {([
               ['Government', gov, 'text-pending'],
               ['Big tech', bigTech, 'text-pending'],
               ['Big AI', bigAi, 'text-positive'],
             ] as const).map(([label, count, tone]) => (
-              <div className="rounded-cell border border-line-strong bg-panel p-2" key={label}>
+              <div className="terminal-panel rounded-panel p-3" key={label}>
                 <p className="text-xs uppercase tracking-[0.04em] text-ink-3">{label}</p>
-                <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{count}</p>
+                <p className={`numeric mt-1 text-xl font-bold md:text-base ${tone}`}>{count}</p>
               </div>
             ))}
           </div>}

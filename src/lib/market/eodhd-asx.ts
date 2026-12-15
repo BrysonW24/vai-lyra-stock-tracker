@@ -121,8 +121,8 @@ export async function readAsxQuote(symbol: string, now = new Date()): Promise<Ma
   if (!listing) return null;
   const today = localDayIso(now);
   const hour = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23' }).format(now);
-  // A morning read can return yesterday's close. Give the evening publication its own shared cache slot.
-  const slot = Number(hour) >= 19 ? 'evening' : 'day';
+  // A morning read can return yesterday's close. Refresh for the 6 pm Sydney briefing and reuse that read on the ticker page.
+  const slot = Number(hour) >= 18 ? 'evening' : 'day';
   const key = `eodhd:asx:close:v2:${symbol}:${today}:${slot}`;
   const kept = await cacheGet<MarketQuote>(key);
   if (kept) return kept;

@@ -40,7 +40,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   ];
 
   return (
-    <section className="grid gap-3 lg:grid-cols-[1fr_360px]">
+    <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="terminal-panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <h2 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'What Lyra scans'}</h2>
@@ -83,10 +83,10 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
       <aside className="space-y-3 max-lg:order-first">
         {navigation}
 
-        <div className="terminal-panel p-3">
+        <div className="terminal-panel rounded-panel p-4">
           <div className="flex items-center gap-2">
             <Palette size={16} className="text-accent" />
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Appearance</h2>
+            <h2 className="text-body font-semibold text-ink">Appearance</h2>
           </div>
           <p className="mt-2 text-xs leading-5 text-ink-3">
             Light is the default and dark is a choice. Your pick applies to the whole app and is remembered on this device.
@@ -96,10 +96,10 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           </div>
         </div>
 
-        <div className="terminal-panel p-3">
+        <div className="terminal-panel rounded-panel p-4">
           <div className="flex items-center gap-2">
             <KeyRound size={16} className="text-accent" />
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Where your data lives</h2>
+            <h2 className="text-body font-semibold text-ink">Where your data lives</h2>
           </div>
           <p className="mt-3 text-xs leading-5 text-ink-3">
             {solo
@@ -117,7 +117,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 
         <div className="terminal-panel overflow-hidden">
           <div className="border-b border-line px-3 py-2">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Strategy rules</h2>
+            <h2 className="text-body font-semibold text-ink">Strategy rules</h2>
           </div>
           <div className="divide-y divide-line">
             {rules.map(([label, value]) => (

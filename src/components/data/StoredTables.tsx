@@ -6,10 +6,21 @@ import type { StoredTableData } from '@/lib/stored-tables';
 export function StoredTables({ tables }: { tables: StoredTableData[] }) {
   return (
     <div className="space-y-3">
+      {tables.length > 1 && (
+        <nav aria-label="Stored tables" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {tables.map(({ spec, rows, unavailable }) => (
+            <a key={spec.table} href={`#stored-${spec.table}`}
+              className="terminal-panel flex min-h-11 flex-col justify-between gap-1 rounded-control p-3 text-sub font-semibold text-blue-info">
+              {spec.title}
+              <span className="text-xs font-normal text-ink-2">{unavailable ? 'Unavailable' : `${rows.length} shown`}</span>
+            </a>
+          ))}
+        </nav>
+      )}
       {tables.map(({ spec, rows, readAt, unavailable }) => (
         <section key={spec.table} className="terminal-panel rounded-panel p-3" aria-labelledby={`stored-${spec.table}`}>
-          <h2 id={`stored-${spec.table}`} className="text-sm font-semibold text-ink-title">{spec.title}</h2>
-          <p className="mt-1 text-xs leading-relaxed text-ink-2">{spec.about}</p>
+          <h2 id={`stored-${spec.table}`} className="scroll-mt-24 text-body font-semibold text-ink">{spec.title}</h2>
+          <p className="mt-1 text-sub leading-relaxed text-ink-2">{spec.about}</p>
           <p className="mt-1 text-xs text-ink-3">
             Source: {spec.source}.{readAt && <> Newest row read <LocalTime iso={readAt} />.</>}
           </p>
@@ -19,7 +30,7 @@ export function StoredTables({ tables }: { tables: StoredTableData[] }) {
             <p className="mt-2 text-xs text-ink-2">Nothing stored here yet. The job that fills it has not written a row.</p>
           ) : (
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-sub">
                 <thead>
                   <tr className="text-ink-3">
                     {spec.columns.map((c) => (

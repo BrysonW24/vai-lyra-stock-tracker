@@ -17,9 +17,9 @@ const SUPPORT_EMAIL = 'support@vivacityai.com.au';
 // Legal wording inside is verbatim - this wrapper is presentation only.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="terminal-panel-soft rounded-panel mt-4 p-4 sm:p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{title}</h2>
-      <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-2">{children}</div>
+    <section className="terminal-panel mt-3 rounded-panel p-4 sm:p-5 [overflow-wrap:anywhere]">
+      <h2 className="text-body font-semibold text-ink">{title}</h2>
+      <div className="mt-2 space-y-3 text-sub leading-relaxed text-ink-2">{children}</div>
     </section>
   );
 }
@@ -35,16 +35,16 @@ export default function TermsPage() {
 
   return (
     <main className="min-h-screen bg-ground text-ink">
-      <div className="mx-auto max-w-2xl px-5 py-8">
+      <div className="mx-auto max-w-2xl px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between">
-          <BrandLogo size={26} showWordmark />
+          <BrandLogo size={32} showWordmark />
           <Link href="/welcome" className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-sm text-ink-2 transition hover:text-ink">
             <ArrowLeft size={14} /> Back
           </Link>
         </div>
 
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Terms of Service</h1>
-        <p className="mt-1 text-xs text-ink-dim">Last updated {LEGAL_UPDATED}</p>
+        <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight text-ink">Terms of Service</h1>
+        <p className="mt-1 text-xs text-ink-3">Last updated {LEGAL_UPDATED}</p>
 
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
           These terms apply when you use {BRAND_NAME}. By using it, you agree to them.

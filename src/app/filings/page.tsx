@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { FilingsView } from '@/components/filings/FilingsView';
 import { getDashboardData } from '@/lib/data';
 import { readSecFilings } from '@/lib/sec/filings-live';
@@ -21,7 +21,7 @@ export default async function FilingsPage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Company filings</PageHeading>
+      <div className="mb-3"><PageHeader title="Company filings" sub="Reports from the companies Lyra scans." /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         <FilingsView live={live} />
       </div>

@@ -11,8 +11,8 @@ export function CommoditiesCard() {
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Commodities</p>
-          <p className="mt-0.5 text-[10px] text-ink-2">Key raw materials, where they come from, and the AI-buildout angle</p>
+          <p className="text-sub font-semibold text-ink">Materials</p>
+          <p className="mt-0.5 text-xs text-ink-2">Where they come from and how AI uses them</p>
         </div>
       </div>
       <SampleNote label="Illustrative commentary">Source countries are reference data. The commentary is an example.</SampleNote>
@@ -24,15 +24,15 @@ export function CommoditiesCard() {
               <span className="text-sm">{c.emoji}</span>
               <span className="text-sm font-semibold text-ink">{c.name}</span>
               {c.ai && (
-                <span className="rounded border border-positive/40 bg-positive-tint px-1 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-positive">AI</span>
+                <span className="rounded border border-positive/40 bg-positive-tint px-1 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-positive">AI</span>
               )}
-              <span className="font-mono text-[10px] text-ink-3 max-md:basis-full max-md:text-xs md:ml-auto md:truncate md:pl-2">{c.from}</span>
+              <span className="font-mono text-xs text-ink-3 max-md:basis-full max-md:text-xs md:ml-auto md:truncate md:pl-2">{c.from}</span>
             </div>
-            <p className="mt-0.5 text-[11px] leading-snug text-ink-title">{c.note}</p>
+            <p className="mt-0.5 text-xs leading-snug text-ink-title">{c.note}</p>
           </div>
         ))}
       </div>
-      <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
+      <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
         Source countries are real; notes are illustrative. Live next: prices + commodity newsflow.
       </p>
     </section>

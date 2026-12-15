@@ -1,5 +1,5 @@
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { SampleNote } from '@/components/SampleNote';
 import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getDashboardData } from '@/lib/data';
@@ -13,7 +13,7 @@ export default async function SupplyChainPage({ searchParams }: { searchParams?:
 
   return (
     <AppShell data={data}>
-      <PageHeading>Who supplies whom</PageHeading>
+      <div className="mb-3"><PageHeader title="Who supplies whom" sub="Explore the links between companies and themes." /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         <SampleNote label="Written research, not a live feed">
           The supply chains and the companies in them were written up to June 2026.

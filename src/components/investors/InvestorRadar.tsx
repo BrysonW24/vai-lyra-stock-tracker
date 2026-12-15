@@ -84,8 +84,8 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
       )}
 
       <section className="rounded-cell border border-accent-border bg-accent-tint p-2.5">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-accent">Delayed filing data</p>
-        <p className="mt-1 text-[10px] leading-4 text-ink-2">{FILING_CAVEAT}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Delayed filing data</p>
+        <p className="mt-1 text-xs leading-4 text-ink-2">{FILING_CAVEAT}</p>
       </section>
 
       <div className="grid grid-cols-3 gap-1.5">
@@ -95,7 +95,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
           ['Small caps held', smallCapMoves, 'text-pending'],
         ] as const).map(([label, count, tone]) => (
           <div className="rounded-cell border border-line-strong bg-panel p-2" key={label}>
-            <p className="sm:truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+            <p className="sm:truncate text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
             <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{count}</p>
           </div>
         ))}
@@ -111,9 +111,9 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         <section className="terminal-panel rounded-panel p-3" key={inv.id}>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <h2 className="text-[13px] font-semibold text-ink">{inv.name}</h2>
-            <span className="text-[10px] text-ink-3">{inv.firm}</span>
+            <span className="text-xs text-ink-3">{inv.firm}</span>
           </div>
-          <p className="mt-0.5 font-mono text-[10px] text-ink-3">
+          <p className="mt-0.5 font-mono text-xs text-ink-3">
             Last tracked {inv.filingType} filing - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
             {inv.source === 'sec' && !inv.filingUrl ? 'read from the SEC filing' : inv.source === 'sec' ? null : 'typed by hand'}
           </p>
@@ -136,7 +136,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
           {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
             <p className="mt-0.5 text-[12px] text-accent">Last filed {inv.filingDate}. This is the newest 13F we have, not a current picture.</p>
           )}
-          <p className="mt-1 text-[11px] leading-snug text-ink-2">{inv.strategy}</p>
+          <p className="mt-1 text-xs leading-snug text-ink-2">{inv.strategy}</p>
 
           {inv.themes.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1">
@@ -144,7 +144,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                 const theme = themesBySlug[slug];
                 return (
                   <span
-                    className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-[9px] text-ink-2"
+                    className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2"
                     key={slug}
                   >
                     {theme ? `${theme.emoji} ${theme.name}` : slug}
@@ -172,15 +172,15 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                     {move.action === 'sold_options' && move.optionsHeld ? `SHARES SOLD; ${move.optionsHeld.toUpperCase()} STILL HELD` : ACTION_LABEL[move.action]}
                   </span>
                   {move.symbol && <TickerLogo symbol={move.symbol} companyName={move.name} size={13} />}
-                  {move.symbol && <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{move.symbol}</span>}
-                  <span className="min-w-0 flex-1 sm:truncate text-[10px] text-ink-3">{move.name}</span>
+                  {move.symbol && <span className="shrink-0 font-mono text-xs font-semibold text-ink">{move.symbol}</span>}
+                  <span className="min-w-0 flex-1 sm:truncate text-xs text-ink-3">{move.name}</span>
                   {smallCapSet.has(move.symbol) && (
-                    <span className="shrink-0 rounded border border-pending/40 bg-pending/10 px-1 py-px font-mono text-[8px] tracking-[0.08em] text-pending">
+                    <span className="shrink-0 rounded border border-pending/40 bg-pending/10 px-1 py-px font-mono text-xs tracking-[0.08em] text-pending">
                       SMALL CAP
                     </span>
                   )}
                   {typeof move.weightPct === 'number' && (
-                    <span className="shrink-0 font-mono text-[10px] text-ink-2">
+                    <span className="shrink-0 font-mono text-xs text-ink-2">
                       {move.weightPct < 0.1 && move.weightPct > 0 ? '<0.1' : move.weightPct.toFixed(1)}% {inv.source === 'sec' ? 'of shares reported' : 'of book'}
                     </span>
                   )}
@@ -211,15 +211,15 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
       ))}
 
       <section className="terminal-panel rounded-panel p-3">
-        <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Across managers</p>
-        <p className="mt-1 text-[10px] leading-4 text-ink-2">
+        <p className="text-xs uppercase tracking-[0.12em] text-ink-3">Across managers</p>
+        <p className="mt-1 text-xs leading-4 text-ink-2">
           Symbols touched by 2+ tracked managers. Convergence reads as conviction - but it is also how crowding starts.
         </p>
         {convergence.length > 0 ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {convergence.map(({ symbol, count }) => (
               <span
-                className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-[10px] text-blue-info"
+                className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-xs text-blue-info"
                 key={symbol}
               >
                 {symbol} x{count}
@@ -227,13 +227,13 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             ))}
           </div>
         ) : (
-          <p className="mt-1.5 text-[10px] text-ink-3">No symbol overlap across tracked managers this period.</p>
+          <p className="mt-1.5 text-xs text-ink-3">No symbol overlap across tracked managers this period.</p>
         )}
       </section>
 
       <section className="terminal-panel rounded-panel p-3">
-        <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">What 13F does not show</p>
-        <ul className="mt-1.5 space-y-1 text-[10px] leading-4 text-ink-3">
+        <p className="text-xs uppercase tracking-[0.12em] text-ink-3">What 13F does not show</p>
+        <ul className="mt-1.5 space-y-1 text-xs leading-4 text-ink-3">
           {NOT_SHOWN.map((item) => (
             <li className="flex gap-1.5" key={item}>
               <span className="shrink-0 text-line-hair">-</span>

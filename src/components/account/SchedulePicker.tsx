@@ -16,12 +16,12 @@ import {
 import { DEFAULT_SCHEDULE, type Slot } from '@/lib/preferences/schedule';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { deviceTimezone } from '@/lib/timezone';
-import { pageTitleClass } from '@/lib/ui';
+import { PageHeader, compactFieldClass } from '@/components/ScreenKitForms';
+import { TelegramTimes } from '@/components/notifications/TelegramTimes';
 
-const control =
-  'min-h-[44px] w-full rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent disabled:cursor-not-allowed disabled:opacity-50';
-const heading = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-3';
-const panel = 'terminal-panel space-y-3 rounded-panel p-3';
+const control = `${compactFieldClass} disabled:cursor-not-allowed disabled:opacity-50`;
+const heading = 'text-body font-semibold text-ink';
+const panel = 'terminal-panel space-y-3 rounded-panel p-4';
 const note = 'text-sm leading-relaxed text-ink-2';
 
 const SLOT_LABELS: Record<Slot, string> = { morning: 'Morning', evening: 'Evening' };
@@ -53,22 +53,17 @@ export function SchedulePicker() {
   const save = async () => {
     if (!form) return;
     setSaving(true);
-    setSaved(await saveScheduleSettings(form, accounts));
+    setSaved(await saveScheduleSettings(form, accounts, fetch, Boolean(fixed)));
     setSaving(false);
   };
 
-  const zone = (typeof window !== 'undefined' && deviceTimezone()) || DEFAULT_SCHEDULE.timezone;
+  const fixed = loaded?.status === 'ready' && loaded.briefingsOnly;
+  const zone = fixed ? 'Australia/Sydney' : (typeof window !== 'undefined' && deviceTimezone()) || DEFAULT_SCHEDULE.timezone;
 
   return (
     <div className="space-y-3">
-      <header>
-        <h1 className={pageTitleClass}>Message schedule</h1>
-        <p className={`mt-1 ${note}`}>
-          {accounts
-            ? 'When you want to hear from Lyra, and when you do not.'
-            : 'Solo does not send messages. You can save these preferences on this device.'}
-        </p>
-      </header>
+      <PageHeader title="Message schedule"
+        sub={accounts ? undefined : 'Solo does not send messages. You can save these preferences on this device.'} />
 
       {loaded === null && <p className={note}>Loading your schedule...</p>}
 
@@ -95,6 +90,7 @@ export function SchedulePicker() {
       {loaded?.status === 'ready' && form && (
         // Signed out on an account deployment, every control below is switched off: there is nowhere to keep it.
         <fieldset disabled={loaded.signedOut} className="m-0 min-w-0 space-y-3 border-0 p-0">
+          {fixed ? <TelegramTimes /> : (
           <section className={panel}>
             <h2 className={heading}>Morning and evening</h2>
             {accounts && <p className={note}>Lyra does not send at these times yet. Your choice is kept for when it does.</p>}
@@ -146,7 +142,7 @@ export function SchedulePicker() {
                         aria-label={day.long}
                         onClick={() => change({ [key]: on ? form[key].filter((id) => id !== day.id) : [...form[key], day.id].sort() })}
                         className={`min-h-[44px] whitespace-nowrap rounded-cell border text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-                          on ? 'border-accent-border bg-accent-tint text-accent' : 'border-line text-ink-3'
+                          on ? 'border-blue bg-blue-tint text-blue-info' : 'border-line text-ink-3'
                         }`}
                       >
                         {day.short}
@@ -158,6 +154,7 @@ export function SchedulePicker() {
               </fieldset>
             ))}
           </section>
+          )}
 
           <section className={panel}>
             <h2 className={heading}>Quiet hours</h2>
@@ -194,7 +191,7 @@ export function SchedulePicker() {
               </div>
             )}
             {accounts && (
-              <p className={note}>Instant alerts in this window are held for your daily summary. Scheduled summaries and urgent safety messages still arrive.</p>
+              <p className={note}>{fixed ? 'Lyra skips briefings during quiet hours in Sydney.' : 'Instant alerts in this window are held for your daily summary. Scheduled summaries and urgent safety messages still arrive.'}</p>
             )}
           </section>
 
@@ -203,7 +200,7 @@ export function SchedulePicker() {
               {loaded.storedZone && loaded.storedZone !== zone && ` Saving moves your times from ${loaded.storedZone.replaceAll('_', ' ')}.`}
             </p>
             <p className={note}>
-              {loaded.signedOut
+              {fixed ? 'Quiet hours are kept with your account.' : loaded.signedOut
                 ? 'Nothing is saved while you are signed out.'
                 : loaded.timesFrom === 'account' && loaded.quietFrom === 'account'
                 ? 'Kept with your account.'
@@ -215,12 +212,12 @@ export function SchedulePicker() {
               type="button"
               onClick={() => void save()}
               disabled={saving}
-              className="min-h-[44px] w-full rounded-cell border border-positive/40 bg-positive-tint px-4 text-sm font-semibold text-positive disabled:opacity-40 sm:w-auto"
+              className="min-h-[44px] w-full rounded-control bg-blue px-4 text-body font-semibold text-white disabled:opacity-40 sm:w-auto"
             >
               {saving ? 'Saving...' : 'Save schedule'}
             </button>
             <p role="status" className={`text-sm ${saved?.failed || saved?.deviceOk === false ? 'text-negative' : 'text-positive'}`}>
-              {saved ? savedLine(saved) : ''}
+              {saved ? fixed ? saved.failed ? 'Could not save quiet hours, please try again.' : 'Quiet hours saved.' : savedLine(saved) : ''}
             </p>
           </section>
         </fieldset>

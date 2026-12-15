@@ -31,9 +31,9 @@ interface IpoFace {
 function IpoFaceBlock({ face }: { face: IpoFace }) {
   return (
     <div>
-      <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">{face.label}</p>
+      <p className="md:truncate text-xs uppercase tracking-[0.08em] text-ink-3">{face.label}</p>
       <p className={`mt-0.5 md:truncate font-mono text-sm font-semibold md:text-base ${face.tone}`}>{face.value}</p>
-      <p className="mt-0.5 md:truncate text-[9px] max-md:text-xs text-ink-3">{face.detail}</p>
+      <p className="mt-0.5 md:truncate text-xs text-ink-3">{face.detail}</p>
     </div>
   );
 }
@@ -70,7 +70,7 @@ function ExampleChip() {
 
 function SpacChip() {
   return (
-    <span data-spac-mark className="mt-0.5 inline-block rounded border border-line-strong bg-well px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs font-medium uppercase tracking-[0.08em] text-ink-3">
+    <span data-spac-mark className="mt-0.5 inline-block rounded border border-line-strong bg-well px-1.5 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-ink-3">
       SPAC unit - a blank-check shell
     </span>
   );
@@ -248,14 +248,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">New listings</h1>
+              <h2 className="text-body font-semibold text-ink">IPO calendar</h2>
               {/* Mark the table heading too: a crop of its columns must not look like confirmed listings. */}
               {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
               {source === 'stale' ? <DataMark kind="stale" /> : null}
             </div>
             <p className="mt-1 font-mono text-xs text-ink-3">
               Soonest first. Tap a row for the dense detail drawer. Research only - not advice.{' '}
-              <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-dim'}>
+              <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-3'}>
                 {source === 'live'
                   ? `Live calendar${updatedAt ? ` · synced ${updatedAt.slice(0, 10)}` : ''}`
                   : source === 'stale'
@@ -270,13 +270,13 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           </div>
           {/* h-11 on mobile = the 44px touch floor; sm+ returns to the dense 24px row. */}
           <div className="ml-auto flex w-full flex-nowrap gap-1 font-mono sm:w-auto">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               {statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All status' : s}</option>)}
             </select>
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'All sectors' : ipoCategoryLabel(c)}</option>)}
             </select>
-            <select value={sortKey} onChange={(e) => { setSortKey(e.target.value as SortKey); clearHeadingSort(); }} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={sortKey} onChange={(e) => { setSortKey(e.target.value as SortKey); clearHeadingSort(); }} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               <option value="valuationUsdM">Sort: Valuation</option>
               <option value="proceedsUsdM">Sort: Raised</option>
               {/* Live-synced rows don't carry return columns yet (the sync worker doesn't
@@ -295,7 +295,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         <p className="hidden px-3 pb-2 text-xs text-ink-3 md:block xl:hidden">Revenue, growth, profit and sector are in each company&apos;s detail - select a row.</p>
 
         {/* Said once, so a wall of dashes is not a wall of questions: a dash is "no figure", never zero. */}
-        <p data-testid="dash-note" className="border-b border-line px-3 py-2 text-[10px] max-md:text-xs text-ink-dim">
+        <p data-testid="dash-note" className="border-b border-line px-3 py-2 text-xs text-ink-3">
           A dash (-) means Lyra has no figure for it yet. It is not zero.
         </p>
         <div className="hidden overflow-x-auto md:block">
@@ -323,14 +323,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                       <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                       <div className="min-w-0">
                         <p className="break-words font-semibold text-ink">{ipo.companyName}</p>
-                        <p className="text-[10px] max-md:text-xs text-ink-3">{ipo.symbol}</p>
+                        <p className="text-xs text-ink-3">{ipo.symbol}</p>
                         {isSpacUnit(ipo) && <SpacChip />}
                         {source === 'sample' && <ExampleChip />}
                       </div>
                     </div>
                   </td>
                   <td className="px-2 py-2 xl:px-3">{ipo.ipoDate}</td>
-                  <td className="px-2 py-2 xl:px-3"><span className={`rounded-full border px-2 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
+                  <td className="px-2 py-2 xl:px-3"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
                   <td className="px-2 py-2 xl:px-3">{offerPriceLabel(ipo, formatCurrency)}</td>
                   <td className="px-2 py-2 xl:px-3">{billions(ipo.proceedsUsdM)}</td>
                   <td className="px-3 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
@@ -354,12 +354,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                   <div className="min-w-0">
                     <p className="md:truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
-                    <p className="font-mono text-[10px] max-md:text-xs text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
+                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
                     {isSpacUnit(ipo) && <SpacChip />}
                     {source === 'sample' && <ExampleChip />}
                   </div>
                 </div>
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] max-md:text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
               </div>
               <p className="mt-2 font-mono text-xs text-ink-2">
                 Val {billions(ipo.valuationUsdM)} · Raised {billions(ipo.proceedsUsdM)} · <span className={toneClass(ipo.returnSinceIpoPct ?? 0)}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</span>
@@ -372,7 +372,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             return columns yet, so every Return cell is a dash. Say why, once, instead of
             leaving a wall of unexplained dashes (2026-08-11 audit). */}
         {withReturns.length === 0 && rows.length > 0 && (
-          <p className="border-t border-line px-3 py-2 text-[10px] max-md:text-xs text-ink-dim">
+          <p className="border-t border-line px-3 py-2 text-xs text-ink-3">
             Returns not tracked live yet - the listings sync does not compute first-day or since-IPO returns, so the Return column stays empty rather than showing an invented number.
           </p>
         )}

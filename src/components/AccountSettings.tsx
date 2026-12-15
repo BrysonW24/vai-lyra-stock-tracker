@@ -35,23 +35,23 @@ import { PageHeader } from '@/components/ScreenKitForms';
 import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
 import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
-import { pageTitleClass } from '@/lib/ui';
+import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { NAME_MAX, emailProblem, nameProblem } from '@/components/forms/checks';
 
 function Panel({ icon: Icon, title, subtitle, children }: { icon: typeof UserRound; title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex items-start gap-2.5 border-b border-line px-3 py-2">
-        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-line-strong bg-panel text-accent">
-          <Icon size={14} />
+      <div className="flex items-center gap-3 border-b border-line p-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-blue-tint text-blue-info">
+          <Icon size={20} aria-hidden />
         </span>
         <div className="min-w-0">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-title">{title}</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{subtitle}</p>
+          <h2 className="text-body font-semibold text-ink">{title}</h2>
+          {subtitle && <p className="mt-1 text-sub text-ink-2">{subtitle}</p>}
         </div>
       </div>
-      <div className="p-3">{children}</div>
+      <div className="p-4">{children}</div>
     </section>
   );
 }
@@ -59,12 +59,12 @@ function Panel({ icon: Icon, title, subtitle, children }: { icon: typeof UserRou
 // One consistent sans face across every field so the form reads calm, not typewriter-bouncy. Genuinely
 // tabular data (tables, code, tickers) keeps font-mono elsewhere; prose inputs like name/email do not.
 const inputClass =
-  'w-full rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 text-[13px] text-ink-title outline-none transition focus:border-line-hair focus:ring-1 focus:ring-blue-focus/40';
+  compactFieldClass;
 // The Solo profile boxes are a full 44px target on a phone, like the trade plan's boxes.
 const profileInputClass = `${inputClass} max-sm:min-h-[44px]`;
-const labelClass = 'mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-ink-3';
+const labelClass = fieldLabelClass;
 const buttonPrimary =
-  'inline-flex items-center justify-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5 text-[11px] font-medium text-positive transition hover:bg-positive/15 disabled:opacity-40';
+  'inline-flex items-center justify-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5 text-xs font-medium text-positive transition hover:bg-positive/15 disabled:opacity-40';
 
 /**
  * Per-provider display + key sourcing. `hosted` uses the server-side OpenAI beta key when present;
@@ -398,16 +398,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
   return (
     <div className="space-y-2.5">
-      <div className="terminal-panel rounded-panel px-3 py-2.5">
-        <h1 className={pageTitleClass}>{sectionHeader.title}</h1>
-        {(section !== 'ai' || (statusSettled && canChangeAiSettings)) && (
-          <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{sectionHeader.subtitle}</p>
-        )}
-      </div>
+      <PageHeader title={sectionHeader.title}
+        sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
       <div className={section === 'data' ? 'grid gap-2.5 lg:grid-cols-2' : 'space-y-2.5'}>
         {section === 'profile' && (
-        <Panel icon={UserRound} title="Profile" subtitle="Light details used to personalise the dashboard.">
+        <Panel icon={UserRound} title="Profile" subtitle="Choose how you appear in Lyra.">
           <div className="space-y-2.5">
             <div>
               <label className={labelClass}>Your icon</label>
@@ -425,7 +421,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <p className="text-[10px] leading-snug text-ink-3">Select the circle to pick any emoji from your keyboard.</p>
+                <p className="text-xs leading-snug text-ink-3">Select the circle to pick any emoji from your keyboard.</p>
               </div>
             </div>
             <div>
@@ -556,7 +552,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             )}
 
             {pinError && <p className="text-xs text-negative">{pinError}</p>}
-            <p className="text-[11px] leading-relaxed text-ink-dim">
+            <p className="text-xs leading-relaxed text-ink-dim">
               The PIN is stored as a one-way hash in this browser only. If you forget it, you can reset from the lock screen - that clears local data, it does not recover the PIN.
             </p>
           </div>
@@ -585,20 +581,20 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
           >
             <div className="space-y-2.5">
               {statusSettled && (
-                <p className="text-[11px] leading-relaxed text-ink-2" data-testid="ai-plain-line">
+                <p className="text-xs leading-relaxed text-ink-2" data-testid="ai-plain-line">
                   Lyra explains in plain English.{' '}
                   {freeAnswers ? 'A key of your own is optional.' : effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
                 </p>
               )}
               <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
-                <summary className="cursor-pointer text-[12px] font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
+                <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
                 <div className="mt-2.5 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass} htmlFor="acct-provider">Model</label>
                   <select
                     id="acct-provider"
-                    className={`${inputClass} !text-[11px]`}
+                    className={`${inputClass} !text-xs`}
                     value={ai.provider}
                     onChange={(event) => {
                       const provider = event.target.value as AiSettings['provider'];
@@ -662,7 +658,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                   <button
                     type="button"
                     onClick={pasteAiKey}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-cell border border-blue-focus/40 bg-blue-tint px-2.5 text-[11px] font-semibold text-blue-info transition hover:bg-blue-deep/25"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-cell border border-blue-focus/40 bg-blue-tint px-2.5 text-xs font-semibold text-blue-info transition hover:bg-blue-deep/25"
                   >
                     <ClipboardPaste size={13} /> Paste
                   </button>
@@ -670,7 +666,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     <button
                       type="button"
                       onClick={() => commitAi(withoutAiKey(ai))}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-cell border border-negative/35 bg-negative/10 px-2.5 text-[11px] font-semibold text-negative-soft transition hover:bg-negative/15"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-cell border border-negative/35 bg-negative/10 px-2.5 text-xs font-semibold text-negative-soft transition hover:bg-negative/15"
                     >
                       <Trash2 size={13} /> Remove key
                     </button>
@@ -686,7 +682,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     href={PROVIDER_META[ai.provider].keyUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[10px] font-semibold text-blue-info transition hover:text-ink"
+                    className="text-xs font-semibold text-blue-info transition hover:text-ink"
                   >
                     {PROVIDER_META[ai.provider].group === 'hosted' ? 'Use your own key from' : 'Get a key from'} {PROVIDER_META[ai.provider].keyHost} →
                   </a>
@@ -694,7 +690,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               </div>
               {aiSaveError && <p role="alert" className="text-xs text-negative-soft">{aiSaveError}</p>}
 
-              <p className="text-[9.5px] leading-snug text-ink-dim">
+              <p className="text-xs leading-snug text-ink-dim">
                 {PROVIDER_META[ai.provider].group === 'hosted'
                   ? aiHosting.openaiKeyNote
                   : PROVIDER_META[ai.provider].group === 'free'
@@ -712,9 +708,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5">
                     <span className="text-[12px] font-semibold text-ink-title">Trading bot (paper)</span>
-                    <span className="rounded-full border border-pending/30 bg-blue-tint px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-[0.1em] text-pending">Coming soon</span>
+                    <span className="rounded-full border border-pending/30 bg-blue-tint px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] text-pending">Coming soon</span>
                   </span>
-                  <span className="mt-0.5 block text-[10px] leading-snug text-ink-3">
+                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">
                     {soloMode
                       ? 'Remember this preference on this device. Solo does not submit it or enrol an account in a beta.'
                       : 'Let Lyra paper-trade your portfolio behind an approval gate - never live. Tick to register interest and join the beta.'}
@@ -733,7 +729,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 />
                 <span className="min-w-0">
                   <span className="text-[12px] font-semibold text-ink-title">AI actions (confirm-to-act)</span>
-                  <span className="mt-0.5 block text-[10px] leading-snug text-ink-3">
+                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">
                     When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one. Lyra never changes your data on its own, never trades, and every action can be undone.
                   </span>
                 </span>

@@ -12,7 +12,8 @@ import { useCompanySizes } from '@/lib/updates/use-company-sizes';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import { normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
-import { pageTitleClass, panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
 
 interface BriefingViewProps {
@@ -251,11 +252,11 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
   return (
     <section className="space-y-3">
       <header className="space-y-1">
-        <h1 className={pageTitleClass}>AI Briefing</h1>
+        <PageHeader title="AI Briefing" />
         <p className="text-xs text-ink-muted">
           <Sentences
             plain
-            headline="What moved in AI for investors - model releases, AI-related deals and listings, infrastructure, emerging companies - from public news pages, checked against them."
+            headline="AI deals, models and infrastructure, checked against the original articles."
             lines={['Research, not advice.']}
           />
         </p>

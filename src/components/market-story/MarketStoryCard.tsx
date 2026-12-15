@@ -150,8 +150,8 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
   };
 
   return (
-    <section aria-labelledby="market-story-title" className="rounded-cell border border-line bg-panel px-3 py-3">
-      <h2 id="market-story-title" className="text-sm font-semibold text-ink">
+    <section aria-labelledby="market-story-title" className="terminal-panel rounded-panel p-4">
+      <h2 id="market-story-title" className={full ? 'sr-only' : 'text-body font-semibold text-ink'}>
         Today in the market
       </h2>
       <p className="mt-0.5 text-xs text-ink-3">Every default line is a stored fact with its source. The optional explanation uses only checked facts.</p>

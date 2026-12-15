@@ -113,19 +113,20 @@ export function TrackRecordView() {
     <div className="space-y-4 pb-28 xl:pb-6">
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-[20px] font-semibold text-ink">How past signals did</h1>
+          <h1 className="text-title font-bold leading-tight text-ink">How past signals did</h1>
           <ShareButton
             title="Lyra - measured signal track record"
             text="How Lyra's signals have actually resolved - real labelled outcomes, not a backtest."
             url="/track-record"
           />
         </div>
-        <p className="max-w-2xl text-[13px] leading-relaxed text-ink-2">
-          How Lyra&apos;s signals have actually resolved, measured from real labelled outcomes - not a
-          backtest, not an estimate. Win rate is the share of setups that beat round-trip friction at
-          each horizon; avg and median are the mean and middle forward return. This is research, not a
-          promise of future results, and a signal that fires is not advice to trade.
-        </p>
+        <p className="text-sub text-ink-2">Win rate shows how often a past setup gained more than the cost of trading.</p>
+        <details className="max-w-2xl text-sub text-ink-2">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-blue-info">How Lyra measures results</summary>
+          <p>Average and median show the mean and middle return for each holding period.</p>
+          <p>Past results do not predict future returns.</p>
+          <p>Research only.</p>
+        </details>
       </header>
 
       {state === 'loading' && (

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { LayoutGrid } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
 import { ShortNavToggle } from '@/components/simple/ShortNavToggle';
@@ -21,15 +21,15 @@ export default async function SettingsPage() {
   return (
     <AppShell data={data}>
       <div className="pb-28 xl:pb-6">
-        <PageHeading>View and scan settings</PageHeading>
+        <PageHeader title="View and scan settings" />
         <ScanCoverageLine data={data} className="mb-3" />
         <SettingsPanel
           data={data}
           navigation={
-            <div className="terminal-panel p-3">
+            <div className="terminal-panel rounded-panel p-4">
               <div className="flex items-center gap-2">
                 <LayoutGrid size={16} className="text-accent" />
-                <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">View and navigation</h2>
+                <h2 className="text-body font-semibold text-ink">View and navigation</h2>
               </div>
               <div className="mt-3 space-y-3">
                 <ViewModeToggle mode={viewMode} hint={false} />

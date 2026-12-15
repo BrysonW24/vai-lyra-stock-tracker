@@ -19,6 +19,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe('the schedule screen in Solo', () => {
@@ -53,3 +54,26 @@ describe('the day buttons on a phone', () => {
   });
 });
 
+
+it('displays the private Telegram schedule and only writes Sydney quiet hours', async () => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-anon-key');
+  const updates: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method) updates.push(url + ' ' + String(init.body));
+    return Response.json(url === '/api/preferences' ? { ok: true, stored: false } : {
+      ok: true, briefingsOnly: true,
+      preferences: { quietHoursEnabled: true, quietStart: '23:00', quietEnd: '06:00', timezone: 'Australia/Sydney' },
+    });
+  });
+  render(<SchedulePicker />);
+  expect(await screen.findByText('Noon')).toBeTruthy();
+  expect(screen.getByText('8 am')).toBeTruthy();
+  expect(screen.getByText('6 pm')).toBeTruthy();
+  expect(screen.queryByLabelText('Morning')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+  expect(await screen.findByText('Quiet hours saved.')).toBeTruthy();
+  expect(updates).toHaveLength(1);
+  expect(updates[0]).toContain('/api/notifications');
+  expect(updates[0]).toContain('Australia/Sydney');
+});

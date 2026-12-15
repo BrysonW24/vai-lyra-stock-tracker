@@ -108,7 +108,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
         {/* A live feed with no hype rows means the hype computation has not run -
             say so rather than substituting the demo map (2026-08-14 audit). */}
         {topHypeTickers.length === 0 && (
-          <p className="mt-3 text-xs text-ink-dim">
+          <p className="mt-3 text-xs text-ink-3">
             Hype scores have not been computed yet, so nothing is shown rather than sample values.
           </p>
         )}
@@ -147,7 +147,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
             Filters
             {(() => {
               const active = Object.values(filters).filter((v) => v !== undefined).length;
-              return active > 0 ? <span className="font-mono text-[10px] text-accent">({active})</span> : null;
+              return active > 0 ? <span className="font-mono text-xs text-accent">({active})</span> : null;
             })()}
             <ChevronDown size={13} className={`text-ink-3 transition-transform sm:hidden ${filtersOpen ? 'rotate-180' : ''}`} />
           </button>
@@ -296,7 +296,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
                         right-side timestamp is hidden) so it's never undated. */}
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] leading-snug text-ink">{item.headline}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-ink-3 sm:hidden">{ago(item.publishedAt)}</p>
+                      <p className="mt-0.5 font-mono text-xs text-ink-3 sm:hidden">{ago(item.publishedAt)}</p>
                     </div>
 
                     {/* Sentiment dot (xs: was a dead breakpoint - no xs screen exists
@@ -354,11 +354,11 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
                         {/* Metadata - StatCell grid */}
                         <div className="grid grid-cols-2 gap-1.5">
                           <div className="rounded-cell bg-well p-2">
-                            <p className="text-[10px] uppercase tracking-[0.1em] text-ink-3">Source type</p>
+                            <p className="text-xs uppercase tracking-[0.1em] text-ink-3">Source type</p>
                             <p className="mt-1 text-xs text-ink">{item.sourceType.replaceAll('_', ' ')}</p>
                           </div>
                           <div className="rounded-cell bg-well p-2">
-                            <p className="text-[10px] uppercase tracking-[0.1em] text-ink-3">Sentiment</p>
+                            <p className="text-xs uppercase tracking-[0.1em] text-ink-3">Sentiment</p>
                             <p className={`mt-1 text-xs capitalize ${
                               item.sentiment === 'positive' ? 'text-positive' : item.sentiment === 'negative' ? 'text-negative' : 'text-ink-2'
                             }`}>
@@ -369,11 +369,11 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
                               no per-item scoring yet, so the cell says so instead of dressing
                               a constant as a measurement (2026-08-14 audit). */}
                           <div className="rounded-cell bg-well p-2">
-                            <p className="text-[10px] uppercase tracking-[0.1em] text-ink-3">Confidence</p>
-                            <p className={`mt-1 text-xs ${item.confidence ? 'text-ink' : 'text-ink-dim'}`}>{item.confidence ?? 'not scored'}</p>
+                            <p className="text-xs uppercase tracking-[0.1em] text-ink-3">Confidence</p>
+                            <p className={`mt-1 text-xs ${item.confidence ? 'text-ink' : 'text-ink-3'}`}>{item.confidence ?? 'not scored'}</p>
                           </div>
                           <div className="rounded-cell bg-well p-2">
-                            <p className="text-[10px] uppercase tracking-[0.1em] text-ink-3">Hype impact</p>
+                            <p className="text-xs uppercase tracking-[0.1em] text-ink-3">Hype impact</p>
                             <div className="mt-1 flex items-center gap-1">
                               <span className="text-xs text-accent">{trendArrow(item.hypeImpact === 'rising' ? 1 : item.hypeImpact === 'cooling' ? -1 : 0)}</span>
                               <span className="text-xs text-ink">{item.hypeImpact}</span>

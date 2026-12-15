@@ -8,7 +8,8 @@ import { TableHeading } from '@/components/tables/heading';
 import { formatSignedPercent } from '@/lib/format';
 import { QUALITY_MAX, qualityScore } from '@/lib/fundamentals';
 import type { FundamentalsRow } from '@/lib/sec/read';
-import { pageTitleClass, panelClass, panelSoftClass } from '@/lib/ui';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { panelClass, panelSoftClass } from '@/lib/ui';
 
 /**
  * The fundamentals screen: each name's latest annual figures from SEC EDGAR, beside the fiscal year
@@ -83,6 +84,8 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
       });
   }, [rows, sort]);
 
+  const leader = sorted.reduce<Ok | null>((best, row) =>
+    row.figures.revenue !== null && (best === null || row.figures.revenue > (best.figures.revenue ?? -Infinity)) ? row : best, null);
   const oldestRead = sorted.map((row) => row.readAt).sort()[0] ?? null;
   const [none, failed, pending] = [names(rows, 'none'), names(rows, 'failed'), names(rows, 'pending')];
   const pick = (column: number) => setSort((current) => ({ column, down: current.column === column ? !current.down : true }));
@@ -90,15 +93,28 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
   return (
     <div className="space-y-3 pb-20 md:pb-0">
       <div className="space-y-1">
-        <h1 className={pageTitleClass}>Company figures</h1>
+        <PageHeader title="Company figures" />
+        {leader && (
+          <div className="terminal-panel my-3 rounded-panel p-4">
+            <p className="text-sub font-semibold text-ink-2">Largest annual revenue in this read</p>
+            <p className="flex flex-wrap items-baseline gap-2 text-body font-semibold text-ink">
+              <span className="text-figure font-bold tabular-nums">{usd(leader.figures.revenue)}</span>
+              {leader.symbol}
+            </p>
+            <p className="text-xs text-ink-3">SEC EDGAR · Read <LocalDay iso={leader.readAt} /></p>
+          </div>
+        )}
         <p className="text-xs leading-relaxed text-ink-muted">
           Latest annual figures from SEC EDGAR, in US dollars, as each company filed them
           {oldestRead ? <>. Read from SEC <LocalDay iso={oldestRead} /> or later</> : ''}. Every row names its fiscal year and filing date.
         </p>
-        <p className="text-[11px] leading-relaxed text-ink-3">
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-blue-info">How quality is scored</summary>
+          <p className="text-sub leading-relaxed text-ink-2">
           Quality is Lyra&apos;s blend, from 0 to {QUALITY_MAX}: revenue growth 40% (counted up to 50%), gross margin 30%, free cash flow margin 30%. Filings carry no share price,
           so no market value or price ratios are shown.
-        </p>
+          </p>
+        </details>
       </div>
 
       {sorted.length ? (

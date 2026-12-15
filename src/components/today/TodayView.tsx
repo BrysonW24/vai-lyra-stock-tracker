@@ -147,24 +147,24 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
             ? { kind: 'unavailable', message: 'Market data could not be read just now, so Today shows no figures rather than old ones.' }
             : data.mode === 'demo' ? { kind: 'sample' } : { kind: 'ready' }
         }
-        className="glass-hero overflow-hidden p-0"
-        headerClassName="border-b border-line px-3 py-2"
+        className="rounded-panel overflow-hidden p-0"
+        headerClassName="border-b border-line px-4 py-3"
       >
         <ul className="divide-y divide-line">
           {lines.map((line) => (
             <li key={line.id}>
-              <Link href={line.href} className="flex min-h-[44px] items-start gap-2 px-3 py-2.5 transition hover:bg-line/30">
+              <Link href={line.href} className="flex min-h-[44px] items-center gap-3 px-4 py-3 transition hover:bg-line/30">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">{line.label}</span>
-                  <span className="mt-0.5 block text-[14px] leading-snug text-ink">{line.text}</span>
+                  <span className="block text-xs font-semibold text-blue-info">{line.label}</span>
+                  <span className="mt-1 block text-body font-medium leading-snug text-ink">{line.text}</span>
                   {line.more?.map((fact) => (
                     <span key={fact} className="mt-0.5 block text-[13px] leading-snug text-ink-title">
                       {fact}
                     </span>
                   ))}
-                  {line.note && <span className="mt-1 block text-[11px] leading-snug text-ink-3">{line.note}</span>}
+                  {line.note && <span className="mt-1 block text-xs leading-snug text-ink-3">{line.note}</span>}
                 </span>
-                <ChevronRight size={14} className="mt-1 shrink-0 text-ink-3" />
+                <ChevronRight aria-hidden size={18} className="mt-1 shrink-0 text-ink-3" />
               </Link>
             </li>
           ))}

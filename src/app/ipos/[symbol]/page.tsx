@@ -36,12 +36,12 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <Link href="/ipos" className="inline-flex items-center gap-1 font-mono text-xs text-ink-3 transition hover:text-ink">
+        <Link href="/ipos" className="inline-flex min-h-11 items-center gap-2 text-sub font-semibold text-blue-info transition hover:text-ink">
           <ArrowLeft size={12} /> IPO radar
         </Link>
 
         {source === 'sample' ? (
-          <div className="rounded-cell border border-accent-border/60 bg-accent-tint px-3 py-2 text-[11px] leading-snug text-accent">
+          <div className="rounded-control border border-accent-border/60 bg-accent-tint px-3 py-2 text-xs leading-snug text-accent">
             Sample record - editorial research content, not a live listing. Dates, terms and figures are
             illustrative until the live IPO sync covers this name.
           </div>
@@ -51,12 +51,12 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           <div className="flex flex-wrap items-center gap-3">
             <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
             <div className="min-w-0">
-              <h1 className="text-lg font-semibold text-ink">{ipo.companyName}</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-ink">{ipo.companyName}</h1>
               <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.exchange} · IPO {ipo.ipoDate}</p>
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
-              <span className={`rounded border px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
-              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
+              <span className={`rounded border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
+              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
             </div>
           </div>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-ink-2">{ipo.description}</p>
@@ -74,7 +74,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             ['First-day close', ipo.firstDayClosePct !== undefined ? formatSignedPercent(ipo.firstDayClosePct) : 'not tracked'],
           ].map(([k, v]) => (
             <div className="terminal-panel rounded-panel p-2" key={k}>
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{k}</p>
+              <p className="truncate text-xs uppercase tracking-[0.12em] text-ink-3">{k}</p>
               <p className="mt-0.5 truncate font-mono text-sm font-semibold text-ink md:text-base">{v}</p>
             </div>
           ))}
@@ -107,19 +107,19 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             <div className="terminal-panel rounded-panel border border-pending/40 bg-pending/10 p-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-pending">Model scenario · {est.horizonMonths}m</h2>
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
+                <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center font-mono">
-                <div><p className="text-[10px] uppercase text-ink-3">Bear</p><p className="text-base text-negative">{formatCurrency(est.bearPrice)}</p></div>
-                <div><p className="text-[10px] uppercase text-ink-3">Base</p><p className="text-base text-ink-title">{formatCurrency(est.basePrice)}</p></div>
-                <div><p className="text-[10px] uppercase text-ink-3">Bull</p><p className="text-base text-positive">{formatCurrency(est.bullPrice)}</p></div>
+                <div><p className="text-xs uppercase text-ink-3">Bear</p><p className="text-base text-negative">{formatCurrency(est.bearPrice)}</p></div>
+                <div><p className="text-xs uppercase text-ink-3">Base</p><p className="text-base text-ink-title">{formatCurrency(est.basePrice)}</p></div>
+                <div><p className="text-xs uppercase text-ink-3">Bull</p><p className="text-base text-positive">{formatCurrency(est.bullPrice)}</p></div>
               </div>
               <ul className="mt-3 space-y-1">
                 {est.rationale.map((r, i) => (
                   <li key={i} className="text-xs leading-5 text-ink-2">• {r}</li>
                 ))}
               </ul>
-              <p className="mt-3 rounded border border-pending/40 bg-well px-2 py-1 text-[10px] leading-4 text-ink-3">
+              <p className="mt-3 rounded border border-pending/40 bg-well px-2 py-1 text-xs leading-4 text-ink-3">
                 This is a deterministic research range, not a forecast, price target, or recommendation. Vivacity is not a financial adviser.
               </p>
             </div>
@@ -127,7 +127,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             <div className="terminal-panel rounded-panel p-4">
               {/* No reference price -> no modelled range: never a $0.00 scenario (2026-08-14). */}
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Model scenario</h2>
-              <p className="mt-2 text-xs leading-5 text-ink-dim">
+              <p className="mt-2 text-xs leading-5 text-ink-3">
                 No tracked reference price for this listing yet, so no bear/base/bull range is modelled. The range appears once the live sync carries an offer or market price.
               </p>
             </div>

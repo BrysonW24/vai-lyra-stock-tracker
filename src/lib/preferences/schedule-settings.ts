@@ -92,6 +92,7 @@ export type LoadResult =
       storedZone: string | null;
       /** An account deployment with no one signed in: nothing can be kept, so the screen is read-only. */
       signedOut: boolean;
+      briefingsOnly?: boolean;
     };
 
 type Fetch = typeof fetch;
@@ -123,6 +124,7 @@ export async function loadScheduleSettings(accounts: boolean, fetcher: Fetch = f
   let quietFrom: Home = 'device';
   let storedZone: string | null = null;
   let signedOut = false;
+  let briefingsOnly = false;
 
   if (accounts) {
     const [profile, notifications] = await Promise.all([call(fetcher, '/api/preferences'), call(fetcher, '/api/notifications')]);
@@ -130,6 +132,7 @@ export async function loadScheduleSettings(accounts: boolean, fetcher: Fetch = f
 
     if (succeeded(notifications)) {
       const prefs = notifications.body!.preferences as QuietHours & { timezone?: string };
+      briefingsOnly = notifications.body?.briefingsOnly === true;
       quiet = prefs;
       quietFrom = 'account';
       storedZone = prefs.timezone ?? null;
@@ -163,6 +166,7 @@ export async function loadScheduleSettings(accounts: boolean, fetcher: Fetch = f
     quietFrom,
     storedZone,
     signedOut,
+    ...(briefingsOnly ? { briefingsOnly } : {}),
   };
 }
 
@@ -174,8 +178,8 @@ export interface SaveResult {
   deviceOk: boolean;
 }
 
-export async function saveScheduleSettings(form: ScheduleForm, accounts: boolean, fetcher: Fetch = fetch): Promise<SaveResult> {
-  const timezone = deviceTimezone() ?? DEFAULT_SCHEDULE.timezone;
+export async function saveScheduleSettings(form: ScheduleForm, accounts: boolean, fetcher: Fetch = fetch, quietOnly = false): Promise<SaveResult> {
+  const timezone = quietOnly ? 'Australia/Sydney' : deviceTimezone() ?? DEFAULT_SCHEDULE.timezone;
   const quiet: QuietHours = {
     quietHoursEnabled: form.quietHoursEnabled,
     quietStart: form.quietStart,
@@ -183,6 +187,13 @@ export async function saveScheduleSettings(form: ScheduleForm, accounts: boolean
   };
   const schedule = normaliseSchedule({ morning: form.morning, evening: form.evening, morningDays: form.morningDays, days: form.days, timezone });
 
+  if (quietOnly && accounts) {
+    const reply = await call(fetcher, '/api/notifications', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ preferences: { ...quiet, timezone } }),
+    });
+    return { times: 'account', quiet: 'account', failed: !succeeded(reply), deviceOk: true };
+  }
   saveDeviceProfile({ schedule });
   saveNotificationPreferences({ ...quiet, timezone });
   const deviceOk = saveAlertPrefsOnDevice(quiet) && loadDeviceProfile().schedule.timezone === schedule.timezone;

@@ -4,7 +4,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { FILINGS_SAMPLE, listFilings } from '@/lib/filings';
 import { TRANSCRIPTS_SAMPLE, listTranscripts, type PassageSentiment } from '@/lib/transcripts';
-import { SourceLink } from '@/components/SourceLink';
+import { LiveFilingsSection } from './LiveFilingsSection';
 import type { LiveFilingsBoard } from '@/lib/sec/filings-live';
 
 const SENTIMENT_DOT: Record<PassageSentiment, string> = {
@@ -93,51 +93,6 @@ function TranscriptSection() {
         <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] max-md:text-xs text-ink-dim">
           Illustrative sample until the live transcript feed wires in. Research only.
         </p>
-      )}
-    </section>
-  );
-}
-
-const filedDay = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
-/**
- * What the scanned companies filed with SEC in the last 30 days (row 524): the form, the day and what
- * SEC's own index says it covers, each opening the filing itself. Nothing is summarised or invented.
- */
-function LiveFilingsSection({ board }: { board: LiveFilingsBoard }) {
-  return (
-    <section className="terminal-panel overflow-hidden rounded-md" aria-labelledby="live-filings">
-      <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line-strong bg-panel text-blue-info">
-          <FileText size={14} />
-        </span>
-        <div>
-          <h2 id="live-filings" className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Recent filings · SEC EDGAR</h2>
-          <p className="mt-0.5 text-xs leading-snug text-ink-2">What the scanned companies filed in the last 30 days. Open a filing to read it where it was published.</p>
-        </div>
-      </div>
-      {board.unavailable ? (
-        <p className="px-3 py-3 text-xs text-ink-2">SEC EDGAR could not be read just now, so no filings are shown. Reload in a minute.</p>
-      ) : board.rows.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-ink-2">None of the {board.read} companies read so far filed one of these forms in the last 30 days.</p>
-      ) : (
-        <ul className="divide-y divide-line-strong">
-          {board.rows.map((filing) => (
-            <li key={filing.url} className="px-3 py-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <TickerLogo symbol={filing.symbol} companyName={filing.name} size={14} />
-                <span className="font-mono text-[12px] font-semibold text-ink">{filing.symbol}</span>
-                <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-2">{filing.form}</span>
-                <span className="text-xs text-ink-3">Filed {filedDay.format(new Date(`${filing.filed}T00:00:00Z`))}</span>
-              </div>
-              <p className="mt-1 text-xs leading-snug text-ink-title">{filing.name} - {filing.covers}</p>
-              <SourceLink name={`SEC EDGAR ${filing.form}`} href={filing.url} readAt={filing.readAt} className="-ml-2 max-w-full flex-wrap" />
-            </li>
-          ))}
-        </ul>
-      )}
-      {board.pending > 0 && !board.unavailable && (
-        <p className="border-t border-line px-3 py-1.5 text-xs text-ink-3">{board.pending} more {board.pending === 1 ? 'company is' : 'companies are'} still being read from SEC. Reload in a minute to see them.</p>
       )}
     </section>
   );

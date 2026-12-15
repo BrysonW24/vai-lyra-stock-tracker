@@ -23,13 +23,13 @@ export default function TransparencyPage() {
   const evals = card.evaluations;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 text-ink-title">
+    <main className="mx-auto max-w-2xl space-y-3 px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))] text-ink-title">
       <header className="space-y-1">
-        <Link href="/" className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:underline">
+        <Link href="/" className="inline-flex min-h-[44px] items-center text-sm font-medium text-blue-info hover:underline">
           Back to Lyra
         </Link>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">Transparency</p>
-        <h1 className="text-xl font-semibold text-ink">{card.name} - System Card</h1>
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink-3">Transparency</p>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">{card.name} - System Card</h1>
         <p className="text-xs leading-relaxed text-ink-3">How Lyra&apos;s AI works, what it can use, and the checks behind its answers.</p>
       </header>
 
@@ -71,7 +71,7 @@ export default function TransparencyPage() {
           <Stat label="Precision guard" value={String(evals.retrieval.precisionGuard)} ok={evals.retrieval.precisionGuard === 1} />
           <Stat label="Recovery OOS AUC" value={String(evals.recoveryModel.oosAuc)} />
         </div>
-        <p className="mt-2 text-[10px] leading-snug text-ink-dim">
+        <p className="mt-2 text-xs leading-snug text-ink-3">
           These figures come from RUNNING the eval gates when this page loads - the card cannot report green while a gate is red.
         </p>
       </Section>
@@ -85,7 +85,7 @@ export default function TransparencyPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-ink-3">
+        <p className="mt-2 text-xs text-ink-3">
           Structurally forbidden tools: <span className="font-mono text-negative-soft">{card.tools.forbidden.join(', ')}</span>
         </p>
       </Section>
@@ -110,12 +110,12 @@ export default function TransparencyPage() {
 
       <details className="terminal-panel-soft rounded-panel p-3">
         <summary className="cursor-pointer text-xs font-semibold text-blue-info">Canonical text (Markdown)</summary>
-        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-ink-2">
+        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink-2">
           {markdown}
         </pre>
       </details>
 
-      <p className="text-[10px] text-ink-dim">
+      <p className="text-xs text-ink-3">
         Machine-readable JSON is available at <code className="text-blue-info">/api/ai/system-card</code>. Research tooling - not financial advice.
       </p>
     </main>
@@ -125,8 +125,8 @@ export default function TransparencyPage() {
 // PanelCard (PATTERNS.md): soft glass panel with an uppercase ink-3 label heading.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="terminal-panel-soft rounded-panel p-3.5">
-      <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">{title}</h2>
+    <section className="terminal-panel rounded-panel p-4 [overflow-wrap:anywhere]">
+      <h2 className="mb-2 text-body font-semibold text-ink">{title}</h2>
       {children}
     </section>
   );

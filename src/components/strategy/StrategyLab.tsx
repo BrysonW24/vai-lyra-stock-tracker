@@ -15,7 +15,7 @@ import {
 } from '@/lib/strategy';
 import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
-import { pageTitleClass } from '@/lib/ui';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { stateLabel } from '@/lib/portfolio-actions';
@@ -82,9 +82,9 @@ export function StrategyLab({ signals }: StrategyLabProps) {
         <div className="flex items-center gap-2">
           <TrendingUp className="text-blue-focus" size={18} />
           <div>
-            <h1 className={pageTitleClass}>Test a rule</h1>
+            <PageHeader title="Test a rule" />
             <p className="mt-1 font-mono text-xs text-ink-3">
-              Define rule-based strategies | {matches.length} current matches | demo backtest stats are illustrative
+              {matches.length} matches · Demo backtests use example figures.
             </p>
           </div>
         </div>
@@ -99,6 +99,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
           {getStrategyList().map((strat) => (
             <button
               key={strat.id}
+              aria-pressed={selectedStrategyId === strat.id}
               onClick={() => {
                 setSelectedStrategyId(strat.id);
                 setThresholds({}); // Reset overrides on strategy change

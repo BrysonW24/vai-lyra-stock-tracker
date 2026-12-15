@@ -6,9 +6,9 @@ import { MemoryPanel } from '@/components/account/MemoryPanel';
 import { clearOnDevice, deviceAiSection, deviceSections } from '@/lib/knows/device';
 import type { Action, ClearItem, KnowsSection } from '@/lib/knows/sections';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { pageTitleClass } from '@/lib/ui';
+import { PageHeader } from '@/components/ScreenKitForms';
 
-const panel = 'terminal-panel space-y-2 rounded-panel p-3';
+const panel = 'terminal-panel space-y-2 rounded-panel p-4';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
 
 type Loaded = { status: 'ready'; signedIn: boolean; sections: KnowsSection[] } | { status: 'unavailable' } | null;
@@ -70,16 +70,13 @@ export function KnowsView() {
 
   return (
     <div className="space-y-3">
-      <header>
-        <h1 className={pageTitleClass}>What Lyra knows about you</h1>
-        <p className="mt-1 text-sm leading-relaxed text-ink-2">Everything saved that changes what Lyra shows or sends you, and where it is kept.</p>
-      </header>
+      <PageHeader title="What Lyra knows about you" sub="Your saved answers, activity and preferences." />
 
       {loaded === null && <p className="text-sm text-ink-2">Loading...</p>}
 
       {loaded?.status === 'unavailable' && (
         <section className={panel}>
-          <p className="text-sm font-semibold text-ink-title">Your account: data unavailable</p>
+          <p className="text-body font-semibold text-ink">Your account: data unavailable</p>
           <p className="text-sm text-ink-2">Lyra could not read what your account holds.</p>
           <button type="button" onClick={() => void load()} className={`${button} border-line-strong text-ink-title`}>
             Try again
@@ -91,10 +88,10 @@ export function KnowsView() {
         loaded.sections.map((section) => (
           <section key={section.id} className={panel} aria-labelledby={`knows-${section.id}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <h2 id={`knows-${section.id}`} className="text-sm font-semibold text-ink-title">
+              <h2 id={`knows-${section.id}`} className="text-body font-semibold text-ink">
                 {section.title}
               </h2>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+              <span className="rounded-full bg-blue-tint px-2 py-1 text-xs font-medium text-blue-info">
                 {section.home === 'account' ? 'Your account' : 'This device only'}
               </span>
             </div>
@@ -106,7 +103,7 @@ export function KnowsView() {
             ) : (
               <dl className="divide-y divide-line">
                 {section.facts.map((fact) => (
-                  <div key={fact.label} className="flex justify-between gap-3 py-1.5 text-sm">
+                  <div key={fact.label} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sub [overflow-wrap:anywhere]">
                     <dt className="text-ink-3">{fact.label}</dt>
                     <dd className="min-w-0 break-words text-right text-ink-title">{fact.value}</dd>
                   </div>
@@ -164,7 +161,7 @@ export function KnowsView() {
       {/* On the account site, nothing is offered until it is known whether anyone is signed in. */}
       {(!accounts || loaded !== null) && (
         <section className={panel}>
-          <h2 className="text-sm font-semibold text-ink-title">Take it or delete it</h2>
+          <h2 className="text-body font-semibold text-ink">Take it or delete it</h2>
           <p className="text-sm text-ink-2">
             {signedOut
               ? 'Sign in to download what your account holds, or to delete it.'

@@ -39,7 +39,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Smart money · small caps</p>
+          <p className="text-sub font-semibold text-ink">Smart money · small caps</p>
           <p className="mt-0.5 text-xs text-ink-2">Small caps catching government + big-tech/AI money - news-driven</p>
         </div>
         {live ? (
@@ -74,7 +74,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
           </button>
         ))}
       </div>
-      <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-dim">
+      <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
         {live
           ? 'Live: Finnhub news -> AI extraction of small-cap backing events.'
           : 'These rows are examples, not live news: the company names are real but the catalysts and dates are made up to show the layout.'}
@@ -99,7 +99,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               A small cap drawing attention because {selected.backerName} ({BACKER_KIND[selected.backer]}) money or programs are flowing toward it. News-driven, not a price signal - context for your own research.
             </p>
             <div className="rounded-cell border border-line-strong bg-panel p-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Catalyst</p>
+              <p className="text-sub font-semibold text-ink">Catalyst</p>
               <p className="mt-1 text-[12px] leading-snug text-ink-title">{selected.catalyst}</p>
             </div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-xs">
@@ -124,7 +124,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
             >
               Open {selected.ticker} <ArrowUpRight size={12} />
             </Link>
-            <p className="text-xs leading-4 text-ink-dim">
+            <p className="text-xs leading-4 text-ink-3">
               {live ? '' : 'Example row: the catalyst is made up and is not a real backing event. '}Research only, not financial advice.
             </p>
           </>
