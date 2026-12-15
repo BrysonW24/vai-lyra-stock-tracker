@@ -237,6 +237,7 @@
       "section": "The circle (Lyra on Telegram for a few invited friends: private AI chat on the free pool, twice-daily world reads, feedback to the owner - Redis only, no paid key) and the world board (Asia, Europe, the US and Australia from Yahoo daily closes, the tech pulse, Finnhub headlines and IPOs)",
       "paths": [
         "src/lib/circle/",
+        "src/app/telegram/",
         "src/lib/world/",
         "src/app/api/circle/",
         "scripts/circle-read.mjs",
