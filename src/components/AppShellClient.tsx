@@ -82,7 +82,8 @@ import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, VIEW_HINT_SLOT_ID, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
-import { BRIEFING_NAV_LABEL } from '@/lib/nav-labels';
+import { BRIEFING_NAV_LABEL, briefingNavLabel } from '@/lib/nav-labels';
+import { ICON } from '@/components/ScreenKit';
 import { dataSourceWords } from '@/lib/data-source-words';
 
 // The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
@@ -100,7 +101,7 @@ const navItems: NavItem[] = [
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Plan a trade', was: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name' },
-  { href: '/trades', label: 'Your trades', was: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged through Lyra' },
+  { href: '/trades', label: 'Your trades', was: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged' },
   { href: '/twin', label: 'How you trade', was: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about you' },
   // DISCOVER - find the next opportunity
   { href: '/radar', label: "Today's scan", was: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },
@@ -245,7 +246,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
       : (customPrimaries ?? DEFAULT_PRIMARY_HREFS);
   const named = (item: NavItem): NavItem => {
     const name = short ? SHORT_NAV_NAMES[item.href] : isSimple ? SIMPLE_NAV_NAMES[item.href] : undefined;
-    return name ? { ...item, label: name, short: name } : item;
+    if (name) return { ...item, label: name, short: name };
+    // The briefing shows in the menu only while it is on (showBriefingInExplore is that switch); a bar
+    // that pinned it keeps it, so there its name says paused while the briefing is off.
+    return item.href === '/briefing' ? { ...item, label: briefingNavLabel(showBriefingInExplore) } : item;
   };
   const exploreName = short ? 'Research' : 'Explore';
   const exploreItems = showBriefingInExplore ? navItems : navItems.filter(({ href }) => href !== '/briefing');
@@ -663,15 +667,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           <button type="button" tabIndex={-1} aria-label={`Close ${exploreName}`} className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeExplore} />
           <div
             ref={explorePanelRef}
-            className="relative ml-auto flex h-full w-full max-w-md flex-col border-l border-line bg-ground shadow-2xl"
+            className="relative ml-auto flex h-full w-full max-w-[440px] flex-col border-l border-line-strong bg-ground shadow-2xl"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
             <div
-              className="flex items-center gap-2 px-4 py-3"
+              className="flex items-center gap-3 px-4 py-3"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
               {!customizing && <BrandLogo size={32} />}
-              <h2 className="text-2xl font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
+              <h2 className="text-xl font-bold tracking-tight text-ink-title">{customizing ? 'Customise your bar' : exploreName}</h2>
               {customizing && <span className="hidden text-xs text-ink-3 sm:inline">Drag to reorder, add or remove</span>}
               <div className="ml-auto flex items-center gap-2">
                 {/* Customising the bar is a Full-view power: Simple pins its own bar and has
@@ -680,7 +684,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <button
                   type="button"
                   onClick={() => setCustomizing((c) => !c)}
-                  className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:text-xs ${
+                  className={`flex min-h-11 items-center gap-1 rounded-cell border px-2 text-xs font-medium transition ${
                     customizing
                       ? 'border-accent-border bg-accent-tint text-accent'
                       : 'border-line-strong bg-panel text-ink-2 hover:text-ink'
@@ -697,11 +701,11 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                   aria-label="Close"
                   className="grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-ink-2 transition hover:text-ink"
                 >
-                  <X size={18} />
+                  <X size={ICON.body} />
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-0">
               {customizing ? (
                 <NavCustomizer
                   items={exploreItems}
