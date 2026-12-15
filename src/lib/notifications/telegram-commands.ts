@@ -22,6 +22,7 @@ export type ParsedMessage =
 
 export function parseMessage(text: string): ParsedMessage {
   const trimmed = text.trim();
+  if (trimmed === '/' || /^help[.!?]?$/i.test(trimmed)) return { kind: 'command', command: 'help', args: '' };
   if (!trimmed.startsWith('/')) {
     // "Stop." or "STOP!" is still the bare word; "Stop?" is a question (the morning guide talks about
     // the stops a reader set) and a sentence that merely contains the word is not one either.

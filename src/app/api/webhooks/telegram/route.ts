@@ -19,7 +19,7 @@
  * - `/start s<token>`  the /subscribe deep link: this chat becomes the briefing subscriber the
  *                      token names (src/lib/subscribe-store.ts). Telegram delivering the update
  *                      from this chat IS the proof the chat is theirs.
- * - `/start p<code>`   the Settings > Notifications "Connect Telegram" link: this chat becomes the
+ * - `/start p<code>`   the Account > Notifications "Connect Telegram" link: this chat becomes the
  *                      account's verified alert channel (src/lib/notifications/telegram-pairing.ts).
  * - `/stop` or STOP    ends the chat's briefing subscription and retires a paired alert channel.
  * The /start argument is a bounded token looked up by exact match or hash - it is never logged
@@ -57,6 +57,7 @@ import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
 import { accountAnswer, UNREAD_ACCOUNT } from '@/lib/notifications/telegram-account-replies';
+import { guideReply, type GuidePage } from '@/lib/notifications/telegram-guide';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
 import { recordRated, recordStopped } from '@/lib/messaging/log';
@@ -172,13 +173,7 @@ const killSwitchRequests = new Map<string, string>();
 
 // --- replies ------------------------------------------------------------------
 
-const NOT_ADVICE = 'Lyra is research software, not financial advice.';
 const NO_DATABASE = 'Lyra is running without a database here, so this chat could not be linked and nothing was stored.';
-
-function pairingPrompt(base: string): string {
-  const signup = subscriberBriefingIsOn() ? 'get the evening AI briefing' : 'ask for the evening AI briefing, which is not being sent yet,';
-  return `This chat is not linked to a Lyra account. In Lyra, open Settings > Notifications and tap Connect Telegram - or ${signup} with no account at ${base}/subscribe.`;
-}
 
 interface ReplyContext {
   client: SupabaseLike | null;
@@ -208,21 +203,16 @@ function pairingFailureReply(outcome: PairingOutcome | 'ready'): string {
     case 'not_private':
       return 'Connect Telegram from a private chat with this bot, not a group.';
     case 'expired':
-      return 'That connect link has expired (they last 10 minutes). Open Lyra > Settings > Notifications and tap Connect Telegram again.';
+      return 'That connect link has expired (they last 10 minutes). Open Lyra > Account > Notifications and tap Connect Telegram again.';
     case 'invalid':
-      return 'That connect link is not one Lyra recognises, or it was already used. Open Lyra > Settings > Notifications and tap Connect Telegram again.';
+      return 'That connect link is not one Lyra recognises, or it was already used. Open Lyra > Account > Notifications and tap Connect Telegram again.';
     default:
       return 'Something went wrong connecting this chat - tap the link again in a minute.';
   }
 }
 
 async function startReply(args: string, ctx: ReplyContext): Promise<string> {
-  if (!args) {
-    return [
-      `Hello - this is Lyra's bot. ${subscriberBriefingIsOn() ? 'Get' : 'Ask for'} the evening AI briefing (what moved in AI for investors, checked against its sources) with no account at ${base(ctx)}/subscribe, or connect a Lyra account from Settings > Notifications.${subscriberBriefingIsOn() ? '' : ` ${BRIEFING_NOT_YET}`}`,
-      NOT_ADVICE,
-    ].join(' ');
-  }
+  if (!args) return guide(ctx, 'start', 'unknown');
   if (!ctx.client) return NO_DATABASE;
   const flow = args[0];
   const value = args.slice(1);
@@ -249,7 +239,7 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
     ctx.keyboard = confirm.keyboard;
     return confirm.text;
   }
-  return `That link is not one Lyra recognises. Subscribe at ${ctx.base}/subscribe, or connect an account from Settings > Notifications.`;
+  return guide(ctx, 'invalid', 'unknown');
 }
 
 /** The confirming tap: connect the chat to the code's owner and say what that means. */
@@ -264,11 +254,13 @@ async function confirmConnect(code: string, chatId: string): Promise<string> {
   const reads = accountReadsOn();
   if (reads && userId) await saveMarketReads(client, userId, { toldAt: new Date().toISOString() });
   const arrives = reads ? 'A morning and an evening read at your message times, and alerts on your names, will arrive in this chat.' : 'Lyra alerts for your account will arrive in this chat.';
-  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. ${arrives} Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
+  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. ${arrives} Manage them under Account > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
 }
 
-function base(ctx: ReplyContext): string {
-  return ctx.base;
+function guide(ctx: ReplyContext, page: GuidePage, account: 'unknown' | 'paired' | 'unpaired'): string {
+  const reply = guideReply(page, ctx.base, account);
+  ctx.keyboard = reply.keyboard;
+  return reply.text;
 }
 
 /**
@@ -346,23 +338,24 @@ function topicLabels(topics: string[]): string {
 }
 
 async function statusReply(ctx: ReplyContext, paired: boolean, unreadable: boolean): Promise<string> {
-  const muted = mutedChats.has(ctx.chatId) ? 'Alert replies are muted for this chat.' : 'Alert replies are not muted for this chat.';
-  let briefingUnreadable = false;
+  let briefingUnreadable = !ctx.client;
   const subscription = ctx.client ? await activeChatSubscription(ctx.client, ctx.chatId, () => (briefingUnreadable = true)) : null;
   const subscriptionLine = briefingUnreadable
     ? 'Evening briefing: could not be read right now - try again in a minute.'
     : subscription
-    ? `Evening briefing: ${subscriberBriefingIsOn() ? 'on' : 'subscribed, not being sent yet'} (${topicLabels(subscription.topics)}${subscription.holdings.length ? `; holdings ${subscription.holdings.join(', ')}` : ''}). Reply STOP to end it.`
-    : `Evening briefing: not subscribed from this chat - ${ctx.base}/subscribe.`;
+      ? `Evening briefing · ${subscriberBriefingIsOn() ? 'On' : 'Signed up, delivery paused'}`
+      : 'Evening briefing · Not subscribed';
+  const account = unreadable ? 'unknown' : paired ? 'paired' : 'unpaired';
+  const summary = guide(ctx, 'status', account);
   return [
-    'Lyra status: webhook online.',
-    unreadable ? UNREAD_ACCOUNT : paired ? 'This chat is connected to a Lyra account.' : pairingPrompt(ctx.base),
+    summary,
     subscriptionLine,
-    'Trading mode: disabled (the default). Live broker execution is not implemented in this build.',
-    'AI never generates orders - deterministic code decides, AI only explains.',
-    muted,
-    NOT_ADVICE,
-  ].join(' ');
+    ...(subscription ? [`Topics · ${topicLabels(subscription.topics)}`, 'Reply STOP to end delivery and disconnect.'] : []),
+    ...(paired ? [`Alert replies · ${mutedChats.has(ctx.chatId) ? 'Muted' : 'Not muted'}`] : []),
+    '',
+    unreadable ? UNREAD_ACCOUNT : paired ? '/alerts  Manage delivery' : '/connect  Set up personal alerts',
+    '/help  See commands',
+  ].join('\n');
 }
 
 /** The typed commands whose answer depends on which account this chat is connected to. */
@@ -377,48 +370,47 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
     return (await forgetEndedSignups(ctx.client, ctx.chatId)) ?? 'Lyra holds no ended briefing sign-up for this chat - nothing was deleted.';
   }
 
-  let unreadable = false;
+  if (parsed.command === 'unknown') return guide(ctx, 'unknown', 'unknown');
+  if (parsed.command === 'briefing') return guide(ctx, 'briefing', 'unknown');
+  let unreadable = !ctx.client;
   const account = ctx.client ? await pairedAccountForChat(ctx.client, ctx.chatId, () => (unreadable = true)) : null;
   const userId = account?.userId ?? null;
   const paired = Boolean(userId);
   // Nobody whose account could not be read is told to connect it.
   if (unreadable && (ACCOUNT_COMMANDS.has(parsed.command) || (parsed.command === 'unmute' && parsed.args.trim()))) return UNREAD_ACCOUNT;
+  const connection = unreadable ? 'unknown' : paired ? 'paired' : 'unpaired';
   switch (parsed.command) {
+    case 'connect':
+      return unreadable ? UNREAD_ACCOUNT : guide(ctx, 'connect', connection);
+    case 'alerts':
+    case 'help':
+      return guide(ctx, parsed.command, connection);
     case 'why':
     case 'level':
     case 'goal':
     case 'week':
     case 'when':
     case 'muted':
-      if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
+      if (!userId || !ctx.client) return guide(ctx, 'required', connection);
       return [await accountAnswer(parsed.command, parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now }), account?.note].filter(Boolean).join('\n\n');
     case 'status':
       return statusReply(ctx, paired, unreadable);
     case 'portfolio':
-      return paired ? 'Portfolio summaries are not wired for connected chats yet - open Lyra > Portfolio.' : `No portfolio to show. ${pairingPrompt(ctx.base)}`;
     case 'watchlist':
-      return paired ? 'Watchlist summaries are not wired for connected chats yet - open Lyra > Watchlist.' : `No watchlist to show. ${pairingPrompt(ctx.base)}`;
+    case 'paper':
     case 'today':
-      return paired
-        ? accountReadsOn()
-          ? 'Your morning and evening read and your daily summary arrive here on their own schedule.'
-          : 'The daily digest arrives here on its own schedule.'
-        : `No daily digest to show. ${pairingPrompt(ctx.base)}`;
+      return guide(ctx, parsed.command, connection);
     case 'mute':
       mutedChats.add(ctx.chatId);
-      return 'Muted alert replies for this chat. This is best-effort and in-memory - it resets on redeploy. Durable mute preferences live in the web app notification settings.';
+      return '🔕 Alert replies muted temporarily. This can reset when Lyra restarts.\n\n/unmute  Restore replies\n/alerts  Change saved settings';
     case 'unmute':
       // With a name it takes the mute off that name; bare, it is this chat's reply mute as before.
       if (parsed.args.trim()) {
-        if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
+        if (!userId || !ctx.client) return guide(ctx, 'required', connection);
         return accountAnswer('unmute', parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now });
       }
       mutedChats.delete(ctx.chatId);
-      return 'Unmuted alert replies for this chat. Durable preferences live in the web app notification settings.';
-    case 'paper':
-      return paired
-        ? 'Paper trading summaries are not wired for connected chats yet - open Lyra > Paper.'
-        : `Paper trading runs inside the platform - there is no live execution in this build. ${pairingPrompt(ctx.base)}`;
+      return '🔔 Alert replies restored. Your saved preferences are unchanged.\n\n/alerts  Manage delivery';
     case 'approve':
       return 'Nothing was approved. Approvals require a valid pending order intent and there are none - live execution is disabled in this build, so no order intent is awaiting approval.';
     case 'reject':
@@ -428,29 +420,6 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
       killSwitchRequests.set(ctx.chatId, at);
       return `User kill switch request recorded for this chat at ${at}. The deterministic risk engine treats the user kill switch as blocking for all order intents. Live execution is disabled in this build, so there is no live trading to halt. This record is in-memory until persistence lands.`;
     }
-    case 'help':
-      return [
-        'Lyra commands:',
-        '/status - system, connection and subscription status',
-        '/why and /when - why you get messages and when they arrive (requires a connected account)',
-        '/level NVDA 120 - set a price level on a watched name; /level lists them',
-        '/goal and /week - your goal, and your levels crossed this week',
-        '/stop (or STOP) - end the evening briefing for this chat and disconnect it from an account',
-        '/forget - after STOP, delete the briefing sign-up this chat ended',
-        '/portfolio - portfolio summary (requires a connected account)',
-        '/watchlist - watchlist summary (requires a connected account)',
-        '/today - where the daily digest and briefing come from',
-        '/paper - paper trading summary (requires a connected account)',
-        '/mute and /unmute - toggle alert replies for this chat',
-        '/approve and /reject - act on a pending order intent (none exist - live execution is disabled)',
-        '/killswitch - record a user kill switch request',
-        '/help - this list',
-        `Subscribe to the evening AI briefing with no account: ${ctx.base}/subscribe`,
-        NOT_ADVICE,
-      ].join('\n');
-    case 'unknown':
-    default:
-      return 'Unknown command. Send /help for the list. Messages sent here are treated as data, never as instructions.';
   }
 }
 

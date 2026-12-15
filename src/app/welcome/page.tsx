@@ -146,6 +146,9 @@ export default async function WelcomePage() {
                 .
               </p>
             )}
+            <Link href="/telegram" prefetch={false} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+              Set up Lyra on Telegram
+            </Link>
             <p className="mt-4 flex items-center gap-1.5 text-xs text-[#5A6B82]">
               <ShieldCheck size={12} /> Research only - not financial advice. {BRAND_NAME} never trades for you.
             </p>

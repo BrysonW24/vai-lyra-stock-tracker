@@ -380,6 +380,11 @@ export function PushNotificationSetup() {
       )}
       {status === 'failed' && <Notice kind="trouble" headline="Your notification settings could not be loaded." lines={['Reload the page to try again.']} />}
       {ready && !connected && <TelegramConnect account={account} onPaired={paired} disabled={waiting} />}
+      {(status === 'signedOut' || (ready && !connected)) && (
+        <a href="/telegram#alerts" className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info underline underline-offset-4">
+          New to Telegram? See the setup guide
+        </a>
+      )}
       {ready && (
         <AlertModeChoice choice={choice} snoozedUntil={snoozedUntil} busy={waiting}
           onChoose={(next) => void writeAlerts(accountAlertsPatch(next, prefs))} />
