@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 /**
  * Row 425 (audit V4-021, V4-022, V4-024), on the one-list Watchlist: the heading is one word, the
- * score is explained once behind "How it works" on every width, an empty list is one sentence
- * with the add line above it, and the fields say what they do.
+ * score is explained once, on How it works, reached from the one line under the list on every
+ * width, an empty list is one sentence with the add line above it, and the fields say what they do.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WatchlistHeading, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { WATCH_FORM_MORE_EVENT, WatchlistHeading, WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
+import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 
@@ -15,24 +17,38 @@ vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, cre
 afterEach(cleanup);
 
 describe('the heading (V4-022)', () => {
-  it('is one word, with the score explained once behind a fold under the list', () => {
+  it('is one word, with the score explained once on How it works, linked from the line under the list', () => {
     render(<WatchlistHeading />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Watchlist');
-    const { container } = render(<WatchlistSource bands="60 or more is worth watching." cadence="Scores update daily." soloMode={false} />);
-    expect(container.querySelector('[data-watchlist-lede]')?.textContent).toBe('Scores update daily.');
-    const fold = container.querySelector('details') as HTMLDetailsElement;
-    expect(fold.open).toBe(false);
-    expect(fold.querySelector('summary')?.textContent).toContain('How the score works');
-    expect(screen.getByRole('link', { name: 'How it works' })).toBeTruthy();
-    expect(fold.textContent).toContain('60 or more is worth watching.');
-    // One explanation, not a desktop copy and a phone copy.
-    expect(container.querySelectorAll('details')).toHaveLength(1);
+    const { container } = render(<WatchlistSource closeDay={null} soloMode={false} />);
+    // How often scores update, linked to the pipeline; no fold under the list.
+    expect(container.textContent).toContain('Scores update twice an hour');
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#pipeline');
+    expect(container.querySelectorAll('details')).toHaveLength(0);
+    // With the add form's More open, the line names the score bands and links to the score.
+    act(() => {
+      window.dispatchEvent(new CustomEvent(WATCH_FORM_MORE_EVENT, { detail: { open: true } }));
+    });
+    expect(container.textContent).toContain(SCORE_BANDS_SENTENCE.replace(/\.$/, ''));
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#score');
+    // The page it links to explains the score once, with the bands, and says how often it updates.
+    const page = render(<HowLyraWorks />).container;
+    expect(page.querySelector('#score')?.textContent).toContain(SCORE_BANDS_SENTENCE);
+    expect(page.querySelector('#pipeline')?.textContent).toContain('twice an hour');
   });
 
-  it('keeps where Solo stores the list and that it sends no alerts behind the same fold', () => {
-    const { container } = render(<WatchlistSource bands="" cadence="Recomputed from daily prices." soloMode />);
-    expect(container.querySelector('details')?.textContent).toContain('Your list is saved on this device.');
-    expect(container.querySelector('details')?.textContent).toContain('Solo sends no alerts.');
+  it('says which close the prices are from when they share one', () => {
+    const { container } = render(<WatchlistSource closeDay="Fri 11 Dec" soloMode={false} />);
+    expect(container.textContent).toContain('Prices at the last close, Fri 11 Dec');
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works#watchlist-portfolio');
+  });
+
+  it('keeps where Solo stores the list and that it sends no alerts on How it works', () => {
+    const { container } = render(<WatchlistSource closeDay={null} soloMode />);
+    expect(container.textContent).toContain('Scores are recomputed from daily prices');
+    const section = render(<HowLyraWorks />).container.querySelector('#watchlist-portfolio');
+    expect(section?.textContent).toContain('On Solo, your watchlist and holdings are saved in this browser.');
+    expect(section?.textContent).toContain('Solo sends no alerts.');
   });
 });
 
@@ -54,7 +70,7 @@ describe('the alert fields (V4-024)', () => {
     expect(screen.getByLabelText('Price level (USD)')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'BHP.AX' } });
     expect(screen.getByLabelText('Price level (AUD)')).toBeTruthy();
-    expect((screen.getByLabelText('Alert me when the setup score reaches') as HTMLInputElement).name).toBe('targetSignalScore');
+    expect((screen.getByLabelText('Setup score to watch for') as HTMLInputElement).name).toBe('targetSignalScore');
     expect(screen.queryByText('Buy under ($)')).toBeNull();
     expect(screen.queryByText('Signal score ≥')).toBeNull();
   });

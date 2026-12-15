@@ -1,0 +1,11 @@
+/** The page every screen's "How it works" link opens, and the sections on it a link can land on. */
+export const HOW_IT_WORKS_PAGE = '/account/how-it-works';
+
+export const HOW_IT_WORKS_ANCHOR = {
+  pipeline: 'pipeline',
+  score: 'score',
+  watchlistPortfolio: 'watchlist-portfolio',
+} as const;
+
+/** A link to one section of How it works: how often scores update, how the score is built, or your lists. */
+export const howItWorks = (section: keyof typeof HOW_IT_WORKS_ANCHOR) => `${HOW_IT_WORKS_PAGE}#${HOW_IT_WORKS_ANCHOR[section]}`;

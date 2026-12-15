@@ -5,7 +5,7 @@ import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -14,11 +14,15 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
-import { planStatus, type PlanRead } from '@/lib/holding-plans';
+import { planStatus, planTag, type PlanRead } from '@/lib/holding-plans';
+import { companyLine, groupsBySymbol } from '@/lib/group-names';
+import { howItWorks } from '@/lib/how-it-works-links';
+import { lastCloseWords, sharedCloseDay } from '@/lib/price-as-of';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, toneClass, scanTimeframe } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, formatWholeCurrency, toneClass, scanTimeframe } from '@/lib/format';
+import { RISK_READ } from '@/lib/portfolio-actions';
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
@@ -116,11 +120,27 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
   const [bookRead, setBookRead] = useState(!soloMode);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
-  // Opens the plans row itself, each time: the reader may have closed it since the last request.
-  const plansCard = useRef<HTMLDivElement>(null);
+  // A plan opens from its holding's row (or the table's plan cell), each time, for that holding only:
+  // there is no separate plans section. Done closes it and hands the keyboard back to the row.
+  const [planFor, setPlanFor] = useState<string | null>(null);
+  const planOpener = useRef<HTMLElement | null>(null);
   function openPlan(symbol: string) {
-    plansCard.current?.closest('details')?.setAttribute('open', '');
+    planOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPlanFor(symbol);
     setPlanRequest((last) => ({ symbol, n: (last?.n ?? 0) + 1 }));
+  }
+  function closePlan() {
+    setPlanFor(null);
+    const opener = planOpener.current;
+    planOpener.current = null;
+    if (opener?.isConnected) window.requestAnimationFrame(() => opener.focus());
+  }
+  // The empty book's "Import from a broker" opens the add form with the import row open.
+  const [importOpen, setImportOpen] = useState(false);
+  function openImport() {
+    setAdding(true);
+    setImportOpen(true);
+    window.requestAnimationFrame(() => document.getElementById('add-holding')?.scrollIntoView?.({ block: 'nearest' }));
   }
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
@@ -168,6 +188,15 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
 
   const quotes = useSoloQuotes(data.signals, soloMode);
   const deviceCurrency = useDeviceCurrency(soloMode);
+  // Each row's second line: the company, then its industry group where the worker has one; never a guess.
+  const nameLines = useMemo(() => {
+    const groups = groupsBySymbol(data.tickers ?? []);
+    const companies = new Map<string, string>();
+    for (const row of [...(data.signals ?? []), ...(data.tickers ?? [])]) {
+      if (row.companyName && row.companyName !== row.symbol && !companies.has(row.symbol)) companies.set(row.symbol, row.companyName);
+    }
+    return (symbol: string) => companyLine(companies.get(symbol), groups[symbol]);
+  }, [data.signals, data.tickers]);
 
   useEffect(() => {
     function sync() {
@@ -273,7 +302,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const splitUnresolved = (holding: PortfolioHolding) => !isPriced(holding) && Boolean(holding.splitUnclear);
   const unresolvedNames = holdings.filter(splitUnresolved).map((holding) => holding.symbol);
   const money = (pick: (t: CurrencyTotal) => number) =>
-    totals.length === 0 ? formatCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
+    totals.length === 0 ? formatWholeCurrency(unresolvedNames.length ? Number.NaN : 0) : totals.map((t) => formatWholeCurrency(pick(t), t.currency)).join(' + ');
   // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
   const reading = useSoloPricesReading();
   const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
@@ -302,7 +331,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       currency: t.currency,
       known,
       tone: known && !doubted ? toneClass(t.pnl) : 'text-ink-3',
-      text: known ? `${sign}${formatCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : noGainWords(holdings),
+      text: known ? `${sign}${formatWholeCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : noGainWords(holdings),
     };
   });
   const gridStats: Array<[string, string, string]> = [
@@ -317,6 +346,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   ];
   const stats = gridStats.filter(([label]) => anyScanned || !['Strong', 'Risky', 'Scan timeframe'].includes(label));
   const empty = bookRead && holdings.length === 0;
+  // The line under the list: the close every price is from when they share one, then that gain is
+  // before tax. An empty book says nothing is saved until a holding is added.
+  const closeDay = pricesPending
+    ? null
+    : sharedCloseDay(holdings.filter((holding) => Number.isFinite(holding.currentPrice)).map((holding) => ({ stamp: holding.priceAsOf, symbol: holding.symbol, sessionDate: holding.priceSessionDate, priceDay: holding.priceBarDay, priceFinal: holding.priceFinal })));
+  const sourceWords = empty ? 'Nothing is saved until you add it' : closeDay ? `${lastCloseWords(closeDay)} · Gain is before tax` : 'Gain is before tax';
   const readingPrices = (
     <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
       <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
@@ -358,6 +393,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             <>
               <p className="text-sm text-ink-2">Add one to see what it is worth.</p>
               {!adding && <Action onClick={() => setAdding(true)}>Add holding</Action>}
+              {!importOpen && (
+                <button type="button" onClick={openImport} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-info underline-offset-2 hover:underline">
+                  Import from a broker
+                </button>
+              )}
             </>
           }
         />
@@ -389,7 +429,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           )}
           {!pricesPending && together && Number.isFinite(together.value) && (
             <p className="mt-0.5 text-sm text-ink-2" data-testid="book-together">
-              Together <span className="numeric font-mono font-semibold">{formatCurrency(together.value, together.currency)}</span>
+              Together <span className="numeric font-mono font-semibold">{formatWholeCurrency(together.value, together.currency)}</span>
               {together.note ? ` - ${together.note}` : ''}
             </p>
           )}
@@ -405,38 +445,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         )}
         {notPriced && <p className="px-1 text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         {noCost && !pricesPending && <p className="px-1 text-xs text-accent">{noCost}</p>}
-        {holdings.some((h) => h.splitNote) && !pricesPending && (
-          <p className="px-1 text-xs text-ink-3" data-testid="split-footnote">
-            {"Cost basis, Avg Price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell."}
-          </p>
-        )}
-        {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
-        <ul className="px-1">
-          <OpeningRow name="More about your book">
-            <dl data-book-stats className="grid grid-cols-1 gap-1 md:grid-cols-3">
-              {stats.map(([label, value, tone]) => (
-                <div className="flex items-baseline justify-between gap-3 md:block" key={label}>
-                  <dt className="shrink-0 text-sm text-ink-3">{label}</dt>
-                  <dd className={`numeric min-w-0 text-right font-mono text-base font-semibold [overflow-wrap:anywhere] md:text-left ${tone}`}>
-                    {label === 'Cost basis' && pricesPending ? readingPrices : value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {soloMode && holdings.some((holding) => holding.scanned === false) && (
-              <p className="mt-2 text-sm text-ink-3">
-                Names outside Lyra&apos;s scan are priced but not scored on Solo. With an account, Lyra scores names you add
-                after a successful scan, when it can read their price history. Scheduled scans are attempted twice an hour;
-                the score shown uses daily bars and alerts use the scan&apos;s stored bars.
-              </p>
-            )}
-            {!pricesPending && sinceBought.some((line) => line.known) && (
-              <p data-gain-gloss className="mt-2 text-sm text-ink-3">
-                Gain is on the {costBasisText(totals.filter((t) => Number.isFinite(t.pnl)), formatCurrency)} you paid, as if sold today, before tax. Prices only, no dividends.
-              </p>
-            )}
-          </OpeningRow>
-        </ul>
       </div>
       )}
 
@@ -512,17 +520,18 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {holding.splitNote && <p className="mt-1 max-w-xs whitespace-normal font-sans text-[11px] font-normal leading-4 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                         </td>
                         <td className="px-3 py-2 text-ink-2">
-                          {statusFor(holding).due ? (
+                          {/* The plan cell opens the holding's plan: with no plans section, this is where a wide screen writes one. */}
+                          {planRead.state === 'loading' ? (
+                            statusFor(holding).text
+                          ) : (
                             <button
                               type="button"
                               aria-label={`${statusFor(holding).text}. Open your plan for ${holding.symbol}`}
                               onClick={() => openPlan(holding.symbol)}
-                              className="rounded-cell text-left font-semibold text-accent underline underline-offset-2 hover:brightness-110"
+                              className={`rounded-cell text-left underline-offset-2 hover:underline ${statusFor(holding).due ? 'font-semibold text-accent underline hover:brightness-110' : ''}`}
                             >
                               {statusFor(holding).text}
                             </button>
-                          ) : (
-                            statusFor(holding).text
                           )}
                         </td>
                         <td className={cell('weight')}>{weightText(holding)}</td>
@@ -601,53 +610,66 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <ul data-view="list" className={`px-4 ${LIST_UNTIL}`}>
                 {holdings.map((holding) => {
                   const plan = statusFor(holding);
+                  const tag = planTag(planRead, holding.symbol, holding.currency, todayIso, splitHistory(holding.symbol));
+                  const hasPlan = planRead.state === 'ready' && planRead.plans.has(holding.symbol);
                   const flagged = holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
                   const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                   const words = cgt ? cgtWords(cgt) : null;
                   const priced = !waitingFor(holding) && !splitUnresolved(holding);
-                  const weight = weightText(holding);
+                  const weight = rowWeightText(holding);
+                  const paid = hasCost(holding) && !holding.splitUnclear ? costOf(holding) : Number.NaN;
                   const facts: Fact[] = [];
                   if (waitingFor(holding)) facts.push({ text: 'Reading price', tone: 'muted' });
                   else {
                     if (splitUnresolved(holding)) facts.push({ text: 'Share count unclear', tone: 'muted' });
-                    facts.push({ text: weight.includes('%') ? `${weight} of book` : weight });
+                    facts.push({ text: weight });
                     if (!hasCost(holding)) facts.push({ text: NO_COST, tone: 'muted' });
                     else if (!Number.isFinite(holding.unrealisedPnlPercent)) facts.push({ text: 'gain not read yet', tone: 'muted' });
                     else {
                       const move = holding.splitCheck ? 0 : holding.unrealisedPnl;
-                      facts.push({ text: `${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' });
+                      facts.push({ text: `${move > 0 ? '+' : ''}${formatPercent(holding.unrealisedPnlPercent)} since bought${splitCaveat(holding)}`, tone: move > 0 ? 'up' : move < 0 ? 'down' : 'flat' });
                     }
                     if (holding.retired) facts.push({ text: 'no longer covered, not priced', tone: 'muted' });
-                    else if (holding.scanned === false) facts.push({ text: 'priced, not scored', tone: 'muted' });
                   }
                   return (
                     <TickerRow
                       key={holding.id ?? holding.symbol}
                       symbol={holding.symbol}
+                      company={nameLines(holding.symbol)}
                       href={`/tickers/${holding.symbol}`}
                       prefetch={false}
-                      value={priced ? formatCurrency(holding.marketValue, holding.currency) : undefined}
-                      // The plan is read first. It and the figures sit below, outside the ticker's link.
+                      value={priced ? formatWholeCurrency(holding.marketValue, holding.currency) : undefined}
+                      // The render's order: the figures, then the plan and the flag as tags. The plan in full,
+                      // the cost, the dates and the buttons wait in the opened row, outside the ticker's link.
                       below={
                         <>
-                      <p className={`break-words text-sm leading-5 ${plan.due ? 'text-accent' : 'text-ink-2'}`}>{plan.text}</p>
                       <FactLine facts={facts} />
-                      {flagged && <Tag kind="caution">{holding.riskState.replaceAll('_', ' ')}</Tag>}
-                      {holding.splitNote && <p className="mt-1 text-sm leading-5 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
-                      {words && <p data-cgt-words className="mt-1 text-sm leading-5 text-ink-3">{words}</p>}
+                      {(tag || flagged) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          {tag && <Tag kind={tag.kind}>{tag.text}</Tag>}
+                          {flagged && <Tag kind="caution">{RISK_READ[holding.riskState]}</Tag>}
+                        </div>
+                      )}
+                      {holding.splitNote && !holding.splitUnclear && <p className="mt-1 text-sm leading-5 text-ink-3" data-split-short>Split after you bought</p>}
                       <details>
                         <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-blue-info">More</summary>
-                        <dl className="space-y-1 text-sm">
-                          <div className="flex justify-between gap-3">
-                            <dt className="text-ink-3">You hold</dt>
-                            <dd className="numeric font-mono text-ink">{formatQuantity(holding.quantity)}{hasCost(holding) ? ` at ${formatCurrency(holding.averagePrice, holding.currency)}` : ''}</dd>
-                          </div>
-                        </dl>
-                        {holding.scanned !== false && !holding.retired && (
-                          <p className="mt-1 text-sm leading-5 text-ink-2">{holding.suggestedAction} - {holding.explanation.riskNotes[0] ?? holding.riskState.replaceAll('_', ' ')}</p>
-                        )}
+                        <div className="space-y-1 text-sm leading-5 text-ink-2">
+                          <p className="numeric">
+                            You hold {formatQuantity(holding.quantity)}
+                            {hasCost(holding) ? ` at ${formatCurrency(holding.averagePrice, holding.currency)}` : ''}
+                          </p>
+                          {Number.isFinite(paid) && <p className="numeric">Paid {formatWholeCurrency(paid, holding.currency)}</p>}
+                          {Number.isFinite(holding.currentPrice) && (
+                            <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />
+                          )}
+                          {flagged && holding.explanation.riskNotes[0] && <p>{holding.explanation.riskNotes[0]}</p>}
+                          {(hasPlan || planRead.state === 'unreadable') && <p className={plan.due ? 'text-accent' : undefined}>{plan.text}</p>}
+                          {holding.splitNote && <p className="text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
+                          {words && <p data-cgt-words className="text-ink-3">{words}</p>}
+                          {!holding.retired && holding.scanned === false && <p className="text-ink-3">priced, not scored</p>}
+                        </div>
                         <div className="mt-2 flex flex-wrap gap-2">
-                          <Action quiet onClick={() => openPlan(holding.symbol)}>Your plan</Action>
+                          <Action quiet onClick={() => openPlan(holding.symbol)}>{hasPlan ? 'Edit plan' : planRead.state === 'ready' ? 'Add plan' : 'Your plan'}</Action>
                           <Action quiet href="/holdings">Edit</Action>
                           <button
                             type="button"
@@ -679,7 +701,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             <AddHoldingForm />
           </div>
           <ul className="mt-2">
-            <OpeningRow name="Import from your broker">
+            <OpeningRow name="Import from your broker" open={importOpen || undefined}>
               <div data-card="import">
                 <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} />
               </div>
@@ -687,17 +709,29 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           </ul>
         </section>
       </section>
+      {/* The plans are read here for every row's tag, and shown only for the holding a row asks about. */}
+      {bookRead && holdings.length > 0 && (
+        <div data-card="plans" hidden={!planFor} className="space-y-2">
+          <HoldingPlans only={planFor} openRequest={planRequest} splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
+          <Action quiet onClick={closePlan}>Done</Action>
+        </div>
+      )}
       {bookRead && holdings.length > 0 && (
         <ul className="px-1">
-          <OpeningRow name="Your plans">
-            <div data-card="plans" ref={plansCard}>
-              <HoldingPlans openRequest={planRequest} splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
-            </div>
-          </OpeningRow>
-          {/* The whole-book view counts only priced holdings, so it waits for the prices too. */}
+          {/* The whole-book view counts only priced holdings, so it waits for the prices too. The book's
+              counts, cost and scan timeframe are one tap deeper here (they were a row of their own). */}
           {!pricesPending && (
             <OpeningRow name="How your book is split">
               <PortfolioFrame holdings={holdings} />
+              {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
+              <dl data-book-stats className="mt-3 grid grid-cols-1 gap-1 md:grid-cols-3">
+                {stats.map(([label, value, tone]) => (
+                  <div className="flex items-baseline justify-between gap-3 md:block" key={label}>
+                    <dt className="shrink-0 text-sm text-ink-3">{label}</dt>
+                    <dd className={`numeric min-w-0 text-right font-mono text-base font-semibold [overflow-wrap:anywhere] md:text-left ${tone}`}>{value}</dd>
+                  </div>
+                ))}
+              </dl>
             </OpeningRow>
           )}
           {showDividends && (
@@ -707,8 +741,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           )}
         </ul>
       )}
-      <div className="px-1">
-        <SourceLine source="Gain is before tax" />
+      <div className="px-1" data-portfolio-source>
+        <SourceLine source={sourceWords} href={howItWorks('watchlistPortfolio')} />
       </div>
     </div>
   );

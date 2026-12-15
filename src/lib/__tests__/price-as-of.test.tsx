@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
-import { priceAsOf, watchPriceAsOf } from '@/lib/price-as-of';
+import { closeDayOf, lastCloseWords, priceAsOf, sharedCloseDay, watchPriceAsOf } from '@/lib/price-as-of';
 
 // Thursday 10 Dec 2026, 15:45 in New York (20:45Z).
 const NOW = new Date('2026-12-10T20:45:00Z');
@@ -56,5 +56,31 @@ describe('PriceAsOf', () => {
   });
   it('renders nothing without a stamp', () => {
     expect(renderToStaticMarkup(<PriceAsOf stamp={null} symbol="NVDA" now={NOW} />)).toBe('');
+  });
+});
+
+/** The one line under a list (watchlist.html, portfolio.html): which close every price is from. */
+describe('the close a list of prices shares', () => {
+  it('reads a finished day, a daily bar or an ASX session as its close day', () => {
+    expect(closeDayOf({ stamp: '2026-12-09T21:00:00Z', symbol: 'NVDA' }, NOW)).toBe('Wed 9 Dec');
+    expect(closeDayOf({ symbol: 'NVDA', priceDay: '2026-12-09', priceFinal: true }, NOW)).toBe('Wed 9 Dec');
+    // NOW is already Friday morning in Sydney, so the ASX close is Thursday's.
+    expect(closeDayOf({ stamp: '2026-12-10T06:10:00Z', symbol: 'CBA.AX', sessionDate: '2026-12-10' }, NOW)).toBe('Thu 10 Dec');
+  });
+
+  it('has no close day for a price from the open session, a stale price or no stamp', () => {
+    expect(closeDayOf({ stamp: '2026-12-10T20:42:00Z', symbol: 'NVDA' }, NOW)).toBeNull();
+    expect(closeDayOf({ symbol: 'NVDA', priceDay: '2026-12-10', priceFinal: false }, NOW)).toBeNull();
+    expect(closeDayOf({ stamp: '2026-12-07T21:00:00Z', symbol: 'NVDA' }, NOW)).toBeNull();
+    expect(closeDayOf({ stamp: null, symbol: 'NVDA' }, NOW)).toBeNull();
+  });
+
+  it('names the day only when every price shares it', () => {
+    const wed = { stamp: '2026-12-09T21:00:00Z', symbol: 'NVDA' };
+    expect(sharedCloseDay([wed, { stamp: '2026-12-09T21:00:00Z', symbol: 'AMD' }], NOW)).toBe('Wed 9 Dec');
+    expect(sharedCloseDay([wed, { stamp: '2026-12-08T21:00:00Z', symbol: 'AMD' }], NOW)).toBeNull();
+    expect(sharedCloseDay([wed, { stamp: '2026-12-10T20:42:00Z', symbol: 'AMD' }], NOW)).toBeNull();
+    expect(sharedCloseDay([], NOW)).toBeNull();
+    expect(lastCloseWords('Wed 9 Dec')).toBe('Prices at the last close, Wed 9 Dec');
   });
 });

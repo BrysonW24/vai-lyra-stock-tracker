@@ -106,15 +106,16 @@ test('saving an edited holding plan returns focus to its Edit button', async ({ 
     window.localStorage.setItem('lyra.holding.plans', JSON.stringify([{ symbol: 'BHP.AX', reason: 'iron ore', level: 40, reviewDate: null }]));
   });
   await page.goto('/portfolio');
-  await page.locator('summary', { hasText: 'Your plans' }).click();
-  const opener = page.getByRole('button', { name: 'Edit plan for BHP.AX' });
-  await opener.focus();
+  // A plan opens from its holding's row: open the row, then its plan, from the keyboard.
+  const row = page.locator('[data-view="list"] > li', { hasText: 'BHP.AX' });
+  await row.locator('summary', { hasText: 'More' }).click();
+  await row.getByRole('button', { name: 'Edit plan' }).focus();
   await page.keyboard.press('Enter');
   const reason = page.getByRole('textbox', { name: 'Why you own it' });
   await expect(reason).toBeFocused();
   await reason.fill('iron ore and copper');
   await page.getByRole('button', { name: 'Save plan' }).click();
-  await expect(opener).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Edit plan for BHP.AX' })).toBeFocused();
 });
 
 test('on the radar, after the skip link the Tab order stays in the page and reaches a ticker link', async ({ page }) => {

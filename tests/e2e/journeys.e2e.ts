@@ -69,10 +69,11 @@ test.describe('someone already set up', () => {
 
   test('adds a watch rule that survives a reload', async ({ page }) => {
     await page.goto('/watchlist');
-    await page.getByPlaceholder('e.g. AMD').fill('AMD');
-    await page.getByPlaceholder('optional').fill('460');
+    // The boxes show "Ticker" and "Price level"; their labels are kept for screen readers.
+    await page.locator('#watch-rule').getByLabel('Ticker', { exact: true }).fill('AMD');
+    await page.locator('#watch-rule').getByLabel(/^Price level/).fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    // The row names the level as "target $460.00" until the price is read, then in the bar's "your $460.00 level".
+    // The row names the level in its rule ("at or under your $460.00 level") and, once the price is read, in the bar.
     const row = page.locator('[data-watch-list] > li', { hasText: 'AMD' });
     const level = /(target|your) \$460\.00/;
     await expect(row).toContainText(level);
@@ -174,8 +175,9 @@ test.describe('someone already set up', () => {
 
   test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
     await page.goto('/watchlist');
-    await page.getByPlaceholder('e.g. AMD').fill('AMD');
-    await page.getByPlaceholder('optional').fill('460');
+    // The boxes show "Ticker" and "Price level"; their labels are kept for screen readers.
+    await page.locator('#watch-rule').getByLabel('Ticker', { exact: true }).fill('AMD');
+    await page.locator('#watch-rule').getByLabel(/^Price level/).fill('460');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('tbody').getByText('AMD').first()).toBeAttached();
   });

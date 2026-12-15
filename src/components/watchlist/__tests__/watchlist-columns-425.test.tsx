@@ -47,9 +47,16 @@ describe('the count line (V4-021)', () => {
       { ...sample, targetBuyZone: 100, currentPrice: 103, distanceToTarget: 3, levelUnchecked: true },
       { ...sample, targetBuyZone: 100, currentPrice: 112, distanceToTarget: 12, levelUnchecked: false },
     ]} />);
-    expect(countNames()).toEqual(['Watching', 'Near your level']);
+    expect(countNames()).toEqual(['Watching', 'Near your level', 'Strong']);
     expect(countValue('Watching')).toBe('4');
     expect(countValue('Near your level')).toBe('1');
+  });
+
+  it('tags the strong names beside the count: a measured score of 75 or more, never an unscored one', () => {
+    const { container } = render(<WatchlistCounts simple rows={[{ scanned: true, signalScore: 78 }, { scanned: true, signalScore: 74 }, { scanned: false, signalScore: 90 }]} />);
+    expect(countValue('Strong')).toBe('1');
+    expect(container.querySelector('[data-watch-counts] summary')?.textContent).toContain('1 strong');
+    expect(container.textContent).toContain('Names with a setup score of 75 or more.');
   });
 
   it('leads each Simple row with the price gap before Setup', () => {
@@ -73,10 +80,12 @@ describe('the count line (V4-021)', () => {
         ]}
       />,
     );
-    expect(countNames()).toEqual(['Watching', 'Near your level', 'Approaching', 'Triggered', 'Best setup', 'Scored']);
+    expect(countNames()).toEqual(['Watching', 'Near your level', 'Strong', 'Approaching', 'Triggered', 'Best setup', 'Scored']);
     const counts = document.querySelector('[data-watch-counts]') as HTMLDetailsElement;
     expect(counts.open).toBe(false);
-    fireEvent.click(screen.getByText('What these count'));
+    // The render draws no prompt: the count line itself is what a reader taps.
+    expect(counts.textContent).not.toContain('What these count');
+    fireEvent.click(counts.querySelector('summary')!);
     expect(counts.textContent).toContain('Your names that Lyra scans and scores. The rest are priced but not scored.');
     expect(countValue('Scored')).toBe('1');
   });

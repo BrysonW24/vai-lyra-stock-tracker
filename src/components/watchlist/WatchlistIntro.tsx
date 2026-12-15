@@ -1,43 +1,47 @@
-import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { SourceLine } from '@/components/ScreenKit';
-import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
+import { scoreCadenceShort } from '@/lib/format';
+import { howItWorks } from '@/lib/how-it-works-links';
+import { lastCloseWords } from '@/lib/price-as-of';
+import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 
 /** The page heading: one word. What the list is shows in the list itself. */
 export function WatchlistHeading() {
   return <PageHeader title="Watchlist" />;
 }
 
+/** The add form says whether its More is open, so the line under the list can name the score bands. */
+export const WATCH_FORM_MORE_EVENT = 'lyra:watch-form-more';
+
+/** What the line under the list says, and which part of How it works explains it. */
+export function watchlistSource({ closeDay, formMore, soloMode }: { closeDay: string | null; formMore: boolean; soloMode: boolean }): { source: string; href: string } {
+  // The line joins its parts with a dot, so the bands sentence loses its full stop here.
+  if (formMore) return { source: SCORE_BANDS_SENTENCE.replace(/\.$/, ''), href: howItWorks('score') };
+  if (closeDay) return { source: lastCloseWords(closeDay), href: howItWorks('watchlistPortfolio') };
+  return { source: scoreCadenceShort(soloMode), href: howItWorks('pipeline') };
+}
+
 /**
- * How the score works and where the list is kept, behind one row under the list, then the kit's
- * source line. None of it sits in the body of the page.
+ * The one line under the list, as the render draws it: the close every price is from when they
+ * share one, the score bands while the add form's More is open, otherwise how often scores update.
+ * How the score is built, how often it updates and where Solo keeps the list are on How it works.
  */
-export function WatchlistSource({ bands, cadence, soloMode }: { bands: string; cadence: string; soloMode: boolean }) {
+export function WatchlistSource({ closeDay, soloMode }: { closeDay: string | null; soloMode: boolean }) {
+  const [formMore, setFormMore] = useState(false);
+  useEffect(() => {
+    // The list can appear after the form's More was opened (Solo reads its list first): start from the toggle.
+    setFormMore(document.querySelector('[aria-controls="watch-rule-more"]')?.getAttribute('aria-expanded') === 'true');
+    const read = (event: Event) => setFormMore(Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open));
+    window.addEventListener(WATCH_FORM_MORE_EVENT, read);
+    return () => window.removeEventListener(WATCH_FORM_MORE_EVENT, read);
+  }, []);
+  const { source, href } = watchlistSource({ closeDay, formMore, soloMode });
   return (
-    <div className="space-y-2 px-1" data-watchlist-source>
-      <ul>
-        <OpeningRow name="How the score works">
-          <div className="space-y-1.5 leading-relaxed">
-            <p>
-              <span className="font-semibold text-ink">Setup score (0-100)</span> = how strongly each name reads as a beaten-down
-              stock showing an early turn, from five signals: RSI in the reset band, an improving (still-negative) MACD
-              histogram, price near its 60-day low, trend and volume. {bands} Higher means a clearer early-turn setup - not
-              buying strength, and not a price target or fundamentals rating.
-            </p>
-            <p data-watchlist-lede>{cadence}</p>
-            {soloMode ? (
-              <>
-                <p>Your list is saved on this device.</p>
-                <p>How close a price is to your level comes from the latest market prices Lyra can read.</p>
-                <p>Solo sends no alerts.</p>
-                <p>{SOLO_NOT_SCORED_NOTE}</p>
-              </>
-            ) : (
-              <p>A rule is met when the score reaches your threshold and, if you set a price level, the price is at or under it.</p>
-            )}
-          </div>
-        </OpeningRow>
-      </ul>
-      <SourceLine />
+    <div className="px-1" data-watchlist-source>
+      <SourceLine source={source} href={href} />
     </div>
   );
 }
