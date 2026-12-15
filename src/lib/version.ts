@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.365.0',
+    date: '2026-12-16',
+    title: 'A shorter welcome',
+    highlights: [
+      'Start setup or look around straight away. Open the models and roadmap when you want more detail.',
+    ],
+  },
+  {
     version: '0.364.0',
     date: '2026-12-15',
     title: 'See how your alerts will look',
