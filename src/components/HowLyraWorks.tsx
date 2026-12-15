@@ -1,7 +1,8 @@
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
-import { Briefcase, Cpu, Gauge, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { Briefcase, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
 
 /**
  * In-app "How Lyra Works" explainer - a readable, grounded walk through the decision process:
@@ -182,6 +183,27 @@ export function HowLyraWorks() {
         <p>Solo sends no alerts.</p>
         <p>On Solo, scores are recomputed from daily prices.</p>
         <p>{SOLO_NOT_SCORED_NOTE}</p>
+      </Section>
+
+      <Section icon={Layers} title="9. The small company research (Small Caps)">
+        <p>
+          Small Caps ranks the small and micro companies in Lyra&apos;s written research, which runs to{' '}
+          {RESEARCH_AS_OF} and is not a live feed.
+        </p>
+        <p>
+          Each research score is built from six parts you can open on a name: how directly it fits its
+          theme, how hard its step in the supply chain is to replace, the evidence on record, price
+          momentum, financial quality and how easy it is to trade.
+        </p>
+        <p>The theme&apos;s own capital flow and confidence count too, and a penalty for crowding, hype and dilution is taken off.</p>
+        <p>
+          Only price momentum comes from the scan, and only for a name the scan covers; otherwise that part
+          is left out and the rest rescaled, so no score rests on a placeholder.
+        </p>
+        <p>
+          Several signals marks a name where two or more independent kinds of signal meet, such as a
+          bottleneck, a government award, an institutional holder or a capital event.
+        </p>
       </Section>
 
       <div className="rounded-panel border border-line bg-chrome p-3 text-center">

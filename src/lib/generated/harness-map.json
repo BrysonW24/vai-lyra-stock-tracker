@@ -487,6 +487,7 @@
         "src/lib/market-context-live.ts",
         "src/lib/small-cap-lifecycle.ts",
         "src/lib/small-cap-research.ts",
+        "src/lib/small-caps-view.ts",
         "src/lib/research-as-of.ts",
         "src/lib/smart-money.ts",
         "src/lib/smart-money-live.ts",

@@ -51,11 +51,10 @@ export function NothingSyncedYet({
   );
 }
 
-/** Pages that are only meaningful with the live scan or the user's own rows behind them. */
-// /radar is not here: it draws its own failed read, under its heading, with Try again.
+/** Radar handles failed reads inline. Small Caps keeps its written research when prices are unavailable. */
 const DATA_ROUTES = [
   '/portfolio', '/watchlist', '/wire', '/plan', '/trades', '/tickers', '/twin', '/charts',
-  '/comparison', '/simulation', '/strategy-lab', '/small-caps', '/paper-bot', '/saved',
+  '/comparison', '/simulation', '/strategy-lab', '/paper-bot', '/saved',
 ];
 
 export function needsLiveData(pathname: string): boolean {

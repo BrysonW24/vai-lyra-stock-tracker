@@ -35,9 +35,9 @@ function tierLabel(index: number, total: number): string {
  * supply-chain nodes -> companies) and lays it out as flow tiers from demand down to the
  * physical bottleneck, with each company tagged by exposure. Switch themes up top.
  */
-export function SupplyChainGraph() {
+export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {}) {
   const themes = getThemes();
-  const [slug, setSlug] = useState(themes[0]?.slug ?? '');
+  const [slug, setSlug] = useState(themes.find((t) => t.slug === initialSlug)?.slug ?? themes[0]?.slug ?? '');
   const theme = themes.find((t) => t.slug === slug) ?? themes[0];
   if (!theme) return null;
 

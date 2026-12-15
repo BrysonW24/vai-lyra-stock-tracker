@@ -1,0 +1,158 @@
+import { LIFECYCLE_LABEL, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
+import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
+import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
+import { getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
+import type { SignalRow } from '@/types/scanner';
+
+/**
+ * What the Small Caps screens show (mockups/explore-small-caps.html): one ranked list of the small and
+ * micro companies in the written research, by theme, and one opened name. The opportunity engine in
+ * world-radar decides every score and part; this file only picks them out and words them.
+ */
+
+export type SmallCapRow = {
+  symbol: string;
+  name: string;
+  theme: string;
+  score: number;
+  /** Two or more independent kinds of signal land on this name (the Signal intelligence rule). */
+  several: boolean;
+};
+
+export type SmallCapTheme = { slug: string; label: string };
+
+export type SmallCapsView = { rows: SmallCapRow[]; themes: SmallCapTheme[] };
+
+/** One line of the opened name: a name, at most one muted line under it, and a value. */
+export type SmallCapLine = { name: string; second?: string; value?: string };
+
+export type SmallCapDetail = {
+  symbol: string;
+  name: string;
+  /** The muted line under the heading: the company and the step it sits at. */
+  sub: string;
+  themeSlug: string;
+  score: number;
+  parts: SmallCapLine[];
+  why: string;
+  evidence: SmallCapLine[];
+};
+
+const SIZES = new Set(['small', 'micro']);
+
+/** Chip words for each theme. A theme added later falls back to its own name in sentence case. */
+const CHIP_WORDS: Record<string, string> = {
+  'agi-infrastructure': 'AGI infrastructure',
+  'space-economy': 'Space',
+  'power-grid': 'Power grid',
+  'nuclear-uranium': 'Nuclear',
+  semiconductors: 'Semiconductors',
+  'critical-minerals': 'Critical minerals',
+  'defence-drones': 'Defence',
+  'robotics-automation': 'Robotics',
+  cybersecurity: 'Cybersecurity',
+  'quantum-computing': 'Quantum',
+  'fusion-energy': 'Fusion',
+};
+
+/** "Nuclear & Uranium" -> "Nuclear and uranium"; a word in capitals (AGI) keeps them. */
+export function plainThemeName(name: string): string {
+  return name
+    .replace(/\s*&\s*/g, ' and ')
+    .split(' ')
+    .map((word, i) => (i === 0 || word === word.toUpperCase() ? word : word.toLowerCase()))
+    .join(' ');
+}
+
+export function themeChipLabel(slug: string, name: string): string {
+  return CHIP_WORDS[slug] ?? plainThemeName(name);
+}
+
+/** Scan scores by symbol, from real rows only: a sample row is not a market reading and never counts. */
+export function marketMomentum(signals: SignalRow[]): Record<string, number> {
+  return Object.fromEntries(signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.score]));
+}
+
+function smallCompanies(momentum: Record<string, number>): ScoredCompany[] {
+  return scoreThemeCompanies(undefined, momentum).filter((company) => SIZES.has(company.sizeBucket));
+}
+
+export function buildSmallCapsView(signals: SignalRow[]): SmallCapsView {
+  const momentum = marketMomentum(signals);
+  const several = new Set(topConvergence(buildSignalIntelligence(momentum), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+  return {
+    rows: smallCompanies(momentum).map((company) => ({
+      symbol: company.symbol,
+      name: company.name,
+      theme: company.theme,
+      score: company.score.total,
+      several: several.has(company.symbol),
+    })),
+    themes: getThemes().map((theme) => ({ slug: theme.slug, label: themeChipLabel(theme.slug, theme.name) })),
+  };
+}
+
+/**
+ * "Government: US Navy" or "Government, big tech: US Navy, Hyperscaler data-centre capex". One wrapping
+ * line under the row's name, as the names run long and a value does not wrap.
+ */
+function backingLine(backing: { government: boolean; bigTech: boolean; smartMoney: boolean; sources: Array<{ name: string }> }): string {
+  const kinds = [backing.government && 'government', backing.bigTech && 'big tech', backing.smartMoney && 'smart money'].filter((kind): kind is string => Boolean(kind));
+  const names = [...new Set(backing.sources.map((source) => source.name))];
+  if (!kinds.length) return names.length ? names.join(', ') : 'None on record';
+  const said = kinds.join(', ');
+  const words = `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+  return names.length ? `${words}: ${names.join(', ')}` : words;
+}
+
+/**
+ * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
+ * so, rather than "Not measured", which is for a name the scan does not cover.
+ */
+export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false): SmallCapDetail | null {
+  const momentum = marketMomentum(signals);
+  const company = smallCompanies(momentum).find((candidate) => candidate.symbol === symbol.toUpperCase());
+  if (!company) return null;
+
+  const theme = getTheme(company.theme);
+  const themeName = plainThemeName(theme?.name ?? company.theme);
+  const nodes = company.nodes.map(getNode).filter((node): node is SupplyChainNode => Boolean(node));
+  const pinch = nodes.reduce<SupplyChainNode | undefined>((best, node) => (!best || node.bottleneck > best.bottleneck ? node : best), undefined);
+  const positions = companyChainPosition(company.symbol)?.positions ?? [];
+  const position = positions.find((entry) => entry.themeSlug === company.theme) ?? positions[0];
+  const tiers = traceThemeChain(company.theme)?.tiers ?? [];
+  const step = position ? tiers.findIndex((tier) => tier.nodes.some((entry) => entry.node.id === position.node.id)) : -1;
+  const life = buildLifecycleCandidates(momentum).find((candidate) => candidate.symbol === company.symbol);
+  const score = company.score;
+
+  const evidence: SmallCapLine[] = [];
+  if (life) {
+    evidence.push({ name: 'Disclosed backing', second: backingLine(life.backing) });
+    evidence.push({ name: 'Stage', value: LIFECYCLE_LABEL[life.stage] });
+  }
+  if (position && step >= 0) {
+    evidence.push({ name: 'Value chain', second: `${position.node.name} · step ${step + 1} of ${tiers.length}` });
+  }
+  // The penalty is taken off the total; it is listed only when it takes something off.
+  if (score.riskPenalty >= 1) {
+    evidence.push({ name: 'Risk taken off', second: company.risks[0], value: `-${score.riskPenalty}` });
+  }
+
+  return {
+    symbol: company.symbol,
+    name: company.name,
+    sub: `${company.name} · ${position?.node.name ?? themeName}`,
+    themeSlug: company.theme,
+    score: score.total,
+    parts: [
+      { name: 'Fits the theme', second: themeName, value: String(score.themeFit) },
+      { name: 'Sits at a bottleneck', second: pinch?.name, value: String(score.bottleneck) },
+      { name: 'Evidence', value: String(score.evidence) },
+      { name: 'Price momentum', value: score.momentumMeasured ? String(score.momentum) : scanFailed ? 'Data unavailable' : 'Not measured' },
+      { name: 'Quality', value: String(score.financialQuality) },
+      { name: 'Easy to trade', value: String(score.liquidity) },
+    ],
+    why: company.whyItMatters,
+    evidence,
+  };
+}

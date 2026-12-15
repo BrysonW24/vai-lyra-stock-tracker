@@ -50,7 +50,6 @@ const PUBLIC: Record<string, number> = {
   'components/models/lab/ResultsView.tsx': 1,
   // The small caps list, setup ticker link, and other public ticker link.
   'components/simple/SimpleHome.tsx': 3,
-  'components/smallcaps/StoryDrawer.tsx': 1,
   'components/strategy/StrategyLab.tsx': 2,
 };
 
