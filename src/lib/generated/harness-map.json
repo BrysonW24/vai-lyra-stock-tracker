@@ -819,7 +819,10 @@
         "src/lib/figures/",
         "src/lib/tap.ts",
         "src/lib/scan-coverage.ts",
-        "src/lib/sentences.ts"
+        "src/lib/sentences.ts",
+        "src/lib/group-names.ts",
+        "src/lib/how-it-works-links.ts",
+        "src/lib/ticker-screen.ts"
       ],
       "chains": [
         "ux-surface"

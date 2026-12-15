@@ -1,0 +1,12 @@
+{
+  "title": "A simpler page for each stock",
+  "highlights": [
+    "A stock's page now opens with its price, the day's move in dollars and percent, and the close it is from.",
+    "Add to watchlist and Log a trade sit under the price. Once the stock is on your watchlist, the button says so.",
+    "The score shows Strong or Watch beside it, with the line where strong setups start.",
+    "One small line says where the prices came from and when they were read. The chart, news, Save and the rest of the research follow it.",
+    "When prices do not load, a red notice says so above the price, instead of example figures.",
+    "The score in words, the signal state and where each figure comes from are under More detail.",
+    "On a laptop, the buttons, the score and your book sit in a column on the right."
+  ]
+}
