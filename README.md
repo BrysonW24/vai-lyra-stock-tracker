@@ -290,6 +290,25 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.361.0  2026-12-15  Your day in Lyra
+0.360.0  2026-12-15  Watchlist and Portfolio match their drawings
+0.359.0  2026-12-15  A simpler page for each stock
+0.358.0  2026-12-15  Small companies matches its design
+0.357.0  2026-12-15  Today's scan matches its design
+0.356.0  2026-12-15  Clearer holding and watch rows
+0.355.0  2026-12-15  Headline figures and empty lists as drawn
+0.354.0  2026-12-15  Watchlist, Portfolio and Account pieces, as drawn
+0.353.0  2026-12-15  Corners and colours as drawn
+0.352.0  2026-12-15  Ticker page pieces, as drawn
+0.351.0  2026-12-15  Lesson and setup pieces, as drawn
+0.350.0  2026-12-15  Clearer buttons, boxes and notices
+0.349.0  2026-12-15  Ask answers, choice lists, and lines between rows
+0.348.0  2026-12-15  Home matches its new design
+0.347.0  2026-12-15  Explore tidied to match its design
+0.346.0  2026-12-15  Sign in and create account match the approved design
+0.345.0  2026-12-15  Ask matches its design
+0.344.0  2026-12-15  Alerts: On, Quiet hours or Muted
+0.343.0  2026-12-15  Account list matches its design
 0.342.0  2026-12-15  Building blocks for the new Home
 0.341.0  2026-12-15  Tidier Watchlist and Portfolio rows
 0.340.0  2026-12-15  The setup count appears once
@@ -803,7 +822,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(512 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(531 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
