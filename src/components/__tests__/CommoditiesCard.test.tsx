@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** There is no commodity price feed, so the card must carry no price and must call its notes samples. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CommoditiesCard } from '@/components/CommoditiesCard';
 import { COMMODITIES } from '@/lib/commodities';
@@ -23,4 +23,17 @@ describe('CommoditiesCard', () => {
     expect(screen.getByText(/notes are illustrative/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/\$\s?\d|[+-]\d+(\.\d+)?%/);
   });
+});
+
+it('keeps indications of missing prices visible when the list is filtered', () => {
+  render(<CommoditiesCard />);
+  fireEvent.click(screen.getByRole('button', { name: 'Energy' }));
+  expect(screen.getByText('Crude oil')).toBeTruthy();
+  expect(screen.queryByText('Gold')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Metals' }));
+  expect(screen.getByText('Gold')).toBeTruthy();
+  expect(screen.queryByText('Crude oil')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'AI build-out' }));
+  expect(screen.getAllByRole('listitem')).toHaveLength(COMMODITIES.filter((c) => c.ai).length);
+  expect(screen.getByText('Live commodity prices are unavailable.')).toBeTruthy();
 });

@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import {
   calculateCompoundInterest,
   calculateDividends,
@@ -16,6 +17,15 @@ import { AmountField, amountProblem, type AmountRange } from '@/components/forms
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 
 type Tab = 'compound' | 'dividends' | 'position' | 'cagr' | 'dca' | 'profit';
+
+const tabHints: Record<Tab, string> = {
+  compound: 'How a balance grows',
+  dividends: 'Income with or without reinvesting',
+  position: 'Shares for the risk you set',
+  cagr: 'Growth rate and time to double',
+  dca: 'Average cost of regular purchases',
+  profit: 'Gain or loss at your chosen prices',
+};
 
 const tabLabels: Record<Tab, string> = {
   compound: 'Compound Interest',
@@ -104,6 +114,7 @@ function FixFirst() {
 }
 
 export function CalculatorsView() {
+  const calculator = useRef<HTMLElement>(null);
   const [activeTab, setActiveTab] = useState<Tab>('compound');
 
   // Compound Interest state
@@ -215,31 +226,40 @@ export function CalculatorsView() {
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
-      {/* Tab Navigation */}
-      <div className="terminal-panel overflow-hidden rounded-panel">
-        <div className="flex flex-wrap gap-1 border-b border-line px-3 py-3">
-          {(Object.keys(tabLabels) as Tab[]).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`rounded-cell px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition ${
-                activeTab === tab
-                  ? 'border border-accent-border bg-accent-tint text-accent'
-                  : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
-              }`}
-            >
-              {tabLabels[tab]}
-            </button>
-          ))}
-        </div>
+      <div className="terminal-panel grid divide-y divide-line rounded-panel px-3 sm:grid-cols-2 sm:gap-2 sm:divide-y-0 sm:p-3 lg:grid-cols-3">
+        {(Object.keys(tabLabels) as Tab[]).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            aria-pressed={activeTab === tab}
+            aria-label={tabLabels[tab]}
+            aria-describedby={`purpose-${tab}`}
+            onClick={() => {
+              setActiveTab(tab);
+              requestAnimationFrame(() => {
+                calculator.current?.focus({ preventScroll: true });
+                calculator.current?.scrollIntoView?.({ block: 'start' });
+              });
+            }}
+            className={`flex min-h-14 items-center justify-between gap-2 py-3 text-left sm:rounded-control sm:px-3 ${
+              activeTab === tab ? 'text-blue-info sm:bg-blue-tint' : 'text-ink hover:text-blue-info'
+            }`}
+          >
+            <span>
+              <span className="block text-body font-semibold">{tabLabels[tab]}</span>
+              <span className="block text-sub text-ink-3" id={`purpose-${tab}`}>{tabHints[tab]}</span>
+            </span>
+            <ChevronRight aria-hidden size={18} className="shrink-0" />
+          </button>
+        ))}
       </div>
 
       {/* Compound Interest Tab */}
       {activeTab === 'compound' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Compound Interest</p>
+              <p className="text-sub font-semibold text-ink">Compound Interest</p>
               <p className="mt-1 font-mono text-xs text-ink-2">Project investment growth</p>
             </div>
             <div className="space-y-3 p-3">
@@ -248,7 +268,7 @@ export function CalculatorsView() {
               <AmountField {...F.ciRate} />
               <AmountField {...F.ciYears} />
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Compounding</label>
+                <label className="block text-sub font-semibold text-ink">Compounding</label>
                 <select
                   value={ciCompounding}
                   onChange={(e) => {
@@ -261,14 +281,14 @@ export function CalculatorsView() {
                   <option value={12}>Monthly</option>
                 </select>
               </div>
-              <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
+              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {ciResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Projection</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Projection</p>
             </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
@@ -301,10 +321,10 @@ export function CalculatorsView() {
 
       {/* Dividends Tab */}
       {activeTab === 'dividends' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Dividend Income</p>
+              <p className="text-sub font-semibold text-ink">Dividend Income</p>
               <p className="mt-1 font-mono text-xs text-ink-2">Model dividend growth + DRIP</p>
             </div>
             <div className="space-y-3 p-3">
@@ -312,7 +332,7 @@ export function CalculatorsView() {
               <AmountField {...F.divPrice} />
               <AmountField {...F.divYield} />
               <div>
-                <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">
+                <label className="flex items-center gap-2 text-sub font-semibold text-ink">
                   <input
                     type="checkbox"
                     checked={divDrip}
@@ -326,14 +346,14 @@ export function CalculatorsView() {
               </div>
               <AmountField {...F.divGrowth} />
               <AmountField {...F.divYears} />
-              <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
+              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {divResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Income Projection</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Income Projection</p>
             </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
@@ -374,10 +394,10 @@ export function CalculatorsView() {
 
       {/* Position Sizing Tab */}
       {activeTab === 'position' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Position Sizing</p>
+              <p className="text-sub font-semibold text-ink">Position Sizing</p>
               <p className="mt-1 font-mono text-xs text-ink-2">Risk-based position calculator</p>
             </div>
             <div className="space-y-3 p-3">
@@ -385,14 +405,14 @@ export function CalculatorsView() {
               <AmountField {...F.posRisk} />
               <AmountField {...F.posEntry} />
               <AmountField {...F.posStop} />
-              <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
+              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {posResult ? (
             <div className="terminal-panel overflow-hidden rounded-panel">
               <div className="border-b border-line px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Position Details</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Position Details</p>
               </div>
               <div className="space-y-3 p-3 font-mono text-sm">
                 <div className="grid grid-cols-2 gap-3">
@@ -430,7 +450,7 @@ export function CalculatorsView() {
               <div className="border-t border-line px-3 py-2.5">
                 <Link
                   href="/plan"
-                  className="flex items-center justify-between gap-2 rounded-cell border border-blue-focus/30 bg-blue-tint px-2.5 py-2 text-[11px] text-blue-info transition hover:border-blue-focus/60"
+                  className="flex items-center justify-between gap-2 rounded-cell border border-blue-focus/30 bg-blue-tint px-2.5 py-2 text-xs text-blue-info transition hover:border-blue-focus/60"
                 >
                   <span>
                     Take this to the <span className="font-semibold">Trade Plan</span> - sizes against a real name and your own
@@ -448,24 +468,24 @@ export function CalculatorsView() {
 
       {/* CAGR / Rule 72 Tab */}
       {activeTab === 'cagr' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">CAGR &amp; Rule of 72</p>
+              <p className="text-sub font-semibold text-ink">CAGR &amp; Rule of 72</p>
               <p className="mt-1 font-mono text-xs text-ink-2">Growth rates and doubling times</p>
             </div>
             <div className="space-y-3 p-3">
               <AmountField {...F.cagrStart} />
               <AmountField {...F.cagrEnd} />
               <AmountField {...F.cagrYears} />
-              <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
+              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {cagrResult && r72Result ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Results</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Results</p>
             </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
@@ -494,10 +514,10 @@ export function CalculatorsView() {
 
       {/* DCA Tab */}
       {activeTab === 'dca' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Dollar-Cost Averaging</p>
+              <p className="text-sub font-semibold text-ink">Dollar-Cost Averaging</p>
               <p className="mt-1 font-mono text-xs text-ink-2">Simulate regular periodic investing</p>
             </div>
             <div className="space-y-3 p-3">
@@ -505,14 +525,14 @@ export function CalculatorsView() {
               <AmountField {...F.dcaPeriods} />
               <AmountField {...F.dcaCurrentPrice} />
               <AmountField {...F.dcaAveragePrice} />
-              <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
+              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {dcaResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">DCA Summary</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">DCA Summary</p>
             </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
@@ -551,10 +571,10 @@ export function CalculatorsView() {
 
       {/* Profit Target Tab */}
       {activeTab === 'profit' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Profit Target</p>
+              <p className="text-sub font-semibold text-ink">Profit Target</p>
               <p className="mt-1 font-mono text-xs text-ink-2">Risk-reward analysis &amp; breakeven</p>
             </div>
             <div className="space-y-3 p-3">
@@ -562,14 +582,14 @@ export function CalculatorsView() {
               <AmountField {...F.profitTarget} />
               <AmountField {...F.profitStop} />
               <AmountField {...F.profitShares} />
-              <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
+              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {profitResult ? (
             <div className="terminal-panel overflow-hidden rounded-panel">
               <div className="border-b border-line px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Trade Analysis</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Trade Analysis</p>
               </div>
               <div className="space-y-3 p-3 font-mono text-sm">
                 <div className="grid grid-cols-2 gap-3">

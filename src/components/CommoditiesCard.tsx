@@ -1,40 +1,47 @@
+'use client';
+
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { Chips } from '@/components/ScreenKitForms';
+import { HeadlineFigure, Tag } from '@/components/ScreenKit';
 import { SampleNote } from '@/components/SampleNote';
 import { COMMODITIES } from '@/lib/commodities';
 
-/**
- * Commodities space - key raw materials, real source countries, and the AI-buildout
- * angle. Source data is real; one-line notes are illustrative until live prices +
- * commodity newsflow wire in (see lib/commodities.ts).
- */
+const groups = ['All', 'AI build-out', 'Metals', 'Energy'] as const;
+const energy = new Set(['Crude oil', 'Natural gas', 'Uranium']);
+const linked = COMMODITIES.filter((material) => material.ai).length;
+
 export function CommoditiesCard() {
+  const [group, setGroup] = useState<(typeof groups)[number]>('All');
+  const materials = COMMODITIES.filter((item) => {
+    if (group === 'All') return true;
+    if (group === 'AI build-out') return item.ai;
+    return group === 'Energy' ? energy.has(item.name) : !energy.has(item.name);
+  });
   return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Commodities</p>
-          <p className="mt-0.5 text-[10px] text-ink-2">Key raw materials, where they come from, and the AI-buildout angle</p>
-        </div>
-      </div>
-      <SampleNote label="Illustrative commentary">Source countries are reference data. The commentary is an example.</SampleNote>
-      <div className="divide-y divide-line">
-        {COMMODITIES.map((c) => (
-          <div key={c.name} className="px-3 py-2">
-            {/* On a phone the countries of origin take their own line, whole; they are only cut from 768px up. */}
-            <div className="flex items-center gap-1.5 max-md:flex-wrap">
-              <span className="text-sm">{c.emoji}</span>
-              <span className="text-sm font-semibold text-ink">{c.name}</span>
-              {c.ai && (
-                <span className="rounded border border-positive/40 bg-positive-tint px-1 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-positive">AI</span>
-              )}
-              <span className="font-mono text-[10px] text-ink-3 max-md:basis-full max-md:text-xs md:ml-auto md:truncate md:pl-2">{c.from}</span>
-            </div>
-            <p className="mt-0.5 text-[11px] leading-snug text-ink-title">{c.note}</p>
-          </div>
+    <section className="space-y-3">
+      <SampleNote label="Illustrative commentary">Live commodity prices are unavailable.</SampleNote>
+      <HeadlineFigure label="Tracked" value={String(COMMODITIES.length)} note={`${linked} tied to the AI build-out`} />
+      <Chips label="Materials" value={group} onChange={setGroup}
+        options={groups.map((value) => ({ value, label: value === 'All' ? `All ${COMMODITIES.length}` : value }))} />
+      <ul className="terminal-panel divide-y divide-line rounded-panel px-4">
+        {materials.map((c) => (
+          <li key={c.name}>
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 flex-1 items-center gap-x-2 gap-y-0.5 max-md:flex-wrap">
+                  <span className="text-body font-semibold text-ink">{c.name}</span>
+                  {c.ai && <Tag>AI</Tag>}
+                  <span className="text-xs text-ink-3 max-md:basis-full max-md:text-xs md:ml-auto md:truncate">{c.from}</span>
+                </span>
+                <ChevronDown size={16} aria-hidden className="shrink-0 text-ink-3 group-open:rotate-180" />
+              </summary>
+              <p className="pb-3 text-sub leading-relaxed text-ink-2">{c.note}</p>
+            </details>
+          </li>
         ))}
-      </div>
-      <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
-        Source countries are real; notes are illustrative. Live next: prices + commodity newsflow.
-      </p>
+      </ul>
+      <p className="text-xs text-ink-3">Source countries are reference data and notes are illustrative.</p>
     </section>
   );
 }

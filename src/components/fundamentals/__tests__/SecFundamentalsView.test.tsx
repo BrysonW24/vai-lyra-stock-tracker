@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { FundamentalsRow } from '@/lib/sec/read';
 import { SecFundamentalsView, usd } from '../SecFundamentalsView';
@@ -56,4 +56,22 @@ describe('row 579 - the stored source and read time are on the row', () => {
     expect(company.className.split(' ')).toContain('min-w-[11rem]');
     for (const cell of container.querySelectorAll('tbody td, thead th[aria-sort]')) expect(cell.className.split(' ')).toEqual(expect.arrayContaining(['px-1', 'lg:px-2']));
   });
+});
+
+it('ranks the mobile rows by the selected metric and keeps the filing attached to the right company', () => {
+  const first = ROWS[0];
+  if (first.state !== 'ok') throw new Error('Missing reference filing');
+  const second = { ...first, symbol: 'AMD', name: 'Advanced Micro Devices',
+    figures: { ...first.figures, revenue: 1000, revenueGrowth: 80, filed: '2026-03-12' } };
+  const { container } = render(<SecFundamentalsView rows={[first, second]} />);
+  const rankings = within(container).getByRole('group', { name: 'Rank companies by' });
+  const top = () => container.querySelector('li details summary')!;
+  expect(top().textContent).toContain('NVDA');
+  fireEvent.click(within(rankings).getByRole('button', { name: 'Growth' }));
+  expect(top().textContent).toContain('AMD');
+  fireEvent.click(top());
+  const card = top().closest('details')!;
+  expect(card.open).toBe(true);
+  expect(card.textContent).toContain('10-K filed 12 Mar 2026');
+  expect(card.querySelector('a[data-source-link]')?.getAttribute('href')).toContain('AMD');
 });

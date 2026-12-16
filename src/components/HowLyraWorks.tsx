@@ -2,7 +2,7 @@ import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
-import { Briefcase, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
 
 /**
  * In-app "How Lyra Works" explainer - a readable, grounded walk through the decision process:
@@ -25,22 +25,24 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-panel border border-line bg-chrome p-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line-strong bg-panel text-blue-info">
-          <Icon size={14} />
+    <details className="group terminal-panel rounded-panel px-4">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-blue-tint text-blue-info">
+          <Icon aria-hidden size={20} />
         </span>
         {title}
-      </h2>
-      <div className="mt-2.5 space-y-2.5 text-xs leading-relaxed text-ink-2">{children}</div>
-    </section>
+        <ChevronDown size={18} aria-hidden className="ml-auto shrink-0 text-ink-3 group-open:rotate-180" />
+      </summary>
+      {/* Target the body so fragment navigation also opens the disclosure. */}
+      <div id={id} className="scroll-mt-36 space-y-2.5 pb-4 text-sub leading-relaxed text-ink-2">{children}</div>
+    </details>
   );
 }
 
 function Mono({ children }: { children: string }) {
   return (
     <div className="overflow-x-auto rounded-cell border border-line bg-well p-3">
-      <pre className="font-mono text-[10.5px] leading-relaxed text-ink-2">{children}</pre>
+      <pre className="font-mono text-xs leading-relaxed text-ink-2">{children}</pre>
     </div>
   );
 }
@@ -48,17 +50,12 @@ function Mono({ children }: { children: string }) {
 export function HowLyraWorks() {
   return (
     <div className="space-y-3">
-      <div className="rounded-panel border border-accent-border/40 bg-accent-tint p-4">
-        <p className="text-sm font-semibold text-accent">The one law</p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-2">
-          The deterministic engine decides, the AI only explains, and the AI never invents a
-          number. Scoring, ranking, signal state, and every notification are computed by plain
-          code you can audit. The model is a bounded narrator - it is structurally kept out of
-          the decision path.
-        </p>
+      <div className="rounded-panel bg-blue-tint p-4">
+        <p className="text-body font-semibold text-ink">The maths decides. AI explains.</p>
+        <p className="mt-1 text-sub text-ink-2">Lyra uses fixed rules to score and rank stocks and choose which alerts to send.</p>
       </div>
 
-      <Section id={HOW_IT_WORKS_ANCHOR.pipeline} icon={Cpu} title="1. The pipeline, end to end">
+      <Section id={HOW_IT_WORKS_ANCHOR.pipeline} icon={Cpu} title="How the scan works">
         <p>
           Data is pulled by ordinary API calls, turned into a score by a fixed formula, ranked by
           a relevance number, routed to your channels by a pure function, then every published
@@ -77,7 +74,7 @@ export function HowLyraWorks() {
           arm human retuning  (the audit trail)`}</Mono>
       </Section>
 
-      <Section id={HOW_IT_WORKS_ANCHOR.score} icon={Gauge} title="2. The score (how 'analysed' works)">
+      <Section id={HOW_IT_WORKS_ANCHOR.score} icon={Gauge} title="How scores work">
         <p>
           Each stock gets an additive <strong className="text-ink">0-100</strong> score from
           five hard-capped blocks. Every rule reads a raw indicator and contributes 0 when its
@@ -103,7 +100,7 @@ export function HowLyraWorks() {
         </p>
       </Section>
 
-      <Section icon={ListChecks} title="3. What gets sent (the ranking)">
+      <Section icon={ListChecks} title="Which alerts get sent">
         <p>
           Of everything that happens each scan, a relevance number decides what is worth your
           attention. The biggest lever is <strong className="text-ink">you</strong> - a move
@@ -119,7 +116,7 @@ export function HowLyraWorks() {
         </p>
       </Section>
 
-      <Section icon={ShieldCheck} title="4. Why you can trust the ranking">
+      <Section icon={ShieldCheck} title="How to check the ranking">
         <p>
           A formula you cannot check is just a guess with better manners. So every published number
           is measured: each setup is labelled with its real forward return at 1, 5, 20 and 60 days
@@ -133,7 +130,7 @@ export function HowLyraWorks() {
         </p>
       </Section>
 
-      <Section icon={Radar} title="5. The scout (news, gov spending, partnerships)">
+      <Section icon={Radar} title="News, contracts and partnerships">
         <p>
           The scout reads ~100 sources and attaches each item to a theme by plain keyword
           matching. Something is promoted to an idea only when it recurs in{' '}
@@ -144,7 +141,7 @@ export function HowLyraWorks() {
         </p>
       </Section>
 
-      <Section icon={Sparkles} title="6. Where AI is - and is not">
+      <Section icon={Sparkles} title="Where AI helps">
         <p>
           <strong className="text-ink">AI may:</strong> explain a signal in plain English,
           answer questions grounded in your dashboard, and write the optional scout read. Its
@@ -158,8 +155,8 @@ export function HowLyraWorks() {
         </p>
       </Section>
 
-      <Section icon={Target} title="7. Coming: your goal shapes what you see">
-        <p className="text-[11px] uppercase tracking-wide text-ink-dim">Design / roadmap</p>
+      <Section icon={Target} title="What’s next for goals">
+        <p className="text-xs uppercase tracking-wide text-ink-dim">Design / roadmap</p>
         <p>
           Tell Lyra your goal in plain words - &quot;grow steadily&quot; or &quot;max upside, high
           risk&quot; - and the AI translates that into a ranking policy: which setups to float to
@@ -169,7 +166,7 @@ export function HowLyraWorks() {
         </p>
       </Section>
 
-      <Section id={HOW_IT_WORKS_ANCHOR.watchlistPortfolio} icon={Briefcase} title="8. Your watchlist and portfolio">
+      <Section id={HOW_IT_WORKS_ANCHOR.watchlistPortfolio} icon={Briefcase} title="Your watchlist and portfolio">
         <p>Prices, and how close each one is to your level, come from the latest market prices Lyra can read.</p>
         <p>Each list says when its prices were read: under the list when they share one close, and on each row when they do not.</p>
         <p>On your watchlist, a rule is met when the score reaches your threshold and, if you set a price level, the price is at or under it.</p>
@@ -185,7 +182,7 @@ export function HowLyraWorks() {
         <p>{SOLO_NOT_SCORED_NOTE}</p>
       </Section>
 
-      <Section icon={Layers} title="9. The small company research (Small Caps)">
+      <Section icon={Layers} title="Small company research">
         <p>
           Small Caps ranks the small and micro companies in Lyra&apos;s written research, which runs to{' '}
           {RESEARCH_AS_OF} and is not a live feed.
@@ -215,7 +212,7 @@ export function HowLyraWorks() {
         >
           Read the full, code-cited version →
         </a>
-        <p className="mt-1 text-[10.5px] text-ink-dim">
+        <p className="mt-1 text-xs text-ink-dim">
           Every claim above is grounded in the source and traceable to a file and line.
         </p>
       </div>

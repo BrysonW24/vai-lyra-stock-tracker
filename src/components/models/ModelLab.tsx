@@ -133,7 +133,8 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
   }
 
   return (
-    <div className="mx-auto w-full max-w-[100rem] px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] xl:pb-10">
+    <div className="mx-auto w-full max-w-[100rem] pt-1 pb-[calc(env(safe-area-inset-bottom)+6rem)] xl:pb-10">
+      <h1 className="mb-3 text-title font-bold leading-tight text-ink">AI models</h1>
       {/* What the engine is today. It is off (EMERGING_WINNER_HAS_RUN), so nothing here says it scans. */}
       <div className="rounded-xl border border-blue-info/20 bg-blue-info/[0.06] p-3 text-[12px] leading-relaxed text-ink-2">
         The Emerging Winner engine is <span className="font-semibold">built, not switched on</span>: it has not scored a
@@ -143,9 +144,12 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
           : ew.demo
           ? 'The names shown for it are an illustrative set.'
           : 'This surface shows the latest logged run.'}{' '}
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-blue-info">Training data and limitations</summary>
         Its winner classifier is trained on real historical outcomes, from a survivor-biased 2016-2025 backtest set
         (delisted companies are still missing). Government contracts, insider flow and sponsorship, and adoption data are
         not in yet, so those read <span className="font-mono text-[11px]">unavailable</span> rather than a guessed value.
+        </details>
       </div>
 
       {/* Tabs */}
@@ -154,8 +158,9 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
           <button
             key={t.key}
             type="button"
+            aria-pressed={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`relative flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium transition-colors ${
+            className={`relative flex min-h-11 shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium transition-colors ${
               tab === t.key ? 'text-ink-title' : 'text-ink-3 hover:text-ink-2'
             }`}
           >

@@ -1,5 +1,6 @@
 'use client';
 
+import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN } from '@/lib/briefing-schedule';
 import { useEffect, useRef, useState } from 'react';
@@ -30,19 +31,18 @@ interface SubscribeResponse {
 const POLL_MS = 3_000;
 const POLL_LIMIT_MS = 15 * 60_000;
 
-const labelClass = 'text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6B82]';
-const inputClass =
-  'w-full rounded-xl border border-[#0E1E3A]/15 bg-white/80 px-4 py-3 text-sm text-[#0E1E3A] placeholder:text-[#5A6B82] outline-none transition focus:border-[#1E63FF] focus:ring-2 focus:ring-[#1E63FF]/20';
+const labelClass = fieldLabelClass;
+const inputClass = `${compactFieldClass} placeholder:text-[#5A6B82]`;
 // 44px tall on a phone (the touch floor); the words stay 12px.
-const chipBase = 'rounded-full border px-3 py-1.5 text-xs font-medium transition max-md:min-h-11';
+const chipBase = 'max-md:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded-control border px-3 py-1.5 text-sub font-medium transition';
 const chipOn = `${chipBase} border-[#1E63FF] bg-[#1E63FF] text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
 const chipOff = `${chipBase} border-[#0E1E3A]/15 bg-white/70 text-[#0E1E3A] hover:border-[#1E63FF]/50`;
 // 44px boxes, not just hit areas: these are the form's main choices and its one button (row 582).
-const channelBase = 'flex min-h-11 flex-1 items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition';
+const channelBase = 'flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-center gap-2 rounded-control border px-2 py-2 text-sub font-medium transition';
 const channelOn = `${channelBase} border-[#1E63FF] bg-[#1E63FF]/8 text-[#0E1E3A]`;
 const channelOff = `${channelBase} border-[#0E1E3A]/15 bg-white/70 text-[#5A6B82] hover:border-[#1E63FF]/40`;
 const ctaClass =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#5674e3] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110 disabled:opacity-50';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#5674e3] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-body font-semibold text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110 disabled:opacity-50';
 
 /**
  * Three questions, one button. No account, no password: the API answers with either a Telegram
@@ -172,7 +172,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
   }
 
   return (
-    <form onSubmit={submit} className="space-y-6" aria-describedby="subscribe-note">
+    <form onSubmit={submit} className="space-y-4" aria-describedby="subscribe-note">
       {!live && email && (
         <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => setLaunchOnly(!launchOnly)}>
           {launchEmail ? 'Choose topics and delivery' : 'Tell me when it starts'}
@@ -204,7 +204,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
           {(['theme', 'desk', 'holdings'] as const).map((group) => (
             <div key={group} className="flex flex-wrap items-center gap-2">
               {group !== 'holdings' && (
-                <span className="w-[4.5rem] shrink-0 text-[10px] font-semibold max-md:w-auto max-md:basis-full max-md:text-xs uppercase tracking-[0.14em] text-[#5A6B82]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
+                <span className="w-[4.5rem] shrink-0 text-xs font-semibold max-md:w-auto max-md:basis-full max-md:text-xs uppercase tracking-[0.14em] text-[#5A6B82]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
               )}
               {SUBSCRIBE_TOPICS.filter((topic) => topic.group === group).map((topic) => {
                 const on = topics.includes(topic.id);

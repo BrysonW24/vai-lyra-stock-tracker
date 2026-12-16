@@ -1,6 +1,10 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { Chips } from '@/components/ScreenKitForms';
+import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+import type { BriefingBook } from '@/lib/updates/book';
+
+import { useCallback, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
 import { FEED_SECTION_LABELS, type DrawerStackItem, type FeedSection, type Finding } from '@/lib/findings/types';
@@ -48,7 +52,7 @@ function deriveTitle(finding: Finding | null, item: DrawerStackItem): string {
   return finding.risks.find((r) => r.id === item.id)?.label ?? item.id;
 }
 
-export function FindingsFeed({ findings }: { findings?: Finding[] }) {
+export function FindingsFeed({ findings, book }: { findings?: Finding[]; book?: BriefingBook }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -77,6 +81,8 @@ export function FindingsFeed({ findings }: { findings?: Finding[] }) {
   const back = useCallback(() => setStack(stack.slice(0, -1)), [setStack, stack]);
   const close = useCallback(() => setStack([]), [setStack]);
 
+  const symbols = useBookSymbols(book);
+  const [selection, setSelection] = useState('all');
   const groups = useMemo(
     () =>
       SECTION_ORDER.map((sec) => ({ sec, findings: all.filter((f) => sectionFor(f) === sec) })).filter(
@@ -84,6 +90,17 @@ export function FindingsFeed({ findings }: { findings?: Finding[] }) {
       ),
     [all],
   );
+
+  const options = [
+    {value:'all', label:'All'},
+    ...(isLive && symbols.length ? [{value:'mine', label:'My names'}] : []),
+    ...groups.map(({sec}) => ({value:sec, label:FEED_SECTION_LABELS[sec]})),
+  ];
+  const filter = options.some((option) => option.value === selection) ? selection : 'all';
+  const visible = groups
+    .filter(({sec}) => filter === 'all' || filter === 'mine' || sec === filter)
+    .map(({sec, findings: rows}) => ({ sec, findings: filter === 'mine' ? rows.filter((f) => f.symbol && symbols.includes(f.symbol)) : rows }))
+    .filter((section) => section.findings.length > 0);
 
   const titledStack = useMemo(() => stack.map((item) => ({ ...item, title: deriveTitle(activeFinding, item) })), [stack, activeFinding]);
 
@@ -102,9 +119,11 @@ export function FindingsFeed({ findings }: { findings?: Finding[] }) {
           </span>
         )}
       </p>
-      {groups.map(({ sec, findings }) => (
+      <Chips label="Findings" value={filter} options={options} onChange={setSelection} />
+      {!visible.length && <p role="status" className="text-sub text-ink-2">No findings for your names in this read.</p>}
+      {visible.map(({ sec, findings }) => (
         <section key={sec}>
-          <h2 className="mb-1.5 text-[10px] uppercase tracking-[0.14em] text-ink-3">{FEED_SECTION_LABELS[sec]}</h2>
+          <h2 className="mb-1.5 text-xs uppercase tracking-[0.14em] text-ink-3">{FEED_SECTION_LABELS[sec]}</h2>
           <div className="grid gap-1.5 md:grid-cols-2">
             {findings.map((f) => (
               <FindingCard key={f.id} finding={f} onOpen={openFinding} />

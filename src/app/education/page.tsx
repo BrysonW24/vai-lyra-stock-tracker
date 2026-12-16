@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { EducationHub } from '@/components/education/EducationHub';
 import { LearningPath } from '@/components/education/LearningPath';
 import { LyraGlossary } from '@/components/education/LyraGlossary';
@@ -13,11 +13,11 @@ export default async function EducationPage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Guides</PageHeading>
+      <div className="mb-3"><PageHeader title="Guides" sub="Continue a lesson or look up a term." /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         <LearningPath />
         <LyraGlossary />
-        <Suspense fallback={<div className="font-mono text-xs text-[#8190a0]">Loading Academy...</div>}>
+        <Suspense fallback={<div className="font-mono text-xs text-ink-3">Loading Academy...</div>}>
           <EducationHub signals={data.signals} />
         </Suspense>
       </div>

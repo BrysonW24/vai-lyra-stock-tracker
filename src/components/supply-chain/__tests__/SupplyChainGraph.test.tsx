@@ -26,3 +26,11 @@ describe('SupplyChainGraph', () => {
     expect(screen.getAllByTitle('Bottleneck score')).toHaveLength(getNodesForTheme(second.slug).length);
   });
 });
+
+it('switches the phone map and its evidence together', () => {
+  render(<SupplyChainGraph initialSlug={first.slug} />);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Supply chain theme' }), { target: { value: second.slug } });
+  expect(screen.getByText(second.falsifier)).toBeTruthy();
+  expect(screen.queryByText(first.falsifier)).toBeNull();
+  expect(screen.getAllByTitle('Bottleneck score')).toHaveLength(getNodesForTheme(second.slug).length);
+});

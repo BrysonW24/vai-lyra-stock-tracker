@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { SourceLink } from '@/components/SourceLink';
 import { LocalDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -8,7 +9,8 @@ import { TableHeading } from '@/components/tables/heading';
 import { formatSignedPercent } from '@/lib/format';
 import { QUALITY_MAX, qualityScore } from '@/lib/fundamentals';
 import type { FundamentalsRow } from '@/lib/sec/read';
-import { pageTitleClass, panelClass, panelSoftClass } from '@/lib/ui';
+import { Chips, PageHeader } from '@/components/ScreenKitForms';
+import { panelClass, panelSoftClass } from '@/lib/ui';
 
 /**
  * The fundamentals screen: each name's latest annual figures from SEC EDGAR, beside the fiscal year
@@ -65,7 +67,7 @@ export const secFilingsUrl = (symbol: string) =>
   `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(symbol)}&type=10-K&dateb=&owner=include&count=10`;
 
 /** The shared Source link, on the row where the figure appears: SEC, the filing list, when it was read (row 579). */
-const sourceOf = (row: Ok) => <SourceLink name="SEC EDGAR" href={secFilingsUrl(row.symbol)} readAt={row.readAt} className="-ml-2" />;
+const sourceOf = (row: Ok) => <SourceLink name="SEC EDGAR" href={secFilingsUrl(row.symbol)} readAt={row.readAt} className="-ml-2 max-w-full flex-wrap !text-xs" />;
 
 const names = (rows: FundamentalsRow[], state: FundamentalsRow['state']) => rows.filter((row) => row.state === state).map((row) => row.symbol);
 
@@ -83,22 +85,38 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
       });
   }, [rows, sort]);
 
+  const leader = sorted.reduce<Ok | null>((best, row) =>
+    row.figures.revenue !== null && (best === null || row.figures.revenue > (best.figures.revenue ?? -Infinity)) ? row : best, null);
   const oldestRead = sorted.map((row) => row.readAt).sort()[0] ?? null;
   const [none, failed, pending] = [names(rows, 'none'), names(rows, 'failed'), names(rows, 'pending')];
   const pick = (column: number) => setSort((current) => ({ column, down: current.column === column ? !current.down : true }));
 
+  const metric = COLUMNS[sort.column]!;
   return (
     <div className="space-y-3 pb-20 md:pb-0">
       <div className="space-y-1">
-        <h1 className={pageTitleClass}>Company figures</h1>
+        <PageHeader title="Company figures" sub="Latest annual figures, as filed" />
+        {leader && (
+          <div className="terminal-panel my-3 rounded-panel p-4">
+            <p className="text-sub font-semibold text-ink-2">Largest annual revenue in this read</p>
+            <p className="flex flex-wrap items-baseline gap-2 text-body font-semibold text-ink">
+              <span className="text-figure font-bold tabular-nums">{usd(leader.figures.revenue)}</span>
+              {leader.symbol}
+            </p>
+            <p className="text-xs text-ink-3">SEC EDGAR · Read <LocalDay iso={leader.readAt} /></p>
+          </div>
+        )}
         <p className="text-xs leading-relaxed text-ink-muted">
           Latest annual figures from SEC EDGAR, in US dollars, as each company filed them
           {oldestRead ? <>. Read from SEC <LocalDay iso={oldestRead} /> or later</> : ''}. Every row names its fiscal year and filing date.
         </p>
-        <p className="text-[11px] leading-relaxed text-ink-3">
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-blue-info">How quality is scored</summary>
+          <p className="text-sub leading-relaxed text-ink-2">
           Quality is Lyra&apos;s blend, from 0 to {QUALITY_MAX}: revenue growth 40% (counted up to 50%), gross margin 30%, free cash flow margin 30%. Filings carry no share price,
           so no market value or price ratios are shown.
-        </p>
+          </p>
+        </details>
       </div>
 
       {sorted.length ? (
@@ -122,7 +140,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                         <TickerLogo symbol={row.symbol} companyName={row.name} size={16} />
                         {row.symbol}
                       </span>
-                      <span className="block text-[10px] text-ink-3">{filedLine(row)}</span>
+                      <span className="block text-xs text-ink-3">{filedLine(row)}</span>
                       {sourceOf(row)}
                     </th>
                     {COLUMNS.map((column) => (
@@ -136,27 +154,44 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
             </table>
           </div>
 
-          <ul className="space-y-2 md:hidden">
-            {sorted.map((row) => (
-              <li key={row.symbol} className={`${panelClass} p-3`}>
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <TickerLogo symbol={row.symbol} companyName={row.name} size={20} />
-                  {row.symbol}
-                  <span className="truncate text-xs font-normal text-ink-3">{row.name}</span>
-                </h2>
-                <p className="mt-1 text-xs text-ink-3">{filedLine(row)}</p>
-                {sourceOf(row)}
-                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                  {COLUMNS.map((column) => (
-                    <div key={column.label} className="flex justify-between gap-2">
-                      <dt className="text-ink-3">{column.label}</dt>
-                      <dd className="tabular-nums text-ink">{column.text(row)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3 md:hidden">
+            <Chips label="Rank companies by" value={String(sort.column)}
+              options={[0, 1, 2, 8].map((index) => ({
+                value: String(index), label: index === 2 ? 'Margin' : COLUMNS[index]!.label,
+              }))}
+              onChange={(index) => setSort({column: Number(index), down: true})} />
+            <p className="text-xs text-ink-3" role="status">{metric.label} · {sort.down ? 'Highest' : 'Lowest'} first</p>
+            <ul className={`${panelClass} divide-y divide-line px-4`}>
+              {sorted.map((row) => (
+                <li key={row.symbol}>
+                  <details className="group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
+                      <TickerLogo symbol={row.symbol} companyName={row.name} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body font-semibold text-ink">{row.symbol}</span>
+                        <span className="block text-xs text-ink-3">{row.name}</span>
+                      </span>
+                      <span className="text-right tabular-nums">
+                        <span className="block text-body font-semibold text-ink">{metric.text(row)}</span>
+                        {sort.column === 0 && <span className="block text-xs text-ink-2">{growth(row.figures.revenueGrowth)}</span>}
+                      </span>
+                      <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
+                    </summary>
+                    <p className="text-xs text-ink-3">{filedLine(row)}</p>
+                    {sourceOf(row)}
+                    <dl className="space-y-1.5 pb-4 text-sub">
+                      {COLUMNS.map((column) => (
+                        <div key={column.label} className="flex justify-between gap-2">
+                          <dt className="text-ink-3">{column.label}</dt>
+                          <dd className="tabular-nums text-ink">{column.text(row)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </div>
         </>
       ) : null}
 

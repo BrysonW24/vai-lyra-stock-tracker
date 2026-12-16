@@ -1,0 +1,104 @@
+'use client';
+
+import { HeadlineFigure } from '@/components/ScreenKit';
+import { Chips } from '@/components/ScreenKitForms';
+import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+import type { BriefingBook } from '@/lib/updates/book';
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { SourceLink } from '@/components/SourceLink';
+import { TickerLogo } from '@/components/TickerLogo';
+import type { LiveFilingsBoard } from '@/lib/sec/filings-live';
+
+const filedDay = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * What the scanned companies filed with SEC in the last 30 days (row 524): the form, the day and what
+ * SEC's own index says it covers, each opening the filing itself. Nothing is summarised or invented.
+ */
+export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; book?: BriefingBook }) {
+  const symbols = useBookSymbols(book);
+  const [selected, setSelected] = useState('');
+  const [form, setForm] = useState('');
+  const forms = [...new Set(board.rows.map((row) => row.form))].sort();
+  const options = [
+    {value: '', label: 'All'},
+    {value: 'results', label: 'Results'},
+    {value: 'annual', label: 'Annual'},
+    ...(symbols.length ? [{value: 'mine', label: 'Your names'}] : []),
+  ];
+  const view = options.some((o) => o.value === selected) ? selected : '';
+  const filter = forms.includes(form) ? form : '';
+  const visible = board.rows.filter((row) => {
+    if (filter) return row.form === filter;
+    if (view === 'mine') return symbols.includes(row.symbol);
+    if (view === 'annual') return row.form === '10-K' || row.form === '20-F';
+    if (view === 'results') return row.form === '10-Q' || /results of operations/i.test(row.covers);
+    return true;
+  });
+  const days = new Map<string, typeof visible>();
+  for (const row of visible) {
+    const list = days.get(row.filed) ?? [];
+    list.push(row);
+    days.set(row.filed, list);
+  }
+  return (
+    <section className="space-y-3" aria-label="Recent filings · SEC EDGAR">
+      {!board.unavailable && (
+        <div role="status">
+          <HeadlineFigure label={filter ? `${filter} filings in the last 30 days` : 'Filed in the last 30 days'}
+            value={String(visible.length)} note={`Newest first · ${board.read} companies checked`} />
+        </div>
+      )}
+      {!board.unavailable && board.rows.length > 0 && (
+        <>
+          <Chips label="Show filings" options={options} value={filter ? 'form' : view}
+            onChange={(value) => { setSelected(value); setForm(''); }} />
+          {forms.length > 1 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filing type">
+              {forms.map((type) => (
+                <button type="button" key={type} aria-pressed={filter === type}
+                  className="min-h-11 min-w-11 rounded-control px-2 text-xs font-semibold text-ink-2 aria-pressed:bg-blue-tint aria-pressed:text-blue-info"
+                  onClick={() => { setSelected(''); setForm(filter === type ? '' : type); }}>
+                  {type}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {board.unavailable ? (
+        <p className="px-3 py-3 text-xs text-ink-2">SEC EDGAR could not be read just now, so no filings are shown.<span className="block">Reload in a minute.</span></p>
+      ) : board.rows.length === 0 ? (
+        <p className="px-3 py-3 text-xs text-ink-2">None of the {board.read} companies read so far filed one of these forms in the last 30 days.</p>
+      ) : visible.length === 0 ? (
+        <p className="text-sub text-ink-2">No matching filings in this read.</p>
+      ) : Array.from(days, ([day, rows]) => (
+        <div key={day}>
+          <h2 className="mb-2 text-sub font-semibold text-ink-2">{filedDay.format(new Date(`${day}T00:00:00Z`))}</h2>
+          <ul className="terminal-panel divide-y divide-line rounded-panel px-4">
+            {rows.map((filing) => (
+              <li key={filing.url}>
+                <details className="group">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
+                    <TickerLogo symbol={filing.symbol} companyName={filing.name} size={32} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body font-semibold leading-snug text-ink">{filing.covers}</span>
+                      <span className="block text-xs text-ink-3">{filing.symbol} · {filing.name}</span>
+                    </span>
+                    <span className="text-sub font-semibold text-ink-2">{filing.form}</span>
+                    <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
+                  </summary>
+                  <SourceLink name={`SEC EDGAR ${filing.form}`} href={filing.url} readAt={filing.readAt} className="mb-2 min-h-11 max-w-full flex-wrap !text-xs" />
+                </details>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {board.pending > 0 && !board.unavailable && (
+        <p className="border-t border-line px-3 py-1.5 text-xs text-ink-3">{board.pending} more {board.pending === 1 ? 'company is' : 'companies are'} still being read from SEC.<span className="block">Reload in a minute to see them.</span></p>
+      )}
+    </section>
+  );
+}

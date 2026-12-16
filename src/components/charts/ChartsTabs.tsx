@@ -7,7 +7,41 @@ import { MiniSparkline } from '@/components/ChartPrimitives';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { CHART_PACK_SAMPLE, COMMODITIES_EXTRA, ECONOMY, MARKETS, type MacroIndicator } from '@/lib/chart-pack';
 import { COMMODITIES_BOARD, EXCHANGES_BOARD, MARKET_BOARD_SAMPLE, RATES_BOARD, type BoardItem } from '@/lib/market-board';
-import { formatSignedPercent, toneClass } from '@/lib/format';
+import { LocalTime } from '@/components/LocalTime';
+import type { SignalRow, SignalStatus } from '@/types/scanner';
+import { formatSignedPercent, statusLabel, toneClass } from '@/lib/format';
+
+function ScanBreakdown({ signals }: { signals: SignalRow[] }) {
+  const counts = new Map<SignalStatus, number>();
+  const seen = new Set<string>();
+  let newest = 0;
+  for (const signal of signals) {
+    if (signal.sample || !signal.symbol || seen.has(signal.symbol) || !Number.isFinite(signal.score)) continue;
+    seen.add(signal.symbol);
+    counts.set(signal.status, (counts.get(signal.status) ?? 0) + 1);
+    const timestamp = Date.parse(signal.lastUpdated);
+    if (timestamp > newest) newest = timestamp;
+  }
+  if (!seen.size) return null;
+  return (
+    <section className="terminal-panel rounded-panel p-4" aria-label="Scan breakdown">
+      <h2 className="text-body font-semibold text-ink">Setups across {seen.size} scanned {seen.size === 1 ? 'name' : 'names'}</h2>
+      <p className="mt-1 text-xs text-ink-3">Lyra scan{newest > 0 && <> · Latest reading <LocalTime iso={new Date(newest).toISOString()} /></>}</p>
+      <ul className="mt-4 space-y-3">
+        {[...counts].sort((a, b) => b[1] - a[1]).map(([status, count]) => (
+          <li key={status}>
+            <span className="flex items-baseline justify-between gap-2 text-sub text-ink-2">
+              {statusLabel(status)} <span className="font-semibold tabular-nums text-ink">{count}</span>
+            </span>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-well" aria-hidden>
+              <div className="h-full rounded-full bg-blue" style={{ width: `${count / seen.size * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 const TABS = ['Portfolio', 'Economy', 'Markets', 'Commodities'] as const;
 export type Tab = (typeof TABS)[number];
@@ -22,16 +56,16 @@ function MacroTile({ ind }: { ind: MacroIndicator }) {
   return (
     <div className="rounded-cell border border-line bg-panel p-2">
       <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-[11px] font-semibold text-ink">{ind.label}</span>
+        <span className="truncate text-xs font-semibold text-ink">{ind.label}</span>
         <SampleChip />
-        <span className="shrink-0 rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-3">{ind.region}</span>
+        <span className="shrink-0 rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-ink-3">{ind.region}</span>
       </div>
       <MiniSparkline values={ind.series} color="#7fb0ff" height={24} />
       <div className="mt-0.5 flex items-baseline justify-between gap-1">
         <span className="font-mono text-[13px] font-semibold text-ink-title">{ind.value}</span>
-        <span className="font-mono text-[10px] text-ink-3">{arrow} {ind.delta}</span>
+        <span className="font-mono text-xs text-ink-3">{arrow} {ind.delta}</span>
       </div>
-      <p className="mt-0.5 text-[9px] leading-snug text-ink-dim">{ind.note}</p>
+      <p className="mt-0.5 text-xs leading-snug text-ink-3">{ind.note}</p>
     </div>
   );
 }
@@ -40,21 +74,21 @@ function PriceTile({ item }: { item: BoardItem }) {
   return (
     <div className="rounded-cell border border-line bg-panel p-2">
       <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-[11px] font-semibold text-ink">{item.label}</span>
+        <span className="truncate text-xs font-semibold text-ink">{item.label}</span>
         <SampleChip />
-        <span className={`shrink-0 font-mono text-[10px] ${toneClass(item.changePct)}`}>{formatSignedPercent(item.changePct)}</span>
+        <span className={`shrink-0 font-mono text-xs ${toneClass(item.changePct)}`}>{formatSignedPercent(item.changePct)}</span>
       </div>
       <MiniSparkline values={item.series} color={item.changePct >= 0 ? '#43d18b' : '#ff6b6b'} height={24} />
-      <div className="mt-0.5 flex items-center justify-between gap-1 font-mono text-[10px]">
+      <div className="mt-0.5 flex items-center justify-between gap-1 font-mono text-xs">
         <span className="text-ink-title">{item.value}</span>
-        <span className="truncate text-ink-dim">{item.meta}</span>
+        <span className="truncate text-ink-3">{item.meta}</span>
       </div>
     </div>
   );
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{children}</p>;
+  return <p className="mb-1.5 text-sub font-semibold text-ink">{children}</p>;
 }
 
 function SampleNote() {
@@ -63,7 +97,7 @@ function SampleNote() {
   // still-sample exchange/rate prices (2026-08-14 audit).
   if (!CHART_PACK_SAMPLE && !MARKET_BOARD_SAMPLE) return null;
   return (
-    <p className="border-t border-line pt-1.5 font-mono text-[10px] text-ink-dim">
+    <p className="border-t border-line pt-1.5 font-mono text-xs text-ink-3">
       Illustrative sample series until live FRED / RBA / market feeds wire in. Research context, never advice.
     </p>
   );
@@ -113,7 +147,7 @@ function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities'
  * server) plus macro tabs: Economy (growth/inflation/labour), Markets (curves, credit,
  * volatility, indices, policy rates), and Commodities. Mobile-first: swipe the tab row.
  */
-export function ChartsTabs({ portfolio, pageMode = 'demo', defaultTab = 'Portfolio' }: { portfolio: ReactNode; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab }) {
+export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', defaultTab = 'Portfolio' }: { portfolio: ReactNode; signals?: SignalRow[]; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(defaultTab);
   const [chosenTab, setChosenTab] = useState(false);
   // Solo's device book arrives after the first render. Follow its real empty/full
@@ -127,15 +161,15 @@ export function ChartsTabs({ portfolio, pageMode = 'demo', defaultTab = 'Portfol
 
   return (
     <div className="space-y-3">
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {TABS.map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => { setChosenTab(true); setTab(t); }}
             aria-pressed={tab === t}
-            className={`shrink-0 rounded-cell border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] transition ${
-              tab === t ? 'border-accent bg-accent-tint text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
+            className={`min-h-11 rounded-control border px-2 py-1 text-sub font-medium transition ${
+              tab === t ? 'border-blue bg-blue-tint text-blue-info' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
             }`}
           >
             {t}
@@ -158,7 +192,12 @@ export function ChartsTabs({ portfolio, pageMode = 'demo', defaultTab = 'Portfol
         </section>
       )}
 
-      {tab === 'Markets' && !showSampleBoards && <FeedsNotConnected tab="Markets" />}
+      {tab === 'Markets' && !showSampleBoards && (
+        <>
+          <ScanBreakdown signals={signals} />
+          <FeedsNotConnected tab="Markets" />
+        </>
+      )}
       {tab === 'Markets' && showSampleBoards && (
         <section className="terminal-panel space-y-3 rounded-panel p-3">
           <div>
@@ -183,15 +222,15 @@ export function ChartsTabs({ portfolio, pageMode = 'demo', defaultTab = 'Portfol
               {RATES_BOARD.map((rate) => (
                 <a key={rate.key} href={rate.sourceUrl} target="_blank" rel="noreferrer" className="rounded-cell border border-line bg-panel p-2 transition hover:border-line-hair">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-semibold text-ink">{rate.label}</span>
+                    <span className="text-xs font-semibold text-ink">{rate.label}</span>
                     <SampleChip />
-                    <span className={`shrink-0 font-mono text-[10px] ${rate.direction === 'down' ? 'text-positive' : rate.direction === 'up' ? 'text-negative' : 'text-ink-3'}`}>{rate.change}</span>
+                    <span className={`shrink-0 font-mono text-xs ${rate.direction === 'down' ? 'text-positive' : rate.direction === 'up' ? 'text-negative' : 'text-ink-3'}`}>{rate.change}</span>
                   </div>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-ink-title">{rate.value}</p>
-                  <p className="mt-0.5 text-[10px] leading-snug text-ink-3">{rate.implication}</p>
+                  <p className="mt-0.5 text-xs leading-snug text-ink-3">{rate.implication}</p>
                   {/* The link INVITES checking the source - it does not attribute the sample
                       value to the institution (2026-08-14 audit). */}
-                  <p className="mt-1 flex items-center gap-1 font-mono text-[9px] text-ink-dim">
+                  <p className="mt-1 flex items-center gap-1 font-mono text-xs text-ink-3">
                     <SourceFavicon domain={new URL(rate.sourceUrl).hostname} sourceName={rate.source} /> check the live rate at {rate.source}
                   </p>
                 </a>

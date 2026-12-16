@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Action } from '@/components/ScreenKit';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, GraduationCap } from 'lucide-react';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
@@ -183,6 +184,7 @@ function normalise(level?: string): Level {
 export function LearningPath() {
   const [yourLevel, setYourLevel] = useState<Level | null>(null);
   const [active, setActive] = useState<Level>('beginner');
+  const lesson = useRef<HTMLButtonElement>(null);
   const [openTopic, setOpenTopic] = useState<string | null>(null);
   const [showWalkthrough, setShowWalkthrough] = useState(false);
 
@@ -211,9 +213,23 @@ export function LearningPath() {
   }
 
   const path = PATH[active];
+  const first = path.topics[0];
+  const start = () => {
+    setOpenTopic(first.t);
+    lesson.current?.focus({ preventScroll: true });
+    lesson.current?.scrollIntoView?.({ block: 'start' });
+  };
 
   return (
-    <section className="terminal-panel rounded-md p-3">
+    <section className="terminal-panel rounded-panel p-4">
+      {first && !showWalkthrough && !openTopic && (
+        <div className="mb-4 border-b border-line pb-4">
+          <p className="text-xs font-semibold text-blue-info">{LEVELS.find((l) => l.key === active)?.label} · Lesson 1 of {path.topics.length}</p>
+          <p className="mt-1 text-xl font-semibold leading-tight text-ink">{first.t}</p>
+          <p className="mb-3 mt-1 text-sub text-ink-2">{first.summary}</p>
+          <Action block onClick={start}>Start the first lesson</Action>
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <GraduationCap size={16} className="text-blue-info" />
         <h2 className="text-sm font-semibold text-ink-title">Your learning path</h2>
@@ -224,8 +240,9 @@ export function LearningPath() {
           <button
             key={l.key}
             type="button"
+            aria-pressed={active === l.key}
             onClick={() => selectLevel(l.key)}
-            className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
+            className={`min-h-11 rounded-full border px-3 py-1.5 text-sub font-medium transition ${
               active === l.key
                 ? 'border-blue-focus/60 bg-blue-tint text-blue-info'
                 : 'border-line bg-panel text-ink-3 hover:text-ink'
@@ -237,7 +254,7 @@ export function LearningPath() {
         ))}
       </div>
 
-      <p className="mt-2 text-[11px] leading-snug text-ink-2">{path.blurb}</p>
+      <p className="mt-2 text-xs leading-snug text-ink-2">{path.blurb}</p>
 
       <div className="mt-2 space-y-1.5">
         {path.topics.map((topic, i) => {
@@ -246,23 +263,25 @@ export function LearningPath() {
             <div key={topic.t} className="overflow-hidden rounded-md border border-line bg-panel">
               <button
                 type="button"
+                ref={i === 0 ? lesson : undefined}
+                style={{ scrollMarginTop: 96 }}
                 onClick={() => setOpenTopic(open ? null : topic.t)}
                 aria-expanded={open}
                 className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-panel-deep"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-blue-focus/60 bg-blue-tint font-mono text-[10px] font-semibold text-blue-info">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-blue-focus/60 bg-blue-tint font-mono text-xs font-semibold text-blue-info">
                     {i + 1}
                   </span>
                   <div className="min-w-0">
                     <p className="text-[12px] font-semibold text-ink-title">{topic.t}</p>
-                    {!open && <p className="text-[10px] leading-snug text-ink-3">{topic.summary}</p>}
+                    {!open && <p className="text-xs leading-snug text-ink-3">{topic.summary}</p>}
                   </div>
                 </div>
                 <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
               </button>
               {open && (
-                <div className="space-y-2 border-t border-line px-2.5 py-2 text-[11px] leading-snug">
+                <div className="space-y-2 border-t border-line px-2.5 py-2 text-xs leading-snug">
                   {([
                     ['What it is', topic.def, 'text-ink-3'],
                     ['Why it matters', topic.why, 'text-ink-3'],
@@ -270,7 +289,7 @@ export function LearningPath() {
                     ['Live example', topic.example, 'text-positive'],
                   ] as const).map(([label, body, tone]) => (
                     <div key={label}>
-                      <p className={`text-[9px] font-semibold uppercase tracking-[0.12em] ${tone}`}>{label}</p>
+                      <p className={`text-xs font-semibold uppercase tracking-[0.12em] ${tone}`}>{label}</p>
                       <p className="mt-0.5 text-ink-2">{body}</p>
                     </div>
                   ))}
@@ -287,7 +306,7 @@ export function LearningPath() {
             type="button"
             onClick={() => setShowWalkthrough((v) => !v)}
             aria-expanded={showWalkthrough}
-            className="inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue-tint/70"
+            className="inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue-tint/70"
           >
             <GraduationCap size={13} /> {showWalkthrough ? 'Hide walkthrough' : 'Start the beginner walkthrough'}
           </button>

@@ -1,5 +1,5 @@
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { ComparisonLab } from '@/components/comparison/ComparisonLab';
 import { getDashboardData } from '@/lib/data';
 
@@ -10,7 +10,7 @@ export default async function ComparisonPage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Compare names</PageHeading>
+      <div className="mb-3"><PageHeader title="Compare names" sub="Compare up to six stocks side by side." /></div>
       <ComparisonLab data={data} />
     </AppShell>
   );
