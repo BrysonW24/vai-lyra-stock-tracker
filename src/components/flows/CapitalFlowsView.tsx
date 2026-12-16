@@ -1,3 +1,4 @@
+import { Action } from '@/components/ScreenKit';
 import { SampleNote } from '@/components/SampleNote';
 import { Factory, UserRound } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -135,6 +136,14 @@ export function CapitalFlowsView() {
         <SampleNote>
           Example data is withheld until verified insider or expansion records are available.
         </SampleNote>
+      )}
+      {INSIDER_FLOW_SAMPLE && CAPEX_SAMPLE && (
+        <section className="terminal-panel space-y-3 rounded-panel p-4">
+          <h2 className="text-body font-semibold text-ink">More from the SEC</h2>
+          <p className="text-sub text-ink-2">Read company reports or see what fund managers last disclosed.</p>
+          <Action href="/filings" wide>Company filings</Action>
+          <Action href="/investors" quiet wide>Fund managers</Action>
+        </section>
       )}
       {!INSIDER_FLOW_SAMPLE && <InsiderSection />}
       {!CAPEX_SAMPLE && <CapexSection />}

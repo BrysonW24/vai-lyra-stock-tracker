@@ -8,7 +8,7 @@ import { TableHeading } from '@/components/tables/heading';
 import { formatSignedPercent } from '@/lib/format';
 import { QUALITY_MAX, qualityScore } from '@/lib/fundamentals';
 import type { FundamentalsRow } from '@/lib/sec/read';
-import { PageHeader } from '@/components/ScreenKitForms';
+import { Chips, PageHeader } from '@/components/ScreenKitForms';
 import { panelClass, panelSoftClass } from '@/lib/ui';
 
 /**
@@ -90,10 +90,11 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
   const [none, failed, pending] = [names(rows, 'none'), names(rows, 'failed'), names(rows, 'pending')];
   const pick = (column: number) => setSort((current) => ({ column, down: current.column === column ? !current.down : true }));
 
+  const metric = COLUMNS[sort.column]!;
   return (
     <div className="space-y-3 pb-20 md:pb-0">
       <div className="space-y-1">
-        <PageHeader title="Company figures" />
+        <PageHeader title="Company figures" sub="Latest annual figures, as filed" />
         {leader && (
           <div className="terminal-panel my-3 rounded-panel p-4">
             <p className="text-sub font-semibold text-ink-2">Largest annual revenue in this read</p>
@@ -138,7 +139,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                         <TickerLogo symbol={row.symbol} companyName={row.name} size={16} />
                         {row.symbol}
                       </span>
-                      <span className="block text-[10px] text-ink-3">{filedLine(row)}</span>
+                      <span className="block text-xs text-ink-3">{filedLine(row)}</span>
                       {sourceOf(row)}
                     </th>
                     {COLUMNS.map((column) => (
@@ -152,27 +153,43 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
             </table>
           </div>
 
-          <ul className="space-y-2 md:hidden">
-            {sorted.map((row) => (
-              <li key={row.symbol} className={`${panelClass} p-3`}>
-                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <TickerLogo symbol={row.symbol} companyName={row.name} size={20} />
-                  {row.symbol}
-                  <span className="truncate text-xs font-normal text-ink-3">{row.name}</span>
-                </h2>
-                <p className="mt-1 text-xs text-ink-3">{filedLine(row)}</p>
-                {sourceOf(row)}
-                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                  {COLUMNS.map((column) => (
-                    <div key={column.label} className="flex justify-between gap-2">
-                      <dt className="text-ink-3">{column.label}</dt>
-                      <dd className="tabular-nums text-ink">{column.text(row)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3 md:hidden">
+            <Chips label="Rank companies by" value={String(sort.column)}
+              options={[0, 1, 2, 8].map((index) => ({
+                value: String(index), label: index === 2 ? 'Margin' : COLUMNS[index]!.label,
+              }))}
+              onChange={(index) => setSort({column: Number(index), down: true})} />
+            <p className="text-xs text-ink-3" role="status">{metric.label} · {sort.down ? 'Highest' : 'Lowest'} first</p>
+            <ul className={`${panelClass} divide-y divide-line px-4`}>
+              {sorted.map((row) => (
+                <li key={row.symbol}>
+                  <details>
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+                      <TickerLogo symbol={row.symbol} companyName={row.name} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body font-semibold text-ink">{row.symbol}</span>
+                        <span className="block text-xs text-ink-3">{row.name}</span>
+                      </span>
+                      <span className="text-right tabular-nums">
+                        <span className="block text-body font-semibold text-ink">{metric.text(row)}</span>
+                        {sort.column === 0 && <span className="block text-xs text-ink-2">{growth(row.figures.revenueGrowth)}</span>}
+                      </span>
+                    </summary>
+                    <p className="text-xs text-ink-3">{filedLine(row)}</p>
+                    {sourceOf(row)}
+                    <dl className="space-y-1.5 pb-4 text-sub">
+                      {COLUMNS.map((column) => (
+                        <div key={column.label} className="flex justify-between gap-2">
+                          <dt className="text-ink-3">{column.label}</dt>
+                          <dd className="tabular-nums text-ink">{column.text(row)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </div>
         </>
       ) : null}
 

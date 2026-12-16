@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { buildAiSystemCard, renderSystemCardMarkdown } from '@/lib/ai/system-card';
@@ -33,7 +34,7 @@ export default function TransparencyPage() {
         <p className="text-xs leading-relaxed text-ink-3">How Lyra&apos;s AI works, what it can use, and the checks behind its answers.</p>
       </header>
 
-      <Section title="Doctrine">
+      <Section title="How Lyra checks answers">
         <ul className="space-y-1.5">
           {card.doctrine.map((d) => (
             <li key={d} className="flex gap-2 text-sm leading-relaxed text-ink-title">
@@ -76,7 +77,7 @@ export default function TransparencyPage() {
         </p>
       </Section>
 
-      <Section title="Agents (least-privilege tool grants)">
+      <Section title="What each agent can access">
         <ul className="space-y-1.5 font-mono text-xs">
           {card.agents.map((a) => (
             <li key={a.name} className="border-t border-line pt-1.5 first:border-t-0 first:pt-0">
@@ -122,13 +123,15 @@ export default function TransparencyPage() {
   );
 }
 
-// PanelCard (PATTERNS.md): soft glass panel with an uppercase ink-3 label heading.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="terminal-panel rounded-panel p-4 [overflow-wrap:anywhere]">
-      <h2 className="mb-2 text-body font-semibold text-ink">{title}</h2>
-      {children}
-    </section>
+    <details className="group terminal-panel self-start rounded-panel px-4 [overflow-wrap:anywhere]">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 py-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" />
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
   );
 }
 
@@ -137,7 +140,7 @@ function Stat({ label, value, ok }: { label: string; value: string; ok?: boolean
   const tone = ok === undefined ? 'text-ink' : ok ? 'text-positive' : 'text-negative-soft';
   return (
     <div className="rounded-cell border border-line bg-well p-2">
-      <p className="text-[9px] uppercase tracking-[0.1em] text-ink-3">{label}</p>
+      <p className="text-xs uppercase tracking-[0.1em] text-ink-3">{label}</p>
       <p className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${tone}`}>{value}</p>
     </div>
   );

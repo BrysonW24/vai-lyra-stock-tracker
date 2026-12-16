@@ -59,7 +59,15 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
           footnote="The map is curated, first-principles research context. Lyra shows where the bottlenecks and exposures sit - it never tells you to buy or sell. Research only."
         />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <select
+        aria-label="Supply chain theme"
+        value={theme.slug}
+        onChange={(event) => setSlug(event.target.value)}
+        className="min-h-12 w-full min-w-0 rounded-control border border-line-strong bg-panel px-3 text-body font-medium text-ink md:hidden"
+      >
+        {themes.map((t) => <option key={t.slug} value={t.slug}>{t.emoji} {t.name}</option>)}
+      </select>
+      <div className="hidden flex-wrap gap-2 md:flex">
         {themes.map((t) => (
           <button
             key={t.slug}
@@ -95,7 +103,7 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
                   return (
                     <div key={node.id} className="rounded-cell border border-line bg-panel p-2">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-xs font-semibold text-ink">{node.name}</span>
+                        <span className="min-w-0 text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{node.name}</span>
                         <span className="shrink-0 font-mono text-xs uppercase tracking-[0.1em] text-accent" title="Bottleneck score">btl {node.bottleneck}</span>
                       </div>
                       {nodeCompanies.length > 0 && (

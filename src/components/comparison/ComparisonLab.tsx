@@ -42,6 +42,12 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   const scanned = data.signals;
   const bySymbol = useMemo(() => new Map(scanned.map((s) => [s.symbol, s])), [scanned]);
 
+  // An account must never pick up a different reader's device-only book.
+  const portfolioNames = () => {
+    const holdings = data.unavailable ? [] : data.mode === 'supabase' ? data.portfolio : loadLocalHoldings();
+    return [...new Set(holdings.map((holding) => holding.symbol.toUpperCase()).filter((symbol) => bySymbol.has(symbol)))].slice(0, 6);
+  };
+  const [portfolioMissing, setPortfolioMissing] = useState(false);
   const defaults = useMemo(() => scanned.slice(0, 3).map((s) => s.symbol), [scanned]);
   const [selected, setSelected] = useState<string[]>(defaults);
   const [metricKey, setMetricKey] = useState<MetricKey>('score');
@@ -49,10 +55,8 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
 
   // Smart default: if the user has a portfolio, compare the names Lyra scans.
   useEffect(() => {
-    const owned = loadLocalHoldings()
-      .map((h) => h.symbol)
-      .filter((s) => bySymbol.has(s));
-    if (owned.length > 0) setSelected(owned.slice(0, 6));
+    const owned = portfolioNames();
+    if (owned.length > 0) setSelected(owned);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -65,10 +69,8 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   };
   const removeTicker = (ticker: string) => setSelected((prev) => prev.filter((t) => t !== ticker));
   const usePortfolio = () => {
-    const owned = loadLocalHoldings()
-      .map((h) => h.symbol)
-      .filter((s) => bySymbol.has(s))
-      .slice(0, 6);
+    const owned = portfolioNames();
+    setPortfolioMissing(!owned.length);
     if (owned.length > 0) setSelected(owned);
   };
   const filteredTickers = scanned
@@ -83,7 +85,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 max-md:flex-wrap">
           <div className="min-w-0">
             <p className="text-sub font-semibold text-ink">Ticker selector</p>
-            <p className="mt-0.5 text-xs text-ink-2">Any name in the current scan - up to 6</p>
+            <p className="mt-0.5 text-xs text-ink-2">{selected.length} of 6 · Current scan</p>
           </div>
           <button
             type="button"
@@ -95,6 +97,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
         </div>
 
         <div className="space-y-2 px-3 py-2.5">
+          {portfolioMissing && <p role="status" className="text-sub text-ink-2">No holdings match the current scan, so your selection is unchanged.</p>}
           {selected.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {selected.map((t) => (
@@ -113,10 +116,11 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
 
           <div>
             <input
+              aria-label="Add a scanned ticker"
               value={tickerSearch}
               onChange={(e) => setTickerSearch(e.target.value)}
               placeholder="Add a scanned ticker (e.g. NVDA)"
-              className="h-8 w-full rounded border border-line-strong bg-panel px-2 font-mono text-xs text-ink-title outline-none placeholder:text-ink-3 focus:border-blue-focus/50 max-md:h-11 max-md:text-base"
+              className="min-h-11 w-full rounded-control border border-line-strong bg-panel px-3 text-body text-ink-title outline-none placeholder:text-ink-3 focus:border-blue-focus/50 max-md:h-11 max-md:text-base"
             />
             {tickerSearch.trim().length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -149,7 +153,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
           {/* Metric switcher */}
           <section className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-4 py-3">
-              <p className="text-sub font-semibold text-ink">Metric</p>
+              <p className="text-sub font-semibold text-ink">Compare by</p>
             </div>
             <div className="flex flex-wrap gap-2 px-4 py-3">
               {METRICS.map((m) => (

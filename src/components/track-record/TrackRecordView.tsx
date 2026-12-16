@@ -1,5 +1,6 @@
 'use client';
 
+import { Action, HeadlineFigure } from '@/components/ScreenKit';
 import { useEffect, useState } from 'react';
 import {
   type TrackRecord,
@@ -56,14 +57,14 @@ const horizonCard = 'max-sm:rounded-cell max-sm:border max-sm:border-line max-sm
 
 function HorizonCell({ stat }: { stat: HorizonStat }) {
   const days = stat.horizon.replace('d', '');
-  const label = <div className="text-[11px] text-ink-3 sm:hidden">{days} day{stat.horizon === '1d' ? '' : 's'}</div>;
+  const label = <div className="text-xs text-ink-3 sm:hidden">{days} day{stat.horizon === '1d' ? '' : 's'}</div>;
   // No rate is shown for a horizon no setup has reached: n counts only returns that were actually measured.
   if (stat.n === 0) {
     return (
       <td className={`px-3 py-2 text-center font-mono text-[12px] text-ink-dim ${horizonCard}`}>
         {label}
         <div>n/a</div>
-        <div className="text-[10px]">No setup has been followed for {days} trading day{stat.horizon === '1d' ? '' : 's'} yet.</div>
+        <div className="text-xs">No setup has been followed for {days} trading day{stat.horizon === '1d' ? '' : 's'} yet.</div>
       </td>
     );
   }
@@ -76,10 +77,10 @@ function HorizonCell({ stat }: { stat: HorizonStat }) {
       <div className="font-mono text-[13px] font-semibold text-ink">
         {stat.winRatePct === null ? 'n/a' : `${stat.winRatePct.toFixed(0)}%`}
       </div>
-      <div className="font-mono text-[10px] text-ink-3">
+      <div className="font-mono text-xs text-ink-3">
         avg <span className={returnColour(stat.avgReturnPct)}>{formatPct(stat.avgReturnPct)}</span> · med {formatPct(stat.medianReturnPct)}
       </div>
-      <div className="font-mono text-[10px] text-ink-3" data-testid="horizon-basis">
+      <div className="font-mono text-xs text-ink-3" data-testid="horizon-basis">
         after {days} trading day{stat.horizon === '1d' ? '' : 's'}, {stat.n} setup{stat.n === 1 ? '' : 's'}
       </div>
     </td>
@@ -89,7 +90,11 @@ function HorizonCell({ stat }: { stat: HorizonStat }) {
 const STALE_RECORD_DAYS = 14;
 
 export function TrackRecordView() {
+  const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<TrackRecordResponse | null>(null);
+  const strongMonth = data?.provenance === 'measured' && !data.demo
+    ? data.groups.find((group) => group.signalStatus === 'strong_setup')?.horizons.find((row) => row.horizon === '20d')
+    : undefined;
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
@@ -107,7 +112,7 @@ export function TrackRecordView() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <div className="space-y-4 pb-28 xl:pb-6">
@@ -136,8 +141,9 @@ export function TrackRecordView() {
       )}
 
       {state === 'error' && (
-        <div className="rounded-panel border border-negative/40 bg-negative/10 p-6 text-[13px] text-negative-soft">
-          Could not load the track record right now. Wait a moment and try again.
+        <div role="status" className="space-y-3 rounded-panel border border-negative/40 bg-negative/10 p-4 text-sub text-negative-soft">
+          <p>Could not load the track record right now. Wait a moment and try again.</p>
+          <Action quiet wide onClick={() => { setState('loading'); setAttempt((value) => value + 1); }}>Retry track record</Action>
         </div>
       )}
 
@@ -180,13 +186,20 @@ export function TrackRecordView() {
             </p>
           )}
 
+          {strongMonth && strongMonth.n >= MIN_SAMPLE_FOR_CONFIDENCE && strongMonth.winRatePct !== null && (
+            <div className="terminal-panel rounded-panel p-4">
+              <HeadlineFigure label="Strong setups above trading costs after 20 trading days"
+                value={`${strongMonth.winRatePct.toFixed(0)}%`}
+                note={`Based on ${withCommas(strongMonth.n)} measured signals.`} />
+            </div>
+          )}
           {data.groups.map((group) => {
             const thin = group.totalRows < MIN_SAMPLE_FOR_CONFIDENCE;
             return (
               <section key={group.signalStatus} className="terminal-panel rounded-panel p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-[15px] font-semibold text-ink">{statusLabel(group.signalStatus)}</h2>
-                  <span className="font-mono text-[11px] text-ink-3">
+                  <span className="font-mono text-xs text-ink-3">
                     {withCommas(group.totalRows)} signals{thin ? ' · still measuring' : ''}
                   </span>
                 </div>
@@ -202,7 +215,7 @@ export function TrackRecordView() {
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse max-sm:block sm:min-w-[420px]">
                       <thead className="max-sm:hidden">
-                        <tr className="text-[10px] uppercase tracking-[0.12em] text-ink-dim">
+                        <tr className="text-xs uppercase tracking-[0.12em] text-ink-dim">
                           <th className="px-3 py-1 text-left font-medium">Horizon</th>
                           <th className="px-3 py-1 text-center font-medium">1 day</th>
                           <th className="px-3 py-1 text-center font-medium">5 days</th>
@@ -212,7 +225,7 @@ export function TrackRecordView() {
                       </thead>
                       <tbody className="max-sm:block">
                         <tr className="border-t border-line max-sm:grid max-sm:grid-cols-2 max-sm:gap-1.5 max-sm:pt-1">
-                          <td className="px-3 py-2 text-left text-[11px] text-ink-2 max-sm:col-span-2 max-sm:px-0 max-sm:py-1">Win rate</td>
+                          <td className="px-3 py-2 text-left text-xs text-ink-2 max-sm:col-span-2 max-sm:px-0 max-sm:py-1">Win rate</td>
                           {group.horizons.map((h) => (
                             <HorizonCell key={h.horizon} stat={h} />
                           ))}
@@ -225,7 +238,7 @@ export function TrackRecordView() {
             );
           })}
 
-          <p className="text-[11px] leading-relaxed text-ink-dim">
+          <p className="text-xs leading-relaxed text-ink-dim">
             Measured from the {withCommas(data.totalOutcomes)} signals the engine has labelled with forward returns.
             Past outcomes do not predict future ones. Nothing here is financial advice.
           </p>

@@ -1,3 +1,4 @@
+import { bookFor } from '@/lib/updates/book';
 import { after } from 'next/server';
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -21,9 +22,9 @@ export default async function FilingsPage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Company filings" sub="Reports from the companies Lyra scans." /></div>
+      <div className="mb-3"><PageHeader title="Company filings" sub="From the companies Lyra scans" /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <FilingsView live={live} />
+        <FilingsView live={live} book={bookFor(data)} />
       </div>
     </AppShell>
   );

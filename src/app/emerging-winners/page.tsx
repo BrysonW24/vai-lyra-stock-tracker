@@ -1,3 +1,4 @@
+import { Action } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { DataUnavailable } from '@/components/DataUnavailable';
@@ -21,6 +22,7 @@ export default async function EmergingWinnersPage() {
         <section className="terminal-panel rounded-panel p-4">
           <PageHeader title="Rising names" sub="Small companies that resemble past winners." />
           <p className="mt-2 text-sm text-ink-2">The engine is not live yet. Candidates will appear here after a run is available.</p>
+          <Action quiet wide className="mt-4" href="/models">Explore the model</Action>
         </section>
       ) : <EmergingWinnerView queue={queue} />}
     </AppShell>

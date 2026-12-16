@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import {
   calculateCompoundInterest,
   calculateDividends,
@@ -16,6 +17,15 @@ import { AmountField, amountProblem, type AmountRange } from '@/components/forms
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 
 type Tab = 'compound' | 'dividends' | 'position' | 'cagr' | 'dca' | 'profit';
+
+const tabHints: Record<Tab, string> = {
+  compound: 'How a balance grows',
+  dividends: 'Income with or without reinvesting',
+  position: 'Shares for the risk you set',
+  cagr: 'Growth rate and time to double',
+  dca: 'Average cost of regular purchases',
+  profit: 'Gain or loss at your chosen prices',
+};
 
 const tabLabels: Record<Tab, string> = {
   compound: 'Compound Interest',
@@ -104,6 +114,7 @@ function FixFirst() {
 }
 
 export function CalculatorsView() {
+  const calculator = useRef<HTMLElement>(null);
   const [activeTab, setActiveTab] = useState<Tab>('compound');
 
   // Compound Interest state
@@ -215,29 +226,37 @@ export function CalculatorsView() {
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
-      {/* Tab Navigation */}
-      <div className="terminal-panel overflow-hidden rounded-panel">
-        <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3">
-          {(Object.keys(tabLabels) as Tab[]).map((tab) => (
-            <button
-              key={tab}
-              aria-pressed={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`min-h-11 rounded-control px-3 py-2 text-sub font-semibold transition ${
-                activeTab === tab
-                  ? 'border border-blue bg-blue-tint text-blue-info'
-                  : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
-              }`}
-            >
-              {tabLabels[tab]}
-            </button>
-          ))}
-        </div>
+      <div className="terminal-panel grid divide-y divide-line rounded-panel px-3 sm:grid-cols-2 sm:gap-2 sm:divide-y-0 sm:p-3 lg:grid-cols-3">
+        {(Object.keys(tabLabels) as Tab[]).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            aria-pressed={activeTab === tab}
+            aria-label={tabLabels[tab]}
+            aria-describedby={`purpose-${tab}`}
+            onClick={() => {
+              setActiveTab(tab);
+              requestAnimationFrame(() => {
+                calculator.current?.focus({ preventScroll: true });
+                calculator.current?.scrollIntoView?.({ block: 'start' });
+              });
+            }}
+            className={`flex min-h-14 items-center justify-between gap-2 py-3 text-left sm:rounded-control sm:px-3 ${
+              activeTab === tab ? 'text-blue-info sm:bg-blue-tint' : 'text-ink hover:text-blue-info'
+            }`}
+          >
+            <span>
+              <span className="block text-body font-semibold">{tabLabels[tab]}</span>
+              <span className="block text-sub text-ink-3" id={`purpose-${tab}`}>{tabHints[tab]}</span>
+            </span>
+            <ChevronRight aria-hidden size={18} className="shrink-0" />
+          </button>
+        ))}
       </div>
 
       {/* Compound Interest Tab */}
       {activeTab === 'compound' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-sub font-semibold text-ink">Compound Interest</p>
@@ -302,7 +321,7 @@ export function CalculatorsView() {
 
       {/* Dividends Tab */}
       {activeTab === 'dividends' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-sub font-semibold text-ink">Dividend Income</p>
@@ -375,7 +394,7 @@ export function CalculatorsView() {
 
       {/* Position Sizing Tab */}
       {activeTab === 'position' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-sub font-semibold text-ink">Position Sizing</p>
@@ -449,7 +468,7 @@ export function CalculatorsView() {
 
       {/* CAGR / Rule 72 Tab */}
       {activeTab === 'cagr' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-sub font-semibold text-ink">CAGR &amp; Rule of 72</p>
@@ -495,7 +514,7 @@ export function CalculatorsView() {
 
       {/* DCA Tab */}
       {activeTab === 'dca' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-sub font-semibold text-ink">Dollar-Cost Averaging</p>
@@ -552,7 +571,7 @@ export function CalculatorsView() {
 
       {/* Profit Target Tab */}
       {activeTab === 'profit' && (
-        <section className="grid gap-3 lg:grid-cols-[1fr_1fr]">
+        <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-sub font-semibold text-ink">Profit Target</p>

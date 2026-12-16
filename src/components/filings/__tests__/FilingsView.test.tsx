@@ -29,3 +29,31 @@ it('filters the dated filing links without losing the in-progress read or the or
   fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(screen.getByText(/Annual report/)).toBeTruthy();
 });
+
+it('switches between results, annual filings and names in the account, clearing any specific form', () => {
+  const rows = [
+    { symbol: 'AMD', form: '8-K', covers: 'Results of Operations and Financial Condition' },
+    { symbol: 'MSFT', form: '10-Q', covers: 'Quarterly report' },
+    { symbol: 'TSM', form: '20-F', covers: 'Annual report' },
+  ].map((row, i) => ({
+    ...row, name: row.symbol, filed: '2026-12-11', readAt: '2026-12-12T01:00:00Z',
+    url: `https://www.sec.gov/Archives/edgar/data/2488/file-${i}.htm`,
+  }));
+  const live = { rows, read: 3, pending: 0, unavailable: false };
+  const { rerender } = render(<FilingsView live={live} book={{ mode: 'account', symbols: ['AMD'] }} />);
+  const choose = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  choose('10-Q');
+  choose('Annual');
+  expect(screen.getByText('Annual report')).toBeTruthy();
+  expect(screen.queryByText('Quarterly report')).toBeNull();
+  choose('Results');
+  expect(screen.queryByText('Annual report')).toBeNull();
+  expect(screen.getByText('Quarterly report')).toBeTruthy();
+  expect(screen.getByText(/Results of Operations/)).toBeTruthy();
+  choose('Your names');
+  expect(screen.queryByText('Quarterly report')).toBeNull();
+  expect(document.querySelector('a[data-source-link]')?.getAttribute('href')).toBe(rows[0].url);
+  rerender(<FilingsView live={live} book={{ mode: 'none' }} />);
+  expect(screen.queryByRole('button', { name: 'Your names' })).toBeNull();
+  expect(screen.getByText('Annual report')).toBeTruthy();
+});

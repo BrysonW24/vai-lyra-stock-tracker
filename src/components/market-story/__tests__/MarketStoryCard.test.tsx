@@ -125,3 +125,13 @@ describe('MarketStoryCard', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+it('recovers a missing story on demand without requesting a model explanation', async () => {
+  const request = vi.fn().mockResolvedValueOnce(new Response('no', { status: 503 })).mockResolvedValueOnce(Response.json(base));
+  vi.stubGlobal('fetch', request);
+  render(<MarketStoryCard full />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry market story' }));
+  expect((await screen.findAllByRole('link', { name: /Lyra market snapshot/ })).length).toBeGreaterThan(0);
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/market-story', '/api/market-story']);
+  expect(screen.queryByRole('button', { name: 'Retry market story' })).toBeNull();
+});

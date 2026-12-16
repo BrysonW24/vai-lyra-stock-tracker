@@ -1,5 +1,6 @@
 'use client';
 
+import { Action } from '@/components/ScreenKit';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrainCircuit, Check, ClipboardPaste, KeyRound, Lock, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import {
@@ -63,8 +64,6 @@ const inputClass =
 // The Solo profile boxes are a full 44px target on a phone, like the trade plan's boxes.
 const profileInputClass = `${inputClass} max-sm:min-h-[44px]`;
 const labelClass = fieldLabelClass;
-const buttonPrimary =
-  'inline-flex items-center justify-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5 text-xs font-medium text-positive transition hover:bg-positive/15 disabled:opacity-40';
 
 /**
  * Per-provider display + key sourcing. `hosted` uses the server-side OpenAI beta key when present;
@@ -487,7 +486,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <button type="button" className={buttonPrimary} onClick={commitProfile}>Save profile</button>
+              <Action block onClick={commitProfile}>Save profile</Action>
               <SavedTick show={profileSaved} />
             </div>
             {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
@@ -545,9 +544,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     />
                   </div>
                 </div>
-                <button type="button" className={buttonPrimary} onClick={enablePin}>
-                  <KeyRound size={13} /> Enable PIN lock
-                </button>
+                <Action block onClick={enablePin}>
+                  <KeyRound aria-hidden size={18} /> Enable PIN lock
+                </Action>
               </>
             )}
 
@@ -566,7 +565,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             ) : (
               <div className="space-y-2">
                 <p className="text-sm text-ink-2">Sign in to change AI settings on this site.</p>
-                <a href="/auth/login" className={`${buttonPrimary} min-h-11`}>Sign in</a>
+                <Action href="/auth/login" wide>Sign in</Action>
               </div>
             )}
           </Panel>
@@ -589,12 +588,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
               <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
                 <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
                 <div className="mt-2.5 space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
+              <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                <div className="min-w-0">
                   <label className={labelClass} htmlFor="acct-provider">Model</label>
                   <select
                     id="acct-provider"
-                    className={`${inputClass} !text-xs`}
+                    className={`${inputClass} min-w-0 max-w-full`}
                     value={ai.provider}
                     onChange={(event) => {
                       const provider = event.target.value as AiSettings['provider'];
@@ -674,15 +673,15 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <button type="button" className={buttonPrimary} onClick={() => commitAi(ai)}>Save AI settings</button>
+              <div className="grid min-w-0 gap-1">
+                <Action block onClick={() => commitAi(ai)}>Save AI settings</Action>
                 <div className="flex items-center gap-2.5">
                   <SavedTick show={aiSaved} />
                   <a
                     href={PROVIDER_META[ai.provider].keyUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-semibold text-blue-info transition hover:text-ink"
+                    className="inline-flex min-h-11 min-w-0 items-center text-sub font-semibold text-blue-info transition [overflow-wrap:anywhere] hover:text-ink"
                   >
                     {PROVIDER_META[ai.provider].group === 'hosted' ? 'Use your own key from' : 'Get a key from'} {PROVIDER_META[ai.provider].keyHost} →
                   </a>
@@ -741,13 +740,16 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
         {section === 'data' && (
         <>
-        <Panel icon={ShieldCheck} title="Data &amp; privacy" subtitle="See what Lyra keeps and download a copy.">
+        <Panel icon={ShieldCheck} title="Data &amp; privacy" subtitle={soloMode ? 'Your Solo book lives only in this browser.' : signedIn ? 'Your account syncs across devices.' : 'Your preferences are on this device.'}>
           <div className="space-y-3">
-            <p className="text-xs leading-relaxed text-ink-2">
-              {soloMode
-                ? `Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser. It has no account or cloud copy. ${SOLO_TRADE_SENT} Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored. Behavioural “twin” capture is off.`
-                : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - visible only to you, never sold. Behavioural “twin” capture stays off until you opt in.'}
-            </p>
+            <details>
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-blue-info">Where your data goes</summary>
+              <p className="text-sub leading-relaxed text-ink-2">
+                {soloMode
+                  ? `Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser. It has no account or cloud copy. ${SOLO_TRADE_SENT} Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored. Behavioural “twin” capture is off.`
+                  : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - visible only to you, never sold. Behavioural “twin” capture stays off until you opt in.'}
+              </p>
+            </details>
             <div className="flex flex-wrap gap-2">
               {soloMode && <DownloadCopyButton />}
               {isSupabaseConfigured() && signedIn && (

@@ -74,7 +74,7 @@ function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
           if (event.key === 'Enter') event.currentTarget.blur();
           if (event.key === 'Escape') setDraft(null);
         }}
-        className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
+        className="min-h-11 min-w-0 w-full rounded-control border border-line-strong bg-panel px-3 text-body tabular-nums text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
       />
       <span id={hintId} className={invalid ? 'text-xs text-negative' : 'text-xs text-ink-3'}>
         {hint}{draft !== null && ` Results still use ${value}.`}
@@ -228,61 +228,46 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           calculated yourself.
         </p>
       )}
-      {/* Header */}
-      <section className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {[
-          ['Available capital', cur(availableCash), 'text-ink'],
-          ['Trade amount', cur(tradeAmount), 'text-accent'],
-          ['Entry price', cur(entryPrice), 'text-ink-title'],
-          ['Portfolio size', activePortfolio.length.toString(), 'text-blue-focus'],
-        ].map(([label, value, tone]) => (
-          <div className="terminal-panel min-w-0 rounded-panel p-3" key={label}>
-            <p className="text-xs font-medium text-ink-2">{label}</p>
-            <p className={`numeric mt-1 break-words font-mono text-body font-semibold [overflow-wrap:anywhere] ${tone}`}>{value}</p>
-          </div>
-        ))}
-      </section>
-
       {/* Two-column layout: inputs left, outputs right */}
       <section className="grid gap-3 xl:grid-cols-[360px_1fr]">
         {/* INPUTS PANEL */}
         <aside className="space-y-3">
           {/* Trade Setup */}
           <div className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Trade setup</h2>
+            <h2 className="text-body font-semibold text-ink">Trade setup</h2>
             <p className="mt-1 text-xs leading-snug text-ink-3">The numbers below start as an example, not a plan for you. Change them to your own.</p>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
-                <span id="simulation-available-cash" className="text-xs uppercase tracking-[0.14em] text-ink-3">Available cash</span>
+                <span id="simulation-available-cash" className="text-sub font-medium text-ink-2">Available cash</span>
                 <ScenarioNumber labelId="simulation-available-cash" value={availableCash} onAccept={setAvailableCash} min={0} />
               </label>
               <label className="grid gap-1">
-                <span className="text-xs uppercase tracking-[0.14em] text-ink-3">Ticker</span>
+                <span className="text-sub font-medium text-ink-2">Ticker</span>
                 <input
                   type="text"
                   value={ticker}
                   onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                  className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
+                  className="min-h-11 min-w-0 w-full rounded-control border border-line-strong bg-panel px-3 text-body tabular-nums text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
                 />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-trade-amount" className="text-xs uppercase tracking-[0.14em] text-ink-3">Trade amount ({activeCurrency})</span>
+                <span id="simulation-trade-amount" className="text-sub font-medium text-ink-2">Trade amount ({activeCurrency})</span>
                 <ScenarioNumber labelId="simulation-trade-amount" value={tradeAmount} onAccept={setTradeAmount} min={0} />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-entry-price" className="text-xs uppercase tracking-[0.14em] text-ink-3">Entry price ({activeCurrency})</span>
+                <span id="simulation-entry-price" className="text-sub font-medium text-ink-2">Entry price ({activeCurrency})</span>
                 <ScenarioNumber labelId="simulation-entry-price" value={entryPrice} onAccept={setEntryPrice} min={0} />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-stop-loss" className="text-xs uppercase tracking-[0.14em] text-ink-3">Stop loss (%)</span>
+                <span id="simulation-stop-loss" className="text-sub font-medium text-ink-2">Stop loss (%)</span>
                 <ScenarioNumber labelId="simulation-stop-loss" value={stopPercent} onAccept={setStopPercent} min={0} />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-target-profit" className="text-xs uppercase tracking-[0.14em] text-ink-3">Target profit (%)</span>
+                <span id="simulation-target-profit" className="text-sub font-medium text-ink-2">Target profit (%)</span>
                 <ScenarioNumber labelId="simulation-target-profit" value={targetPercent} onAccept={setTargetPercent} min={0} />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-holding-period" className="text-xs uppercase tracking-[0.14em] text-ink-3">Holding period (days)</span>
+                <span id="simulation-holding-period" className="text-sub font-medium text-ink-2">Holding period (days)</span>
                 <ScenarioNumber labelId="simulation-holding-period" value={holdingPeriodDays} onAccept={setHoldingPeriodDays} whole min={1} />
               </label>
             </div>
@@ -290,14 +275,14 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
 
           {/* Scenario Moves */}
           <div className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Scenario moves</h2>
+            <h2 className="text-body font-semibold text-ink">Scenario moves</h2>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
-                <span id="simulation-bull-move" className="text-xs uppercase tracking-[0.14em] text-ink-3">Bull move (%)</span>
+                <span id="simulation-bull-move" className="text-sub font-medium text-ink-2">Bull move (%)</span>
                 <ScenarioNumber labelId="simulation-bull-move" value={bullMovePercent} onAccept={setBullMovePercent} />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-bear-move" className="text-xs uppercase tracking-[0.14em] text-ink-3">Bear move (%)</span>
+                <span id="simulation-bear-move" className="text-sub font-medium text-ink-2">Bear move (%)</span>
                 <ScenarioNumber labelId="simulation-bear-move" value={bearMovePercent} onAccept={setBearMovePercent} />
               </label>
             </div>
@@ -305,18 +290,18 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
 
           {/* Compounding Setup */}
           <div className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Projection</h2>
+            <h2 className="text-body font-semibold text-ink">Projection</h2>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
-                <span id="simulation-monthly-target" className="text-xs uppercase tracking-[0.14em] text-ink-3">Monthly target (%)</span>
+                <span id="simulation-monthly-target" className="text-sub font-medium text-ink-2">Monthly target (%)</span>
                 <ScenarioNumber labelId="simulation-monthly-target" value={monthlyTargetPercent} onAccept={setMonthlyTargetPercent} min={0} />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-number-of-months" className="text-xs uppercase tracking-[0.14em] text-ink-3">Number of months</span>
+                <span id="simulation-number-of-months" className="text-sub font-medium text-ink-2">Number of months</span>
                 <ScenarioNumber labelId="simulation-number-of-months" value={numberOfTrades} onAccept={setNumberOfTrades} whole min={1} />
               </label>
               <label className="grid gap-1">
-                <span id="simulation-assumed-win-rate" className="text-xs uppercase tracking-[0.14em] text-ink-3">Assumed win rate (%)</span>
+                <span id="simulation-assumed-win-rate" className="text-sub font-medium text-ink-2">Assumed win rate (%)</span>
                 <ScenarioNumber labelId="simulation-assumed-win-rate" value={winRateAssumption} onAccept={setWinRateAssumption} min={0} max={100} />
               </label>
             </div>
@@ -342,9 +327,23 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             </div>
           ) : (
             <>
+          <section className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {[
+              ['Available capital', cur(availableCash), 'text-ink'],
+              ['Trade amount', cur(tradeAmount), 'text-accent'],
+              ['Entry price', cur(entryPrice), 'text-ink-title'],
+              ['Portfolio size', activePortfolio.length.toString(), 'text-blue-focus'],
+            ].map(([label, value, tone]) => (
+              <div className="terminal-panel min-w-0 rounded-panel p-3" key={label}>
+                <p className="text-xs font-medium text-ink-2">{label}</p>
+                <p className={`numeric mt-1 break-words font-mono text-body font-semibold [overflow-wrap:anywhere] ${tone}`}>{value}</p>
+              </div>
+            ))}
+          </section>
+
           {/* Position Sizing */}
           <div className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Position sizing</h2>
+            <h2 className="text-body font-semibold text-ink">Position sizing</h2>
             <div className="mt-3 grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3">
               {[
                 ['Shares', formatNumber(analysis.sizing.shares, 2), 'text-ink-title'],
@@ -361,7 +360,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
 
           {/* Risk & Reward */}
           <div className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Risk & reward</h2>
+            <h2 className="text-body font-semibold text-ink">Risk & reward</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
               {[
                 [`Risk (${activeCurrency})`, cur(analysis.riskReward.riskDollar), toneClass(-1)],
@@ -379,7 +378,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
 
           {/* Position Weight & Exposure */}
           <div className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Exposure impact</h2>
+            <h2 className="text-body font-semibold text-ink">Exposure impact</h2>
             <div className="mt-3 grid grid-cols-2 gap-1.5 md:grid-cols-2">
               {[
                 ['Position weight (share of your cash)', formatPercent(analysis.riskReward.positionWeightPercent, 1), 'text-ink-title'],
@@ -401,7 +400,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           {/* Scenario Table */}
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
-              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Bull / Base / Bear outcomes</h2>
+              <h2 className="text-body font-semibold text-ink">Bull / Base / Bear outcomes</h2>
               <p className="mt-1 font-mono text-xs text-ink-3">Deterministic scenario P&L at each price level.</p>
             </div>
             <div className="overflow-x-auto">
@@ -448,7 +447,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
 
           {/* Win Rate & Expected Value */}
           <div className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Win rate analysis</h2>
+            <h2 className="text-body font-semibold text-ink">Win rate analysis</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
               {[
                 [`Bull scenario P&L (${activeCurrency})`, cur(winRateAnalysis.avgWinDollar), toneClass(1)],

@@ -1,5 +1,6 @@
 'use client';
 
+import { Action } from '@/components/ScreenKit';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -208,14 +209,9 @@ export function SchedulePicker() {
                   ? 'Quiet hours are kept with your account. Times and days are on this device only.'
                   : 'Saved on this device only.'}
             </p>
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={saving}
-              className="min-h-[44px] w-full rounded-control bg-blue px-4 text-body font-semibold text-white disabled:opacity-40 sm:w-auto"
-            >
+            <Action block onClick={() => void save()} disabled={saving}>
               {saving ? 'Saving...' : 'Save schedule'}
-            </button>
+            </Action>
             <p role="status" className={`text-sm ${saved?.failed || saved?.deviceOk === false ? 'text-negative' : 'text-positive'}`}>
               {saved ? fixed ? saved.failed ? 'Could not save quiet hours, please try again.' : 'Quiet hours saved.' : savedLine(saved) : ''}
             </p>

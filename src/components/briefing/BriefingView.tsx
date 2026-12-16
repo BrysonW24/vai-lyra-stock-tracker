@@ -14,19 +14,13 @@ import { normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
-import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
+import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+export { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 
 interface BriefingViewProps {
   briefings: Briefing[];
   source: 'live' | 'none';
   book?: BriefingBook;
-}
-
-/** The symbols to order by for this reader. Empty when there is no book. */
-export function useBookSymbols(book: BriefingBook = { mode: 'none' }): string[] {
-  const device = useDeviceSymbols(book.mode === 'device');
-  if (book.mode === 'account') return book.symbols;
-  return book.mode === 'device' ? device : [];
 }
 
 /** Account choices belong to the account, even on a fresh device with no local profile. */

@@ -62,7 +62,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           <p className="mt-3 max-w-3xl text-sm leading-6 text-ink-2">{ipo.description}</p>
         </section>
 
-        <section className="grid grid-cols-3 gap-1.5 md:grid-cols-3 xl:grid-cols-6">
+        <section className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
           {[
             ['Valuation', billions(ipo.valuationUsdM)],
             ['Raised', billions(ipo.proceedsUsdM)],
@@ -73,9 +73,9 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             // yet, and an unexplained '-' reads as "flat" rather than "missing".
             ['First-day close', ipo.firstDayClosePct !== undefined ? formatSignedPercent(ipo.firstDayClosePct) : 'not tracked'],
           ].map(([k, v]) => (
-            <div className="terminal-panel rounded-panel p-2" key={k}>
-              <p className="truncate text-xs uppercase tracking-[0.12em] text-ink-3">{k}</p>
-              <p className="mt-0.5 truncate font-mono text-sm font-semibold text-ink md:text-base">{v}</p>
+            <div className="terminal-panel min-w-0 rounded-panel p-2.5 [overflow-wrap:anywhere]" key={k}>
+              <p className="text-xs font-medium text-ink-3">{k}</p>
+              <p className="mt-1 text-body font-semibold tabular-nums text-ink">{v}</p>
             </div>
           ))}
         </section>

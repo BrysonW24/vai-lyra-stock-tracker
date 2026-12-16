@@ -7,7 +7,8 @@ import type { DashboardData } from '@/types/scanner';
 
 export type BriefingBook = { mode: 'account'; symbols: string[] } | { mode: 'device' } | { mode: 'none' };
 
-export function bookFor(data: Pick<DashboardData, 'mode' | 'portfolio' | 'watchlist'>): BriefingBook {
+export function bookFor(data: Pick<DashboardData, 'mode' | 'portfolio' | 'watchlist' | 'unavailable'>): BriefingBook {
+  if (data.unavailable || (data.mode === 'supabase' && (!data.portfolio || !data.watchlist))) return { mode: 'none' };
   if (data.mode === 'supabase') {
     const symbols = [...data.portfolio.map((holding) => holding.symbol), ...data.watchlist.map((row) => row.symbol)];
     return { mode: 'account', symbols: [...new Set(symbols.map((symbol) => symbol.toUpperCase()).filter(Boolean))] };

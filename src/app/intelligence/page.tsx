@@ -1,3 +1,4 @@
+import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { IntelligenceFeed } from '@/components/intelligence/IntelligenceFeed';
@@ -21,14 +22,14 @@ export default async function IntelligencePage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <div className="mb-3"><PageHeader title="News that matters" sub="News on the names Lyra scans." /></div>
-        <Insight />
         {intel.source === 'unavailable' ? (
           <DataUnavailable what="the news" />
         ) : intel.feed.length === 0 ? (
           <NothingSyncedYet what="news" />
         ) : (
-          <IntelligenceFeed feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} />
+          <IntelligenceFeed book={bookFor(data)} feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} />
         )}
+        <Insight />
       </div>
     </AppShell>
   );

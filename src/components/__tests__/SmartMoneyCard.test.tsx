@@ -64,3 +64,14 @@ describe('the smart money drawer disclaimer', () => {
     expect(screen.getByText(/Example row: .* Research only, not financial advice\./)).toBeTruthy();
   });
 });
+
+it('offers personal matches on sourced rows only', () => {
+  const book = { mode: 'account' as const, symbols: ['NOTINTHEREAD'] };
+  const { rerender } = render(<SmartMoneyCard items={SMART_MONEY} book={book} />);
+  expect(screen.queryByRole('button', { name: 'Your names' })).toBeNull();
+  rerender(<SmartMoneyCard items={SMART_MONEY} book={book} live />);
+  fireEvent.click(screen.getByRole('button', { name: 'Your names' }));
+  expect(screen.getByRole('status').textContent).toMatch(/No backing events/);
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  expect(screen.queryByText(/No backing events/)).toBeNull();
+});

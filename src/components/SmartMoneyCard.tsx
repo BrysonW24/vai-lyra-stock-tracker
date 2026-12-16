@@ -1,5 +1,9 @@
 'use client';
 
+import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+import { Chips } from '@/components/ScreenKitForms';
+import { HeadlineFigure } from '@/components/ScreenKit';
+import type { BriefingBook } from '@/lib/updates/book';
 import { DataMark } from '@/components/phone/DataLabel';
 
 import { useState } from 'react';
@@ -31,52 +35,55 @@ function ExampleChip() {
   );
 }
 
-export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: SmartMoneyItem[]; live?: boolean }) {
+export function SmartMoneyCard({ items = SMART_MONEY, live = false, book }: { items?: SmartMoneyItem[]; live?: boolean; book?: BriefingBook }) {
   const ago = useRelativeTime();
   const [selected, setSelected] = useState<SmartMoneyItem | null>(null);
 
+  const names = useBookSymbols(book);
+  const [choice, setChoice] = useState('all');
+  const groups = (Object.keys(BACKER_KIND) as Backer[]).map((value) => ({
+    value, label: value === 'government' ? 'Government' : BACKER_KIND[value],
+    count: items.filter((item) => item.backer === value).length,
+  })).filter((group) => group.count);
+  const filters = [
+    { value: 'all', label: 'All' },
+    ...groups,
+    ...(live && names.length ? [{ value: 'mine', label: 'Your names' }] : []),
+  ];
+  const active = filters.some((item) => item.value === choice) ? choice : 'all';
+  const visible = items.filter((item) => active === 'all' || (active === 'mine' ? names.includes(item.ticker) : item.backer === active));
+
   return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <div className="min-w-0">
-          <p className="text-sub font-semibold text-ink">Smart money · small caps</p>
-          <p className="mt-0.5 text-xs text-ink-2">Small caps catching government + big-tech/AI money - news-driven</p>
-        </div>
-        {live ? (
-          <span className="shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">As of last scan</span>
-        ) : (
-          <DataMark kind="sample" />
-        )}
-      </div>
+    <section className="space-y-3">
+      <HeadlineFigure label="Backing events" value={String(items.length)}
+        tags={live ? <span className="text-xs text-ink-3">As of last scan</span> : <DataMark kind="sample" />}
+        note={groups.map((g) => `${g.count} ${g.label}`).join(' · ')} />
+      {filters.length > 2 && <Chips label="Backing" value={active} onChange={setChoice} options={filters} />}
+      {!!items.length && !visible.length && <p role="status" className="py-3 text-sub text-ink-2">No backing events for your names in this read.</p>}
       {items.length === 0 && <p className="px-3 py-3 text-xs text-ink-2">No small-cap backing events in the latest headlines Lyra read.</p>}
-      <div className="divide-y divide-line">
-        {items.map((item) => (
-          <button
-            type="button"
-            key={`${item.ticker}-${item.backerName}`}
-            onClick={() => setSelected(item)}
-            className="block w-full px-3 py-2 text-left transition hover:bg-panel"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <TickerLogo symbol={item.ticker} size={16} />
-                <span className="font-mono text-sm font-semibold text-ink">{item.ticker}</span>
-                <span className="sm:truncate text-xs text-ink-3">{item.company}</span>
-              </div>
-              <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] ${BACKER_STYLE[item.backer]}`}>
-                {BACKER_KIND[item.backer]} · {item.backerName}
+      {visible.length > 0 && (
+        <div className="terminal-panel divide-y divide-line rounded-panel px-4">
+          {visible.map((item) => (
+            <button
+              type="button"
+              key={`${item.ticker}-${item.backerName}-${item.date}-${item.catalyst}`}
+              onClick={() => setSelected(item)}
+              className="flex min-h-11 w-full items-center gap-3 py-3 text-left hover:bg-well"
+            >
+              <TickerLogo symbol={item.ticker} companyName={item.company} size={32} />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <span className="block text-body font-semibold leading-snug text-ink">{item.catalyst}</span>
+                <span className="mt-1 block text-sub text-ink-2">{item.ticker} · {item.company}</span>
+                <span className="block text-xs text-ink-3">{item.backerName}{live ? ` · ${ago(item.date)}` : ''}</span>
+                {!live && <ExampleChip />}
               </span>
-            </div>
-            {!live && <div className="mt-1"><ExampleChip /></div>}
-            <p className="mt-1 text-xs leading-snug text-ink-title">{item.catalyst}</p>
-            {/* An example row has no real date: an age beside an invented catalyst reads as news. */}
-            {live && <p className="mt-0.5 font-mono text-xs text-ink-3">{ago(item.date)}</p>}
-          </button>
-        ))}
-      </div>
+            </button>
+          ))}
+        </div>
+      )}
       <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
         {live
-          ? 'Live: Finnhub news -> AI extraction of small-cap backing events.'
+          ? 'Open a row to check the Finnhub source behind each AI summary.'
           : 'These rows are examples, not live news: the company names are real but the catalysts and dates are made up to show the layout.'}
       </p>
 

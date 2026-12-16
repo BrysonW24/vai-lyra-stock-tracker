@@ -1,3 +1,4 @@
+import { bookFor } from '@/lib/updates/book';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
@@ -17,12 +18,12 @@ export default async function FindingsPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <PageHeader title="What Lyra found" sub="Open a setup to see the evidence behind it. Research only." />
+        <PageHeader title="What Lyra found" sub="Setups written up, with their evidence" />
         {live.unavailable ? (
           <DataUnavailable what="your findings" />
         ) : (
           <Suspense fallback={<p className="text-xs text-ink-3">Loading findings...</p>}>
-            <FindingsFeed findings={live.findings} />
+            <FindingsFeed book={bookFor(data)} findings={live.findings} />
           </Suspense>
         )}
       </div>

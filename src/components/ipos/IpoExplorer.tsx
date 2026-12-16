@@ -239,16 +239,22 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           </p>
         </div>
       )}
-      {/* Rotating stat tiles - same 3-sided roll as the Command metric strip. */}
-      {/* Two across on a phone, so a figure and its label are never cut; the tile is as tall as its tallest face. */}
-      <section className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
-        {statTiles.map((tile, i) => (
-          <div className="terminal-panel rounded-panel p-2" key={tile.key}>
-            {source === 'sample' && <ExampleChip />}
-            <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} fitTallest />
-          </div>
-        ))}
-      </section>
+      <details className="terminal-panel rounded-panel px-3 open:pb-3">
+        <summary className="min-h-12 cursor-pointer py-3 text-body font-semibold text-ink">
+          {source === 'sample' ? 'Example figures' : 'Listing summary'} · {all.length} {all.length === 1 ? 'company' : 'companies'}
+        </summary>
+        {/* Rotating stat tiles - same 3-sided roll as the Command metric strip. */}
+        {/* Two across on a phone, so a figure and its label are never cut; the tile is as tall as its tallest face. */}
+        <section className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
+          {statTiles.map((tile, i) => (
+            <div className="terminal-panel rounded-panel p-2" key={tile.key}>
+              {source === 'sample' && <ExampleChip />}
+              <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} fitTallest />
+            </div>
+          ))}
+        </section>
+      </details>
+
       <section className="terminal-panel overflow-hidden rounded-panel">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
           <div>

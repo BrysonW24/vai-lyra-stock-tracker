@@ -7,7 +7,41 @@ import { MiniSparkline } from '@/components/ChartPrimitives';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { CHART_PACK_SAMPLE, COMMODITIES_EXTRA, ECONOMY, MARKETS, type MacroIndicator } from '@/lib/chart-pack';
 import { COMMODITIES_BOARD, EXCHANGES_BOARD, MARKET_BOARD_SAMPLE, RATES_BOARD, type BoardItem } from '@/lib/market-board';
-import { formatSignedPercent, toneClass } from '@/lib/format';
+import { LocalTime } from '@/components/LocalTime';
+import type { SignalRow, SignalStatus } from '@/types/scanner';
+import { formatSignedPercent, statusLabel, toneClass } from '@/lib/format';
+
+function ScanBreakdown({ signals }: { signals: SignalRow[] }) {
+  const counts = new Map<SignalStatus, number>();
+  const seen = new Set<string>();
+  let newest = 0;
+  for (const signal of signals) {
+    if (signal.sample || !signal.symbol || seen.has(signal.symbol) || !Number.isFinite(signal.score)) continue;
+    seen.add(signal.symbol);
+    counts.set(signal.status, (counts.get(signal.status) ?? 0) + 1);
+    const timestamp = Date.parse(signal.lastUpdated);
+    if (timestamp > newest) newest = timestamp;
+  }
+  if (!seen.size) return null;
+  return (
+    <section className="terminal-panel rounded-panel p-4" aria-label="Scan breakdown">
+      <h2 className="text-body font-semibold text-ink">Setups across {seen.size} scanned {seen.size === 1 ? 'name' : 'names'}</h2>
+      <p className="mt-1 text-xs text-ink-3">Lyra scan{newest > 0 && <> · Latest reading <LocalTime iso={new Date(newest).toISOString()} /></>}</p>
+      <ul className="mt-4 space-y-3">
+        {[...counts].sort((a, b) => b[1] - a[1]).map(([status, count]) => (
+          <li key={status}>
+            <span className="flex items-baseline justify-between gap-2 text-sub text-ink-2">
+              {statusLabel(status)} <span className="font-semibold tabular-nums text-ink">{count}</span>
+            </span>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-well" aria-hidden>
+              <div className="h-full rounded-full bg-blue" style={{ width: `${count / seen.size * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 const TABS = ['Portfolio', 'Economy', 'Markets', 'Commodities'] as const;
 export type Tab = (typeof TABS)[number];
@@ -113,7 +147,7 @@ function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities'
  * server) plus macro tabs: Economy (growth/inflation/labour), Markets (curves, credit,
  * volatility, indices, policy rates), and Commodities. Mobile-first: swipe the tab row.
  */
-export function ChartsTabs({ portfolio, pageMode = 'demo', defaultTab = 'Portfolio' }: { portfolio: ReactNode; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab }) {
+export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', defaultTab = 'Portfolio' }: { portfolio: ReactNode; signals?: SignalRow[]; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(defaultTab);
   const [chosenTab, setChosenTab] = useState(false);
   // Solo's device book arrives after the first render. Follow its real empty/full
@@ -158,7 +192,12 @@ export function ChartsTabs({ portfolio, pageMode = 'demo', defaultTab = 'Portfol
         </section>
       )}
 
-      {tab === 'Markets' && !showSampleBoards && <FeedsNotConnected tab="Markets" />}
+      {tab === 'Markets' && !showSampleBoards && (
+        <>
+          <ScanBreakdown signals={signals} />
+          <FeedsNotConnected tab="Markets" />
+        </>
+      )}
       {tab === 'Markets' && showSampleBoards && (
         <section className="terminal-panel space-y-3 rounded-panel p-3">
           <div>

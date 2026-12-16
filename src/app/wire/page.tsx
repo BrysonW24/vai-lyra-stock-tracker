@@ -1,3 +1,4 @@
+import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { LiveWire } from '@/components/LiveWire';
@@ -53,10 +54,10 @@ export default async function WirePage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Latest news" sub="News and signal changes, newest first." /></div>
+      <div className="mb-3"><PageHeader title="Latest news" sub="Signal changes and headlines, newest first" /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
-        <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />
+        <LiveWire book={bookFor(data)} items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />
         <MarketEvents read={marketEvents} />
       </div>
     </AppShell>

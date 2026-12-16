@@ -1,5 +1,6 @@
 'use client';
 
+import { LocalDay } from '@/components/LocalTime';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
@@ -150,6 +151,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
         className="rounded-panel overflow-hidden p-0"
         headerClassName="border-b border-line px-4 py-3"
       >
+        <p className="px-4 pt-3 text-sub font-medium text-ink-3"><LocalDay iso={nowIso} /></p>
         <ul className="divide-y divide-line">
           {lines.map((line) => (
             <li key={line.id}>

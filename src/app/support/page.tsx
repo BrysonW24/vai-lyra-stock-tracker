@@ -48,7 +48,7 @@ export default function SupportPage() {
         <p className="mt-1 text-xs text-ink-3">Last updated {LEGAL_UPDATED}</p>
 
         <p className="my-3 text-sub text-ink-2">We aim to reply within two business days.</p>
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-blue text-body font-semibold text-white">
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-[image:var(--lyra-brand-gradient)] text-body font-semibold text-[color:var(--lyra-on-brand)]">
           <Mail aria-hidden size={20} /> Email support
         </a>
 

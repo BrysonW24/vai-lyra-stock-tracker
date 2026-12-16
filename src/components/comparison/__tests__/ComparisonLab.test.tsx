@@ -71,3 +71,14 @@ describe('ComparisonLab', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 });
+
+it('uses the signed-in portfolio even when the phone has a different Solo book', () => {
+  window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'AAA', quantity: 1, averageBuyPrice: 10 }]));
+  const signedIn = { ...data, mode: 'supabase' as const, portfolio: [{ ...demoDashboardData.portfolio[0], symbol: 'CCC' }] };
+  const { rerender } = render(<ComparisonLab data={signedIn} />);
+  expect(ranked()).toEqual(['CCC']);
+  rerender(<ComparisonLab data={{ ...signedIn, portfolio: [] }} />);
+  fireEvent.click(screen.getByRole('button', { name: /Use my portfolio/i }));
+  expect(screen.getByRole('status').textContent).toMatch(/No holdings match/);
+  expect(ranked()).toEqual(['CCC']);
+});
