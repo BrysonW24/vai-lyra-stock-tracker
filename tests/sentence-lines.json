@@ -101,7 +101,6 @@
   "src/components/findings/FindingsFeed.tsx": 1,
   "src/components/findings/InvestigationDrawerStack.tsx": 1,
   "src/components/findings/InvestigationGraph.tsx": 1,
-  "src/components/flows/CapitalFlowsView.tsx": 13,
   "src/components/forms/AmountField.tsx": 1,
   "src/components/forms/checks.ts": 7,
   "src/components/fundamentals/SecFundamentalsView.tsx": 2,
