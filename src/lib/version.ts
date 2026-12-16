@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.367.0',
+    date: '2026-12-16',
+    title: 'A clearer view on your phone',
+    highlights: [
+      'See insider purchases and sales from the latest scan. Open the SEC filing to check when each trade took place and when it was reported.',
+      'Filter SEC filings by form, find the largest reported annual revenue in the current read and jump straight to a stored table.',
+      'Messages group by day and show how each one was delivered. Accounts on the three-briefing schedule can change quiet hours without moving their Telegram times.',
+      'Research, practice and settings pages have clearer headings and larger controls. Support puts the email button first.',
+    ],
+  },
+  {
     version: '0.366.0',
     date: '2026-12-16',
     title: 'Three short Telegram briefings',

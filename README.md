@@ -290,6 +290,7 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.367.0  2026-12-16  A clearer view on your phone
 0.366.0  2026-12-16  Three short Telegram briefings
 0.365.0  2026-12-16  A shorter welcome
 0.364.0  2026-12-15  See how your alerts will look
@@ -827,7 +828,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(536 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(537 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
