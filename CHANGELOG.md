@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.367.0] - 2026-12-16
+
+A clearer view on your phone.
+
+### Changed
+
+- See insider purchases and sales from the latest scan. Open the SEC filing to check when each trade took place and when it was reported.
+- Filter SEC filings by form, find the largest reported annual revenue in the current read and jump straight to a stored table.
+- Messages group by day and show how each one was delivered. Accounts on the three-briefing schedule can change quiet hours without moving their Telegram times.
+- Research, practice and settings pages have clearer headings and larger controls. Support puts the email button first.
+
 ## [0.366.0] - 2026-12-16
 
 Three short Telegram briefings.
@@ -5781,7 +5792,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.366.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.367.0...HEAD
+[0.367.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.366.0...v0.367.0
 [0.366.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.365.0...v0.366.0
 [0.365.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.364.0...v0.365.0
 [0.364.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.363.0...v0.364.0
