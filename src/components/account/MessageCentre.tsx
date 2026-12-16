@@ -43,9 +43,11 @@ function groupByDay(rows: SentMessage[]) {
   return [...groups];
 }
 
+const channelNames: Record<string, string> = { telegram: 'Telegram', slack: 'Slack', whatsapp: 'WhatsApp' };
+
 function outcomeLine(message: SentMessage): string {
   if (message.outcome === 'waiting') return 'Not sent yet - waiting for quiet hours or your hourly limit';
-  const via = message.channels.join(', ');
+  const via = message.channels.map((channel) => channelNames[channel] ?? channel).join(', ');
   if (message.outcome === 'failed') return `Could not be delivered by ${via}`;
   return `Sent by ${via}${message.opened ? ' - opened' : ''}`;
 }

@@ -5,6 +5,7 @@ import { Chips } from '@/components/ScreenKitForms';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { LiveFilingsBoard } from '@/lib/sec/filings-live';
@@ -78,16 +79,17 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
           <ul className="terminal-panel divide-y divide-line rounded-panel px-4">
             {rows.map((filing) => (
               <li key={filing.url}>
-                <details>
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+                <details className="group">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
                     <TickerLogo symbol={filing.symbol} companyName={filing.name} size={32} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body font-semibold leading-snug text-ink">{filing.covers}</span>
                       <span className="block text-xs text-ink-3">{filing.symbol} · {filing.name}</span>
                     </span>
                     <span className="text-sub font-semibold text-ink-2">{filing.form}</span>
+                    <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
                   </summary>
-                  <SourceLink name={`SEC EDGAR ${filing.form}`} href={filing.url} readAt={filing.readAt} className="mb-2 min-h-11 max-w-full flex-wrap" />
+                  <SourceLink name={`SEC EDGAR ${filing.form}`} href={filing.url} readAt={filing.readAt} className="mb-2 min-h-11 max-w-full flex-wrap !text-xs" />
                 </details>
               </li>
             ))}

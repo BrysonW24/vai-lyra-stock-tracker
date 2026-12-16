@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { SourceLink } from '@/components/SourceLink';
 import { LocalDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -66,7 +67,7 @@ export const secFilingsUrl = (symbol: string) =>
   `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(symbol)}&type=10-K&dateb=&owner=include&count=10`;
 
 /** The shared Source link, on the row where the figure appears: SEC, the filing list, when it was read (row 579). */
-const sourceOf = (row: Ok) => <SourceLink name="SEC EDGAR" href={secFilingsUrl(row.symbol)} readAt={row.readAt} className="-ml-2" />;
+const sourceOf = (row: Ok) => <SourceLink name="SEC EDGAR" href={secFilingsUrl(row.symbol)} readAt={row.readAt} className="-ml-2 max-w-full flex-wrap !text-xs" />;
 
 const names = (rows: FundamentalsRow[], state: FundamentalsRow['state']) => rows.filter((row) => row.state === state).map((row) => row.symbol);
 
@@ -163,8 +164,8 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
             <ul className={`${panelClass} divide-y divide-line px-4`}>
               {sorted.map((row) => (
                 <li key={row.symbol}>
-                  <details>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+                  <details className="group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
                       <TickerLogo symbol={row.symbol} companyName={row.name} size={32} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-body font-semibold text-ink">{row.symbol}</span>
@@ -174,6 +175,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                         <span className="block text-body font-semibold text-ink">{metric.text(row)}</span>
                         {sort.column === 0 && <span className="block text-xs text-ink-2">{growth(row.figures.revenueGrowth)}</span>}
                       </span>
+                      <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
                     </summary>
                     <p className="text-xs text-ink-3">{filedLine(row)}</p>
                     {sourceOf(row)}

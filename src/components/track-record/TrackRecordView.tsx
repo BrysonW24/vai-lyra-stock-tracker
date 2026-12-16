@@ -9,6 +9,7 @@ import {
   dateWithAge,
   daysSince,
   MIN_SAMPLE_FOR_CONFIDENCE,
+  WIN_THRESHOLD_PCT,
 } from '@/lib/track-record';
 import { ShareButton } from '@/components/native/ShareButton';
 
@@ -125,7 +126,7 @@ export function TrackRecordView() {
             url="/track-record"
           />
         </div>
-        <p className="text-sub text-ink-2">Win rate shows how often a past setup gained more than the cost of trading.</p>
+        <p className="text-sub text-ink-2">Win rate shows how often a setup gained more than {WIN_THRESHOLD_PCT}%, Lyra’s estimate for trading costs.</p>
         <details className="max-w-2xl text-sub text-ink-2">
           <summary className="min-h-11 cursor-pointer py-3 font-semibold text-blue-info">How Lyra measures results</summary>
           <p>Average and median show the mean and middle return for each holding period.</p>
@@ -187,8 +188,8 @@ export function TrackRecordView() {
           )}
 
           {strongMonth && strongMonth.n >= MIN_SAMPLE_FOR_CONFIDENCE && strongMonth.winRatePct !== null && (
-            <div className="terminal-panel rounded-panel p-4">
-              <HeadlineFigure label="Strong setups above trading costs after 20 trading days"
+            <div role="group" aria-label="20-day performance" className="terminal-panel rounded-panel p-4">
+              <HeadlineFigure label="Strong setups above estimated costs after 20 trading days"
                 value={`${strongMonth.winRatePct.toFixed(0)}%`}
                 note={`Based on ${withCommas(strongMonth.n)} measured signals.`} />
             </div>

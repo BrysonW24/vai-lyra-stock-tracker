@@ -3,7 +3,7 @@
  * Row 524: /filings lists what the scanned companies actually filed with SEC, each opening the filing,
  * instead of an example set marked SAMPLE.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map<string, unknown>();
@@ -83,8 +83,15 @@ describe('the /filings screen with a live read', () => {
         }}
       />,
     );
-    expect(screen.getByText(/NVIDIA - Current report: results of operations/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Source: SEC EDGAR 8-K/ }).getAttribute('href')).toContain('nvda-20261210.htm');
+    const report = screen.getByText('Current report: results of operations');
+    const row = report.closest('details')!;
+    expect(within(row).getByText('NVDA · NVIDIA')).toBeTruthy();
+    expect(within(row).getByText('8-K')).toBeTruthy();
+    expect(row.open).toBe(false);
+    fireEvent.click(report);
+    expect(row.open).toBe(true);
+    expect(within(row).getByRole('link', { name: /Source: SEC EDGAR 8-K/ }).getAttribute('href'))
+      .toBe('https://www.sec.gov/Archives/edgar/data/1045810/000104581026000200/nvda-20261210.htm');
     expect(document.querySelector('[data-label="sample"]')).toBeNull();
   });
 
