@@ -28,11 +28,12 @@ describe('the calendar and sample dates', () => {
     expect(screen.getByText(/Event Risk Alert/i)).toBeTruthy();
   });
 
-  it('shows Solo an honest empty state, not the sample events', async () => {
+  it('shows Solo an honest state, not the sample events', async () => {
     reads.data.mockResolvedValue({ mode: 'solo', signals });
     reads.calendar.mockResolvedValue({ events, source: 'sample', updatedAt: null });
     render(await CalendarPage());
-    expect(screen.getByText(/No upcoming events yet/i)).toBeTruthy();
+    // Solo has no calendar read, so it says that, never "No upcoming events yet" (an empty calendar).
+    expect(screen.getByText('Solo does not have the calendar yet.')).toBeTruthy();
     expect(screen.queryByText('NVDA Earnings')).toBeNull();
   });
 });
