@@ -222,7 +222,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{item.headline}</span>
                             <span className="block truncate text-xs text-ink-3">
-                              {[timeOf(item.publishedAt, zone), item.sourceName ?? ''].filter(Boolean).join(' · ')}{names.length ? ` · ${names.length} ${names.length === 1 ? 'name' : 'names'}` : ''}
+                              {[timeOf(item.publishedAt, zone ?? DEFAULT_DAY_ZONE), item.sourceName ?? ''].filter(Boolean).join(' · ')}{names.length ? ` · ${names.length} ${names.length === 1 ? 'name' : 'names'}` : ''}
                             </span>
                           </span>
                           {open ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
