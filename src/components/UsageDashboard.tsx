@@ -78,6 +78,7 @@ export function UsageDashboard() {
   }
 
   const since = sinceLabel(summary.firstSeen);
+  const tooLongBefore = summary.timesTooLongBefore ? sinceLabel(summary.timesTooLongBefore) : null;
   const top = summary.surfaces[0]?.visits ?? 0;
   const shown = all ? summary.surfaces : summary.surfaces.slice(0, FIRST);
   const pageRow = (s: { label: string; visits: number }, index: number) => (
@@ -105,6 +106,8 @@ export function UsageDashboard() {
           value={fmtDuration(summary.totalMs)}
           note={since ? `Since ${since}, on this device` : 'On this device'}
         />
+        {/* Before the active-time clock, hidden and idle stretches counted too; old counts are kept as they are. */}
+        {tooLongBefore ? <p className="mt-2 text-sub text-ink-2">{`Times before ${tooLongBefore} may be too long.`}</p> : null}
       </section>
 
       <ListCard label="Your counts">

@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { track } from '@vercel/analytics';
-import { ensureSession, recordSurfaceVisit, accrueSurfaceDwell } from '@/lib/usage-store';
+import { ensureSession, recordSurfaceVisit, accrueSurfaceDwell, startNewSession } from '@/lib/usage-store';
+import { hide, input, show, startClock, take, type ActiveClock, type Step } from '@/lib/active-time';
 
 /**
  * Usage tracking - two complementary layers:
@@ -19,7 +20,7 @@ import { ensureSession, recordSurfaceVisit, accrueSurfaceDwell } from '@/lib/usa
  */
 export function UsageTracker() {
   const pathname = usePathname();
-  const enteredAt = useRef<number>(Date.now());
+  const clock = useRef<ActiveClock>(startClock(Date.now()));
   const currentPath = useRef<string>(pathname);
 
   // One local session per browser session (deduped in the store).
@@ -27,39 +28,45 @@ export function UsageTracker() {
     ensureSession();
   }, []);
 
-  // On route change: flush time on the path we are leaving (Vercel + local dwell), then count the
-  // local visit to the new surface.
+  // Credit the page being left, as the active-time clock allows (src/lib/active-time.ts).
+  const credit = (step: Step, path: string) => {
+    clock.current = step.clock;
+    const seconds = Math.round(step.creditMs / 1000);
+    if (seconds > 0 && seconds < 3600) track('page_time', { path, seconds });
+    if (step.creditMs > 0) accrueSurfaceDwell(path, step.creditMs);
+    if (step.newSession) startNewSession();
+  };
+
+  // On route change: credit the path we are leaving, then count the local visit to the new surface.
+  // Changing page is also an input: it restarts the idle grace, and after a long idle a new session.
   useEffect(() => {
     const now = Date.now();
-    const ms = now - enteredAt.current;
-    const seconds = Math.round(ms / 1000);
     if (currentPath.current !== pathname) {
-      if (seconds > 0 && seconds < 3600) track('page_time', { path: currentPath.current, seconds });
-      accrueSurfaceDwell(currentPath.current, ms);
+      credit(take(clock.current, now), currentPath.current);
+      credit(input(clock.current, now), currentPath.current);
     }
     recordSurfaceVisit(pathname, 0);
-    enteredAt.current = now;
     currentPath.current = pathname;
   }, [pathname]);
 
-  // Flush on tab hide / page unload so short and abandoned sessions still count.
+  // Inputs keep the clock running; hiding stops it and coming back starts it again, so hidden time
+  // never counts. Page unload flushes what was earned.
   useEffect(() => {
-    const flush = () => {
-      const now = Date.now();
-      const ms = now - enteredAt.current;
-      const seconds = Math.round(ms / 1000);
-      if (seconds > 0 && seconds < 3600) track('page_time', { path: currentPath.current, seconds });
-      accrueSurfaceDwell(currentPath.current, ms);
-      enteredAt.current = now;
-    };
+    const onInput = () => credit(input(clock.current, Date.now()), currentPath.current);
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flush();
+      const now = Date.now();
+      if (document.visibilityState === 'hidden') credit(hide(clock.current, now), currentPath.current);
+      else credit(show(clock.current, now), currentPath.current);
     };
+    const onPageHide = () => credit(take(clock.current, Date.now()), currentPath.current);
+    const inputs = ['pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart'] as const;
+    for (const name of inputs) window.addEventListener(name, onInput, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
+      for (const name of inputs) window.removeEventListener(name, onInput, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, []);
 
