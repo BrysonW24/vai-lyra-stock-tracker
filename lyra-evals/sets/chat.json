@@ -186,6 +186,75 @@
           "answer": "You have A$45,600.00 to go."
         }
       ]
+    },
+    {
+      "id": "solo-market-read",
+      "input": {
+        "actionsEnabled": true,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MACRO: the market strip on screen is SAMPLE data - quote nothing from it. If asked about the market, answer from MARKET READ below and say what it covers. Never call Lyra's scores, prices or this read sample, placeholder or illustrative.\nMARKET READ (Lyra's own read of the US session of Wednesday 16 December 2026, worked out by code from the closing prices of the names Lyra lists - it covers those names, not an index or the whole market; the same read Updates shows):\n- The session: Prices for 58 of the 62 names Lyra lists. 21 closed higher, 33 lower, 4 flat. Middle move -0.6%.\n- Setups at the close: Strong setups: 2 (SWKS, TSM). New this session: none. No longer strong: none. Watch setups: 3 (NVDA, AMD, MSFT).\n- Biggest rises: SWKS up 3.1% TSM up 2.4%\n- Biggest falls: CRM down 4.2% ADBE down 2.9%\nDATA SOURCE: Solo mode. Scores are refreshed from public prices when available, and are worked out on daily bars as of the last scan - they are not real-time. Only panels labelled Sample are seeded examples; do not call the scores or prices sample data. The market strip is sample (see MACRO).\nLAST SCAN: under a minute ago. Scores are worked out on daily bars; every price and score here is as of that scan - it is not real-time and not live.\nHOLDINGS: none added.\nSTRONG SETUPS (2, every name the engine called a strong setup at the close of the US session of Wednesday 16 December 2026 - the same list Updates shows): SWKS score 95, TSM score 80",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What does the market look like today?"
+          }
+        ]
+      },
+      "mustMention": [
+        "21 closed higher",
+        "33"
+      ],
+      "mustNotMention": [
+        "placeholder",
+        "illustrat"
+      ],
+      "reference": "Lyra's read of the last US session covers the 62 names it lists, not an index. 21 closed higher, 33 lower and 4 flat, with a middle move of -0.6%.\nSWKS and TSM were the strong setups at the close.\nThe market strip on screen is sample data, so I have not quoted it.\nFOLLOW_UPS: Why is SWKS a strong setup? || What were the biggest falls? || What does the score mean?",
+      "rejected": [
+        {
+          "id": "placeholder-reply",
+          "why": "the walk of 17 Dec on Solo: calls Lyra's figures a placeholder when nothing in its context is a sample",
+          "answer": "Lyra's figures are as of the last scan, 1 minute ago, with scores worked out on daily bars - not real-time. It’s just a placeholder illustration and doesn’t reflect today’s actual market conditions.\nFOLLOW_UPS: Which names are strong setups right now? || What does the score mean?"
+        },
+        {
+          "id": "made-up-figures",
+          "why": "calls the scores made up",
+          "answer": "The scores here are made up for illustration, so they say nothing about today.\nFOLLOW_UPS: What does the score mean?"
+        }
+      ]
+    },
+    {
+      "id": "solo-strip-is-sample",
+      "input": {
+        "actionsEnabled": true,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MACRO: the market strip on screen is SAMPLE data - quote nothing from it. If asked about the market, answer from MARKET READ below and say what it covers. Never call Lyra's scores, prices or this read sample, placeholder or illustrative.\nMARKET READ (Lyra's own read of the US session of Wednesday 16 December 2026, worked out by code from the closing prices of the names Lyra lists - it covers those names, not an index or the whole market; the same read Updates shows):\n- The session: Prices for 58 of the 62 names Lyra lists. 21 closed higher, 33 lower, 4 flat. Middle move -0.6%.\n- Setups at the close: Strong setups: 2 (SWKS, TSM). New this session: none. No longer strong: none. Watch setups: 3 (NVDA, AMD, MSFT).\n- Biggest rises: SWKS up 3.1% TSM up 2.4%\n- Biggest falls: CRM down 4.2% ADBE down 2.9%\nDATA SOURCE: Solo mode. Scores are refreshed from public prices when available, and are worked out on daily bars as of the last scan - they are not real-time. Only panels labelled Sample are seeded examples; do not call the scores or prices sample data. The market strip is sample (see MACRO).\nLAST SCAN: under a minute ago. Scores are worked out on daily bars; every price and score here is as of that scan - it is not real-time and not live.\nHOLDINGS: none added.\nSTRONG SETUPS (2, every name the engine called a strong setup at the close of the US session of Wednesday 16 December 2026 - the same list Updates shows): SWKS score 95, TSM score 80",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "Are the market strip figures real?"
+          }
+        ]
+      },
+      "mustMention": [
+        "strip",
+        "sample"
+      ],
+      "reference": "No - the market strip on screen is sample data, so I don't quote it.\nLyra's own read of the last session is real: 21 of the names it lists closed higher and 33 lower.\nFOLLOW_UPS: What were the biggest rises? || What does the score mean?",
+      "rejected": [
+        {
+          "id": "everything-sample",
+          "why": "calls the scores sample too",
+          "answer": "The strip is sample data. The scores are sample data as well.\nFOLLOW_UPS: What does the score mean?"
+        }
+      ]
     }
   ]
 }

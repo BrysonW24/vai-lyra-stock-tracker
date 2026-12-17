@@ -26,6 +26,8 @@ export interface CloseSetups {
   strong: Array<{ symbol: string; score: number }>;
   /** Every name the read computed a session for: what "on the scan" means on Solo's Updates. */
   covered: string[];
+  /** The read's figures, the ones Updates shows, so a market question is answered from them. */
+  figures?: FigureBlock[];
 }
 
 /** Solo's read: the published shape, plus the setups behind its figures. */
@@ -150,7 +152,7 @@ export async function soloCloseSetups(waitMs = 1_500, load: () => Promise<SoloRe
   });
   try {
     const read = await Promise.race([load().catch(() => null), late]);
-    return read?.closeSetups ?? null;
+    return read?.closeSetups ? { ...read.closeSetups, figures: read.figures } : null;
   } finally {
     clearTimeout(timer);
   }

@@ -41,12 +41,16 @@ export function scanBasisLine(finishedAt: string | null | undefined, now: Date, 
     : 'LAST SCAN: time not known. Scores are worked out on daily bars; every price and score here is as of the last scan - it is not real-time and not live. Never give a time for it.';
 }
 
-/** The sentence put in place of a removed real-time claim. */
-export function scanBasisSentence(finishedAt: string | null | undefined, now: Date): string {
-  const age = ageWords(finishedAt, now);
+/** The true-basis sentence for an age in words ("3 hours ago"), or without one. */
+function basisSentence(age: string | null): string {
   return age
     ? `Lyra's figures are as of the last scan, ${age}, with scores worked out on daily bars - not real-time.`
     : "Lyra's figures are as of the last scan, with scores worked out on daily bars - not real-time.";
+}
+
+/** The sentence put in place of a removed real-time claim. */
+export function scanBasisSentence(finishedAt: string | null | undefined, now: Date): string {
+  return basisSentence(ageWords(finishedAt, now));
 }
 
 /** The market strip is sample data (no live capture): no figure from it reaches the model. */
@@ -109,6 +113,68 @@ export function removeRealTimeClaims(text: string, truth: string): { text: strin
     return [truth + (/\s$/.test(sentence) ? ' ' : '')];
   });
   return { text: out.join('').trim(), removed: touched };
+}
+
+/**
+ * A claim that figures are not real, said outright: "the scores are made up", "it's just a placeholder",
+ * "these are sample figures", "the numbers aren't real". The words alone are not enough, because they
+ * describe companies and news too: "chip names made up most of the rises", "sales made up 88% of
+ * revenue", "the series is fictional". "not real-time" is a different claim (the one above), and
+ * "made up of" / "a sample of" are never one. Curly and straight apostrophes both count.
+ */
+const UNREAL = String.raw`(?:placeholders?|illustrations?|illustrative(?:ly)?|dummy|fictional|fabricated|made[- ]up|samples?)\b(?!\s+of\b)`;
+const COPULA = String.raw`(?:\b(?:is|are|was|were)|['\u2019](?:s|re))`;
+const HEDGE = String.raw`(?:\s+(?:just|only|merely|all|simply|purely|largely|an?))*`;
+/** "are made up", "'s just a placeholder", "is a sample", "aren't real", "is not real". */
+const SAID_UNREAL = new RegExp(String.raw`${COPULA}${HEDGE}\s+${UNREAL}|${COPULA}(?:n['\u2019]t|\s+not)\s+real\b(?![- ]?time)|\b(?:is|are|was|were)n['\u2019]t\s+real\b(?![- ]?time)`, 'i');
+const FIGURES = String.raw`(?:figures?|numbers?|data|scores?|prices?|values?|readings?|results?)`;
+/** "made-up numbers", "sample data", "placeholder figures": the label is on the figures themselves. Not "fabricated data", which is news. */
+const UNREAL_FIGURES = new RegExp(String.raw`\b(?:placeholder|illustrative|dummy|made[- ]up|sample)\s+${FIGURES}\b`, 'i');
+/** "doesn't reflect the actual market", said of the figures. */
+const NOT_ACTUAL = new RegExp(String.raw`\b(?:${FIGURES}|it|this|these|they)\s+(?:does|do)n['\u2019]t\s+(?:reflect|represent)\s+(?:today['\u2019]s\s+|the\s+)?(?:actual|real)\b`, 'i');
+/** Who the claim is about: Lyra's figures, or "it" / "this" / "these" / "they" right before the verb. */
+const ABOUT_FIGURES = new RegExp(String.raw`\b${FIGURES}\b|\blyra['\u2019]s\b|\b(?:it|this|these|that|those|they)(?:\s+(?:is|are|was|were)\b|['\u2019](?:s|re)\b)`, 'i');
+
+/** Does the sentence say Lyra's figures are not real? */
+function saysNotReal(sentence: string): boolean {
+  if (UNREAL_FIGURES.test(sentence) || NOT_ACTUAL.test(sentence)) return true;
+  return SAID_UNREAL.test(sentence) && ABOUT_FIGURES.test(sentence);
+}
+
+/** Labels that are true wherever they appear: demo, a tour and practice trades are marked as such on screen. */
+const MARKED_ELSEWHERE = /\b(?:demo|tour|practice|paper[- ]trad\w*)\b/i;
+
+/**
+ * What the context itself says is a sample, as the words a sentence would use to name it. A sentence
+ * that names one of these may call it a sample; any other sentence that calls figures not real is a
+ * false claim about Lyra's data.
+ */
+function sampleSubjects(context: string): RegExp[] {
+  const subjects: RegExp[] = [MARKED_ELSEWHERE];
+  if (/market strip on screen is SAMPLE/i.test(context)) subjects.push(/\bstrip\b/i);
+  if (/panels labelled Sample/i.test(context)) subjects.push(/\blabell?ed\b/i);
+  if (/ignore sample HOLDINGS/.test(context)) subjects.push(/\b(?:holdings?|watchlist|cash)\b/i);
+  return subjects;
+}
+
+/** The sentences that call Lyra's figures placeholder, illustrative, sample or made up, when the context does not. */
+export function sampleClaimSentences(text: string, context: string): string[] {
+  // A dataset that is all sample says so in its own words: there, calling it sample is the truth.
+  if (/Every signal and price here is an illustrative SAMPLE/.test(context)) return [];
+  const subjects = sampleSubjects(context);
+  return splitSentences(text).filter((sentence) => saysNotReal(sentence) && !subjects.some((subject) => subject.test(sentence)));
+}
+
+/**
+ * The output check beside the real-time one: an answer that calls Lyra's figures placeholder,
+ * illustrative, sample or made up, when nothing it was given says so, becomes the plain fallback.
+ * The age comes from the context's own LAST SCAN line, so the fallback says what the reader was told.
+ */
+export function removeSampleClaims(text: string, context: string): { text: string; removed: number } {
+  const claims = sampleClaimSentences(text, context);
+  if (claims.length === 0) return { text, removed: 0 };
+  const age = /LAST SCAN: (.+? ago)\./.exec(context)?.[1] ?? null;
+  return { text: scanBasisFallback(basisSentence(age)), removed: claims.length };
 }
 
 const SCREENS: Array<[RegExp, string]> = [

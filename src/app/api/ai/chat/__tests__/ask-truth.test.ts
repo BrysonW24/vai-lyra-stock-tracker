@@ -1,0 +1,92 @@
+/**
+ * The Ask faults from the walk of 17 Dec on Solo (v0.474.0), end to end with the model stubbed out:
+ * "What does the market look like today?" was answered "a placeholder illustration", "Which names
+ * are strongest today?" named four over three rows, and its first next step asked it again.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NextRequest } from 'next/server';
+import type { DashboardData } from '@/types/scanner';
+
+const mocks = vi.hoisted(() => ({
+  body: {} as Record<string, unknown>,
+  data: null as unknown,
+  answerWith: vi.fn(),
+  closeSetups: null as unknown,
+}));
+
+vi.mock('@/lib/api/ai-guard', () => ({
+  guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: false, aiIncluded: false, identity: 'ip:203.0.113.7' }),
+}));
+vi.mock('@/lib/ai/free-pool', () => ({
+  freePoolAvailable: () => true,
+  poolTargets: () => [{ provider: 'groq', model: 'openai/gpt-oss-120b' }],
+}));
+vi.mock('@/lib/ai/answer', () => ({ answerWith: mocks.answerWith }));
+vi.mock('@/lib/ai/audit', () => ({ recordAiRun: vi.fn(), hashInput: () => 'hash' }));
+vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, buildConstraintsBlock: () => '' }));
+vi.mock('@/lib/ai/question-signals', async (original) => ({ ...(await original<object>()), recordQuestionSignal: () => {} }));
+vi.mock('@/lib/data', () => ({ getDashboardData: async () => mocks.data }));
+vi.mock('@/lib/market-context-live', async () => {
+  const { demoMarketContext } = await import('@/lib/market-context');
+  return { getMarketContextLive: async () => ({ ...demoMarketContext, source: 'sample' }) };
+});
+vi.mock('@/lib/updates/solo-read', () => ({ soloCloseSetups: async () => mocks.closeSetups }));
+
+import { demoDashboardData } from '@/lib/demo-data';
+import { POST } from '../route';
+
+interface Reply {
+  ok: boolean;
+  text?: string;
+  rows?: Array<{ symbol: string; score: number }>;
+  suggestions?: string[];
+}
+
+const ask = async (question: string): Promise<Reply> => {
+  mocks.body = { messages: [{ role: 'user', content: question }], ai: { mode: 'hosted', provider: 'openai', apiKey: '' } };
+  return (await (await POST({} as NextRequest)).json()) as Reply;
+};
+const answers = (text: string) => mocks.answerWith.mockResolvedValue({ ok: true, text, provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+const shown = (): string => (mocks.answerWith.mock.calls.at(-1)?.[2] as { system: string }).system;
+
+const STRONG = [{ symbol: 'SWKS', score: 95 }, { symbol: 'TSM', score: 80 }, { symbol: 'ENTG', score: 75 }, { symbol: 'VRT', score: 75 }];
+const FIGURES = [{ title: 'The session', lines: ['Prices for 58 of the 62 names Lyra lists.', '21 closed higher, 33 lower, 4 flat.', 'Middle move -0.6%.'] }];
+
+describe('Ask on Solo tells the truth about its figures, rows and next steps', () => {
+  beforeEach(() => {
+    mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [] } as DashboardData;
+    mocks.closeSetups = { session: '2026-12-16', strong: STRONG, covered: STRONG.map((row) => row.symbol), figures: FIGURES };
+    mocks.answerWith.mockReset();
+  });
+
+  it('shows the model the market read Solo holds, and turns a "placeholder illustration" reply into the plain fallback', async () => {
+    answers("Lyra's figures are live right now. It’s just a placeholder illustration and doesn’t reflect today’s actual market conditions.\nFOLLOW_UPS: What does the score mean?");
+    const reply = await ask('What does the market look like today?');
+    expect(shown()).toContain('- The session: Prices for 58 of the 62 names Lyra lists. 21 closed higher, 33 lower, 4 flat. Middle move -0.6%.');
+    expect(reply.ok).toBe(true);
+    expect(reply.text).toMatch(/^I can only speak to the last scan\. Lyra's figures are as of the last scan/);
+    expect(reply.text).not.toMatch(/placeholder|illustration/i);
+  });
+
+  it('lets an answer say the market strip is sample, because it is', async () => {
+    answers('21 of the names Lyra lists closed higher and 33 lower.\nThe market strip on screen is sample data, so I have not quoted it.');
+    const reply = await ask('What does the market look like today?');
+    expect(reply.text).toBe('21 of the names Lyra lists closed higher and 33 lower.\nThe market strip on screen is sample data, so I have not quoted it.');
+  });
+
+  it('gives every name in the text a row or a reason, and never offers the question just asked again', async () => {
+    answers('The strongest setups today are:\n- SWKS with a score of 95\n- TSM with a score of 80\n- ENTG with a score of 75\n- VRT with a score of 75');
+    const reply = await ask('Which names are strongest today?');
+    expect(reply.rows?.map(({ symbol }) => symbol)).toEqual(['SWKS', 'TSM', 'ENTG']);
+    expect(reply.text?.endsWith('\n\nThe name rows show the first 3 names, so VRT has none.')).toBe(true);
+    expect(reply.suggestions).not.toContain('Which names are strong setups right now?');
+    expect(reply.suggestions?.length).toBeGreaterThan(0);
+  });
+
+  it('adds nothing when every name the text gives has its row', async () => {
+    answers('SWKS scores 95 and TSM 80.');
+    const reply = await ask('Which names are strongest today?');
+    expect(reply.text).toBe('SWKS scores 95 and TSM 80.');
+    expect(reply.rows?.map(({ symbol }) => symbol)).toEqual(['SWKS', 'TSM']);
+  });
+});

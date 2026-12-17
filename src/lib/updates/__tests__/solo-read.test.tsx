@@ -155,7 +155,8 @@ describe('the close setups Ask Lyra answers from (row 560)', () => {
 
   it('gives the chat the close setups when the read is ready, and nothing when it is late, failing or older', async () => {
     const read: SoloRead = composeSoloRead(session);
-    expect(await soloCloseSetups(50, async () => read)).toEqual(read.closeSetups);
+    // The read's figures ride along, so a market question is answered from the read Updates shows.
+    expect(await soloCloseSetups(50, async () => read)).toEqual({ ...read.closeSetups, figures: read.figures });
     expect(await soloCloseSetups(10, () => new Promise<SoloRead | null>(() => {}))).toBeNull();
     expect(await soloCloseSetups(50, async () => { throw new Error('yahoo down'); })).toBeNull();
     const { closeSetups: _none, ...older } = read;
