@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { buildInvestigationGraph, NODE_COLOR, type GraphNode } from '@/lib/findings/graph';
 import type { DrawerStackItem, DrawerType, Entity, Finding } from '@/lib/findings/types';
 import { encodeStack, parseStack } from '@/lib/findings/stack';
+import { GroupLabel, ListCard, Notice, SourceLine } from '@/components/ScreenKit';
 import { Chips } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
 
@@ -154,13 +155,16 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
         })),
     [graph.nodes, graph.edges, nodeById],
   );
+  const selectedNode = selectedId ? listed.find(({ node }) => node.id === selectedId) : undefined;
   const isEdgeActive = (from: string, to: string) => active != null && (active === from || active === to);
 
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
-      <p className={`text-sub ${isLive ? 'text-positive' : 'text-ink-3'}`}>
-        {isLive ? 'Live - built from your findings' : 'Demo map - live findings populate this as the scanner surfaces setups'}
-      </p>
+      {isLive ? (
+        <p className="text-sub text-positive">Live - built from your findings</p>
+      ) : (
+        <Notice kind="caution" headline="Example map." lines={['Built from example findings.', 'Live findings fill this in as the scanner surfaces setups.']} />
+      )}
       <div className="sm:hidden">
         <Chips
           label="Show connections by type"
@@ -284,6 +288,27 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
         <span className="text-xs text-ink-3 sm:hidden">Tap a name to investigate.</span>
         <span className="hidden text-xs text-ink-3 sm:inline">Tap a node to investigate - bigger = more connected.</span>
       </div>
+
+      {selectedNode && (
+        <>
+          <GroupLabel>Selected</GroupLabel>
+          <ListCard label="Selected name">
+            <li className="py-3">
+              <span className="block text-body font-semibold text-ink">
+                {selectedNode.node.name}
+                {selectedNode.node.type === 'company' && selectedNode.node.ref && selectedNode.node.ref !== selectedNode.node.name ? ` (${selectedNode.node.ref})` : ''}
+              </span>
+              <span className="block text-xs text-ink-3">{TYPE_LABEL[selectedNode.node.type] ?? 'Source'}</span>
+              <span className="mt-1 block text-sub text-ink-2">
+                {selectedNode.links.length
+                  ? `Linked to ${selectedNode.links.length}: ${selectedNode.links.join(', ')}.`
+                  : 'No links yet.'}
+              </span>
+            </li>
+          </ListCard>
+        </>
+      )}
+      <SourceLine words={isLive ? 'Drawn from your findings.' : 'Drawn from example findings.'} />
 
       <InvestigationDrawerStack finding={graph.merged} stack={titledStack} onPush={push} onBack={back} onClose={close} />
     </div>
