@@ -92,7 +92,6 @@
   "src/components/education/LyraGlossary.tsx": 2,
   "src/components/emerging-winner/EmergingWinnerView.tsx": 15,
   "src/components/filings/FilingsView.tsx": 4,
-  "src/components/findings/FindingsFeed.tsx": 1,
   "src/components/findings/InvestigationDrawerStack.tsx": 1,
   "src/components/findings/InvestigationGraph.tsx": 1,
   "src/components/forms/AmountField.tsx": 1,

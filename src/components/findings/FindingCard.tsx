@@ -1,63 +1,62 @@
 'use client';
 
-import type { Finding } from '@/lib/findings/types';
-import { ArrowRight } from 'lucide-react';
-import { stateTone } from '@/lib/findings/types';
+import { Tag } from '@/components/ScreenKit';
+import { TickerLogo } from '@/components/TickerLogo';
+import { DataMark } from '@/components/phone/DataLabel';
+import type { Finding, FindingState } from '@/lib/findings/types';
+import { ChevronRight, FileSearch } from 'lucide-react';
 
 /**
- * Compact, actionable Opportunity Finding card for the /intelligence feed. Answers, at a glance:
- * what surfaced, why, the score breakdown, and the lead action. Tapping it opens the finding
- * drawer (the investigation entry point). Dense dark aesthetic to match the command centre.
+ * The words for a finding's research status, one per lifecycle state (`FindingState`), never more.
+ * Review risk is the only one drawn in caution.
  */
-export function FindingCard({ finding, onOpen }: { finding: Finding; onOpen: (id: string) => void }) {
-  const s = finding.scores;
-  const scoreChips: [string, number | undefined][] = [
-    ['Gov', s.government],
-    ['Vol', s.volume],
-    ['Tech', s.technical],
-    ['Theme', s.themeFit],
-    ['Risk', s.riskPenalty],
-  ];
+export const STATE_WORD: Record<FindingState, string> = {
+  Monitor: 'Watching',
+  'Watchlist candidate': 'Watchlist candidate',
+  'Deep research candidate': 'Research candidate',
+  'Paper-bot research queue': 'Queued for practice',
+  'Review risk': 'Risk',
+};
 
+export function StateTag({ state }: { state: FindingState }) {
+  return <Tag kind={state === 'Review risk' ? 'caution' : 'info'}>{STATE_WORD[state]}</Tag>;
+}
+
+/**
+ * One finding in the feed, as a row: what was found, which name and its status, and the score at the
+ * right. Tapping it opens the finding, where the evidence, the scores and what could be wrong sit.
+ */
+export function FindingCard({ finding, onOpen, sample = false }: { finding: Finding; onOpen: (id: string) => void; sample?: boolean }) {
+  const rated = finding.scores.total > 0;
   return (
     <button
       type="button"
       onClick={() => onOpen(finding.id)}
-      className="terminal-panel block w-full rounded-panel border border-line p-3 text-left transition hover:border-line-strong"
+      className="flex min-h-[60px] w-full items-start gap-[12px] py-[10px] text-left"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {finding.symbol && <span className="font-mono text-sm font-semibold text-ink">{finding.symbol}</span>}
-            <span className={`text-[10px] uppercase tracking-[0.12em] ${stateTone(finding.state)}`}>{finding.state}</span>
-          </div>
-          <p className="mt-1 break-words text-xs text-ink-2">{finding.title}</p>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="numeric font-mono text-base font-semibold tabular-nums text-ink">{s.total > 0 ? s.total : 'NR'}</p>
-          <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">{s.total > 0 ? 'score' : 'not rated'}</p>
-        </div>
-      </div>
-
-      <p className="mt-2 break-words text-xs leading-relaxed text-ink-3">{finding.summary}</p>
-
-      <div className="mt-2 flex flex-wrap gap-1">
-        {scoreChips
-          .filter(([, v]) => typeof v === 'number')
-          .map(([label, v]) => (
-            <span
-              key={label}
-              className="rounded-cell bg-well px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-ink-3"
-            >
-              {label} {v}
-            </span>
-          ))}
-      </div>
-
-      <div className="mt-2 flex items-center justify-between">
-        <span className="text-[10px] text-blue-focus">Why surfaced - {finding.whySurfaced.length} reasons</span>
-        <span className="inline-flex items-center gap-1 text-[10px] text-ink-3">Open finding <ArrowRight size={11} aria-hidden /></span>
-      </div>
+      {finding.symbol ? (
+        <TickerLogo symbol={finding.symbol} size={36} drawn />
+      ) : (
+        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-well text-ink-3">
+          <FileSearch size={18} strokeWidth={1.75} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-body font-semibold text-ink">{finding.title}</span>
+        <span className="mt-0.5 block break-words text-xs text-ink-3">{finding.summary}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-1.5">
+          {finding.symbol && <span className="font-mono text-xs font-semibold text-ink-2">{finding.symbol}</span>}
+          <StateTag state={finding.state} />
+          {sample && <DataMark kind="sample" />}
+        </span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="numeric block font-mono text-title font-bold tabular-nums text-ink">{rated ? finding.scores.total : 'NR'}</span>
+        <span className="block text-xs text-ink-3">{rated ? 'score' : 'not rated'}</span>
+        <span className="mt-1 inline-flex min-h-6 items-center gap-0.5 text-xs text-ink-3">
+          Open finding <ChevronRight aria-hidden size={14} />
+        </span>
+      </span>
     </button>
   );
 }

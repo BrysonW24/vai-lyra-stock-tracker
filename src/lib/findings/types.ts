@@ -210,14 +210,14 @@ export type FeedSection =
   | 'watchlist_movement';
 
 export const FEED_SECTION_LABELS: Record<FeedSection, string> = {
-  top_signal: "Today's highest-signal findings",
-  paper_bot_queue: 'Paper-bot research queue',
-  government_backed: 'Government-backed discoveries',
-  accumulation: 'Insider / institutional accumulation',
-  theme_acceleration: 'Theme acceleration',
-  supply_chain_bottleneck: 'Supply-chain bottlenecks',
-  portfolio_impact: 'Portfolio-impacting findings',
-  watchlist_movement: 'Watchlist movement',
+  top_signal: 'Top findings',
+  paper_bot_queue: 'Queued for practice',
+  government_backed: 'Government backed',
+  accumulation: 'Funds buying',
+  theme_acceleration: 'Theme picking up',
+  supply_chain_bottleneck: 'Supply bottlenecks',
+  portfolio_impact: 'Your holdings',
+  watchlist_movement: 'Watchlist moves',
 };
 
 /** Tone colour for a finding state (dense dark aesthetic). Returns a Tailwind text class. */

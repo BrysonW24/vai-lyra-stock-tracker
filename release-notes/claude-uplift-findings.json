@@ -1,0 +1,8 @@
+{
+  "title": "Findings: examples marked first, short rows, and an opened finding that reads top to bottom",
+  "highlights": [
+    "When none of the findings are yours, an Example findings notice comes first and every example row carries the Sample mark.",
+    "Each finding is one row with its company logo, its status in plain words and its score, and the groups read Government backed, Theme picking up and Funds buying.",
+    "An opened finding shows its status, scores, evidence and what could be wrong in one column, then See it on the connections map and Open, and every line is at least 12px."
+  ]
+}

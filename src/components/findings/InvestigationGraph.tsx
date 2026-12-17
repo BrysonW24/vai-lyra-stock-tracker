@@ -285,7 +285,7 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
         <span className="hidden text-xs text-ink-3 sm:inline">Tap a node to investigate - bigger = more connected.</span>
       </div>
 
-      <InvestigationDrawerStack finding={graph.merged} stack={titledStack} onPush={push} onBack={back} onClose={close} />
+      <InvestigationDrawerStack finding={graph.merged} stack={titledStack} onPush={push} onBack={back} onClose={close} mapLink={false} />
     </div>
   );
 }
