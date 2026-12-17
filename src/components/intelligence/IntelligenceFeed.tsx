@@ -118,7 +118,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
         {value: 'all', label: 'All'},
         ...(canPersonalise ? [{value:'mine', label:'Your names'}] : []),
         {value:'talked', label:'Most talked about'},
-      ]} onChange={(value) => { setTab(value); clearFilters(); setExpandedId(null); }} />
+      ]} onChange={(value) => { setTab(value); clearFilters(); setShown(STORIES_PER_PAGE); setExpandedId(null); }} />
       {(scope === 'talked' || (scope === 'all' && !topHypeTickers.length)) && (
         <section className="terminal-panel rounded-panel p-4">
           <div className="flex items-center gap-2">

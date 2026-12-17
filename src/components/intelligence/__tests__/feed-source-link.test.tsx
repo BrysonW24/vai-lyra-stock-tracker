@@ -58,3 +58,13 @@ it('opens on the newest stories and shows the rest a page at a time', () => {
   expect(screen.getAllByText(/^Story number/)).toHaveLength(45);
   expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
 });
+
+it('goes back to the newest 20 when the reader switches between All and Most talked about', () => {
+  const feed = Array.from({ length: 45 }, (_, i) => item({ id: `t${i}`, headline: `Story number ${i}` }));
+  render(<IntelligenceFeed feed={feed} hypeMap={{}} source="sample" />);
+  fireEvent.click(screen.getByRole('button', { name: /Show 20 more/ }));
+  expect(screen.getAllByText(/^Story number/)).toHaveLength(40);
+  fireEvent.click(screen.getByRole('button', { name: 'Most talked about' }));
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  expect(screen.getAllByText(/^Story number/)).toHaveLength(20);
+});
