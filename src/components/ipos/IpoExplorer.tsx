@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { todayHere } from '@/lib/today-here';
 import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';
@@ -96,12 +97,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const [zone, setZone] = useState(DEFAULT_DAY_ZONE);
   useEffect(() => setZone(deviceTimezone() ?? DEFAULT_DAY_ZONE), []);
 
-  const rows = useMemo(() => {
-    const filtered = all.filter(
-      (i) =>
-        (statusFilter === 'all' || i.status === statusFilter) &&
-        (categoryFilter === 'all' || i.category === categoryFilter),
-    );
+  // The sector and the sort apply everywhere; the Status select is a desktop control, so the phone tabs read this before it.
+  const sortedAll = useMemo(() => {
+    const filtered = all.filter((i) => categoryFilter === 'all' || i.category === categoryFilter);
     // Stable "now" per memo so SSR and hydration sort identically within the pass.
     const now = new Date();
     const sorted = [...filtered].sort((a, b) => {
@@ -114,7 +112,8 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     });
     // Real companies first, blank-check shells after them, each keeping the chosen order.
     return [...sorted.filter((i) => !isSpacUnit(i)), ...sorted.filter((i) => isSpacUnit(i))];
-  }, [all, statusFilter, categoryFilter, sortKey, zone]);
+  }, [all, categoryFilter, sortKey, zone]);
+  const rows = useMemo(() => sortedAll.filter((i) => statusFilter === 'all' || i.status === statusFilter), [sortedAll, statusFilter]);
   // Keep blank-check shells after companies even when a desktop heading changes the order.
   // The existing selector retains its calendar-aware soonest-first default.
   const displayRows = useMemo(() => {
@@ -128,7 +127,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     ];
   }, [rows, headingSort]);
 
-  const phoneRows = useMemo(() => rows.filter((i) => (tab === 'upcoming' ? i.status === 'upcoming' : i.status !== 'upcoming')), [rows, tab]);
+  // Listed means trading. A priced deal has its terms set and has not traded, so it waits with Upcoming.
+  const phoneRows = useMemo(() => sortedAll.filter((i) => (tab === 'upcoming' ? i.status !== 'recent' : i.status === 'recent')), [sortedAll, tab]);
+  // Recent is the last 90 days; older listings sit behind Show all, each with its date on the row.
+  const windowStart = useMemo(() => new Date(Date.parse(`${todayHere(new Date(), zone)}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10), [zone]);
+  const phoneHead = tab === 'recent' ? phoneRows.filter((i) => i.ipoDate >= windowStart) : phoneRows;
+  const phoneShown = phoneAll ? phoneRows : phoneHead.slice(0, PHONE_TOP);
 
   // Only sectors that have a deal in this set (row 637): a filter that returns nothing is not a choice.
   const SECTOR_ORDER: IpoCategory[] = ['mega_cap_platform', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech', 'uncategorised'];
@@ -275,19 +279,29 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           onChange={(next) => { setTab(next); setPhoneAll(false); }}
           options={[{ value: 'recent', label: 'Recent' }, { value: 'upcoming', label: 'Upcoming' }]}
         />
-        {phoneRows.length > 0 ? (
+        {phoneHead.length > 0 ? (
           <section className="terminal-panel rounded-panel p-4" aria-label={tab === 'upcoming' ? 'Upcoming listings' : 'Recent listings'}>
             <HeadlineFigure
-              label={tab === 'upcoming' ? 'On the calendar' : 'Recent listings'}
-              value={String(phoneRows.length)}
+              label={tab === 'upcoming' ? 'On the calendar' : 'Listed in the last 90 days'}
+              value={String(phoneHead.length)}
               note={(() => {
-                const best = [...phoneRows].filter((i) => i.returnSinceIpoPct !== undefined).sort((a, b) => (b.returnSinceIpoPct ?? 0) - (a.returnSinceIpoPct ?? 0))[0];
-                return best && tab === 'recent' ? `Best since listing: ${best.symbol}, ${formatSignedPercent(best.returnSinceIpoPct ?? 0)}` : undefined;
+                // Only a return Lyra holds counts, and a sample set says its figures are examples.
+                const best = tab === 'recent' ? [...phoneHead].filter((i) => Number.isFinite(i.returnSinceIpoPct ?? Number.NaN)).sort((a, b) => (b.returnSinceIpoPct ?? 0) - (a.returnSinceIpoPct ?? 0))[0] : undefined;
+                return best ? `Best since listing: ${best.symbol}, ${formatSignedPercent(best.returnSinceIpoPct ?? 0)}${source === 'sample' ? ' (example figures)' : ''}` : undefined;
               })()}
             />
           </section>
+        ) : categoryFilter !== 'all' && phoneRows.length === 0 ? (
+          <div className="space-y-3">
+            <Notice icon={CalendarX} headline="No listings in this sector" lines={['Pick another sector to see more.']} />
+            <Action quiet wide onClick={() => setCategoryFilter('all')}>Show all sectors</Action>
+          </div>
         ) : (
-          <Notice icon={CalendarX} headline={tab === 'upcoming' ? 'No listings on the calendar' : 'No recent listings'} lines={[tab === 'upcoming' ? 'Nothing is scheduled in the next 30 days.' : 'Nothing has listed lately.']} />
+          <Notice
+            icon={CalendarX}
+            headline={tab === 'upcoming' ? 'No listings on the calendar' : 'Nothing in the last 90 days'}
+            lines={[tab === 'upcoming' ? 'Nothing is scheduled.' : phoneRows.length > 0 ? 'Older listings are under Show all.' : 'Nothing has listed lately.']}
+          />
         )}
         <Action quiet wide onClick={() => setSortOpen(true)}>
           Sort
@@ -412,7 +426,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
 
         {/* Mobile cards */}
         <div className="divide-y divide-line md:hidden">
-          {(phoneAll ? phoneRows : phoneRows.slice(0, PHONE_TOP)).map((ipo) => (
+          {phoneShown.map((ipo) => (
             <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
@@ -442,7 +456,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             </button>
           ))}
         </div>
-        {!phoneAll && phoneRows.length > PHONE_TOP && (
+        {!phoneAll && phoneRows.length > phoneShown.length && (
           <div className="hidden border-t border-line p-3 max-md:block">
             <Action quiet wide onClick={() => setPhoneAll(true)}>
               Show all {phoneRows.length}
