@@ -245,12 +245,12 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
           >
             <BellRing size={15} className="text-ink-3" /> {soloMode ? 'Notification limits' : 'Notifications'}
           </Link>
-          {/* Row 520, A8: on a phone the Live Wire bell is not in the bar, so the menu carries it. */}
+          {/* Row 520, A8: below 768px the Live Wire bell is not in the bar, so the menu carries it. */}
           <Link
             href="/wire"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 ${daily ? 'sm:max-xl:hidden' : 'sm:hidden'}`}
+            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 ${daily ? 'md:max-xl:hidden' : 'md:hidden'}`}
           >
             <Rss size={15} className="text-ink-3" /> Latest news
           </Link>

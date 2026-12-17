@@ -63,9 +63,10 @@ describe('the top bar on a phone', () => {
         <p>page</p>
       </AppShellClient>,
     );
-    // Shown from 768px up only (row 641: from 640 it squeezed the search out); below that the menu carries it.
+    // Shown from 1024px up only (row 641: from 640 it squeezed the search out, and from 768 with touch
+    // it pushed the signed-in bar past the screen); below that the menu carries it.
     expect(byLabel("What's new").className).toMatch(/(^| )hidden( |$)/);
-    expect(byLabel("What's new").className).toContain('md:grid');
+    expect(byLabel("What's new").className).toContain('lg:grid');
     const logo = [...document.querySelectorAll<HTMLElement>('[aria-label="Lyra home"]')].find((el) => el.className.includes('lg:hidden'))!;
     expect(logo.className).toContain('min-w-11');
     expect(logo.className).toContain('min-h-11');

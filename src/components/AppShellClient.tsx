@@ -552,12 +552,14 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             <AlertStatusBadge />
 
             {/* Live Wire shortcut - the feed is one tap from anywhere. The icon has no
-                status dot: a green dot looked like another unread notice on a phone. */}
+                status dot: a green dot looked like another unread notice on a phone. From 640 to
+                767 it stays in the account menu instead: signed in, with the scan pill at its
+                longest and touch-sized buttons, the bar ran 31px past the screen there. */}
             <Link
               href="/wire"
               title="Latest news - the live signal feed"
               aria-label="Latest news"
-              className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
+              className={`relative hidden h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 md:grid hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
             </Link>
@@ -567,12 +569,14 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {/* Megaphone -> in-product changelog (Wiz pattern). Amber dot = an UNSEEN release.
                 Not on a phone: the bar has no room for it there (it cut the search box to
                 "Search a"), and the account menu already carries "What's new" - with this dot on
-                its button there, so an unseen release is still signalled. */}
+                its button there, so an unseen release is still signalled. Shown from 1024: at 768
+                to 1023 with touch it and Change my setup pushed the bar past the screen, and the
+                account menu carries both. */}
             <Link
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
+              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink lg:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -595,7 +599,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={CHANGE_SETUP_HREF}
               title="Change my setup"
               aria-label="Change my setup"
-              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
+              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink lg:grid ${daily ? 'xl:hidden' : ''} ${TAP}`}
             >
               <Wand2 size={16} />
             </Link>
