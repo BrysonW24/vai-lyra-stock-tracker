@@ -115,6 +115,25 @@ describe('/ipos/[symbol]', () => {
     reset();
   });
 
+  it('uses the quote\'s own currency for a listing outside the US and ASX', async () => {
+    signals.push({ ...close({ symbol: 'ZZZ.L' }), currency: 'GBP' } as Held);
+    await open({ ...live, symbol: 'ZZZ.L', exchange: 'LSE', companyName: 'Zed Corp' });
+    expect(screen.getByText('GBP 12.50')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('US$12.50');
+    reset();
+  });
+
+  it('leaves the close out when the exchange is unknown and the quote names no currency', async () => {
+    signals.push(close({ symbol: 'ZZZ.TO' })); 
+    await open({ ...live, symbol: 'ZZZ.TO', exchange: 'TSX', companyName: 'Zed Corp' });
+    expect(screen.queryByText(/^Last close/)).toBeNull();
+    reset();
+    signals.push(close()); tickers.push({ symbol: 'ZZZ', exchange: 'XYZ' });
+    await open({ ...live, symbol: 'ZZZ', exchange: 'XYZ', companyName: 'Zed Corp' });
+    expect(screen.queryByText(/^Last close/)).toBeNull();
+    reset();
+  });
+
   it('shows the status the calendar gives, not the stored one', async () => {
     await open({ ...live, status: 'upcoming', ipoDate: '2020-01-02' });
     expect(screen.getAllByText('recent').length).toBeGreaterThan(0);

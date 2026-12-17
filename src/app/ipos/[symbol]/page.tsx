@@ -57,7 +57,17 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   });
   // The close's own day, only once that session has closed, with the currency it is quoted in.
   const closeDay = held ? closeDayOf({ symbol: held.symbol, stamp: held.lastUpdated, priceDay: held.priceDay, priceFinal: held.priceFinal }) : null;
-  const heldCurrency = ipo.symbol.toUpperCase().endsWith('.AX') ? 'A$' : 'US$';
+  // Currency: the quote's own word first, then the listing suffix (.AX), then a US exchange. Anything else is left out, never guessed as dollars.
+  const quoted = (held as { currency?: string } | undefined)?.currency;
+  const US_EXCHANGES = ['NASDAQ', 'NYSE', 'NYSE AMERICAN', 'NYSE ARCA', 'AMEX', 'BATS', 'CBOE'];
+  const currencyCode = quoted && /^[A-Z]{3}$/.test(quoted)
+    ? quoted
+    : /\.[A-Z]{1,3}$/.test(ipo.symbol.toUpperCase()) && !ipo.symbol.toUpperCase().endsWith('.AX')
+      ? null
+      : ipo.symbol.toUpperCase().endsWith('.AX')
+        ? 'AUD'
+        : US_EXCHANGES.includes(ipo.exchange.toUpperCase()) ? 'USD' : null;
+  const heldCurrency = currencyCode ? ({ USD: 'US$', AUD: 'A$' } as Record<string, string>)[currencyCode] ?? `${currencyCode} ` : null;
   const profitKnown = ipo.profitable === true || Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN);
   const known = (n: number | undefined) => n !== undefined && Number.isFinite(n);
   const rows: [string, string][] = [];
@@ -65,7 +75,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   if (known(ipo.valuationUsdM)) rows.push([listed ? 'Value at listing' : 'Expected value', billions(ipo.valuationUsdM)]);
   if (known(ipo.offerPrice)) rows.push(['Offer price', offerPriceLabel(ipo, formatCurrency)]);
   if (known(ipo.currentPrice)) rows.push(['Current price', formatCurrency(ipo.currentPrice as number)]);
-  else if (held && closeDay && held.priceFinal === true && Number.isFinite(held.close)) rows.push([`Last close, ${closeDay}`, `${heldCurrency}${formatNumber(held.close, 2)}`]);
+  else if (held && closeDay && held.priceFinal === true && heldCurrency && Number.isFinite(held.close)) rows.push([`Last close, ${closeDay}`, `${heldCurrency}${formatNumber(held.close, 2)}`]);
   if (known(ipo.sharesOfferedM) && ipo.sharesOfferedM > 0) rows.push(['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`]);
   if (known(ipo.firstDayClosePct)) rows.push(['First-day close', formatSignedPercent(ipo.firstDayClosePct as number)]);
   if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', `${formatPercent(ipo.revenueGrowthPct as number)} a year`]);
