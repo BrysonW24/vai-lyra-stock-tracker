@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ICON, ListCard, Notice } from '@/components/ScreenKit';
 import { PageHeader, Sheet } from '@/components/ScreenKitForms';
@@ -32,6 +32,17 @@ import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
  */
 
 type View = 'lab' | 'previous' | 'methods';
+
+/** The sub-page a history entry names, if it names one (as /calculators does for a calculator). */
+function viewIn(state: unknown): Exclude<View, 'lab'> | null {
+  const asked = (state as { modelLabView?: unknown } | null)?.modelLabView;
+  return asked === 'previous' || asked === 'methods' ? asked : null;
+}
+
+/** A change of page starts at the top, as a new page would. A test DOM without scrolling skips it. */
+function toTop() {
+  if (typeof document !== 'undefined') document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
+}
 type Phase = 'configure' | 'running' | 'results';
 
 /** A row that opens a page or a sheet: its name and the arrow. 52px, as the kit's menu rows. */
@@ -52,12 +63,44 @@ function MenuRow({ name, onOpen, dialog = false }: { name: string; onOpen: () =>
 }
 
 export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinnerQueue }) {
-  const [view, setViewState] = useState<View>('lab');
-  // A change of view is a change of page: start it at the top, as a new page would.
-  const setView = (next: View) => {
-    setViewState(next);
-    // The page's own scroller (the html element); a test DOM without scrolling skips it.
-    if (typeof document !== 'undefined') document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
+  // Previous runs and Models and methods open at the same address as history entries, so Back (the
+  // button or the phone's own gesture) returns to the question instead of leaving /models.
+  const [view, setView] = useState<View>('lab');
+  useEffect(() => {
+    // A reload opens on the question, but the entry it reloaded may still name a sub-page: clear it
+    // (keeping Next's own state), or Back from the next sub-page would land on the old one.
+    const state = window.history.state as Record<string, unknown> | null;
+    if (viewIn(state)) {
+      const { modelLabView: _stale, ...rest } = state ?? {};
+      window.history.replaceState(rest, '', window.location.href);
+    }
+    const onPop = (event: PopStateEvent) => {
+      setView(viewIn(event.state) ?? 'lab');
+      toTop();
+    };
+    // A page restored from the back/forward cache shows the page its entry names.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setView(viewIn(window.history.state) ?? 'lab');
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pageshow', onShow);
+    };
+  }, []);
+  const openView = (next: Exclude<View, 'lab'>) => {
+    setView(next);
+    const state = window.history.state as Record<string, unknown> | null;
+    window.history.pushState({ ...(state ?? {}), modelLabView: next }, '', window.location.href);
+    toTop();
+  };
+  const backToLab = () => {
+    if (viewIn(window.history.state)) window.history.back();
+    else {
+      setView('lab');
+      toTop();
+    }
   };
   const [whyOpen, setWhyOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
@@ -146,7 +189,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     setRunMeta(null);
     setSelectedSymbol(null);
     setPhase('configure');
-    setView('lab');
+    backToLab();
   }
 
   const engineNote = ew.unavailable
@@ -157,6 +200,16 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
 
   const bottom = 'pb-[calc(env(safe-area-inset-bottom)+6rem)] xl:pb-10';
 
+  // What the engine is today. It is off (EMERGING_WINNER_HAS_RUN), so nothing here says it scans. It
+  // shows on the sub-pages too, as the old banner sat above every tab.
+  const notice = (
+    <Notice
+      kind="caution"
+      headline="Built, not switched on"
+      lines={['It has not scored a real company.', 'It is not scanning the market.', engineNote]}
+    />
+  );
+
   if (view !== 'lab') {
     return (
       <div className={`mx-auto w-full max-w-3xl pt-1 ${bottom}`}>
@@ -164,9 +217,10 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
           <PageHeader
             title={view === 'previous' ? 'Previous runs' : 'Models and methods'}
             sub={view === 'previous' ? 'Saved on this device.' : undefined}
-            onBack={() => setView('lab')}
+            onBack={backToLab}
           />
         </div>
+        <div className="mb-3">{notice}</div>
         {view === 'previous' ? <PreviousRuns onReplay={onReplay} /> : <ModelsView titled={false} />}
       </div>
     );
@@ -174,18 +228,13 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
 
   const question = (
     <div className="space-y-3">
-      {/* What the engine is today. It is off (EMERGING_WINNER_HAS_RUN), so nothing here says it scans. */}
-      <Notice
-        kind="caution"
-        headline="Built, not switched on"
-        lines={['It has not scored a real company.', 'It is not scanning the market.', engineNote]}
-      />
+      {notice}
 
       <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} running={phase === 'running'} />
 
       <ListCard label="More about the models">
-        <MenuRow name="Previous runs" onOpen={() => setView('previous')} />
-        <MenuRow name="Models and methods" onOpen={() => setView('methods')} />
+        <MenuRow name="Previous runs" onOpen={() => openView('previous')} />
+        <MenuRow name="Models and methods" onOpen={() => openView('methods')} />
         <MenuRow name="Why this model?" onOpen={() => setWhyOpen(true)} dialog />
       </ListCard>
 
@@ -205,7 +254,8 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
 
   return (
     <div className={`mx-auto w-full max-w-6xl pt-1 ${bottom}`}>
-      <div className="mb-3">
+      {/* Before a run the page is a reading page: heading and question centred, as the others are. */}
+      <div className={`mb-3 ${run ? '' : 'mx-auto max-w-xl'}`}>
         <PageHeader title="AI models" />
       </div>
 
@@ -235,7 +285,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
           </div>
         </div>
       ) : (
-        <div className="max-w-xl">{question}</div>
+        <div className="mx-auto max-w-xl">{question}</div>
       )}
 
       {phase === 'results' && run ? (
