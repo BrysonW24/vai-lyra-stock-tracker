@@ -4,7 +4,7 @@ import { Action, IconTile, ListCard, PlainRow, Tag } from '@/components/ScreenKi
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, Trash2, UserRound, UserX } from 'lucide-react';
+import { BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, Trash2, UserX } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -38,23 +38,6 @@ import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
 import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { NAME_MAX, emailProblem, nameProblem } from '@/components/forms/checks';
-
-function Panel({ icon: Icon, title, subtitle, children }: { icon: typeof UserRound; title: string; subtitle: string; children: React.ReactNode }) {
-  return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex items-center gap-3 border-b border-line p-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-blue-tint text-blue-info">
-          <Icon size={20} aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-body font-semibold text-ink">{title}</h2>
-          {subtitle && <p className="mt-1 text-sub text-ink-2">{subtitle}</p>}
-        </div>
-      </div>
-      <div className="p-4">{children}</div>
-    </section>
-  );
-}
 
 // One consistent sans face across every field so the form reads calm, not typewriter-bouncy. Genuinely
 // tabular data (tables, code, tickers) keeps font-mono elsewhere; prose inputs like name/email do not.
@@ -353,22 +336,24 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   }
 
   return (
-    // Data and privacy and AI are list screens, so they take the Account hub's centred column.
-    <div className={section === 'data' || section === 'ai' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
+    // Data and privacy, AI and the Profile form take the Account hub's centred column.
+    <div className={section === 'data' || section === 'ai' || section === 'profile' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
       <PageHeader title={sectionHeader.title}
         sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
       <div className="space-y-2.5">
         {section === 'profile' && (
-        <Panel icon={UserRound} title="Profile" subtitle="Choose how you appear in Lyra.">
+        // account-profile.html: the form alone in one card, the page title above it, one primary button.
+        <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
+          <p className="mb-3 text-sub text-ink-2">Choose how you appear in Lyra.</p>
           <div className="space-y-2.5">
             <div>
               <label className={labelClass}>Your icon</label>
-              <div className="mt-0.5 flex items-center gap-2.5">
+              <div className="mt-1 flex flex-col items-center gap-1.5 text-center">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
-                <label className="relative grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-2xl">
+                <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-3xl">
                   <span aria-hidden>{profile.avatarEmoji || '🦎'}</span>
                   <input
                     ref={emojiInputRef}
@@ -443,13 +428,13 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 </select>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="grid gap-1 pt-1">
               <Action block onClick={commitProfile}>Save profile</Action>
               <SavedTick show={profileSaved} />
             </div>
             {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
           </div>
-        </Panel>
+        </section>
         )}
 
 
