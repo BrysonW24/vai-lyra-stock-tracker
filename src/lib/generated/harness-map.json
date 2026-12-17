@@ -482,7 +482,6 @@
         "src/lib/insider-flow.ts",
         "src/lib/intelligence.ts",
         "src/lib/intelligence-live.ts",
-        "src/lib/interest.ts",
         "src/lib/ipos.ts",
         "src/lib/ipos-live.ts",
         "src/lib/macro-context.ts",

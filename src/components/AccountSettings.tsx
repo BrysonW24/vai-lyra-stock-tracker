@@ -1,37 +1,33 @@
 'use client';
 
-import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Check, ClipboardPaste, Database, Download, Eye, KeyRound, Lock, ShieldCheck, Trash2, UserRound, UserX } from 'lucide-react';
+import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, KeyRound, Trash2, UserX } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
-  DEFAULT_LOCK,
   DEFAULT_PROFILE,
   REGIONS,
   type AiSettings,
   type AccountProfile,
-  type LockSettings,
   clearAllLocalData,
   CLEAR_LOCAL_LABEL,
-  hashPin,
   loadAi,
   loadAgent,
-  loadLock,
   loadProfile,
   saveAi,
   saveAgent,
-  saveLock,
   saveProfile,
   withoutAiKey,
 } from '@/lib/account';
 import { DELETE_ACCOUNT_PROMPT } from '@/lib/account-delete-prompt';
 import { KeepActivitySwitch } from '@/components/account/KeepActivitySwitch';
+import { AdvancedSettings } from '@/components/account/AdvancedSettings';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
-import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
 import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -41,23 +37,6 @@ import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
 import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { NAME_MAX, emailProblem, nameProblem } from '@/components/forms/checks';
-
-function Panel({ icon: Icon, title, subtitle, children }: { icon: typeof UserRound; title: string; subtitle: string; children: React.ReactNode }) {
-  return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex items-center gap-3 border-b border-line p-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-blue-tint text-blue-info">
-          <Icon size={20} aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-body font-semibold text-ink">{title}</h2>
-          {subtitle && <p className="mt-1 text-sub text-ink-2">{subtitle}</p>}
-        </div>
-      </div>
-      <div className="p-4">{children}</div>
-    </section>
-  );
-}
 
 // One consistent sans face across every field so the form reads calm, not typewriter-bouncy. Genuinely
 // tabular data (tables, code, tickers) keeps font-mono elsewhere; prose inputs like name/email do not.
@@ -113,6 +92,7 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title
 };
 
 export function AccountSettings({ section }: { section: SettingsSection }) {
+  if (section === 'advanced') return <AdvancedSettings />;
   if (section !== 'notifications') return <PersonalSettings section={section} />;
   const solo = !isSupabaseConfigured();
   return (
@@ -153,18 +133,13 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
           }
       : SECTION_HEADERS[section];
   const [profile, setProfile] = useState<AccountProfile>(DEFAULT_PROFILE);
-  const [lock, setLock] = useState<LockSettings>(DEFAULT_LOCK);
 
   const [profileSaved, setProfileSaved] = useState(false);
   const [aiSaved, setAiSaved] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
   const [profileProblems, setProfileProblems] = useState<{ name?: string | null; email?: string | null }>({});
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
-  const [pin, setPin] = useState('');
-  const [pinConfirm, setPinConfirm] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
   const [lockNote, setLockNote] = useState<string | null>(null);
-  const [botInterest, setBotInterest] = useState(false);
   const [agentActions, setAgentActions] = useState(false);
   const [serverDeleteBusy, setServerDeleteBusy] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState<string | null>(null);
@@ -202,8 +177,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   useEffect(() => {
     setProfile(loadProfile());
     setAi(loadAi());
-    setLock(loadLock());
-    setBotInterest(loadInterest().tradingBot);
     setAgentActions(loadAgent().actionsEnabled);
   }, []);
 
@@ -227,17 +200,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
       alive = false;
     };
   }, []);
-
-  function toggleBotInterest(checked: boolean) {
-    setBotInterest(checked);
-    saveInterest({ tradingBot: checked });
-    if (checked && !soloMode) {
-      void registerInterest(
-        'Trading bot (paper trading)',
-        loadProfile().email,
-      );
-    }
-  }
 
   function toggleAgentActions(checked: boolean) {
     setAgentActions(checked);
@@ -326,49 +288,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     }
   }
 
-  async function enablePin() {
-    setPinError(null);
-    if (!/^\d{4,6}$/.test(pin)) {
-      setPinError('PIN must be 4-6 digits.');
-      return;
-    }
-    if (pin !== pinConfirm) {
-      setPinError('PINs do not match.');
-      return;
-    }
-    const pinHash = await hashPin(pin);
-    const next: LockSettings = { enabled: true, pinHash };
-    if (!saveLock(next)) {
-      setPinError('Could not save the PIN on this device. Check browser storage permissions.');
-      return;
-    }
-    setLock(next);
-    setPin('');
-    setPinConfirm('');
-    setLockNote('Local lock enabled. You will be asked for this PIN when Lyra opens on this device.');
-    setTimeout(() => setLockNote(null), 4000);
-  }
-
-  function disablePin() {
-    const next: LockSettings = { enabled: false, pinHash: null };
-    if (!saveLock(next)) {
-      setPinError('Could not update the local lock. Check browser storage permissions.');
-      return;
-    }
-    setLock(next);
-    setPin('');
-    setPinConfirm('');
-    setPinError(null);
-    setLockNote('Local lock removed.');
-    setTimeout(() => setLockNote(null), 3000);
-  }
-
   function wipeEverything() {
     setClearOpen(false);
     clearAllLocalData();
     setProfile(DEFAULT_PROFILE);
     setAi(DEFAULT_AI);
-    setLock(DEFAULT_LOCK);
     setLockNote('All local data cleared.');
     setTimeout(() => setLockNote(null), 3000);
   }
@@ -398,22 +322,24 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   }
 
   return (
-    // Data and privacy is a list screen, so it takes the Account hub's centred column.
-    <div className={section === 'data' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
+    // Data and privacy, AI and the Profile form take the Account hub's centred column.
+    <div className={section === 'data' || section === 'ai' || section === 'profile' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
       <PageHeader title={sectionHeader.title}
         sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
       <div className="space-y-2.5">
         {section === 'profile' && (
-        <Panel icon={UserRound} title="Profile" subtitle="Choose how you appear in Lyra.">
+        // account-profile.html: the form alone in one card, the page title above it, one primary button.
+        <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
+          <p className="mb-3 text-sub text-ink-2">Choose how you appear in Lyra.</p>
           <div className="space-y-2.5">
             <div>
               <label className={labelClass}>Your icon</label>
-              <div className="mt-0.5 flex items-center gap-2.5">
+              <div className="mt-1 flex flex-col items-center gap-1.5 text-center">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
-                <label className="relative grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-2xl">
+                <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-3xl">
                   <span aria-hidden>{profile.avatarEmoji || '🦎'}</span>
                   <input
                     ref={emojiInputRef}
@@ -488,109 +414,76 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 </select>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="grid gap-1 pt-1">
               <Action block onClick={commitProfile}>Save profile</Action>
               <SavedTick show={profileSaved} />
             </div>
             {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
           </div>
-        </Panel>
+        </section>
         )}
 
-        {section === 'advanced' && (
-        <Panel icon={Lock} title="Device lock" subtitle={
-            soloMode
-              ? 'A light lock for this browser only. Not account-level security.'
-              : 'A light lock for this browser only. It is not how you sign in, and it is not account-level security.'
-          }>
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs">
-              <ShieldCheck size={14} className={lock.enabled ? 'text-positive' : 'text-ink-3'} />
-              <span className={lock.enabled ? 'text-positive' : 'text-ink-3'}>
-                {lock.enabled ? 'PIN lock is ON for this device' : 'PIN lock is off'}
-              </span>
-            </div>
-
-            {lock.enabled ? (
-              <button type="button" onClick={disablePin} className="inline-flex items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15">
-                Turn off PIN lock
-              </button>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass} htmlFor="acct-pin">Set PIN</label>
-                    <input
-                      id="acct-pin"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      type="password"
-                      maxLength={6}
-                      className={inputClass}
-                      value={pin}
-                      placeholder="4-6 digits"
-                      onChange={(event) => setPin(event.target.value.replace(/\D/g, ''))}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass} htmlFor="acct-pin-confirm">Confirm PIN</label>
-                    <input
-                      id="acct-pin-confirm"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      type="password"
-                      maxLength={6}
-                      className={inputClass}
-                      value={pinConfirm}
-                      placeholder="Repeat"
-                      onChange={(event) => setPinConfirm(event.target.value.replace(/\D/g, ''))}
-                    />
-                  </div>
-                </div>
-                <Action block onClick={enablePin}>
-                  <KeyRound aria-hidden size={18} /> Enable PIN lock
-                </Action>
-              </>
-            )}
-
-            {pinError && <p className="text-xs text-negative">{pinError}</p>}
-            <p className="text-xs leading-relaxed text-ink-dim">
-              The PIN is stored as a one-way hash in this browser only. If you forget it, you can reset from the lock screen - that clears local data, it does not recover the PIN.
-            </p>
-          </div>
-        </Panel>
-        )}
 
         {section === 'ai' && !canChangeAiSettings && (
-          <Panel icon={BrainCircuit} title="AI assistance" subtitle="">
-            {signedIn === null ? (
-              <p role="status" className="text-sm text-ink-2">Checking your sign-in…</p>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-sm text-ink-2">Sign in to change AI settings on this site.</p>
-                <Action href="/auth/login" wide>Sign in</Action>
-              </div>
-            )}
-          </Panel>
+          <ListCard title="AI assistance">
+            <li className="py-2.5">
+              {signedIn === null ? (
+                <p role="status" className="text-sm text-ink-2">Checking your sign-in…</p>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-ink-2">Sign in to change AI settings on this site.</p>
+                  <Action href="/auth/login" wide>Sign in</Action>
+                </div>
+              )}
+            </li>
+          </ListCard>
         )}
 
         {section === 'ai' && canChangeAiSettings && (
         <div id="ai-settings" className="scroll-mt-4">
-          <Panel
-            icon={BrainCircuit}
-            title="AI assistance"
-            subtitle={statusSettled ? aiHosting.panelSubtitle : ''}
-          >
-            <div className="space-y-2.5">
-              {statusSettled && (
-                <p className="text-xs leading-relaxed text-ink-2" data-testid="ai-plain-line">
-                  Lyra explains in plain English.{' '}
-                  {freeAnswers ? 'A key of your own is optional.' : effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+          {/* account-ai.html: who answers first, then the one real switch, then the own-key form
+              behind one row. The form stays in the page (a fold, not a sheet) so it is always there. */}
+          <ListCard title="AI assistance">
+            {statusSettled && (
+              <li className="flex items-start gap-3 border-b border-line py-2.5">
+                <IconTile icon={BrainCircuit} group="learn" row />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-medium text-ink" data-testid="ai-plain-line">
+                    <span className="block">Lyra explains in plain English.</span>
+                    <span className="block">
+                      {freeAnswers ? 'A key of your own is optional.' : effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">{aiHosting.panelSubtitle}</span>
+                </span>
+              </li>
+            )}
+
+            {/* The kit's switch row, with two muted lines where SwitchRow keeps one. */}
+            <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-2">
+              <div className="min-w-0 flex-1 text-xs leading-snug text-ink-3">
+                <p className="text-body font-medium text-ink">AI actions (confirm-to-act)</p>
+                <p>
+                  When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
                 </p>
-              )}
-              <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
-                <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
-                <div className="mt-2.5 space-y-2.5">
+                {/* Undo is refused when the holding has since changed too much to put back (#1120). */}
+                <p>Lyra never changes your data on its own, and never trades.</p>
+                <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
+              </div>
+              <Toggle checked={agentActions} onChange={toggleAgentActions} label="AI actions (confirm-to-act)" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+            </li>
+
+            <li>
+              <details className="group" open={!effectiveHosted || undefined}>
+                <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
+                  <IconTile icon={KeyRound} group="desk" row />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-semibold leading-6 text-ink">Advanced</span>
+                    <span className="block text-xs text-ink-3">Choose a different AI or use your own key.</span>
+                  </span>
+                  <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 transition group-open:rotate-180" />
+                </summary>
+                <div className="space-y-2.5 pb-3">
               <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                 <div className="min-w-0">
                   <label className={labelClass} htmlFor="acct-provider">Model</label>
@@ -700,44 +593,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     : `Your key stays in this browser and is only used for ${PROVIDER_META[ai.provider].label} requests - never committed or stored by Lyra.`}
               </p>
 
-              <label className="flex cursor-pointer items-start gap-2 rounded-cell border border-line bg-chrome p-2.5">
-                <input
-                  type="checkbox"
-                  checked={botInterest}
-                  onChange={(event) => toggleBotInterest(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-blue-focus"
-                />
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-[12px] font-semibold text-ink-title">Trading bot (paper)</span>
-                    <span className="rounded-full border border-pending/30 bg-blue-tint px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] text-pending">Coming soon</span>
-                  </span>
-                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">
-                    {soloMode
-                      ? 'Remember this preference on this device. Solo does not submit it or enrol an account in a beta.'
-                      : 'Let Lyra paper-trade your portfolio behind an approval gate - never live. Tick to register interest and join the beta.'}
-                  </span>
-                </span>
-              </label>
                 </div>
               </details>
-
-              <label className="flex cursor-pointer items-start gap-2 rounded-cell border border-line bg-chrome p-2.5">
-                <input
-                  type="checkbox"
-                  checked={agentActions}
-                  onChange={(event) => toggleAgentActions(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-blue-focus"
-                />
-                <span className="min-w-0">
-                  <span className="text-[12px] font-semibold text-ink-title">AI actions (confirm-to-act)</span>
-                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">
-                    When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one. Lyra never changes your data on its own, never trades, and every action can be undone.
-                  </span>
-                </span>
-              </label>
-            </div>
-          </Panel>
+            </li>
+            {/* The practice account already exists, so this row goes to it (Lyra-comms, 17 Dec). */}
+            <PlainRow name="Practice account" href="/paper-bot" icon={Bot} group="practice" chevron />
+          </ListCard>
         </div>
         )}
 
