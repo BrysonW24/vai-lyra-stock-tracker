@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+/**
+ * /usage drawn as account-usage.html (17 Dec): one figure, four rows, one list of pages with bars, and
+ * Clear behind a sheet. Layout only: every page stays one tap away and Clear still clears.
+ */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { UsageDashboard } from '@/components/UsageDashboard';
+import { emptyUsage, recordSession, recordVisit, recordAiRequest } from '@/lib/usage';
+import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+
+const NOW = '2026-12-02T01:00:00.000Z';
+const PAGES: Array<[string, number]> = [
+  ['/', 41],
+  ['/watchlist', 22],
+  ['/portfolio', 17],
+  ['/ask', 9],
+  ['/radar', 5],
+  ['/flows', 2],
+];
+
+function seed() {
+  let rec = recordSession(recordSession(emptyUsage(NOW), NOW), NOW);
+  rec = recordAiRequest(rec, NOW);
+  for (const [surface, times] of PAGES) for (let i = 0; i < times; i += 1) rec = recordVisit(rec, surface, 60_000, NOW);
+  window.localStorage.setItem('lyra.usage.v1', JSON.stringify(rec));
+}
+
+beforeEach(() => installMemoryStorage());
+afterEach(cleanup);
+
+describe('/usage layout (account-usage.html)', () => {
+  it('leads with one figure and the date it counts from, then four rows', async () => {
+    seed();
+    render(<UsageDashboard />);
+    const figure = await screen.findByRole('region', { name: 'Time on Lyra' });
+    expect(figure.textContent).toContain('1h 36m');
+    expect(figure.textContent).toContain('Since 2 Dec, on this device');
+    const counts = screen.getByRole('region', { name: 'Your counts' });
+    const names = within(counts).getAllByRole('listitem').map((row) => row.textContent);
+    expect(names[0]).toMatch(/^Sessions2/);
+    expect(names.slice(1).map((name) => name?.replace(/[\d.]+.*$/, ''))).toEqual(['Average session', 'Questions asked', 'Pages used']);
+  });
+
+  it('lists four pages with bars against the most used, and opens the rest with See all', async () => {
+    seed();
+    render(<UsageDashboard />);
+    const list = await screen.findByRole('region', { name: 'Pages you use most' });
+    let rows = within(list).getAllByRole('link');
+    expect(rows).toHaveLength(4);
+    expect(rows[0].textContent).toContain('41 visits');
+    expect(rows[1].textContent).not.toContain('visits');
+    const bars = rows.map((row) => (row.querySelector('[aria-hidden] > span') as HTMLElement).style.width);
+    expect(bars).toEqual(['100%', '54%', '41%', '22%']);
+    fireEvent.click(within(list).getByRole('button', { name: 'See all 6' }));
+    rows = within(list).getAllByRole('link');
+    expect(rows).toHaveLength(6);
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual(['/', '/watchlist', '/portfolio', '/ask', '/radar', '/flows']);
+    fireEvent.click(within(list).getByRole('button', { name: 'Show fewer' }));
+    expect(within(list).getAllByRole('link')).toHaveLength(4);
+  });
+
+  it('asks before clearing, keeps everything on Keep it, and starts again from zero on Clear', async () => {
+    seed();
+    render(<UsageDashboard />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear my activity' }));
+    const sheet = screen.getByRole('dialog', { name: 'Clear your activity?' });
+    expect(sheet.textContent?.replace(/\s+/g, ' ')).toContain('The counts start again from zero.');
+    expect(sheet.textContent?.replace(/\s+/g, ' ')).toContain('Your holdings and watchlist are not touched.');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.localStorage.getItem('lyra.usage.v1')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear my activity' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear my activity' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText('No activity yet')).toBeTruthy();
+  });
+
+  it('shows the kit empty state with one way home, and the source line', async () => {
+    render(<UsageDashboard />);
+    const empty = await screen.findByRole('region', { name: 'No activity yet' });
+    expect(within(empty).getByRole('link', { name: 'Go to Home' }).getAttribute('href')).toBe('/');
+    expect(screen.queryByRole('button', { name: 'Clear my activity' })).toBeNull();
+    expect(screen.getByText(/Kept in this browser, never sent/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('/account/how-it-works');
+  });
+});
