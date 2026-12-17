@@ -17,6 +17,7 @@ import {
   ipoCategoryLabel,
   isSpacUnit,
   ipoStatusClass,
+  ipoStatusLabel,
   offerPriceLabel,
   type IpoCompany,
   type IpoCategory,
@@ -128,11 +129,13 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   }, [rows, headingSort]);
 
   // Listed means trading. A priced deal has its terms set and has not traded, so it waits with Upcoming.
+  // A past listing the provider never confirmed is neither Upcoming nor Recent: it waits in its own list, with its words.
+  const notConfirmed = useMemo(() => sortedAll.filter((i) => i.status === 'unconfirmed'), [sortedAll]);
   // Recent is the last 90 days; older listings sit behind Show all. They are grouped first (last 90 days, then Earlier),
   // and the chosen sort and blank-check shells last keep their order inside each group, so Earlier is one block with nothing recent under it.
   const windowStart = useMemo(() => new Date(Date.parse(`${todayHere(new Date(), zone)}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10), [zone]);
   const phoneRows = useMemo(() => {
-    if (tab === 'upcoming') return sortedAll.filter((i) => i.status !== 'recent');
+    if (tab === 'upcoming') return sortedAll.filter((i) => i.status !== 'recent' && i.status !== 'unconfirmed');
     const traded = sortedAll.filter((i) => i.status === 'recent');
     return [...traded.filter((i) => i.ipoDate >= windowStart), ...traded.filter((i) => i.ipoDate < windowStart)];
   }, [sortedAll, tab, windowStart]);
@@ -143,7 +146,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const SECTOR_ORDER: IpoCategory[] = ['mega_cap_platform', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech', 'uncategorised'];
   const present = new Set(all.map((i) => i.category));
   const categories: (IpoCategory | 'all')[] = ['all', ...SECTOR_ORDER.filter((c) => present.has(c))];
-  const statuses: (IpoStatus | 'all')[] = ['all', 'recent', 'priced', 'upcoming'];
+  const statuses: (IpoStatus | 'all')[] = ['all', 'recent', 'priced', 'upcoming', 'unconfirmed'];
 
   // Rotating stat-tile faces - derived once from the full set (3 sides per tile).
   const upcomingIpos = all.filter((i) => i.status === 'upcoming');
@@ -154,8 +157,10 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const profitableIpos = profitKnown.filter((i) => i.profitable || (i.netIncomeUsdM ?? 0) > 0);
   const sectorCount = new Set(all.map((i) => i.category).filter((c) => c !== 'uncategorised')).size;
   const spacCount = all.filter(isSpacUnit).length;
+  const notConfirmedCount = all.filter((i) => i.status === 'unconfirmed').length;
   const trackedDetail = [
     sectorCount === 0 ? 'No sector data yet' : `${sectorCount} ${sectorCount === 1 ? 'sector' : 'sectors'} covered`,
+    notConfirmedCount > 0 ? `${notConfirmedCount} more not confirmed` : null,
     spacCount > 0 ? `${spacCount} ${spacCount === 1 ? 'is a SPAC unit' : 'are SPAC units'}` : null,
   ].filter(Boolean).join(' · ');
   // The largest KNOWN valuation; with none known there is no top row, not an arbitrary first one.
@@ -180,7 +185,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     {
       key: 'tracked',
       faces: [
-        { label: 'Tracked IPOs', value: all.length.toString(), detail: trackedDetail, tone: 'text-ink' },
+        { label: 'Tracked IPOs', value: (all.length - notConfirmedCount).toString(), detail: trackedDetail, tone: 'text-ink' },
         { label: 'Priced', value: pricedIpos.length.toString(), detail: 'Terms set, not trading', tone: 'text-blue-info' },
         { label: 'Top 5 value', value: billions(top5ValM), detail: 'Five largest combined', tone: 'text-ink-title' },
       ],
@@ -355,7 +360,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           {/* h-11 on mobile = the 44px touch floor; sm+ returns to the dense 24px row. */}
           <div className="ml-auto flex w-full flex-nowrap gap-1 font-mono sm:w-auto">
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
-              {statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All status' : s}</option>)}
+              {statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All status' : ipoStatusLabel(s)}</option>)}
             </select>
             <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'All sectors' : ipoCategoryLabel(c)}</option>)}
@@ -413,8 +418,8 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                       </div>
                     </div>
                   </td>
-                  <td className="px-2 py-2 xl:px-3">{writtenDay(ipo.ipoDate)}</td>
-                  <td className="px-2 py-2 xl:px-3"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
+                  <td className="px-2 py-2 xl:px-3">{ipo.status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : writtenDay(ipo.ipoDate)}</td>
+                  <td className="px-2 py-2 xl:px-3"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipoStatusLabel(ipo.status)}</span></td>
                   <td className="px-2 py-2 xl:px-3">{offerPriceLabel(ipo, formatCurrency)}</td>
                   <td className="px-2 py-2 xl:px-3">{billions(ipo.proceedsUsdM)}</td>
                   <td className="px-3 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
@@ -443,12 +448,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                   <div className="min-w-0">
                     <p className="md:truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
-                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {writtenDay(ipo.ipoDate)}</p>
+                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : writtenDay(ipo.ipoDate)}</p>
                     {isSpacUnit(ipo) && <SpacChip />}
                     {source === 'sample' && <ExampleChip />}
                   </div>
                 </div>
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipoStatusLabel(ipo.status)}</span>
               </div>
               {/* Only the figures Lyra has: a missing one is left out of the line, not printed as a dash (uplift). */}
               {(() => {
@@ -467,6 +472,19 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             </Fragment>
           ))}
         </div>
+        {tab === 'recent' && notConfirmed.length > 0 && (
+          <div className="hidden border-t border-line max-md:block" aria-label="Not confirmed listings">
+            <p className="px-3 pt-3 text-xs uppercase tracking-[0.1em] text-ink-3">Not confirmed</p>
+            <div className="divide-y divide-line">
+              {notConfirmed.map((ipo) => (
+                <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
+                  <p className="font-mono font-semibold text-ink">{ipo.companyName}</p>
+                  <p className="font-mono text-xs text-ink-3">{ipo.symbol} · Expected {writtenDay(ipo.ipoDate)}, not confirmed</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {!phoneAll && phoneRows.length > phoneShown.length && (
           <div className="hidden border-t border-line p-3 max-md:block">
             <Action quiet wide onClick={() => setPhoneAll(true)}>
