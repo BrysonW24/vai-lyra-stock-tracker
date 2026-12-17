@@ -290,6 +290,21 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.439.0  2026-12-17  Data and privacy: the new layout
+0.438.0  2026-12-17  Links go where the setting is
+0.437.0  2026-12-17  Withdrawn IPOs stop looking like they are coming
+0.436.0  2026-12-17  Who supplies whom: the new layout
+0.435.0  2026-12-17  Briefing rows show the takeaway; News stops showing a made-up buzz score
+0.434.0  2026-12-17  Findings: examples marked first, short rows, and an opened finding that reads top to bottom
+0.433.0  2026-12-17  Theme pages: investor activity from real filings
+0.432.0  2026-12-17  Rising names: a test run, said first, and a short list that opens
+0.431.0  2026-12-17  Today's scan: open a name to see why it scored
+0.430.1  2026-12-17  Company figures: Show all and a clearer failed read
+0.430.0  2026-12-17  How Lyra works, one section at a time
+0.429.0  2026-12-17  Trade log: a trade in another currency takes the right amount from your cash
+0.428.0  2026-12-17  IPO rows write the day out, and older listings sit under Earlier
+0.427.0  2026-12-17  Connections map: the new layout
+0.426.0  2026-12-17  Updates and Saved agree with the ticker pages
 0.425.0  2026-12-17  An opened IPO listing reads at a glance
 0.424.0  2026-12-17  Investor Radar opens short
 0.423.0  2026-12-17  Appearance has its own page
@@ -899,7 +914,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(608 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(623 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
