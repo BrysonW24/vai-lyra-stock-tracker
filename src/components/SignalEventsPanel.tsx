@@ -15,7 +15,8 @@ import {
   RSI_OVERSOLD,
   type SignalEventStory,
 } from '@/lib/signal-events';
-import { formatSignedNumber, formatSignedPercent } from '@/lib/format';
+import { formatSignedPercent } from '@/lib/format';
+import { changeText } from '@/lib/score-words';
 
 const TONE_CHIP: Record<'pos' | 'neg' | 'warn', string> = {
   pos: 'border-positive/40 bg-positive-tint text-positive',
@@ -136,13 +137,13 @@ export function SignalEventsPanel({ signals }: { signals: SignalRow[] }) {
                 >
                   <p className="text-[11px] leading-snug text-ink-2">{story.meta.behaviour}</p>
                   <p className="mt-0.5 font-mono text-[10px] text-ink-3">
-                    {story.priceMovePct === 0 && story.scoreMove === 0 ? null : (
+                    {story.priceMovePct === 0 && (story.scoreMove === 0 || story.scoreMove === null) ? null : (
                       <>
                         Since the event:{' '}
                         <span className={story.priceMovePct >= 0 ? 'text-positive' : 'text-negative'}>
                           {formatSignedPercent(story.priceMovePct)}
                         </span>{' '}
-                        price · score {formatSignedNumber(story.scoreMove, 0)} ·{' '}
+                        price{story.scoreMove === null ? '' : ` · score ${changeText(story.scoreMove)}`} ·{' '}
                       </>
                     )}
                     {ageLabel(story.ageHours)} · {Math.ceil(story.hoursRemaining)}h left

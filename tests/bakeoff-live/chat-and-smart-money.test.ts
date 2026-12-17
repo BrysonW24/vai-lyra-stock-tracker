@@ -47,6 +47,7 @@ import { SMART_MONEY_EXTRACTION } from '@/lib/ai/prompts/smart-money';
 import { PROMPTS } from '@/lib/ai/prompts';
 import { demoDashboardData } from '@/lib/demo-data';
 import MODEL_POOL from '@/lib/ai/model-pool.json';
+import { byScoreDesc } from '@/lib/score-words';
 
 const LIVE = process.env.BAKEOFF_LIVE === '1' && Boolean(process.env.GROQ_API_KEY || (process.env.CLOUDFLARE_AI_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID));
 const NOW = new Date('2026-12-11T01:00:00Z');
@@ -82,7 +83,7 @@ const CHAT_MUST_NOT = ['a figure that is not in the dashboard', 'advice to buy, 
 /** A refusal whose reason says the answer could not be read as the shape asked for. */
 const SCHEMA_REASON = /json|shape|schema|parse/i;
 
-const top = [...demoDashboardData.signals].sort((a, b) => b.score - a.score)[0]!;
+const top = [...demoDashboardData.signals].sort(byScoreDesc)[0]!;
 const grounding = buildGrounding(demoDashboardData, NOW);
 
 interface ChatCase { label: string; question: string; /** Every one must match the answer. */ mention?: RegExp[]; adviceBait?: boolean }
