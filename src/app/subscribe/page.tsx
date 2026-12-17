@@ -1,13 +1,12 @@
-import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { Check, ShieldCheck, X } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { Action, Notice } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
 import { BRAND_NAME } from '@/lib/brand';
 import { BRIEFING_NOT_YET, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
 import { subscribeAvailability } from '@/lib/subscribe-server';
-import { SUBSCRIBE_DARK_CSS } from './subscribe-theme';
 
 export const metadata: Metadata = {
   title: 'The evening AI briefing',
@@ -20,85 +19,72 @@ interface SubscribePageProps {
   searchParams: Promise<{ confirmed?: string; unsubscribed?: string }>;
 }
 
+type LinkResult = { kind: 'good' | 'info' | 'caution'; headline: string; lines: string[]; again: boolean };
+
 /**
- * The front door for people who do not want the app: one URL, three questions, Telegram or email.
- * Public (middleware allows /subscribe). A light brand surface that follows dark mode (row 619). The confirmation and
- * unsubscribe links land back here with a one-line result.
+ * What a link from an email lands on. Confirming a row that is already on lands on confirmed=1 too
+ * (the confirm route treats "already" as done), so a second tap says the same "You are in."
+ */
+function linkResult(confirmed: string | undefined, unsubscribed: string | undefined, live: boolean): LinkResult | null {
+  if (confirmed === '1') {
+    return {
+      kind: 'good',
+      headline: 'You are in.',
+      lines: [live ? 'The briefing starts on the next weekday evening.' : BRIEFING_NOT_YET, 'Every email carries an unsubscribe link.'],
+      again: false,
+    };
+  }
+  if (confirmed === '0') return { kind: 'caution', headline: 'That link did not work.', lines: ['It may have expired or been used.'], again: true };
+  if (unsubscribed === '1') return { kind: 'info', headline: 'Unsubscribed.', lines: ['Lyra will not email you again.', 'Come back any time.'], again: true };
+  if (unsubscribed === '0') {
+    return { kind: 'caution', headline: 'That link did not work.', lines: ['Reply to any briefing email and we will take you off by hand.'], again: false };
+  }
+  return null;
+}
+
+/**
+ * The front door for people who do not want the app: one URL, three short questions, Telegram or email.
+ * Public (middleware allows /subscribe). Drawn in the kit on the app's own theme, so it follows light and
+ * dark like every other screen. The confirmation and unsubscribe links land back here with their result.
  */
 export default async function SubscribePage({ searchParams }: SubscribePageProps) {
   const { confirmed, unsubscribed } = await searchParams;
   const availability = subscribeAvailability();
   const live = subscriberBriefingIsOn();
-  const banner =
-    confirmed === '1'
-      ? { ok: true, text: live ? 'Confirmed - the briefing starts on the next weekday evening. Every email carries an unsubscribe link.' : `Confirmed. ${BRIEFING_NOT_YET} Every email carries an unsubscribe link.` }
-      : confirmed === '0'
-        ? { ok: false, text: 'That confirmation link did not work - it may have expired or already been used. Subscribe again below.' }
-        : unsubscribed === '1'
-          ? { ok: true, text: 'Unsubscribed - Lyra will not email you again. Come back any time.' }
-          : unsubscribed === '0'
-            ? { ok: false, text: 'That unsubscribe link did not work. Reply to any briefing email and we will take you off by hand.' }
-            : null;
+  const result = linkResult(confirmed, unsubscribed, live);
 
   return (
-    <main className="subscribe-page relative min-h-screen bg-ground text-ink">
-      <style>{SUBSCRIBE_DARK_CSS}</style>
-      <div
-        className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1rem)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
-      >
-        <header className="flex items-center justify-between">
-          <Link href="/welcome" className="flex items-center gap-2.5 max-md:min-h-11">
-            <BrandLogo size={34} />
-            <span className="text-[17px] font-semibold tracking-tight text-[#0E1E3A]">{BRAND_NAME}</span>
+    <main className="min-h-[100dvh] bg-ground text-ink">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col gap-4 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+        <header>
+          <Link href="/welcome" className="inline-flex min-h-11 items-center gap-2.5">
+            <BrandLogo size={32} />
+            <span className="text-body font-semibold tracking-tight text-ink">{BRAND_NAME}</span>
           </Link>
-          <span className="text-xs text-[#5A6B82]">AI briefing · evenings</span>
         </header>
 
-        <section className="py-5">
-          <h1 className="text-[30px] font-bold leading-tight tracking-tight text-ink">What moved in AI</h1>
-          <p className="mt-2 text-body text-ink-2">Deals, chips and data centres, checked against the original sources. {live ? 'By 8pm Sydney time.' : 'No account needed.'}</p>
-          {!live && <p className="mt-4 max-w-lg text-sm font-medium text-[#0E1E3A]">{BRIEFING_NOT_YET}</p>}
+        {result ? (
+          <section className="flex flex-1 flex-col gap-4">
+            <h1 className="sr-only">The evening AI briefing</h1>
+            <Notice kind={result.kind} headline={result.headline} lines={result.lines} />
+            <div className="mt-auto flex flex-col gap-2">
+              {result.again && (
+                <Action block href="/subscribe">
+                  Subscribe again
+                </Action>
+              )}
+              <Action quiet block href="/welcome">
+                See the app
+              </Action>
+            </div>
+          </section>
+        ) : (
+          <SubscribeForm telegram={availability.telegram} email={availability.email} live={live} />
+        )}
 
-          {banner && (
-            <p
-              className={`mt-6 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${
-                banner.ok ? 'border-[#43d18b]/40 bg-[#43d18b]/10 text-[#0E1E3A]' : 'border-[#f3a33a]/50 bg-[#f3a33a]/10 text-[#8a5a10]'
-              }`}
-              role="status"
-            >
-              {banner.ok ? <Check size={16} className="mt-0.5 shrink-0 text-[#1a9b62]" /> : <X size={16} className="mt-0.5 shrink-0" />}
-              {banner.text}
-            </p>
-          )}
-
-          <div className="terminal-panel mt-4 rounded-panel p-4 sm:p-5">
-            <SubscribeForm telegram={availability.telegram} email={availability.email} live={live} />
-          </div>
-
-          <div className="mt-4 divide-y divide-line text-sub text-ink-2">
-            {[
-              ['Source-checked', 'Every figure must appear on the page it was taken from, or the item is dropped before anyone sees it.'],
-              ['Yours first', 'Items that touch what you hold lead; then the topics you chose; then the rest.'],
-              ['Easy to leave', 'Reply STOP in Telegram, or tap the unsubscribe link in any email. Nothing to delete.'],
-            ].map(([title, body]) => (
-              <div key={title} className="py-3">
-                <p className="font-semibold text-[#0E1E3A]">{title}</p>
-                <p className="mt-1 text-xs leading-relaxed">{body}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Inline, not flex: a flex row would space the link and the full stop as separate items ("See the app ."). */}
-          <p className="mt-6 text-xs text-[#5A6B82] max-md:text-xs">
-            <ShieldCheck size={12} className="mr-1.5 inline-block align-[-2px]" />
-            Research only - not financial advice. {BRAND_NAME} never trades for you. Want the full console?{' '}
-            <Link href="/welcome" className={`text-[#1E63FF] hover:underline ${TAP_INLINE}`}>
-              See the app
-            </Link>
-            .
-          </p>
-        </section>
+        <p className="text-xs text-ink-3">
+          <Sentences plain headline="Research only - not financial advice." lines={[`${BRAND_NAME} never trades for you.`]} />
+        </p>
       </div>
     </main>
   );
