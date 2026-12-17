@@ -83,7 +83,7 @@ export default async function TwinPage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 text-ink xl:pb-6">
-        <PageHeader title="How you trade" sub={twin ? 'Learned from what you watch and practise' : 'Watchlist and practice trades'} backHref="/" />
+        <PageHeader title="How you trade" sub="Learned from what you watch and practise" backHref="/" />
         {twin?.hasEnoughData ? <Reflection twin={twin} /> : (
           <section className="terminal-panel rounded-panel">
             <EmptyState
