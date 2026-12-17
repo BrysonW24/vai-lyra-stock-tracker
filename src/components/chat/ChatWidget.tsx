@@ -113,6 +113,8 @@ interface ChatMessage {
   actionStatus?: 'proposed' | 'running' | 'done' | 'undone' | 'failed' | 'demo' | 'dismissed';
   /** Why it failed, when there is more to say than "try again". */
   actionError?: string;
+  /** A page that fixes why it failed, drawn as a link row. */
+  actionLink?: { href: string; label: string };
   undoId?: string;
   /** The share count and price the log took, once a trade is confirmed. */
   recorded?: { shares: number; price: number; currency?: string };
@@ -281,6 +283,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   /** Undos running now, by message index: a second tap must not replace the first one's message. */
   const runningUndos = useRef(new Set<number>());
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  /** A page the last answer points to (a chat reply cannot turn a path into a link). */
+  const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [input, setInput] = useState('');
   const [status, setStatus] = useState<Status>('idle');
@@ -427,6 +431,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         text?: string;
         reason?: string;
         suggestions?: string[];
+        link?: { href: string; label: string };
         rows?: AnswerRow[];
         action?: ProposedAction | null;
         figuresOnly?: boolean;
@@ -458,6 +463,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           },
         ]);
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : []);
+        setNextLink(data.link && data.link.href.startsWith('/') ? data.link : null);
         setStatus('idle');
       } else {
         setErrorReason(normaliseAiFailureReason(data.reason));
@@ -510,8 +516,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             ? { symbol, quantity, averageBuyPrice }
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares, price: tradePrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
-      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded' | 'actionNote'>;
+      const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string; code?: string };
+      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'actionLink' | 'recorded' | 'actionNote'>;
       if (data.ok) {
         const { quantity, fillPrice } = data.data ?? {};
         const recordedIn = (data.data as { currency?: string } | undefined)?.currency ?? tradeCurrency(symbol);
@@ -539,7 +545,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         // Configured deploy, signed out: accounts DO exist here, so "sign in to save" is right.
         outcome = { actionStatus: 'demo' };
       } else {
-        outcome = { actionStatus: 'failed', actionError: data.error === NOT_COVERED ? data.error : undefined };
+        outcome = data.code === 'currency_not_set'
+          ? { actionStatus: 'failed', actionError: "Your currency isn't set, so this trade was not logged.", actionLink: { href: '/onboarding?beat=capital&only=1', label: 'Set your currency' } }
+          : { actionStatus: 'failed', actionError: data.error === NOT_COVERED ? data.error : undefined };
       }
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, ...outcome } : x)));
     } catch {
@@ -728,9 +736,13 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             headline={type === 'log_trade' ? `Could not log the ${symbol} trade.` : `Could not add ${symbol}.`}
             lines={['Nothing changed.', m.actionError ?? 'Try again.']}
           />
-          <Action quiet wide onClick={() => runAction(i)}>
-            <RotateCcw size={ICON.small} /> Try again
-          </Action>
+          {m.actionLink ? (
+            <NextSteps steps={[{ kind: 'go', label: m.actionLink.label, href: m.actionLink.href }]} />
+          ) : (
+            <Action quiet wide onClick={() => runAction(i)}>
+              <RotateCcw size={ICON.small} /> Try again
+            </Action>
+          )}
         </div>
       );
     }
@@ -1026,10 +1038,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   </div>
                 ))}
 
-              {status === 'idle' && messages.length > 0 && suggestions.length > 0 && (
+              {status === 'idle' && messages.length > 0 && (suggestions.length > 0 || nextLink) && (
                 <div className="space-y-2">
                   <GroupLabel>Next</GroupLabel>
-                  <NextSteps steps={suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }))} />
+                  <NextSteps steps={[...suggestions.map((label) => ({ kind: 'ask' as const, label, onClick: () => void send(label) })), ...(nextLink ? [{ kind: 'go' as const, label: nextLink.label, href: nextLink.href }] : [])]} />
                 </div>
               )}
             </div>

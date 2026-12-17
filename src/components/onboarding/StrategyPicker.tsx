@@ -54,7 +54,7 @@ const PLAIN_SUMMARY: Record<string, string> = {
   'Trend Continuation': 'A stock already climbing steadily that looks likely to keep going.',
   'Breakout Watch': 'A stock coiling quietly near a key level that could break out soon.',
   'Overextended Risk': 'A stock that has run too hot and may be due for a pullback - a caution flag.',
-  'Earnings Caution': 'Looks strong, but earnings are near - wait until the dust settles.',
+  'High score, flat momentum': 'Scores well, but its momentum has gone flat for now.',
   'High Hype / Low Confirmation': 'Lots of buzz, but the numbers do not back it up yet - be patient.',
 };
 
@@ -517,7 +517,7 @@ const MATCH_LINES: Record<string, string> = {
   'Trend Continuation': 'A share that has been climbing steadily.',
   'Breakout Watch': 'A share moving in a narrow range near a key level.',
   'Overextended Risk': 'A caution flag for a share that rose unusually fast.',
-  'Earnings Caution': 'A strong setup with earnings due soon.',
+  'High score, flat momentum': 'A high score with RSI barely moving.',
   'High Hype / Low Confirmation': 'Lots of buzz, with little support from the numbers.',
 };
 

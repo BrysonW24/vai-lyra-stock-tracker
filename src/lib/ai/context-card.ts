@@ -153,7 +153,8 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
   if (events === null) unread.push('messages');
   if (feedback === null) unread.push('ratings');
 
-  const currency = (text(profile?.[0]?.base_currency) || 'USD').toUpperCase();
+  // Empty when the reader saved none: nothing is converted, and the card says the currency is not set.
+  const currency = text(profile?.[0]?.base_currency).toUpperCase();
   const cash = num(operator?.[0]?.cash_available);
   const maxWeight = positive(operator?.[0]?.max_position_size_pct);
 
@@ -191,6 +192,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
 
   const rates = new Map<string, Promise<number | null>>();
   const toReader = (from: string): Promise<number | null> => {
+    if (!currency) return Promise.resolve(null);
     if (from === currency) return Promise.resolve(1);
     if (!rates.has(from)) rates.set(from, deps.rate(from, currency).catch(() => null));
     return rates.get(from)!;

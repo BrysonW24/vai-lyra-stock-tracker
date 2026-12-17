@@ -9,6 +9,7 @@ import { SignalTable } from '@/components/SignalTable';
 import { demoDashboardData } from '@/lib/demo-data';
 import { formatCurrency } from '@/lib/format';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+import { byScoreDesc } from '@/lib/score-words';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -29,7 +30,7 @@ const phoneRows = (container: HTMLElement) =>
 describe('a radar row on a phone', () => {
   it('shows the status, the score and its change in points, and leaves the rest for the tap', () => {
     const { container } = render(<SignalTable signals={signals} />);
-    const top = [...signals].sort((a, b) => b.score - a.score)[0];
+    const top = [...signals].sort(byScoreDesc)[0];
     const row = phoneRows(container)[0];
     expect(row.textContent).toContain(top.symbol);
     expect(row.textContent).toContain(top.companyName);
@@ -42,7 +43,7 @@ describe('a radar row on a phone', () => {
   it('puts the price beside the company name, 12px, where only the name may be cut', () => {
     const { container } = render(<SignalTable signals={signals} />);
     const rows = phoneRows(container);
-    const sorted = [...signals].sort((a, b) => b.score - a.score);
+    const sorted = [...signals].sort(byScoreDesc);
     rows.slice(0, 3).forEach((row, at) => {
       const price = row.querySelector('[data-price]') as HTMLElement;
       expect(price.textContent).toContain(`Price ${formatCurrency(sorted[at].close)}`);
@@ -114,7 +115,7 @@ describe('the radar filters on a phone', () => {
 
     fireEvent.click(within(screen.getByRole('group', { name: 'Filter the radar on a phone' })).getByRole('button', { name: 'Delta > 8' }));
     expect(gloss()).toBe('Delta > 8: Names whose score rose by more than 8 points since the last scan.');
-    expect(phoneRows(container).length).toBe(Math.min(12, signals.filter((signal) => signal.scoreDelta > 8).length));
+    expect(phoneRows(container).length).toBe(Math.min(12, signals.filter((signal) => (signal.scoreDelta ?? 0) > 8).length));
 
     for (const chip of within(screen.getByRole('group', { name: 'Filter the radar on a phone' })).getAllByRole('button')) {
       fireEvent.click(chip);
@@ -186,7 +187,7 @@ describe('radar text on a phone', () => {
   it('has no text under 12px in the detail that opens from a row', () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false })));
     const { container } = render(<SignalTable signals={signals} />);
-    const top = [...signals].sort((a, b) => b.score - a.score)[0];
+    const top = [...signals].sort(byScoreDesc)[0];
     fireEvent.click(phoneRows(container)[0]);
     // The drawer is open: its title is the name that was tapped.
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(top.symbol);

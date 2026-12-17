@@ -213,7 +213,8 @@ describe('getDashboardData in live mode', () => {
     tables.portfolio_positions = { data: [position], error: null };
     tables.portfolio_signal_overlay = { data: [scoredOverlay('2020-01-02T00:00:00Z')], error: null };
     const [holding] = (await getDashboardData()).portfolio;
-    expect(holding).toMatchObject({ scanned: false, signalScore: 0 });
+    // No score, never a 0 one.
+    expect(holding).toMatchObject({ scanned: false, signalScore: null, scoreDelta: null });
   });
 
   it('reads a watch level set before a share split in the new shares, or not at all', async () => {

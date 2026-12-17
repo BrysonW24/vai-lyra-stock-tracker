@@ -106,3 +106,10 @@ def test_no_goal_or_an_unreadable_one_leaves_the_message_alone(override):
 def test_off_by_default(monkeypatch):
     monkeypatch.delenv("ENABLE_GOAL_STANDING")
     assert add_goal_standing(_repo(), "1h", "u1", BODY, NOW) == BODY
+
+
+@pytest.mark.parametrize("profiles", [[{"id": "u1", "base_currency": None}], [{"id": "u1", "base_currency": ""}], []])
+def test_no_saved_currency_is_never_read_as_us_dollars(profiles):
+    line = standing(_repo(profiles=profiles), "1h", "u1", NOW)
+    assert line == "Your goal: 50,000 (your currency is not set, so no total is compared with it)."
+    assert "US$" not in line and "A$" not in line

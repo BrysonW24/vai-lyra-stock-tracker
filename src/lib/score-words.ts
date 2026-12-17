@@ -1,0 +1,74 @@
+import type { ScoreBreakdown } from '@/types/scanner';
+
+/**
+ * One set of words for a score that may not exist, shared by every screen, update and AI grounding.
+ * A missing score is never 0, a first scan is never "+0" or "flat", and only a real 0 change is "no change".
+ */
+export const NO_SCORE_YET = 'no score yet';
+export const FIRST_SCAN = 'first scan';
+export const NO_CHANGE = 'no change';
+
+/** True for a score (or a change) the engine actually stored. */
+export function isKnown(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** "72", or "no score yet". */
+export function scoreText(score: number | null | undefined): string {
+  return isKnown(score) ? String(Math.round(score)) : NO_SCORE_YET;
+}
+
+/**
+ * The change since the last scan: "+3", "-2", "no change", "first scan" (nothing to compare with), or
+ * "no score yet" when the row has no score at all. Pass the score so a scoreless row never reads "first scan".
+ */
+export function changeText(delta: number | null | undefined, score?: number | null): string {
+  if (score !== undefined && !isKnown(score)) return NO_SCORE_YET;
+  if (!isKnown(delta)) return FIRST_SCAN;
+  const whole = Math.round(delta);
+  if (whole === 0) return NO_CHANGE;
+  return whole > 0 ? `+${whole}` : `-${Math.abs(whole)}`;
+}
+
+/** "score 72 +3", "score 72, no change", "score 72, first scan", or "no score yet": one phrase for lists and grounding. */
+export function scorePhrase(score: number | null | undefined, delta: number | null | undefined): string {
+  if (!isKnown(score)) return NO_SCORE_YET;
+  const change = changeText(delta, score);
+  return change === FIRST_SCAN || change === NO_CHANGE ? `score ${scoreText(score)}, ${change}` : `score ${scoreText(score)} ${change}`;
+}
+
+/** Sort by score, highest first; a row with no score goes last. */
+export function byScoreDesc<T extends { score: number | null }>(a: T, b: T): number {
+  return knownDesc(a.score, b.score);
+}
+
+/** Sort by change, biggest rise first; a first scan (or no score) goes last, never in the middle as a 0. */
+export function byChangeDesc<T extends { scoreDelta: number | null }>(a: T, b: T): number {
+  return knownDesc(a.scoreDelta, b.scoreDelta);
+}
+
+/** Compare two figures, highest first; a missing one (null) goes last. */
+export function knownDesc(a: number | null, b: number | null): number {
+  const knownA = isKnown(a);
+  const knownB = isKnown(b);
+  if (knownA && knownB) return b - a;
+  if (knownA) return -1;
+  if (knownB) return 1;
+  return 0;
+}
+
+/** The parts the engine stored, with missing ones left out (never handed on as a 0). */
+export function knownParts(breakdown: ScoreBreakdown): Partial<Record<keyof ScoreBreakdown, number>> {
+  const out: Partial<Record<keyof ScoreBreakdown, number>> = {};
+  for (const [key, value] of Object.entries(breakdown) as [keyof ScoreBreakdown, number | null][]) {
+    if (isKnown(value)) out[key] = value;
+  }
+  return out;
+}
+
+/** Scores by symbol, with scoreless rows left out: for maps that read a missing name as "not scored". */
+export function knownScores<T extends { symbol: string; score: number | null }>(rows: T[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const row of rows) if (isKnown(row.score)) out[row.symbol] = row.score;
+  return out;
+}

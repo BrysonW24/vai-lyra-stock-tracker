@@ -103,14 +103,14 @@ export function renderContextCard(card: ContextCard, timeZone: string = DEFAULT_
 
   if (card.holdings === null) lines.push('Holdings: could not be read just now. Do not say they have none.');
   else if (card.holdings.length) {
-    lines.push(`Holdings (values in ${card.currency}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns, timeZone)));
+    lines.push(`Holdings (values in ${card.currency || 'a currency that is not set'}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns, timeZone)));
   }
 
   const rules = (card.openRules ?? []).map(ruleLine).filter((line): line is string => line !== null);
   if (rules.length) lines.push('Their open rules:', ...rules.slice(0, MAX_LINES));
 
   if (card.goal) {
-    const money = (value: number) => formatCurrency(value, card.currency);
+    const money = (value: number) => (card.currency ? formatCurrency(value, card.currency) : `${formatCurrency(value, '')} (currency not set)`);
     const progress = card.goal.current !== null && card.goal.toGo !== null
       ? `, now at ${money(card.goal.current)} with cash (${card.goal.progressPct}%), ${money(card.goal.toGo)} to go`
       : ', progress unknown';

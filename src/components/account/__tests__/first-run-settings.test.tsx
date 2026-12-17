@@ -51,14 +51,16 @@ describe('V4-073: the schedule names its time zone beside the times', () => {
 });
 
 describe('V4-074: the AI screen leads with one plain line', () => {
-  it('keeps the vendor list, the key box and the "coming soon" tick box inside an Advanced fold', async () => {
+  it('keeps the vendor list and the key box inside an Advanced fold, with the practice account a row of its own', async () => {
     render(<AccountSettings section="ai" />);
     expect((await screen.findByTestId('ai-plain-line')).textContent).toMatch(/Lyra explains in plain English/);
     const fold = document.querySelector('details') as HTMLDetailsElement;
     expect(fold.querySelector('summary')?.textContent).toMatch(/^Advanced/);
     expect(within(fold).getByLabelText('Model')).toBeTruthy();
     expect(within(fold).getByLabelText(/API key/)).toBeTruthy();
-    expect(within(fold).getByText('Trading bot (paper)')).toBeTruthy();
+    // The "coming soon" bot switch turned nothing on, so a row to the practice account replaced it (Lyra-comms, 17 Dec).
+    expect(screen.queryByText('Trading bot (paper)')).toBeNull();
+    expect(screen.getByRole('link', { name: /Practice account/ }).getAttribute('href')).toBe('/paper-bot');
     // The confirm-to-act switch is a real choice, so it stays outside the fold.
     expect(within(fold).queryByText('AI actions (confirm-to-act)')).toBeNull();
     expect(screen.getByText('AI actions (confirm-to-act)')).toBeTruthy();
