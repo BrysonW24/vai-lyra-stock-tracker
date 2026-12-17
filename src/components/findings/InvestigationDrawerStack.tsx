@@ -5,9 +5,10 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { Action } from '@/components/ScreenKit';
 import { StateTag } from './FindingCard';
+import { DataLabel } from '@/components/phone/DataLabel';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
-import type { DrawerStackItem, Finding, FindingState } from '@/lib/findings/types';
+import { STATE_WORD, type DrawerStackItem, type Finding, type FindingState } from '@/lib/findings/types';
 import { loadAi } from '@/lib/account';
 import { buildAllowedMetrics, buildDefaultGenUIView, type GenUIView } from '@/lib/findings/genui';
 
@@ -32,11 +33,16 @@ interface Props {
   onLifecycleChange?: () => void;
   /** The opened finding links to the connections map; the map itself turns that off. */
   mapLink?: boolean;
+  /**
+   * A made-up example, not a finding for this reader. Every layer says so at its top, since a ?inv=
+   * link opens a layer with no list (and no list notice) behind it.
+   */
+  example?: boolean;
 }
 
 const confidenceTone: Record<string, string> = { high: 'text-positive', medium: 'text-accent', low: 'text-ink-3' };
 
-export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClose, enableLifecycle, onLifecycleChange, mapLink = true }: Props) {
+export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClose, enableLifecycle, onLifecycleChange, mapLink = true, example = false }: Props) {
   const isOpen = stack.length > 0 && Boolean(finding);
   const asideRef = useRef<HTMLElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -113,8 +119,9 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {example && <DataLabel kind="example" phrase="A made-up example, not a finding for you." />}
           {top.type === 'finding' && (
-            <FindingBody finding={finding} onPush={onPush} enableLifecycle={enableLifecycle} onLifecycleChange={onLifecycleChange} mapLink={mapLink} />
+            <FindingBody finding={finding} onPush={onPush} enableLifecycle={enableLifecycle} onLifecycleChange={onLifecycleChange} mapLink={mapLink} example={example} />
           )}
           {top.type === 'evidence' && <EvidenceBody finding={finding} evidenceId={top.id} onPush={onPush} />}
           {top.type === 'source_record' && <SourceRecordBody finding={finding} evidenceId={top.id} />}
@@ -149,12 +156,14 @@ function FindingBody({
   enableLifecycle,
   onLifecycleChange,
   mapLink = true,
+  example = false,
 }: {
   finding: Finding;
   onPush: (i: DrawerStackItem) => void;
   enableLifecycle?: boolean;
   onLifecycleChange?: () => void;
   mapLink?: boolean;
+  example?: boolean;
 }) {
   const s = finding.scores;
 
@@ -168,7 +177,7 @@ function FindingBody({
 
       <Section title="Status">
         <div className="flex flex-wrap items-center gap-2 text-sub text-ink-2">
-          <span>Found {shortDay(finding.createdAt)}</span>
+          {!example && <span>Found {shortDay(finding.createdAt)}</span>}
           <StateTag state={finding.state} />
         </div>
       </Section>
@@ -294,7 +303,8 @@ function FindingBody({
             See it on the connections map
           </Action>
         )}
-        {finding.symbol && (
+        {/* An example's ticker is made up, so there is no page to open. */}
+        {finding.symbol && !example && (
           <Action wide href={`/tickers/${finding.symbol}`}>
             Open {finding.symbol}
           </Action>
@@ -456,7 +466,8 @@ function RiskBody({ finding, riskId }: { finding: Finding; riskId: string }) {
 
 // ---- Lifecycle (promote / dismiss live findings) --------------------------------------------
 
-const LIFECYCLE_STATES: FindingState[] = ['Watchlist candidate', 'Deep research candidate', 'Paper-bot research queue', 'Review risk'];
+/** Every status a reader can set, Watching (the starting status) included, so a status can be set back. */
+const LIFECYCLE_STATES: FindingState[] = ['Monitor', 'Watchlist candidate', 'Deep research candidate', 'Paper-bot research queue', 'Review risk'];
 
 function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?: () => void }) {
   const [pending, setPending] = useState<string | null>(null);
@@ -509,7 +520,7 @@ function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?:
               finding.state === st ? 'border-blue-focus text-ink' : 'border-line text-ink-2 hover:border-line-strong'
             }`}
           >
-            {pending === st ? 'Saving...' : st}
+            {pending === st ? 'Saving...' : STATE_WORD[st]}
           </button>
         ))}
         <button

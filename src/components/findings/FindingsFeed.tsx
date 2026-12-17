@@ -54,7 +54,7 @@ function deriveTitle(finding: Finding | null, item: DrawerStackItem): string {
   return finding.risks.find((r) => r.id === item.id)?.label ?? item.id;
 }
 
-export function FindingsFeed({ findings, book }: { findings?: Finding[]; book?: BriefingBook }) {
+export function FindingsFeed({ findings, book, statusesUnavailable = false }: { findings?: Finding[]; book?: BriefingBook; /** Saved statuses could not be read, so dismissed findings may be back. */ statusesUnavailable?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -117,6 +117,13 @@ export function FindingsFeed({ findings, book }: { findings?: Finding[]; book?: 
           lines={['Lyra has no findings for you yet.', 'These examples show the shape of one.']}
         />
       )}
+      {isLive && statusesUnavailable && (
+        <Notice
+          kind="caution"
+          headline="Your saved statuses could not be loaded"
+          lines={['Findings you dismissed or set a status on may show here as new.', 'Reload in a minute.']}
+        />
+      )}
       <Chips label="Findings" value={filter} options={options} onChange={setSelection} />
       {!visible.length && <p role="status" className="text-sub text-ink-2">No findings for your names in this read.</p>}
       {visible.map(({ sec, findings }) => (
@@ -140,6 +147,7 @@ export function FindingsFeed({ findings, book }: { findings?: Finding[]; book?: 
         onBack={back}
         onClose={close}
         enableLifecycle={isLive}
+        example={!isLive}
         onLifecycleChange={() => {
           close();
           router.refresh();

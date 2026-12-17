@@ -3,20 +3,10 @@
 import { Tag } from '@/components/ScreenKit';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DataMark } from '@/components/phone/DataLabel';
-import type { Finding, FindingState } from '@/lib/findings/types';
-import { ChevronRight, FileSearch } from 'lucide-react';
+import { STATE_WORD, type Finding, type FindingState } from '@/lib/findings/types';
 
-/**
- * The words for a finding's research status, one per lifecycle state (`FindingState`), never more.
- * Review risk is the only one drawn in caution.
- */
-export const STATE_WORD: Record<FindingState, string> = {
-  Monitor: 'Watching',
-  'Watchlist candidate': 'Watchlist candidate',
-  'Deep research candidate': 'Research candidate',
-  'Paper-bot research queue': 'Queued for practice',
-  'Review risk': 'Risk',
-};
+export { STATE_WORD };
+import { ChevronRight, FileSearch } from 'lucide-react';
 
 export function StateTag({ state }: { state: FindingState }) {
   return <Tag kind={state === 'Review risk' ? 'caution' : 'info'}>{STATE_WORD[state]}</Tag>;
@@ -47,7 +37,7 @@ export function FindingCard({ finding, onOpen, sample = false }: { finding: Find
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
           {finding.symbol && <span className="font-mono text-xs font-semibold text-ink-2">{finding.symbol}</span>}
           <StateTag state={finding.state} />
-          {sample && <DataMark kind="sample" />}
+          {sample && <DataMark kind="example" />}
         </span>
       </span>
       <span className="shrink-0 text-right">

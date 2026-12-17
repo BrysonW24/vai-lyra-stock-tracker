@@ -3,6 +3,10 @@
   "highlights": [
     "When none of the findings are yours, an Example findings notice comes first and every example row carries the Sample mark.",
     "Each finding is one row with its company logo, its status in plain words and its score, and the groups read Government backed, Theme picking up and Funds buying.",
-    "An opened finding shows its status, scores, evidence and what could be wrong in one column, then See it on the connections map and Open, and every line is at least 12px."
+    "An opened finding shows its status, scores, evidence and what could be wrong in one column, then See it on the connections map and Open, and every line is at least 12px.",
+    "The example findings now use made-up companies, tickers and sources, so no sample names a real company.",
+    "An opened example says it is one on every layer, with no found date and no ticker link, even when it is opened from a shared link.",
+    "Status words are the same on the tags, the section labels and the Set status buttons, and a finding can be set back to Watching.",
+    "If your saved statuses cannot be read, the page says so instead of showing dismissed findings as new."
   ]
 }

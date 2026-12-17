@@ -41,16 +41,16 @@ describe('Findings, as drawn', () => {
     const notice = (screen.getByText('Example findings').closest('[role="status"]')!.textContent ?? '').replace(/\s+/g, ' ');
     expect(notice).toContain('Lyra has no findings for you yet.');
     expect(container.textContent!.indexOf('Example findings')).toBeLessThan(container.textContent!.indexOf(DEMO_FINDINGS[0]!.title));
-    // Every example row carries the Sample mark.
+    // Every example row carries the Example mark: the findings and their companies are made up.
     const rows = container.querySelectorAll('li button');
     expect(rows.length).toBe(DEMO_FINDINGS.length);
-    for (const row of rows) expect(row.querySelector('[data-mark="sample"]')).not.toBeNull();
+    for (const row of rows) expect(row.querySelector('[data-mark="example"]')).not.toBeNull();
   });
 
   it('shows no Example notice once the findings are the reader own, and names where they came from', () => {
     const { container } = render(<FindingsFeed findings={[finding]} />);
     expect(screen.queryByText('Example findings')).toBeNull();
-    expect(container.querySelector('[data-mark="sample"]')).toBeNull();
+    expect(container.querySelector('[data-mark="example"]')).toBeNull();
     expect(container.textContent).toContain('Built from your alerts.');
   });
 

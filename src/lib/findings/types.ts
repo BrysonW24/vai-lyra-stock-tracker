@@ -22,6 +22,19 @@ export type FindingState =
   | 'Paper-bot research queue'
   | 'Review risk';
 
+/**
+ * The words for a finding's research status, one per lifecycle state, printed everywhere a status is:
+ * the status tag, the Set status buttons, the filter chips and the section labels. The stored values
+ * (the keys) never change.
+ */
+export const STATE_WORD: Record<FindingState, string> = {
+  Monitor: 'Watching',
+  'Watchlist candidate': 'Watchlist candidate',
+  'Deep research candidate': 'Research candidate',
+  'Paper-bot research queue': 'Queued for practice',
+  'Review risk': 'Risk',
+};
+
 export type FindingType =
   | 'small_cap_discovery'
   | 'government_contract'
@@ -211,7 +224,7 @@ export type FeedSection =
 
 export const FEED_SECTION_LABELS: Record<FeedSection, string> = {
   top_signal: 'Top findings',
-  paper_bot_queue: 'Queued for practice',
+  paper_bot_queue: STATE_WORD['Paper-bot research queue'],
   government_backed: 'Government backed',
   accumulation: 'Funds buying',
   theme_acceleration: 'Theme picking up',
