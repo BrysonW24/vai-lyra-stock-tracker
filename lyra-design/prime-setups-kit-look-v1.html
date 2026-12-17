@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyra - Prime setups, kit look (mockup v1, not built)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background:#07090c; color:#eef3f8; font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; padding: 28px 16px 48px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 650; }
+  .intro { color:#9fb0c0; font-size: 13px; line-height: 1.55; margin: 6px 0 22px; max-width: 640px; }
+  .row { display:flex; gap: 28px; flex-wrap: wrap; align-items:flex-start; }
+  .col h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color:#77828e; margin-bottom: 10px; font-weight: 650; }
+  .phone { width: 375px; max-width: 100%; background:#080b0f; border:1px solid rgba(126,148,168,.18); border-radius: 28px; padding: 14px 12px 18px; }
+  /* kit card (SimpleSection) */
+  .card { background:#0d1218; border:1px solid rgba(126,148,168,.14); border-radius: 18px; padding: 4px 14px 8px; margin-bottom: 12px; }
+  .head { display:flex; align-items:center; gap: 10px; min-height: 52px; }
+  .tile { width: 32px; height: 32px; border-radius: 10px; display:grid; place-items:center; background: rgba(67,209,139,.12); color:#43d18b; font-size: 15px; flex: none; }
+  .title { font-size: 16px; font-weight: 650; line-height: 1.25; }
+  .sub { font-size: 12px; color:#8b98a5; line-height: 1.35; }
+  .grow { flex:1; min-width:0; }
+  .arrow { color:#77828e; font-size: 18px; min-width: 44px; min-height: 44px; display:grid; place-items:center; }
+  /* ticker row */
+  .tr { display:flex; align-items:center; gap: 10px; min-height: 64px; padding: 8px 0; border-top: 1px solid rgba(126,148,168,.12); }
+  .logo { width: 32px; height: 32px; border-radius: 99px; background:#1a232d; display:grid; place-items:center; font-size: 11px; font-weight: 700; color:#9fb0c0; flex:none; }
+  .sym { font-size: 15px; font-weight: 650; }
+  .why { font-size: 12.5px; color:#9fb0c0; line-height: 1.4; margin-top: 2px; }
+  .fig { text-align: right; flex: none; }
+  .score { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chg { font-size: 12px; color:#43d18b; }
+  .tag { display:inline-block; font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 99px; margin-right: 6px; }
+  .tag.prime { background: rgba(67,209,139,.14); color:#43d18b; border:1px solid rgba(67,209,139,.35); }
+  .tag.close { background: rgba(243,163,58,.12); color:#f3a33a; border:1px solid rgba(243,163,58,.35); }
+  .meter { display:inline-flex; gap: 3px; vertical-align: middle; margin-right: 6px; }
+  .meter i { width: 14px; height: 6px; border-radius: 3px; background:#243040; display:block; }
+  .meter i.on { background:#43d18b; }
+  .meter.amber i.on { background:#f3a33a; }
+  .conf { font-size: 12px; color:#9fb0c0; }
+  .group { font-size: 12px; font-weight: 650; color:#8b98a5; padding: 10px 0 2px; }
+  .foot { font-size: 12px; color:#77828e; padding: 8px 0 4px; border-top: 1px solid rgba(126,148,168,.12); }
+  .note { margin-top: 22px; font-size: 13px; color:#9fb0c0; line-height: 1.6; max-width: 640px; }
+  .note li { margin-left: 18px; margin-bottom: 4px; }
+  .old .tag, .old .conf { font-size: 10px; } .old { opacity: .75; }
+  .old .card { border-radius: 8px; }
+  .help { color:#8fbcf8; font-size: 13px; padding: 10px 0 4px; min-height: 44px; display:flex; align-items:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Prime setups - kit look (mockup v1)</h1>
+  <p class="intro">A picture for the founder to react to. Nothing here is built. Same engine, same words (tier, "N of 4 confirming", the plain reasons); only the look changes to the kit the rest of Home now uses: a card with an icon tile, rows at 64px tall, text 12px or larger, 44px taps. Names and numbers are examples.</p>
+
+  <div class="row">
+    <div class="col">
+      <h2>Proposed (kit look)</h2>
+      <div class="phone">
+        <div class="card">
+          <div class="head">
+            <div class="tile">&#9678;</div>
+            <div class="grow"><div class="title">Prime setups</div><div class="sub">3 worth a look, 4 closing in</div></div>
+            <div class="arrow" aria-hidden="true">&#8250;</div>
+          </div>
+          <div class="group">Worth a look now</div>
+          <div class="tr">
+            <div class="logo">AMD</div>
+            <div class="grow">
+              <div class="sym">AMD <span class="tag prime">Prime</span></div>
+              <div class="conf"><span class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>4 of 4 confirming</div>
+              <div class="why">RSI 44 rising · MACD turning up · Vol 1.6x</div>
+            </div>
+            <div class="fig"><div class="score">86</div><div class="chg">+9 points</div></div>
+          </div>
+          <div class="tr">
+            <div class="logo">MU</div>
+            <div class="grow">
+              <div class="sym">MU <span class="tag prime">Prime</span></div>
+              <div class="conf"><span class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>3 of 4 confirming</div>
+              <div class="why">RSI 51 rising · MACD turning up · Vol 1.2x</div>
+            </div>
+            <div class="fig"><div class="score">81</div><div class="chg">+4 points</div></div>
+          </div>
+          <div class="group">Closing in</div>
+          <div class="tr">
+            <div class="logo">INTC</div>
+            <div class="grow">
+              <div class="sym">INTC <span class="tag close">Closing in</span></div>
+              <div class="conf"><span class="meter amber"><i class="on"></i><i class="on"></i><i></i><i></i></span>2 of 4 confirming</div>
+              <div class="why">MACD turning up · Vol 1.1x. Rising, not a setup yet.</div>
+            </div>
+            <div class="fig"><div class="score">63</div><div class="chg">+6 points</div></div>
+          </div>
+          <div class="help">How the 4 checks work</div>
+          <div class="foot">Flags structure and momentum, never a buy or sell instruction. Research only.</div>
+        </div>
+      </div>
+    </div>
+    <div class="col old">
+      <h2>Today (for comparison)</h2>
+      <div class="phone">
+        <div class="card">
+          <div class="head"><div class="grow"><div class="title" style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b98a5">Prime setups</div><div class="sub" style="font-size:11px">The strongest confirming setups now, and the names closing in to watch.</div></div><span class="conf">7 flagged</span></div>
+          <div class="tr" style="min-height:0"><div class="grow"><div class="sym" style="font-size:12px">AMD 86 +9 <span class="tag prime">PRIME</span> <span class="conf">4/4 CONFIRMING</span></div><div class="why" style="font-size:11px">RSI 44 rising · MACD turning up · Vol 1.6x</div></div></div>
+          <div class="tr" style="min-height:0"><div class="grow"><div class="sym" style="font-size:12px">MU 81 +4 <span class="tag prime">PRIME</span> <span class="conf">3/4 CONFIRMING</span></div><div class="why" style="font-size:11px">RSI 51 rising · MACD turning up · Vol 1.2x</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <ul class="note">
+    <li><b>Tier</b> is a tag, green Prime or amber Closing in, 12px, with the same words as today.</li>
+    <li><b>"N of 4 confirming"</b> becomes a four-segment meter plus the words, so it reads without the slash.</li>
+    <li><b>Reasons</b> stay plain sentences under the name, the same strings the engine writes now. Nothing is added or reworded.</li>
+    <li><b>Score and change</b> sit on the right as "86" and "+9 points", the way Recent setup changes shows them.</li>
+    <li><b>Taps:</b> each row opens the setup drawer (44px high or more). The help link opens the existing help.</li>
+    <li><b>Decision for the founder:</b> a card on Home that shows the top few (as here, three of seven), with the full list on the radar, or keep the whole list on Home.</li>
+  </ul>
+</div>
+</body>
+</html>
