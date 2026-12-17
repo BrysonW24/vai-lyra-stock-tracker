@@ -6,6 +6,66 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.503.0] - 2026-12-18
+
+Easier to read and tap: economy, price chart, figure sources, the Simple and Full switch, and more.
+
+### Changed
+
+- The economy report and its verdict chips, the price chart, each figure's source note, the AI-written label and the Lyra memory list no longer use small print.
+- The economy release links, the Simple and Full switch, the all-columns button and the chart's interval buttons are full-size targets at every screen width.
+
+## [0.502.0] - 2026-12-18
+
+Home: Tip, Ask Lyra, date and weather and practice trading as short cards.
+
+### Changed
+
+- Tip of the day shows one finance fact, the same for everyone on the same day, with a quiet Next tip.
+- Ask Lyra is one card with one button that opens Ask, and says what asking costs: free, the hosted beta, or your own key.
+- Date and weather puts today's date as the title with your city and temperature under it, credits Open-Meteo, and says when no city is found.
+- Practice trading says paper money in named US dollars with the change since you started, and offers the first paper trade when there is none yet.
+
+## [0.501.0] - 2026-12-18
+
+Model Lab: the run, results and verdict are easier to read and tap.
+
+### Changed
+
+- The run steps, the ranked names, the open finding and the model verdict no longer use small print: every label, note and figure is full size.
+- Each step row, the run log button, the finding buttons and the links under a finding are full-size targets.
+
+## [0.500.1] - 2026-12-18
+
+Home and Portfolio use the currency you chose in your profile.
+
+### Changed
+
+- If you picked a base currency in your profile on this device, Home and Portfolio no longer say your currency isn't set.
+- If you chose one in Your money too, Your money wins.
+- Your money now starts on your profile's choice. Nothing already saved is changed.
+
+## [0.500.0] - 2026-12-18
+
+Setup: the strategy, watchlist and alerts steps are easier to read and tap.
+
+### Changed
+
+- The strategy picker, the watchlist step and the alerts step no longer use small print: every label, note and figure is full size.
+- Answer buttons, the Notify chips, the remove button and the score and time boxes are full-size targets.
+- A number the strategy box cannot take now says why in full-size type, on Strategy lab too.
+- Nothing you answer, and nothing that is saved, has changed.
+
+## [0.499.0] - 2026-12-18
+
+Home: World markets shows the recorded closes when no fresh board is stored.
+
+### Changed
+
+- The World markets card no longer says no closes were read when the stored board has simply expired.
+- It shows each region's last recorded close instead, each on its own day, and says they are recorded closes.
+- It still never reads the market itself, and says it could not read only when a read really failed.
+
 ## [0.498.0] - 2026-12-18
 
 Small text and taps: signal drawer, prime help, scan change, tips, lessons.
@@ -7468,7 +7528,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.498.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.503.0...HEAD
+[0.503.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.502.0...v0.503.0
+[0.502.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.501.0...v0.502.0
+[0.501.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.500.1...v0.501.0
+[0.500.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.500.0...v0.500.1
+[0.500.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.499.0...v0.500.0
+[0.499.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.498.0...v0.499.0
 [0.498.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.497.2...v0.498.0
 [0.497.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.497.1...v0.497.2
 [0.497.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.497.0...v0.497.1
