@@ -7,7 +7,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CatalystRadarHelp } from '@/components/CatalystRadarHelp';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
 import { Insight } from '@/components/Insight';
 import { PanelCarousel } from '@/components/PanelCarousel';
@@ -31,26 +30,21 @@ const FLOOR = 'max-sm:min-w-[28px]';
 
 describe('buttons are at least 28px wide on a phone', () => {
   it('the two help buttons', () => {
-    render(
-      <>
-        <PrimeSetupsHelp />
-        <CatalystRadarHelp />
-      </>,
-    );
+    render(<PrimeSetupsHelp />);
     // Row 605: each is now a 44px box everywhere (h-11/w-11, pinned to 44px), above the 28px floor.
-    for (const name of ['How the 4/4 confirmation works', 'How the catalyst priority works']) {
+    for (const name of ['How the 4/4 confirmation works']) {
       expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'w-11']));
     }
   });
 
   it('Previous and Next panel', () => {
     render(<PanelCarousel slides={[{ key: 'a', label: 'A', node: <p>a</p> }, { key: 'b', label: 'B', node: <p>b</p> }]} />);
-    // Phone standard 3: raised from the 28px floor to a 44px box on a phone, and so are the tabs.
+    // A 44px box on a phone and with touch, and the tabs too; 28px with a mouse from md up.
     for (const name of ['Previous panel', 'Next panel', 'A', 'B']) {
-      expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['max-sm:min-h-11']));
+      expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-7', 'md:[@media(pointer:coarse)]:min-h-11']));
     }
     for (const name of ['Previous panel', 'Next panel']) {
-      expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['max-sm:min-w-11']));
+      expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['min-w-11', 'md:min-w-7', 'md:[@media(pointer:coarse)]:min-w-11']));
     }
   });
 
@@ -70,6 +64,9 @@ describe('buttons are at least 28px wide on a phone', () => {
     render(<HoldingsMomentumBoard holdings={portfolio} signals={signals} tickers={tickers} />);
     const collapse = screen.getAllByRole('button', { name: /^(Collapse|Expand) [A-Z.]+$/ });
     expect(collapse.length).toBeGreaterThan(0);
-    expect(collapse[0].className).toContain(FLOOR);
+    // 44px on a phone and with touch, 28px with a mouse from md up (was 28px wide on a phone only).
+    expect(collapse[0].className.split(' ')).toEqual(
+      expect.arrayContaining(['h-11', 'w-11', 'md:h-7', 'md:w-7', 'md:[@media(pointer:coarse)]:h-11', 'md:[@media(pointer:coarse)]:w-11']),
+    );
   });
 });

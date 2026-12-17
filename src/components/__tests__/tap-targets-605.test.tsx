@@ -12,7 +12,6 @@ import { TAP } from '@/lib/tap';
 import { DualLauncher } from '@/components/DualLauncher';
 import { Insight } from '@/components/Insight';
 import { PrimeSetupsHelp } from '@/components/PrimeSetupsHelp';
-import { CatalystRadarHelp } from '@/components/CatalystRadarHelp';
 import { HelpDrawer } from '@/components/education/HelpDrawer';
 import { Explain } from '@/components/emerging-winner/EmergingWinnerView';
 import { ComparisonLab } from '@/components/comparison/ComparisonLab';
@@ -44,13 +43,8 @@ const byLabel = (label: string) => document.querySelectorAll(`[aria-label="${lab
 
 describe('help rings are 44px buttons, the ring drawn inside (row 605)', () => {
   it('radar and catalyst help: 44px button, 19px ring, margin given back', () => {
-    render(
-      <>
-        <PrimeSetupsHelp />
-        <CatalystRadarHelp />
-      </>,
-    );
-    for (const name of ['How the 4/4 confirmation works', 'How the catalyst priority works']) {
+    render(<PrimeSetupsHelp />);
+    for (const name of ['How the 4/4 confirmation works']) {
       const button = screen.getByRole('button', { name });
       hasAll(button, 'h-11 w-11 -m-[12.625px]');
       expect(classesOf(button)).not.toContain('border');
