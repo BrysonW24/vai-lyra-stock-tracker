@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { writtenDay } from '@/lib/local-day';
-import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel, noScenarioWords, usdMillionsWords, type IpoCompany } from '@/lib/ipos';
+import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel, noScenarioWords, SCENARIO_BAND_WORDS, usdMillionsWords, type IpoCompany } from '@/lib/ipos';
 import type { IpoSource } from '@/lib/ipos-live';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
@@ -128,7 +128,7 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
       {est ? (
         <div className="rounded-cell border border-pending/40 bg-pending/10 p-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pending">Model scenario · 12m</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pending">Price band</p>
             <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center font-mono text-xs">
@@ -136,6 +136,7 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
             <div><p className="text-xs uppercase text-ink-3">Base</p><p className="text-ink-title">{formatCurrency(est.basePrice)}</p></div>
             <div><p className="text-xs uppercase text-ink-3">Bull</p><p className="text-positive">{formatCurrency(est.bullPrice)}</p></div>
           </div>
+          <p data-testid="band-words" className="mt-2 text-xs leading-4 text-ink-2">{SCENARIO_BAND_WORDS}</p>
           <p className="mt-2 text-xs leading-4 text-ink-3">Research scenario only - a deterministic range, not a forecast, price target, or recommendation. Not financial advice.</p>
         </div>
       ) : (

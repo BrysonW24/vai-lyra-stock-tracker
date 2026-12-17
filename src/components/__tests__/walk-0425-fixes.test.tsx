@@ -62,3 +62,10 @@ describe('/investors', () => {
     expect(old[0].textContent).toMatch(/Old filing: the others are for 30 Sep 2026, this one is for 30 Sep 2025/);
   });
 });
+
+import { SCENARIO_BAND_WORDS } from '@/lib/ipos';
+describe('the band says what it is', () => {
+  it('is one sentence, not a forecast', () => {
+    expect(SCENARIO_BAND_WORDS).toBe('A fixed band around the offer price, moved a little by growth and profit. Not a forecast.');
+  });
+});

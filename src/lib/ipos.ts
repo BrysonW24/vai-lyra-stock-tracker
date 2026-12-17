@@ -116,6 +116,12 @@ export function noScenarioWords(ipo: Pick<IpoSeed, 'currentPrice' | 'offerPrice'
     : 'Lyra has no revenue, growth or profit figures for this listing, so it has nothing to base bear, base or bull cases on.';
 }
 
+/** Said beside the three prices: what they are, in one sentence. */
+export const SCENARIO_BAND_WORDS = [
+  'A fixed band around the offer price, moved a little by growth and profit.',
+  'Not a forecast.',
+].join(' ');
+
 function buildEstimate(s: IpoSeed): IpoModelEstimate | undefined {
   const ref = s.currentPrice ?? s.offerPrice;
   // No reference price -> no scenario: seeding from 0/NaN produced a $0.00 bear/base/
