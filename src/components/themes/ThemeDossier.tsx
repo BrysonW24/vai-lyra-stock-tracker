@@ -1,6 +1,7 @@
 'use client';
 
 import { Action, ListCard, Notice } from '@/components/ScreenKit';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -28,6 +29,8 @@ interface ThemeDossierProps {
   investors: Investor[];
   /** True when the stored filings could not be read: the hand-typed list is then NOT shown in their place. */
   investorsFailed?: boolean;
+  /** False on a site with no database: the filings are not connected, which is not the same as none naming this theme. */
+  filingsConnected?: boolean;
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
@@ -102,12 +105,20 @@ function RiskList({ risks }: { risks: string[] }) {
  * and risks. Research surface only - every number is a deterministic ranking.
  */
 /** "Q4 2025" for a period ending 2025-12-31. */
+/** The quarter before a period end: "Q3 2025" for a filing for the quarter ending 2025-12-31. */
+function quarterBefore(periodEnd: string | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})/.exec(periodEnd ?? '');
+  if (!m) return null;
+  const q = Math.ceil(Number(m[2]) / 3) - 1;
+  return q >= 1 ? `Q${q} ${m[1]}` : `Q4 ${Number(m[1]) - 1}`;
+}
+
 function quarterOf(periodEnd: string | undefined): string | null {
   const m = /^(\d{4})-(\d{2})/.exec(periodEnd ?? '');
   return m ? `Q${Math.ceil(Number(m[2]) / 3)} ${m[1]}` : null;
 }
 
-export function ThemeDossier({ theme, nodes, companies, events, investors: allInvestors, investorsFailed = false }: ThemeDossierProps) {
+export function ThemeDossier({ theme, nodes, companies, events, investors: allInvestors, investorsFailed = false, filingsConnected = true }: ThemeDossierProps) {
   // Only managers whose filing is stored are shown, each with its quarter. A hand-typed list is never passed off as a filing.
   const investors = allInvestors.filter((i) => i.source === 'sec');
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -353,9 +364,15 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
 
       {/* h) Investor activity */}
       {investorsFailed && (
-        <Notice kind="trouble" headline="The investor filings did not load." lines={['Nothing is shown rather than something out of date.']} />
+        <DataUnavailable what="the investor filings" />
       )}
-      {!investorsFailed && investors.length > 0 && (
+      {!investorsFailed && !filingsConnected && (
+        <Notice kind="info" headline="Filings are not connected on this site." lines={['Investor activity appears here once they are.']} />
+      )}
+      {!investorsFailed && filingsConnected && investors.length === 0 && (
+        <Notice kind="info" headline="No stored filing names this theme's companies yet." lines={['Investor activity appears here when one does.']} />
+      )}
+      {!investorsFailed && filingsConnected && investors.length > 0 && (
         <>
           <section className="terminal-panel rounded-panel p-3">
             <SectionTitle title="Investor activity" meta={`${investors.length} tracked managers`} />
@@ -370,6 +387,9 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
                       <p className="min-w-0 text-xs text-ink-3">{investor.name}</p>
                       <p className="ml-auto shrink-0 font-mono text-xs uppercase tracking-[0.08em] text-ink-3">
                         {investor.filingType} · {quarterOf(investor.periodEnd) ?? investor.filingDate}
+                      </p>
+                      <p className="basis-full text-xs text-ink-3">
+                        New and added are against {quarterOf(investor.comparedWithPeriod) ?? quarterBefore(investor.periodEnd) ?? 'the filing before'}.
                       </p>
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">
@@ -389,6 +409,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
             </div>
           </section>
           <p className="text-xs leading-snug text-ink-3">{FILING_CAVEAT}</p>
+          <p className="text-xs leading-snug text-ink-3">Each manager&apos;s stored filing holds its 15 largest positions, so a name that is not listed may still be held.</p>
         </>
       )}
 

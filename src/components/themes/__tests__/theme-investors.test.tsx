@@ -20,14 +20,26 @@ describe('theme investor activity', () => {
     expect(screen.getByText(/13F · Q4 2025/)).toBeTruthy();
   });
 
-  it('leaves out hand-typed managers', () => {
+  it('leaves out hand-typed managers and says no stored filing names the theme', () => {
     dossier(typed.map((i) => ({ ...i, source: 'hand-typed' as const })));
     expect(screen.queryByText('Investor activity')).toBeNull();
+    expect(screen.getByText("No stored filing names this theme's companies yet.")).toBeTruthy();
+  });
+
+  it('says filings are not connected on a site with no database', () => {
+    render(<ThemeDossier theme={theme} nodes={[]} companies={[]} events={[]} investors={[]} filingsConnected={false} />);
+    expect(screen.getByText('Filings are not connected on this site.')).toBeTruthy();
+  });
+
+  it('names the quarter the changes are against, and says the list is the 15 largest', () => {
+    dossier([{ ...typed[0], source: 'sec' as const, periodEnd: '2025-12-31', filingType: '13F' }]);
+    expect(screen.getByText(/New and added are against Q3 2025/)).toBeTruthy();
+    expect(screen.getByText(/15 largest positions/)).toBeTruthy();
   });
 
   it('says the filings did not load, and shows no typed moves, on a failed read', () => {
     dossier([], true);
-    expect(screen.getByText('The investor filings did not load.')).toBeTruthy();
+    expect(screen.getByText('Data unavailable')).toBeTruthy();
     expect(screen.queryByText('Investor activity')).toBeNull();
   });
 });
