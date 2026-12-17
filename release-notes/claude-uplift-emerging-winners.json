@@ -1,0 +1,13 @@
+{
+  "title": "Rising names: a test run, said first, and a short list that opens",
+  "highlights": [
+    "Rising names starts with a test-run notice dated with the run, then how many names were ranked and how many passed the risk gates.",
+    "Each name is one compact row with its likeness score; tap it to see what drove the score, what it looks like, how far to trust it, and Open.",
+    "The risks, the full scorecard and the modelled outlook sit one row away inside an opened name, and every line is at least 12px.",
+    "The ranked count and the gate split now count the whole run, about 300 companies, not the first 200; if any part of a run cannot be read, the page says the run could not be loaded.",
+    "Runs are described as weekday nights, and a held-back name says the first risk gate it failed.",
+    "Rising names shows a run only once it has finished writing; a run still being written, or one that stopped part way, is passed over for the last finished run, shown with its own date.",
+    "With no complete run, the page says so and the queue is empty, rather than filling it with the illustrative names; the Model lab still labels its illustrative set.",
+    "A run with no names yet is treated as unfinished rather than as a run that ranked nobody, and when a newer run is passed over the page says so and shows the one before it."
+  ]
+}

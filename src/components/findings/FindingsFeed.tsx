@@ -1,6 +1,8 @@
 'use client';
 
 import { Chips } from '@/components/ScreenKitForms';
+import { GroupLabel, Notice, SourceLine } from '@/components/ScreenKit';
+import { FlaskConical } from 'lucide-react';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
 
@@ -52,7 +54,7 @@ function deriveTitle(finding: Finding | null, item: DrawerStackItem): string {
   return finding.risks.find((r) => r.id === item.id)?.label ?? item.id;
 }
 
-export function FindingsFeed({ findings, book }: { findings?: Finding[]; book?: BriefingBook }) {
+export function FindingsFeed({ findings, book, statusesUnavailable = false }: { findings?: Finding[]; book?: BriefingBook; /** Saved statuses could not be read, so dismissed findings may be back. */ statusesUnavailable?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -106,31 +108,37 @@ export function FindingsFeed({ findings, book }: { findings?: Finding[]; book?: 
 
   return (
     <div className="space-y-4 pb-28 xl:pb-6">
-      <p className="text-xs leading-snug text-ink-3">
-        {isLive ? (
-          <span className="inline-flex items-start gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1 text-positive">
-            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-positive" aria-hidden />
-            Live findings, projected from your alerts.
-          </span>
-        ) : (
-          <span className="inline-flex items-start gap-1.5 rounded-cell border border-line px-2 py-1 text-ink-3">
-            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-dim" aria-hidden />
-            Example findings. Live ones appear here as the scanner surfaces setups for you.
-          </span>
-        )}
-      </p>
+      {/* Examples come first on the screen, so nothing here reads as found for this person. */}
+      {!isLive && (
+        <Notice
+          kind="caution"
+          icon={FlaskConical}
+          headline="Example findings"
+          lines={['Lyra has no findings for you yet.', 'These examples show the shape of one.']}
+        />
+      )}
+      {isLive && statusesUnavailable && (
+        <Notice
+          kind="caution"
+          headline="Your saved statuses could not be loaded"
+          lines={['Findings you dismissed or set a status on may show here as new.', 'Reload in a minute.']}
+        />
+      )}
       <Chips label="Findings" value={filter} options={options} onChange={setSelection} />
       {!visible.length && <p role="status" className="text-sub text-ink-2">No findings for your names in this read.</p>}
       {visible.map(({ sec, findings }) => (
         <section key={sec}>
-          <h2 className="mb-1.5 text-xs uppercase tracking-[0.14em] text-ink-3">{FEED_SECTION_LABELS[sec]}</h2>
-          <div className="grid gap-1.5 md:grid-cols-2">
+          <GroupLabel>{FEED_SECTION_LABELS[sec]}</GroupLabel>
+          <ul className="terminal-panel mt-1 rounded-panel px-4">
             {findings.map((f) => (
-              <FindingCard key={f.id} finding={f} onOpen={openFinding} />
+              <li key={f.id} className="border-b border-line last:border-b-0">
+                <FindingCard finding={f} onOpen={openFinding} sample={!isLive} />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       ))}
+      {isLive && <SourceLine words="Built from your alerts." />}
 
       <InvestigationDrawerStack
         finding={activeFinding}
@@ -139,6 +147,7 @@ export function FindingsFeed({ findings, book }: { findings?: Finding[]; book?: 
         onBack={back}
         onClose={close}
         enableLifecycle={isLive}
+        example={!isLive}
         onLifecycleChange={() => {
           close();
           router.refresh();

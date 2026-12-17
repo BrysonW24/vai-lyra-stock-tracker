@@ -22,6 +22,19 @@ export type FindingState =
   | 'Paper-bot research queue'
   | 'Review risk';
 
+/**
+ * The words for a finding's research status, one per lifecycle state, printed everywhere a status is:
+ * the status tag, the Set status buttons, the filter chips and the section labels. The stored values
+ * (the keys) never change.
+ */
+export const STATE_WORD: Record<FindingState, string> = {
+  Monitor: 'Watching',
+  'Watchlist candidate': 'Watchlist candidate',
+  'Deep research candidate': 'Research candidate',
+  'Paper-bot research queue': 'Queued for practice',
+  'Review risk': 'Risk',
+};
+
 export type FindingType =
   | 'small_cap_discovery'
   | 'government_contract'
@@ -210,14 +223,14 @@ export type FeedSection =
   | 'watchlist_movement';
 
 export const FEED_SECTION_LABELS: Record<FeedSection, string> = {
-  top_signal: "Today's highest-signal findings",
-  paper_bot_queue: 'Paper-bot research queue',
-  government_backed: 'Government-backed discoveries',
-  accumulation: 'Insider / institutional accumulation',
-  theme_acceleration: 'Theme acceleration',
-  supply_chain_bottleneck: 'Supply-chain bottlenecks',
-  portfolio_impact: 'Portfolio-impacting findings',
-  watchlist_movement: 'Watchlist movement',
+  top_signal: 'Top findings',
+  paper_bot_queue: STATE_WORD['Paper-bot research queue'],
+  government_backed: 'Government backed',
+  accumulation: 'Funds buying',
+  theme_acceleration: 'Theme picking up',
+  supply_chain_bottleneck: 'Supply bottlenecks',
+  portfolio_impact: 'Your holdings',
+  watchlist_movement: 'Watchlist moves',
 };
 
 /** Tone colour for a finding state (dense dark aesthetic). Returns a Tailwind text class. */
