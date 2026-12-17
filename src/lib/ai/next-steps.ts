@@ -61,6 +61,8 @@ export interface NextStepsInput extends ReaderInterests {
   scanned?: string[];
   /** False when no model answers: a general question would only bring the same figures back. */
   general?: boolean;
+  /** The answer the steps sit under: a step asking for what it already gave is not offered. */
+  answered?: string;
 }
 
 const same = (text: string) => text.trim().toLowerCase().replace(/[?.!\s]+$/, '');
@@ -88,17 +90,38 @@ export function asksAgain(step: NextStep, question: string): boolean {
 }
 
 /**
- * The names an answer gives that got no name row, and why, as one sentence made by code: never a name
- * in the text with no row and no reason. `over` were past the row limit; `unscored` have no score.
+ * The names an answer gives that got no name row, said by code in plain words: every named stock has a
+ * row or is covered by this line. `strongOver` are strong setups past the row limit, `otherOver` other
+ * scored names past it, `unscored` names the scan has no score for. `restOnRadar` only when every one of
+ * those other names is on Radar: Solo's Radar lists the names it scored today, not every name in the read.
  */
-export function rowsNote(over: string[], unscored: string[], shown: number): string | null {
+export function rowsNote({ shown, strongOver, otherOver, unscored, restOnRadar }: { shown: number; strongOver: string[]; otherOver: string[]; unscored: string[]; restOnRadar: boolean }): string | null {
   const list = (names: string[]) => (names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-  const verb = (names: string[]) => (names.length === 1 ? 'has' : 'have');
-  const parts = [
-    over.length ? `The name rows show the first ${shown} names, so ${list(over)} ${verb(over)} none.` : '',
-    unscored.length ? `${list(unscored)} ${verb(unscored)} no name row because the scan has no score for ${unscored.length === 1 ? 'it' : 'them'} yet.` : '',
-  ].filter(Boolean);
-  return parts.length ? parts.join('\n') : null;
+  if (strongOver.length || otherOver.length) {
+    const head = `Scores are shown for the first ${shown}.`;
+    const rest = otherOver.length || unscored.length;
+    const where = restOnRadar ? 'the rest are on Radar' : 'the others have no row here';
+    if (!strongOver.length) return `${head} ${where.charAt(0).toUpperCase()}${where.slice(1)}.`;
+    const strong = `${list(strongOver)} ${strongOver.length === 1 ? 'is also a strong setup' : 'are also strong setups'}`;
+    return `${head} ${strong}${rest ? `; ${where}.` : '.'}`;
+  }
+  if (unscored.length) return `${list(unscored)} ${unscored.length === 1 ? 'has' : 'have'} no score from the scan yet.`;
+  return null;
+}
+
+/**
+ * What a fixed step asks for, as the answer would give it. A step whose answer the reply just gave is
+ * dropped (the walk of 18 Dec: an answer listing the strong setups, then "Which names are strong setups
+ * right now?" as the first next step).
+ */
+const LISTED: Array<[RegExp, RegExp]> = [
+  [/^Which names are strong setups/, /\bstrong setups?\b/i],
+  [/^What does the market look like/, /\bmiddle move\b|\b\d+ (?:closed higher|rose)\b/i],
+];
+
+/** True when `answer` already gives what `step` asks for. */
+export function alreadyAnswered(step: NextStep, answer: string): boolean {
+  return Boolean(answer.trim()) && LISTED.some(([text, given]) => text.test(step.text) && given.test(answer));
 }
 
 /** At most `limit` steps: the name just asked about first, then one per source. Changes turn by turn. */
@@ -113,7 +136,7 @@ export function nextSteps(input: NextStepsInput, limit = 3): NextStep[] {
 
   const just = input.asked?.at(-1) ?? '';
   const add = (step: NextStep) => {
-    if (out.length >= limit || asked.includes(same(step.text)) || asksAgain(step, just)) return false;
+    if (out.length >= limit || asked.includes(same(step.text)) || asksAgain(step, just) || alreadyAnswered(step, input.answered ?? '')) return false;
     if (out.some((other) => other.text === step.text) || (step.symbol && used.has(step.symbol))) return false;
     if (step.symbol) used.add(step.symbol);
     out.push(step);
