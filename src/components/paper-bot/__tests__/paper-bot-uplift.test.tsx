@@ -112,3 +112,19 @@ describe('the home paper strip win rate', () => {
     expect(rate()).toBe('67%');
   });
 });
+
+describe('the home paper strip', () => {
+  it('marks its equity as practice and keeps every label at 12px or more', async () => {
+    const { PaperBotStrip } = await import('../PaperBotStrip');
+    const { container } = render(<PaperBotStrip account={account as unknown as Parameters<typeof PaperBotStrip>[0]['account']} />);
+    expect(screen.getByText('Equity').textContent).toContain('Practice');
+    expect(container.querySelectorAll('[class*="text-[10px]"], [class*="text-[11px]"]')).toHaveLength(0);
+  });
+
+  it('keeps the first-trade invitation at 12px too', async () => {
+    const { PaperBotStrip } = await import('../PaperBotStrip');
+    const { container } = render(<PaperBotStrip account={{ ...account, fillCount: 0, openPositions: 0 } as unknown as Parameters<typeof PaperBotStrip>[0]['account']} />);
+    expect(screen.getByText(/Paper Bot/)).toBeTruthy();
+    expect(container.querySelectorAll('[class*="text-[10px]"], [class*="text-[11px]"]')).toHaveLength(0);
+  });
+});
