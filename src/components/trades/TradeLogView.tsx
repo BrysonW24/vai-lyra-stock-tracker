@@ -162,7 +162,9 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
           return;
         }
         await load();
-        setReversed({ id, symbol });
+        // Migration 115: undo says when it kept a lot the reader changed since, or did not bring back a removed one.
+        const note = typeof data.data?.note === 'string' ? data.data.note : undefined;
+        setReversed({ id, symbol, note });
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Undo failed.');
       } finally {
