@@ -2,7 +2,8 @@
   "title": "AI settings as one card",
   "highlights": [
     "Account > AI shows who answers first, then the confirm-to-act switch, then your own key behind one Advanced row.",
-    "The confirm-to-act and paper trading bot choices are switches now; they save exactly as before.",
-    "Every line keeps its words, one sentence to a line, in the Account hub's centred column."
+    "The confirm-to-act choice is a switch now; it saves exactly as before.",
+    "The paper trading bot switch is gone, because it turned nothing on; a Practice account row opens the practice account instead.",
+    "The confirm-to-act note now says an undo is refused once you have changed that holding too much to put it back."
   ]
 }

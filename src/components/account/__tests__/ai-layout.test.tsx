@@ -7,7 +7,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 import { loadAgent } from '@/lib/account';
-import { loadInterest } from '@/lib/interest';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -44,12 +43,13 @@ describe('AI layout', () => {
     expect(within(fold).getByRole('button', { name: 'Save AI settings' })).toBeTruthy();
   });
 
-  it('saves both switches the way the tick boxes did', async () => {
+  it('saves the confirm-to-act switch the way the tick box did, and opens the practice account from a row', async () => {
     await page();
     await act(async () => fireEvent.click(screen.getByRole('switch', { name: 'AI actions (confirm-to-act)' })));
     expect(loadAgent().actionsEnabled).toBe(true);
-    await act(async () => fireEvent.click(screen.getByRole('switch', { name: 'Trading bot (paper)' })));
-    expect(loadInterest().tradingBot).toBe(true);
-    expect(screen.getByText('Solo does not submit it or enrol an account in a beta.')).toBeTruthy();
+    // The bot switch is gone: no switch, nothing stored, nothing posted.
+    expect(screen.queryByRole('switch', { name: 'Trading bot (paper)' })).toBeNull();
+    expect(window.localStorage.getItem('lyra.interest.v1')).toBeNull();
+    expect(screen.getByRole('link', { name: /Practice account/ }).getAttribute('href')).toBe('/paper-bot');
   });
 });

@@ -1,10 +1,10 @@
 'use client';
 
-import { Action, IconTile, ListCard, PlainRow, Tag } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, PlainRow } from '@/components/ScreenKit';
 import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, Trash2, UserX } from 'lucide-react';
+import { Bot, BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, KeyRound, Trash2, UserX } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -28,7 +28,6 @@ import { AdvancedSettings } from '@/components/account/AdvancedSettings';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
-import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
 import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -141,7 +140,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const [profileProblems, setProfileProblems] = useState<{ name?: string | null; email?: string | null }>({});
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
   const [lockNote, setLockNote] = useState<string | null>(null);
-  const [botInterest, setBotInterest] = useState(false);
   const [agentActions, setAgentActions] = useState(false);
   const [serverDeleteBusy, setServerDeleteBusy] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState<string | null>(null);
@@ -179,7 +177,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   useEffect(() => {
     setProfile(loadProfile());
     setAi(loadAi());
-    setBotInterest(loadInterest().tradingBot);
     setAgentActions(loadAgent().actionsEnabled);
   }, []);
 
@@ -203,17 +200,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
       alive = false;
     };
   }, []);
-
-  function toggleBotInterest(checked: boolean) {
-    setBotInterest(checked);
-    saveInterest({ tradingBot: checked });
-    if (checked && !soloMode) {
-      void registerInterest(
-        'Trading bot (paper trading)',
-        loadProfile().email,
-      );
-    }
-  }
 
   function toggleAgentActions(checked: boolean) {
     setAgentActions(checked);
@@ -607,29 +593,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     : `Your key stays in this browser and is only used for ${PROVIDER_META[ai.provider].label} requests - never committed or stored by Lyra.`}
               </p>
 
-              <div className="flex min-h-[52px] items-center gap-3 border-t border-line pt-2.5">
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-body font-medium text-ink">Trading bot (paper)</span>
-                    <Tag>Coming soon</Tag>
-                  </span>
-                  {soloMode ? (
-                    <>
-                      <span className="block text-xs leading-snug text-ink-3">Remember this preference on this device.</span>
-                      <span className="block text-xs leading-snug text-ink-3">Solo does not submit it or enrol an account in a beta.</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="block text-xs leading-snug text-ink-3">Let Lyra paper-trade your portfolio behind an approval gate - never live.</span>
-                      <span className="block text-xs leading-snug text-ink-3">Switch it on to register interest and join the beta.</span>
-                    </>
-                  )}
-                </span>
-                <Toggle checked={botInterest} onChange={toggleBotInterest} label="Trading bot (paper)" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
-              </div>
                 </div>
               </details>
             </li>
+            {/* The practice account already exists, so this row goes to it (Lyra-comms, 17 Dec). */}
+            <PlainRow name="Practice account" href="/paper-bot" icon={Bot} group="practice" chevron />
           </ListCard>
         </div>
         )}
