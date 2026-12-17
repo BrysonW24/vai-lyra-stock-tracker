@@ -124,6 +124,9 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   }
   // The counts come from one news read (not the 120 stories below): high and medium relevance stories it matched to each name.
   const countedAt = Object.values(hypeMap).map((t) => t.computedAt ?? '').filter(Boolean).sort().at(-1);
+  const storyDays = feed.map((item) => Date.parse(item.publishedAt)).filter((t) => Number.isFinite(t)).sort((a, b) => a - b);
+  const dayOf = (t: number) => dayName(localDayIso(new Date(t), zone)).replace(/^\w+ /, '');
+  const storySpan = storyDays.length ? (dayOf(storyDays[0]) === dayOf(storyDays[storyDays.length - 1]) ? dayOf(storyDays[0]) : `${dayOf(storyDays[0])} to ${dayOf(storyDays[storyDays.length - 1])}`) : '';
   const countsLine = `Relevant stories in the last news read${countedAt ? ` (${dayName(localDayIso(new Date(countedAt), zone)).replace(/^\w+ /, '')})` : ''}, covering 7 days, so a name can have more than the newest stories listed below`;
   const talkedCard = hypeNames.length > 0 && (
     <>
@@ -138,7 +141,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
               <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{ticker.ticker}</span>
               <span className="shrink-0 text-right">
                 <span className="block font-mono text-body font-semibold text-ink">{ticker.recentCount}</span>
-                <span className="block text-xs text-ink-3">{ticker.recentCount === 1 ? 'story' : 'stories'}</span>
+                <span className="block text-xs text-ink-3">{ticker.recentCount === 1 ? 'story' : 'stories'}, 7 days</span>
               </span>
             </button>
           </li>
@@ -157,8 +160,12 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
       ) : null}
 
       <section className="terminal-panel rounded-panel p-4" aria-label="Stories in this read">
-        <HeadlineFigure label="Stories in this read" value={String(feed.length)}
-          note={`The newest ${feed.length}, ${feed.filter((item) => item.tickers.length).length} tagged to the names in them`} />
+        <HeadlineFigure label="Stories loaded below" value={String(feed.length)}
+          note={[
+            storySpan ? `The newest ${feed.length}, from ${storySpan}` : `The newest ${feed.length}`,
+            `${feed.filter((item) => item.tickers.length).length} tagged to the names in them`,
+            'Not the per-name counts, which cover 7 days',
+          ].join('; ')} />
       </section>
       <Chips label="Stories" value={scope} options={[
         {value: 'all', label: 'All'},
