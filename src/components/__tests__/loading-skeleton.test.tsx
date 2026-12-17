@@ -41,7 +41,8 @@ describe('the loading screen skeleton', () => {
     act(() => void vi.advanceTimersByTime(LOADING_PATIENCE_MS + 1));
     const notice = screen.getByText('Taking longer than usual.').closest('[role="status"]')!;
     expect(notice.className).toContain('bg-blue-tint');
-    expect(notice.textContent).toContain('Lyra may have just been updated.');
+    // Sentences joins the last words with a no-break space, so compare with whitespace folded.
+    expect(notice.textContent!.replace(/\s+/g, ' ')).toContain('Lyra may have just been updated.');
     expect(screen.getByRole('button', { name: 'Reload' }).className).toContain('w-full');
   });
 });
