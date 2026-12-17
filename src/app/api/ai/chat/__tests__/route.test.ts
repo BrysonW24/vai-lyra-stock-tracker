@@ -450,6 +450,16 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(reply.link).toEqual({ href: '/onboarding?beat=capital&only=1', label: 'Set your currency' });
   });
 
+  it('a buy declined for no currency offers only Set your currency, never a Do or Go for the scored name', async () => {
+    mocks.constraints = { baseCurrency: null };
+    expect((mocks.data as DashboardData).signals.some((signal) => signal.symbol === 'NVDA' && typeof signal.score === 'number')).toBe(true);
+    const reply = await ask('I bought 10 shares of NVDA at $180', { agentActions: true });
+    mocks.constraints = null;
+    expect(reply.link?.label).toBe('Set your currency');
+    expect(reply.goStep).toBeUndefined();
+    expect(reply.doStep).toBeUndefined();
+  });
+
   it('puts the typed share count and price on the card, whatever the quote says', async () => {
     mocks.quote = { valid: true, price: 200, currency: 'USD', symbol: 'NVDA' };
     const reply = await ask('I bought 10 shares of NVDA at $180');

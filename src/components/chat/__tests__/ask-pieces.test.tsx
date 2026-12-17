@@ -146,6 +146,15 @@ describe('the next steps under an answer', () => {
     expect(chips()).toEqual(['How is that scored?', 'What moved it?', 'What else scores well?']);
   });
 
+  it('a page the reply points to wins the Go slot over the name\'s page', async () => {
+    boot([{ ...ANSWER, link: { href: '/onboarding?beat=capital&only=1', label: 'Set your currency' } }]);
+    await ask('Tell me about ADBE');
+    await screen.findByText('ADBE scores 72 on the scan.');
+    expect(screen.getByRole('link', { name: 'Set your currency' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
+    expect(screen.queryByRole('link', { name: 'Open ADBE' })).toBeNull();
+    expect(chips()).toHaveLength(3);
+  });
+
   it('ignores a Do step that is anything but a watchlist add', async () => {
     boot([{ ...ANSWER, doStep: { type: 'log_trade', symbol: 'ADBE', label: 'Log a buy in ADBE' } }]);
     await ask('Tell me about ADBE');

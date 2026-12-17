@@ -677,12 +677,13 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const doStep = codeNext.doStep && openCard < 0 && !(soloMode && loadLocalWatchlist().some((item) => item.symbol === codeNext.doStep?.symbol))
     ? codeNext.doStep
     : undefined;
-  const goStep = codeNext.goStep ?? nextLink ?? undefined;
+  // A page the reply points to wins: it is the one step that helps (Set your currency on a declined trade).
+  const goStep = nextLink ?? codeNext.goStep;
   const asks: NextStep[] = suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }));
   const nextSteps = [
     asks[0],
     doStep ? ({ kind: 'do', label: doStep.label, icon: Star, onClick: () => offerDo(doStep) } satisfies NextStep) : asks[1],
-    // Go: the name's page, or a page the reply points to (such as Set your currency).
+    // Go: the page the reply points to, else the name's page.
     goStep ? ({ kind: 'go', label: goStep.label, icon: ArrowUpRight, href: goStep.href } satisfies NextStep) : doStep ? asks[1] : asks[2],
   ].filter((step): step is NextStep => Boolean(step));
 
