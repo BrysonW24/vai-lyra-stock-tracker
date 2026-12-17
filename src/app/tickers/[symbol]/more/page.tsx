@@ -41,7 +41,7 @@ const SOURCES = 'Yahoo Finance, Finnhub and SEC EDGAR';
 
 function BackToName({ symbol }: { symbol: string }) {
   return (
-    <Link href={`/tickers/${encodeURIComponent(symbol)}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-info">
+    <Link href={`/tickers/${encodeURIComponent(symbol)}`} prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-blue-info">
       <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
       Back to {symbol}
     </Link>
