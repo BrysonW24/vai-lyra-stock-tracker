@@ -223,7 +223,7 @@ describe('a skipped question stays reachable', () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, skipped: ['strategy', 'capital'] });
     window.history.replaceState(null, '', '/onboarding?beat=strategy&only=1');
     render(<OnboardingPage />);
-    for (const name of ['Weekly', 'Ride momentum', 'Some', 'Use this']) {
+    for (const name of ['Weekly', 'Balanced', 'Ride momentum', 'Some', 'Use this']) {
       fireEvent.click(await screen.findByRole('button', { name }));
     }
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
