@@ -6,6 +6,97 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.377.0] - 2026-12-17
+
+Reliable touch targets for switches.
+
+### Changed
+
+- Compact switches keep a 28-pixel track inside a 44-pixel touch target. Setup switches respond to taps above and below the track.
+
+## [0.376.0] - 2026-12-17
+
+The scout lists only its free sources, and memory limits hold everywhere.
+
+### Changed
+
+- The scout now lists 37 free sources. The 63 that needed a paid key or X access, and were never read, are gone, and How Lyra works counts the feeds from that list.
+- The limit of 40 remembered facts, and their one-year life, are now held by the database as well as the app.
+- The "Hourly digest" alert switch is gone: nothing ever sent an hourly digest. The daily digest is unchanged.
+- The nightly job no longer builds a score-component table that no screen or message read.
+
+## [0.375.0] - 2026-12-17
+
+Setup answers we cannot be sure of, asked once.
+
+### Changed
+
+- If your saved setup answers are exactly the five that used to arrive already picked, Lyra asks them once more with nothing picked. Save or skip and it will not ask again. Any other set of answers is left alone.
+
+## [0.374.0] - 2026-12-17
+
+A pull request that cannot run its checks is no longer read as clean.
+
+### Changed
+
+- A one-line readiness check (npm run pr-ready -- <number>) reports whether a pull request conflicts with main, which commit it is at, and every CI job result, and fails when a job is missing, unfinished or red.
+
+## [0.373.0] - 2026-12-17
+
+The pilot gates page now covers all five gates.
+
+### Changed
+
+- The operator page shows what is on record for gates four and five, and marks what is checked by hand
+
+## [0.372.0] - 2026-12-17
+
+The operator can see where the pilot gates stand.
+
+### Changed
+
+- A page for the operator shows the current numbers behind the first three pilot gates, or says there is not enough data yet
+- People used for testing can be marked so they are not counted as pilot readers
+
+## [0.371.0] - 2026-12-17
+
+Penny stocks have their own tick: shares under US$5.
+
+### Changed
+
+- Where you choose company sizes, in setup and when joining the Telegram circle, there is now a separate "Penny (under US$5 a share)" tick. It reads the share price, not the company value. "Micro" is now its own tick for companies worth under US$300 million. If you ticked the old "Penny / micro", you now have Micro only.
+- If you tick it, the radar opens with the shares under US$5 first and marks them, and your circle reads list the scanned names under US$5. When none are, the read says so.
+- The screen covers the names Lyra scans, and ASX prices are turned into US dollars at the day's rate. The briefing page is not ordered by it yet.
+
+## [0.370.0] - 2026-12-17
+
+A record of how calls turn out, for the owner.
+
+### Changed
+
+- Lyra now keeps each exit, trim or wait call its home screen shows the owner of this deployment, with the price at the time, and measures the price move 5, 20 and 60 trading days later.
+- The record is for the owner only, on the AI Ops page. Nothing changes for anyone else: no new screen, message or wording.
+
+## [0.369.0] - 2026-12-17
+
+Stored data says how each move was measured.
+
+### Changed
+
+- The market events table has a Measured column, so a name 15% under its 20-session high no longer reads as a 15% fall in one day.
+
+## [0.368.0] - 2026-12-17
+
+Lyra keeps what you open, search and ask, with a switch to turn it off.
+
+### Changed
+
+- With an account, Lyra now keeps the pages you open, your searches and your chat messages to make suggestions, unless you had switched that off. On Solo it keeps the tickers you open and search, in your browser.
+- A new switch under Account, Data and privacy turns it off at once, with a button to delete what was kept. You can also export it.
+- Tickers opened and searched are kept small: the newest 100, for up to 90 days.
+- Chat messages are capped too: your newest 200, and after 90 days only the newest 8.
+- Lyra now has plain words for what every scanned company does, such as chips, payments or cybersecurity, ready for the chat and screens to show.
+
 ## [0.367.0] - 2026-12-16
 
 A clearer view on your phone.
@@ -5792,7 +5883,17 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.367.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.377.0...HEAD
+[0.377.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.376.0...v0.377.0
+[0.376.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.375.0...v0.376.0
+[0.375.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.374.0...v0.375.0
+[0.374.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.373.0...v0.374.0
+[0.373.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.372.0...v0.373.0
+[0.372.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.371.0...v0.372.0
+[0.371.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.370.0...v0.371.0
+[0.370.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.369.0...v0.370.0
+[0.369.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.368.0...v0.369.0
+[0.368.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.367.0...v0.368.0
 [0.367.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.366.0...v0.367.0
 [0.366.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.365.0...v0.366.0
 [0.365.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.364.0...v0.365.0
