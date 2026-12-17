@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Sentences } from '@/components/Sentences';
 
 /**
  * Where setup finishes for someone whose account already holds an alert choice (muted, quiet, custom or
@@ -19,7 +20,7 @@ export function AlertsKeptNotice({ status, onDone }: { status: string; onDone: (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-4 py-8">
       <h1 className="text-xl font-semibold text-ink-title">Your setup is saved</h1>
       <p className="text-sm leading-relaxed text-ink-2" role="status">
-        {keptSentence(status)} Setup did not change them. You can change them in Notifications.
+        <Sentences headline={keptSentence(status)} lines={['Setup did not change them.', 'You can change them in Notifications.']} plain />
       </p>
       <Link
         href="/account/notifications"
