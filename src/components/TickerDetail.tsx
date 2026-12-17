@@ -13,7 +13,8 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { TickerLogo } from '@/components/TickerLogo';
-import { HeadlineFigure, Notice, Tag, kitLabelClass } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
+import { HeadlineFigure, ListCard, Notice, PlainRow, Tag, kitLabelClass } from '@/components/ScreenKit';
 import { FigureSource } from '@/components/FigureSource';
 import { SourceLink } from '@/components/SourceLink';
 import { yahooQuoteUrl } from '@/lib/source-urls';
@@ -22,7 +23,7 @@ import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
-import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, priceNote, priceText, readNotice, scoreText } from '@/lib/ticker-screen';
+import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, macdWord, priceNote, priceText, readNotice, scoreDrivers, scoreRead, scoreText } from '@/lib/ticker-screen';
 
 /**
  * The ticker page, drawn to its render (mockups/ticker.html, approved 13 Dec 2026): who, the price, the two
@@ -106,6 +107,7 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
   const shown = figuresShown(signal, mode);
   const score = scoreText(signal, mode);
   const tag = shown ? SCORE_TAG[signal.status] : undefined;
+  const read = scoreRead(signal, solo);
   return (
     <section className="grid gap-[12px]">
       {/* The render's part, ending at the source line. On a phone each column is `contents`, so the DOM order is the
@@ -140,8 +142,23 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
               ) : null}
             </p>
             <p className="mt-[12px] text-xs leading-relaxed text-ink-3">{STRONG_LINE}</p>
+            {/* The read, as ticker.html: the band, momentum and the low, in the engine's own states. */}
+            {shown ? (
+              <div className="mt-[12px] text-sub leading-relaxed text-ink-2" data-testid="ticker-score-read">
+                <Sentences headline={read[0]} lines={read.slice(1)} headlineClassName="font-semibold text-ink" />
+              </div>
+            ) : null}
           </section>
           {book}
+          {shown ? (
+            <div data-testid="ticker-drivers">
+              <ListCard title="What moves the score">
+                {scoreDrivers(signal, solo).map((row) => (
+                  <PlainRow key={row.name} name={row.name} value={row.value} tone={row.tone} />
+                ))}
+              </ListCard>
+            </div>
+          ) : null}
           <div data-testid="ticker-source">
             <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
           </div>
@@ -196,7 +213,10 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
                   <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
-                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
+                  {/* Each row is 44px, so a figure's 44px source or help control stays inside its own row (the
+                      walk on 17 Dec found them reaching 19px into the next row at 8px apart). A value is known by its
+                      text-right, not by its position, so one extra child cannot push values to the wrong side. */}
+                  <div className="mt-3 grid grid-cols-2 gap-x-4 font-mono text-xs [&>*]:flex [&>*]:min-h-[44px] [&>*]:items-center [&>.text-right]:justify-end">
                     {/* The price, move and score tiles left the top of the page for the render's cards. Their figures
                         and source controls stay here, one tap deeper; a stored hourly scan keeps its hourly move. */}
                     <span className="inline-flex items-center gap-1 text-ink-3">Price <FigureSource id="A01" label="the price" asOf={signal.lastUpdated} sample={signal.sample === true} /></span>
@@ -232,11 +252,14 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
                     <span className="inline-flex items-center gap-1 text-ink-3">{isStoredRead(signal, solo) ? '60-bar low distance' : '60D low distance'} <MetricHelp moduleId="distance-from-low" /></span>
                     <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">{formatPercent(signal.distanceFromLow)} <SignalFigureSource id="A11" signal={signal} solo={solo} /></span>
                     <span className="inline-flex items-center gap-1 text-ink-3">MACD state <MetricHelp moduleId="macd" /></span>
-                    <span className="text-right text-ink-title">{signal.macdState}</span>
+                    {/* The same word as the score card; "Tracked" or "Not scanned" (no state) shows as a dash. */}
+                    <span className="text-right text-ink-title">{macdWord(signal.macdState)}</span>
                   </div>
                 </div>
                 <div>
-                  <p className="inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages <MetricHelp moduleId="moving-averages" /> <SignalFigureSource id="A12" signal={signal} solo={solo} /></p>
+                  <p className="inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages{' '}
+                    {/* Two 44px tap areas on 16px marks: 28px apart, so neither reaches into the other (walk, 17 Dec). */}
+                    <span className="inline-flex items-center gap-[28px]"><MetricHelp moduleId="moving-averages" /><SignalFigureSource id="A12" signal={signal} solo={solo} /></span></p>
                   <div className="mt-3 space-y-3">
                     <MetricBar label="20MA" value={signal.priceVsSma20} />
                     <MetricBar label="50MA" value={signal.priceVsSma50} />

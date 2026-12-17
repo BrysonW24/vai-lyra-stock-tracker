@@ -785,11 +785,17 @@ export function CompareTable({
   caption,
   names,
   rows,
+  sorted,
+  onSort,
 }: {
   /** Says what is compared; read out, not drawn. */
   caption: string;
   names: string[];
   rows: { measure: string; values: { text: string; tone?: keyof typeof TONE }[] }[];
+  /** The measure the names are ordered by, and which way; the caller orders `names` and `values`. */
+  sorted?: { measure: string; direction: 'ascending' | 'descending' };
+  /** With it, a tap on a measure sorts the names by it (explore-comparison.html). */
+  onSort?: (measure: string) => void;
 }) {
   const shown = names.slice(0, 6);
   return (
@@ -809,8 +815,24 @@ export function CompareTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.measure} className="border-t border-line">
-              <th scope="row" className="sticky left-0 bg-panel py-3 pr-3 text-left font-normal text-ink-2">
-                {row.measure}
+              <th
+                scope="row"
+                aria-sort={sorted?.measure === row.measure ? sorted.direction : undefined}
+                className={`sticky left-0 bg-panel text-left font-normal text-ink-2 ${onSort ? 'p-0' : 'py-3 pr-3'}`}
+              >
+                {onSort ? (
+                  <button
+                    type="button"
+                    aria-label={`Sort by ${row.measure}`}
+                    onClick={() => onSort(row.measure)}
+                    className={`flex min-h-11 w-full items-center gap-[4px] py-[4px] pr-3 text-left hover:text-ink ${sorted?.measure === row.measure ? 'font-semibold text-ink' : ''}`}
+                  >
+                    {row.measure}
+                    {sorted?.measure === row.measure ? <span aria-hidden className="text-ink-3">{sorted.direction === 'descending' ? '↓' : '↑'}</span> : null}
+                  </button>
+                ) : (
+                  row.measure
+                )}
               </th>
               {shown.map((name, index) => (
                 <td key={name} className={`px-2 py-3 text-right font-mono tabular-nums ${TONE[row.values[index]?.tone ?? 'flat']}`}>

@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { STORED_TABLES, type StoredTableData } from '@/lib/stored-tables';
+
+let configured = true;
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => configured }));
+import { StoredDataView } from '@/components/data/StoredDataView';
+
+afterEach(cleanup);
+const [events, risks, fundamentals, valuation] = STORED_TABLES;
+const move = (i: number, extra: Record<string, unknown> = {}) => ({
+  session_date: i < 2 ? '2026-12-11' : '2026-12-10', subject: i === 0 ? 'theme:semiconductors:us' : `NAME${i}`, region: 'us', kind: 'theme_move',
+  direction: 'up', move_pct: i === 0 ? 4.24 : -(10 + i), source_name: 'Yahoo Finance', source_url: 'https://finance.example/x', read_at: '2026-12-12T00:00:00Z', ...extra,
+});
+const live = (n: number): StoredTableData[] => [
+  { spec: events, rows: Array.from({ length: n }, (_, i) => move(i)), readAt: '2026-12-12T00:00:00Z', unavailable: false },
+  { spec: risks, rows: [], readAt: null, unavailable: false },
+  { spec: fundamentals, rows: [], readAt: null, unavailable: false },
+  { spec: valuation, rows: [], readAt: null, unavailable: false },
+];
+
+describe('Stored data as tabs and rows', () => {
+  it('orders day headings newest first, rounds opened rows, and says Direction in words', () => {
+    configured = true;
+    const tables = live(0);
+    tables[0] = { spec: events, rows: [
+      move(0, { session_date: '2026-12-09', subject: 'NAMEA', direction: 'down', move_pct: -0.001 }),
+      move(1, { session_date: '2026-12-11', subject: 'NAMEB', direction: 'up', move_pct: 3.14159 }),
+    ], readAt: '2026-12-12T00:00:00Z', unavailable: false };
+    tables[3] = { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 30.123456, price_to_sales: 12.98765, rule_of_40: 61.5555, valuation_flag: 'fair', computed_at: '2026-12-11T01:00:00Z' }], readAt: null, unavailable: false };
+    const { unmount } = render(<StoredDataView tables={tables} zone="UTC" />);
+    const heads = screen.getAllByRole('heading').map((h) => h.textContent);
+    expect(heads.indexOf('Friday 11 Dec')).toBeLessThan(heads.indexOf('Wednesday 9 Dec'));
+    expect(screen.getByText('0%')).toBeTruthy();
+    expect(screen.queryByText('-0%')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /NAMEB/ }));
+    expect(screen.getByText('Up')).toBeTruthy();
+    expect(screen.getByText('3.14')).toBeTruthy();
+    unmount();
+    render(<StoredDataView tables={tables} zone="UTC" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    fireEvent.click(screen.getByRole('button', { name: /NVDA/ }));
+    expect(screen.getByText('30.12')).toBeTruthy();
+    expect(screen.getByText('12.99')).toBeTruthy();
+    expect(screen.getByText('61.56')).toBeTruthy();
+  });
+
+  it('says what each market-event figure measures, and opens to words not codes', () => {
+    configured = true;
+    const tables = live(0);
+    tables[0] = { spec: events, rows: [
+      move(0, { subject: 'MSFT', kind: 'drawdown', move_pct: -15.8412 }),
+      move(1, { subject: 'theme:semiconductors:us', kind: 'theme_move', move_pct: 4.2399 }),
+    ], readAt: '2026-12-12T00:00:00Z', unavailable: false };
+    render(<StoredDataView tables={tables} />);
+    expect(screen.getByText(/Below \d+-session high/)).toBeTruthy();
+    expect(screen.getByText(/Theme · United States · One day/)).toBeTruthy();
+    expect(screen.getByText('-15.84%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Semiconductors/ }));
+    expect(screen.getByText('United States', { selector: 'p' })).toBeTruthy();
+    expect(screen.queryByText(/theme:semiconductors:us/)).toBeNull();
+  });
+
+  it('puts a stored time on the reader\'s own day', () => {
+    configured = true;
+    const tables = live(0);
+    tables[3] = { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 30, valuation_flag: 'fair', computed_at: '2026-12-10T22:30:00Z' }], readAt: '2026-12-10T22:30:00Z', unavailable: false };
+    const view = (zone: string) => <StoredDataView tables={tables} zone={zone} />;
+    const { unmount } = render(view('Australia/Sydney'));
+    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    expect(screen.getByRole('heading', { name: 'Friday 11 Dec' })).toBeTruthy();
+    unmount();
+    render(view('UTC'));
+    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    expect(screen.getByRole('heading', { name: 'Thursday 10 Dec' })).toBeTruthy();
+  });
+
+  it('reads a stored subject in words with a signed percentage, under its day', () => {
+    configured = true;
+    render(<StoredDataView tables={live(3)} />);
+    expect(screen.getByText('Newest market event')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Friday 11 Dec' })).toBeTruthy();
+    expect(screen.getByText('Semiconductors')).toBeTruthy();
+    expect(screen.getByText('Theme · United States · One day')).toBeTruthy();
+    expect(screen.getByText('+4.24%')).toBeTruthy();
+    expect(screen.getByText('-11%')).toBeTruthy();
+  });
+
+  it('opens a row to its columns and its source, and loads older rows 10 at a time', () => {
+    configured = true;
+    render(<StoredDataView tables={live(15)} />);
+    fireEvent.click(screen.getByRole('button', { name: /Semiconductors/ }));
+    expect(screen.getByRole('link', { name: /Yahoo Finance/ }).getAttribute('href')).toBe('https://finance.example/x');
+    expect(screen.queryByText('NAME14')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
+    expect(screen.getByText('NAME14')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
+  });
+
+  it('one tab at a time: an empty table says so', () => {
+    configured = true;
+    render(<StoredDataView tables={live(1)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Event risks' }));
+    expect(screen.getByText(/Nothing stored here yet/)).toBeTruthy();
+    expect(screen.queryByText('Newest market event')).toBeNull();
+  });
+
+  it('says Solo stores no data when there is no database, and a failed read says it did not load', () => {
+    const down = live(0).map((t) => ({ ...t, unavailable: true }));
+    configured = false;
+    const { unmount } = render(<StoredDataView tables={down} />);
+    expect(screen.getByText('Solo stores no data.')).toBeTruthy();
+    unmount();
+    configured = true;
+    render(<StoredDataView tables={down} />);
+    expect(screen.getByText('This page did not load.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+});

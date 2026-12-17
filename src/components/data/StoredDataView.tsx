@@ -1,0 +1,172 @@
+'use client';
+
+import { useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Action, GroupLabel, HeadlineFigure, Notice, SourceLine } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
+import { Chips } from '@/components/ScreenKitForms';
+import { LocalTime } from '@/components/LocalTime';
+import { SourceLink } from '@/components/SourceLink';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { regionWords, subjectParts } from '@/lib/stored-subject';
+import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
+import type { StoredRow, StoredTableData } from '@/lib/stored-tables';
+
+const FIRST = 10;
+const STEP = 10;
+const NEWEST: Record<string, string> = {
+  market_events: 'Newest market event',
+  event_risks: 'Newest event risk',
+  fundamental_snapshots: 'Newest fundamentals snapshot',
+  valuation_metrics: 'Newest valuation',
+};
+const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const SHORT = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const text = (value: unknown) => (value == null || value === '' ? '-' : Array.isArray(value) ? value.join(', ') : String(value));
+const round = (n: number) => Number(n.toFixed(2));
+// The sign comes from the rounded figure, so -0.001 reads 0%, never "-0%".
+const sign = (n: number) => { const r = round(n); return `${r > 0 ? '+' : r < 0 ? '-' : ''}${Math.abs(r)}%`; };
+const DIRECTION: Record<string, string> = { up: 'Up', down: 'Down', flat: 'Flat', rise: 'Up', fall: 'Down' };
+const NUMBERS = new Set(['move_pct', 'market_cap', 'revenue_growth_yoy', 'gross_margin', 'pe_ratio', 'price_to_sales', 'rule_of_40']);
+/** One stored value as the opened row says it: codes in words, numbers rounded like the row above. */
+function cell(table: StoredTableData['spec']['table'], key: string, value: unknown, region: unknown, subject: unknown): string {
+  if (table === 'market_events' && key === 'subject') return subjectParts(subject, region).name;
+  if (table === 'market_events' && key === 'region') return regionWords(region) || '-';
+  if (key === 'direction' && typeof value === 'string') return DIRECTION[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/[_-]+/g, ' ');
+  if (NUMBERS.has(key) && typeof value === 'number') return String(round(value) + 0);
+  return text(value);
+}
+
+/** What one stored row says in a line: a title, a muted line under it, and a value with its tone. */
+function line(spec: StoredTableData['spec'], row: StoredRow): { title: string; support: string; value: string; tone: 'up' | 'down' | 'flat' } {
+  const table = spec.table;
+  if (table === 'market_events') {
+    const part = subjectParts(row.subject, row.region);
+    // A fall from a high is not a day's move, so every row says which it is.
+    const measured = spec.columns.find((c) => c.key === 'kind')?.words?.[String(row.kind)];
+    const move = typeof row.move_pct === 'number' ? row.move_pct : Number(row.move_pct);
+    return {
+      title: part.name,
+      support: [part.kind, part.region, measured].filter(Boolean).join(' · '),
+      value: Number.isFinite(move) ? sign(move) : '-',
+      tone: !Number.isFinite(move) || move === 0 ? 'flat' : move > 0 ? 'up' : 'down',
+    };
+  }
+  if (table === 'event_risks') return { title: text(row.symbol), support: 'Event risk', value: text(row.event_risk), tone: row.event_risk === 'elevated' ? 'down' : 'flat' };
+  if (table === 'fundamental_snapshots') {
+    return { title: text(row.symbol), support: text(row.company_name), value: typeof row.market_cap === 'number' ? `US$${round(row.market_cap)} bn` : '-', tone: 'flat' };
+  }
+  return { title: text(row.symbol), support: text(row.valuation_flag), value: typeof row.pe_ratio === 'number' ? `P/E ${round(row.pe_ratio)}` : '-', tone: 'flat' };
+}
+
+/** A calendar day. Dates stored as days stay as they are; a stored time is placed on the reader's own day. */
+const dayOf = (spec: StoredTableData['spec'], row: StoredRow, zone?: string | null): string => {
+  const raw = spec.table === 'market_events' ? row.session_date : spec.table === 'event_risks' ? row.risk_date : row[spec.readAt];
+  if (typeof raw !== 'string' || !raw) return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : Number.isNaN(Date.parse(raw)) ? raw.slice(0, 10) : localDayIso(new Date(raw), zone);
+};
+
+/**
+ * The stored tables, one tab at a time: a headline figure for the newest row, rows under their day that open
+ * to every column and the original source, and Show older. Solo has no database and says so.
+ */
+export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE }: { tables: StoredTableData[]; zone?: string | null }) {
+  const [tab, setTab] = useState(tables[0]?.spec.table ?? '');
+  const [shown, setShown] = useState(FIRST);
+  const [open, setOpen] = useState<string | null>(null);
+  const solo = !isSupabaseConfigured();
+  const current = tables.find((t) => t.spec.table === tab) ?? tables[0];
+  if (!current) return null;
+  const allDown = tables.every((t) => t.unavailable);
+  const { spec, rows, readAt, unavailable } = current;
+  const visible = rows.slice(0, shown);
+  const days = new Map<string, StoredRow[]>();
+  for (const row of visible) {
+    const key = dayOf(spec, row, zone);
+    days.set(key, [...(days.get(key) ?? []), row]);
+  }
+  // Newest day first, whatever order the rows arrived in; rows keep their order within a day.
+  const orderedDays = [...days].sort(([a], [b]) => b.localeCompare(a));
+  const newestDay = rows.map((row) => dayOf(spec, row, zone)).filter(Boolean).sort().pop();
+
+  return (
+    <div className="space-y-3">
+      <Chips label="Stored tables" value={spec.table}
+        onChange={(value) => { setTab(value as typeof tab); setShown(FIRST); setOpen(null); }}
+        options={tables.map((t) => ({ value: t.spec.table, label: t.spec.title }))} />
+      {allDown ? (
+        solo ? (
+          <>
+            <Notice headline="Solo stores no data." lines={['These tables fill only on the full site.']} />
+            <SourceLine words="Nothing is shown here until it is real." />
+          </>
+        ) : (
+          <>
+            <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
+            <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+          </>
+        )
+      ) : (
+        <>
+          <p className="text-sub text-ink-2">{spec.about}</p>
+          {unavailable ? (
+            <p className="text-sub text-ink-2"><Sentences plain headline="This table cannot be read just now." lines={['Lyra shows nothing rather than guess.']} /></p>
+          ) : rows.length === 0 ? (
+            <p className="text-sub text-ink-2"><Sentences plain headline="Nothing stored here yet." lines={['The job that fills it has not written a row.']} /></p>
+          ) : (
+            <>
+              <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
+                <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
+                {readAt && <p className="mt-1 text-xs text-ink-3">Read <LocalTime iso={readAt} /></p>}
+              </section>
+              {orderedDays.map(([day, dayRows]) => (
+                <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T12:00:00Z`)) : 'Undated'}>
+                  {day && <GroupLabel>{DAY.format(new Date(`${day}T12:00:00Z`))}</GroupLabel>}
+                  <ul className="terminal-panel rounded-panel px-4">
+                    {dayRows.map((row, i) => {
+                      const key = `${spec.table}:${day}:${i}`;
+                      const say = line(spec, row);
+                      const isOpen = open === key;
+                      return (
+                        <li key={key} className="border-b border-line last:border-b-0">
+                          <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}
+                            className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left">
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-body font-semibold text-ink">{say.title}</span>
+                              {say.support && <span className="block truncate text-xs text-ink-3">{say.support}</span>}
+                            </span>
+                            <span className={`shrink-0 font-mono text-body font-semibold ${say.tone === 'up' ? 'text-positive' : say.tone === 'down' ? 'text-negative' : 'text-ink'}`}>{say.value}</span>
+                            {isOpen ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
+                          </button>
+                          {isOpen && (
+                            <div className="space-y-1 pb-3 text-sub text-ink-2">
+                              {spec.columns.map((c) => (
+                                <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? cell(spec.table, c.key, row[c.key], row.region, row.subject)}</p>
+                              ))}
+                              {spec.rowProvenance && (
+                                <SourceLink
+                                  name={typeof row.source_name === 'string' && row.source_name ? row.source_name : 'Source unspecified'}
+                                  href={typeof row.source_url === 'string' ? row.source_url : null}
+                                  readAt={typeof row.read_at === 'string' ? row.read_at : null}
+                                />
+                              )}
+                              {spec.table === 'event_risks' && Array.isArray(row.source_event_ids) && row.source_event_ids.length > 0 && (
+                                <p className="text-xs text-ink-3">Events {row.source_event_ids.join(', ')}</p>
+                              )}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+              {rows.length > shown && <Action quiet wide onClick={() => setShown((n) => n + STEP)}>Show older</Action>}
+            </>
+          )}
+          <SourceLine words={`Source: ${spec.source}.`} />
+        </>
+      )}
+    </div>
+  );
+}

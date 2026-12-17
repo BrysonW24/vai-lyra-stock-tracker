@@ -83,14 +83,17 @@ describe('tile labels on a phone', () => {
 });
 
 describe('44px targets on a phone', () => {
-  it('Comparison: Use my portfolio, the remove and add chips and the metric buttons', () => {
+  // explore-comparison.html (17 Dec): the chips and metric buttons became name rows and a sortable table.
+  it('Comparison: Use my portfolio, the Add and Remove words and the sortable figures', () => {
     const { container } = render(<ComparisonLab data={demoDashboardData} />);
-    fireEvent.change(screen.getByPlaceholderText(/Add a scanned ticker/), { target: { value: 'A' } });
+    fireEvent.change(screen.getByLabelText('Add a name'), { target: { value: 'A' } });
     expect(container.querySelectorAll('button').length).toBeGreaterThan(4);
-    expect(smallTargets(container)).toEqual([]);
-    expect(classesOf(screen.getByPlaceholderText(/Add a scanned ticker/))).toEqual(expect.arrayContaining(['max-md:h-11', 'max-md:text-base']));
-    // The heading row wraps, so the button cannot squeeze the heading into a column narrower than a word.
-    expect(classesOf(screen.getByText('Ticker selector').parentElement?.parentElement as Element)).toContain('max-md:flex-wrap');
+    // The kit's How it works link reaches 44px by padding, with the same margin taken back so the line does not move.
+    expect(smallTargets(container)).toEqual(['How it works']);
+    expect(classesOf(screen.getByRole('link', { name: 'How it works' }))).toContain('py-[calc((44px-1lh)/2)]');
+    // The kit field: 48px tall, its text at 16px so a phone does not zoom in.
+    expect(classesOf(screen.getByLabelText('Add a name'))).toEqual(expect.arrayContaining(['h-[48px]', 'text-body']));
+    expect(cutShort(container)).toEqual([]);
   });
 
   it('Economy: the section chips and the fold headers, with figures or with none', () => {

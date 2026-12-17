@@ -8,6 +8,8 @@ import { SourceFavicon } from '@/components/SourceFavicon';
 import { CHART_PACK_SAMPLE, COMMODITIES_EXTRA, ECONOMY, MARKETS, type MacroIndicator } from '@/lib/chart-pack';
 import { COMMODITIES_BOARD, EXCHANGES_BOARD, MARKET_BOARD_SAMPLE, RATES_BOARD, type BoardItem } from '@/lib/market-board';
 import { LocalTime } from '@/components/LocalTime';
+import { SourceLine } from '@/components/ScreenKit';
+import { Chips } from '@/components/ScreenKitForms';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { formatSignedPercent, statusLabel, toneClass } from '@/lib/format';
 
@@ -43,7 +45,9 @@ function ScanBreakdown({ signals }: { signals: SignalRow[] }) {
   );
 }
 
-const TABS = ['Portfolio', 'Economy', 'Markets', 'Commodities'] as const;
+const TABS = ['Economy', 'Portfolio', 'Markets', 'Commodities'] as const;
+/** The tab for your own holdings is called "Your book" on screen. */
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { Economy: 'Economy', Portfolio: 'Your book', Markets: 'Markets', Commodities: 'Commodities' };
 export type Tab = (typeof TABS)[number];
 
 /** Per-tile provenance chip - these boards are authored sample sets (demo tour only). */
@@ -161,21 +165,8 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => { setChosenTab(true); setTab(t); }}
-            aria-pressed={tab === t}
-            className={`min-h-11 rounded-control border px-2 py-1 text-sub font-medium transition ${
-              tab === t ? 'border-blue bg-blue-tint text-blue-info' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <Chips label="Charts" value={tab} onChange={(t) => { setChosenTab(true); setTab(t); }}
+        options={TABS.map((t) => ({ value: t, label: TAB_LABEL[t] }))} />
 
       {tab === 'Portfolio' && portfolio}
 
@@ -253,6 +244,8 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
           <SampleNote />
         </section>
       )}
+
+      {tab !== 'Portfolio' && !showSampleBoards && <SourceLine words="Nothing is drawn here until it is real data." />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup, screen, fireEvent } from '@testing-library/react';
+import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ModelLab } from '../ModelLab';
 import type { DashboardData } from '@/types/scanner';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
@@ -173,12 +173,13 @@ describe('ModelLab', () => {
     expect(sheet.textContent).toContain('delisted companies are still missing');
   });
 
-  it('keeps the technical catalogue behind Models and methods, with a way back', () => {
+  it('keeps the technical catalogue behind Models and methods, with a way back', async () => {
     renderLab();
     expect(screen.queryByText('Emerging Winner Engine roadmap')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Models and methods' }));
     expect(screen.getByText('Emerging Winner Engine roadmap')).toBeTruthy();
+    // Back is a history step now (model-lab-history.test.tsx), so the question returns on popstate.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('region', { name: 'The question' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('region', { name: 'The question' })).toBeTruthy());
   });
 });

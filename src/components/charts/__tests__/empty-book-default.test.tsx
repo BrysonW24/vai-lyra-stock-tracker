@@ -18,14 +18,14 @@ describe('Charts first tab', () => {
     expect(screen.getByRole('button', { name: 'Economy' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('link', { name: 'Economy page' }).getAttribute('href')).toBe('/economy');
     expect(screen.queryByText(/Book \$0\.00/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
     expect(screen.getByTestId('charts-empty-book')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add your first holding' })).toBeTruthy();
   });
 
   it('marks a demo book Example above its first figure, and marks no real book', () => {
     const { unmount } = render(<ChartsView data={{ ...demoDashboardData, mode: 'demo' }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Your book' }));
     const mark = document.querySelector('[data-mark="example"]');
     const figure = screen.getByText(/Book/);
     expect(mark).toBeTruthy();
@@ -37,7 +37,7 @@ describe('Charts first tab', () => {
 
   it('opens Portfolio when there are holdings', () => {
     render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase' }} />);
-    expect(screen.getByRole('button', { name: 'Portfolio' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Your book' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Composition')).toBeTruthy();
   });
 
@@ -51,9 +51,26 @@ describe('Charts first tab', () => {
     const { rerender } = render(<ChartsTabs portfolio={<p>My book</p>} pageMode="solo" defaultTab="Economy" />);
     expect(screen.getByRole('button', { name: 'Economy' }).getAttribute('aria-pressed')).toBe('true');
     rerender(<ChartsTabs portfolio={<p>My book</p>} pageMode="solo" defaultTab="Portfolio" />);
-    expect(screen.getByRole('button', { name: 'Portfolio' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Your book' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Commodities' }));
     rerender(<ChartsTabs portfolio={<p>My book</p>} pageMode="solo" defaultTab="Economy" />);
     expect(screen.getByRole('button', { name: 'Commodities' }).getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('Charts as chips and a failed-read notice', () => {
+  it('lists Economy first, names the holdings tab Your book, and ends on the source line', () => {
+    render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase', portfolio: [], watchlist: [] }} />);
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names.slice(0, 4)).toEqual(['Economy', 'Your book', 'Markets', 'Commodities']);
+    expect(screen.queryByRole('button', { name: 'Portfolio' })).toBeNull();
+    expect(screen.getByText(/Nothing is drawn here until it is real data/)).toBeTruthy();
+  });
+
+  it('says the page did not load, with Try again, when the hosted read failed', () => {
+    render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase', unavailable: true, portfolio: [], watchlist: [] }} />);
+    expect(screen.getByText('This page did not load.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Economy' })).toBeNull();
   });
 });

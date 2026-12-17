@@ -290,6 +290,32 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.409.0  2026-12-17  Saved: scores dated, each name one tap away
+0.408.0  2026-12-17  Pages load with a calm grey outline
+0.407.0  2026-12-17  Compare names, redrawn
+0.406.0  2026-12-17  Insiders and expansion, redrawn
+0.405.1  2026-12-17  Model Lab domain names show in full
+0.405.0  2026-12-17  Charts: the new layout
+0.404.1  2026-12-17  Filings: a centred reading column
+0.404.0  2026-12-17  What moves the score, on a ticker page
+0.403.1  2026-12-17  Stored data: subjects in plain words
+0.403.0  2026-12-17  Stored data: the new layout
+0.402.0  2026-12-17  Intelligence: the new layout
+0.401.0  2026-12-17  AI Briefing: the new layout
+0.400.0  2026-12-17  Practice account: figures marked as practice, command line as a plain row
+0.399.0  2026-12-17  How past signals did: one figure first, each holding period as a row
+0.398.0  2026-12-17  Commodities, redrawn
+0.397.1  2026-12-17  Economy: source links are easier to hit
+0.397.0  2026-12-17  Watchlist and Portfolio buttons are easier to tap
+0.396.0  2026-12-17  The Model Lab asks its question in five rows
+0.395.0  2026-12-17  Calculators: pick one from the list, and it opens on its own
+0.394.0  2026-12-17  Filings: the new layout
+0.393.0  2026-12-17  A ticker page loads in its own shape
+0.392.0  2026-12-17  New listings opens on ten on a phone
+0.391.0  2026-12-17  Shorter first screens on Latest news, Rising names and New listings
+0.390.0  2026-12-17  Today in the market reads in a column, and the sample strip is easier to read
+0.389.0  2026-12-17  The looking-around note can be put away
+0.388.1  2026-12-17  AI models: easier to tap on a phone
 0.388.0  2026-12-17  What-if tests lead with what a trade makes or loses
 0.387.0  2026-12-17  Guides opens on your lesson
 0.386.0  2026-12-17  The Insight strip is easier to tap
@@ -855,7 +881,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(564 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(590 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

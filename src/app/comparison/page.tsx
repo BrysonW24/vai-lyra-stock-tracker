@@ -10,8 +10,11 @@ export default async function ComparisonPage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Compare names" sub="Compare up to six stocks side by side." /></div>
-      <ComparisonLab data={data} />
+      {/* explore-comparison.html: one reading column, so the table stays close to its names at 1280. */}
+      <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
+        <PageHeader title="Compare names" sub="Up to six names, side by side." />
+        <ComparisonLab data={data} />
+      </div>
     </AppShell>
   );
 }
