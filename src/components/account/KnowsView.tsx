@@ -1,14 +1,14 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { ActRow } from '@/components/account/ActRow';
 import { MemoryPanel } from '@/components/account/MemoryPanel';
+import { Action as KitAction, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { clearOnDevice, deviceAiSection, deviceSections } from '@/lib/knows/device';
 import type { Action, ClearItem, KnowsSection } from '@/lib/knows/sections';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { PageHeader } from '@/components/ScreenKitForms';
 
-const panel = 'terminal-panel space-y-2 rounded-panel p-4';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
 
 type Loaded = { status: 'ready'; signedIn: boolean; sections: KnowsSection[] } | { status: 'unavailable' } | null;
@@ -68,91 +68,89 @@ export function KnowsView() {
 
   const sectionOf: Record<ClearItem, KnowsSection['id']> = { setup: 'setup', noticed: 'noticed', capture: 'noticed' };
 
+  const takeLines = signedOut
+    ? ['Sign in to download what your account holds, or to delete it.']
+    : accounts
+      ? ['Download what your account holds, or delete the account from the account page.']
+      : ['Everything here lives in this browser.', 'You can wipe it from the settings page.'];
+
+  // account-knows.html: each thing Lyra holds is a card of rows, its edit links as rows under it,
+  // in the Account hub's centred column.
   return (
-    <div className="space-y-3">
+    <div className="mx-auto max-w-xl space-y-3">
       <PageHeader title="What Lyra knows about you" sub="Your saved answers, activity and preferences." />
 
       {loaded === null && <p className="text-sm text-ink-2">Loading...</p>}
 
       {loaded?.status === 'unavailable' && (
-        <section className={panel}>
-          <p className="text-body font-semibold text-ink">Your account: data unavailable</p>
-          <p className="text-sm text-ink-2">Lyra could not read what your account holds.</p>
-          <button type="button" onClick={() => void load()} className={`${button} border-line-strong text-ink-title`}>
+        <div className="space-y-2">
+          <Notice kind="trouble" headline="Your account: data unavailable" lines={['Lyra could not read what your account holds.']} />
+          <KitAction quiet onClick={() => void load()}>
             Try again
-          </button>
-        </section>
+          </KitAction>
+        </div>
       )}
 
       {loaded?.status === 'ready' &&
         loaded.sections.map((section) => (
-          <section key={section.id} className={panel} aria-labelledby={`knows-${section.id}`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <h2 id={`knows-${section.id}`} className="text-body font-semibold text-ink">
+          <section key={section.id} className="terminal-panel rounded-panel px-4" aria-labelledby={`knows-${section.id}`}>
+            <div className="pb-1 pt-3">
+              <h2 id={`knows-${section.id}`} className="text-body font-[650] text-ink">
                 {section.title}
               </h2>
-              <span className="rounded-full bg-blue-tint px-2 py-1 text-xs font-medium text-blue-info">
-                {section.home === 'account' ? 'Your account' : 'This device only'}
-              </span>
+              <p className="text-xs text-ink-3">{section.home === 'account' ? 'Your account' : 'This device only'}</p>
             </div>
-
-            {section.state === 'unavailable' ? (
-              <p className="text-sm text-negative">Data unavailable.</p>
-            ) : section.facts.length === 0 ? (
-              <p className="text-sm text-ink-2">{section.empty}</p>
-            ) : (
-              <dl className="divide-y divide-line">
-                {section.facts.map((fact) => (
-                  <div key={fact.label} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sub [overflow-wrap:anywhere]">
-                    <dt className="text-ink-3">{fact.label}</dt>
-                    <dd className="min-w-0 break-words text-right text-ink-title">{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-
-            <div className="flex flex-wrap items-center gap-1.5">
+            <ul>
+              {section.state === 'unavailable' ? (
+                <li className="border-b border-line py-2.5 text-sm text-negative last:border-b-0">Data unavailable.</li>
+              ) : section.facts.length === 0 ? (
+                <li className="border-b border-line py-2.5 text-sm text-ink-2 last:border-b-0">{section.empty}</li>
+              ) : (
+                section.facts.map((fact) => (
+                  <li
+                    key={fact.label}
+                    className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 border-b border-line py-2 text-sub [overflow-wrap:anywhere] last:border-b-0"
+                  >
+                    <span className="text-ink-3">{fact.label}</span>
+                    <span className="min-w-0 break-words text-right text-ink">{fact.value}</span>
+                  </li>
+                ))
+              )}
               {section.links.map((link) => (
-                <Link key={link.href} href={link.href} className={`${button} border-line text-ink-2 hover:text-ink-title`}>
-                  {link.label}
-                </Link>
+                <PlainRow key={link.href} name={link.label} href={link.href} chevron />
               ))}
               {section.actions?.map((action: Action) => (
-                <button
+                <ActRow
                   key={action.item}
-                  type="button"
+                  name={action.label}
+                  expanded={asking === action.item}
                   onClick={() => {
                     setNotice(null);
                     setAsking(action.item);
                   }}
-                  className={`${button} border-line text-negative`}
-                >
-                  {action.label}
-                </button>
+                  after={
+                    asking === action.item ? (
+                      <div className="space-y-2 pb-3">
+                        <p className="text-sm text-ink">{action.confirm}</p>
+                        <div className="flex gap-1.5">
+                          <button type="button" disabled={busy} onClick={() => void run(section, action.item)} className={`${button} border-negative text-negative`}>
+                            {busy ? 'Working...' : 'Yes'}
+                          </button>
+                          <button type="button" disabled={busy} onClick={() => setAsking(null)} className={`${button} border-line text-ink-2`}>
+                            Keep
+                          </button>
+                        </div>
+                      </div>
+                    ) : null
+                  }
+                />
               ))}
-            </div>
-
-            {section.actions
-              ?.filter((action) => action.item === asking)
-              .map((action) => (
-                <div key={action.item} className="space-y-2 rounded-cell border border-line-strong p-2.5">
-                  <p className="text-sm text-ink">{action.confirm}</p>
-                  <div className="flex gap-1.5">
-                    <button type="button" disabled={busy} onClick={() => void run(section, action.item)} className={`${button} border-negative text-negative`}>
-                      {busy ? 'Working...' : 'Yes'}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setAsking(null)} className={`${button} border-line text-ink-2`}>
-                      Keep
-                    </button>
-                  </div>
-                </div>
-              ))}
-
-            {notice && section.id === sectionOf[notice.item] && (
-              <p role="status" className={`text-sm ${notice.ok ? 'text-positive' : 'text-negative'}`}>
-                {notice.ok ? 'Done.' : 'That did not work. Nothing may have changed - try again.'}
-              </p>
-            )}
+              {notice && section.id === sectionOf[notice.item] && (
+                <li role="status" className={`py-2.5 text-sm ${notice.ok ? 'text-positive' : 'text-negative'}`}>
+                  {notice.ok ? 'Done.' : 'That did not work. Nothing may have changed - try again.'}
+                </li>
+              )}
+            </ul>
           </section>
         ))}
 
@@ -160,33 +158,18 @@ export function KnowsView() {
 
       {/* On the account site, nothing is offered until it is known whether anyone is signed in. */}
       {(!accounts || loaded !== null) && (
-        <section className={panel}>
-          <h2 className="text-body font-semibold text-ink">Take it or delete it</h2>
-          <p className="text-sm text-ink-2">
-            {signedOut
-              ? 'Sign in to download what your account holds, or to delete it.'
-              : accounts
-              ? 'Download what your account holds, or delete the account from the account page.'
-              : 'Everything here lives in this browser. You can wipe it from the settings page.'}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {signedOut && (
-              <Link href="/auth/login" className={`${button} border-line text-ink-2`}>
-                Sign in
-              </Link>
-            )}
-            {accounts && !signedOut && (
-              <a href="/api/account/export" className={`${button} border-line text-ink-2`}>
-                Download
-              </a>
-            )}
-            {!signedOut && (
-              <Link href="/account/data" className={`${button} border-line text-ink-2`}>
-                {accounts ? 'Delete account' : 'Wipe this device'}
-              </Link>
-            )}
-          </div>
-        </section>
+        <ListCard title="Take it or delete it">
+          <li className="border-b border-line pb-2 text-sm text-ink-2 last:border-b-0">
+            {takeLines.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </li>
+          {signedOut && <PlainRow name="Sign in" href="/auth/login" chevron />}
+          {accounts && !signedOut && <ActRow name="Download" href="/api/account/export" />}
+          {!signedOut && <PlainRow name={accounts ? 'Delete account' : 'Wipe this device'} href="/account/data" chevron />}
+        </ListCard>
       )}
     </div>
   );

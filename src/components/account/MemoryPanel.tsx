@@ -30,8 +30,8 @@ export function MemoryPanel({ signedIn, solo }: { signedIn: boolean; solo: boole
   };
 
   return (
-    <section className="terminal-panel space-y-2 rounded-panel p-3" aria-labelledby="knows-memory">
-      <h2 id="knows-memory" className="text-sm font-semibold text-ink-title">
+    <section className="terminal-panel space-y-2 rounded-panel px-4 pb-3 pt-3" aria-labelledby="knows-memory">
+      <h2 id="knows-memory" className="text-body font-[650] text-ink">
         Facts you told Lyra
       </h2>
 

@@ -1,11 +1,14 @@
 'use client';
 
+import { championWords } from '@/lib/models/champion';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import {
   MODEL_GROUPS,
   ROADMAP,
+  EMERGING_WINNER_RAN_BLURB,
+  RAN_STAGE_LABEL,
   STAGE_LABEL,
   type ModelEntry,
   type ModelStage,
@@ -42,7 +45,7 @@ const PHASE_STATUS_LABEL: Record<PhaseStatus, string> = {
   ongoing: 'Ongoing',
 };
 
-function ModelRow({ entry }: { entry: ModelEntry }) {
+function ModelRow({ entry, ran }: { entry: ModelEntry; ran: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-xl border border-ink/8 bg-ink/[0.03] transition-colors hover:border-ink/15">
@@ -56,7 +59,7 @@ function ModelRow({ entry }: { entry: ModelEntry }) {
           <div className="flex items-center gap-2">
             <span className="truncate text-[13px] font-semibold text-ink-title">{entry.name}</span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLE[entry.stage]}`}>
-              {STAGE_LABEL[entry.stage]}
+              {ran && entry.stage === 'not-on' ? (entry.key === 'ew-m2-classifier' ? championWords().label : (RAN_STAGE_LABEL[entry.key] ?? 'Switched on')) : STAGE_LABEL[entry.stage]}
             </span>
           </div>
           {!open ? <p className="mt-0.5 truncate text-[11px] text-ink-3">{entry.answers}</p> : null}
@@ -67,6 +70,12 @@ function ModelRow({ entry }: { entry: ModelEntry }) {
       {open ? (
         <div className="border-t border-ink/5 px-3 py-3">
           <p className="text-[11px] uppercase tracking-wide text-ink-3">{entry.family}</p>
+          {ran && entry.key === 'ew-m2-classifier' ? (
+            <div className="mt-1.5 rounded-lg border border-ink/5 bg-ink/[0.03] p-2.5">
+              <p className="text-[12px] leading-relaxed text-ink-title">{championWords().blurb}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-ink-2">{championWords().detail}</p>
+            </div>
+          ) : null}
           <p className="mt-1.5 text-[13px] leading-relaxed text-ink-title">{entry.answers}</p>
           <div className="mt-3 rounded-lg border border-ink/5 bg-ink/[0.03] p-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Where the numbers come from</p>
@@ -94,7 +103,11 @@ function ModelRow({ entry }: { entry: ModelEntry }) {
 }
 
 /** `titled={false}` when the page around it already carries the name (the Model Lab's own page). */
-export function ModelsView({ titled = true }: { titled?: boolean } = {}) {
+/**
+ * `engineRan`: the stored runs of this site hold a finished one, so the engine's parts are switched on
+ * here. Without it they read as built and not switched on, which is true wherever no run is stored.
+ */
+export function ModelsView({ titled = true, engineRan = false }: { titled?: boolean; engineRan?: boolean } = {}) {
   return (
     <div className="w-full">
       <header>
@@ -110,7 +123,7 @@ export function ModelsView({ titled = true }: { titled?: boolean } = {}) {
         className="mt-4 rounded-2xl border border-blue-info/20 bg-blue-tint p-3 text-[12px] leading-relaxed text-blue-info"
       >
         A model earns its way to a surface: built first, then switched on and logged to an immutable ledger, and promoted
-        to Live only after its track record supports it. The Emerging Winner Engine is at the first step.
+        to Live only after its track record supports it. {engineRan ? 'The Emerging Winner Engine is at the second step on this site.' : 'The Emerging Winner Engine is at the first step.'}
       </div>
 
       {MODEL_GROUPS.map((group) => (
@@ -118,10 +131,10 @@ export function ModelsView({ titled = true }: { titled?: boolean } = {}) {
           <h3 id={`models-${group.key}`} className="text-sm font-semibold uppercase tracking-wide text-ink-2">
             {group.title}
           </h3>
-          <p className="mt-1 max-w-3xl text-[12px] leading-relaxed text-ink-3">{group.blurb}</p>
+          <p className="mt-1 max-w-3xl text-[12px] leading-relaxed text-ink-3">{engineRan && group.key === 'emerging-winner' ? EMERGING_WINNER_RAN_BLURB : group.blurb}</p>
           <div className="mt-2.5 space-y-2">
             {group.entries.map((entry) => (
-              <ModelRow key={entry.key} entry={entry} />
+              <ModelRow key={entry.key} entry={entry} ran={engineRan} />
             ))}
           </div>
         </section>

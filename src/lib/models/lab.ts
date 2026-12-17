@@ -11,6 +11,7 @@
  * engine's logged output (real-v1, trained on real historical outcomes); the Lab only reads them back.
  */
 
+import { championWords } from '@/lib/models/champion';
 import type { SignalRow, TickerSetting, PortfolioHolding, WatchlistRow } from '@/types/scanner';
 import type { EmergingWinnerQueue, EmergingWinnerResult } from '@/lib/emerging-winner/types';
 import { isKnown } from '@/lib/score-words';
@@ -35,6 +36,25 @@ export const AVAILABILITY_BLURB: Record<Availability, string> = {
   reference: 'Reference: deterministic or illustrative output - not learned on real winners yet.',
   planned: 'Planned: the architecture exists, the implementation does not.',
 };
+
+/**
+ * The badge and blurb for a model, given whether this site has a stored engine run. A model that is
+ * "not switched on" in the table reads as switched on once a run is stored, saying what it runs on.
+ */
+const RAN_AVAILABILITY: Record<string, { label: string; blurb: string }> = {
+  analogue: { label: 'Switched on, example profiles', blurb: 'Switched on: it scores real companies, but matches them against an illustrative set of example profiles.' },
+  'risk-gate': { label: 'Switched on', blurb: 'Switched on: five fixed gates run on real companies.' },
+};
+
+export function availabilityOf(model: { key: string; availability: Availability }, engineRan = false): { label: string; blurb: string; tone: Availability } {
+  const ran = engineRan && model.availability === 'not-on' ? RAN_AVAILABILITY[model.key] : undefined;
+  if (engineRan && model.availability === 'not-on' && model.key === 'emerging') {
+    const words = championWords();
+    return { label: words.label, blurb: words.blurb, tone: 'reference' };
+  }
+  if (ran) return { ...ran, tone: model.key === 'risk-gate' ? 'live' : 'reference' };
+  return { label: AVAILABILITY_LABEL[model.availability], blurb: AVAILABILITY_BLURB[model.availability], tone: model.availability };
+}
 
 // ---------------------------------------------------------------------------
 // Data sources - the honest connection truth, shared across models
