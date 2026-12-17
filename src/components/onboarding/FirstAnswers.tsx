@@ -73,8 +73,8 @@ function Sizes({ state, update }: { state: Setup; update: (state: Setup) => void
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-cell bg-blue-tint text-blue-info">
             <span className="rounded-full border border-current" style={{ width: 5 + i * 3.5, height: 5 + i * 3.5 }} />
           </span>
-          <span className="min-w-0 flex-1">{id === 'micro' ? 'Penny and micro' : id === 'mega' ? 'Mega' : label}
-            <span className="block text-xs font-normal text-ink-3">{plain.replace('worth ', '').replace(/^under/, 'Under').replace(/^over/, 'Over')}</span>
+          <span className="min-w-0 flex-1">{id === 'penny' ? 'Penny' : id === 'mega' ? 'Mega' : label}
+            <span className="block text-xs font-normal text-ink-3">{plain.replace('worth ', '').replace(/^under/, 'Under').replace(/^over/, 'Over').replace(/^the/, 'The')}</span>
           </span>
           <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-[6px] border ${chosen ? 'bg-blue text-white border-blue' : 'border-line-strong'}`}>
             {chosen && <Check size={16} />}
