@@ -75,30 +75,30 @@ export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbo
   const { nextEarnings, lastEarnings } = earningsFor(symbol, events);
   return (
     <div className="rounded-cell border border-line-strong bg-panel p-2.5">
-      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
         <CalendarClock size={12} /> Next catalyst
         {showEvents && eventsSource === 'sample' ? <SampleChip /> : null}
       </p>
       {eventsSource === 'unavailable' ? <CardLoadFailure message="Earnings calendar did not load." /> : !showEvents ? (
-        <p className="mt-1 text-[11px] leading-snug text-ink-3">
+        <p className="mt-1 text-xs leading-snug text-ink-3">
           Live earnings calendar not connected - no date is shown rather than a sample one.
         </p>
       ) : nextEarnings ? (
-        <p className="mt-1 text-[11px] leading-snug text-ink-title">
+        <p className="mt-1 text-xs leading-snug text-ink-title">
           {nextEarnings.title} - {nextEarnings.date}{' '}
           <span className="text-ink-3">
             ({daysFromToday(nextEarnings.date) === 0 ? 'today' : `in ${daysFromToday(nextEarnings.date)}d`})
           </span>
         </p>
       ) : lastEarnings ? (
-        <p className="mt-1 text-[11px] leading-snug text-ink-2">
+        <p className="mt-1 text-xs leading-snug text-ink-2">
           Last reported: {lastEarnings.title} - {lastEarnings.date}{' '}
           <span className="text-ink-3">({Math.abs(daysFromToday(lastEarnings.date))}d ago)</span>
         </p>
       ) : (
         // Name the window and where the dates come from: a bare "no scheduled earnings" read as wrong
         // for a name that reports on a known cycle (row 426, V4-032).
-        <p className="mt-1 text-[11px] leading-snug text-ink-3">
+        <p className="mt-1 text-xs leading-snug text-ink-3">
           No earnings date for {symbol} in the next {CALENDAR_AHEAD_DAYS} days of the calendar.{' '}
           <Link prefetch={false} href="/calendar" className={`text-accent underline underline-offset-2 ${TAP_INLINE}`}>
             Open the calendar

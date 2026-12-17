@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { ICON } from '@/components/ScreenKit';
+import { MoreRowChevron } from '@/components/tickers/MoreRowChevron';
 import { moreHref, type MorePanel } from '@/lib/ticker-more';
 
 /**
@@ -30,7 +29,6 @@ export function MoreRow({
   children?: ReactNode;
 }) {
   const isOpen = open.includes(id);
-  const Chevron = isOpen ? ChevronDown : ChevronRight;
   return (
     <li className="border-b border-line last:border-b-0" data-testid={`more-row-${id}`}>
       <Link
@@ -44,7 +42,7 @@ export function MoreRow({
           <span className="break-words text-sm font-semibold text-ink">{name}</span>
           <span className={`mt-0.5 block break-words text-xs ${tone === 'trouble' ? 'text-negative' : 'text-ink-3'}`}>{line}</span>
         </span>
-        <Chevron aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+        <MoreRowChevron open={isOpen} />
       </Link>
       {isOpen ? <div className="pb-3 pt-1">{children}</div> : null}
     </li>

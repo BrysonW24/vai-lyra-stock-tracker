@@ -19,7 +19,9 @@ export function moreHref(symbol: string, open: readonly MorePanel[], toggle: Mor
   const next = open.includes(toggle) ? open.filter((id) => id !== toggle) : [...open, toggle];
   const params = new URLSearchParams();
   if (next.length > 0) params.set('open', MORE_PANELS.filter((id) => next.includes(id)).join(','));
-  if (view) params.set('view', view);
+  // The full-setup link opens the chart by itself, so shutting the chart ends that view; otherwise it could never be shut.
+  const keepView = view && !(toggle === 'chart' && open.includes('chart'));
+  if (keepView) params.set('view', view);
   const query = params.toString();
   return `/tickers/${encodeURIComponent(symbol)}/more${query ? `?${query}` : ''}`;
 }

@@ -29,6 +29,21 @@ describe('the More about screen addresses', () => {
     expect(moreHref('BHP.AX', [], 'chart')).toBe('/tickers/BHP.AX/more?open=chart');
   });
 
+  it('shuts the chart that a full-setup link opened, and leaves it shut', () => {
+    const open = openPanels(undefined, 'setup');
+    expect(open).toEqual(['chart']);
+    const shut = moreHref('NVDA', open, 'chart', 'setup');
+    expect(shut).toBe('/tickers/NVDA/more');
+    const next = new URL(shut, 'https://x.test').searchParams;
+    expect(openPanels(next.get('open') ?? undefined, next.get('view') ?? undefined)).toEqual([]);
+  });
+
+  it('keeps the full-setup chart open while another row is opened', () => {
+    const open = openPanels(undefined, 'setup');
+    const next = new URL(moreHref('NVDA', open, 'figures', 'setup'), 'https://x.test').searchParams;
+    expect(openPanels(next.get('open') ?? undefined, next.get('view') ?? undefined)).toEqual(['figures', 'chart']);
+  });
+
   it('counts what did not load in words', () => {
     expect(didNotLoadHeadline(1)).toBe('One of these did not load.');
     expect(didNotLoadHeadline(2)).toBe('Two of these did not load.');
