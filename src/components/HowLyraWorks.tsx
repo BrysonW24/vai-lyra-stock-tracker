@@ -1,224 +1,357 @@
+import type { ReactNode } from 'react';
 import scoutSources from '@/lib/generated/scout-sources.json';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
-import { SCORE_BANDS_SENTENCE, STRONG_SCORE } from '@/lib/score-bands';
+import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
-import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { Action, ICON, IconTile, kitLabelClass, Tag } from '@/components/ScreenKit';
+import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
 
 /**
- * In-app "How Lyra Works" explainer - a readable, grounded walk through the decision process:
- * how signals are pulled and scored, how sends are ranked, why the ranking is auditable, and
- * exactly where AI is (and is not) in the loop. The numbers here mirror the code and the full
- * root doc HOW-LYRA-WORKS.md; when a weight changes, change both. No AI, no live data - static.
+ * In-app "How Lyra works", as account-how-it-works.html draws it: the one rule as the headline, then
+ * one row per section that opens to a few short lines, one section at a time and all closed on
+ * arrival. Each section keeps its full text one tap further, under "More detail", so nothing the
+ * page said before is gone. The numbers mirror the code and the root doc HOW-LYRA-WORKS.md; when a
+ * weight changes, change both. No AI, no live data - static, and no script: native disclosures.
  */
 
 const SCOUT_FEEDS = scoutSources.filter((source) => source.kind === 'rss').length;
 
 const REPO_DOC = 'https://github.com/BrysonW24/vai-lyra-stock-tracker/blob/main/HOW-LYRA-WORKS.md';
 
+/** Same `name` on every section: the browser keeps one open at a time. */
+const GROUP_NAME = 'how-lyra-works';
+
+/** The five score parts and their caps, as the score section states them. */
+const SCORE_PARTS: [label: string, cap: number][] = [
+  ['MACD', 30],
+  ['RSI', 25],
+  ['Price', 15],
+  ['Trend', 15],
+  ['Volume', 15],
+];
+const LARGEST_PART = Math.max(...SCORE_PARTS.map(([, cap]) => cap));
+
+const PIPELINE = ['Data', 'Score', 'Your book', 'Rank', 'Send', 'Check'];
+
 function Section({
   id,
-  icon: Icon,
+  icon,
+  group,
   title,
+  second,
+  tag,
   children,
+  detail,
 }: {
   id?: string;
-  icon: typeof Cpu;
+  icon: LucideIcon;
+  group?: 'desk' | 'research';
   title: string;
-  children: React.ReactNode;
+  second?: string;
+  tag?: string;
+  children: ReactNode;
+  /** The section's full text, one tap further. */
+  detail?: ReactNode;
 }) {
   return (
-    <details className="group terminal-panel rounded-panel px-4">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
-        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-blue-tint text-blue-info">
-          <Icon aria-hidden size={20} />
+    <details name={GROUP_NAME} className="group border-b border-line last:border-b-0">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-1.5 [&::-webkit-details-marker]:hidden">
+        <IconTile icon={icon} group={group} row />
+        <span className="flex min-w-0 flex-1 flex-col justify-center">
+          <span className="text-[16px] font-semibold leading-6 text-ink">{title}</span>
+          {second ? <span className="mt-0.5 block text-xs text-ink-3">{second}</span> : null}
         </span>
-        {title}
-        <ChevronDown size={18} aria-hidden className="ml-auto shrink-0 text-ink-3 group-open:rotate-180" />
+        {tag ? <Tag kind="caution">{tag}</Tag> : null}
+        <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 group-open:rotate-180" />
       </summary>
       {/* Target the body so fragment navigation also opens the disclosure. */}
-      <div id={id} className="scroll-mt-36 space-y-2.5 pb-4 text-sub leading-relaxed text-ink-2">{children}</div>
+      <div id={id} className="scroll-mt-36 space-y-[6px] pb-[12px] text-body leading-relaxed text-ink">
+        {children}
+        {detail ? (
+          <details className="group/more">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sub font-medium text-blue-info [&::-webkit-details-marker]:hidden">
+              More detail
+              <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="group-open/more:rotate-180" />
+            </summary>
+            <div className="space-y-2.5 text-sub leading-relaxed text-ink-2">{detail}</div>
+          </details>
+        ) : null}
+      </div>
     </details>
-  );
-}
-
-function Mono({ children }: { children: string }) {
-  return (
-    <div className="overflow-x-auto rounded-cell border border-line bg-well p-3">
-      <pre className="font-mono text-xs leading-relaxed text-ink-2">{children}</pre>
-    </div>
   );
 }
 
 export function HowLyraWorks() {
   return (
-    <div className="space-y-3">
-      <div className="rounded-panel bg-blue-tint p-4">
-        <p className="text-body font-semibold text-ink">The maths decides. AI explains.</p>
-        <p className="mt-1 text-sub text-ink-2">Lyra uses fixed rules to score and rank stocks and choose which alerts to send.</p>
-      </div>
+    <div className="space-y-[12px]">
+      <section aria-label="The rule" className="terminal-panel rounded-panel p-4">
+        <p className={kitLabelClass}>How Lyra works</p>
+        <p className="mt-[2px] text-[34px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">The maths decides.</p>
+        <p className="mt-[2px] text-body font-semibold text-blue-info">AI only explains.</p>
+      </section>
 
-      <Section id={HOW_IT_WORKS_ANCHOR.pipeline} icon={Cpu} title="How the scan works">
-        <p>
-          Data is pulled by ordinary API calls, turned into a score by a fixed formula, ranked by
-          a relevance number, routed to your channels by a pure function, then every published
-          number is measured against reality so the ranking can be checked and corrected.
-        </p>
-        <p>
-          The scan runs about twice an hour; the score shown is recomputed on daily bars, and alerts
-          use the bars the scan stored.
-        </p>
-        <Mono>{`DATA ─▶ indicators ─▶ SCORE 0-100 ─▶ status/action
-       ─▶ your portfolio & watchlist overlays
-       ─▶ RELEVANCE rank ─▶ notification ROUTER ─▶ you
-                              │
-                              ▼
-          OUTCOME LOOP: measure forward returns,
-          arm human retuning  (the audit trail)`}</Mono>
-      </Section>
-
-      <Section id={HOW_IT_WORKS_ANCHOR.score} icon={Gauge} title="How scores work">
-        <p>
-          Each stock gets an additive <strong className="text-ink">0-100</strong> score from
-          five hard-capped blocks. Every rule reads a raw indicator and contributes 0 when its
-          input is missing - it is never guessed.
-        </p>
-        <ul className="space-y-1">
-          <li>• RSI (cap 25) - rewards the 35-50 reset band and a rising RSI</li>
-          <li>• MACD (cap 30) - rewards a still-negative histogram that is turning up</li>
-          <li>• Price location (cap 15) - rewards sitting near the 60-period low</li>
-          <li>• Trend (cap 15) - rewards price above / near the 200-day average</li>
-          <li>• Volume (cap 15) - rewards participation rising into the move</li>
-        </ul>
-        <p>
-          The score maps to a state:{' '}
-          <strong className="text-ink">{SCORE_BANDS_SENTENCE}</strong> A drop of more than 8
-          weakens it. It is a dip / early-turn read: a high score means &quot;beaten-down name
-          turning up&quot;, not a breakout to new highs.
-        </p>
-        <p>It is not a price target, and not a rating of the company&apos;s fundamentals.</p>
-        <p>
-          Today&apos;s scan works each score out on daily bars, while an alert sent during the day reads
-          hourly bars, so the two can show different scores for the same name.
-        </p>
-      </Section>
-
-      <Section icon={ListChecks} title="Which alerts get sent">
-        <p>
-          Of everything that happens each scan, a relevance number decides what is worth your
-          attention. The biggest lever is <strong className="text-ink">you</strong> - a move
-          in something you hold or watch outranks a textbook setup in a name you have never looked
-          at.
-        </p>
-        <p>
-          A pure 10-rule router then decides deliver / hold / drop from your settings and clock:
-          anything below your relevance floor (default 40) is dropped; you are capped at a default
-          6 alerts an hour; and quiet-hours or capped alerts are{' '}
-          <strong className="text-ink">held, never lost</strong> - late beats lost.
-          Safety-critical alerts always get through.
-        </p>
-      </Section>
-
-      <Section icon={ShieldCheck} title="How to check the ranking">
-        <p>
-          A formula you cannot check is just a guess with better manners. So every published number
-          is measured: each setup is labelled with its real forward return at 1, 5, 20 and 60 days
-          - computed from the same candles that scored it, so it is reproducible.
-        </p>
-        <p>
-          The track record shows the measured win rate or says &quot;not yet measured&quot; - it
-          never shows a decorative number. The weights are only changed by a person, against those
-          measured outcomes. You are
-          never asked to trust the weights - you are shown whether they predicted reality.
-        </p>
-      </Section>
-
-      <Section icon={Radar} title="News, contracts and partnerships">
-        <p>
-          The scout asks {SCOUT_FEEDS} free news feeds, plus Finnhub where its free key is set,
-          and attaches each item to a theme by plain keyword matching. Something is promoted to an idea only when it recurs in{' '}
-          <strong className="text-ink">3+ items from 2+ independent sources</strong> inside a
-          14-day window - one outlet repeating a story is marketing; several independently is
-          signal. Confidence is pure breadth math, never a model&apos;s opinion. An optional AI
-          &quot;read&quot; can rephrase the evidence headlines, but the card never depends on it.
-        </p>
-      </Section>
-
-      <Section icon={Sparkles} title="Where AI helps">
-        <p>
-          <strong className="text-ink">AI may:</strong> explain a signal in plain English,
-          answer questions grounded in your dashboard, and write the optional scout read. Its
-          answers are stripped of any number that is not in the underlying data.
-        </p>
-        <p>
-          <strong className="text-ink">AI may not:</strong> compute a score, rank an alert,
-          build an order, or touch the notification path. Those are plain code, and a test fails
-          the build if any AI route slips past its guard. On this build, AI runs on your own key
-          when you add one; it is never required for the signals or the alerts.
-        </p>
-      </Section>
-
-      <Section icon={Target} title="What’s next for goals">
-        <p className="text-xs uppercase tracking-wide text-ink-dim">Design / roadmap</p>
-        <p>
-          Tell Lyra your goal in plain words - &quot;grow steadily&quot; or &quot;max upside, high
-          risk&quot; - and the AI translates that into a ranking policy: which setups to float to
-          the top and how to frame them. The AI reasons about the policy once, when you say it; the
-          engine then runs that policy for free on every hourly brief. It reshapes what you look at,
-          never crossing into &quot;buy this / sell that&quot; - Lyra stays research, not advice.
-        </p>
-      </Section>
-
-      <Section id={HOW_IT_WORKS_ANCHOR.watchlistPortfolio} icon={Briefcase} title="Your watchlist and portfolio">
-        <p>Prices, and how close each one is to your level, come from the latest market prices Lyra can read.</p>
-        <p>Each list says when its prices were read: under the list when they share one close, and on each row when they do not.</p>
-        <p>On your watchlist, a rule is met when the score reaches your threshold and, if you set a price level, the price is at or under it.</p>
-        <p>On an account, alerts go out at {STRONG_SCORE} or more.</p>
-        <p>Gain is on what you paid, as if sold today, before tax.</p>
-        <p>Prices only, no dividends.</p>
-        <p>
-          {"Cost basis, average price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell."}
-        </p>
-        <p>On Solo, your watchlist and holdings are saved in this browser.</p>
-        <p>Solo sends no alerts.</p>
-        <p>On Solo, scores are recomputed from daily prices.</p>
-        <p>{SOLO_NOT_SCORED_NOTE}</p>
-      </Section>
-
-      <Section icon={Layers} title="Small company research">
-        <p>
-          Small Caps ranks the small and micro companies in Lyra&apos;s written research, which runs to{' '}
-          {RESEARCH_AS_OF} and is not a live feed.
-        </p>
-        <p>
-          Each research score is built from six parts you can open on a name: how directly it fits its
-          theme, how hard its step in the supply chain is to replace, the evidence on record, price
-          momentum, financial quality and how easy it is to trade.
-        </p>
-        <p>The theme&apos;s own capital flow and confidence count too, and a penalty for crowding, hype and dilution is taken off.</p>
-        <p>
-          Only price momentum comes from the scan, and only for a name the scan covers; otherwise that part
-          is left out and the rest rescaled, so no score rests on a placeholder.
-        </p>
-        <p>
-          Several signals marks a name where two or more independent kinds of signal meet, such as a
-          bottleneck, a government award, an institutional holder or a capital event.
-        </p>
-      </Section>
-
-      <div className="rounded-panel border border-line bg-chrome p-3 text-center">
-        <a
-          href={REPO_DOC}
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs font-semibold text-blue-info hover:underline"
+      <section aria-label="Sections" className="terminal-panel rounded-panel px-4">
+        <Section
+          id={HOW_IT_WORKS_ANCHOR.pipeline}
+          icon={Cpu}
+          title="Where the data goes"
+          second="Data, score, rank, send, check"
+          detail={
+            <>
+              <p>
+                Data is pulled by ordinary API calls, turned into a score by a fixed formula, ranked by
+                a relevance number, routed to your channels by a pure function, then every published
+                number is measured against reality so the ranking can be checked and corrected.
+              </p>
+              <p>
+                The scan runs about twice an hour; the score shown is recomputed on daily bars, and alerts
+                use the bars the scan stored.
+              </p>
+            </>
+          }
         >
-          Read the full, code-cited version →
-        </a>
-        <p className="mt-1 text-xs text-ink-dim">
-          Every claim above is grounded in the source and traceable to a file and line.
-        </p>
-      </div>
+          <ol aria-label="The steps, in order" className="flex flex-wrap gap-2 py-1">
+            {PIPELINE.map((step) => (
+              <li key={step} className="inline-flex min-h-8 items-center rounded-full border border-line-strong bg-panel px-3 text-sm text-ink-2">
+                {step}
+              </li>
+            ))}
+          </ol>
+          <p>Plain code at every step.</p>
+          <p>Each score is measured against what happened next.</p>
+        </Section>
+
+        <Section
+          id={HOW_IT_WORKS_ANCHOR.score}
+          icon={Gauge}
+          title="How the score is built"
+          second="Five parts, 100 points"
+          detail={
+            <>
+              <p>
+                Each stock gets an additive <strong className="text-ink">0-100</strong> score from
+                five hard-capped blocks. Every rule reads a raw indicator and contributes 0 when its
+                input is missing - it is never guessed.
+              </p>
+              <ul className="space-y-1">
+                <li>• RSI (cap 25) - rewards the 35-50 reset band and a rising RSI</li>
+                <li>• MACD (cap 30) - rewards a still-negative histogram that is turning up</li>
+                <li>• Price location (cap 15) - rewards sitting near the 60-period low</li>
+                <li>• Trend (cap 15) - rewards price above / near the 200-day average</li>
+                <li>• Volume (cap 15) - rewards participation rising into the move</li>
+              </ul>
+              <p>
+                The score maps to a state:{' '}
+                <strong className="text-ink">{SCORE_BANDS_SENTENCE}</strong> A drop of more than 8
+                weakens it. It is a dip / early-turn read: a high score means &quot;beaten-down name
+                turning up&quot;, not a breakout to new highs.
+              </p>
+              <p>It is not a price target, and not a rating of the company&apos;s fundamentals.</p>
+              <p>
+                Today&apos;s scan works each score out on daily bars, while an alert sent during the day reads
+                hourly bars, so the two can show different scores for the same name.
+              </p>
+            </>
+          }
+        >
+          <ul aria-label="The five parts and their caps" className="grid gap-2 py-1">
+            {SCORE_PARTS.map(([label, cap]) => (
+              <li key={label} className="grid grid-cols-[92px_1fr_28px] items-center gap-2 text-sub text-ink-2">
+                <span>{label}</span>
+                <span aria-hidden className="block h-2 overflow-hidden rounded-full bg-line">
+                  <span className="block h-full rounded-full bg-blue-info" style={{ width: `${Math.round((cap / LARGEST_PART) * 100)}%` }} />
+                </span>
+                <span className="text-right font-semibold text-ink">{cap}</span>
+              </li>
+            ))}
+          </ul>
+          <p>
+            <strong>{WATCH_SCORE}</strong> is worth watching.
+          </p>
+          <p>
+            <strong>{STRONG_SCORE}</strong> is a strong setup.
+          </p>
+          <p>A high score is a fallen share turning up, not a breakout.</p>
+        </Section>
+
+        <Section
+          icon={ListChecks}
+          title="What gets sent"
+          second="Yours first, 6 an hour at most"
+          detail={
+            <>
+              <p>
+                Of everything that happens each scan, a relevance number decides what is worth your
+                attention. The biggest lever is <strong className="text-ink">you</strong> - a move
+                in something you hold or watch outranks a textbook setup in a name you have never looked
+                at.
+              </p>
+              <p>
+                A pure 10-rule router then decides deliver / hold / drop from your settings and clock:
+                anything below your relevance floor (default 40) is dropped; you are capped at a default
+                6 alerts an hour; and quiet-hours or capped alerts are{' '}
+                <strong className="text-ink">held, never lost</strong> - late beats lost.
+                Safety-critical alerts always get through.
+              </p>
+            </>
+          }
+        >
+          <p>What you hold or watch comes first.</p>
+          <p>Below relevance 40 is dropped.</p>
+          <p>At most 6 alerts an hour.</p>
+          <p>Quiet hours hold alerts, and none are lost.</p>
+          <p>Safety alerts always arrive.</p>
+        </Section>
+
+        <Section
+          icon={ShieldCheck}
+          title="Why trust the ranking"
+          second="Every score is checked later"
+          detail={
+            <>
+              <p>
+                A formula you cannot check is just a guess with better manners. So every published number
+                is measured: each setup is labelled with its real forward return at 1, 5, 20 and 60 days
+                - computed from the same candles that scored it, so it is reproducible.
+              </p>
+              <p>
+                The track record shows the measured win rate or says &quot;not yet measured&quot; - it
+                never shows a decorative number. The weights are only changed by a person, against those
+                measured outcomes. You are
+                never asked to trust the weights - you are shown whether they predicted reality.
+              </p>
+            </>
+          }
+        >
+          <p>Every setup is checked after 1, 5, 20 and 60 days.</p>
+          <p>The track record shows the measured win rate, or says &quot;not yet measured&quot;.</p>
+          <p>Only a person changes the weights.</p>
+        </Section>
+
+        <Section
+          icon={Radar}
+          title="The scout"
+          second="3 items, 2 sources, 14 days"
+          detail={
+            <p>
+              The scout asks {SCOUT_FEEDS} free news feeds, plus Finnhub where its free key is set,
+              and attaches each item to a theme by plain keyword matching. Something is promoted to an idea only when it recurs in{' '}
+              <strong className="text-ink">3+ items from 2+ independent sources</strong> inside a
+              14-day window - one outlet repeating a story is marketing; several independently is
+              signal. Confidence is pure breadth math, never a model&apos;s opinion. An optional AI
+              &quot;read&quot; can rephrase the evidence headlines, but the card never depends on it.
+            </p>
+          }
+        >
+          <p>Reads {SCOUT_FEEDS} news feeds.</p>
+          <p>Sorts each item into a theme by keyword.</p>
+          <p>An idea needs 3 items from 2 sources within 14 days.</p>
+          <p>Confidence is a count, not an opinion.</p>
+        </Section>
+
+        <Section
+          icon={Sparkles}
+          title="What AI may do"
+          second="Explains. Never scores."
+          detail={
+            <>
+              <p>
+                <strong className="text-ink">AI may:</strong> explain a signal in plain English,
+                answer questions grounded in your dashboard, and write the optional scout read. Its
+                answers are stripped of any number that is not in the underlying data.
+              </p>
+              <p>
+                <strong className="text-ink">AI may not:</strong> compute a score, rank an alert,
+                build an order, or touch the notification path. Those are plain code, and a test fails
+                the build if any AI route slips past its guard. On this build, AI runs on your own key
+                when you add one; it is never required for the signals or the alerts.
+              </p>
+            </>
+          }
+        >
+          <p>
+            <strong>AI may:</strong> explain a signal, answer questions about your dashboard, write the scout read.
+          </p>
+          <p>
+            <strong>AI may not:</strong> score, rank, build an order or send an alert.
+          </p>
+          <p>
+            <strong>It never invents a number.</strong>
+          </p>
+          <p>Any number not in the data is removed.</p>
+        </Section>
+
+        <Section
+          icon={Target}
+          group="research"
+          title="Your goal"
+          tag="Planned"
+          detail={
+            <p>
+              Tell Lyra your goal in plain words - &quot;grow steadily&quot; or &quot;max upside, high
+              risk&quot; - and the AI translates that into a ranking policy: which setups to float to
+              the top and how to frame them. The AI reasons about the policy once, when you say it; the
+              engine then runs that policy for free on every hourly brief. It reshapes what you look at,
+              never crossing into &quot;buy this / sell that&quot; - Lyra stays research, not advice.
+            </p>
+          }
+        >
+          <p>Tell Lyra your goal in plain words.</p>
+          <p>Lyra reorders what you see to match.</p>
+          <p>It never says buy or sell.</p>
+        </Section>
+
+        <Section id={HOW_IT_WORKS_ANCHOR.watchlistPortfolio} icon={Briefcase} title="Your watchlist and portfolio" second="Prices, levels and gains">
+          <p>Prices, and how close each one is to your level, come from the latest market prices Lyra can read.</p>
+          <p>Each list says when its prices were read: under the list when they share one close, and on each row when they do not.</p>
+          <p>On your watchlist, a rule is met when the score reaches your threshold and, if you set a price level, the price is at or under it.</p>
+          <p>On an account, alerts go out at {STRONG_SCORE} or more.</p>
+          <p>Gain is on what you paid, as if sold today, before tax.</p>
+          <p>Prices only, no dividends.</p>
+          <p>
+            {"Cost basis, average price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell."}
+          </p>
+          <p>On Solo, your watchlist and holdings are saved in this browser.</p>
+          <p>Solo sends no alerts.</p>
+          <p>On Solo, scores are recomputed from daily prices.</p>
+          <p>{SOLO_NOT_SCORED_NOTE}</p>
+        </Section>
+
+        <Section
+          icon={Layers}
+          title="Small company research"
+          second={`Written research to ${RESEARCH_AS_OF}`}
+          detail={
+            <>
+              <p>
+                Each research score is built from six parts you can open on a name: how directly it fits its
+                theme, how hard its step in the supply chain is to replace, the evidence on record, price
+                momentum, financial quality and how easy it is to trade.
+              </p>
+              <p>The theme&apos;s own capital flow and confidence count too, and a penalty for crowding, hype and dilution is taken off.</p>
+              <p>
+                Only price momentum comes from the scan, and only for a name the scan covers; otherwise that part
+                is left out and the rest rescaled, so no score rests on a placeholder.
+              </p>
+              <p>
+                Several signals marks a name where two or more independent kinds of signal meet, such as a
+                bottleneck, a government award, an institutional holder or a capital event.
+              </p>
+            </>
+          }
+        >
+          <p>
+            Small Caps ranks the small and micro companies in Lyra&apos;s written research, which runs to{' '}
+            {RESEARCH_AS_OF} and is not a live feed.
+          </p>
+        </Section>
+      </section>
+
+      <Action quiet wide href={REPO_DOC} external>
+        Read the full version
+      </Action>
+      <p className="text-center text-xs leading-relaxed text-ink-3">Research only, not financial advice.</p>
     </div>
   );
 }
