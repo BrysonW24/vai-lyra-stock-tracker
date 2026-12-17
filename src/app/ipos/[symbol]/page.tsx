@@ -7,7 +7,7 @@ import { Action, HeadlineFigure, ListCard, PlainRow, SourceLine } from '@/compon
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
-import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel } from '@/lib/ipos';
+import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel, noScenarioWords, usdMillionsWords } from '@/lib/ipos';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
 export const revalidate = 3600;
@@ -147,7 +147,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               <span className="text-ink-3">Gross margin</span>
               <span className="text-right text-ink-title">{ipo.grossMarginPct !== undefined ? formatPercent(ipo.grossMarginPct) : 'n/a'}</span>
               <span className="text-ink-3">Net income</span>
-              <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? `${formatCurrency(ipo.netIncomeUsdM)}M` : 'n/a'}</span>
+              <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? usdMillionsWords(ipo.netIncomeUsdM) : 'n/a'}</span>
               <span className="text-ink-3">Profitable</span>
               <span className={`text-right ${!profitKnown ? 'text-ink-title' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'text-positive' : 'text-accent'}`}>{!profitKnown ? 'not tracked' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'Yes' : 'Not yet'}</span>
               <span className="text-ink-3">Employees</span>
@@ -184,7 +184,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               {/* No reference price -> no modelled range: never a $0.00 scenario (2026-08-14). */}
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Model scenario</h2>
               <p className="mt-2 text-xs leading-5 text-ink-3">
-                No tracked reference price for this listing yet, so no bear/base/bull range is modelled. The range appears once the live sync carries an offer or market price.
+                {noScenarioWords(ipo)} The range appears once the live sync carries what it needs.
               </p>
             </div>
           )}

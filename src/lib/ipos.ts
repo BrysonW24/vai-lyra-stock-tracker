@@ -94,11 +94,37 @@ function round2(n: number): number {
  * Derives a bear/base/bull range from the reference price, nudged by revenue
  * growth and profitability. Pure function - same input always yields same output.
  */
+/** A figure in US$ millions written the way the revenue line is: $3.3B from a thousand up, $850M below, a minus sign for a loss. */
+export function usdMillionsWords(usdM: number): string {
+  if (!Number.isFinite(usdM)) return '-';
+  const sign = usdM < 0 ? '-' : '';
+  const n = Math.abs(usdM);
+  return n >= 1000 ? `${sign}$${(n / 1000).toFixed(1)}B` : `${sign}$${Math.round(n)}M`;
+}
+
+/** True when at least one real figure (revenue, its growth, or whether it is profitable) is known to base a scenario on. */
+export function hasFiguresForScenario(s: Pick<IpoSeed, 'revenueTtmUsdM' | 'revenueGrowthPct' | 'profitable'>): boolean {
+  return (Number.isFinite(s.revenueTtmUsdM ?? Number.NaN) && (s.revenueTtmUsdM ?? 0) > 0) || Number.isFinite(s.revenueGrowthPct ?? Number.NaN) || typeof s.profitable === 'boolean';
+}
+
+/** Why a listing has no scenario: no price to start from, or no figures to base cases on. */
+export function noScenarioWords(ipo: Pick<IpoSeed, 'currentPrice' | 'offerPrice' | 'revenueTtmUsdM' | 'revenueGrowthPct' | 'profitable'>): string {
+  const ref = ipo.currentPrice ?? ipo.offerPrice;
+  if (!Number.isFinite(ref) || ref <= 0) return 'This listing has no tracked reference price yet, so no bear, base or bull range is modelled.';
+  return hasFiguresForScenario(ipo)
+    ? 'No bear, base or bull range is modelled.'
+    : 'Lyra has no revenue, growth or profit figures for this listing, so it has nothing to base bear, base or bull cases on.';
+}
+
 function buildEstimate(s: IpoSeed): IpoModelEstimate | undefined {
   const ref = s.currentPrice ?? s.offerPrice;
   // No reference price -> no scenario: seeding from 0/NaN produced a $0.00 bear/base/
   // bull range presented as research (2026-08-14 audit).
   if (!Number.isFinite(ref) || ref <= 0) return undefined;
+  // The range is a fixed band around the reference price (bear about -22%, bull about +25%, moved a little by growth and
+  // profit). With no revenue, growth or profit known there is nothing to move it, so the "cases" would only be the offer price
+  // with the same percentages on it: a blank-cheque company with every figure n/a got $7.80 / $10.00 / $12.50 that way. No cases then.
+  if (!hasFiguresForScenario(s)) return undefined;
   const growthPct = s.revenueGrowthPct ?? 0;
   const g = Math.max(-0.3, Math.min(0.6, growthPct / 100));
   // Profit unknown (null) is no adjustment and no sentence: only a measured true or false moves the range.

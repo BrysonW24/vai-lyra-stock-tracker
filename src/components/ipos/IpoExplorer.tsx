@@ -113,6 +113,13 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     // Real companies first, blank-check shells after them, each keeping the chosen order.
     return [...sorted.filter((i) => !isSpacUnit(i)), ...sorted.filter((i) => isSpacUnit(i))];
   }, [all, categoryFilter, sortKey, zone]);
+  // Said as it runs: by date the calendar puts what is still to come first (soonest), then what has traded (newest first).
+  const SORT_NAMES: Record<SortKey, string> = { ipoDate: 'date', valuationUsdM: 'valuation', proceedsUsdM: 'amount raised', returnSinceIpoPct: 'return', revenueGrowthPct: 'revenue growth' };
+  const orderWords = headingSort
+    ? `Sorted by ${SORT_NAMES[headingSort.key]}, ${headingSort.direction === 'ascending' ? 'smallest or earliest' : 'largest or latest'} first.`
+    : sortKey === 'ipoDate'
+      ? 'Upcoming listings come first, soonest first, then those that have traded, newest first.'
+      : `Sorted by ${SORT_NAMES[sortKey]}, largest first.`;
   const rows = useMemo(() => sortedAll.filter((i) => statusFilter === 'all' || i.status === statusFilter), [sortedAll, statusFilter]);
   // Keep blank-check shells after companies even when a desktop heading changes the order.
   // The existing selector retains its calendar-aware soonest-first default.
@@ -338,7 +345,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
               {source === 'stale' ? <DataMark kind="stale" /> : null}
             </div>
             <p className="mt-1 font-mono text-xs text-ink-3">
-              Soonest first. Tap a row for the dense detail drawer. Research only - not advice.{' '}
+              {orderWords} Tap a row for the dense detail drawer. Research only - not advice.{' '}
               <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-3'}>
                 {source === 'live'
                   ? `Live calendar${updatedAt ? ` · synced ${updatedAt.slice(0, 10)}` : ''}`
@@ -352,15 +359,15 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
               </span>
             </p>
           </div>
-          {/* h-11 on mobile = the 44px touch floor; sm+ returns to the dense 24px row. */}
+          {/* h-11 on mobile = the 44px touch floor; sm+ returns to a dense 28px row (never under 28). */}
           <div className="ml-auto flex w-full flex-nowrap gap-1 font-mono sm:w-auto">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-7 sm:flex-none">
               {statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All status' : s}</option>)}
             </select>
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-7 sm:flex-none">
               {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'All sectors' : ipoCategoryLabel(c)}</option>)}
             </select>
-            <select value={sortKey} onChange={(e) => { setSortKey(e.target.value as SortKey); clearHeadingSort(); }} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={sortKey} onChange={(e) => { setSortKey(e.target.value as SortKey); clearHeadingSort(); }} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:h-7 sm:flex-none">
               <option value="valuationUsdM">Sort: Valuation</option>
               <option value="proceedsUsdM">Sort: Raised</option>
               {/* Live-synced rows don't carry return columns yet (the sync worker doesn't
