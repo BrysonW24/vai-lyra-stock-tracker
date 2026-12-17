@@ -1,8 +1,9 @@
 {
-  "title": "Intelligence: a shorter page and bigger filters",
+  "title": "Intelligence: the new layout",
   "highlights": [
-    "The story list opens on the newest 20, with Show more for the rest, so the page is no longer a very long scroll.",
-    "The ticker, category, sentiment and relevance filters are easier to tap on a phone."
+    "A card shows how many stories are in the read, with All, Your names and Most talked about under it.",
+    "Most talked about leads with the top three names; stories sit under their day, one line each, and open to the names in them and a button to read the original.",
+    "Show older loads more; the filters stay under a Filters button, and a stale read says when it was last read."
   ],
-  "bump": "patch"
+  "bump": "minor"
 }

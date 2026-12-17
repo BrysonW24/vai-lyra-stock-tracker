@@ -2,7 +2,6 @@ import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { IntelligenceFeed } from '@/components/intelligence/IntelligenceFeed';
-import { Insight } from '@/components/Insight';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
@@ -29,7 +28,6 @@ export default async function IntelligencePage() {
         ) : (
           <IntelligenceFeed book={bookFor(data)} feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} />
         )}
-        <Insight />
       </div>
     </AppShell>
   );
