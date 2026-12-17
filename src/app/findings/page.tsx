@@ -23,7 +23,7 @@ export default async function FindingsPage() {
           <DataUnavailable what="your findings" />
         ) : (
           <Suspense fallback={<p className="text-xs text-ink-3">Loading findings...</p>}>
-            <FindingsFeed book={bookFor(data)} findings={live.findings} />
+            <FindingsFeed book={bookFor(data)} findings={live.findings} statusesUnavailable={live.statusesUnavailable} />
           </Suspense>
         )}
       </div>

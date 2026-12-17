@@ -1,0 +1,12 @@
+{
+  "title": "Today's scan: open a name to see why it scored",
+  "highlights": [
+    "Tap a name on Today's scan to open why it scored: the score with its status and change since the last scan, and the five parts the engine scores, each with the reading behind it.",
+    "The opened name says how setups with the same status did over 20 trading days, from the track record, with the count and the date, and no rate under 20 results.",
+    "The ticker in each row still goes to its page, and Open does too.",
+    "A name with no score shows No score yet with no bars, and the five parts show only when they add up to the score; otherwise it says the breakdown is not available.",
+    "A first scan says first scan, not no change since the last scan.",
+    "An example name is marked Example when opened and shows no real past-results rate beside its made-up score; Solo says it keeps no results.",
+    "The past results say they are for setups like this, not a forecast for the name, and a failed read of them can be tried again."
+  ]
+}

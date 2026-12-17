@@ -12,6 +12,7 @@ import type { IntelligenceItem, IntelligenceCategory, Sentiment, Relevance, Tick
 import { filterIntelligenceFeed, sortIntelligenceFeed } from '@/lib/intelligence';
 import { SourceLink } from '@/components/SourceLink';
 import { useRelativeTime } from '@/lib/use-relative-time';
+import { clockIn } from '@/lib/timezone';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 
 interface IntelligenceFeedProps {
@@ -32,6 +33,16 @@ const STALE_AFTER_MS = 24 * 3_600_000;
 /** A day is a calendar day in the reader's zone; its name is read at noon UTC so no zone moves it. */
 const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayName = (key: string) => DAY.format(new Date(`${key}T12:00:00Z`));
+/** When a story came out, in the reader's own zone: "9:30 am". Empty when the time cannot be read. */
+const timeOf = (stamp: string, zone: string): string => {
+  const at = new Date(stamp);
+  if (!Number.isFinite(at.getTime())) return '';
+  try {
+    return clockIn(at, zone);
+  } catch {
+    return '';
+  }
+};
 
 type FilterKey = 'ticker' | 'category' | 'sentiment' | 'relevance';
 
@@ -61,7 +72,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   // Compute top hype tickers
   const topHypeTickers = useMemo(() => {
     return Object.values(hypeMap)
-      .sort((a, b) => b.hypeScore - a.hypeScore)
+      .sort((a, b) => b.recentCount - a.recentCount || a.ticker.localeCompare(b.ticker))
       .slice(0, 5);
   }, [hypeMap]);
 
@@ -111,6 +122,9 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
     const key = localDayIso(new Date(item.publishedAt), zone);
     days.set(key, [...(days.get(key) ?? []), item]);
   }
+  // The counts come from one news read (not the 120 stories below): high and medium relevance stories it matched to each name.
+  const countedAt = Object.values(hypeMap).map((t) => t.computedAt ?? '').filter(Boolean).sort().at(-1);
+  const countsLine = `Relevant stories in the last news read${countedAt ? ` (${dayName(localDayIso(new Date(countedAt), zone)).replace(/^\w+ /, '')})` : ''}, covering 7 days, so a name can have more than the newest stories listed below`;
   const talkedCard = hypeNames.length > 0 && (
     <>
       <GroupLabel>Most talked about</GroupLabel>
@@ -123,13 +137,14 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
               <TickerLogo symbol={ticker.ticker} size={36} />
               <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{ticker.ticker}</span>
               <span className="shrink-0 text-right">
-                <span className="block font-mono text-body font-semibold text-ink">{ticker.hypeScore}</span>
-                <span className="block text-xs text-ink-3">{ticker.recentCount} recent</span>
+                <span className="block font-mono text-body font-semibold text-ink">{ticker.recentCount}</span>
+                <span className="block text-xs text-ink-3">{ticker.recentCount === 1 ? 'story' : 'stories'}</span>
               </span>
             </button>
           </li>
         ))}
       </ListCard>
+      <p className="text-xs text-ink-3">{countsLine}</p>
     </>
   );
 
@@ -143,7 +158,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
 
       <section className="terminal-panel rounded-panel p-4" aria-label="Stories in this read">
         <HeadlineFigure label="Stories in this read" value={String(feed.length)}
-          note={`${feed.filter((item) => item.tickers.length).length} tagged to the names in them`} />
+          note={`The newest ${feed.length}, ${feed.filter((item) => item.tickers.length).length} tagged to the names in them`} />
       </section>
       <Chips label="Stories" value={scope} options={[
         {value: 'all', label: 'All'},
@@ -152,7 +167,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
       ]} onChange={(value) => { setTab(value); clearFilters(); setShown(STORIES_PER_PAGE); setExpandedId(null); }} />
 
       {(scope === 'talked' || scope === 'all') && !hypeNames.length && (
-        <p className="text-sub text-ink-2">Hype scores have not been computed yet, so nothing is shown rather than sample values.</p>
+        <p className="text-sub text-ink-2">Story counts have not been computed yet, so nothing is shown rather than sample values.</p>
       )}
       {scope !== 'mine' && talkedCard}
 
@@ -211,7 +226,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{item.headline}</span>
                             <span className="block truncate text-xs text-ink-3">
-                              {item.sourceName}{names.length ? ` · ${names.length} ${names.length === 1 ? 'name' : 'names'}` : ''}
+                              {[timeOf(item.publishedAt, zone ?? DEFAULT_DAY_ZONE), item.sourceName ?? ''].filter(Boolean).join(' · ')}{names.length ? ` · ${names.length} ${names.length === 1 ? 'name' : 'names'}` : ''}
                             </span>
                           </span>
                           {open ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}

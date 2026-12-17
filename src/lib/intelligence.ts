@@ -43,11 +43,16 @@ export interface IntelligenceItem {
   confidence?: Confidence;
 }
 
+/**
+ * What the last news read counted for one name: its high and medium relevance stories. There is no
+ * score and no trend on purpose - the old 0-100 "hype" score saturated at five stories, a fifth of it
+ * was an assumed positive share, and the trend was always steady (removed 2026-12-17).
+ */
 export interface TickerHype {
   ticker: string;
-  hypeScore: number; // 0-100
   recentCount: number;
-  trend: HypeImpact;
+  /** When that read was counted (ISO). Absent on the illustrative sample. */
+  computedAt?: string | null;
 }
 
 /**
@@ -433,25 +438,23 @@ export const demoIntelligenceFeed: IntelligenceItem[] = [
 ];
 
 /**
- * ILLUSTRATIVE sample hype scores for the demo feed - authored, hand-picked literals, NOT
- * a live measurement. The live worker (workers/intelligence_worker/hype_engine.py) computes
- * the real number as high-relevance item count x sentiment x recency and persists it to the
- * hype_scores table; intelligence-live.ts reads that. These demo values only appear behind
- * the "illustrative sample" banner so they are never presented as a computed signal.
+ * ILLUSTRATIVE sample story counts for the demo feed - authored literals, NOT a measurement. They only
+ * appear behind the "illustrative sample" banner. The live worker (workers/intelligence_worker/hype_engine.py)
+ * counts each name's high and medium relevance stories in the last news read and persists that to hype_scores.
  */
 export const demoTickerHypeMap: Record<string, TickerHype> = {
-  NVDA: { ticker: 'NVDA', hypeScore: 92, recentCount: 3, trend: 'rising' },
-  AMD: { ticker: 'AMD', hypeScore: 78, recentCount: 3, trend: 'steady' },
-  MSFT: { ticker: 'MSFT', hypeScore: 85, recentCount: 3, trend: 'rising' },
-  GOOGL: { ticker: 'GOOGL', hypeScore: 62, recentCount: 2, trend: 'steady' },
-  SNOW: { ticker: 'SNOW', hypeScore: 75, recentCount: 2, trend: 'rising' },
-  CRWD: { ticker: 'CRWD', hypeScore: 88, recentCount: 3, trend: 'steady' },
-  PANW: { ticker: 'PANW', hypeScore: 81, recentCount: 3, trend: 'steady' },
-  AVGO: { ticker: 'AVGO', hypeScore: 76, recentCount: 2, trend: 'rising' },
-  CRM: { ticker: 'CRM', hypeScore: 54, recentCount: 2, trend: 'cooling' },
-  NOW: { ticker: 'NOW', hypeScore: 72, recentCount: 2, trend: 'rising' },
-  DDOG: { ticker: 'DDOG', hypeScore: 68, recentCount: 2, trend: 'steady' },
-  ADBE: { ticker: 'ADBE', hypeScore: 58, recentCount: 1, trend: 'rising' },
+  NVDA: { ticker: 'NVDA', recentCount: 3 },
+  AMD: { ticker: 'AMD', recentCount: 3 },
+  MSFT: { ticker: 'MSFT', recentCount: 3 },
+  GOOGL: { ticker: 'GOOGL', recentCount: 2 },
+  SNOW: { ticker: 'SNOW', recentCount: 2 },
+  CRWD: { ticker: 'CRWD', recentCount: 3 },
+  PANW: { ticker: 'PANW', recentCount: 3 },
+  AVGO: { ticker: 'AVGO', recentCount: 2 },
+  CRM: { ticker: 'CRM', recentCount: 2 },
+  NOW: { ticker: 'NOW', recentCount: 2 },
+  DDOG: { ticker: 'DDOG', recentCount: 2 },
+  ADBE: { ticker: 'ADBE', recentCount: 1 },
 };
 
 /**

@@ -223,6 +223,16 @@ class TestEventRadar:
         assert [n.symbol for n in notices] == ["NEWCO"]
         assert "$12.0B" in notices[0].body
 
+    def test_withdrawn_and_unconfirmed_listings_get_no_notice(self):
+        base = {"company_name": "X", "ipo_date": "2026-07-18", "exchange": "NYSE", "valuation_usd_m": 1}
+        ipos = [
+            {**base, "symbol": "GONE", "status": "withdrawn", "provider_status": "withdrawn"},
+            {**base, "symbol": "MISS", "status": "upcoming", "provider_status": "missing"},
+            {**base, "symbol": "NOPE", "status": "unconfirmed", "provider_status": "expected"},
+            {**base, "symbol": "REAL", "status": "upcoming", "provider_status": "expected"},
+        ]
+        assert [n.symbol for n in ipo_notices(ipos, date(2026, 7, 17))] == ["REAL"]
+
 
 class SnapshotRepo:
     """Snapshot reader stub for the enrichment lines."""

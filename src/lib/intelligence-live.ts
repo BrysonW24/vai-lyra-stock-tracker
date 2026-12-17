@@ -110,9 +110,7 @@ interface TickerMapRow {
 
 interface HypeRow {
   ticker?: string | null;
-  hype_score?: number | string | null;
   recent_count?: number | string | null;
-  trend?: string | null;
   computed_at?: string | null;
 }
 
@@ -128,7 +126,7 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
   try {
     const [snapshot, hype] = await Promise.all([
       supabase.from('news_tag_snapshot').select('articles').maybeSingle(),
-      supabase.from('hype_scores').select('ticker, hype_score, recent_count, trend, computed_at').order('hype_score', { ascending: false }).limit(50),
+      supabase.from('hype_scores').select('ticker, recent_count, computed_at').order('recent_count', { ascending: false }).limit(50),
     ]);
     const articles = snapshot.data?.articles as SnapshotArticle[] | undefined;
     const tickersByKey = new Map<string, Set<string>>();
@@ -172,9 +170,8 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
         if (!row.ticker) continue;
         hypeMap[row.ticker] = {
           ticker: row.ticker,
-          hypeScore: Math.round(Number(row.hype_score ?? 0)),
           recentCount: Math.round(Number(row.recent_count ?? 0)),
-          trend: asTrend(row.trend),
+          computedAt: row.computed_at ?? null,
         };
       }
     }
@@ -199,7 +196,8 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
         publishedAt: row.published_at,
         sentiment: asSentiment(row.sentiment),
         relevance: asRelevance(row.relevance),
-        hypeImpact: hypeMap[tickers[0]]?.trend ?? 'steady',
+        // No live trend exists (the worker no longer writes one), so every live row is 'steady' and nothing shows it.
+        hypeImpact: 'steady',
         // No confidence field: live rows carry no per-item scoring yet - the old
         // hardcoded 'medium' rendered as a per-item measurement (2026-08-14 audit).
       });

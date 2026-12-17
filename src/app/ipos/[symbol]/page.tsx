@@ -7,7 +7,7 @@ import { Action, HeadlineFigure, ListCard, PlainRow, SourceLine } from '@/compon
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
-import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel } from '@/lib/ipos';
+import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, ipoStatusLabel, offerPriceLabel } from '@/lib/ipos';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
 export const revalidate = 3600;
@@ -101,10 +101,10 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
             <div className="min-w-0">
               <h1 className="text-2xl font-bold tracking-tight text-ink">{ipo.companyName}</h1>
-              <p className="font-mono text-xs text-ink-3">{[ipo.symbol, ipo.exchange !== '-' ? ipo.exchange : '', `${listed ? 'Listed' : 'Expected'} ${dayWritten(ipo.ipoDate)}`].filter(Boolean).join(' · ')}</p>
+              <p className="font-mono text-xs text-ink-3">{[ipo.symbol, ipo.exchange !== '-' ? ipo.exchange : '', (shownStatus === 'unconfirmed' ? `Expected ${dayWritten(ipo.ipoDate)}, not confirmed` : `${listed ? 'Listed' : 'Expected'} ${dayWritten(ipo.ipoDate)}`)].filter(Boolean).join(' · ')}</p>
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
-              <span className={`rounded border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(shownStatus)}`}>{shownStatus}</span>
+              <span className={`rounded border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(shownStatus)}`}>{ipoStatusLabel(shownStatus)}</span>
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
             </div>
           </div>

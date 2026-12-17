@@ -31,7 +31,13 @@ export interface SignalRow {
   symbol: string;
   companyName: string;
   score: number;
+  /** The engine stored no score: `score` is a placeholder 0, never to be shown as a score. */
+  scoreUnknown?: true;
   scoreDelta: number;
+  /** No previous score to compare with (a first scan): `scoreDelta` is a placeholder 0, not "no change". */
+  previousScoreUnknown?: true;
+  /** At least one of the five parts is missing: its `scoreBreakdown` value is a placeholder 0. */
+  breakdownUnknown?: true;
   status: SignalStatus;
   actionState: ActionState;
   lifecycleState: LifecycleState;

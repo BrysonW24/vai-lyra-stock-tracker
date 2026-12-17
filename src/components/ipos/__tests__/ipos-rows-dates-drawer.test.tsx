@@ -43,7 +43,7 @@ describe('/ipos rows and drawer', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
     fireEvent.click(screen.getByText('ZZZ Co', { selector: '.md\\:hidden p' }));
     const dialog = document.body.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Listed 2 Jan 2020');
+    expect(dialog.textContent).toContain('Expected 2 Jan 2020, not confirmed');
     expect(dialog.textContent).not.toMatch(/Not yet/);
     expect(dialog.textContent).toContain('n/a');
   });

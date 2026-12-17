@@ -134,7 +134,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
       equity,
       riskComfort: own.riskComfort,
       maxPositionPct: own.maxPositionPct,
-      goalBehind: goal.pace === 'behind',
+      goalBehind: goal.pace === 'behind' && signedIn,
     }),
     holdings,
     own.riskComfort,
@@ -192,6 +192,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
             totalsNote={book.note}
             currentTarget={own.targetAmount}
             canSetTarget={signedIn}
+            noTarget={solo ? 'solo' : signedIn ? undefined : 'signed-out'}
             isEmptyState={holdings.length === 0 && own.cash <= 0}
             noHoldings={holdings.length === 0}
           />

@@ -14,8 +14,8 @@ describe('effectiveIpoStatus', () => {
     expect(effectiveIpoStatus(stub({ ipoDate: '2026-08-01' }), NOW)).toBe('upcoming');
   });
 
-  it('flips a past-dated "upcoming" to recent - stale seeds cannot promise the past', () => {
-    expect(effectiveIpoStatus(stub({ ipoDate: '2026-06-10' }), NOW)).toBe('recent');
+  it('a past-dated "upcoming" is unconfirmed, never "recent": a date passing is not a listing', () => {
+    expect(effectiveIpoStatus(stub({ ipoDate: '2026-06-10' }), NOW)).toBe('unconfirmed');
   });
 
   it('treats an IPO dated today as still upcoming', () => {
@@ -31,11 +31,11 @@ describe('effectiveIpoStatus', () => {
 describe('withEffectiveStatus', () => {
   it('rewrites only the rows whose status changed', () => {
     const rows = [
-      stub({ ipoDate: '2026-06-01' }), // past upcoming -> recent
+      stub({ ipoDate: '2026-06-01' }), // past upcoming -> unconfirmed
       stub({ ipoDate: '2026-09-01' }), // future upcoming -> unchanged reference
     ] as IpoCompany[];
     const out = withEffectiveStatus(rows, NOW);
-    expect(out[0].status).toBe('recent');
+    expect(out[0].status).toBe('unconfirmed');
     expect(out[1]).toBe(rows[1]);
   });
 });
