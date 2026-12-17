@@ -17,7 +17,7 @@ import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
-import { formatCurrency, formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWords, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
@@ -303,13 +303,15 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
   }
 
   if (context.capital) {
-    const currency = context.capital.baseCurrency || 'USD';
+    // No saved currency is never read as US dollars: the amount goes as a number, with that said.
+    const currency = context.capital.baseCurrency && /^[A-Z]{3}$/.test(context.capital.baseCurrency) ? context.capital.baseCurrency : null;
+    const money = (amount: number) => (currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency not saved)`);
     const details = [
       typeof context.capital.cashAvailable === 'number'
-        ? `cash ${formatCurrency(context.capital.cashAvailable, currency)}`
+        ? `cash ${money(context.capital.cashAvailable)}`
         : null,
       typeof context.capital.monthlyContribution === 'number'
-        ? `monthly contribution ${formatCurrency(context.capital.monthlyContribution, currency)}`
+        ? `monthly contribution ${money(context.capital.monthlyContribution)}`
         : null,
       typeof context.capital.maxPositionSizePct === 'number'
         ? `max position ${context.capital.maxPositionSizePct}%`
