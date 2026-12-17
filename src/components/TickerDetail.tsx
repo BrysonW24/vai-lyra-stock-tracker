@@ -214,8 +214,9 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
                   <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
                   {/* Each row is 44px, so a figure's 44px source or help control stays inside its own row (the
-                      walk on 17 Dec found them reaching 19px into the next row at 8px apart). */}
-                  <div className="mt-3 grid grid-cols-2 gap-x-4 font-mono text-xs [&>*]:flex [&>*]:min-h-[44px] [&>*]:items-center [&>*:nth-child(even)]:justify-end">
+                      walk on 17 Dec found them reaching 19px into the next row at 8px apart). A value is known by its
+                      text-right, not by its position, so one extra child cannot push values to the wrong side. */}
+                  <div className="mt-3 grid grid-cols-2 gap-x-4 font-mono text-xs [&>*]:flex [&>*]:min-h-[44px] [&>*]:items-center [&>.text-right]:justify-end">
                     {/* The price, move and score tiles left the top of the page for the render's cards. Their figures
                         and source controls stay here, one tap deeper; a stored hourly scan keeps its hourly move. */}
                     <span className="inline-flex items-center gap-1 text-ink-3">Price <FigureSource id="A01" label="the price" asOf={signal.lastUpdated} sample={signal.sample === true} /></span>

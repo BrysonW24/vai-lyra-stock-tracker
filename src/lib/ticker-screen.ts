@@ -129,7 +129,14 @@ const MACD_WORD: Record<string, string> = {
   'Above signal, rising': 'Rising',
   'Above signal, fading': 'Fading',
   neutral: 'Flat',
+  // The demo data's words (demo-data.ts), mapped to the same words as the engine's states.
+  Recovering: 'Improving',
+  Weakening: 'Weakening',
+  Flat: 'Flat',
 };
+
+/** What data.ts writes when a name has no MACD state: shown as missing, never as a word. */
+const NO_MACD = new Set(['', 'Tracked', 'Not scanned']);
 
 /** The same state as one sentence of the read. Flat says nothing. */
 const MACD_SENTENCE: Record<string, string> = {
@@ -141,6 +148,8 @@ const MACD_SENTENCE: Record<string, string> = {
   'Below signal, weakening': 'Momentum is weak and still falling.',
   'Above signal, rising': 'Momentum is positive and rising.',
   'Above signal, fading': 'Momentum is positive but fading.',
+  Recovering: 'Momentum is improving but has not confirmed.',
+  Weakening: 'Momentum is fading.',
 };
 
 /** The score's band as the read's first sentence, the same bands as the score tag. */
@@ -153,7 +162,9 @@ const BAND_SENTENCE: Record<SignalStatus, string> = {
   overextended: 'The price has already run.',
 };
 
-export function macdWord(state: string): string {
+/** The MACD state in one word, or a dash when there is none. */
+export function macdWord(state: string | null | undefined): string {
+  if (!state || NO_MACD.has(state.trim())) return '-';
   return MACD_WORD[state] ?? state;
 }
 
@@ -167,7 +178,7 @@ function lowSpan(signal: ScoreInputs, solo: boolean): string {
 /** Up to three sentences: the band, momentum, and where the price sits against its low. */
 export function scoreRead(signal: ScoreInputs, solo = false): string[] {
   const out = [BAND_SENTENCE[signal.status]];
-  const momentum = MACD_SENTENCE[signal.macdState];
+  const momentum = signal.macdState ? MACD_SENTENCE[signal.macdState] : undefined;
   if (momentum) out.push(momentum);
   if (Number.isFinite(signal.distanceFromLow)) {
     const pct = `${Math.abs(Math.round(signal.distanceFromLow))}%`;
@@ -188,7 +199,7 @@ export function scoreDrivers(signal: ScoreInputs, solo = false): ScoreDriver[] {
   const average = isStoredRead(signal, solo) ? '200-bar average' : '200-day average';
   return [
     { name: 'RSI', value: Number.isFinite(signal.rsi) ? String(Math.round(signal.rsi)) : '-', tone: 'flat' },
-    { name: 'MACD', value: signal.macdState ? macdWord(signal.macdState) : '-', tone: 'flat' },
+    { name: 'MACD', value: macdWord(signal.macdState), tone: 'flat' },
     { name: `Against its ${lowSpan(signal, solo)} low`, value: formatSignedPercent(signal.distanceFromLow), tone: tone(signal.distanceFromLow) },
     {
       name: 'Trend',

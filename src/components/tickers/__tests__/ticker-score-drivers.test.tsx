@@ -68,6 +68,20 @@ describe('What moves the score', () => {
     expect(rows[3]!.value).toBe('-');
   });
 
+  it.each([
+    ['Recovering', 'Improving', 'Momentum is improving but has not confirmed.'],
+    ['Weakening', 'Weakening', 'Momentum is fading.'],
+    ['Flat', 'Flat', undefined],
+  ])('reads the demo word %s as %s', (state, word, sentence) => {
+    expect(scoreDrivers({ ...nvda, macdState: state })[1]!.value).toBe(word);
+    expect(scoreRead({ ...nvda, macdState: state })[1]).toBe(sentence ?? 'It sits 6% above its 60-day low.');
+  });
+
+  it.each(['Tracked', 'Not scanned', ''])('treats "%s" (no MACD state in data.ts) as missing: a dash, and no momentum sentence', (state) => {
+    expect(scoreDrivers({ ...nvda, macdState: state })[1]!.value).toBe('-');
+    expect(scoreRead({ ...nvda, macdState: state })).toEqual(['Beaten down and starting to turn.', 'It sits 6% above its 60-day low.']);
+  });
+
   it('sits after your book and before the source line, with the read inside the score card', () => {
     const html = page(nvda);
     const at = (needle: string) => html.indexOf(needle);
@@ -88,5 +102,15 @@ describe('What moves the score', () => {
     const html = page(nvda);
     const more = html.slice(html.indexOf('data-testid="ticker-more"'));
     expect(more).toContain('[&amp;&gt;*]:min-h-[44px]');
+  });
+
+  it('marks every value in More detail as right-aligned, so alignment never depends on position', () => {
+    const html = page(nvda);
+    const start = html.indexOf('[&amp;&gt;.text-right]:justify-end');
+    expect(start).toBeGreaterThan(-1);
+    const grid = new DOMParser().parseFromString(html, 'text/html').querySelector('[class*="text-right]:justify-end"]')!;
+    const cells = [...grid.children];
+    expect(cells.length % 2).toBe(0);
+    cells.forEach((cell, index) => expect(cell.classList.contains('text-right')).toBe(index % 2 === 1));
   });
 });
