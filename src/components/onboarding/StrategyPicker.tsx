@@ -7,7 +7,7 @@ import {
   type Strategy,
   type StrategyRule,
 } from '@/lib/strategy';
-import { TrendingUp, ChevronDown, Sparkles, ArrowUpRight, CalendarDays, CalendarRange, ChartNoAxesCombined, ChevronRight, Circle, Clock3, Minus, Sprout, Waves, type LucideIcon } from 'lucide-react';
+import { TrendingUp, ChevronDown, Sparkles, Flame, Scale, ShieldCheck, ArrowUpRight, CalendarDays, CalendarRange, ChartNoAxesCombined, ChevronRight, Circle, Clock3, Minus, Sprout, Waves, type LucideIcon } from 'lucide-react';
 import { Action, Tag } from '@/components/ScreenKit';
 import { AnswerRow, SetupAnswerFrame } from './SetupAnswerFrame';
 import type { RiskComfort } from '@/lib/onboarding';
@@ -144,8 +144,7 @@ export function StrategyPicker(props: StrategyPickerProps) {
   const hasMatch = answeredProfile >= 2;
 
   if (props.onClose && onNext) {
-    return <StrategyQuestions {...props} onClose={props.onClose} onNext={onNext} selected={selectedStrategy}
-      questions={questions.filter((question) => question.key !== 'risk')} />;
+    return <StrategyQuestions {...props} onClose={props.onClose} onNext={onNext} selected={selectedStrategy} questions={questions} />;
   }
 
   // Gradient throughline: sample the Lyra brand gradient across every option pill
@@ -509,6 +508,7 @@ const REPLAY_ICON: Record<string, LucideIcon> = {
   weekly: CalendarDays, monthly: CalendarRange, few: Clock3,
   compound: Sprout, waves: Waves, day: ChartNoAxesCombined,
   steady: Minus, moderate: Circle, high: ArrowUpRight,
+  cautious: ShieldCheck, balanced: Scale, aggressive: Flame,
 };
 
 const MATCH_LINES: Record<string, string> = {
@@ -533,6 +533,7 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, questio
   const [initial] = useState(value);
   const existing = hasSavedStrategy ?? (initial.strategyId !== 'momentum-recovery' || Object.keys(initial.overrides).length > 0);
   const current = questions[index];
+  const fromFirstRun = riskComfort ? REPLAY_RISK[riskComfort] : undefined;
   const presets = getStrategyList();
   const label = 'How you pick a name';
   const common = { label, total: questions.length, close: onClose, saving };
@@ -547,11 +548,10 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, questio
     }[current.key];
     const short: Record<string, string> = { compound: 'Slow and steady', waves: 'Ride momentum' };
     function answer(choice: string) {
-      // The first-run risk answer drives the existing matcher. If it is absent,
-      // keep a manually saved risk (or leave it unanswered).
+      // Only what the reader taps is saved. The first-run risk answer is shown as the picked row on the
+      // risk question and drives the matcher until the reader answers it here; it is never written for them.
       const overrides = { ...value.overrides, [current.key]: choice };
-      if (riskComfort) overrides.risk = REPLAY_RISK[riskComfort];
-      onChange({ strategyId: recommendStrategyId(overrides), overrides });
+      onChange({ strategyId: recommendStrategyId({ ...overrides, risk: overrides.risk ?? fromFirstRun }), overrides });
       setSpecific(false);
       setIndex(index + 1);
     }
@@ -560,7 +560,7 @@ function StrategyQuestions({ value, onChange, onClose, onNext, selected, questio
         <ul className="terminal-panel overflow-hidden rounded-card">
           {current.options.map(({ value: key, label: name }) => (
             <AnswerRow key={key} name={short[key] ?? name} icon={REPLAY_ICON[key]}
-              picked={value.overrides[current.key] === key} onClick={() => answer(key)} />
+              picked={(value.overrides[current.key] ?? (current.key === 'risk' ? fromFirstRun : undefined)) === key} onClick={() => answer(key)} />
           ))}
         </ul>
         {existing && index === 0 && (
