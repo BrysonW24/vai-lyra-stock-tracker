@@ -1,0 +1,8 @@
+{
+  "title": "Charts page text is easier to read on a phone",
+  "highlights": [
+    "Every label on the Portfolio charts - headings, the book line, sector shares, composition legend and the score factor cards - is now at least 12px.",
+    "The score factor bars keep their letters readable without clipping."
+  ],
+  "bump": "patch"
+}

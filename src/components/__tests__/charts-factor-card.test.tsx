@@ -31,7 +31,7 @@ function shownOnce(words: string) {
   const el = found[0];
   expect(el.className).not.toContain('sr-only');
   expect(el.closest('[aria-hidden="true"]')).toBeNull();
-  expect(el.className).toContain('text-[12px]');
+  expect(el.className).toContain('text-xs');
   return el;
 }
 
