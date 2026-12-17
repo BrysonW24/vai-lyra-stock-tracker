@@ -72,6 +72,16 @@ describe('the Account list', () => {
     expect(within(container).queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
+  it('shows no currency on Solo until one was chosen, and shows a stored one as it is', () => {
+    configured = false;
+    const { container, unmount } = render(<AccountHub />);
+    expect(container.querySelector('a[href="/account/profile"]')?.textContent).not.toMatch(/AUD|USD/);
+    unmount();
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'AUD' }));
+    const again = render(<AccountHub />);
+    expect(again.container.querySelector('a[href="/account/profile"]')?.textContent).toContain('AUD');
+  });
+
   it('puts This device under the name a Solo reader saved', () => {
     configured = false;
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: 'Sam' }));
