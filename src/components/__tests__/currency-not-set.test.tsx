@@ -31,7 +31,7 @@ describe('currency not set', () => {
     const mixed = bookTotals([aud, usd], null, 0, fx);
     expect(mixed.currency).toBe('AUD');
     expect(mixed.value).toBe(1000);
-    expect(mixed.note).toContain('US$500.00 in USD (no exchange rate applied)');
+    expect(mixed.note).toContain('$500.00 in USD (no exchange rate applied)');
     expect(bookTotals([], null, 0, fx).currency).toBe('');
     expect(formatCurrency(1234.5, '')).toBe('1,234.5');
   });
