@@ -126,7 +126,7 @@ describe('guards on the opened name (#1107)', () => {
   const lis = (container: HTMLElement) => container.querySelectorAll('li').length;
 
   it('shows "No score yet" with no bars for a missing score, never a 0', () => {
-    const { container } = render(<WhyItScored signal={{ ...signal, score: 0, scoreUnknown: true }} record={null} />);
+    const { container } = render(<WhyItScored signal={{ ...signal, score: null, scoreDelta: null }} record={null} />);
     expect(screen.getByText('No score yet')).toBeTruthy();
     expect(screen.queryByText('What it scored on')).toBeNull();
     expect(lis(container)).toBe(0);
@@ -134,7 +134,7 @@ describe('guards on the opened name (#1107)', () => {
   });
 
   it('names a missing score on the row, not "scored 0"', () => {
-    render(<RadarList signals={[{ ...signal, score: 0, scoreUnknown: true }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
+    render(<RadarList signals={[{ ...signal, score: null, scoreDelta: null }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
     expect(screen.getByRole('button', { name: 'Why NVDA has no score yet' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /scored 0/ })).toBeNull();
   });
@@ -144,7 +144,7 @@ describe('guards on the opened name (#1107)', () => {
     expect(screen.getByText('The breakdown of this score is not available.')).toBeTruthy();
     expect(lis(off.container)).toBe(0);
     off.unmount();
-    const missing = render(<WhyItScored signal={{ ...signal, breakdownUnknown: true }} record={null} />);
+    const missing = render(<WhyItScored signal={{ ...signal, scoreBreakdown: { ...signal.scoreBreakdown, volumeScore: null } }} record={null} />);
     expect(screen.getByText('The breakdown of this score is not available.')).toBeTruthy();
     expect(lis(missing.container)).toBe(0);
     missing.unmount();
@@ -154,8 +154,25 @@ describe('guards on the opened name (#1107)', () => {
     expect(screen.queryByText('The breakdown of this score is not available.')).toBeNull();
   });
 
+  it('sorts a first scan after every real change, falls included, on Biggest score change', () => {
+    const rows: SignalRow[] = [
+      { ...signal, symbol: 'FRST', score: 90, scoreDelta: null },
+      { ...signal, symbol: 'DOWN', score: 50, scoreDelta: -4 },
+      { ...signal, symbol: 'UPUP', score: 40, scoreDelta: 5 },
+    ];
+    render(<RadarList signals={rows} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Sort by' })).getByRole('button', { name: 'Biggest score change' }));
+    const up = screen.getByRole('button', { name: 'Why UPUP scored 40' });
+    const down = screen.getByRole('button', { name: 'Why DOWN scored 50' });
+    const first = screen.getByRole('button', { name: 'Why FRST scored 90' });
+    // Each one comes before the next in the list.
+    expect(up.compareDocumentPosition(down) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(down.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('says first scan when there is no previous score, never "no change"', () => {
-    const first = render(<WhyItScored signal={{ ...signal, scoreDelta: 0, previousScoreUnknown: true }} record={null} />);
+    const first = render(<WhyItScored signal={{ ...signal, scoreDelta: null }} record={null} />);
     expect(screen.getByText('Strong · first scan')).toBeTruthy();
     expect(screen.queryByText(/no change/)).toBeNull();
     first.unmount();

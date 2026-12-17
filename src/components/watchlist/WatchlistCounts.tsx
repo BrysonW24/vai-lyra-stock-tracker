@@ -3,11 +3,13 @@
 import { HeadlineFigure, Tag } from '@/components/ScreenKit';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { APPROACHING_RULE, nearPriceLevel } from '@/lib/watchlist-rule';
+import { isKnown } from '@/lib/score-words';
 
 interface Row {
   triggerState?: string | null;
   scanned?: boolean;
-  signalScore: number;
+  /** null = no score yet. */
+  signalScore: number | null;
   targetBuyZone?: number | null;
   currentPrice?: number | null;
   distanceToTarget?: number | null;
@@ -25,8 +27,8 @@ export interface Count {
 export const STRONG_RULE = `Names with a setup score of ${STRONG_SCORE} or more.`;
 
 /** How many names carry a measured setup score of 75 or more; a name Lyra does not score is never counted. */
-export function strongCount(rows: ReadonlyArray<{ scanned?: boolean; signalScore: number }>): number {
-  return rows.filter((row) => row.scanned !== false && Number.isFinite(row.signalScore) && row.signalScore >= STRONG_SCORE).length;
+export function strongCount(rows: ReadonlyArray<{ scanned?: boolean; signalScore: number | null }>): number {
+  return rows.filter((row) => row.scanned !== false && isKnown(row.signalScore) && row.signalScore >= STRONG_SCORE).length;
 }
 
 /**
@@ -72,8 +74,8 @@ export function WatchlistCounts({ rows, simple = false }: { rows: readonly Row[]
   const nearCount: Count = { label: 'Near your level', value: String(near), rule: APPROACHING_RULE };
   const strongLine: Count = { label: 'Strong', value: String(strong), rule: STRONG_RULE };
   if (simple) return <CountLine watching={rows.length} near={near} strong={strong} counts={[watching, nearCount, strongLine]} />;
-  const scoredRows = rows.filter((row) => row.scanned !== false && Number.isFinite(row.signalScore));
-  const best = scoredRows.length > 0 ? Math.max(...scoredRows.map((row) => row.signalScore)) : null;
+  const scores = rows.flatMap((row) => (row.scanned !== false && isKnown(row.signalScore) ? [row.signalScore] : []));
+  const best = scores.length > 0 ? Math.max(...scores) : null;
   return (
     <CountLine
       watching={rows.length}
@@ -86,7 +88,7 @@ export function WatchlistCounts({ rows, simple = false }: { rows: readonly Row[]
         { label: 'Approaching', value: String(rows.filter((row) => row.triggerState === 'approaching').length), rule: APPROACHING_RULE },
         { label: 'Triggered', value: String(triggered), rule: 'Names whose price or score has reached the level you set.' },
         { label: 'Best setup', value: best === null ? '-' : String(best), rule: 'The highest Setup score among names with a measured score. A dash means none is scored yet. A hand-added account name can use its personal alert scan score.' },
-        { label: 'Scored', value: String(scoredRows.length), rule: 'Your names that Lyra scans and scores. The rest are priced but not scored.' },
+        { label: 'Scored', value: String(scores.length), rule: 'Your names that Lyra scans and scores. The rest are priced but not scored.' },
       ]}
     />
   );

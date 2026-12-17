@@ -1,7 +1,6 @@
 /**
- * A score, a previous score or a score part the engine did not store stays unknown on the row - never
- * a 0 score, never "no change since the last scan", never a 0 bar - while the numbers keep their old
- * placeholder values for every other reader of SignalRow.
+ * A score, a previous score or a score part the engine did not store is null on the row - never a 0
+ * score, never "no change since the last scan", never a 0 bar - so every reader has to say so.
  */
 import { describe, expect, it } from 'vitest';
 import { latestSignals, type SignalRecord } from '../data';
@@ -27,41 +26,42 @@ function record(over: Partial<Record<keyof SignalRecord, unknown>> = {}, payload
 }
 
 describe('unknowns stay unknown on the radar row', () => {
-  it('flags a missing score instead of reading it as 0', () => {
+  it('keeps a missing score null instead of reading it as 0, with no change beside it', () => {
     const [row] = latestSignals([record({ signal_score: null })], []);
-    expect(row.scoreUnknown).toBe(true);
-    expect(row.score).toBe(0);
+    expect(row.score).toBeNull();
+    expect(row.scoreDelta).toBeNull();
   });
 
-  it('flags a first scan, with no previous score and no change stored', () => {
+  it('keeps the change null on a first scan, with no previous score and no change stored', () => {
     const [row] = latestSignals([record({ previous_signal_score: null, signal_score_delta: null })], []);
-    expect(row.previousScoreUnknown).toBe(true);
-    expect(row.scoreDelta).toBe(0);
+    expect(row.score).toBe(60);
+    expect(row.scoreDelta).toBeNull();
   });
 
   it('works the change out from the previous score when only the change is missing', () => {
     const [row] = latestSignals([record({ signal_score_delta: null })], []);
-    expect(row.previousScoreUnknown).toBeUndefined();
     expect(row.scoreDelta).toBe(6);
   });
 
   it('keeps a real no-change as known', () => {
     const [row] = latestSignals([record({ previous_signal_score: 60, signal_score_delta: 0 })], []);
-    expect(row.previousScoreUnknown).toBeUndefined();
     expect(row.scoreDelta).toBe(0);
   });
 
-  it('flags a breakdown with a part missing', () => {
+  it('keeps a missing part null, never a 0 bar', () => {
     const { volume_score: _gone, ...four } = PARTS;
     const [row] = latestSignals([record({}, four)], []);
-    expect(row.breakdownUnknown).toBe(true);
-    expect(row.scoreBreakdown.volumeScore).toBe(0);
+    expect(row.scoreBreakdown.volumeScore).toBeNull();
+    expect(row.scoreBreakdown.rsiScore).toBe(20);
   });
 
-  it('sets no flag on a whole row', () => {
+  it('keeps every figure of a whole row', () => {
     const [row] = latestSignals([record()], []);
-    expect(row).not.toHaveProperty('scoreUnknown');
-    expect(row).not.toHaveProperty('previousScoreUnknown');
-    expect(row).not.toHaveProperty('breakdownUnknown');
+    expect(row).toMatchObject({ score: 60, scoreDelta: 6, scoreBreakdown: { rsiScore: 20, macdScore: 25, priceLocationScore: 10, trendScore: 3, volumeScore: 2 } });
+  });
+
+  it('sorts a row with no score after every scored row', () => {
+    const rows = latestSignals([record({ symbol: 'AAA', signal_score: null }), record({ symbol: 'BBB', signal_score: 12 })], []);
+    expect(rows.map((row) => row.symbol)).toEqual(['BBB', 'AAA']);
   });
 });

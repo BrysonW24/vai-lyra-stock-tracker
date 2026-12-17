@@ -1,0 +1,10 @@
+{
+  "title": "A missing score or a first scan is never shown as 0 or +0",
+  "highlights": [
+    "A name with no score yet says \"no score yet\" on Home, the radar, the ticker page, holdings, watchlist and charts, instead of a 0.",
+    "A first scan says \"first scan\" instead of \"+0\" or \"flat\", and a real no-change says \"no change\".",
+    "Sorting by score change puts first scans after every real rise and fall, and names with no score go last when sorting by score.",
+    "What the AI copilot is told about your holdings, watchlist and the top names uses the same words, so it no longer reads a first scan as \"+0\".",
+    "The strategy once called Earnings Caution is now called High score, flat momentum, which is what it checks: Lyra has no earnings dates for these names."
+  ]
+}

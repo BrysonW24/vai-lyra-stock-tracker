@@ -1,4 +1,5 @@
 import { demoDashboardData } from '@/lib/demo-data';
+import { byScoreDesc, isKnown } from '@/lib/score-words';
 import { cached } from '@/lib/cache';
 import { fxRate } from '@/lib/fx';
 import type { FxRates } from '@/lib/portfolio-totals';
@@ -217,9 +218,8 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
 
     seen.add(record.symbol);
 
-    // Unknown stays unknown: a missing score is never a 0, a missing previous score is never "no
-    // change", and a missing part is never a 0 bar. The flags ride beside the numbers, which keep
-    // their old values for every other reader.
+    // Unknown stays unknown: a missing score is null (never a 0), a missing previous score leaves the
+    // change null (a first scan, never "no change"), and a missing part is null (never a 0 bar).
     const rawScore: unknown = record.signal_score;
     const scored = typeof rawScore === 'number' && Number.isFinite(rawScore);
     const delta = record.signal_score_delta ?? nullableNumberFromPayload(record.raw_payload, 'score_delta');
@@ -236,22 +236,13 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
     rows.push({
       symbol: record.symbol,
       companyName: companies.get(record.symbol) ?? record.symbol,
-      score: scored ? Math.round(rawScore as number) : 0,
-      ...(scored ? {} : { scoreUnknown: true as const }),
-      scoreDelta: knownDelta ?? 0,
-      ...(knownDelta === null ? { previousScoreUnknown: true as const } : {}),
-      ...(Object.values(parts).some((part) => part === null) ? { breakdownUnknown: true as const } : {}),
+      score: scored ? Math.round(rawScore as number) : null,
+      scoreDelta: scored ? knownDelta : null,
       status: record.signal_status,
       actionState: record.action_state ?? 'hold',
       lifecycleState: record.lifecycle_state ?? 'unchanged',
       signalType: record.signal_type,
-      scoreBreakdown: {
-        rsiScore: parts.rsiScore ?? 0,
-        macdScore: parts.macdScore ?? 0,
-        priceLocationScore: parts.priceLocationScore ?? 0,
-        trendScore: parts.trendScore ?? 0,
-        volumeScore: parts.volumeScore ?? 0,
-      },
+      scoreBreakdown: parts,
       close: numberFromPayload(record.raw_payload, 'close'),
       // Unmeasured stays NaN (renders '-'); a 0 here read as a flat hour that was never measured.
       priceChange1h: nullableNumberFromPayload(record.raw_payload, 'price_change_1h') ?? Number.NaN,
@@ -282,7 +273,7 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
     });
   }
 
-  return rows.sort((a, b) => b.score - a.score);
+  return rows.sort(byScoreDesc);
 }
 
 function mapTickers(records: TickerRecord[]): TickerSetting[] {
@@ -377,6 +368,11 @@ function latestPerSymbol<T extends { symbol: string }>(records: T[]): Map<string
   return map;
 }
 
+/** A stored score rounded, or null when there is none. */
+function roundOrNull(score: number | null | undefined): number | null {
+  return isKnown(score) ? Math.round(score) : null;
+}
+
 /** Scored within the same window a shared signal stays current. */
 function isRecent(overlay: { candle_time: string } | null): boolean {
   return overlay != null && Date.now() - Date.parse(overlay.candle_time) <= STALE_SIGNAL_DAYS * 86_400_000;
@@ -455,8 +451,8 @@ function mapPortfolio(
         unrealisedPnl,
         unrealisedPnlPercent,
         portfolioWeight: lotOverlay?.portfolio_weight_pct ?? 0,
-        signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
-        scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
+        signalScore: roundOrNull(overlay?.signal_score ?? signal?.score),
+        scoreDelta: signal ? signal.scoreDelta : (readings?.scoreDelta ?? null),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'no_signal') as SignalStatus,
         actionState: action,
         rsi: signal?.rsi ?? readings?.rsi ?? 0,
@@ -536,11 +532,11 @@ function mapWatchlist(
         // The Setup column follows the same recomputed signal as the name page. The
         // owner's stored overlay still decides the alert, so expose that score too
         // when its scan basis differs instead of silently showing one as the other.
-        signalScore: Math.round(signal?.score ?? overlay?.signal_score ?? 0),
-        ...(signal && overlay?.signal_score != null && Math.round(overlay.signal_score) !== Math.round(signal.score)
+        signalScore: roundOrNull(signal?.score ?? overlay?.signal_score),
+        ...(signal && isKnown(signal.score) && overlay?.signal_score != null && Math.round(overlay.signal_score) !== Math.round(signal.score)
           ? { alertScanScore: Math.round(overlay.signal_score) } : {}),
         ...(!signal && overlay?.signal_score != null ? { scanScoreOnly: true } : {}),
-        scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
+        scoreDelta: signal ? signal.scoreDelta : (readings?.scoreDelta ?? null),
         ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
@@ -566,14 +562,14 @@ function mapWatchlist(
 function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
   return signals
     .map((signal) => ({ signal, label: signalChangeLabel(signal) }))
-    .filter((row): row is { signal: SignalRow; label: string } => row.label !== null && Math.abs(row.signal.scoreDelta) >= 1)
-    .sort((a, b) => Math.abs(b.signal.scoreDelta) - Math.abs(a.signal.scoreDelta))
+    .flatMap(({ signal, label }) => (label !== null && isKnown(signal.scoreDelta) && Math.abs(signal.scoreDelta) >= 1 ? [{ signal, label, delta: signal.scoreDelta }] : []))
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
     .slice(0, 6)
-    .map(({ signal, label }) => ({
+    .map(({ signal, label, delta }) => ({
       symbol: signal.symbol,
-      change: Math.round(signal.scoreDelta),
+      change: Math.round(delta),
       label,
-      status: signal.scoreDelta > 0 ? 'improving' : signal.scoreDelta < 0 ? 'weakening' : 'neutral',
+      status: delta > 0 ? 'improving' : delta < 0 ? 'weakening' : 'neutral',
       at: signal.lastUpdated,
     }));
 }

@@ -1,6 +1,7 @@
 import type { Fact, FactSource } from './types';
 import { daysUntilInZone, formatCalendarDate, formatInZone } from './zone';
 import { worldEventFacts, type WorldEvent } from './world-events';
+import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 export interface StorySnapshot {
   capturedAt: string;
@@ -19,8 +20,10 @@ export interface StorySnapshot {
 export interface StorySignal {
   symbol: string;
   companyName: string;
-  score: number;
-  scoreDelta: number;
+  /** null = no score yet. */
+  score: number | null;
+  /** null = a first scan (nothing to compare with). */
+  scoreDelta: number | null;
   status: string;
   priceChange1d: number;
   lastUpdated: string;
@@ -304,8 +307,13 @@ function yoursFacts(input: StoryInputs): Fact[] {
       id: `name_read:${sym}:${r.lastUpdated}`,
       kind: 'name_read' as const,
       beat: 'yours' as const,
-      text: `${sym} (${held ? 'held' : 'watched'}): score ${Math.round(r.score)} (${signed(r.scoreDelta)}), ${STATUS_WORDS[r.status] ?? r.status.replace(/_/g, ' ')}, ${pct(r.priceChange1d)} on the day.`,
-      values: { symbol: sym, score: Math.round(r.score), scoreDelta: Math.round(r.scoreDelta), change: r.priceChange1d },
+      text: `${sym} (${held ? 'held' : 'watched'}): ${isKnown(r.score) ? `score ${Math.round(r.score)} (${isKnown(r.scoreDelta) && Math.round(r.scoreDelta) !== 0 ? signed(r.scoreDelta) : changeText(r.scoreDelta, r.score)})` : NO_SCORE_YET}, ${STATUS_WORDS[r.status] ?? r.status.replace(/_/g, ' ')}, ${pct(r.priceChange1d)} on the day.`,
+      values: {
+        symbol: sym,
+        score: isKnown(r.score) ? Math.round(r.score) : NO_SCORE_YET,
+        scoreDelta: isKnown(r.scoreDelta) ? Math.round(r.scoreDelta) : changeText(r.scoreDelta, r.score),
+        change: r.priceChange1d,
+      },
       observedAt: r.lastUpdated,
       source: { name: 'Lyra scan', url: `/tickers/${sym}` },
       symbols: [sym],

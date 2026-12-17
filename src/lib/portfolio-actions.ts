@@ -14,6 +14,7 @@
  */
 import { NO_COST, hasCost, isPriced } from '@/lib/portfolio-totals';
 import type { ActionState, PortfolioHolding } from '@/types/scanner';
+import { FIRST_SCAN, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 export type PortfolioActionKind =
   | 'exit_invalidated'
@@ -120,7 +121,9 @@ function isWholeBook(h: PortfolioHolding, holdings: PortfolioHolding[]): boolean
 /** "Score 62 (-8)." - nothing for a name Lyra does not score. */
 function scoreRead(h: PortfolioHolding): string {
   if (h.scanned === false) return `Lyra does not score ${h.symbol}.`;
-  const delta = h.scoreDelta ? ` (${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta})` : '';
+  if (!isKnown(h.signalScore)) return `${h.symbol} has ${NO_SCORE_YET}.`;
+  // A first scan says so; a real 0 change says nothing, as before.
+  const delta = !isKnown(h.scoreDelta) ? ` (${FIRST_SCAN})` : h.scoreDelta ? ` (${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta})` : '';
   return `Score ${h.signalScore}${delta}.`;
 }
 
@@ -163,7 +166,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
           { title: `${sym}: the setup has broken`, detail: `Lyra's signal on ${sym} is invalidated. ${moveLine} ${scoreRead(h)}` },
           {
             title: `Exit plan on ${sym}: the setup has broken`,
-            detail: `The signal that put ${sym} in your book is invalidated (${move || gap}, score ${h.signalScore}). This is the classic "get out, the reason is gone" moment - review closing it at your broker before it costs more.`,
+            detail: `The signal that put ${sym} in your book is invalidated (${move || gap}, ${isKnown(h.signalScore) ? `score ${h.signalScore}` : NO_SCORE_YET}). This is the classic "get out, the reason is gone" moment - review closing it at your broker before it costs more.`,
           },
         ),
         href,
@@ -197,13 +200,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         id: `risk-${sym}`,
         kind: 'reduce_risk',
         urgency: 'urgent',
-        priority: 70 + Math.max(0, -h.scoreDelta),
+        priority: 70 + Math.max(0, -(h.scoreDelta ?? 0)),
         symbol: sym,
         ...words(
           { title: `Risk has risen on ${sym}`, detail: `Risk state: elevated. ${moveLine} ${scoreRead(h)}` },
           {
             title: `Risk rising on ${sym} - tighten or trim`,
-            detail: `The engine has ${sym} at elevated risk (${move || gap}, score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Consider trimming back to a size you are comfortable holding through a shake-out, or tightening your exit.`,
+            detail: `The engine has ${sym} at elevated risk (${move || gap}, ${isKnown(h.signalScore) ? `score ${h.signalScore}` : NO_SCORE_YET}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Consider trimming back to a size you are comfortable holding through a shake-out, or tightening your exit.`,
           },
         ),
         href,
@@ -263,13 +266,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         id: `add-${sym}`,
         kind: 'add_opportunity',
         urgency: 'opportunity',
-        priority: 40 + Math.max(0, h.scoreDelta),
+        priority: 40 + Math.max(0, h.scoreDelta ?? 0),
         symbol: sym,
         ...words(
           { title: `${sym} has a setup open${move && ` (${move})`}`, detail: `A name you already hold. ${scoreRead(h)}` },
           {
             title: `${sym} is setting up again${move && ` (${move})`}`,
-            detail: `The engine flags ${sym} - a name you already hold - as an opportunity (score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Size any add against your plan and concentration cap first.`,
+            detail: `The engine flags ${sym} - a name you already hold - as an opportunity (${isKnown(h.signalScore) ? `score ${h.signalScore}` : NO_SCORE_YET}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Size any add against your plan and concentration cap first.`,
           },
         ),
         href,

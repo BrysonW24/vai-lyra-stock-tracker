@@ -13,6 +13,7 @@ import { demoDashboardData } from '@/lib/demo-data';
 import { getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { knownScores } from '@/lib/score-words';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => '/themes', useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/link', () => ({
@@ -32,7 +33,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const momentum = Object.fromEntries(demoDashboardData.signals.map((s) => [s.symbol, s.score]));
+const momentum = knownScores(demoDashboardData.signals);
 
 /** The themes list as the page builds it. */
 function radar() {

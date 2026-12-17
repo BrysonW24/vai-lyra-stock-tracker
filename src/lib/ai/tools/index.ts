@@ -17,6 +17,7 @@ import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
+import { byScoreDesc, knownScores } from '@/lib/score-words';
 
 /** Matches the agent registry's evidenceItemSchema: { id, text }. */
 export interface EvidenceItem {
@@ -86,7 +87,7 @@ export async function readSignals(symbol?: string) {
   const data = await getDashboardData();
   const signals = symbol
     ? data.signals.filter((s) => s.symbol === symbol.toUpperCase())
-    : [...data.signals].sort((a, b) => b.score - a.score).slice(0, 10);
+    : [...data.signals].sort(byScoreDesc).slice(0, 10);
   return signals.map((s) => ({
     symbol: s.symbol,
     score: s.score,
@@ -111,7 +112,7 @@ export async function readSignals(symbol?: string) {
  */
 export async function readConvergence(limit = 6, minKinds = 2) {
   const data = await getDashboardData();
-  const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
+  const momentumBySymbol = knownScores(data.signals);
   const intel = buildSignalIntelligence(momentumBySymbol);
   const top = topConvergence(intel, limit, minKinds);
   return {

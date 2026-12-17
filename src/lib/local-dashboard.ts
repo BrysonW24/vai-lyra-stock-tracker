@@ -170,13 +170,13 @@ export function buildLocalPortfolioHoldings(
         ...(signal?.priceDay && signal?.scoredOn === 'daily' ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(priceSessionDate ? { priceSessionDate, priceSource } : {}),
         portfolioWeight: 0,
-        signalScore: signal?.score ?? 0,
-        scoreDelta: signal?.scoreDelta ?? 0,
+        signalScore: signal ? signal.score : null,
+        scoreDelta: signal ? signal.scoreDelta : null,
         signalStatus,
         actionState: (signal?.actionState ?? 'hold') as ActionState,
         rsi,
-        // Outside the scanned universe there is no engine read at all - the zeros above
-        // are structural placeholders and PortfolioView renders "not scanned" instead.
+        // Outside the scanned universe there is no engine read at all: the score is null and the
+        // other zeros above are structural placeholders; PortfolioView renders "not scanned" instead.
         scanned: signal != null && !signal.sample,
         macdState: signal?.macdState ?? 'Not scanned',
         riskState,
@@ -257,8 +257,8 @@ export function buildLocalWatchlistRows(
         currentPrice,
         dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes[item.symbol]?.changePercent),
         distanceToTarget,
-        signalScore: signal?.score ?? 0,
-        scoreDelta: signal?.scoreDelta ?? 0,
+        signalScore: signal ? signal.score : null,
+        scoreDelta: signal ? signal.scoreDelta : null,
         ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (signal?.status ?? 'no_signal') as SignalStatus,
         triggerState,

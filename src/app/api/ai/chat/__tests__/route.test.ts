@@ -297,7 +297,7 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(reply.figuresOnly).toBe(true);
     const lines = (reply.text ?? '').split('\n');
     expect(lines[0]).toBe(FIGURES_ONLY_LEADS.used_up);
-    expect(lines[1]).toContain(`- ${live.symbol}: score ${Math.round(live.score)}`);
+    expect(lines[1]).toContain(`- ${live.symbol}: score ${Math.round(live.score!)}`);
     // The market backdrop here is the bundled sample: it is never printed as today's.
     expect(reply.text).not.toContain('Risk-');
   });

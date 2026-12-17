@@ -4,6 +4,7 @@ import { AppShell } from '@/components/AppShell';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
+import { knownScores } from '@/lib/score-words';
 import {
   getCapitalEvents,
   getInvestorsForTheme,
@@ -31,7 +32,7 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
   }
 
   const data = await getDashboardData();
-  const momentumBySymbol = Object.fromEntries(data.signals.filter((s) => !s.sample).map((s) => [s.symbol, s.score] as const));
+  const momentumBySymbol = knownScores(data.signals.filter((s) => !s.sample));
 
   const nodes = getNodesForTheme(slug);
   const companies = scoreThemeCompanies(slug, momentumBySymbol);

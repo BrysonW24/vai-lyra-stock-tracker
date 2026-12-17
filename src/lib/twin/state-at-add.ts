@@ -6,6 +6,7 @@
  */
 import { getDashboardData } from '@/lib/data';
 import { backingFor, buildLifecycleCandidates, type LifecycleStage } from '@/lib/small-cap-lifecycle';
+import { knownScores } from '@/lib/score-words';
 
 export interface StateAtAdd {
   signalScore: number | null;
@@ -18,7 +19,7 @@ export async function stateAtAdd(symbol: string): Promise<StateAtAdd> {
   try {
     const data = await getDashboardData();
     const signal = data.signals.find((s) => s.symbol === sym);
-    const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
+    const momentumBySymbol = knownScores(data.signals);
     const candidate = buildLifecycleCandidates(momentumBySymbol).find((c) => c.symbol === sym);
     const backing = backingFor(sym);
     return {
