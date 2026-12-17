@@ -50,17 +50,17 @@ describe('resolveOrder', () => {
   });
 });
 
-const HOME = ['markets-tape', 'book', 'watching', 'au-tape', 'goal-cockpit', 'compact-feed', 'strongest'];
+const HOME = ['markets-tape', 'book', 'watching', 'au-tape', 'goal-cockpit', 'prime', 'scores'];
 
 describe('defaultLayout', () => {
   it('orders by known and hides only the widgets that are off until added', () => {
     const layout = defaultLayout(HOME);
     expect(layout.order).toEqual(HOME);
-    expect(layout.hidden).toEqual(['au-tape', 'goal-cockpit', 'compact-feed', 'strongest']);
+    expect(layout.hidden).toEqual(['au-tape', 'goal-cockpit', 'prime', 'scores']);
   });
 
   it('turns the Australia tape on for a reader in Australia, and nothing else', () => {
-    expect(defaultLayout(HOME, true).hidden).toEqual(['goal-cockpit', 'compact-feed', 'strongest']);
+    expect(defaultLayout(HOME, true).hidden).toEqual(['goal-cockpit', 'prime', 'scores']);
   });
 
   it('hides nothing it does not know: a new card is never silently lost', () => {
@@ -83,7 +83,7 @@ describe('what is saved on the device', () => {
   beforeEach(() => installMemoryStorage());
 
   it('round-trips the reader\u2019s order and what they turned off', () => {
-    saveCommandLayout({ order: ['watching', 'book', 'markets-tape', 'au-tape', 'goal-cockpit', 'compact-feed', 'strongest'], hidden: ['book'] });
+    saveCommandLayout({ order: ['watching', 'book', 'markets-tape', 'au-tape', 'goal-cockpit', 'prime', 'scores'], hidden: ['book'] });
     const loaded = loadCommandLayout(HOME);
     expect(loaded.order.slice(0, 3)).toEqual(['watching', 'book', 'markets-tape']);
     // What the reader chose stands: they turned the book off and everything else on.
@@ -93,16 +93,16 @@ describe('what is saved on the device', () => {
   it('starts a widget added since the last save in its default state', () => {
     window.localStorage.setItem(COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['book', 'watching'], hidden: [], seen: ['book', 'watching'] }));
     const loaded = loadCommandLayout(HOME);
-    expect(loaded.order).toEqual(['book', 'watching', 'markets-tape', 'au-tape', 'goal-cockpit', 'compact-feed', 'strongest']);
-    expect(loaded.hidden).toEqual(['au-tape', 'goal-cockpit', 'compact-feed', 'strongest']);
+    expect(loaded.order).toEqual(['book', 'watching', 'markets-tape', 'au-tape', 'goal-cockpit', 'prime', 'scores']);
+    expect(loaded.hidden).toEqual(['au-tape', 'goal-cockpit', 'prime', 'scores']);
   });
 
   it('carries over a layout saved by the old Full view, with its four strips as four widgets', () => {
-    window.localStorage.setItem(LEGACY_COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['goal-cockpit', 'context', 'strongest'], hidden: ['strongest'] }));
+    window.localStorage.setItem(LEGACY_COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['goal-cockpit', 'context', 'scores'], hidden: ['scores'] }));
     const loaded = loadCommandLayout([...HOME, 'news-tape', 'insight']);
-    expect(loaded.order.slice(0, 6)).toEqual(['goal-cockpit', 'markets-tape', 'au-tape', 'news-tape', 'insight', 'strongest']);
+    expect(loaded.order.slice(0, 6)).toEqual(['goal-cockpit', 'markets-tape', 'au-tape', 'news-tape', 'insight', 'scores']);
     // The reader had the goal card and the strips on, so they stay on; a widget they never saw keeps its default.
-    expect(loaded.hidden).toEqual(['compact-feed', 'strongest']);
+    expect(loaded.hidden).toEqual(['prime', 'scores']);
   });
 
   it('falls back to the default when what is saved cannot be read', () => {
@@ -111,7 +111,7 @@ describe('what is saved on the device', () => {
   });
 
   it('reset clears both the new and the old saved layout', () => {
-    window.localStorage.setItem(LEGACY_COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['strongest'], hidden: [] }));
+    window.localStorage.setItem(LEGACY_COMMAND_LAYOUT_KEY, JSON.stringify({ order: ['scores'], hidden: [] }));
     saveCommandLayout({ order: HOME, hidden: [] });
     clearCommandLayout();
     expect(loadCommandLayout(HOME)).toEqual(defaultLayout(HOME));
