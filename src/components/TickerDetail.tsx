@@ -256,7 +256,9 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
                   </div>
                 </div>
                 <div>
-                  <p className="inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages <MetricHelp moduleId="moving-averages" /> <SignalFigureSource id="A12" signal={signal} solo={solo} /></p>
+                  <p className="inline-flex flex-wrap items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages{' '}
+                    {/* Two 44px tap areas on 16px marks: 28px apart, so neither reaches into the other (walk, 17 Dec). */}
+                    <span className="inline-flex items-center gap-[28px]"><MetricHelp moduleId="moving-averages" /><SignalFigureSource id="A12" signal={signal} solo={solo} /></span></p>
                   <div className="mt-3 space-y-3">
                     <MetricBar label="20MA" value={signal.priceVsSma20} />
                     <MetricBar label="50MA" value={signal.priceVsSma50} />

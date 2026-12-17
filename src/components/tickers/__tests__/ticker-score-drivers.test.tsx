@@ -113,4 +113,10 @@ describe('What moves the score', () => {
     expect(cells.length % 2).toBe(0);
     cells.forEach((cell, index) => expect(cell.classList.contains('text-right')).toBe(index % 2 === 1));
   });
+
+  it('keeps the moving averages "?" and its source mark 28px apart, so their 44px taps do not overlap', () => {
+    const doc = new DOMParser().parseFromString(page(nvda), 'text/html');
+    const help = doc.querySelector('[data-testid="ticker-more"] button[aria-label^="What is Moving Averages"]')!;
+    expect(help.parentElement!.className).toContain('gap-[28px]');
+  });
 });
