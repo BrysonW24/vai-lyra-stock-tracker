@@ -1,6 +1,7 @@
 'use client';
 
 import { DataLabel } from '@/components/phone/DataLabel';
+import { Action, Notice } from '@/components/ScreenKit';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import type { DashboardData, SignalRow } from '@/types/scanner';
@@ -233,6 +234,16 @@ export function ChartsView({ data }: { data: DashboardData }) {
       )}
     </div>
   );
+
+  // A failed read shows one red notice and nothing stale, with a way to try again.
+  if (data.unavailable && data.mode === 'supabase') {
+    return (
+      <div className="space-y-3">
+        <Notice kind="trouble" headline="This page did not load." lines={['Nothing is shown rather than something out of date.']} />
+        <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+      </div>
+    );
+  }
 
   // An empty book should open on public context. The demo has a clearly marked
   // sample Markets board; live and Solo have live ABS/RBA figures via Economy.
