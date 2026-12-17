@@ -19,7 +19,8 @@ import {
   getTheme,
   getNode,
   CAPITAL_EVENTS,
-  INVESTORS,
+  quarterEnded,
+  type StoredFundMove,
   type ThemeCompany,
 } from '@/lib/world-radar';
 import { GOV_AWARDS } from '@/lib/gov-awards';
@@ -105,7 +106,7 @@ const GOVERNMENT_ACTORS =
 const HYPERSCALER_ACTORS = /meta|microsoft|amazon|google|alphabet|oracle|nvidia|openai|anthropic|apple|tesla|xai|verizon|at&t|coreweave/i;
 
 /** Gather every independent signal data point touching one company. */
-function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs: number): SignalDataPoint[] {
+function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs: number, fundMoves: StoredFundMove[]): SignalDataPoint[] {
   const sym = company.symbol.toUpperCase();
   const points: SignalDataPoint[] = [];
   const push = (p: Omit<SignalDataPoint, 'entity' | 'recency' | 'score'>) => {
@@ -144,12 +145,10 @@ function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs
     push({ kind: gov ? 'gov-award' : 'big-tech-backing', headline: `${sm.backerName} backing`, detail: sm.catalyst, date: sm.date, impact: gov ? 84 : 78, source: sm.source, freshness: 'sample' });
   }
 
-  // Institutional 13F conviction.
-  for (const investor of INVESTORS) {
-    const move = investor.moves.find((m) => m.symbol?.toUpperCase() === sym);
-    if (move && (move.action === 'new' || move.action === 'increase')) {
-      push({ kind: 'institutional', headline: `${investor.name} ${move.action}`, detail: move.note || `${investor.firm} ${move.action} (${investor.filingType})`, date: investor.filingDate, impact: move.action === 'new' ? 74 : 66, source: investor.filingType, freshness: 'sample' });
-    }
+  // Institutional 13F conviction: only from a stored SEC filing, and the point says which quarter. None passed in, none claimed.
+  for (const move of fundMoves) {
+    if (move.symbol.toUpperCase() !== sym || (move.action !== 'new' && move.action !== 'increase')) continue;
+    push({ kind: 'institutional', headline: `${move.fund} ${move.action}`, detail: `${move.firm} reported ${move.action === 'new' ? 'a new' : 'a larger'} position in its ${move.form} for ${quarterEnded(move.periodEnd)}${move.comparedWith ? `, compared with ${quarterEnded(move.comparedWith)}` : ', since its previous filing'}`, date: move.filingDate, impact: move.action === 'new' ? 74 : 66, source: `${move.form}, ${quarterEnded(move.periodEnd)}`, freshness: 'live' });
   }
 
   // Supply-chain bottleneck exposure (derived, undated).
@@ -192,6 +191,7 @@ function narrativeFor(name: string, kinds: SignalKind[]): string {
 export function buildSignalIntelligence(
   momentumBySymbol: Record<string, number> = {},
   nowMs: number = Date.now(),
+  fundMoves: StoredFundMove[] = [],
 ): SignalIntelligence {
   const feed: SignalDataPoint[] = [];
   const convergence: SignalConvergence[] = [];
@@ -199,13 +199,13 @@ export function buildSignalIntelligence(
 
   for (const company of getThemeCompanies()) {
     const momentum = momentumBySymbol[company.symbol];
-    const points = gatherPoints(company, momentum, nowMs).sort((a, b) => b.score - a.score);
+    const points = gatherPoints(company, momentum, nowMs, fundMoves).sort((a, b) => b.score - a.score);
     if (points.length === 0) continue;
     feed.push(...points);
     liveDataPoints += points.filter((p) => p.freshness === 'live').length;
 
     const kinds = [...new Set(points.map((p) => p.kind))];
-    const backing = backingFor(company.symbol);
+    const backing = backingFor(company.symbol, undefined, fundMoves);
     const stage = stageFor(company, backing, momentum ?? 50);
 
     // Convergence conviction: rewards INDEPENDENT breadth (distinct kinds), the strength of the top

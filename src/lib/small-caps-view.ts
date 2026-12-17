@@ -1,4 +1,5 @@
 import { LIFECYCLE_LABEL, buildLifecycleCandidates } from '@/lib/small-cap-lifecycle';
+import { fundStatusWords, quarterEnded, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
 import { getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
@@ -77,9 +78,9 @@ function smallCompanies(momentum: Record<string, number>): ScoredCompany[] {
   return scoreThemeCompanies(undefined, momentum).filter((company) => SIZES.has(company.sizeBucket));
 }
 
-export function buildSmallCapsView(signals: SignalRow[]): SmallCapsView {
+export function buildSmallCapsView(signals: SignalRow[], fundMoves: StoredFundMove[] = []): SmallCapsView {
   const momentum = marketMomentum(signals);
-  const several = new Set(topConvergence(buildSignalIntelligence(momentum), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
+  const several = new Set(topConvergence(buildSignalIntelligence(momentum, undefined, fundMoves), Number.POSITIVE_INFINITY).map((entry) => entry.entity));
   return {
     rows: smallCompanies(momentum).map((company) => ({
       symbol: company.symbol,
@@ -96,8 +97,17 @@ export function buildSmallCapsView(signals: SignalRow[]): SmallCapsView {
  * "Government: US Navy" or "Government, big tech: US Navy, Hyperscaler data-centre capex". One wrapping
  * line under the row's name, as the names run long and a value does not wrap.
  */
-function backingLine(backing: { government: boolean; bigTech: boolean; smartMoney: boolean; sources: Array<{ name: string }> }): string {
-  const kinds = [backing.government && 'government', backing.bigTech && 'big tech', backing.smartMoney && 'smart money (entered by hand, not read from a filing)'].filter((kind): kind is string => Boolean(kind));
+function backingLine(backing: { government: boolean; bigTech: boolean; smartMoney: boolean; smartMoneyPeriod?: string; sources: Array<{ name: string }> }, fundStatus: FundFilingsStatus = 'read'): string {
+  const base = backingWords(backing);
+  const unknown = fundStatusWords(fundStatus);
+  // Could not look is not the same as nothing found: say so, never "None on record" for fund backing.
+  if (!unknown) return base;
+  const note = `${unknown.charAt(0).toUpperCase()}${unknown.slice(1)}`;
+  return base === 'None on record' ? note : `${base}. ${note}`;
+}
+
+function backingWords(backing: { government: boolean; bigTech: boolean; smartMoney: boolean; smartMoneyPeriod?: string; sources: Array<{ name: string }> }): string {
+  const kinds = [backing.government && 'government', backing.bigTech && 'big tech', backing.smartMoney && `smart money (${quarterEnded(backing.smartMoneyPeriod ?? '')})`].filter((kind): kind is string => Boolean(kind));
   const names = [...new Set(backing.sources.map((source) => source.name))];
   if (!kinds.length) return names.length ? names.join(', ') : 'None on record';
   const said = kinds.join(', ');
@@ -109,7 +119,7 @@ function backingLine(backing: { government: boolean; bigTech: boolean; smartMone
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
  * so, rather than "Not measured", which is for a name the scan does not cover.
  */
-export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false): SmallCapDetail | null {
+export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFailed = false, fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): SmallCapDetail | null {
   const momentum = marketMomentum(signals);
   const company = smallCompanies(momentum).find((candidate) => candidate.symbol === symbol.toUpperCase());
   if (!company) return null;
@@ -122,12 +132,12 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const position = positions.find((entry) => entry.themeSlug === company.theme) ?? positions[0];
   const tiers = traceThemeChain(company.theme)?.tiers ?? [];
   const step = position ? tiers.findIndex((tier) => tier.nodes.some((entry) => entry.node.id === position.node.id)) : -1;
-  const life = buildLifecycleCandidates(momentum).find((candidate) => candidate.symbol === company.symbol);
+  const life = buildLifecycleCandidates(momentum, fundMoves).find((candidate) => candidate.symbol === company.symbol);
   const score = company.score;
 
   const evidence: SmallCapLine[] = [];
   if (life) {
-    evidence.push({ name: 'Disclosed backing', second: backingLine(life.backing) });
+    evidence.push({ name: 'Disclosed backing', second: backingLine(life.backing, fundStatus) });
     evidence.push({ name: 'Stage', value: LIFECYCLE_LABEL[life.stage] });
   }
   if (position && step >= 0) {
