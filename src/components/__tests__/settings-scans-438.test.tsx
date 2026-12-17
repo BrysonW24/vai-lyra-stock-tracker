@@ -45,7 +45,7 @@ describe('What Lyra scans, on an account (row 438)', () => {
 describe('a list that could not be read', () => {
   it('says so, with no figure, search, chips or sort', () => {
     const { container } = render(<SettingsPanel data={{ ...account([]), unavailable: true }} />);
-    expect(screen.getByRole('heading', { name: 'The scan list could not be read' })).toBeTruthy();
+    expect(screen.getByText('Lyra could not load the scan list just now.')).toBeTruthy();
     expect(container.textContent).not.toMatch(/\b0 names?\b/);
     expect(container.querySelector('[data-scan-summary]')).toBeNull();
     expect(screen.queryByLabelText('Find a name')).toBeNull();
@@ -56,7 +56,7 @@ describe('a list that could not be read', () => {
   it('keeps 0 for a read that really returned no names', () => {
     const { container } = render(<SettingsPanel data={account([])} />);
     expect(container.querySelector('[data-scan-summary]')?.textContent).toBe('Lyra scans 0 names.');
-    expect(screen.queryByText('The scan list could not be read')).toBeNull();
+    expect(screen.queryByText('Lyra could not load the scan list just now.')).toBeNull();
     expect(screen.getByLabelText('Find a name')).toBeTruthy();
   });
 });

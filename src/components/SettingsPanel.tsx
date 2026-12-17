@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { KeyRound, Search, X } from 'lucide-react';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { TickerLogo } from '@/components/TickerLogo';
 import { scanTimeframe } from '@/lib/format';
 import { sortedTableRows, type TableSort } from '@/components/tables/heading';
@@ -52,7 +53,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 
   return (
     <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
-      {data.unavailable ? <ScanUnavailable /> : <ScanList
+      {data.unavailable ? <div data-scan-unavailable><DataUnavailable what="the scan list" /></div> : <ScanList
         solo={solo}
         rows={data.tickers}
         scored={scored}
@@ -98,16 +99,6 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           </div>
         </div>
       </aside>
-    </section>
-  );
-}
-
-/** The list could not be read: say so, with no figure, search, chips or sort. "0 names" is only for a read that returned none. */
-function ScanUnavailable() {
-  return (
-    <section className="terminal-panel rounded-panel p-4" aria-label="Scan list" data-scan-unavailable>
-      <h2 className="text-body font-semibold text-ink">The scan list could not be read</h2>
-      <p className="mt-2 text-xs leading-5 text-ink-3">Your holdings and watchlist are not affected.</p>
     </section>
   );
 }
