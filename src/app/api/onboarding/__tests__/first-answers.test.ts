@@ -71,4 +71,13 @@ describe('short setup answers', () => {
       expect(await response.json()).toMatchObject({ ok: false });
     }
   });
+
+  it('saves the base currency in capitals, and refuses anything that is not a three-letter code', async () => {
+    expect((await submit({ capital: { baseCurrency: ' gbp ' } })).status).toBe(200);
+    for (const bad of ['pence', 'GB', 'U$D', '123']) {
+      const response = await submit({ capital: { baseCurrency: bad } });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ ok: false, error: expect.stringContaining('three letters') });
+    }
+  });
 });

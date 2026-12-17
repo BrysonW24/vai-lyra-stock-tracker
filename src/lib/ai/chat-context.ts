@@ -23,6 +23,7 @@ import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecy
 import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
 import { byScoreDesc, isKnown, knownScores, scorePhrase, scoreText } from '@/lib/score-words';
+import { currencyLabel, currencyWord } from '@/lib/money-named';
 // Listings are not read here: the bundled IPO file is a sample, and a hand-typed price must never reach the AI as "now".
 // A follow-up can read the live ipos table (offer price and date only, no "now" without a dated quote).
 
@@ -251,7 +252,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
     } else {
       lines.push(
         'HOLDINGS (device-local, totalled per currency at last scanned prices. No exchange rate is applied here: never add totals together, and never state one total for the whole book unless it is given):',
-        ...[...totals].map(([currency, total]) => `${currency} holdings with a price total ${formatCurrency(total, currency)}.`),
+        ...[...totals].map(([currency, total]) => `${currencyLabel(currency) ? `${currency} holdings` : `Holdings in ${currencyWord(currency)},`} with a price total ${formatCurrency(total, currency)}.`),
       );
       if (unpriced.length) lines.push(`No current price is available for ${unpriced.join(', ')}: left out of every total and weight above and below. Say so when you state a total.`);
       if (doubted.length) lines.push(`The value of ${doubted.join(', ')} may not account for a share split: left out of every total and weight. Say so, and never work one out.`);
@@ -261,7 +262,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
     for (const { holding, signal, price, value, currency } of rows.slice(0, 30)) {
       const total = currency ? (totals.get(currency) ?? 0) : 0;
       // A share of a total that is missing a split holding would be too high, so none is given.
-      const weight = value !== null && total > 0 && !doubted.length ? `weight ${Math.round((value / total) * 100)}%${wholeBook ? '' : ` of the priced ${currency} holdings only`}, ` : '';
+      const weight = value !== null && total > 0 && !doubted.length ? `weight ${Math.round((value / total) * 100)}%${wholeBook ? '' : ` of the priced${currencyLabel(currency) ? ` ${currency}` : ''} holdings only`}, ` : '';
       const priced = holding.split
         ? 'may not account for a share split, so no value, '
         : price === null || value === null

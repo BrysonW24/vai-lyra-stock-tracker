@@ -2,7 +2,9 @@
   "title": "The account list shows the currency you saved",
   "highlights": [
     "The Account list now shows the currency saved on your account, the same one What Lyra knows about you reads, not this device's default.",
-    "A trade in a name whose currency Lyra cannot tell is declined in plain words and saves nothing."
+    "A trade in a name whose currency Lyra cannot tell is declined in plain words and saves nothing.",
+    "A London holding quoted in pence is no longer shown as US dollars, and the words 'unknown' never appear for a currency Lyra cannot name.",
+    "Your base currency is saved in capital letters, and only as a real three-letter code."
   ],
   "bump": "patch"
 }
