@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActRow } from '@/components/account/ActRow';
 import { MemoryPanel } from '@/components/account/MemoryPanel';
-import { Action as KitAction, ListCard, Notice, PlainRow, Tag } from '@/components/ScreenKit';
+import { Action as KitAction, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { clearOnDevice, deviceAiSection, deviceSections } from '@/lib/knows/device';
 import type { Action, ClearItem, KnowsSection } from '@/lib/knows/sections';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -94,11 +94,11 @@ export function KnowsView() {
       {loaded?.status === 'ready' &&
         loaded.sections.map((section) => (
           <section key={section.id} className="terminal-panel rounded-panel px-4" aria-labelledby={`knows-${section.id}`}>
-            <div className="-mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-1 pt-3">
+            <div className="pb-1 pt-3">
               <h2 id={`knows-${section.id}`} className="text-body font-[650] text-ink">
                 {section.title}
               </h2>
-              <Tag>{section.home === 'account' ? 'Your account' : 'This device only'}</Tag>
+              <p className="text-xs text-ink-3">{section.home === 'account' ? 'Your account' : 'This device only'}</p>
             </div>
             <ul>
               {section.state === 'unavailable' ? (
