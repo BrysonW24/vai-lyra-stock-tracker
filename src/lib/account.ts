@@ -153,7 +153,7 @@ export const loadAgent = () => load<AgentSettings>(KEYS.agent, DEFAULT_AGENT);
 export const saveAgent = (value: AgentSettings) => save(KEYS.agent, value);
 
 /** The button that does it, named the same wherever the reader is told to press it. */
-export const CLEAR_LOCAL_LABEL = 'Clear local data (this device)';
+export const CLEAR_LOCAL_LABEL = 'Clear this device';
 
 /** Every key Lyra owns in this browser starts this way. The clear goes by it; the copy goes by LOCAL_COPY_KEYS. */
 const LYRA_KEY = /^lyra[._:-]/;
