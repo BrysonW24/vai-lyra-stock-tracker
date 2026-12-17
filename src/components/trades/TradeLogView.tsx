@@ -7,7 +7,7 @@ import { Action, IconTile, Tag, TextAction } from '@/components/ScreenKit';
 import { ConfirmSheet, Sheet } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { formatCurrency, formatNumber, formatShares } from '@/lib/format';
+import { formatCurrency, formatNumber, formatSessionDay, formatShares } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
@@ -15,6 +15,7 @@ import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables
 import {
   loadLocalTradeLogs,
   undoLocalTradeLog,
+  rateWords,
   LOCAL_TRADE_ID_PREFIX,
   TRADES_CHANGED_EVENT,
 } from '@/lib/local-trades';
@@ -37,6 +38,19 @@ interface TradeLog {
   fee?: number;
   /** What the trade was priced in. Null on rows from before migration 027, which were USD. */
   currency?: string | null;
+  /** Device trades: what the trade moved the saved cash by, in the cash's currency, and the rate used. Null = left alone. */
+  cash_moved?: number | null;
+  cash_currency?: string;
+  fx_rate?: number;
+  fx_session?: string;
+}
+
+/** Under the cash figure: the converted amount and its rate, or that the cash was left alone. */
+function cashLine(log: TradeLog, currency: string): string | null {
+  if (log.cash_moved === null) return 'Your saved cash was not changed';
+  if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
+  const day = formatSessionDay(log.fx_session);
+  return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
 }
 
 /** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
@@ -73,7 +87,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [demo, setDemo] = useState(false);
-  const [reversed, setReversed] = useState<Pick<TradeLog, 'id' | 'symbol'> | null>(null);
+  const [reversed, setReversed] = useState<(Pick<TradeLog, 'id' | 'symbol'> & { note?: string }) | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -127,7 +141,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
         // Local rows undo locally - there is no server row to soft-delete.
         if (id.startsWith(LOCAL_TRADE_ID_PREFIX)) {
           const result = undoLocalTradeLog(id);
-          if (result.ok) setReversed({ id, symbol });
+          if (result.ok) setReversed({ id, symbol, note: result.note });
           else setError(result.error || 'Undo failed.');
           setLogs(loadLocalTradeLogs());
           return;
@@ -177,7 +191,15 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
       {showLogged && <p role="status" className="text-sub text-positive">{logged.message}</p>}
       {reversed && (
         <p key={reversed.id} role="status" className="text-sub text-positive">
-          Trade undone for {reversed.symbol}. Your holdings and any saved cash balance have been restored.
+          <span className="block">Trade undone for {reversed.symbol}.</span>
+          {reversed.note ? (
+            <>
+              <span className="block">Your holdings are restored.</span>
+              <span className="block">{reversed.note}</span>
+            </>
+          ) : (
+            <span className="block">Your holdings and any saved cash balance have been restored.</span>
+          )}
         </p>
       )}
       {logs.length === 0 && !error ? (
@@ -246,6 +268,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
                         {Number.isFinite(log.cash_delta) ? (
                           <>{log.cash_delta < 0 ? '-' : log.cash_delta > 0 ? '+' : ''}<span>{tradeAmount(Math.abs(log.cash_delta), currency)}</span></>
                         ) : 'Unavailable'}
+                        {cashLine(log, currency) ? <span className="block font-sans text-xs font-normal text-ink-3">{cashLine(log, currency)}</span> : null}
                       </td>
                       <td className="max-md:col-start-1 max-md:row-start-3 md:px-3 md:py-2 md:text-right">
                         <div className="flex min-h-11 flex-wrap items-center gap-2 md:justify-end">
