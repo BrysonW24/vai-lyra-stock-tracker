@@ -1,0 +1,9 @@
+{
+  "title": "The scout lists only its free sources, and memory limits hold everywhere",
+  "highlights": [
+    "The scout now lists 37 free sources. The 63 that needed a paid key or X access, and were never read, are gone, and How Lyra works counts the feeds from that list.",
+    "The limit of 40 remembered facts, and their one-year life, are now held by the database as well as the app.",
+    "The \"Hourly digest\" alert switch is gone: nothing ever sent an hourly digest. The daily digest is unchanged.",
+    "The nightly job no longer builds a score-component table that no screen or message read."
+  ]
+}
