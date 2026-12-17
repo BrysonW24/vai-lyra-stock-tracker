@@ -3,8 +3,8 @@ import { asReturningVisitor, expect, test } from './support';
 /**
  * Today's scan at 320px, measured in a browser: the status chips and the Filter and sort sheet fit
  * the page with 44px targets, the page never slides sideways, and each row shows its ticker and score
- * whole. Rows carry no price since the render (mockups/explore-radar.html): a row opens the ticker page,
- * where the price is.
+ * whole. Rows carry no price since the render (mockups/explore-radar.html): a row opens why it scored in
+ * place, and its ticker opens the ticker page, where the price is.
  */
 test('/radar phone chips and the filter sheet fit without making the page slide at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -56,17 +56,17 @@ test('/radar phone rows show the ticker and score whole at 320px', async ({ page
   await page.setViewportSize({ width: 320, height: 800 });
   await asReturningVisitor(page);
   await page.goto('/radar');
-  const rows = page.locator('main li a[href^="/tickers/"]');
+  // Each row: the ticker link in its name column, the score chip in its corner, the opener over the rest.
+  const rows = page.locator('main li:has(> button[aria-expanded])');
   await expect(rows.first()).toBeVisible();
   const fits = await rows.evaluateAll((els) =>
     els.slice(0, 10).map((el) => {
       const row = el.getBoundingClientRect();
-      const ticker = el.querySelector('span.truncate') as HTMLElement;
-      // The score chip closes the row.
-      const score = el.lastElementChild as HTMLElement;
+      const ticker = el.querySelector(':scope > span a[href^="/tickers/"]') as HTMLElement;
+      const score = el.querySelector(':scope > span.col-start-3') as HTMLElement;
       const scoreBox = score.getBoundingClientRect();
       return {
-        text: el.textContent,
+        text: ticker.textContent,
         tickerWhole: ticker.scrollWidth <= ticker.clientWidth + 0.5,
         scoreInside: scoreBox.left >= row.left - 0.5 && scoreBox.right <= row.right + 0.5,
         height: row.height,

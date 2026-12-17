@@ -64,7 +64,9 @@ const draw = (props: Partial<Parameters<typeof RadarList>[0]> = {}) =>
     />,
   );
 
-const tickers = (container: HTMLElement) => [...container.querySelectorAll('a[href^="/tickers/"]')].map((link) => link.getAttribute('href'));
+// The rows' ticker links in order. A closed row's opened view (with its own Open link) is hidden, so it is not counted.
+const tickers = (container: HTMLElement) =>
+  [...container.querySelectorAll('a[href^="/tickers/"]')].filter((link) => !link.closest('[hidden]')).map((link) => link.getAttribute('href'));
 const gradients = () => document.querySelectorAll('[class*="lyra-brand-gradient"]').length;
 
 describe('the sizes ticked at setup', () => {
