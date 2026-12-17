@@ -73,7 +73,8 @@ const NEEDS_DASHBOARD = new Set([
  * few on by default, the rest one tap away in Customise. The order they are built in below is
  * the default order; which are on before the reader has chosen lives in `HOME_WIDGETS`.
  */
-export default async function OverviewPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+// The argument itself is required: Next's generated PageProps check refuses an optional one (only tsc in the build sees it).
+export default async function OverviewPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   // "/?goal=1" (the goal-pace action and the /goal reply on Telegram) asks for the goal panel, which
   // is off by default: it is drawn first for this visit, and the reader's own layout is left alone.
   const asked = (await searchParams)?.goal === '1' ? { id: 'goal-cockpit', missing: 'Your goal could not load' } : undefined;

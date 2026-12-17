@@ -15,4 +15,11 @@ describe('Appearance text', () => {
     expect(html).toContain('Remembered on this device.');
     expect(html).not.toContain('dark by nature');
   });
+
+  it('gives both theme chips one fixed width, so nothing moves when the saved one turns bold', () => {
+    const html = renderToStaticMarkup(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    const theme = html.slice(html.indexOf('aria-label="Theme"'), html.indexOf('</div>', html.indexOf('aria-label="Theme"')));
+    const chips = [...theme.matchAll(/<button[^>]*class="([^"]*)"/g)].map((m) => m[1].split(/\s+/).includes('w-24'));
+    expect(chips).toEqual([true, true]);
+  });
 });

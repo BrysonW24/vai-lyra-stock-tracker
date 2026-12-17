@@ -284,12 +284,15 @@ export function Chips<T extends string>({
   value,
   onChange,
   options,
+  even = false,
 }: {
   label: string;
   /** null presses none, for a choice not read yet (a saved theme before mount). */
   value: T | null;
   onChange: (value: T) => void;
   options: Option<T>[];
+  /** One fixed width for every chip, so nothing moves when the pressed one turns bold. */
+  even?: boolean;
 }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
@@ -301,7 +304,7 @@ export function Chips<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${even ? 'w-24 justify-center' : ''} ${on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'}`}
           >
             {option.label}
           </button>

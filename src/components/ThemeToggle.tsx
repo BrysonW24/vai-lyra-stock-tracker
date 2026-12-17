@@ -25,6 +25,7 @@ export function ThemeToggle() {
   return (
     <Chips
       label="Theme"
+      even
       value={theme}
       onChange={choose}
       options={[
