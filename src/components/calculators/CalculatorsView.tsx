@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import {
   calculateCompoundInterest,
@@ -15,26 +15,42 @@ import {
 } from '@/lib/calculators';
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { SourceLine } from '@/components/ScreenKit';
 
 type Tab = 'compound' | 'dividends' | 'position' | 'cagr' | 'dca' | 'profit';
 
 const tabHints: Record<Tab, string> = {
   compound: 'How a balance grows',
-  dividends: 'Income with or without reinvesting',
+  dividends: 'Income, with or without reinvesting',
   position: 'Shares for the risk you set',
-  cagr: 'Growth rate and time to double',
-  dca: 'Average cost of regular purchases',
-  profit: 'Gain or loss at your chosen prices',
+  cagr: 'Yearly rate and doubling time',
+  dca: 'Buying the same amount each period',
+  profit: 'Risk against reward',
 };
 
 const tabLabels: Record<Tab, string> = {
-  compound: 'Compound Interest',
+  compound: 'Compound interest',
   dividends: 'Dividends',
-  position: 'Position Size',
-  cagr: 'CAGR / Rule 72',
-  dca: 'Dollar-Cost Avg',
-  profit: 'Profit Target',
+  position: 'Position size',
+  cagr: 'Growth rate and Rule of 72',
+  dca: 'Dollar-cost averaging',
+  profit: 'Profit target',
 };
+
+/** A worked explanation that sits behind one tap, under the answer it explains. */
+function HowItWorks({ lines }: { lines: string[] }) {
+  return (
+    <details className="border-t border-line pt-1 font-sans">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sub font-medium text-blue-info">How it works</summary>
+      <div className="space-y-1 pb-2 text-sub leading-relaxed text-ink-2">
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 // SVG Line chart helper for light data visualization
 function SimpleLineChart({
@@ -115,7 +131,30 @@ function FixFirst() {
 
 export function CalculatorsView() {
   const calculator = useRef<HTMLElement>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('compound');
+  // The list of six comes first; a calculator opens on its own step at the same address. The step is
+  // a history entry, so Back (the button or the phone's own gesture) returns to the list.
+  const [activeTab, setActiveTab] = useState<Tab | null>(null);
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const asked = (event.state as { calculator?: Tab } | null)?.calculator;
+      setActiveTab(asked && asked in tabLabels ? asked : null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const openTab = (tab: Tab) => {
+    setActiveTab(tab);
+    const state = window.history.state as Record<string, unknown> | null;
+    window.history.pushState({ ...(state ?? {}), calculator: tab }, '', window.location.href);
+    requestAnimationFrame(() => {
+      calculator.current?.focus({ preventScroll: true });
+      window.scrollTo?.({ top: 0 });
+    });
+  };
+  const backToList = () => {
+    if ((window.history.state as { calculator?: Tab } | null)?.calculator) window.history.back();
+    else setActiveTab(null);
+  };
 
   // Compound Interest state
   const [ciPrincipal, setCiPrincipal] = useState(10000);
@@ -226,70 +265,59 @@ export function CalculatorsView() {
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
-      <div className="terminal-panel grid divide-y divide-line rounded-panel px-3 sm:grid-cols-2 sm:gap-2 sm:divide-y-0 sm:p-3 lg:grid-cols-3">
-        {(Object.keys(tabLabels) as Tab[]).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            aria-pressed={activeTab === tab}
-            aria-label={tabLabels[tab]}
-            aria-describedby={`purpose-${tab}`}
-            onClick={() => {
-              setActiveTab(tab);
-              requestAnimationFrame(() => {
-                calculator.current?.focus({ preventScroll: true });
-                calculator.current?.scrollIntoView?.({ block: 'start' });
-              });
-            }}
-            className={`flex min-h-14 items-center justify-between gap-2 py-3 text-left sm:rounded-control sm:px-3 ${
-              activeTab === tab ? 'text-blue-info sm:bg-blue-tint' : 'text-ink hover:text-blue-info'
-            }`}
-          >
-            <span>
-              <span className="block text-body font-semibold">{tabLabels[tab]}</span>
-              <span className="block text-sub text-ink-3" id={`purpose-${tab}`}>{tabHints[tab]}</span>
-            </span>
-            <ChevronRight aria-hidden size={18} className="shrink-0" />
-          </button>
-        ))}
-      </div>
+      <PageHeader title={activeTab ? tabLabels[activeTab] : 'Calculators'} onBack={activeTab ? backToList : undefined} />
+
+      {!activeTab && (
+        <ul className="terminal-panel rounded-panel px-4" aria-label="The six calculators">
+          {(Object.keys(tabLabels) as Tab[]).map((tab) => (
+            <li key={tab} className="border-b border-line last:border-b-0">
+              <button
+                type="button"
+                aria-label={tabLabels[tab]}
+                aria-describedby={`purpose-${tab}`}
+                onClick={() => openTab(tab)}
+                className="flex min-h-14 w-full items-center justify-between gap-2 py-2 text-left text-ink hover:text-blue-info"
+              >
+                <span>
+                  <span className="block text-body font-semibold">{tabLabels[tab]}</span>
+                  <span className="block text-sub text-ink-3" id={`purpose-${tab}`}>{tabHints[tab]}</span>
+                </span>
+                <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Compound Interest Tab */}
       {activeTab === 'compound' && (
         <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-sub font-semibold text-ink">Compound Interest</p>
-              <p className="mt-1 font-mono text-xs text-ink-2">Project investment growth</p>
-            </div>
             <div className="space-y-3 p-3">
               <AmountField {...F.ciPrincipal} />
               <AmountField {...F.ciMonthly} />
               <AmountField {...F.ciRate} />
               <AmountField {...F.ciYears} />
               <div>
-                <label className="block text-sub font-semibold text-ink">Compounding</label>
+                <label htmlFor="ci-compounding" className="block text-sub font-semibold text-ink">Compounding</label>
                 <select
+                  id="ci-compounding"
                   value={ciCompounding}
                   onChange={(e) => {
                     setCiCompounding(Number(e.target.value));
                   }}
-                  className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink"
+                  className="mt-1 min-h-11 w-full rounded-cell border border-line-strong bg-panel px-2 font-mono text-body text-ink"
                 >
                   <option value={1}>Annual</option>
                   <option value={4}>Quarterly</option>
                   <option value={12}>Monthly</option>
                 </select>
               </div>
-              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {ciResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Projection</p>
-            </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -323,16 +351,12 @@ export function CalculatorsView() {
       {activeTab === 'dividends' && (
         <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-sub font-semibold text-ink">Dividend Income</p>
-              <p className="mt-1 font-mono text-xs text-ink-2">Model dividend growth + DRIP</p>
-            </div>
             <div className="space-y-3 p-3">
               <AmountField {...F.divInvestment} />
               <AmountField {...F.divPrice} />
               <AmountField {...F.divYield} />
               <div>
-                <label className="flex items-center gap-2 text-sub font-semibold text-ink">
+                <label className="flex min-h-11 items-center gap-2 text-sub font-semibold text-ink">
                   <input
                     type="checkbox"
                     checked={divDrip}
@@ -346,15 +370,11 @@ export function CalculatorsView() {
               </div>
               <AmountField {...F.divGrowth} />
               <AmountField {...F.divYears} />
-              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {divResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Income Projection</p>
-            </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -396,24 +416,16 @@ export function CalculatorsView() {
       {activeTab === 'position' && (
         <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-sub font-semibold text-ink">Position Sizing</p>
-              <p className="mt-1 font-mono text-xs text-ink-2">Risk-based position calculator</p>
-            </div>
             <div className="space-y-3 p-3">
               <AmountField {...F.posAccount} />
               <AmountField {...F.posRisk} />
               <AmountField {...F.posEntry} />
               <AmountField {...F.posStop} />
-              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {posResult ? (
             <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="border-b border-line px-3 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Position Details</p>
-              </div>
               <div className="space-y-3 p-3 font-mono text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -470,23 +482,15 @@ export function CalculatorsView() {
       {activeTab === 'cagr' && (
         <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-sub font-semibold text-ink">CAGR &amp; Rule of 72</p>
-              <p className="mt-1 font-mono text-xs text-ink-2">Growth rates and doubling times</p>
-            </div>
             <div className="space-y-3 p-3">
               <AmountField {...F.cagrStart} />
               <AmountField {...F.cagrEnd} />
               <AmountField {...F.cagrYears} />
-              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {cagrResult && r72Result ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Results</p>
-            </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -498,12 +502,7 @@ export function CalculatorsView() {
                   <p className="mt-1 text-lg font-semibold text-positive">{r72Result.doublingTimeYears === null ? 'Never at this rate' : `${r72Result.doublingTimeYears.toFixed(1)} years`}</p>
                 </div>
               </div>
-              <div className="border-t border-line pt-3">
-                <p className="text-xs text-ink-3">Rule of 72 Explanation</p>
-                <p className="mt-2 text-xs leading-relaxed text-ink-title">
-                  Dividing 72 by the annual growth rate gives an estimate of how many years it takes for an investment to double. {doublingSentence(cagrResult.annualGrowthRate * 100)}
-                </p>
-              </div>
+              <HowItWorks lines={['Dividing 72 by the yearly growth rate estimates how many years an investment takes to double.', doublingSentence(cagrResult.annualGrowthRate * 100)]} />
             </div>
           </div>
           ) : (
@@ -516,24 +515,16 @@ export function CalculatorsView() {
       {activeTab === 'dca' && (
         <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-sub font-semibold text-ink">Dollar-Cost Averaging</p>
-              <p className="mt-1 font-mono text-xs text-ink-2">Simulate regular periodic investing</p>
-            </div>
             <div className="space-y-3 p-3">
               <AmountField {...F.dcaAmount} />
               <AmountField {...F.dcaPeriods} />
               <AmountField {...F.dcaCurrentPrice} />
               <AmountField {...F.dcaAveragePrice} />
-              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {dcaResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">DCA Summary</p>
-            </div>
             <div className="space-y-3 p-3 font-mono text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -573,24 +564,16 @@ export function CalculatorsView() {
       {activeTab === 'profit' && (
         <section ref={calculator} tabIndex={-1} aria-label={tabLabels[activeTab]} className="scroll-mt-24 grid gap-3 lg:grid-cols-[1fr_1fr]">
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <p className="text-sub font-semibold text-ink">Profit Target</p>
-              <p className="mt-1 font-mono text-xs text-ink-2">Risk-reward analysis &amp; breakeven</p>
-            </div>
             <div className="space-y-3 p-3">
               <AmountField {...F.profitEntry} />
               <AmountField {...F.profitTarget} />
               <AmountField {...F.profitStop} />
               <AmountField {...F.profitShares} />
-              <p className="mt-4 border-t border-line pt-3 text-xs uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
           {profitResult ? (
             <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="border-b border-line px-3 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-title">Trade Analysis</p>
-              </div>
               <div className="space-y-3 p-3 font-mono text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -612,14 +595,13 @@ export function CalculatorsView() {
                   <p className="text-xs text-ink-3">Win Rate Required (breakeven)</p>
                   <p className="mt-1 font-semibold text-ink-title">{profitResult.winRateRequired === null ? 'No stop set' : `${profitResult.winRateRequired.toFixed(1)}%`}</p>
                 </div>
-                <div className="border-t border-line pt-3">
-                  <p className="text-xs text-ink-3">Breakeven Analysis</p>
-                  <p className="mt-2 text-xs leading-relaxed text-ink-title">
-                    {profitResult.winRateRequired === null
-                      ? 'Set a stop loss above 0% to see the win rate you need to break even.'
-                      : `If you win ${profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you will break even. The higher your win rate, the more profitable.`}
-                  </p>
-                </div>
+                <HowItWorks
+                  lines={
+                    profitResult.winRateRequired === null
+                      ? ['Set a stop loss above 0% to see the win rate you need to break even.']
+                      : [`If you win ${profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you break even.`, 'The higher your win rate, the more profitable.']
+                  }
+                />
               </div>
             </div>
           ) : (
@@ -627,6 +609,8 @@ export function CalculatorsView() {
           )}
         </section>
       )}
+
+      <SourceLine words={activeTab ? 'An estimate from what you typed.' : 'Estimates from what you type.'} />
     </div>
   );
 }
