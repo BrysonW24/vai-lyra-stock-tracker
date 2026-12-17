@@ -9,6 +9,7 @@ import { TableHeading } from '@/components/tables/heading';
 import { formatSignedPercent } from '@/lib/format';
 import { QUALITY_MAX, qualityScore } from '@/lib/fundamentals';
 import type { FundamentalsRow } from '@/lib/sec/read';
+import { Action } from '@/components/ScreenKit';
 import { Chips, PageHeader } from '@/components/ScreenKitForms';
 import { panelClass, panelSoftClass } from '@/lib/ui';
 
@@ -69,10 +70,14 @@ export const secFilingsUrl = (symbol: string) =>
 /** The shared Source link, on the row where the figure appears: SEC, the filing list, when it was read (row 579). */
 const sourceOf = (row: Ok) => <SourceLink name="SEC EDGAR" href={secFilingsUrl(row.symbol)} readAt={row.readAt} className="-ml-2 max-w-full flex-wrap !text-xs" />;
 
+/** The phone list opens on this many companies; Show more opens the rest. */
+const PHONE_FIRST = 10;
+
 const names = (rows: FundamentalsRow[], state: FundamentalsRow['state']) => rows.filter((row) => row.state === state).map((row) => row.symbol);
 
 export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
   const [sort, setSort] = useState<{ column: number; down: boolean }>({ column: 0, down: true });
+  const [phoneAll, setPhoneAll] = useState(false);
   const sorted = useMemo(() => {
     const value = COLUMNS[sort.column]!.value;
     return rows
@@ -162,7 +167,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
               onChange={(index) => setSort({column: Number(index), down: true})} />
             <p className="text-xs text-ink-3" role="status">{metric.label} · {sort.down ? 'Highest' : 'Lowest'} first</p>
             <ul className={`${panelClass} divide-y divide-line px-4`}>
-              {sorted.map((row) => (
+              {(phoneAll ? sorted : sorted.slice(0, PHONE_FIRST)).map((row) => (
                 <li key={row.symbol}>
                   <details className="group">
                     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
@@ -191,6 +196,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                 </li>
               ))}
             </ul>
+            {!phoneAll && sorted.length > PHONE_FIRST && <Action quiet wide onClick={() => setPhoneAll(true)}>{`Show all ${sorted.length}`}</Action>}
           </div>
         </>
       ) : null}

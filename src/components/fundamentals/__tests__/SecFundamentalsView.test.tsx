@@ -75,3 +75,17 @@ it('ranks the mobile rows by the selected metric and keeps the filing attached t
   expect(card.textContent).toContain('10-K filed 12 Mar 2026');
   expect(card.querySelector('a[data-source-link]')?.getAttribute('href')).toContain('AMD');
 });
+
+describe('the phone list is capped', () => {
+  const many: FundamentalsRow[] = Array.from({ length: 12 }, (_, n) => ({
+    symbol: `T${n}`, name: `Co ${n}`, state: 'ok' as const, readAt: '2026-12-07T00:00:00Z',
+    figures: { periodEnd: '2026-01-25', filed: '2026-02-25', form: '10-K', revenue: (n + 1) * 1e9, revenueGrowth: 1, grossMargin: 1, operatingMargin: 1, netIncome: 1, freeCashFlow: 1, cash: 1, longTermDebt: 1 },
+  }));
+
+  it('opens on ten and Show all opens the rest', () => {
+    const { container, getByRole } = render(<SecFundamentalsView rows={many} />);
+    expect(container.querySelectorAll('ul details')).toHaveLength(10);
+    fireEvent.click(getByRole('button', { name: 'Show all 12' }));
+    expect(container.querySelectorAll('ul details')).toHaveLength(12);
+  });
+});
