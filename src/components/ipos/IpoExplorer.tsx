@@ -479,7 +479,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
               {notConfirmed.map((ipo) => (
                 <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
                   <p className="font-mono font-semibold text-ink">{ipo.companyName}</p>
-                  <p className="font-mono text-xs text-ink-3">{ipo.symbol} · Expected {ipo.ipoDate}, not confirmed</p>
+                  <p className="font-mono text-xs text-ink-3">{ipo.symbol} · Expected {writtenDay(ipo.ipoDate)}, not confirmed</p>
                 </button>
               ))}
             </div>

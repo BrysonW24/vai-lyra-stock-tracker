@@ -33,5 +33,7 @@ describe('an unconfirmed listing', () => {
     render(<IpoExplorer ipos={[ghost]} source="live" updatedAt={null} />);
     expect(screen.getAllByText('Not confirmed').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Expected 31 Jul 2026, not confirmed/).length).toBeGreaterThan(0);
+    // The phone's own list writes the day out too.
+    expect(document.querySelector('[aria-label="Not confirmed listings"]')?.textContent).toContain('Expected 31 Jul 2026, not confirmed');
   });
 });
