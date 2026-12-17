@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+/**
+ * AI settings as account-ai.html lays them out: one card, who answers first, the confirm-to-act
+ * switch, and the own-key form behind one "Advanced" row with the paper bot switch inside it.
+ */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { loadAgent } from '@/lib/account';
+import { loadInterest } from '@/lib/interest';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+
+const FREE = { ok: true, hostedAvailable: false, freeAvailable: true, authenticated: false, answersFrom: 'free' };
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(FREE)));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function page() {
+  const { AccountSettings } = await import('@/components/AccountSettings');
+  render(<AccountSettings section="ai" />);
+  await screen.findByTestId('ai-plain-line');
+}
+
+describe('AI layout', () => {
+  it('puts who answers, the actions switch and the own-key row in one card, one sentence to a line', async () => {
+    await page();
+    const card = screen.getByRole('region', { name: 'AI assistance' });
+    const lines = [...screen.getByTestId('ai-plain-line').children].map((line) => line.textContent);
+    expect(lines).toEqual(['Lyra explains in plain English.', 'A key of your own is optional.']);
+    expect(within(card).getByRole('switch', { name: 'AI actions (confirm-to-act)' })).toBeTruthy();
+    expect(within(card).getByText('Lyra never changes your data on its own, never trades, and every action can be undone.')).toBeTruthy();
+    const fold = card.querySelector('details') as HTMLDetailsElement;
+    expect(fold.querySelector('summary')?.textContent).toBe('AdvancedChoose a different AI or use your own key.');
+    expect(within(fold).getByRole('button', { name: 'Save AI settings' })).toBeTruthy();
+  });
+
+  it('saves both switches the way the tick boxes did', async () => {
+    await page();
+    await act(async () => fireEvent.click(screen.getByRole('switch', { name: 'AI actions (confirm-to-act)' })));
+    expect(loadAgent().actionsEnabled).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole('switch', { name: 'Trading bot (paper)' })));
+    expect(loadInterest().tradingBot).toBe(true);
+    expect(screen.getByText('Solo does not submit it or enrol an account in a beta.')).toBeTruthy();
+  });
+});
