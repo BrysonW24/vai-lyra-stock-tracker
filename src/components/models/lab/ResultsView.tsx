@@ -34,6 +34,7 @@ import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import type { EmergingWinnerResult, EWDomain } from '@/lib/emerging-winner/types';
 import { DomainRadar } from '@/components/models/lab/viz/DomainRadar';
 import { fmtCap } from '@/components/models/lab/viz/scale';
+import { sydneyDayTime } from '@/lib/models/lab-time';
 
 /**
  * Right panel - Surfaced candidates. The run's ranked names: rank 1 expanded with its stats, tags,
@@ -783,7 +784,7 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       <Section title="Provenance">
         <p className="text-[11px] leading-relaxed text-ink-3">{r.analogues.provenance}</p>
         <p className="mt-1 text-[10px] text-ink-dim">
-          {r.engine_version} · {Number.isNaN(new Date(r.generated_at).getTime()) ? r.generated_at : new Date(r.generated_at).toLocaleString()}
+          {r.engine_version} · {sydneyDayTime(r.generated_at)}
         </p>
         <Link href="/emerging-winners" className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
           Open the full card in Emerging Winners <ArrowRight size={12} />
