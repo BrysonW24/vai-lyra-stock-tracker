@@ -31,14 +31,13 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
 import { LocalContextBar } from '@/components/LocalContextBar';
-import { GoalCockpit } from '@/components/GoalCockpit';
+import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { after } from 'next/server';
 import { callsFrom, recordCalls } from '@/lib/calls/record';
 import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/server';
-import { computeOrientation } from '@/lib/orientation';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
@@ -155,17 +154,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     const made = callsFrom(portfolioActions, data.portfolio);
     after(() => recordCalls(createSupabaseServiceClient(), user.id, made).then(() => {}));
   }
-  // Two-sided orientation: the news flow (good and bad) across the names you hold AND watch.
-  // Honesty rule (2026-08-11 audit): LIVE news orients; the bundled sample feed may only
-  // orient the demo tour's sample book - fabricated headlines never touch a real holding.
+  // Honesty rule (2026-08-11 audit): LIVE news reaches the news tape; the bundled sample feed only
+  // on the demo tour - fabricated headlines never touch a real holding.
   const intelIsLive = intel?.source === 'live';
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
-  const orientation = computeOrientation({
-    news: orientationNews,
-    heldSymbols: data.portfolio.map((h) => h.symbol),
-    watchedSymbols: data.watchlist.map((w) => w.symbol),
-  });
-  const orientationSample = !intelIsLive && orientationNews.length > 0;
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   // Strongest setups: real strong_setup rows when they exist; otherwise fall back to
   // the top-scored names so the table is never blank (labelled honestly below).
@@ -240,7 +232,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /></> },
+    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} editing={Boolean(asked)} sample={data.mode === 'demo'} /></> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },

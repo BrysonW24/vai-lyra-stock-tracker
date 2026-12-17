@@ -12,7 +12,7 @@ import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { ExecutiveStrip, type StripPanel } from '@/components/ExecutiveStrip';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
-import { GoalCockpit } from '@/components/GoalCockpit';
+import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
 import { MetricStrip } from '@/components/MetricStrip';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
@@ -43,7 +43,6 @@ import {
 } from '@/lib/onboarding-summary';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
-import { computeOrientation } from '@/lib/orientation';
 import {
   formatCurrency,
   } from '@/lib/format';
@@ -252,14 +251,6 @@ export function SoloCommandLayout({
     // Solo keeps no goal, so the goal panel has nothing to change: no goal-pace action here.
     goalBehind: false,
   });
-  // Honesty rule (2026-08-11 audit): Solo holdings are the user's REAL positions, and
-  // Solo has no live news feed - so the orientation gets an empty news flow (and the
-  // cockpit hides the section) rather than orienting a real book on fabricated headlines.
-  const orientation = computeOrientation({
-    news: [],
-    heldSymbols: holdings.map((holding) => holding.symbol),
-    watchedSymbols: localWatchlist.map((item) => item.symbol),
-  });
   const stripPanels = buildStripPanels(personalData, localWatchlist);
   const allWatchItems = localWatchlist.map((item) => {
     const row = watchRows.find((candidate) => candidate.symbol === item.symbol);
@@ -275,18 +266,17 @@ export function SoloCommandLayout({
           <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
           <span className="sr-only">Reading your book</span>
         </section>
-      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet holdings={holdings} />}<GoalCockpit
+      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet holdings={holdings} />}<SimpleGoal
         goal={goal}
         actions={portfolioActions}
-        orientation={orientation}
-        baseCurrency={book.currency}
+        currency={book.currency}
+        bookValue={book.value}
+        cash={cashAvailable}
         totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null}
-        currentTarget={null}
-        canSetTarget={false}
         noTarget="solo"
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
-        noHoldings={holdings.length === 0}
         accountCurrency={capital?.baseCurrency ?? null}
+        editing={Boolean(asked)}
       /></div>,
     ],
     ['runners', <ExecutiveStrip key="solo-runners" panels={stripPanels} />],
