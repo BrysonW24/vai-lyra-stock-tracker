@@ -15,7 +15,7 @@ import {
   RSI_OVERSOLD,
   type SignalEventStory,
 } from '@/lib/signal-events';
-import { formatSignedNumber, formatSignedPercent } from '@/lib/format';
+import { formatSignedPercent } from '@/lib/format';
 import { changeText } from '@/lib/score-words';
 
 const TONE_CHIP: Record<'pos' | 'neg' | 'warn', string> = {
