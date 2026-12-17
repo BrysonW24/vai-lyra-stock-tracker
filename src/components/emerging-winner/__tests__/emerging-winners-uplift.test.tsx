@@ -80,7 +80,7 @@ describe('Emerging Winners, as drawn', () => {
     expect(screen.getByText('How far to trust it')).toBeTruthy();
     expect(screen.getByText('How names like this did later is not measured yet.')).toBeTruthy();
     expect(screen.getByText(`${Math.round(first.completeness * 100)}% of the data the model reads is in for ${first.symbol}.`)).toBeTruthy();
-    for (const row of ['Risks and the risk gates', 'Full scorecard', 'Modelled outlook']) expect(screen.getByText(row)).toBeTruthy();
+    for (const row of ['Risks and the risk gates', 'Full scorecard', 'Rough scenarios']) expect(screen.getByText(row)).toBeTruthy();
     expect(screen.getByRole('link', { name: `Open ${first.symbol}` }).getAttribute('href')).toBe(`/tickers/${first.symbol}`);
   });
 

@@ -9,6 +9,7 @@ vi.mock('next/link', () => ({
 }));
 
 import { EmergingWinnerView, rankedByWords } from '@/components/emerging-winner/EmergingWinnerView';
+import { championCautionLine } from '@/lib/models/champion';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
@@ -34,12 +35,21 @@ describe('Rising names ranking', () => {
   it('says an unassigned type once, not on every row', () => {
     const { container } = render(<EmergingWinnerView queue={queue} />);
     expect(container.textContent).not.toContain('Unclassified');
-    expect(screen.getAllByText("Lyra's rules didn't find a type for names without one.")).toHaveLength(1);
+    expect(screen.getAllByText("Where no type is shown, Lyra's rules didn't find one.")).toHaveLength(1);
   });
   it('names only the signals the run had', () => {
     const withBoth = [{ ...base, ranking_signals: { catalyst_freshness: 60, portfolio_relevance: 40 } }] as never;
     expect(rankedByWords(withBoth)).toBe("Ranked by how close the name is to past winners, how sure the model is, how fresh its catalyst is, its place in your book and its risk checks.");
     const none = [{ ...base, ranking_signals: { catalyst_freshness: 'unavailable', portfolio_relevance: 'unavailable' } }] as never;
     expect(rankedByWords(none)).toBe('Ranked by how close the name is to past winners, how sure the model is and its risk checks.');
+  });
+  it('puts the model caution above the ranking, in sight', () => {
+    const { container } = render(<EmergingWinnerView queue={queue} />);
+    const text = container.textContent ?? '';
+    // The notice may add its own punctuation, so match the line's opening words, which come from the model's file.
+    const opening = championCautionLine().slice(0, 40);
+    expect(text).toContain(opening);
+    expect(text.indexOf(opening)).toBeLessThan(text.indexOf('Ranked in this run'));
+    expect(text).not.toMatch(/real predictions|Modelled outlook/);
   });
 });
