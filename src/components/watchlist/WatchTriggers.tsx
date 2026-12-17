@@ -73,8 +73,9 @@ function watchOnlyRow(item: LocalWatchItem, signal: SignalRow | undefined, quote
     currentPrice: scanned ? signal.close : (quote?.price ?? Number.NaN),
     dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quote?.changePercent),
     distanceToTarget: Number.NaN,
-    signalScore: signal?.score ?? 0,
-    scoreDelta: signal?.scoreDelta ?? 0,
+    // Unscored stays unscored: a 0 here drew "0" and "flat" for a name the engine never scored.
+    signalScore: signal?.score ?? null,
+    scoreDelta: signal?.scoreDelta ?? null,
     ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
     signalStatus: (signal?.status ?? 'no_signal') as SignalStatus,
     triggerState: 'not_ready',

@@ -731,10 +731,11 @@ async function soloFxRates(): Promise<FxRates | null> {
 }
 
 /** An empty signal row for a listed name the sample does not carry, to be filled in by the live read. It never reaches a screen unfilled. */
-function soloShellRow(symbol: string, companyName: string): SignalRow {
+export function soloShellRow(symbol: string, companyName: string): SignalRow {
   return {
-    symbol, companyName, score: 0, scoreDelta: 0, status: 'no_signal', actionState: 'watch', lifecycleState: 'unchanged', signalType: 'Daily read',
-    scoreBreakdown: { rsiScore: 0, macdScore: 0, priceLocationScore: 0, trendScore: 0, volumeScore: 0 },
+    // Unknown until the live read fills it in: null, never a 0 that could pass for a score.
+    symbol, companyName, score: null, scoreDelta: null, status: 'no_signal', actionState: 'watch', lifecycleState: 'unchanged', signalType: 'Daily read',
+    scoreBreakdown: { rsiScore: null, macdScore: null, priceLocationScore: null, trendScore: null, volumeScore: null },
     close: Number.NaN, priceChange1h: Number.NaN, priceChange1d: Number.NaN, rsi: Number.NaN, previousRsi: Number.NaN, rsiDelta: Number.NaN,
     macdHistogram: Number.NaN, previousMacdHistogram: Number.NaN, histDelta: Number.NaN, macdState: '', histogramSlope: Number.NaN,
     volumeRatio: Number.NaN, distanceFromLow: Number.NaN, priceVsSma20: Number.NaN, priceVsSma50: Number.NaN, priceVsSma200: Number.NaN,

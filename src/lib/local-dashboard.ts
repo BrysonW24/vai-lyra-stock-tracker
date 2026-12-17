@@ -15,6 +15,7 @@ import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
+import { isKnown } from '@/lib/score-words';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
 export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
@@ -237,7 +238,8 @@ export function buildLocalWatchlistRows(
     const invalidated =
       signal?.status === 'invalidated' || signal?.status === 'weakening';
     const priceGateMet = priced && level !== null && currentPrice <= level;
-    const scoreGateMet = (signal?.score ?? 0) >= targetSignalScore;
+    // An unscored name never meets the score gate: no score is not a 0 that happens to fall short.
+    const scoreGateMet = isKnown(signal?.score) && signal.score >= targetSignalScore;
     const triggerState: WatchlistRow['triggerState'] = invalidated
       ? 'invalidated'
       : priceGateMet && scoreGateMet
