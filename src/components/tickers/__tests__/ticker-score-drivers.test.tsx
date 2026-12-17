@@ -83,4 +83,10 @@ describe('What moves the score', () => {
     expect(html).not.toContain('What moves the score');
     expect(html).not.toContain('ticker-score-read');
   });
+
+  it('gives each More detail row 44px, so a source mark stays inside its own row', () => {
+    const html = page(nvda);
+    const more = html.slice(html.indexOf('data-testid="ticker-more"'));
+    expect(more).toContain('[&amp;&gt;*]:min-h-[44px]');
+  });
 });
