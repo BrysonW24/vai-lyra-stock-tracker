@@ -175,7 +175,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
           ))}
         </ul>
       </StateFrame>
-      {(solo || signedIn) && own.baseCurrency === null && <CurrencyNotSet />}
+      {(solo || signedIn) && own.baseCurrency === null && <CurrencyNotSet holdings={holdings} />}
       <EvidenceDrawer
         source={data.mode === 'demo' ? 'Example market data and sample book' : solo ? 'Your device book and Lyra market snapshots' : 'Your saved book and Lyra market snapshots'}
         readAt={readAt}

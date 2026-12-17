@@ -288,16 +288,18 @@ export async function PATCH(request: NextRequest) {
     if (hasOwn(preferences, 'telegramEnabled')) patch.telegram_enabled = Boolean(preferences.telegramEnabled);
     if (hasOwn(preferences, 'whatsappEnabled')) patch.whatsapp_enabled = Boolean(preferences.whatsappEnabled);
     if (hasOwn(preferences, 'slackEnabled')) patch.slack_enabled = Boolean(preferences.slackEnabled);
-    if (hasOwn(preferences, 'voice')) patch.voice_preset = isVoiceId(preferences.voice) ? preferences.voice : DEFAULT_NOTIFICATION_PREFERENCES.voice;
+    // A value that is missing, null or not one of the known ones is ignored: it never turns into a default or
+    // into 'live', so a saved choice (a muted account, a voice, a quiet time) survives a blank or odd request.
+    if (isVoiceId(preferences.voice)) patch.voice_preset = preferences.voice;
     if (hasOwn(preferences, 'quietHoursEnabled')) patch.quiet_hours_enabled = Boolean(preferences.quietHoursEnabled);
-    if (hasOwn(preferences, 'quietStart')) patch.quiet_start = preferences.quietStart || DEFAULT_NOTIFICATION_PREFERENCES.quietStart;
-    if (hasOwn(preferences, 'quietEnd')) patch.quiet_end = preferences.quietEnd || DEFAULT_NOTIFICATION_PREFERENCES.quietEnd;
+    if (typeof preferences.quietStart === 'string' && preferences.quietStart.trim()) patch.quiet_start = preferences.quietStart;
+    if (typeof preferences.quietEnd === 'string' && preferences.quietEnd.trim()) patch.quiet_end = preferences.quietEnd;
     const timezone = validTimezone(preferences.timezone);
     if (timezone) patch.timezone = timezone;
-    if (hasOwn(preferences, 'minRelevanceScore')) {
+    if (typeof preferences.minRelevanceScore === 'number' && Number.isFinite(preferences.minRelevanceScore)) {
       // Fall back to the schema default (40), not a stray 75 - the literal divergence the audit
       // flagged (V6): a PATCH that clears the field used to write a different value than the default.
-      patch.min_signal_score = Math.min(Math.max(Number(preferences.minRelevanceScore ?? DEFAULT_NOTIFICATION_PREFERENCES.minRelevanceScore), 0), 100);
+      patch.min_signal_score = Math.min(Math.max(preferences.minRelevanceScore, 0), 100);
     }
     if (hasOwn(preferences, 'paperTradeAlerts')) patch.paper_bot_alerts = Boolean(preferences.paperTradeAlerts);
     if (hasOwn(preferences, 'orderApprovalAlerts')) patch.order_approval_alerts = Boolean(preferences.orderApprovalAlerts);
@@ -311,7 +313,8 @@ export async function PATCH(request: NextRequest) {
     // the indefinite "Muted" mode; mutedUntil a timed snooze (null clears it; an unparseable value
     // stores null - failing OPEN mirrors the dispatch loader, which never lets a bad value mute
     // everything forever). Symbol/theme lists are capped + normalised, never trusted raw.
-    if (hasOwn(preferences, 'muteAll')) patch.mute_all = Boolean((preferences as { muteAll?: unknown }).muteAll);
+    // Only a real true or false: a null or odd value never lifts a mute.
+    if (typeof (preferences as { muteAll?: unknown }).muteAll === 'boolean') patch.mute_all = (preferences as { muteAll: boolean }).muteAll;
     if (hasOwn(preferences, 'mutedUntil')) {
       const raw = (preferences as { mutedUntil?: unknown }).mutedUntil;
       const parsed = typeof raw === 'string' || typeof raw === 'number' ? new Date(raw) : null;
@@ -328,13 +331,11 @@ export async function PATCH(request: NextRequest) {
             ),
           ).slice(0, 100)
         : [];
-    if (hasOwn(preferences, 'alertMode')) {
+    {
       const mode = (preferences as { alertMode?: unknown }).alertMode;
-      patch.alert_mode = mode === 'quiet' || mode === 'muted' || mode === 'custom' ? mode : 'live';
-    }
-    if (hasOwn(preferences, 'maxAlertsPerHour')) {
-      const cap = Number((preferences as { maxAlertsPerHour?: unknown }).maxAlertsPerHour);
-      patch.max_alerts_per_hour = Number.isFinite(cap) ? Math.max(0, Math.min(60, Math.round(cap))) : 6;
+      if (mode === 'live' || mode === 'quiet' || mode === 'muted' || mode === 'custom') patch.alert_mode = mode;
+      const cap = (preferences as { maxAlertsPerHour?: unknown }).maxAlertsPerHour;
+      if (typeof cap === 'number' && Number.isFinite(cap)) patch.max_alerts_per_hour = Math.max(0, Math.min(60, Math.round(cap)));
     }
     if (hasOwn(preferences, 'mutedSymbols')) patch.muted_symbols = normaliseList(preferences.mutedSymbols);
     if (hasOwn(preferences, 'mutedThemes')) {
@@ -405,7 +406,8 @@ export async function POST(request: NextRequest) {
           user_id: user.id,
           channel_type: channelType,
           destination,
-          channel_label: body.label ?? null,
+          // Kept as saved when the request names none: a reconnect of the same destination never clears the label.
+          ...(typeof body.label === 'string' ? { channel_label: body.label } : {}),
           is_active: true,
           is_verified: false,
           verified_at: null,
