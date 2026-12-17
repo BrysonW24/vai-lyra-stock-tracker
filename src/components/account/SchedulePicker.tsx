@@ -82,7 +82,7 @@ function SlotCard({
           <option value="">Off</option>
           {slotChoices(slot, form[slot]).map((time) => (
             <option key={time} value={time}>
-              {time}
+              {wallClock(time)}
             </option>
           ))}
         </select>

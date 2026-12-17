@@ -13,11 +13,28 @@
 export type ModelStage = 'live' | 'not-on' | 'built' | 'designed';
 
 /**
- * False until the nightly job has scored a real company and written it to the ledger. It needs the
- * repository variable EW_REAL_UNIVERSE=1; without it the engine scores an invented set and stores
- * nothing. Checked 2026-12-07: not set, and the production ledger holds no runs.
+ * Whether the engine has run is not written here: it differs between sites (the nightly job needs the
+ * repository variable EW_REAL_UNIVERSE=1 and each site has its own ledger), so the page reads it from the
+ * stored runs and passes it down. These words are what the catalogue says when it has not.
  */
-export const EMERGING_WINNER_HAS_RUN: boolean = false;
+/**
+ * What each part is once the engine has a stored run, by what the worker writes for it: Models 2 and 4
+ * run on hand-set weights and rules (classifier.py says "not yet trained on a real point-in-time winner
+ * dataset", scorecard.py "learned archetype model not yet trained"), Model 3 matches against an
+ * illustrative reference seed (analogue.py), Model 6 is a deterministic reference read (timing.py).
+ */
+export const RAN_STAGE_LABEL: Record<string, string> = {
+  'ew-m1-domain-score': 'Switched on',
+  // Model 2 is a trained model: its label comes from its own test results (champion.ts), not from here.
+  'ew-m2-classifier': 'Switched on',
+  'ew-m3-analogue': 'Switched on, example profiles',
+  'ew-m4-archetype-ranker': 'Switched on, hand-set rules',
+  'ew-m5-risk-gates': 'Switched on',
+  'ew-m6-timing-network': 'Switched on, rules only',
+};
+
+export const EMERGING_WINNER_RAN_BLURB =
+  'Switched on here: the nightly job has scored real companies and logged them to the ledger, and the engine has not earned Live yet.';
 
 export interface ModelEntry {
   key: string;
