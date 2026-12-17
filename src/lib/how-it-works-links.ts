@@ -5,7 +5,8 @@ export const HOW_IT_WORKS_ANCHOR = {
   pipeline: 'pipeline',
   score: 'score',
   watchlistPortfolio: 'watchlist-portfolio',
+  sent: 'what-gets-sent',
 } as const;
 
-/** A link to one section of How it works: how often scores update, how the score is built, or your lists. */
+/** A link to one section of How it works: how often scores update, how the score is built, your lists, or what gets sent. */
 export const howItWorks = (section: keyof typeof HOW_IT_WORKS_ANCHOR) => `${HOW_IT_WORKS_PAGE}#${HOW_IT_WORKS_ANCHOR[section]}`;
