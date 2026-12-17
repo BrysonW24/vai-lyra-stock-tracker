@@ -7,6 +7,16 @@ const KEEP = new Set([
 ]);
 /** Short forms with their own mixed case, and the service names that are always proper nouns. */
 const SPELLED: Record<string, string> = { DOD: 'DoD', ARMY: 'Army', NAVY: 'Navy' };
+/** Large contractors that keep their own spelling wherever an award names them, recipient or not. */
+const CONTRACTORS = [
+  'Boeing', 'Raytheon', 'Northrop Grumman', 'General Dynamics', 'L3Harris', 'Lockheed Martin', 'Honeywell',
+  'Leidos', 'Booz Allen Hamilton', 'SpaceX', 'Palantir', 'Anduril', 'BAE Systems', 'Huntington Ingalls', 'Textron',
+];
+const contractorPattern = new RegExp(`\\b(${CONTRACTORS.map((name) => name.replace(/\s+/g, '\\s+')).join('|')})\\b`, 'gi');
+const byKey = new Map(CONTRACTORS.map((name) => [name.toUpperCase().replace(/\s+/g, ' '), name]));
+/** Put each large contractor's name back in its own spelling ("NORTHROP GRUMMAN" reads "Northrop Grumman"). */
+const spellContractors = (text: string) =>
+  text.replace(contractorPattern, (found) => byKey.get(found.toUpperCase().replace(/\s+/g, ' ')) ?? found);
 
 const isShouting = (text: string) => /[A-Z]/.test(text) && text === text.toUpperCase();
 const bareOf = (word: string) => word.replace(/^[^A-Z0-9&]+|[^A-Z0-9&]+$/g, '');
@@ -19,7 +29,7 @@ const isDotted = (word: string) => /^\(?([A-Z]\.){2,}[,;:)]?$/.test(word);
  */
 function staysUpper(word: string): boolean {
   const bare = bareOf(word);
-  return KEEP.has(bare) || isDotted(word) || /\d/.test(bare) || /^\(.*\)[.,;:]?$/.test(word)
+  return KEEP.has(bare) || isDotted(word) || /^\(?[A-Z]\.$/.test(word) || /\d/.test(bare) || /^\(.*\)[.,;:]?$/.test(word)
     || /[A-Z][:_.]+[A-Z]/.test(bare)
     || (bare.length > 1 && bare.length <= 5 && !/[AEIOUY]/.test(bare));
 }
@@ -59,7 +69,7 @@ export function sentenceCase(text: string, names: readonly string[] = []): strin
     return start ? word.charAt(0) + word.slice(1).toLowerCase() : word.toLowerCase();
   };
   let startOfSentence = true;
-  return text
+  const cased = text
     .split(/(\s+)/)
     .map((word) => {
       if (!word.trim()) return word;
@@ -69,6 +79,7 @@ export function sentenceCase(text: string, names: readonly string[] = []): strin
       return out;
     })
     .join('');
+  return spellContractors(cased);
 }
 
 /**
