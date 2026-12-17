@@ -55,8 +55,19 @@ describe('Paper Bot uplift', () => {
     render(<PaperBotView />);
     const figure = await screen.findByText('$5,199');
     expect(figure.parentElement?.textContent).toContain('Practice');
-    // The closed-trade result says what it rests on: how many trades closed.
-    expect(screen.getByText('2 closed · 50% won')).toBeTruthy();
+    // Two closed trades are too few for a rate: the count, and no win rate, averages or expectancy.
+    expect(screen.getByText('2 closed · too few to read yet')).toBeTruthy();
+    expect(screen.getByText('Lyra shows a win rate, averages and expectancy after 20 closed trades.')).toBeTruthy();
+    expect(screen.queryByText(/50% won/)).toBeNull();
+    expect(screen.queryByText('Expectancy')).toBeNull();
+  });
+
+  it('shows the closed-trade rate once 20 trades have closed', async () => {
+    serve({ ...account, closedTrades: 25, winRate: 56 });
+    render(<PaperBotView />);
+    expect(await screen.findByText('25 closed · 56% won')).toBeTruthy();
+    expect(screen.getByText('Expectancy')).toBeTruthy();
+    expect(screen.queryByText(/too few to read yet/)).toBeNull();
   });
 
   it('shows three dots, never a dash, while the account is read', () => {
@@ -87,5 +98,17 @@ describe('Paper Bot uplift', () => {
     await screen.findByText('$5,199');
     const tiny = [...container.querySelectorAll('[class]')].filter((el) => /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]|sm:min-h-0/.test(el.getAttribute('class') ?? ''));
     expect(tiny.map((el) => `${el.tagName} ${el.textContent?.slice(0, 30)}`)).toEqual([]);
+  });
+});
+
+describe('the home paper strip win rate', () => {
+  it('shows a dash under 20 closed trades and the rate from 20', async () => {
+    const { PaperBotStrip } = await import('../PaperBotStrip');
+    const strip = (closedTrades: number) => ({ ...account, closedTrades, winRate: 67 }) as unknown as Parameters<typeof PaperBotStrip>[0]['account'];
+    const { rerender } = render(<PaperBotStrip account={strip(3)} />);
+    const rate = () => screen.getByText('Win rate').nextElementSibling?.textContent;
+    expect(rate()).toBe('-');
+    rerender(<PaperBotStrip account={strip(20)} />);
+    expect(rate()).toBe('67%');
   });
 });

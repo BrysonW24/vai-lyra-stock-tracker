@@ -3,6 +3,7 @@
   "highlights": [
     "The paper account figure carries a Practice tag, and shows three dots while it loads instead of a dash.",
     "The command line opens from a plain row under Position alerts, with 44px taps for the input, run button and quick commands.",
-    "Every word on the practice account's charts, alerts and How it works is at least 12px."
+    "Every word on the practice account's charts, alerts and How it works is at least 12px.",
+    "Closed-trade results show a win rate, averages and expectancy only after 20 closed trades, here and on the home strip; under that, the count and \"too few to read yet\"."
   ]
 }
