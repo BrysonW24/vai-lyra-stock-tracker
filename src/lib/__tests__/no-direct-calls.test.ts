@@ -77,7 +77,7 @@ describe('no direct calls outside the gate', () => {
     expect(found).toEqual([]);
   });
 
-  it.each(['MetricStrip', 'SignalTable', 'SignalDrawer'])('goes red on a raw state planted in %s', (screen) => {
+  it.each(['simple/SimpleBook', 'SignalTable', 'SignalDrawer'])('goes red on a raw state planted in %s', (screen) => {
     const source = readFileSync(`src/components/${screen}.tsx`, 'utf8');
     for (const plant of [
       'detail: bestSetup.actionState,',
