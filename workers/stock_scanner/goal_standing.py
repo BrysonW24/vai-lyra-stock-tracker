@@ -44,7 +44,13 @@ def _holdings_value(repo: Any, timeframe: str, user_id: str, base: str, now: dat
         quantity = _number(row.get("quantity")) or 0.0
         if quantity <= 0:
             continue
+        # A name listed anywhere but the US or the ASX (.L, .TO, a pence quote) is not valued in dollars:
+        # with its own currency not known for certain, no total is made, the same as an unpriced holding.
+        if "." in symbol and not symbol.endswith(".AX"):
+            return None
         currency = "AUD" if symbol.endswith(".AX") else str(row.get("currency") or "USD").upper()
+        if not (len(currency) == 3 and currency.isalpha()):
+            return None
         latest = _rows(
             client.table("stock_candles").select("close,candle_time").eq("symbol", symbol).eq("timeframe", timeframe).order("candle_time", desc=True).limit(1)
         )
