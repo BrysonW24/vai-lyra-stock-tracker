@@ -402,6 +402,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
                       {open && (
                         <div className="space-y-2 pb-3">
                           <EditionRows briefing={briefing} symbols={symbols} capTiers={capTiers} only="all" />
+                          <p className="text-xs leading-relaxed text-ink-3">{provenance(briefing)}</p>
                         </div>
                       )}
                     </li>
@@ -411,7 +412,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
               {earlier.length > earlierShown && <Action quiet wide onClick={() => setEarlierShown((n) => n + EARLIER_STEP)}>Show older</Action>}
             </>
           )}
-          <SourceLine words={provenance(latest)} />
+          <SourceLine words={`${provenance(latest)} Research, not advice.`} />
         </>
       )}
     </section>

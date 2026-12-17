@@ -31,6 +31,13 @@ describe('the briefing as rows', () => {
     expect(screen.getByRole('link', { name: /Wire/ })).toBeTruthy();
   });
 
+  it('keeps Research, not advice, and says how each earlier edition was checked', () => {
+    render(<BriefingView briefings={briefings} source="live" book={{ mode: 'none' } as never} />);
+    expect(screen.getByText(/Research, not advice\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Thu 10 Dec/ }));
+    expect(screen.getAllByText(/each checked against the source it was taken from/).length).toBe(2);
+  });
+
   it('a section chip narrows the rows, and earlier editions show three at first with Show older', () => {
     render(<BriefingView briefings={briefings} source="live" book={{ mode: 'none' } as never} />);
     const chips = screen.getByRole('group', { name: 'Sections' });
