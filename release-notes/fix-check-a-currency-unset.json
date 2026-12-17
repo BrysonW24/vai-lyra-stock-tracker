@@ -1,8 +1,0 @@
-{
-  "title": "No more US dollars when your currency isn't set",
-  "highlights": [
-    "If you have not saved a currency, Home, Today, the trade plan, what-if tests and the AI now say so and link to Your money, instead of showing US dollars.",
-    "Your cash is left out of those totals until the currency is set, and company prices stay in the currency the company trades in."
-  ],
-  "bump": "patch"
-}
