@@ -27,7 +27,7 @@ export default async function EmergingWinnersPage() {
   }
   return (
     <AppShell data={data}>
-      {queue.unavailable ? <><PageHeader title="Rising names" /><DataUnavailable what="the Emerging Winner run" /></> : queue.demo ? (
+      {queue.unavailable ? <><PageHeader title="Rising names" /><DataUnavailable what="the Emerging Winner run" /></> : queue.demo || queue.empty ? (
         <div className="mx-auto max-w-3xl space-y-3">
           <PageHeader title="Rising names" sub="Small companies that resemble past winners" />
           <NoRun queue={queue} />

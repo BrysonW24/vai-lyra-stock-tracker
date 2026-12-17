@@ -6,6 +6,8 @@
     "The risks, the full scorecard and the modelled outlook sit one row away inside an opened name, and every line is at least 12px.",
     "The ranked count and the gate split now count the whole run, about 300 companies, not the first 200; if any part of a run cannot be read, the page says the run could not be loaded.",
     "No run yet, and a run that ranked nobody, each say so instead of calling the model switched off.",
-    "Runs are described as weekday nights, and a held-back name says the first risk gate it failed."
+    "Runs are described as weekday nights, and a held-back name says the first risk gate it failed.",
+    "Rising names shows a run only once it has finished writing; a run still being written, or one that stopped part way, is passed over for the last finished run, shown with its own date.",
+    "With no finished run, the page says so and the queue is empty, rather than filling it with the illustrative names; the Model lab still labels its illustrative set."
   ]
 }

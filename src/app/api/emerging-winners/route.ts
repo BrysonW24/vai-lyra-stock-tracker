@@ -4,9 +4,10 @@ import { clientIp } from '@/lib/api/ai-guard';
 import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
 
 /**
- * Public, read-only Emerging Winner Engine research queue (shadow-live). Returns the latest run's
- * ranked, risk-gated predictions from the immutable ledger (migration 056), or the demo queue when
- * Supabase is not configured. The deterministic engine owns every number; this route only reads.
+ * Public, read-only Emerging Winner Engine research queue (shadow-live). Returns the newest finished
+ * run's ranked, risk-gated predictions from the immutable ledger (migration 056); with no finished run
+ * to show, an empty queue and the reason (`empty`), never the illustrative names; the demo queue only
+ * when Supabase is not configured. The deterministic engine owns every number; this route only reads.
  * Research only - the payload never contains a buy/sell instruction or a price target.
  */
 export const dynamic = 'force-dynamic';
