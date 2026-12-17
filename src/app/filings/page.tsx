@@ -23,7 +23,7 @@ export default async function FilingsPage() {
   return (
     <AppShell data={data}>
       <div className="mb-3"><PageHeader title="Company filings" sub="From the companies Lyra scans" /></div>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
         <FilingsView live={live} book={bookFor(data)} />
       </div>
     </AppShell>
