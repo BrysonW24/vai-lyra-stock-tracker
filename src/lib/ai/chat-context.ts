@@ -6,6 +6,8 @@
  */
 import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } from '@/lib/portfolio-totals';
 import { ipoGrounding } from '@/lib/ai/ipo-facts';
+import { calendarGrounding } from '@/lib/ai/calendar-facts';
+import type { CalendarDataset } from '@/lib/calendar-live';
 import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
@@ -348,6 +350,7 @@ export function buildGrounding(
     fundMoves = [],
     fundStatus = 'read',
     ipoRead = null,
+    calendarRead = null,
   }: {
     cardOwnsBook?: boolean;
     screen?: string | null;
@@ -358,6 +361,8 @@ export function buildGrounding(
     closeSetups?: CloseSetups | null;
     /** The stored listings, read the way /ipos reads them. Null or a sample says nothing: sample listings never reach the AI. */
     ipoRead?: IpoDataset | null;
+    /** The stored calendar, read the way /calendar reads it. Null or the sample set says nothing: sample dates never reach the AI. */
+    calendarRead?: CalendarDataset | null;
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
     fundMoves?: StoredFundMove[];
     /** Whether those filings could be read: 'failed' and 'not-connected' mean fund backing is unknown, not absent. */
@@ -469,6 +474,14 @@ export function buildGrounding(
     for (const p of prime) lines.push(`- ${p.signal.symbol}: ${p.confirming}/4 confirming - ${p.reasons.join(', ') || 'structure forming'}`);
   }
 
+  // Dated events come from the stored calendar first: the reader's names, then scanned names, then market-wide dates.
+  const calendar = calendarGrounding(calendarRead, {
+    now,
+    zone: timeZone ?? null,
+    names: [...data.portfolio.map((h) => h.symbol), ...data.watchlist.map((w) => w.symbol)],
+    scanned: data.signals.map((s) => s.symbol),
+  });
+  if (calendar) lines.push(calendar);
   // The catalyst list is kept by hand: its date and age go with it, and an empty list never reads as "nothing is coming".
   lines.push(...catalystListLines(now));
 
