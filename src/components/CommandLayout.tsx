@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { DetailDrawer } from '@/components/DetailDrawer';
-import { Action, ICON, IconTile, Notice } from '@/components/ScreenKit';
+import { Action, EmptyState, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
 import {
   HOME_WIDGETS,
@@ -176,6 +176,21 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
           </>
         ) : shown.map(cell)}
       </div>
+      {/* Everything removed: say so, and one tap opens the sheet to add a widget back (home-customise.html). */}
+      {shown.length === 0 && !askedHere ? (
+        <div data-home-empty className="terminal-panel rounded-card">
+          <EmptyState
+            icon={SlidersHorizontal}
+            group="learn"
+            line="Nothing is on Home."
+            action={
+              <Action onClick={() => setOpen(true)}>
+                <Plus size={ICON.small} strokeWidth={ICON.stroke} aria-hidden /> Add a widget
+              </Action>
+            }
+          />
+        </div>
+      ) : null}
 
       <DetailDrawer open={open} onClose={() => setOpen(false)} title="Customise Home" subtitle="Saved on this device.">
         <section aria-labelledby="home-widgets-on">
@@ -197,37 +212,36 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
               </li>
             ))}
           </ul>
-          {shown.length === 0 && <p className="py-2 text-sm text-ink-2">Nothing is on Home. Add a widget below.</p>}
+          {shown.length === 0 && <p className="py-2 text-sm text-ink-2">Nothing is on Home.</p>}
         </section>
 
-        {off.length > 0 && (
-          <section aria-labelledby="home-widgets-add">
-            <h2 id="home-widgets-add" className="text-base font-semibold text-ink">Add a widget</h2>
-            {HOME_WIDGET_GROUPS.map((group) => {
-              const ids = off.filter((id) => (HOME_WIDGETS[id]?.group ?? 'setups') === group.id);
-              if (ids.length === 0) return null;
-              return (
-                <div key={group.id} data-widget-group={group.id}>
-                  <h3 className="mt-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{group.title}</h3>
-                  <ul className="mt-1 divide-y divide-line">
-                    {ids.map((id) => (
-                      <li key={id} data-off-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
-                        <Tile id={id} />
-                        <span className="min-w-0 flex-1 text-base font-semibold text-ink">
-                          {widgetLabel(id)}
-                          {HOME_WIDGETS[id]?.hint && <span className="block text-xs font-normal text-ink-3">{HOME_WIDGETS[id].hint}</span>}
-                        </span>
-                        <button type="button" onClick={() => persist(addWidget(state, id))} aria-label={`Add ${widgetLabel(id)}`} className={ICON_BUTTON}>
-                          <Plus size={16} aria-hidden />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </section>
-        )}
+        <section aria-labelledby="home-widgets-add">
+          <h2 id="home-widgets-add" className="text-base font-semibold text-ink">Add a widget</h2>
+          {off.length === 0 && <p className="py-2 text-sm text-ink-2">Everything is on Home.</p>}
+          {HOME_WIDGET_GROUPS.map((group) => {
+            const ids = off.filter((id) => (HOME_WIDGETS[id]?.group ?? 'setups') === group.id);
+            if (ids.length === 0) return null;
+            return (
+              <div key={group.id} data-widget-group={group.id}>
+                <h3 className="mt-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{group.title}</h3>
+                <ul className="mt-1 divide-y divide-line">
+                  {ids.map((id) => (
+                    <li key={id} data-off-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
+                      <Tile id={id} />
+                      <span className="min-w-0 flex-1 text-base font-semibold text-ink">
+                        {widgetLabel(id)}
+                        {HOME_WIDGETS[id]?.hint && <span className="block text-xs font-normal text-ink-3">{HOME_WIDGETS[id].hint}</span>}
+                      </span>
+                      <button type="button" onClick={() => persist(addWidget(state, id))} aria-label={`Add ${widgetLabel(id)}`} className={ICON_BUTTON}>
+                        <Plus size={16} aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </section>
 
         <div className="grid grid-cols-2 gap-2">
           <Action quiet onClick={reset}>
