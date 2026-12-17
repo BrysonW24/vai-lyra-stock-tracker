@@ -1,12 +1,10 @@
 import { Suspense } from 'react';
-import { BookOpen, Library } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { ListCard } from '@/components/ScreenKit';
-import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { EducationHub } from '@/components/education/EducationHub';
 import { LearningPath } from '@/components/education/LearningPath';
+import { LookSomethingUp } from '@/components/education/LookSomethingUp';
 import { GLOSSARY_TERM_COUNT, LyraGlossary } from '@/components/education/LyraGlossary';
-import { OpenOnHash } from '@/components/education/OpenOnHash';
 import { getDashboardData } from '@/lib/data';
 import { EDUCATION_MODULES } from '@/lib/education';
 
@@ -30,17 +28,17 @@ export default async function EducationPage({ searchParams }: Props) {
       <div className="mb-3"><PageHeader title="Guides" sub="Continue a lesson or look up a term." /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         <LearningPath />
-        <ListCard label="Look something up">
-          <OpeningRow name="Glossary" second={`${GLOSSARY_TERM_COUNT} terms`} icon={BookOpen} group="learn">
-            <LyraGlossary inRow />
-          </OpeningRow>
-          <OpeningRow name="All topics" second={`${EDUCATION_MODULES.length} topics`} icon={Library} group="learn" open={cameForATopic}>
+        <LookSomethingUp
+          glossary={<LyraGlossary inRow />}
+          glossaryCount={GLOSSARY_TERM_COUNT}
+          topics={
             <Suspense fallback={<div className="text-xs text-ink-3">Loading topics...</div>}>
               <EducationHub signals={data.signals} />
             </Suspense>
-          </OpeningRow>
-        </ListCard>
-        <OpenOnHash id="glossary" />
+          }
+          topicCount={EDUCATION_MODULES.length}
+          topicsOpen={cameForATopic}
+        />
       </div>
     </AppShell>
   );
