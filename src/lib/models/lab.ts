@@ -14,6 +14,7 @@
 import { championWords } from '@/lib/models/champion';
 import type { SignalRow, TickerSetting, PortfolioHolding, WatchlistRow } from '@/types/scanner';
 import type { EmergingWinnerQueue, EmergingWinnerResult } from '@/lib/emerging-winner/types';
+import { isKnown } from '@/lib/score-words';
 
 // ---------------------------------------------------------------------------
 // Availability - four unambiguous states (replaces the old built/designed pair)
@@ -524,10 +525,13 @@ function buildRadarRun(config: LabConfig, data: RunData): RunResult {
         return true;
       });
 
-  const ranked = [...considered].sort((a, b) => {
-    if (config.outcomeKey === 'momentum') return b.histogramSlope + b.rsiDelta - (a.histogramSlope + a.rsiDelta);
-    return b.score - a.score;
-  });
+  // A name with no score yet has nothing to rank or headline, so it is left out of a score run.
+  const ranked = considered
+    .flatMap((s) => (isKnown(s.score) ? [{ ...s, score: s.score }] : []))
+    .sort((a, b) => {
+      if (config.outcomeKey === 'momentum') return b.histogramSlope + b.rsiDelta - (a.histogramSlope + a.rsiDelta);
+      return b.score - a.score;
+    });
 
   const results: LabResult[] = ranked.map((s) => ({
     symbol: s.symbol,
@@ -626,7 +630,7 @@ function buildRadarRun(config: LabConfig, data: RunData): RunResult {
 
 function topDrivers(s: SignalRow): string[] {
   const b = s.scoreBreakdown;
-  const caps: [string, number, number][] = [
+  const caps: [string, number | null, number][] = [
     ['RSI', b.rsiScore, 25],
     ['MACD', b.macdScore, 30],
     ['Price', b.priceLocationScore, 15],
@@ -634,7 +638,7 @@ function topDrivers(s: SignalRow): string[] {
     ['Volume', b.volumeScore, 15],
   ];
   return caps
-    .filter(([, v]) => v > 0)
+    .flatMap(([label, v, cap]): [string, number, number][] => (isKnown(v) && v > 0 ? [[label, v, cap]] : []))
     .sort((a, z) => z[1] / z[2] - a[1] / a[2])
     .slice(0, 3)
     .map(([label]) => label);

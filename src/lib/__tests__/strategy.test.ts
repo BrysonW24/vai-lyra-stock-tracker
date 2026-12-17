@@ -51,3 +51,12 @@ describe('PRESET_STRATEGIES unit alignment', () => {
     }
   });
 });
+
+describe('the preset once called Earnings Caution', () => {
+  it('keeps its stored id and is named for what it checks, never for earnings Lyra has no date for', () => {
+    const preset = getStrategyById('earnings-caution');
+    expect(preset?.name).toBe('High score, flat momentum');
+    expect(preset?.rules.map((rule) => rule.field)).toEqual(['score', 'status', 'rsiDelta']);
+    expect(`${preset?.name} ${preset?.description}`).not.toMatch(/earnings/i);
+  });
+});

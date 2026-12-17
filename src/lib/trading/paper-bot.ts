@@ -16,6 +16,8 @@ import { DEFAULT_TRADING_SETTINGS } from './types';
 import type { OrderIntent, PreTradeContext, PreTradeReport, TradingSettings } from './types';
 import { commissionFor, PAPER_SLIPPAGE_RATE } from '@/lib/edge/costs';
 import { getDashboardData } from '@/lib/data';
+import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import type { SignalRow } from '@/types/scanner';
 import { recordPaperFill, closePaperPosition } from './paper-account-store';
 import { recordFlag } from './notifications-store';
 import { persistFillIfAuthed, persistCloseIfAuthed, getPaperAccountSummaryAuthAware } from './paper-account-repo';
@@ -48,6 +50,22 @@ export interface BotRun {
   fill?: PaperFill;
   requiresApproval?: boolean;
   error?: string;
+}
+
+/**
+ * The signal as the readiness prompt and the stored intent see it. A missing score or change is
+ * written as words ("no score yet", "first scan"), never a bare null a model could read as 0.
+ */
+function snapshotOf(signal: SignalRow) {
+  return {
+    symbol: signal.symbol,
+    score: isKnown(signal.score) ? signal.score : NO_SCORE_YET,
+    scoreChange: changeText(signal.scoreDelta, signal.score),
+    rsi: Math.round(signal.rsi),
+    macdState: signal.macdState,
+    status: signal.status,
+    close: signal.close,
+  };
 }
 
 /** Paper-only settings. tradingMode is approval_required (the risk engine refuses anything live). */
@@ -127,8 +145,15 @@ export async function proposeBotRun(params: { symbol: string; quantity: number; 
   const signal = data.signals.find((s) => s.symbol === params.symbol.toUpperCase());
   if (!signal) return { status: 'error', error: 'unknown_symbol' };
 
+  // No score means no evidence to judge: decided in code, before any model is asked.
+  if (!isKnown(signal.score)) {
+    return {
+      status: 'blocked_missing_evidence',
+      verdict: { readiness: 'blocked_missing_evidence', reasons: [`${signal.symbol} has no score yet, so there is nothing to judge readiness on.`], citations: [] },
+    };
+  }
   const referencePrice = signal.close;
-  const signalSnapshot = { symbol: signal.symbol, score: signal.score, rsi: Math.round(signal.rsi), macdState: signal.macdState, status: signal.status, close: signal.close };
+  const signalSnapshot = snapshotOf(signal);
 
   const verdictRun = await runTradeReadiness({ symbol: params.symbol, signalSnapshot, creds: params.creds, ...(params.identity ? { identity: params.identity } : {}) });
   if (!verdictRun.ok) return { status: 'error', error: verdictRun.error };
@@ -216,7 +241,7 @@ export async function runClose(symbol: string, owner: string): Promise<CloseRun>
     side: 'sell',
     quantity: pos.quantity,
     referencePrice,
-    signalSnapshot: signal ? { symbol: sym, score: signal.score, rsi: Math.round(signal.rsi), macdState: signal.macdState, status: signal.status, close: signal.close } : { symbol: sym },
+    signalSnapshot: signal ? snapshotOf(signal) : { symbol: sym },
     evidenceRefs: [],
     aiExplanation: 'Manual position close',
   });

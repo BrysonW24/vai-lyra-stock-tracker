@@ -5,6 +5,7 @@ import { priceAsOf } from '@/lib/price-as-of';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { currencyForSymbol } from '@/lib/symbols';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
+import { isKnown } from '@/lib/score-words';
 
 /**
  * The words and figures of the ticker page as its render draws them (mockups/ticker.html, approved
@@ -85,7 +86,7 @@ export function readNotice(
 
 /** The score as the card shows it: the engine's whole number, or "-". */
 export function scoreText(signal: Pick<SignalRow, 'score' | 'sample'>, mode: TickerPageMode): string {
-  return figuresShown(signal, mode) && Number.isFinite(signal.score) ? String(Math.round(signal.score)) : '-';
+  return figuresShown(signal, mode) && isKnown(signal.score) ? String(Math.round(signal.score)) : '-';
 }
 
 /** The tag beside the score: the band the engine already decided. Below the watch band there is none. */

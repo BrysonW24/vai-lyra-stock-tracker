@@ -5,7 +5,7 @@ import { Action, GroupLabel, HeadlineFigure, ListCard, Tag } from '@/components/
 import { OpeningRow, PageHeader, Sheet, TextField } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { companyLine } from '@/lib/group-names';
-import { currencyForSymbol, normaliseSymbol } from '@/lib/symbols';
+import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { priceAsOf } from '@/lib/price-as-of';
 
 import Link from 'next/link';
@@ -13,7 +13,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildTradePlan, renderTradePlanText, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
 import { planProblems } from '@/components/forms/checks';
-import { formatCurrency } from '@/lib/format';
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { formatCurrency, formatNumber } from '@/lib/format';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import {
   loadLocalHoldings,
@@ -56,7 +57,8 @@ interface Props {
   emptyWhy?: string | null;
   onlySamples?: boolean;
   defaultAccountSize: number;
-  baseCurrency: string;
+  /** The currency the reader saved; null when none is saved. Never assumed to be US dollars. */
+  baseCurrency: string | null;
   defaultMaxPositionPct: number;
   crossCurrencyDefault: boolean;
   hasCapitalOnFile: boolean;
@@ -130,7 +132,10 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const [wholeShares, setWholeShares] = useState(true);
   const [crossCurrency, setCrossCurrency] = useState(crossCurrencyDefault);
   const [copied, setCopied] = useState(false);
-  const [activeCurrency, setActiveCurrency] = useState(baseCurrency);
+  const [savedCurrency, setSavedCurrency] = useState(baseCurrency);
+  // With none saved, money is in the currency the chosen company is priced in; with no company chosen yet, it has none.
+  const listedIn = symbol ? tradeCurrency(symbol) : '';
+  const activeCurrency = savedCurrency ?? (listedIn === 'unknown' ? '' : listedIn);
   const [audRate, setAudRate] = useState<{ rate: number; session: string } | null>(null);
   useEffect(() => {
     if (activeCurrency.toUpperCase() !== 'AUD') return;
@@ -149,7 +154,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   }, [activeCurrency]);
   // An edited entry is never replaced by a late rate. A close in a different currency never
   // becomes the account price unless this reader has the corresponding dated conversion.
-  const localCurrency = currencyForSymbol(symbol);
+  const localCurrency = tradeCurrency(symbol);
   const sameCurrency = localCurrency === activeCurrency.toUpperCase();
   const converts = localCurrency === 'USD' && !symbol.includes('.') && activeCurrency.toUpperCase() === 'AUD';
   const initialPrice = !ctx ? '' : sameCurrency ? asMoney(ctx.close) : converts && audRate ? asMoney(ctx.close * audRate.rate) : '';
@@ -176,7 +181,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
       }
       const currency = capital?.baseCurrency?.toUpperCase();
       if (currency) {
-        setActiveCurrency(currency);
+        setSavedCurrency(currency);
         setCrossCurrency(currency !== 'USD');
         setManualPrice(null);
       }
@@ -247,7 +252,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     [symbol, entryPrice, stopPrice, targetPrice, accountSize, riskPct, maxPositionPct, wholeShares, crossCurrency, ctx, activeOpenPositionsValue],
   );
 
-  const cur = (n: number | null) => (n === null ? '-' : formatCurrency(n, activeCurrency));
+  const unit = activeCurrency ? ` (${activeCurrency})` : '';
+  const cur = (n: number | null) => (n === null ? '-' : activeCurrency ? formatCurrency(n, activeCurrency) : formatNumber(n));
   // What is wrong with each box, said under it. No figure is worked out from a box that is wrong.
   const problems = planProblems({ entry: planNumber(entryPrice), stop: stopPrice === '' ? '' : planNumber(stopPrice), target: targetPrice === '' ? '' : planNumber(targetPrice), account: planNumber(accountSize), riskPct: planNumber(riskPct), maxPositionPct: planNumber(maxPositionPct) });
   // An entry box that is still empty is a box to fill, not a mistake: it gets the prompt, not the red line.
@@ -266,9 +272,12 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
     }
   };
 
-  const setup = !capitalOnFile && (
+  // On this device with no currency saved: say so rather than plan in one that was never chosen.
+  const setup = soloMode && !savedCurrency ? (
+    <CurrencyNotSet leftOut="Your cash is left out of the plan until then." />
+  ) : !capitalOnFile && (
     <p className="rounded-panel bg-blue-tint px-[16px] py-[10px] text-sub text-ink-2">
-      No account capital is on file, so this starts from a {formatCurrency(defaultAccountSize, activeCurrency)} example. Add your cash in{' '}
+      No account capital is on file, so this starts from a {activeCurrency ? formatCurrency(defaultAccountSize, activeCurrency) : formatNumber(defaultAccountSize)} example. Add your cash in{' '}
       <Link href="/onboarding?beat=capital&only=1" className={`font-medium text-blue-info underline underline-offset-2 ${TAP_INLINE}`}>guided setup</Link>.
     </p>
   );
@@ -395,20 +404,20 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             </span>
             {ctx && (
               <span className="max-w-[45%] break-words text-right">
-                <b className="block font-mono text-sub tabular-nums">{formatCurrency(ctx.close, localCurrency)}</b>
+                <b className="block font-mono text-sub tabular-nums">{localCurrency === 'unknown' ? formatNumber(ctx.close, 2) : formatCurrency(ctx.close, localCurrency)}</b>
                 <span className={`block text-xs ${mark?.stale ? 'text-accent' : 'text-ink-3'}`}>{mark?.label ?? 'scan price'}{mark?.stale ? ' - stale' : ''}</span>
               </span>
             )}
             <ChevronRight aria-hidden size={16} className="shrink-0 text-ink-3" />
           </button>
           <div className="grid grid-cols-1 gap-3">
-            <TextField compact label={`Price you would buy at (${activeCurrency})`} inputMode="decimal" value={entryEmpty ? '' : String(entryPrice)} placeholder={`Type a price in ${activeCurrency}`} onChange={setManualPrice} error={problems.entry} />
+            <TextField compact label={`Price you would buy at${unit}`} inputMode="decimal" value={entryEmpty ? '' : String(entryPrice)} placeholder={`Type a price${activeCurrency ? ` in ${activeCurrency}` : ''}`} onChange={setManualPrice} error={problems.entry} />
             {!ctx && <p className="text-xs text-ink-3" data-unscored>Lyra does not score {symbol} here. Enter your own price. Liquidity and past results are unavailable.</p>}
             {ctx && !sameCurrency && (
               <p className="text-xs text-ink-2">
                 {converts && audRate
                   ? `USD closes use ${audRate.rate} AUD per USD (Yahoo Finance, ${audRate.session}). The converted entry is editable.`
-                  : `Enter an entry price in ${activeCurrency}. No current exchange rate was available, so Lyra has not converted the close.`}
+                  : `Enter an entry price${activeCurrency ? ` in ${activeCurrency}` : ''}. No current exchange rate was available, so Lyra has not converted the close.`}
               </p>
             )}
             <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
@@ -421,7 +430,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
         <div className="min-w-0 space-y-3">
           {!planReady ? (
             <p className="rounded-panel bg-well p-3 text-sub text-ink-2">
-              {problemCount === 0 ? `Enter a positive ${activeCurrency} entry price` : problemCount === 1 ? 'One box needs fixing' : `${problemCount} boxes need fixing`}
+              {problemCount === 0 ? `Enter a positive ${activeCurrency ? `${activeCurrency} ` : ''}entry price` : problemCount === 1 ? 'One box needs fixing' : `${problemCount} boxes need fixing`}
             </p>
           ) : !fits ? (
             <div role="note" className="rounded-panel bg-accent-tint p-[16px] text-sub">
@@ -508,7 +517,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
       </div>
       <Sheet open={limits} title="Your limits" onClose={() => setLimits(false)}>
         <div className="grid grid-cols-1 gap-3">
-          <TextField compact label={`Money available (${activeCurrency})`} inputMode="decimal" value={String(accountSize)} onChange={setAccountSize} error={problems.account} />
+          <TextField compact label={`Money available${unit}`} inputMode="decimal" value={String(accountSize)} onChange={setAccountSize} error={problems.account} />
           <TextField compact label="At risk if the stop is hit (%)" inputMode="decimal" value={String(riskPct)} onChange={setRiskPct} error={problems.riskPct} />
           <TextField compact label="Most in one name (%)" inputMode="decimal" value={String(maxPositionPct)} onChange={setMaxPositionPct} error={problems.maxPositionPct} />
           <div className="divide-y divide-line text-body text-ink">

@@ -11,6 +11,7 @@ import {
 import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { ExecutiveStrip, type StripPanel } from '@/components/ExecutiveStrip';
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
 import { MetricStrip } from '@/components/MetricStrip';
@@ -45,9 +46,9 @@ import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { computeOrientation } from '@/lib/orientation';
 import {
   formatCurrency,
-  formatSignedNumber,
   } from '@/lib/format';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { byScoreDesc, changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type {
   DashboardData,
   PortfolioHolding,
@@ -76,7 +77,7 @@ function buildStripPanels(
       ? data.portfolio
           .map((holding) => signalBySymbol.get(holding.symbol))
           .filter((signal): signal is SignalRow => Boolean(signal))
-      : [...data.signals].sort((a, b) => b.score - a.score).slice(0, 4);
+      : [...data.signals].sort(byScoreDesc).slice(0, 4);
   const watchedSignals = localWatchlist
     .map((item) => signalBySymbol.get(item.symbol))
     .filter((signal): signal is SignalRow => Boolean(signal));
@@ -221,8 +222,7 @@ function SoloPortfolioExposure({
                 </span>
                 <span className="text-ink-3">Signal</span>
                 <span className="text-right text-ink-title">
-                  {holding.signalScore}{' '}
-                  {formatSignedNumber(holding.scoreDelta, 0)}
+                  {isKnown(holding.signalScore) ? `${holding.signalScore} ${changeText(holding.scoreDelta, holding.signalScore)}` : NO_SCORE_YET}
                 </span>
               </div>
             </div>
@@ -298,9 +298,10 @@ export function SoloCommandLayout({
 
   const capital = summary?.capital;
   const cashAvailable =
-    typeof capital?.cashAvailable === 'number' ? capital.cashAvailable : 0;
+    typeof capital?.cashAvailable === 'number' && capital.baseCurrency ? capital.cashAvailable : 0;
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
-  const baseCurrency = capital?.baseCurrency ?? 'USD';
+  // No saved currency means none: the notice says so and the cash is left out (never counted as US dollars).
+  const baseCurrency = capital?.baseCurrency ?? null;
   const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -348,8 +349,7 @@ export function SoloCommandLayout({
           <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
           <span className="sr-only">Reading your book</span>
         </section>
-      ) : <GoalCockpit
-        key="solo-goal"
+      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet />}<GoalCockpit
         goal={goal}
         actions={portfolioActions}
         orientation={orientation}
@@ -361,7 +361,7 @@ export function SoloCommandLayout({
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
         noHoldings={holdings.length === 0}
         accountCurrency={capital?.baseCurrency ?? null}
-      />,
+      /></div>,
     ],
     ['runners', <ExecutiveStrip key="solo-runners" panels={stripPanels} />],
     [

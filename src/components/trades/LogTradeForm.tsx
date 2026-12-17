@@ -1,18 +1,32 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { Segmented, fieldLabelClass } from '@/components/ScreenKitForms';
-import { formatCurrency } from '@/lib/format';
-import { currencyForSymbol } from '@/lib/symbols';
+import { formatSessionDay } from '@/lib/format';
+import { currencyWords, moneyNamed } from '@/lib/money-named';
+import { tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
-import { addLocalTradeLog } from '@/lib/local-trades';
+import { addLocalTradeLog, previewTradeCash, rateWords, type CashPreview } from '@/lib/local-trades';
 
 type FieldName = 'symbol' | 'shares' | 'price';
 type Errors = Partial<Record<FieldName | 'form', string>>;
 
 /** Digits with at most one point. `Number` alone also reads "1e3" and "0x10", which nobody means as a trade. */
 const PLAIN_NUMBER = /^\s*(\d+(\.\d*)?|\.\d+)\s*$/;
+
+/** What the preview says about the saved cash, before the reader confirms: what comes off, at which rate and day, or why nothing does. */
+function cashWords(preview: CashPreview, side: 'buy' | 'sell'): string {
+  if (preview.kind === 'left') return `Your saved cash will not change, since ${preview.why}.`;
+  if (preview.kind === 'too-big') {
+    return `That is ${moneyNamed(preview.amount, preview.cashIn)}, more than the cash you have saved in Lyra, so it cannot be logged.`;
+  }
+  const where = side === 'buy' ? 'comes off' : 'goes onto';
+  const amount = moneyNamed(preview.amount, preview.cashIn);
+  if (!preview.rate) return `${amount} ${where} your saved cash.`;
+  const day = formatSessionDay(preview.session);
+  return `${amount} ${where} your saved cash, at ${rateWords(preview.rate)} ${preview.cashIn} per ${preview.tradeIn}${day ? ` (${day})` : ''}.`;
+}
 
 /**
  * A plain "Log a trade" form for Solo, where there is no account and chat was the only way in.
@@ -40,6 +54,7 @@ export function LogTradeForm({
   const busyRef = useRef(false);
   const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState<{ id: string; message: string } | null>(null);
+  const [preview, setPreview] = useState<{ key: string; cash: CashPreview } | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,7 +110,7 @@ export function LogTradeForm({
     }
     const result = {
       id: log.id,
-      message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}.${notice ? ` ${notice}` : ''} Undo it from the list below.`,
+      message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${moneyNamed(pr, log.currency)}.${notice ? ` ${notice}` : ''} Undo it from the list below.`,
     };
     setDone(result);
     setShares('');
@@ -111,6 +126,24 @@ export function LogTradeForm({
   const ticker = symbol.trim().toUpperCase();
   const validPair = PLAIN_NUMBER.test(shares) && PLAIN_NUMBER.test(price) && isTypedPair(Number(shares), Number(price));
   const amount = Number(shares) * Number(price);
+  const tradeIn = ticker ? tradeCurrency(ticker) : null;
+  const tradeInWords = currencyWords(tradeIn);
+  const previewKey = validPair && ticker ? `${side}|${ticker}|${shares}|${price}` : '';
+  // What the saved cash will do, read once the typing settles, so the reader sees it before confirming.
+  useEffect(() => {
+    if (!previewKey) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      previewTradeCash({ side, symbol: ticker, shares: Number(shares), price: Number(price) })
+        .then((cash) => { if (live) setPreview({ key: previewKey, cash }); })
+        .catch(() => { if (live) setPreview(null); });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [previewKey, side, ticker, shares, price]);
+  const cash = preview && preview.key === previewKey ? preview.cash : null;
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-[12px]" aria-label="Log a trade">
@@ -120,8 +153,13 @@ export function LogTradeForm({
         value={side}
         onChange={(value) => { if (!busy) { setSide(value); setErrors({}); } }}
       />
-      {fields.map(({ key, label, placeholder, value, change }) => (
-        <label key={key} className="min-w-0">
+      {fields.map(({ key, label, placeholder, value, change }) => {
+        // The price's currency is said beside the box, outside the label, so the box keeps its name.
+        const hint = key === 'price' && ticker ? 'log-trade-price-currency' : undefined;
+        const described = [errors[key] ? `log-trade-${key}-error` : undefined, hint].filter(Boolean).join(' ') || undefined;
+        return (
+        <div key={key} className="min-w-0">
+        <label className="block min-w-0">
           <span className={fieldLabelClass}>{label}</span>
           <input
             className={`w-full min-h-[44px] rounded-control border bg-panel px-[12px] text-body text-ink focus:border-blue focus:ring-4 focus:ring-blue-tint ${errors[key] ? 'border-negative' : 'border-line-strong'} ${key === 'symbol' ? 'uppercase placeholder:normal-case' : ''}`}
@@ -132,15 +170,24 @@ export function LogTradeForm({
             inputMode={key === 'symbol' ? 'text' : 'decimal'}
             autoCapitalize={key === 'symbol' ? 'characters' : undefined}
             aria-invalid={errors[key] ? true : undefined}
-            aria-describedby={errors[key] ? `log-trade-${key}-error` : undefined}
+            aria-describedby={described}
           />
           {key === 'symbol' && names[ticker] && <span className="mt-1 block text-xs text-ink-3">{names[ticker]}</span>}
           {errors[key] && <span id={`log-trade-${key}-error`} className="mt-1 block text-xs text-negative-soft">{errors[key]}</span>}
         </label>
-      ))}
+        {hint && (
+          <p id={hint} className="mt-1 text-xs text-ink-3">
+            {tradeInWords ? `In ${tradeInWords}, as ${ticker} trades.` : `Lyra can't tell which currency ${ticker} trades in.`}
+          </p>
+        )}
+        </div>
+        );
+      })}
       {validPair && (
-        <p className="text-sub text-ink-2">
-          Cash {side === 'buy' ? 'out' : 'in'} <b>{ticker ? formatCurrency(amount, currencyForSymbol(ticker)) : amount.toFixed(2)}</b>.<br />Your Portfolio updates when you log it.
+        <p className="text-sub text-ink-2" aria-live="polite">
+          Cash {side === 'buy' ? 'out' : 'in'} <b>{ticker ? moneyNamed(amount, tradeIn) : amount.toFixed(2)}</b>.
+          {cash ? <><br />{cashWords(cash, side)}</> : null}
+          <br />Your Portfolio updates when you log it.
         </p>
       )}
       {errors.form && <p role="alert" className="text-sub text-negative-soft">{errors.form}</p>}

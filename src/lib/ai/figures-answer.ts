@@ -22,7 +22,8 @@
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { DailyBrief } from '@/lib/daily-brief';
 import { extractSymbols } from '@/lib/ai/question-signals';
-import { formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { changeText, isKnown, scoreText } from '@/lib/score-words';
 
 const STATUS_WORDS: Record<string, string> = {
   strong_setup: 'strong setup',
@@ -60,7 +61,7 @@ export const FIGURES_ONLY_CLOSE = 'Ask again in a few minutes for a written answ
 function signalLine(signal: SignalRow): string {
   const status = STATUS_WORDS[signal.status] ?? signal.status.replace(/_/g, ' ');
   return (
-    `- ${signal.symbol}: score ${Math.round(signal.score)} (${formatSignedNumber(signal.scoreDelta, 0)}), ${status}, ` +
+    `- ${signal.symbol}: ${isKnown(signal.score) ? `score ${scoreText(signal.score)} (${changeText(signal.scoreDelta, signal.score)})` : 'no score yet'}, ${status}, ` +
     `${formatSignedPercent(signal.priceChange1d)} on the day, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}`
   );
 }

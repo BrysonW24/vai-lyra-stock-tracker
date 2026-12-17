@@ -20,6 +20,7 @@ import { isPennyPrice } from '@/lib/preferences/penny';
 import type { CapTier } from '@/lib/preferences/profile';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
 import type { SignalRow } from '@/types/scanner';
+import { byChangeDesc, byScoreDesc, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 /**
  * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
@@ -73,7 +74,7 @@ const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
   turning: (signal) => signal.histDelta > 0,
   near_low: (signal) => signal.distanceFromLow <= NEAR_LOW_PCT,
   above_200: (signal) => signal.priceVsSma200 >= 0,
-  score_up: (signal) => signal.scoreDelta >= 8,
+  score_up: (signal) => isKnown(signal.scoreDelta) && signal.scoreDelta >= 8,
   weakening: (signal) => signal.status === 'weakening' || signal.status === 'invalidated' || signal.status === 'overextended',
 };
 
@@ -188,12 +189,13 @@ export function RadarList({
       return KEEPS[only](signal);
     });
     const sorted = shown.sort((a, b) => {
-      if (sort === 'change') return b.scoreDelta - a.scoreDelta;
+      // Biggest rise first; a first scan has no change, so it goes last.
+      if (sort === 'change') return byChangeDesc(a, b);
       if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);
       if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
       if (sort === 'volume') return b.volumeRatio - a.volumeRatio;
-      if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || b.score - a.score;
-      return b.score - a.score;
+      if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || byScoreDesc(a, b);
+      return byScoreDesc(a, b);
     });
     return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
   }, [chosenSizes, held, only, saved, show, signals, sort, tiers, usdPer]);
@@ -256,12 +258,12 @@ export function RadarList({
                       key={signal.symbol}
                       symbol={signal.symbol}
                       company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
-                      score={signal.scoreUnknown ? null : signal.score}
+                      score={signal.score}
                       href={`/tickers/${signal.symbol}`}
                       // Not prefetched: a name from the reader's own lists stays off the network until they open it.
                       prefetch={false}
                       opened={<WhyItScored signal={signal} record={record} solo={solo} example={examples || signal.sample === true} onRetry={() => readRecord(true)} />}
-                      openLabel={signal.scoreUnknown ? `Why ${signal.symbol} has no score yet` : `Why ${signal.symbol} scored ${signal.score}`}
+                      openLabel={isKnown(signal.score) ? `Why ${signal.symbol} scored ${signal.score}` : `Why ${signal.symbol} has ${NO_SCORE_YET}`}
                       note={
                         <>
                           {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}

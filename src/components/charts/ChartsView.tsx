@@ -9,7 +9,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { PortfolioDonut } from '@/components/charts/PortfolioDonut';
 import { ChartsTabs } from '@/components/charts/ChartsTabs';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
-import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   loadLocalHoldings,
@@ -28,6 +28,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { bookOf } from '@/lib/portfolio-totals';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import { changeText, FIRST_SCAN, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
 
 /**
  * Real factor card - replaces the fabricated 7-point score sparkline (2026-08-11 audit).
@@ -39,6 +40,8 @@ import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
  */
 export function scoreChangeWords(signal: SignalRow, solo: boolean): string {
   if (readBasis(signal, solo) === 'sample') return 'sample figures';
+  if (!isKnown(signal.score)) return NO_SCORE_YET;
+  if (!isKnown(signal.scoreDelta)) return FIRST_SCAN;
   const since = sinceRead(signal, solo);
   if (signal.scoreDelta === 0) return `unchanged ${since}`;
   return `${signal.scoreDelta > 0 ? 'up' : 'down'} ${Math.abs(signal.scoreDelta)} ${since}`;
@@ -56,19 +59,19 @@ export function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean 
         <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={14} />
         <span className="truncate font-mono text-[11px] font-semibold text-ink">{signal.symbol}</span>
         <span className={`ml-auto shrink-0 font-mono text-[10px] tabular-nums ${toneClass(signal.scoreDelta)}`}>
-          {signal.score} {formatSignedNumber(signal.scoreDelta, 0)}
+          {isKnown(signal.score) ? `${scoreText(signal.score)} ${changeText(signal.scoreDelta, signal.score)}` : NO_SCORE_YET}
         </span>
       </div>
       <p className="text-[12px] leading-snug text-ink-3">
         {scoreChangeWords(signal, solo)}
       </p>
-      <div className="flex h-7 items-end gap-1" title={factors.map((f) => `${f.label} ${f.value}/${f.max}`).join(' · ')}>
+      <div className="flex h-7 items-end gap-1" title={factors.map((f) => (f.value === null ? `${f.label} not available` : `${f.label} ${f.value}/${f.max}`)).join(' · ')}>
         {factors.map((f) => (
           <div key={f.key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
             <div className="flex h-5 w-full items-end overflow-hidden rounded-[2px] bg-line/60">
               <div
                 className={`w-full ${f.pct >= 66 ? 'bg-positive' : f.pct >= 33 ? 'bg-accent' : 'bg-negative/70'}`}
-                style={{ height: `${Math.max(6, f.pct)}%` }}
+                style={{ height: `${f.value === null ? 0 : Math.max(6, f.pct)}%` }}
               />
             </div>
             <span className="font-mono text-[8px] leading-none text-ink-dim">{f.label.charAt(0)}</span>

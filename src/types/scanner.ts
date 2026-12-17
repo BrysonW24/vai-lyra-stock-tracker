@@ -19,25 +19,22 @@ export interface SignalExplanation {
   action: ActionState;
 }
 
+/** The five parts of a score. A part the engine did not store is null, never a 0 bar. */
 export interface ScoreBreakdown {
-  rsiScore: number;
-  macdScore: number;
-  priceLocationScore: number;
-  trendScore: number;
-  volumeScore: number;
+  rsiScore: number | null;
+  macdScore: number | null;
+  priceLocationScore: number | null;
+  trendScore: number | null;
+  volumeScore: number | null;
 }
 
 export interface SignalRow {
   symbol: string;
   companyName: string;
-  score: number;
-  /** The engine stored no score: `score` is a placeholder 0, never to be shown as a score. */
-  scoreUnknown?: true;
-  scoreDelta: number;
-  /** No previous score to compare with (a first scan): `scoreDelta` is a placeholder 0, not "no change". */
-  previousScoreUnknown?: true;
-  /** At least one of the five parts is missing: its `scoreBreakdown` value is a placeholder 0. */
-  breakdownUnknown?: true;
+  /** null = the engine stored no score: say "no score yet", never 0. */
+  score: number | null;
+  /** null = nothing to compare with (a first scan, or no score): say "first scan", never "+0" or "flat". */
+  scoreDelta: number | null;
   status: SignalStatus;
   actionState: ActionState;
   lifecycleState: LifecycleState;
@@ -167,8 +164,10 @@ export interface PortfolioHolding {
   portfolioWeight: number;
   /** Set instead of portfolioWeight when two currencies are held: the weight within this holding's own. */
   currencyWeight?: number;
-  signalScore: number;
-  scoreDelta: number;
+  /** null = no score for this name (not scanned, or the engine stored none): never shown as 0. */
+  signalScore: number | null;
+  /** null = a first scan, or no score: never "+0" or "flat". */
+  scoreDelta: number | null;
   signalStatus: SignalStatus;
   actionState: ActionState;
   rsi: number;
@@ -219,12 +218,14 @@ export interface WatchlistRow {
   /** The day's change in percent, or null when there is no day change yet (one daily bar, or no quote). */
   dayChangePct?: number | null;
   distanceToTarget: number;
-  signalScore: number;
+  /** null = no score for this name (not scanned, or the engine stored none): never shown as 0. */
+  signalScore: number | null;
   /** The worker's stored score used by an account watch alert when it differs from the name-page score. */
   alertScanScore?: number;
   /** A hand-added account name can have only its personal scan overlay, with no shared name-page score. */
   scanScoreOnly?: boolean;
-  scoreDelta: number;
+  /** null = a first scan, or no score: never "+0" or "flat". */
+  scoreDelta: number | null;
   /** True while the session is open: the score is a finished day's, beside a live price (see scoredThrough). */
   scoreOpen?: boolean;
   /** The exchange session day (YYYY-MM-DD) that score was judged on; null when it could not be read. */
@@ -263,7 +264,8 @@ export interface DashboardData {
   generatedFrom: 'supabase' | 'demo';
   /** The day's exchange rate, the account currency and cash behind the book total - the same on every surface (row 297). */
   fx?: import('@/lib/portfolio-totals').FxRates | null;
-  baseCurrency?: string;
+  /** The currency the reader saved; null when signed in with none saved (never assumed to be US dollars). */
+  baseCurrency?: string | null;
   cashAvailable?: number;
   /**
    * Explicit render mode so surfaces stop re-deriving Solo from isSupabaseConfigured() alone

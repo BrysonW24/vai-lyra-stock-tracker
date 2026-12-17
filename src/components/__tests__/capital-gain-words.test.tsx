@@ -17,7 +17,7 @@ import { computeGoalProgress } from '@/lib/goal';
 afterEach(cleanup);
 
 describe('the gain under the capital figure', () => {
-  const card = (equity: number) => render(<GoalCockpit goal={computeGoalProgress({ equity, investedBasis: 1200 })} actions={[]} canSetTarget={false} />);
+  const card = (equity: number) => render(<GoalCockpit goal={computeGoalProgress({ equity, investedBasis: 1200, currency: 'USD' })} actions={[]} canSetTarget={false} />);
 
   it('calls a positive figure a gain and says what was put in', () => {
     card(2647.14);
@@ -36,7 +36,7 @@ describe('the gain under the capital figure', () => {
   // What portfolio-totals.test.ts "keeps its minus sign" protected, now that the hint says "Down":
   // the figure beside it still carries the minus sign, and nothing on a losing card reads as a gain.
   it('on a losing book the figure keeps its minus sign and the word loss, and nothing says + or gain', () => {
-    const { container } = render(<GoalCockpit goal={computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0 })} actions={[]} canSetTarget={false} />);
+    const { container } = render(<GoalCockpit goal={computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0, currency: 'USD' })} actions={[]} canSetTarget={false} />);
     expect(screen.getByText(/-\$3,611\.90 \(-72\.2%\) loss/)).toBeTruthy();
     expect(screen.getByText(/^Down 72\.2% on the \$5,000\.00 you put in\./)).toBeTruthy();
     const words = container.textContent ?? '';
@@ -46,7 +46,7 @@ describe('the gain under the capital figure', () => {
   });
 
   it('uses the same one-decimal return as Home and Portfolio for a converted book', () => {
-    const { container } = render(<GoalCockpit goal={computeGoalProgress({ equity: 4313.10, investedBasis: 3600 })} actions={[]} canSetTarget={false} />);
+    const { container } = render(<GoalCockpit goal={computeGoalProgress({ equity: 4313.10, investedBasis: 3600, currency: 'USD' })} actions={[]} canSetTarget={false} />);
     expect(container.textContent).toContain('+$713.10 (+19.8%) gain');
     expect(container.textContent).toContain('Up 19.8% on the $3,600.00 you put in.');
     expect(container.textContent).not.toContain('19.81%');
