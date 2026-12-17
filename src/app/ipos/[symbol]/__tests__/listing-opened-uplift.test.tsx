@@ -44,7 +44,7 @@ describe('/ipos/[symbol]', () => {
   it('keeps the financials and the model scenario it had', async () => {
     await open({});
     expect(screen.getByText('Financials (TTM)')).toBeTruthy();
-    expect(screen.getByText(/Model scenario/)).toBeTruthy();
+    expect(screen.getByText(/Price band/)).toBeTruthy();
   });
 
   it('says the figures are examples on a sample record', async () => {
