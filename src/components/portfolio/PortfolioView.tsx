@@ -5,7 +5,7 @@ import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -212,7 +212,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
 
   const [planRead, setPlanRead] = useState<PlanRead>({ state: 'loading', plans: new Map() });
   const splitHistory = useSplitHistory([...planRead.plans.values()].filter((plan) => plan.level !== null).map((plan) => plan.symbol));
-  const statusFor = (h: PortfolioHolding) => planStatus(planRead, h.symbol, h.currentPrice, h.currency, todayIso, splitHistory(h.symbol));
+  const statusFor = (h: PortfolioHolding) => planStatus(planRead, h.symbol, h.currentPrice, currencyOf(h), todayIso, splitHistory(h.symbol));
 
   const quotes = useSoloQuotes(data.signals, soloMode);
   const deviceCurrency = useDeviceCurrency(soloMode);
@@ -592,18 +592,18 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                         </td>
                         <td className={cell('weight')}>{weightText(holding)}</td>
                         <td className={cell('qty')}>{formatQuantity(holding.quantity)}</td>
-                        <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
+                        <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, currencyOf(holding)) : '-'}</td>
                         <td className={cell('current')}>
-                          {formatCurrency(holding.currentPrice, holding.currency)}
+                          {formatCurrency(holding.currentPrice, currencyOf(holding))}
                           {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
                         <td className="px-3 py-2">
-                          {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}
+                          {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, currencyOf(holding))}
                           {/* Without the price column, the value carries the price's date. */}
                           {shown('current') === 'hidden' && Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
-                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
+                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
                         </td>
                         <td className={cell('held')}>
                           {(() => {
@@ -666,7 +666,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <ul data-view="list" className={`px-4 ${simple ? '' : LIST_UNTIL}`}>
                 {holdings.map((holding) => {
                   const plan = statusFor(holding);
-                  const tag = planTag(planRead, holding.symbol, holding.currency, todayIso, splitHistory(holding.symbol));
+                  const tag = planTag(planRead, holding.symbol, currencyOf(holding), todayIso, splitHistory(holding.symbol));
                   const hasPlan = planRead.state === 'ready' && planRead.plans.has(holding.symbol);
                   const flagged = holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
                   const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
@@ -697,7 +697,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       company={nameLines(holding.symbol)}
                       href={`/tickers/${holding.symbol}`}
                       prefetch={false}
-                      value={priced ? formatWholeCurrency(holding.marketValue, holding.currency) : undefined}
+                      value={priced ? formatWholeCurrency(holding.marketValue, currencyOf(holding)) : undefined}
                       sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} today`}
                       subTone={dayMove === null ? undefined : mood(dayMove)}
                       bell={alerts.bell(holding.symbol)}
@@ -715,8 +715,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       }
                       opened={
                         <>
-                          <KeyValueLine label="You hold" value={`${formatQuantity(holding.quantity)}${hasCost(holding) ? ` at ${formatCurrency(holding.averagePrice, holding.currency)}` : ''}`} />
-                          {Number.isFinite(paid) && <KeyValueLine label="Paid" value={formatWholeCurrency(paid, holding.currency)} />}
+                          <KeyValueLine label="You hold" value={`${formatQuantity(holding.quantity)}${hasCost(holding) ? ` at ${formatCurrency(holding.averagePrice, currencyOf(holding))}` : ''}`} />
+                          {Number.isFinite(paid) && <KeyValueLine label="Paid" value={formatWholeCurrency(paid, currencyOf(holding))} />}
                           {Number.isFinite(holding.currentPrice) && (
                             <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />
                           )}

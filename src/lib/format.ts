@@ -61,6 +61,8 @@ export function formatCurrency(value: number, currency = 'USD'): string {
 export function formatWholeCurrency(value: number, currency = 'USD'): string {
   if (!Number.isFinite(value)) return '-';
   const whole = Math.round(value);
+  // A code Lyra could not tell ('unknown') is a plain whole number, never dollars and never a thrown error.
+  if (!/^[A-Za-z]{3}$/.test(currency)) return (whole === 0 ? 0 : whole).toLocaleString('en-US', { maximumFractionDigits: 0 });
   return (whole === 0 ? 0 : whole).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 

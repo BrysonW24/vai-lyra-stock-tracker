@@ -34,7 +34,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { SKELETON } from '@/components/phone/Figure';
-import { bookTotals, isPriced, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { bookTotals, currencyOf, isPriced, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -211,13 +211,13 @@ function SoloPortfolioExposure({
               <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                 <span className="text-ink-3">Value</span>
                 <span className="text-right text-ink-title">
-                  {formatCurrency(holding.marketValue, holding.currency)}
+                  {formatCurrency(holding.marketValue, currencyOf(holding))}
                 </span>
                 <span className="text-ink-3">P/L</span>
                 <span
                   className={`text-right ${gainTone(holding)}`}
                 >
-                  {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)}${splitCaveat(holding)}` : NO_COST}
+                  {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))}${splitCaveat(holding)}` : NO_COST}
                 </span>
                 <span className="text-ink-3">Signal</span>
                 <span className="text-right text-ink-title">

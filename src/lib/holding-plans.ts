@@ -95,7 +95,7 @@ const shortDay = (iso: string) => {
 };
 /** A level as the row's tag shows it: whole dollars when it is whole ("$430"), cents otherwise. */
 const tagMoney = (value: number, currency = 'USD') =>
-  Number.isInteger(value) ? value.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }) : formatCurrency(value, currency);
+  Number.isInteger(value) && /^[A-Za-z]{3}$/.test(currency) ? value.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }) : formatCurrency(value, currency);
 
 /**
  * The plan in a few words on a holding's row (the render's "Plan: review 15 Jan"): a review that has
