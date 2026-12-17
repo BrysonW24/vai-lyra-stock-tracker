@@ -454,6 +454,7 @@
         "src/lib/pilot.ts",
         "src/lib/mark-price.ts",
         "src/lib/score-bands.ts",
+        "src/lib/score-words.ts",
         "src/lib/watch-rule-reason.ts",
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
