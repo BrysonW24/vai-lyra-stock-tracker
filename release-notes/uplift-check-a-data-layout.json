@@ -1,9 +1,0 @@
-{
-  "title": "Stored data: the new layout",
-  "highlights": [
-    "Four tabs, one table at a time, each with its newest row as a headline figure.",
-    "Rows read as events under their day, with signed percentages and Show older; a row opens to every column and its source.",
-    "Solo says it stores no data, and a failed read says so with a Try again button."
-  ],
-  "bump": "minor"
-}

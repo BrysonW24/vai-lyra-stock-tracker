@@ -1,0 +1,5 @@
+{
+  "title": "The version link on Welcome is easier to tap",
+  "highlights": ["The version pill at the foot of the Welcome page is now a full-size tap to What's New, and it looks the same."],
+  "bump": "patch"
+}

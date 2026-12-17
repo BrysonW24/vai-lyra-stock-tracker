@@ -1,9 +1,0 @@
-{
-  "title": "Intelligence: the new layout",
-  "highlights": [
-    "A card shows how many stories are in the read, with All, Your names and Most talked about under it.",
-    "Most talked about leads with the top three names; stories sit under their day, one line each, and open to the names in them and a button to read the original.",
-    "Show older loads more; the filters stay under a Filters button, and a stale read says when it was last read."
-  ],
-  "bump": "minor"
-}
