@@ -124,7 +124,7 @@ describe('one set of status words', () => {
     expect(container.textContent).not.toMatch(/Paper-bot research queue/);
   });
 
-  it('lets a reader set a finding back to Watching', async () => {
+  it('lets a reader set a finding back to Not reviewed', async () => {
     const posted: unknown[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
       posted.push(JSON.parse(init.body));
@@ -132,7 +132,7 @@ describe('one set of status words', () => {
     }));
     const promoted = { ...live[0]!, state: 'Watchlist candidate' as const };
     render(<InvestigationDrawerStack finding={promoted} stack={[{ type: 'finding', id: promoted.id }]} onPush={() => {}} onBack={() => {}} onClose={() => {}} enableLifecycle />);
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Watching' }));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Not reviewed' }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ findingKey: promoted.id, state: 'Monitor' });
   });

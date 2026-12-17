@@ -16,6 +16,8 @@ export function SetupReconfirm() {
   const [profile, setProfile] = useState<OperatorProfile | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // "Have you traded before?" was never pre-picked: when it is filled in, it is the reader's own answer.
+  const [ownTraded, setOwnTraded] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,7 +26,10 @@ export function SetupReconfirm() {
       try {
         const res = await fetch('/api/onboarding/reconfirm');
         const body = res.ok ? ((await res.json()) as { ask?: boolean; tradedBefore?: 'yes' | 'no' }) : null;
-        if (live && body?.ask) setProfile(body.tradedBefore ? { tradedBefore: body.tradedBefore } : {});
+        if (live && body?.ask) {
+          setProfile(body.tradedBefore ? { tradedBefore: body.tradedBefore } : {});
+          setOwnTraded(Boolean(body.tradedBefore));
+        }
       } catch {
         /* not asked this load; the next one tries again */
       }
@@ -63,7 +68,11 @@ export function SetupReconfirm() {
           <Sentences
             plain
             headline="Setup used to arrive with these answers already picked, so Lyra cannot tell whether yours were your own choice."
-            lines={['Please answer once more.', 'You will not be asked again for this.']}
+            lines={[
+              ...(ownTraded ? ['Whether you have traded before is your own saved answer, so it is already filled in.'] : []),
+              'Please answer once more.',
+              'You will not be asked again for this.',
+            ]}
           />
         </p>
         <OperatorProfileForm profile={profile} onChange={setProfile} onNext={() => void save()} nextLabel={saving ? 'Saving...' : 'Save answers'} />

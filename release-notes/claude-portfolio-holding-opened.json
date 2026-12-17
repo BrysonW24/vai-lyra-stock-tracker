@@ -1,0 +1,10 @@
+{
+  "title": "An opened holding on Portfolio shows its money moves and its own trades",
+  "highlights": [
+    "Opening a holding shows what it made today and since you bought in dollars, then your shares, average price and what you paid, in the holding's own currency.",
+    "A figure Lyra cannot work out says so in words, never $0, and a name held in more than one lot says what its average price covers.",
+    "A Trades row lists the trades you logged in that holding, with undone ones marked, and links to the trade log.",
+    "Open SYM takes you to the name's page.",
+    "On Solo, Log a trade opens the trade sheet with the ticker already filled in."
+  ]
+}
