@@ -13,7 +13,8 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { TickerLogo } from '@/components/TickerLogo';
-import { HeadlineFigure, Notice, Tag, kitLabelClass } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
+import { HeadlineFigure, ListCard, Notice, PlainRow, Tag, kitLabelClass } from '@/components/ScreenKit';
 import { FigureSource } from '@/components/FigureSource';
 import { SourceLink } from '@/components/SourceLink';
 import { yahooQuoteUrl } from '@/lib/source-urls';
@@ -22,7 +23,7 @@ import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
-import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, priceNote, priceText, readNotice, scoreText } from '@/lib/ticker-screen';
+import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, priceNote, priceText, readNotice, scoreDrivers, scoreRead, scoreText } from '@/lib/ticker-screen';
 
 /**
  * The ticker page, drawn to its render (mockups/ticker.html, approved 13 Dec 2026): who, the price, the two
@@ -106,6 +107,7 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
   const shown = figuresShown(signal, mode);
   const score = scoreText(signal, mode);
   const tag = shown ? SCORE_TAG[signal.status] : undefined;
+  const read = scoreRead(signal, solo);
   return (
     <section className="grid gap-[12px]">
       {/* The render's part, ending at the source line. On a phone each column is `contents`, so the DOM order is the
@@ -140,8 +142,23 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
               ) : null}
             </p>
             <p className="mt-[12px] text-xs leading-relaxed text-ink-3">{STRONG_LINE}</p>
+            {/* The read, as ticker.html: the band, momentum and the low, in the engine's own states. */}
+            {shown ? (
+              <div className="mt-[12px] text-sub leading-relaxed text-ink-2" data-testid="ticker-score-read">
+                <Sentences headline={read[0]} lines={read.slice(1)} headlineClassName="font-semibold text-ink" />
+              </div>
+            ) : null}
           </section>
           {book}
+          {shown ? (
+            <div data-testid="ticker-drivers">
+              <ListCard title="What moves the score">
+                {scoreDrivers(signal, solo).map((row) => (
+                  <PlainRow key={row.name} name={row.name} value={row.value} tone={row.tone} />
+                ))}
+              </ListCard>
+            </div>
+          ) : null}
           <div data-testid="ticker-source">
             <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
           </div>
