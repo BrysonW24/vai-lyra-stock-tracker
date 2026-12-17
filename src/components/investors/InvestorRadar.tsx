@@ -1,8 +1,8 @@
 'use client';
 
-import { ChevronDown, Clock } from 'lucide-react';
+import { ChevronRight, Clock } from 'lucide-react';
 import { useState } from 'react';
-import { Segmented } from '@/components/ScreenKitForms';
+import { Segmented, Sheet } from '@/components/ScreenKitForms';
 import { Action, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { SampleNote } from '@/components/SampleNote';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -57,6 +57,109 @@ function monthYear(iso: string): string {
   return m && month ? `${month} ${m[1]}` : iso;
 }
 
+/** One listed position (the filing's largest, held ones included): the issuer, what the filing says happened, and the weight - one row, the way the kit draws a list. */
+function MoveRow({ move, inv, smallCap }: { move: Investor['moves'][number]; inv: Investor; smallCap: boolean }) {
+  return (
+    <li className="border-b border-line py-[8px] last:border-b-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {move.symbol ? <TickerLogo symbol={move.symbol} companyName={move.name} size={36} drawn /> : null}
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-semibold text-ink">
+            {move.symbol || move.name}
+            {smallCap ? <span className="ml-2 align-middle rounded border border-pending/40 bg-pending/10 px-1 py-px font-mono text-xs tracking-[0.08em] text-pending">SMALL CAP</span> : null}
+          </span>
+          {move.symbol ? <span className="block text-xs text-ink-3 [overflow-wrap:anywhere]">{move.name}</span> : null}
+        </span>
+        {typeof move.weightPct === 'number' ? (
+          <span className="shrink-0 font-mono text-xs text-ink-2">
+            {move.weightPct < 0.1 && move.weightPct > 0 ? '<0.1' : move.weightPct.toFixed(1)}% {inv.source === 'sec' ? 'of shares reported' : 'of book'}
+          </span>
+        ) : null}
+        <span
+          data-testid="move-chip"
+          className={`rounded border px-1.5 py-0.5 font-mono text-[12px] tracking-[0.08em] ${ACTION_CHIP[move.action]} ${
+            move.action === 'sold_options' ? 'w-full whitespace-normal break-words sm:w-auto sm:shrink-0' : 'shrink-0'
+          }`}
+        >
+          {move.action === 'sold_options' && move.optionsHeld ? `SHARES SOLD; ${move.optionsHeld.toUpperCase()} STILL HELD` : ACTION_LABEL[move.action]}
+        </span>
+      </div>
+      {move.shareClass && (
+        <p data-testid="share-class" className="mt-1 text-[12px] leading-5 text-accent">
+          {move.symbol ? `${move.symbol} is the issuer's ticker: ` : ''}this line is not common shares (OpenFIGI lists this CUSIP as {move.shareClass}).
+        </p>
+      )}
+      {move.note && <p className="mt-1 text-[12px] leading-5 text-ink-3">{move.note}</p>}
+    </li>
+  );
+}
+
+/** An opened manager, in a sheet: when it filed, what it did, then the option lines apart. */
+function ManagerOpened({ inv, themesBySlug, smallCapSet }: { inv: Investor; themesBySlug: InvestorRadarProps['themesBySlug']; smallCapSet: Set<string> }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="text-sub text-ink-2">{inv.firm}</p>
+        <p className="font-mono text-xs text-ink-3">
+          Last tracked {inv.filingType} filing - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
+          {inv.source === 'sec' && !inv.filingUrl ? 'read from the SEC filing' : inv.source === 'sec' ? null : 'typed by hand'}
+        </p>
+        {inv.source === 'sec' && inv.filingUrl && (
+          <a
+            href={inv.filingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="filing-link"
+            className="-mt-0.5 inline-flex min-h-[44px] items-center text-[12px] text-accent underline underline-offset-2"
+          >
+            read from the SEC filing (opens EDGAR)
+          </a>
+        )}
+        {inv.comparedWithPeriod && (
+          <p className="mt-0.5 text-[12px] text-ink-3">
+            A quarter is missing from our records: the changes shown are against the filing for the period ended {inv.comparedWithPeriod}, not the quarter before.
+          </p>
+        )}
+        {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
+          <p className="mt-0.5 text-[12px] text-accent">Last filed {inv.filingDate}. This is the newest 13F we have, not a current picture.</p>
+        )}
+      </div>
+      <p className="text-sub text-ink-2">{inv.strategy}</p>
+      {inv.themes.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {inv.themes.map((slug) => {
+            const theme = themesBySlug[slug];
+            return (
+              <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2" key={slug}>
+                {theme ? `${theme.emoji} ${theme.name}` : slug}
+              </span>
+            );
+          })}
+        </div>
+      )}
+      {inv.moves.length > 0 ? (
+        <ListCard title="Positions listed" label={`${inv.name} positions listed`}>
+          {inv.moves.map((move, i) => <MoveRow key={`${move.symbol}-${move.action}-${i}`} move={move} inv={inv} smallCap={smallCapSet.has(move.symbol)} />)}
+        </ListCard>
+      ) : (
+        <Notice headline="No positions listed" lines={['This filing listed no positions to show.']} />
+      )}
+      {inv.options && inv.options.length > 0 && (
+        <div className="rounded-cell border border-line bg-panel p-2">
+          <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Option lines - not counted in any weight above</p>
+          <p className="mt-1 text-[12px] leading-5 text-ink-3">
+            {inv.options
+              .slice(0, 5)
+              .map((o) => `${o.symbol || o.name} ${o.kind}s over shares worth ${o.pctOfSharesBook.toFixed(1)}% of the share book`)
+              .join('; ')}
+            . A 13F lists the value of the shares the options cover, not what the options cost, and not whether they hedge shares held.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Managers shown before "Show all". */
 const MANAGERS_TOP = 5;
 
@@ -69,6 +172,8 @@ const MANAGERS_TOP = 5;
 export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filingsConnected = true }: InvestorRadarProps) {
   const [view, setView] = useState<'manager' | 'shared'>('manager');
   const [allManagers, setAllManagers] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  const openInv = investors.find((inv) => inv.id === opened) ?? null;
   const smallCapSet = new Set(smallCapSymbols);
   // Hand-typed managers keep the "entered by hand" warning; a manager read from the SEC filing does not need it.
   const handTyped = investors.some((inv) => inv.source !== 'sec');
@@ -125,18 +230,9 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
       ) : null}
 
       {filingsConnected ? (
-      <div className="grid grid-cols-3 gap-1.5">
-        {([
-          ['Filings read', official.length, 'text-ink'],
-          ['New positions', newPositions, 'text-positive'],
-          ['Small caps held', smallCapMoves, 'text-pending'],
-        ] as const).map(([label, count, tone]) => (
-          <div className="rounded-cell border border-line-strong bg-panel p-2" key={label}>
-            <p className="text-xs font-medium text-ink-3 [overflow-wrap:anywhere]">{label}</p>
-            <p className={`numeric mt-1 text-lg font-semibold tabular-nums ${tone}`}>{count}</p>
-          </div>
-        ))}
-      </div>
+        <p data-testid="filing-counts" className="text-sub text-ink-2">
+          {[`${official.length} ${official.length === 1 ? 'filing' : 'filings'} read`, `${newPositions} new ${newPositions === 1 ? 'position' : 'positions'}`, `${smallCapMoves} small ${smallCapMoves === 1 ? 'cap' : 'caps'} held`].join(' · ')}
+        </p>
       ) : null}
 
       {filingsConnected && official.length > 0 && smallCapMoves === 0 && (
@@ -147,121 +243,33 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
 
       <Segmented label="View filings" value={view} onChange={setView}
         options={[{ value: 'manager', label: 'Managers' }, { value: 'shared', label: 'Held by several' }]} />
-      <div hidden={view !== 'manager'} className="space-y-2">
-        {(allManagers ? investors : investors.slice(0, MANAGERS_TOP)).map((inv) => (
-          <details className="group terminal-panel rounded-panel px-3 open:pb-3" key={inv.id}>
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-semibold text-ink">{inv.name}</span>
-                <span className="block text-sub text-ink-3">{inv.firm}</span>
-                <span className="block text-xs text-ink-3">{inv.filingType} · {inv.periodEnd} · {inv.source === 'sec' ? 'SEC' : `Entered by hand, ${monthYear(inv.periodEnd)}`}</span>
-                {inv.source === 'sec' && quarter && inv.periodEnd < quarter ? (
-                  <span data-testid="old-filing" className="block text-xs font-semibold text-accent">Old filing: the others are for {dayWritten(quarter)}, this one is for {dayWritten(inv.periodEnd)}</span>
-                ) : null}
-              </span>
-              <ChevronDown size={18} aria-hidden className="shrink-0 text-ink-3 group-open:rotate-180" />
-            </summary>
-            <p className="mt-0.5 font-mono text-xs text-ink-3">
-              Last tracked {inv.filingType} filing - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
-              {inv.source === 'sec' && !inv.filingUrl ? 'read from the SEC filing' : inv.source === 'sec' ? null : 'typed by hand'}
-            </p>
-            {inv.source === 'sec' && inv.filingUrl && (
-              <a
-                href={inv.filingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="filing-link"
-                className="-mt-0.5 inline-flex min-h-[44px] items-center text-[12px] text-accent underline underline-offset-2"
-              >
-                read from the SEC filing (opens EDGAR)
-              </a>
-            )}
-            {inv.comparedWithPeriod && (
-              <p className="mt-0.5 text-[12px] text-ink-3">
-                A quarter is missing from our records: the changes shown are against the filing for the period ended {inv.comparedWithPeriod}, not the quarter before.
-              </p>
-            )}
-            {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
-              <p className="mt-0.5 text-[12px] text-accent">Last filed {inv.filingDate}. This is the newest 13F we have, not a current picture.</p>
-            )}
-            <p className="mt-1 text-xs leading-snug text-ink-2">{inv.strategy}</p>
-
-            {inv.themes.length > 0 && (
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {inv.themes.map((slug) => {
-                  const theme = themesBySlug[slug];
-                  return (
-                    <span
-                      className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2"
-                      key={slug}
-                    >
-                      {theme ? `${theme.emoji} ${theme.name}` : slug}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="mt-2 space-y-1">
-              {inv.moves.map((move, i) => (
-                <div
-                  className="rounded-cell border border-line bg-panel-deep px-2 py-1.5"
-                  key={`${move.symbol}-${move.action}-${i}`}
-                >
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:flex-nowrap">
-                    <span
-                      data-testid="move-chip"
-                      className={`rounded border px-1.5 py-0.5 font-mono text-[12px] tracking-[0.08em] ${ACTION_CHIP[move.action]} ${
-                        move.action === 'sold_options'
-                          ? 'w-full whitespace-normal break-words sm:w-auto sm:shrink-0'
-                          : 'shrink-0'
-                      }`}
-                    >
-                      {move.action === 'sold_options' && move.optionsHeld ? `SHARES SOLD; ${move.optionsHeld.toUpperCase()} STILL HELD` : ACTION_LABEL[move.action]}
-                    </span>
-                    {move.symbol && <TickerLogo symbol={move.symbol} companyName={move.name} size={13} />}
-                    {move.symbol && <span className="shrink-0 font-mono text-xs font-semibold text-ink">{move.symbol}</span>}
-                    <span className="min-w-0 flex-1 sm:truncate text-xs text-ink-3">{move.name}</span>
-                    {smallCapSet.has(move.symbol) && (
-                      <span className="shrink-0 rounded border border-pending/40 bg-pending/10 px-1 py-px font-mono text-xs tracking-[0.08em] text-pending">
-                        SMALL CAP
-                      </span>
-                    )}
-                    {typeof move.weightPct === 'number' && (
-                      <span className="shrink-0 font-mono text-xs text-ink-2">
-                        {move.weightPct < 0.1 && move.weightPct > 0 ? '<0.1' : move.weightPct.toFixed(1)}% {inv.source === 'sec' ? 'of shares reported' : 'of book'}
-                      </span>
-                    )}
-                  </div>
-                  {move.shareClass && (
-                    <p data-testid="share-class" className="mt-1 text-[12px] leading-5 text-accent">
-                      {move.symbol ? `${move.symbol} is the issuer's ticker: ` : ''}this line is not common shares (OpenFIGI lists this CUSIP as {move.shareClass}).
-                    </p>
-                  )}
-                  {move.note && <p className="mt-1 text-[12px] leading-5 text-ink-3">{move.note}</p>}
-                </div>
-              ))}
-            </div>
-
-            {inv.options && inv.options.length > 0 && (
-              <div className="mt-2 rounded-cell border border-line bg-panel p-2">
-                <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Option lines - not counted in any weight above</p>
-                <p className="mt-1 text-[12px] leading-5 text-ink-3">
-                  {inv.options
-                    .slice(0, 5)
-                    .map((o) => `${o.symbol || o.name} ${o.kind}s over shares worth ${o.pctOfSharesBook.toFixed(1)}% of the share book`)
-                    .join('; ')}
-                  . A 13F lists the value of the shares the options cover, not what the options cost, and not whether they hedge shares held.
-                </p>
-              </div>
-            )}
-          </details>
-        ))}
+      <div hidden={view !== 'manager'} className="space-y-3">
+        <ListCard label="Managers">
+          {(allManagers ? investors : investors.slice(0, MANAGERS_TOP)).map((inv) => (
+            <li className="border-b border-line last:border-b-0" key={inv.id}>
+              <button type="button" onClick={() => setOpened(inv.id)} className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left transition hover:bg-panel">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-semibold text-ink">{inv.name}</span>
+                  <span className="block text-sub text-ink-3">{inv.firm}</span>
+                  <span className="block text-xs text-ink-3">{inv.filingType} · {inv.periodEnd} · {inv.source === 'sec' ? 'SEC' : `Entered by hand, ${monthYear(inv.periodEnd)}`}</span>
+                  {inv.source === 'sec' && quarter && inv.periodEnd < quarter ? (
+                    <span data-testid="old-filing" className="block text-xs font-semibold text-accent">Old filing: the others are for {dayWritten(quarter)}, this one is for {dayWritten(inv.periodEnd)}</span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 text-right font-mono text-sub tabular-nums text-ink-2">{inv.moves.length} {inv.moves.length === 1 ? 'position' : 'positions'} listed</span>
+                <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-3" />
+              </button>
+            </li>
+          ))}
+        </ListCard>
         {!allManagers && investors.length > MANAGERS_TOP && (
           <Action quiet wide onClick={() => setAllManagers(true)}>
             Show all {investors.length}
           </Action>
         )}
+        <Sheet open={Boolean(openInv)} title={openInv?.name ?? ''} onClose={() => setOpened(null)}>
+          {openInv ? <ManagerOpened inv={openInv} themesBySlug={themesBySlug} smallCapSet={smallCapSet} /> : null}
+        </Sheet>
       </div>
 
       <div hidden={view !== 'shared'} className="space-y-3">

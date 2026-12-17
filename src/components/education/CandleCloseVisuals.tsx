@@ -1,3 +1,5 @@
+import { Sentences } from '@/components/Sentences';
+
 /** The two candle pictures and the worked example on the "candle closes" topic. Unchanged from the old topic panel. */
 export function CandleCloseVisuals() {
   return (
@@ -50,7 +52,7 @@ export function CandleCloseVisuals() {
             Visual Concept 2: Bullish Reclaim vs. Fakeout Wick
           </p>
           <p className="mt-1 text-xs text-ink-2">
-            A candle tells the truth only when it closes. Compare these two scenarios:
+            <Sentences plain headline="A candle tells the truth only when it closes." lines={['Compare these two scenarios:']} />
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div className="flex flex-col items-center rounded bg-panel p-2 text-center">
@@ -95,10 +97,18 @@ export function CandleCloseVisuals() {
           </p>
           <div className="mt-2 space-y-1.5 font-mono text-xs text-ink-2 leading-normal">
             <p>
-              • <span className="text-ink-title font-bold">SPCX Reversal (17 Jun 2026):</span> Flush low at $195.13 was defended on a pullback at $200.50 (forming a higher low). Price bounced to $204.88, testing the middle Bollinger Band at $204.79.
+              <Sentences
+                plain
+                headline={<>• <span className="text-ink-title font-bold">SPCX Reversal (17 Jun 2026):</span> Flush low at $195.13 was defended on a pullback at $200.50 (forming a higher low).</>}
+                lines={['Price bounced to $204.88, testing the middle Bollinger Band at $204.79.']}
+              />
             </p>
             <p>
-              • <span className="text-ink-title font-bold">The Confirmation:</span> Chasing the immediate 1m candle spike at 00:20:14 when it was only 14s old was risky. The mature play was waiting for the 5m candle to close above $204.80 to confirm the higher low was actually held.
+              <Sentences
+                plain
+                headline={<>• <span className="text-ink-title font-bold">The Confirmation:</span> Chasing the immediate 1m candle spike at 00:20:14 when it was only 14s old was risky.</>}
+                lines={['The mature play was waiting for the 5m candle to close above $204.80 to confirm the higher low was actually held.']}
+              />
             </p>
           </div>
         </div>
