@@ -128,4 +128,6 @@ export function FigureText({ figure, missing, size = 'row', tone }: { figure: Fi
 }
 
 /** Skeleton block with enough contrast on the dark ground (ink-3 at 25% reads on both themes). */
-export const SKELETON = 'animate-pulse rounded bg-ink-3/25';
+/** Grey bars pulse twice and then hold still, and never move when motion is reduced (system-states.html, motion.html). */
+export const PULSE_TWICE = 'motion-safe:animate-[pulse_2s_cubic-bezier(0.4,0,0.6,1)_2]';
+export const SKELETON = `rounded bg-ink-3/25 ${PULSE_TWICE}`;

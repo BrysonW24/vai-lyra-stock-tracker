@@ -1,6 +1,7 @@
 import { BrandLogo } from '@/components/BrandLogo';
 import { LoadingWatchdog } from '@/components/LoadingWatchdog';
 import { RailRoom } from '@/components/RailRoom';
+import { PULSE_TWICE } from '@/components/phone/Figure';
 
 /**
  * Global streaming fallback. Next renders this instantly (it is a tiny separate chunk)
@@ -15,7 +16,7 @@ import { RailRoom } from '@/components/RailRoom';
  * height and the logo only.
  */
 // Words are generic on purpose: this one screen stands in for every route.
-const BAR = 'block rounded-[6px] bg-well motion-safe:animate-[pulse_2s_cubic-bezier(0.4,0,0.6,1)_2]';
+const BAR = `block rounded-[6px] bg-well ${PULSE_TWICE}`;
 
 function Bar({ className = '' }: { className?: string }) {
   return <span aria-hidden data-skeleton className={`${BAR} ${className}`} />;
