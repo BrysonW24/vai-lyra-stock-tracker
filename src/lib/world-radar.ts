@@ -234,11 +234,32 @@ export interface StoredFundMove {
   form: string;
 }
 
-/** The positions of every manager whose newest filing was read from SEC. A hand-typed manager gives none. */
-export function storedFundMoves(investors: Investor[]): StoredFundMove[] {
+const DAY_MS = 86_400_000;
+const FILING_DEADLINE_DAYS = 45;
+
+/**
+ * The oldest quarter end whose filing still counts today: the latest quarter whose 13F deadline (45 days after the
+ * quarter ends) has passed, or the quarter before it. A manager's older filing can still be shown with its date, but
+ * it earns no points and backs no claim. Returns YYYY-MM-DD.
+ */
+export function oldestCountingPeriod(now: Date): string {
+  const ends: string[] = [];
+  for (let year = now.getUTCFullYear() - 2; year <= now.getUTCFullYear(); year++) {
+    for (const md of ['03-31', '06-30', '09-30', '12-31']) ends.push(`${year}-${md}`);
+  }
+  const due = ends.filter((end) => Date.parse(`${end}T00:00:00Z`) + FILING_DEADLINE_DAYS * DAY_MS <= now.getTime());
+  return due[due.length - 2] ?? due[0] ?? '0000-00-00';
+}
+
+/**
+ * The positions of every manager whose newest filing was read from SEC and is recent enough to count (see
+ * oldestCountingPeriod). A hand-typed manager gives none, and neither does a filing a year old.
+ */
+export function storedFundMoves(investors: Investor[], now: Date = new Date()): StoredFundMove[] {
   const out: StoredFundMove[] = [];
+  const oldest = oldestCountingPeriod(now);
   for (const inv of investors) {
-    if (inv.source !== 'sec') continue;
+    if (inv.source !== 'sec' || inv.periodEnd < oldest) continue;
     for (const move of inv.moves) {
       if (!move.symbol) continue;
       out.push({ fund: inv.name, firm: inv.firm, symbol: move.symbol.toUpperCase(), action: move.action, periodEnd: inv.periodEnd, filingDate: inv.filingDate, form: inv.filingType });

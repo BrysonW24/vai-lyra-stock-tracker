@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { backingFor, buildLifecycleCandidates, emergenceFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { buildSignalIntelligence } from '@/lib/signal-intelligence';
 import { buildEmergenceGrounding } from '@/lib/ai/chat-context';
-import { getThemeCompanies, INVESTORS, storedFundMoves, type Investor, type StoredFundMove } from '@/lib/world-radar';
+import { getThemeCompanies, INVESTORS, oldestCountingPeriod, storedFundMoves, type Investor, type StoredFundMove } from '@/lib/world-radar';
 
 const company = getThemeCompanies().find((c) => c.sizeBucket === 'small' || c.sizeBucket === 'micro') ?? getThemeCompanies()[0];
 const move = (over: Partial<StoredFundMove> = {}): StoredFundMove => ({
@@ -19,7 +19,26 @@ describe('storedFundMoves', () => {
     moves: [{ symbol: 'NVDA', name: 'Nvidia', action: 'increase' }, { symbol: '', name: 'No ticker', action: 'new' }],
   });
   it('takes positions only from a filing read from SEC, with the quarter, and skips lines with no ticker', () => {
-    expect(storedFundMoves([inv('sec')])).toEqual([{ fund: 'Manager A', firm: 'Firm A', symbol: 'NVDA', action: 'increase', periodEnd: '2026-09-30', filingDate: '2026-11-16', form: '13F-HR' }]);
+    expect(storedFundMoves([inv('sec')], new Date('2026-12-17T00:00:00Z'))).toEqual([{ fund: 'Manager A', firm: 'Firm A', symbol: 'NVDA', action: 'increase', periodEnd: '2026-09-30', filingDate: '2026-11-16', form: '13F-HR' }]);
+  });
+  it('counts the latest quarter whose deadline has passed, or the one before, and nothing older', () => {
+    const at = new Date('2026-12-17T00:00:00Z'); // 30 Sep 2026 filings were due 14 Nov; 31 Dec ones are not due yet
+    const old = (periodEnd: string) => ({ ...inv('sec'), periodEnd });
+    expect(oldestCountingPeriod(at)).toBe('2026-06-30');
+    expect(storedFundMoves([old('2026-09-30')], at)).toHaveLength(1);
+    expect(storedFundMoves([old('2026-06-30')], at)).toHaveLength(1);
+    expect(storedFundMoves([old('2026-03-31')], at)).toEqual([]);
+    // A filing a year old (scion-asset-management's newest) earns nothing.
+    expect(storedFundMoves([old('2025-09-30')], at)).toEqual([]);
+    // Just before the deadline the previous quarter is still the latest due one.
+    expect(oldestCountingPeriod(new Date('2026-11-13T00:00:00Z'))).toBe('2026-03-31');
+    expect(oldestCountingPeriod(new Date('2026-11-14T00:00:00Z'))).toBe('2026-06-30');
+  });
+  it('a year-old filing gives no fund backing, no institutional point and no AI claim', () => {
+    const stale = storedFundMoves([{ ...inv('sec'), periodEnd: '2025-09-30', moves: [{ symbol: company.symbol, name: 'x', action: 'new' }] }], new Date('2026-12-17T00:00:00Z'));
+    expect(backingFor(company.symbol, undefined, stale).smartMoney).toBe(false);
+    expect(buildSignalIntelligence({}, Date.now(), stale).feed.some((p) => p.kind === 'institutional')).toBe(false);
+    expect(buildEmergenceGrounding({}, stale)).not.toMatch(/tracked fund/);
   });
   it('gives nothing for a hand-typed manager', () => {
     expect(storedFundMoves([inv('hand-typed'), inv(undefined)])).toEqual([]);
