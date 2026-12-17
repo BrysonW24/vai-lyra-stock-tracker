@@ -1,10 +1,11 @@
-import { Action } from '@/components/ScreenKit';
+import { Action, Notice } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
 import { getDashboardData } from '@/lib/data';
 import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
+import { companyLine, groupsBySymbol } from '@/lib/group-names';
 
 export const metadata = {
   title: 'Rising names',
@@ -16,15 +17,22 @@ export const dynamic = 'force-dynamic';
 
 export default async function EmergingWinnersPage() {
   const [data, queue] = await Promise.all([getDashboardData(), loadEmergingWinnerQueue()]);
+  // "Company · industry" for the names the scan list knows; the rest show the model's own archetype.
+  const groups = groupsBySymbol(data.tickers ?? []);
+  const names: Record<string, string> = {};
+  for (const { symbol, companyName } of [...(data.signals ?? []), ...(data.tickers ?? [])]) {
+    const line = companyLine(companyName !== symbol ? companyName : null, groups[symbol]);
+    if (line && !names[symbol]) names[symbol] = line;
+  }
   return (
     <AppShell data={data}>
       {queue.unavailable ? <><PageHeader title="Rising names" /><DataUnavailable what="the Emerging Winner run" /></> : queue.demo ? (
-        <section className="terminal-panel rounded-panel p-4">
-          <PageHeader title="Rising names" sub="Small companies that resemble past winners." />
-          <p className="mt-2 text-sm text-ink-2">The engine is not live yet. Candidates will appear here after a run is available.</p>
-          <Action quiet wide className="mt-4" href="/models">Explore the model</Action>
-        </section>
-      ) : <EmergingWinnerView queue={queue} />}
+        <div className="mx-auto max-w-3xl space-y-3">
+          <PageHeader title="Rising names" sub="Small companies that resemble past winners" />
+          <Notice kind="info" headline="Not running here" lines={['The Emerging Winner model is not switched on for this site.']} />
+          <Action quiet wide href="/models">See the model&apos;s run log</Action>
+        </div>
+      ) : <EmergingWinnerView queue={queue} names={names} />}
     </AppShell>
   );
 }

@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Action } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, ICON, Notice, SourceLine, Tag } from '@/components/ScreenKit';
+import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
+import { TickerLogo } from '@/components/TickerLogo';
+import { DataMark } from '@/components/phone/DataLabel';
 import { ChevronDown, Info, FlaskConical, ArrowRight } from 'lucide-react';
 import type {
   EmergingWinnerQueue,
@@ -28,13 +31,6 @@ const runTime = (iso: string) =>
  *     phrases; the deterministic engine decides. Research framing only, never buy/sell, never a target.
  *   - The risk half is always reachable, never hidden.
  */
-
-const STAGE_STYLE: Record<number, string> = {
-  0: 'bg-line text-ink-3',
-  1: 'bg-blue-tint text-blue-info ring-1 ring-blue-focus/30',
-  2: 'bg-positive-tint text-positive ring-1 ring-positive/30',
-  3: 'bg-accent-tint text-accent ring-1 ring-accent/40',
-};
 
 const RISK_STYLE: Record<string, string> = {
   pass: 'bg-positive-tint text-positive',
@@ -95,38 +91,9 @@ export function Explain({ label, children }: { label: string; children: React.Re
         </span>
       </button>
       {open && (
-        <span className="mt-1 block w-full text-[11px] leading-snug text-ink-3">{children}</span>
+        <span className="mt-1 block w-full text-xs leading-snug text-ink-3">{children}</span>
       )}
     </span>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-dim">
-      {children}
-    </div>
-  );
-}
-
-/** A nested "show more" disclosure for the long lists (full scorecard, every risk gate). */
-function Collapsible({ summary, count, children }: { summary: string; count?: number; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="rounded-cell border border-line bg-well">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] text-ink-3 hover:text-ink-title"
-      >
-        <span>
-          {summary}
-          {typeof count === 'number' && <span className="ml-1 text-ink-dim">({count})</span>}
-        </span>
-        <ChevronDown size={14} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && <div className="border-t border-line px-3 py-2.5">{children}</div>}
-    </div>
   );
 }
 
@@ -151,27 +118,25 @@ function DomainRow({ domain }: { domain: EWDomain }) {
   return (
     <div className="py-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[12px] text-ink-2">{domain.label}</span>
-        <span className="text-[12px] tabular-nums text-ink-title">
+        <span className="text-sub text-ink-2">{domain.label}</span>
+        <span className="text-sub tabular-nums text-ink-title">
           {domain.score === null ? (
-            <span className={COVERAGE_STYLE.unavailable}>not yet assessed</span>
+            <span className="text-ink-3">not yet assessed</span>
           ) : (
             <>
               {Math.round(domain.score)}
-              <span className={`ml-1.5 text-[10px] ${COVERAGE_STYLE[domain.coverage] ?? ''}`}>
-                {domain.coverage}
-              </span>
+              <span className={`ml-1.5 text-xs ${COVERAGE_STYLE[domain.coverage] ?? ''}`}>{domain.coverage}</span>
             </>
           )}
         </span>
       </div>
-      {domain.reason && <div className="mt-0.5 text-[11px] text-ink-dim">{domain.reason}</div>}
+      {domain.reason && <div className="mt-0.5 text-xs text-ink-3">{domain.reason}</div>}
       {domain.subsignals.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-ink-dim">
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-3">
           {domain.subsignals.map((s) => (
             <span key={s.name}>
               {s.name.replace(/_/g, ' ')} {fmtVal(s.value)}
-              {s.score !== null && <span className="text-ink-dim"> · {Math.round(s.score)}</span>}
+              {s.score !== null && <span> · {Math.round(s.score)}</span>}
             </span>
           ))}
         </div>
@@ -184,13 +149,13 @@ function GateRow({ gate }: { gate: EWGate }) {
   return (
     <div className="py-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] text-ink-2">{gate.label}</span>
-        <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${RISK_STYLE[gate.verdict] ?? ''}`}>
+        <span className="text-sub text-ink-2">{gate.label}</span>
+        <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${RISK_STYLE[gate.verdict] ?? ''}`}>
           {gate.verdict}
         </span>
       </div>
       {gate.reasons.length > 0 && (
-        <ul className="mt-0.5 space-y-0.5 text-[11px] text-ink-dim">
+        <ul className="mt-0.5 space-y-0.5 text-xs text-ink-3">
           {gate.reasons.map((r, i) => (
             <li key={i}>· {r}</li>
           ))}
@@ -200,228 +165,159 @@ function GateRow({ gate }: { gate: EWGate }) {
   );
 }
 
-/** The loud, before-the-score provenance banner. What this card actually is. */
-function ProvenanceBanner({ demo, provenance }: { demo: boolean; provenance: string }) {
+/** "AST SpaceMobile (ref) 71, ..." - the names an opened result is closest to, with how close. */
+const closest = (matches: EmergingWinnerResult['analogues']['nearest_winners']) =>
+  matches.slice(0, 3).map((m) => `${m.name} (${Math.round(m.similarity)})`).join(', ');
+
+/** A name opened: the score, what drove it, what it looks like, how far to trust it, then the rest behind rows. */
+function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boolean }) {
+  const dist = d.outcome_distribution;
+  const drivers = d.contributions.slice(0, 4).map((c) => ({ c, domain: d.domains.find((dom) => dom.key === c.domain) }));
+  const missing = d.missing_domains.map((key) => d.domains.find((dom) => dom.key === key)?.label ?? key.replace(/_/g, ' '));
+  const references = [...d.analogues.nearest_winners, ...d.analogues.nearest_failures].some((m) => /\(ref\)/.test(m.name));
+  const riskWord = RISK_WORD[d.risk.verdict] ?? d.risk.verdict;
   return (
-    <div
-      className={`mb-3 rounded-cell border px-3 py-2 text-[11px] leading-snug ${
-        demo
-          ? 'border-accent-border/50 bg-accent-tint/60 text-ink-2'
-          : 'border-blue-info/30 bg-blue-tint/60 text-ink-2'
-      }`}
-    >
-      <span className="font-semibold">
-        {demo ? 'Illustrative example.' : 'Beta prediction.'}
-      </span>{' '}
-      {demo
-        ? 'Sample data generated by the real engine over an illustrative candidate set - not a live market pick.'
-        : 'Computed and logged to an immutable ledger, but not surfaced as truth until live calibration on matured ledger outcomes earns it.'}{' '}
-      <span className="text-ink-3">{provenance}</span>{' '}
-      {demo ? null : (
-        <span className="font-medium text-ink-2">
-          Classifier trained on real historical outcomes (survivor-biased corpus); surfacing is still not earned.
-        </span>
+    <div className="mb-[12px] space-y-[16px] rounded-control bg-ground p-[12px]">
+      <HeadlineFigure
+        label="Likeness to past winners, out of 100"
+        value={String(Math.round(d.winner_similarity))}
+        tags={demo ? <DataMark kind="sample" /> : <Tag kind="info">Test run</Tag>}
+        note={`${resemblanceWord(d.winner_similarity)}. ${d.stage_label}, confidence ${d.confidence}.`}
+      />
+
+      {drivers.length > 0 && (
+        <div>
+          <GroupLabel>What drove the score</GroupLabel>
+          <ul className="mt-1 space-y-[10px]">
+            {drivers.map(({ c, domain }) => (
+              <li key={c.domain} className="text-sub">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 break-words text-ink-2">{c.label}</span>
+                  <span className={`shrink-0 font-mono text-xs tabular-nums ${c.contribution >= 0 ? 'text-positive' : 'text-negative-soft'}`}>
+                    {c.contribution >= 0 ? `adds ${Math.round(c.contribution)}` : `takes off ${Math.round(Math.abs(c.contribution))}`}
+                  </span>
+                </span>
+                {domain && domain.score !== null ? (
+                  <span className="mt-1 flex items-center gap-2">
+                    <span className="flex-1"><Bar value={domain.score} /></span>
+                    <span className="w-8 shrink-0 text-right font-mono text-xs tabular-nums text-ink-3">{Math.round(domain.score)}</span>
+                  </span>
+                ) : (
+                  <span className="block text-xs text-ink-3">not yet assessed</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
+
+      <div>
+        <span className="flex flex-wrap items-center gap-2">
+          <GroupLabel>Looks like</GroupLabel>
+          {references ? <Tag kind="caution">Reference profiles</Tag> : null}
+        </span>
+        <dl className="mt-1 space-y-1 text-sub">
+          {d.analogues.nearest_winners.length > 0 && (
+            <div><dt className="inline font-semibold text-ink">Closest winners: </dt><dd className="inline text-ink-2">{closest(d.analogues.nearest_winners)}</dd></div>
+          )}
+          {d.analogues.nearest_failures.length > 0 && (
+            <div><dt className="inline font-semibold text-ink">Closest failures: </dt><dd className="inline text-ink-2">{closest(d.analogues.nearest_failures)}</dd></div>
+          )}
+        </dl>
+        <p className="mt-1 text-xs text-ink-3">Winner-to-failure likeness {d.analogues.winner_failure_ratio.toFixed(2)}; above 1 is closer to past winners.</p>
+        {d.analogues.missing_vs_top_winner.length > 0 && (
+          <p className="text-xs text-ink-3">The closest winner had what this lacks: {d.analogues.missing_vs_top_winner.join(', ')}.</p>
+        )}
+      </div>
+
+      <div>
+        <GroupLabel>How far to trust it</GroupLabel>
+        <p className="mt-1 text-sub text-ink-2">How names like this did later is not measured yet.</p>
+        <p className="text-sub text-ink-2">{Math.round(d.completeness * 100)}% of the data the model reads is in for {d.symbol}.</p>
+        {missing.length > 0 && <p className="text-sub text-ink-2">Not in the model yet: {missing.join(', ')}.</p>}
+      </div>
+
+      <ul className="border-t border-line">
+        <OpeningRow name="Risks and the risk gates" second={`Risk ${riskWord}`} chevron="down">
+          {d.risks.length > 0 && (
+            <ul className="space-y-0.5 text-xs text-ink-2">
+              {d.risks.slice(0, 5).map((r, i) => <li key={i}>· {r}</li>)}
+            </ul>
+          )}
+          <div className="mt-2 divide-y divide-line">
+            {d.risk.gates.map((g) => <GateRow key={g.key} gate={g} />)}
+          </div>
+        </OpeningRow>
+        <OpeningRow name="Full scorecard" second={`${d.domains.length} areas · ${ACTION_LABEL[d.action] ?? d.action}`}>
+          <div className="mb-1 text-xs text-ink-3">
+            <Explain label="Data completeness">
+              How many of the 10 winner domains have real data behind them. A domain with no
+              pipeline yet reads &quot;not yet assessed&quot; and is never counted as a weakness.
+            </Explain>
+          </div>
+          <Bar value={d.completeness * 100} />
+          <div className="mt-2 divide-y divide-line">
+            {d.domains.map((dom) => <DomainRow key={dom.key} domain={dom} />)}
+          </div>
+        </OpeningRow>
+        <OpeningRow name="Modelled outlook" second="An estimate from the score, not a measured result">
+          <p className="mb-2 text-xs text-ink-3">
+            A coarse distribution derived from the classifier probability and the risk penalty, not a trained
+            competing-risk model. A modelled estimate, never a promise.
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <OutlookStat title="Doubles (2x)" sub="within 24 months" value={pct(dist.p_2x_24m)} />
+            <OutlookStat title="5x" sub="within 36 months" value={pct(dist.p_5x_36m)} />
+            <OutlookStat title="10x" sub="within 60 months" value={pct(dist.p_10x_60m)} />
+            <OutlookStat title="Ruin" sub="down 80%+ / delisting" value={pct(dist.p_ruin)} danger />
+          </div>
+          <p className="mt-1.5 text-xs text-ink-3">
+            Survivability {dist.survivability} · expected catalyst ~{dist.expected_time_to_catalyst_months} months ·
+            typical drawdown {Math.round(dist.expected_max_drawdown_pct)}%
+          </p>
+          <p className="mt-1 text-xs text-ink-3">{d.analogues.provenance}</p>
+        </OpeningRow>
+      </ul>
+
+      <Action quiet wide href={`/tickers/${d.symbol}`}>Open {d.symbol}</Action>
     </div>
   );
 }
 
-function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: number; demo: boolean }) {
-  const [open, setOpen] = useState(false);
-  const d = result;
-  const dist = d.outcome_distribution;
-  const topDrivers = d.contributions.slice(0, 4);
-  const winners = d.analogues.nearest_winners.slice(0, 3);
-  const failures = d.analogues.nearest_failures.slice(0, 3);
-  const riskWord = RISK_WORD[d.risk.verdict] ?? d.risk.verdict;
-
+/** One ranked name: a compact row that opens in place. A name the risk gates held back keeps a dashed edge. */
+function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWinnerResult; name?: string; demo: boolean; open: boolean; onToggle: () => void }) {
   return (
-    // A card held back by the risk gates sits under its own heading and keeps a dashed edge (important: .terminal-panel is unlayered CSS that sets its own border); it is not
-    // faded, because 70% opacity took its dim text to 2.9 to 1 (row 572).
-    <article className={`terminal-panel rounded-panel ${d.surfaced ? '' : '!border-dashed'}`} data-surfaced={d.surfaced ? 'yes' : 'no'}>
-      {/* Collapsed row: scannable, list-first. Tap anywhere to expand. */}
-      <button type="button" onClick={() => setOpen((o) => !o)} className="w-full px-4 py-3 text-left">
-        <div className="mb-1.5 flex items-center gap-2">
-          <span
-            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] max-md:text-xs font-medium ${
-              demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
-            }`}
-          >
-            {demo ? 'Illustrative example' : 'Beta'}
+    <li className="border-b border-line last:border-b-0">
+      <article
+        data-surfaced={d.surfaced ? 'yes' : 'no'}
+        className={d.surfaced ? '' : 'border-l-2 !border-dashed border-line-strong pl-[10px]'}
+      >
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className="flex min-h-[60px] w-full items-center gap-[12px] py-2 text-left"
+        >
+          <TickerLogo symbol={d.symbol} companyName={name} size={36} drawn />
+          <span className="min-w-0 flex-1">
+            <span className="block text-body font-semibold text-ink">{d.symbol}</span>
+            <span className="block break-words text-xs text-ink-3">{name ?? d.archetype}</span>
+            {!d.surfaced || demo ? (
+              <span className="mt-1 flex flex-wrap gap-1">
+                {!d.surfaced ? <Tag kind="caution">Held back</Tag> : null}
+                {demo ? <DataMark kind="sample" /> : null}
+              </span>
+            ) : null}
           </span>
-          <span className="text-[10px] max-md:text-xs text-ink-dim">{demo ? 'example names, not a live pick' : 'survivor-biased corpus'}</span>
-        </div>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-xs text-ink-dim">#{rank}</span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-lg font-semibold text-ink">{d.symbol}</span>
-                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] max-md:text-xs font-medium ${STAGE_STYLE[d.ordinal_stage] ?? ''}`}>
-                  {d.stage_label}
-                </span>
-              </div>
-              <div className="mt-0.5 text-xs text-ink-3">{resemblanceWord(d.winner_similarity)}</div>
-              <div className="mt-0.5 text-[11px] max-md:text-xs text-ink-dim">
-                risk {riskWord} · {Math.round(d.completeness * 100)}% data · {ACTION_LABEL[d.action] ?? d.action}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="text-right">
-              <div className="text-2xl font-semibold text-ink">{Math.round(d.winner_similarity)}</div>
-              <div className="text-[10px] max-md:text-xs uppercase tracking-wide text-ink-dim">resemblance</div>
-            </div>
-            <ChevronDown size={18} className={`text-ink-dim transition-transform ${open ? 'rotate-180' : ''}`} />
-          </div>
-        </div>
-      </button>
-
-      {/* Expanded body: everything inspectable, decoded, section by section. */}
-      {open && (
-        <div className="space-y-4 border-t border-line px-4 py-4">
-          <ProvenanceBanner demo={demo} provenance={d.analogues.provenance} />
-
-          {/* What the score means */}
-          <div>
-            <SectionTitle>What the score means</SectionTitle>
-            <div className="space-y-1.5 text-[12px] text-ink-2">
-              <div>
-                <Explain label={`Winner-resemblance score ${Math.round(d.winner_similarity)} / 100`}>
-                  0-100. The classifier&apos;s resemblance to the reference winner profiles, on a 100 scale (a score of 23.6 is
-                  the same number as 0.236 elsewhere). It measures how closely the name resembles past winners - it is
-                  not a forecast of a return or a price target.
-                </Explain>
-              </div>
-              <div className="text-ink-3">
-                Conviction: <span className="text-ink-title">{d.stage_label}</span> · confidence{' '}
-                <span className="text-ink-title">{d.confidence}</span> · archetype{' '}
-                <span className="text-ink-title">{d.archetype}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Top drivers + full scorecard */}
-          {topDrivers.length > 0 && (
-            <div>
-              <SectionTitle>What drove the score</SectionTitle>
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {topDrivers.map((c) => (
-                  <span
-                    key={c.domain}
-                    className={`rounded px-1.5 py-0.5 text-[11px] ${
-                      c.contribution >= 0 ? 'bg-positive-tint text-positive' : 'bg-negative/10 text-negative-soft'
-                    }`}
-                  >
-                    {c.label} {c.contribution >= 0 ? '+' : ''}
-                    {Math.round(c.contribution)}
-                  </span>
-                ))}
-              </div>
-              <div className="mb-2">
-                <div className="mb-1 text-[10px] text-ink-dim">
-                  <Explain label="Data completeness">
-                    How many of the 10 winner domains have real data behind them. A domain with no
-                    pipeline yet reads &quot;not yet assessed&quot; and is never counted as a weakness.
-                  </Explain>
-                </div>
-                <Bar value={d.completeness * 100} />
-              </div>
-              <Collapsible summary="Full 10-domain scorecard" count={d.domains.length}>
-                <div className="divide-y divide-line">
-                  {d.domains.map((dom) => (
-                    <DomainRow key={dom.key} domain={dom} />
-                  ))}
-                </div>
-              </Collapsible>
-            </div>
-          )}
-
-          {/* Modelled outlook - the decoded probabilities */}
-          <div>
-            <SectionTitle>
-              <Explain label="Modelled outlook">
-                A coarse distribution derived from the classifier probability and the risk penalty - NOT
-                a trained competing-risk model. A modelled estimate, never a promise.
-              </Explain>
-            </SectionTitle>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <OutlookStat title="Doubles (2x)" sub="within 24 months" value={pct(dist.p_2x_24m)} />
-              <OutlookStat title="5x" sub="within 36 months" value={pct(dist.p_5x_36m)} />
-              <OutlookStat title="10x" sub="within 60 months" value={pct(dist.p_10x_60m)} />
-              <OutlookStat title="Ruin" sub="down 80%+ / delisting" value={pct(dist.p_ruin)} danger />
-            </div>
-            <div className="mt-1.5 text-[11px] text-ink-dim">
-              Survivability {dist.survivability} · expected catalyst ~{dist.expected_time_to_catalyst_months} months ·
-              typical drawdown {Math.round(dist.expected_max_drawdown_pct)}%
-            </div>
-          </div>
-
-          {/* Resemblances */}
-          <div>
-            <SectionTitle>
-              <Explain label="What it resembles">
-                Nearest reference profiles by shape. &quot;(ref)&quot; means an illustrative reference
-                archetype, not a real company - it marks what the score compares against until the real
-                point-in-time dataset lands. Winner-vs-failure ratio above 1 = closer to past winners.
-              </Explain>
-            </SectionTitle>
-            <div className="space-y-1.5 text-[12px]">
-              {winners.length > 0 && (
-                <div className="text-ink-2">
-                  <span className="text-positive/80">Closest winners:</span>{' '}
-                  {winners.map((w) => `${w.name} (${Math.round(w.similarity)})`).join(', ')}
-                </div>
-              )}
-              {failures.length > 0 && (
-                <div className="text-ink-2">
-                  <span className="text-negative-soft/80">Closest failures:</span>{' '}
-                  {failures.map((w) => `${w.name} (${Math.round(w.similarity)})`).join(', ')}
-                </div>
-              )}
-              <div className="text-ink-dim">
-                Winner-vs-failure resemblance {d.analogues.winner_failure_ratio.toFixed(2)}
-                {d.analogues.missing_vs_top_winner.length > 0 && (
-                  <> · closest winner had, this is missing: {d.analogues.missing_vs_top_winner.join(', ')}</>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Risks / what's missing - always reachable */}
-          {(d.risks.length > 0 || d.missing_domains.length > 0) && (
-            <div>
-              <SectionTitle>Risks / what&apos;s missing</SectionTitle>
-              <div className="rounded-cell border border-accent-border/50 bg-accent-tint/50 p-2.5">
-                <ul className="space-y-0.5 text-[11px] text-ink-3">
-                  {d.risks.slice(0, 5).map((r, i) => (
-                    <li key={i}>· {r}</li>
-                  ))}
-                </ul>
-              </div>
-              {d.risk.gates.length > 0 && (
-                <div className="mt-2">
-                  <Collapsible summary="Every risk gate" count={d.risk.gates.length}>
-                    <div className="divide-y divide-line">
-                      {d.risk.gates.map((g) => (
-                        <GateRow key={g.key} gate={g} />
-                      ))}
-                    </div>
-                  </Collapsible>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center justify-between gap-2 pt-1 text-[10px] text-ink-dim">
-            <span>{d.engine_version}</span>
-            <Link href="/models" className="inline-flex items-center gap-1 text-ink-dim hover:text-ink-2">
-              How this model works <ArrowRight size={11} />
-            </Link>
-          </div>
-        </div>
-      )}
-    </article>
+          <span className="shrink-0 text-right">
+            <span className="block font-mono text-title font-bold tabular-nums text-ink">{Math.round(d.winner_similarity)}</span>
+            <span className="sr-only">likeness to past winners, out of 100</span>
+          </span>
+          <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {open && <Opened result={d} demo={demo} />}
+      </article>
+    </li>
   );
 }
 
@@ -429,8 +325,8 @@ function OutlookStat({ title, sub, value, danger }: { title: string; sub: string
   return (
     <div className="rounded-cell bg-well p-2 text-center">
       <div className={`text-base font-semibold ${danger ? 'text-negative-soft' : 'text-ink'}`}>{value}</div>
-      <div className="text-[11px] text-ink-2">{title}</div>
-      <div className="text-[10px] text-ink-dim">{sub}</div>
+      <div className="text-xs text-ink-2">{title}</div>
+      <div className="text-xs text-ink-3">{sub}</div>
     </div>
   );
 }
@@ -496,9 +392,10 @@ export function TrainedOnPanel({ demo }: { demo: boolean }) {
 /** Names shown before "Show all": the first screen is a short ranked list, not 40 open cards (uplift, mockup explore-emerging-winners). */
 const TOP = 6;
 
-export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
+export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinnerQueue; names?: Record<string, string> }) {
   const ranked = [...queue.queue.filter((r) => r.surfaced), ...queue.queue.filter((r) => !r.surfaced)];
   const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
   // The names the risk gates held back come after every ranked name, so they show only when the whole list does:
   // the heading then counts all of them, never just the few that fit.
   const passed = ranked.filter((r) => r.surfaced).length;
@@ -507,74 +404,75 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
   const shown = fits ? ranked : ranked.filter((r) => r.surfaced).slice(0, TOP);
   const surfaced = shown.filter((r) => r.surfaced);
   const blocked = shown.filter((r) => !r.surfaced);
+  const when = queue.generated_at ? runTime(queue.generated_at) : null;
+  const row = (r: EmergingWinnerResult) => (
+    <NameRow
+      key={r.symbol}
+      result={r}
+      name={names[r.symbol]}
+      demo={queue.demo}
+      open={opened === r.symbol}
+      onToggle={() => setOpened((now) => (now === r.symbol ? null : r.symbol))}
+    />
+  );
 
   return (
-    <div className="mx-auto max-w-3xl pb-28 xl:pb-6">
-      <header className="mb-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-title font-bold leading-tight text-ink">Rising names</h1>
-          <span
-            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] ${
-              queue.demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
-            }`}
-          >
-            {queue.demo ? 'Illustrative demo data' : 'Beta'}
-          </span>
-        </div>
-        <p className="mt-1 text-sm text-ink-3">
-          Small companies that resemble past winners. Open a name to see what matched and what could go wrong.
-        </p>
-        <Link
-          href="/models"
-          className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-blue-info hover:text-blue-focus"
-        >
-          Part of the Emerging Winner Engine - see how the six models work <ArrowRight size={12} />
-        </Link>
-      </header>
+    <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
+      <PageHeader title="Rising names" sub="Small companies that resemble past winners" />
 
-      <TrainedOnPanel demo={queue.demo} />
+      {/* First on the screen, until the model has earned more: this is a model under test, not a live pick list. */}
+      {queue.demo ? (
+        <Notice kind="caution" icon={FlaskConical} headline="Illustrative examples" lines={['These names are sample output from the engine, not a live run.']} />
+      ) : (
+        // runTime names its zone and locale, so the server and the browser print the same date.
+        <Notice
+          kind="caution"
+          icon={FlaskConical}
+          headline="A test run"
+          lines={[
+            'The model scores small companies each night while it is still being tested.',
+            when ? `This list is its run of ${when}.` : 'This list is its latest run.',
+          ]}
+        />
+      )}
 
-      {ranked.length === 0 && <p className="text-sm text-ink-3">No candidates in the current run.</p>}
+      {ranked.length > 0 && (
+        <section className="terminal-panel rounded-panel p-[16px]">
+          <HeadlineFigure
+            label="Ranked in this run"
+            value={String(ranked.length)}
+            note={passed === ranked.length ? 'All past the risk gates' : `${passed} past the risk gates, ${ranked.length - passed} held back`}
+          />
+        </section>
+      )}
+
+      {ranked.length === 0 && <p className="text-sub text-ink-2">No candidates in the current run.</p>}
       {ranked.length > 0 && passed === 0 && (
-        <div className="mb-3 text-sm text-ink-3">
+        <div className="text-sub text-ink-2">
           <p>No name passed the risk gates in this run.</p>
           <p>The {ranked.length === 1 ? 'name' : `${ranked.length} names`} held back {ranked.length === 1 ? 'is' : 'are'} below.</p>
         </div>
       )}
 
-      <div className="space-y-3">
-        {surfaced.map((r, i) => (
-          <Card key={r.symbol} result={r} rank={i + 1} demo={queue.demo} />
-        ))}
-      </div>
+      {surfaced.length > 0 && <ul className="terminal-panel rounded-panel px-4" aria-label="Ranked names">{surfaced.map(row)}</ul>}
 
       {blocked.length > 0 && (
         <>
-          <h2 className="mb-2 mt-6 text-sm font-medium text-ink-3">
-            Filtered out by the risk gates ({blocked.length})
-          </h2>
-          <div className="space-y-3">
-            {blocked.map((r, i) => (
-              <Card key={r.symbol} result={r} rank={surfaced.length + i + 1} demo={queue.demo} />
-            ))}
-          </div>
+          <h2 className="pt-2 text-sub font-semibold text-ink-2">Filtered out by the risk gates ({blocked.length})</h2>
+          <ul className="terminal-panel rounded-panel px-4" aria-label="Held back by the risk gates">{blocked.map(row)}</ul>
         </>
       )}
 
       {!fits && (
-        <div className="mt-3">
-          <Action quiet wide onClick={() => setAll(true)}>
-            Show all {ranked.length}
-          </Action>
-        </div>
+        <Action quiet wide onClick={() => setAll(true)}>
+          Show all {ranked.length}
+        </Action>
       )}
 
+      <TrainedOnPanel demo={queue.demo} />
+
       {queue.engine_version && (
-        /* The server and the browser format the date in their own time zones. */
-        <p className="mt-6 text-center text-[10px] text-ink-dim" suppressHydrationWarning>
-          {queue.engine_version}
-          {queue.generated_at ? ` · ${runTime(queue.generated_at)}` : ''}
-        </p>
+        <SourceLine words={`Emerging Winner model ${queue.engine_version}${when ? `, run ${when}` : ''}`} href="/models" />
       )}
     </div>
   );
