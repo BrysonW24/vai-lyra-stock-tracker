@@ -290,6 +290,21 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.458.0  2026-12-17  Home says when nothing is on it
+0.457.0  2026-12-17  Time on Lyra counts only time you are reading
+0.456.1  2026-12-17  A holding without a saved currency is read from its listing
+0.456.0  2026-12-17  New listings on a phone: no old calendar card header, sector in the Sort sheet
+0.455.0  2026-12-17  A missing score or a first scan is never shown as 0 or +0
+0.454.0  2026-12-17  The trade form names the currency and says what comes off your saved cash before you log
+0.453.0  2026-12-17  Setup asks "What you want most" once
+0.452.0  2026-12-17  Profile, the form alone
+0.451.0  2026-12-17  AI settings as one card
+0.450.0  2026-12-17  Advanced settings, one row each
+0.449.2  2026-12-17  No more US dollars when your currency isn't set
+0.449.1  2026-12-17  Setting your currency is one tap away
+0.449.0  2026-12-17  Rising names show the priority they are ranked by; clearer story counts
+0.448.0  2026-12-17  Undo on an account keeps the changes you made since
+0.447.0  2026-12-17  Your activity shows whole minutes
 0.446.0  2026-12-17  Messages: the new layout
 0.445.0  2026-12-17  What Lyra knows, as rows
 0.444.0  2026-12-17  Sample IPO listings are all invented, and the AI no longer reads them
@@ -925,7 +940,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(634 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(649 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
