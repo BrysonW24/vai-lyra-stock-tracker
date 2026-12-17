@@ -28,7 +28,7 @@ export function PaperBotStrip({ account }: { account: PaperAccountSummary }) {
           </div>
           <Link
             href="/paper-bot?tour=true"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-cell border border-pending/40 bg-blue-deep/30 px-3 py-1.5 text-xs font-semibold text-pending transition hover:bg-blue-deep/40 sm:min-h-0 [[data-theme=light]_&]:bg-blue-deep/10 [[data-theme=light]_&]:hover:bg-blue-deep/[0.13]"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-cell border border-pending/40 bg-blue-deep/30 px-3 py-1.5 text-xs font-semibold text-pending transition hover:bg-blue-deep/40 [[data-theme=light]_&]:bg-blue-deep/10 [[data-theme=light]_&]:hover:bg-blue-deep/[0.13]"
           >
             Start your first trade <ArrowRight size={13} />
           </Link>
@@ -46,7 +46,7 @@ export function PaperBotStrip({ account }: { account: PaperAccountSummary }) {
           <Bot size={13} className="text-pending" />
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Paper Bot Performance</p>
         </div>
-        <Link href="/paper-bot" className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink sm:min-h-0">
+        <Link href="/paper-bot" className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink">
           Open Bot <ArrowRight size={12} />
         </Link>
       </div>

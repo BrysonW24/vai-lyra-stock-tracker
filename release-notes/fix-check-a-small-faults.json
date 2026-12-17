@@ -1,0 +1,8 @@
+{
+  "title": "AI models says whether the engine has run on this site",
+  "highlights": [
+    "AI models now reads the stored runs: where the engine has scored real companies it says Switched on, with the date of the latest finished run, and where it has not it says Built, not switched on.",
+    "The Open Bot and Start your first trade buttons on the home Paper Bot strip stay 44px tall on a wide screen too."
+  ],
+  "bump": "patch"
+}

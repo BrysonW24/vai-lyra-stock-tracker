@@ -1,0 +1,8 @@
+{
+  "title": "Alert settings say when they could not be read",
+  "highlights": [
+    "When the alert settings cannot be read, Lyra now says so rather than showing the default settings as if they were yours.",
+    "No screen saves settings back after a failed read."
+  ],
+  "bump": "patch"
+}

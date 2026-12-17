@@ -86,8 +86,8 @@ describe('the schedule, signed out (V4-073)', () => {
   it('offers a short list of hours, not 49 options', async () => {
     render(<SchedulePicker />);
     await screen.findByTestId('schedule-signed-out');
-    expect(optionsOf('Morning')).toEqual(['Off', '06:00', '07:00', '08:00', '09:00', '10:00']);
-    expect(optionsOf('Evening')).toEqual(['Off', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00']);
+    expect(optionsOf('Morning')).toEqual(['Off', '6:00am', '7:00am', '8:00am', '9:00am', '10:00am']);
+    expect(optionsOf('Evening')).toEqual(['Off', '5:00pm', '6:00pm', '7:00pm', '8:00pm', '9:00pm', '10:00pm']);
   });
 });
 
@@ -111,7 +111,7 @@ describe('the schedule in Solo (V4-073)', () => {
     window.localStorage.setItem('lyra.preferences.v1', JSON.stringify({ schedule: { morning: '06:30', evening: '21:00' } }));
     render(<SchedulePicker />);
     await screen.findByLabelText('Morning');
-    expect(optionsOf('Morning')).toEqual(['Off', '06:00', '06:30', '07:00', '08:00', '09:00', '10:00']);
+    expect(optionsOf('Morning')).toEqual(['Off', '6:00am', '6:30am', '7:00am', '8:00am', '9:00am', '10:00am']);
     expect((screen.getByLabelText('Morning') as HTMLSelectElement).value).toBe('06:30');
   });
 });
