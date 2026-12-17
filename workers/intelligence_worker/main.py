@@ -314,7 +314,7 @@ def _compute_and_persist_hype(
     news_items: list,
 ) -> int:
     """
-    Compute hype scores per ticker and persist to Supabase.
+    Count each ticker's relevant stories from this read and persist to Supabase (no score, trend or sentiment).
 
     Returns count of hype scores computed.
     """
@@ -345,6 +345,7 @@ def _compute_and_persist_hype(
         for ticker, hype_score in hype_map.items():
             record = {
                 "ticker": ticker,
+                # Always null: written explicitly so an old invented score or trend is overwritten.
                 "hype_score": hype_score.hype_score,
                 "recent_count": hype_score.recent_count,
                 "positive_pct": hype_score.positive_pct,
