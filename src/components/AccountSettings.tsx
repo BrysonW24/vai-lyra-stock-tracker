@@ -1,8 +1,9 @@
 'use client';
 
-import { Action } from '@/components/ScreenKit';
+import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
+import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Check, ClipboardPaste, KeyRound, Lock, ShieldCheck, Trash2, UserRound } from 'lucide-react';
+import { BrainCircuit, Check, ClipboardPaste, Database, Download, Eye, KeyRound, Lock, ShieldCheck, Trash2, UserRound, UserX } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -401,7 +402,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
       <PageHeader title={sectionHeader.title}
         sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
-      <div className={section === 'data' ? 'grid gap-2.5 lg:grid-cols-2' : 'space-y-2.5'}>
+      <div className="space-y-2.5">
         {section === 'profile' && (
         <Panel icon={UserRound} title="Profile" subtitle="Choose how you appear in Lyra.">
           <div className="space-y-2.5">
@@ -741,111 +742,107 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
         {section === 'data' && (
         <>
-        <Panel icon={ShieldCheck} title="Data &amp; privacy" subtitle={soloMode ? 'Your Solo book lives only in this browser.' : signedIn ? 'Your account syncs across devices.' : 'Your preferences are on this device.'}>
-          <div className="space-y-3">
-            <details>
-              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-blue-info">Where your data goes</summary>
-              <p className="text-sub leading-relaxed text-ink-2">
-                {soloMode
-                  ? `Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser. It has no account or cloud copy. ${SOLO_TRADE_SENT} Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored.`
-                  : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - never sold.'}
-              </p>
-            </details>
-            {(soloMode || signedIn) && <KeepActivitySwitch />}
-            <div className="flex flex-wrap gap-2">
-              {soloMode && <DownloadCopyButton />}
-              {isSupabaseConfigured() && signedIn && (
-                <a
-                  href="/api/account/export"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint"
-                >
-                  <ClipboardPaste size={13} /> Export my data
-                </a>
-              )}
-            </div>
-          </div>
-        </Panel>
-        {/* Row 436: the red clear is its own panel, not one button along from "Download a copy". */}
-        <Panel icon={Trash2} title="Clear this device" subtitle="Remove everything Lyra keeps in this browser.">
-          <div className="space-y-3">
-            <p className="text-xs leading-relaxed text-ink-2">
-              {soloMode
-                ? 'This browser is the only place your Solo book lives. Download a copy first if you may want it back.'
-                : 'Your private Lyra account is not touched. Only what this browser keeps is removed.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setClearOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
-            >
-              <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
-            </button>
-            {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
-          </div>
-        </Panel>
-        {isSupabaseConfigured() && signedIn && (
-          <Panel icon={Trash2} title="Danger zone" subtitle="Permanently delete your Lyra account and its data.">
-            <button
-              type="button"
-              ref={deleteOpenerRef}
-              aria-expanded={deleteOpen}
+        <ListCard title="Your data">
+          <PlainRow name="What Lyra knows" href="/account/knows" icon={Eye} group="discover" chevron />
+          <PlainRow name="Stored data" href="/data" icon={Database} group="discover" chevron />
+          {soloMode && <DownloadCopyButton row />}
+          {isSupabaseConfigured() && signedIn && (
+            <ActRow href="/api/account/export" icon={Download} group="discover" name="Export my data" />
+          )}
+        </ListCard>
+        {(soloMode || signedIn) && <KeepActivitySwitch />}
+        {/* Row 436: the clear is in its own card, away from "Download a copy". */}
+        <ListCard title="Remove">
+          <ActRow
+            icon={Trash2}
+            name={CLEAR_LOCAL_LABEL}
+            second={
+              soloMode
+                ? 'Download a copy first if you may want it back.'
+                : signedIn
+                  ? 'Your account is not touched.'
+                  : 'Only what this browser keeps is removed.'
+            }
+            onClick={() => setClearOpen(true)}
+          />
+          {isSupabaseConfigured() && signedIn && (
+            <ActRow
+              icon={UserX}
+              name="Review account deletion"
+              buttonRef={deleteOpenerRef}
+              expanded={deleteOpen}
               disabled={serverDeleteBusy}
               onClick={() => {
                 if (deleteOpen) deleteInputRef.current?.focus();
                 else setDeleteConfirmation('');
               }}
-              className="inline-flex min-h-11 items-center rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
-            >
-              Review account deletion
-            </button>
-            {deleteOpen && (
-              <form
-                className="mt-3 space-y-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void deleteServerAccount();
-                }}
-              >
-                <p id="account-delete-effects" className="text-sm leading-relaxed text-ink-2">{DELETE_ACCOUNT_PROMPT}</p>
-                <label className="block max-w-xs space-y-1">
-                  <span className="block text-sm font-medium text-ink">Type DELETE to confirm</span>
-                  <input
-                    ref={deleteInputRef}
-                    value={deleteConfirmation}
-                    onChange={(event) => setDeleteConfirmation(event.target.value)}
-                    aria-describedby="account-delete-effects"
-                    autoComplete="off"
-                    spellCheck={false}
-                    disabled={serverDeleteBusy}
-                    className="min-h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-sm text-ink"
-                  />
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={serverDeleteBusy}
-                    onClick={() => {
-                      setDeleteConfirmation(null);
-                      setPrivacyNote(null);
-                      deleteOpenerRef.current?.focus();
-                    }}
-                    className="min-h-11 rounded-cell border border-line-strong bg-panel px-3 text-xs font-medium text-ink disabled:opacity-40"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={deleteConfirmation !== 'DELETE' || serverDeleteBusy}
-                    className="min-h-11 rounded-cell border border-negative/40 bg-negative/10 px-3 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
-                  >
-                    {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
-                  </button>
-                </div>
-              </form>
-            )}
-            {privacyNote && <p role="status" className="mt-2 text-sm leading-snug text-ink-2">{privacyNote}</p>}
-          </Panel>
-        )}
+              after={
+                <>
+                  {deleteOpen && (
+                    <form
+                      className="space-y-3 pb-3"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void deleteServerAccount();
+                      }}
+                    >
+                      <p id="account-delete-effects" className="text-sm leading-relaxed text-ink-2">{DELETE_ACCOUNT_PROMPT}</p>
+                      <label className="block max-w-xs space-y-1">
+                        <span className="block text-sm font-medium text-ink">Type DELETE to confirm</span>
+                        <input
+                          ref={deleteInputRef}
+                          value={deleteConfirmation}
+                          onChange={(event) => setDeleteConfirmation(event.target.value)}
+                          aria-describedby="account-delete-effects"
+                          autoComplete="off"
+                          spellCheck={false}
+                          disabled={serverDeleteBusy}
+                          className="min-h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-sm text-ink"
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={serverDeleteBusy}
+                          onClick={() => {
+                            setDeleteConfirmation(null);
+                            setPrivacyNote(null);
+                            deleteOpenerRef.current?.focus();
+                          }}
+                          className="min-h-11 rounded-cell border border-line-strong bg-panel px-3 text-xs font-medium text-ink disabled:opacity-40"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={deleteConfirmation !== 'DELETE' || serverDeleteBusy}
+                          className="min-h-11 rounded-cell border border-negative/40 bg-negative/10 px-3 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
+                        >
+                          {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {privacyNote && <p role="status" className="pb-3 text-sm leading-snug text-ink-2">{privacyNote}</p>}
+                </>
+              }
+            />
+          )}
+        </ListCard>
+        {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
+        <div className="px-1">
+          <p className="text-xs text-ink-3">Private to you and never sold.</p>
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">
+              How Lyra handles your data
+            </summary>
+            <p className="pb-2 text-sub leading-relaxed text-ink-2">
+            {soloMode
+              ? `Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser. It has no account or cloud copy. ${SOLO_TRADE_SENT} Your book is sent to an AI model only when you ask about it with your own key, or with Include my book switched on in Ask Lyra, and it is never stored.`
+              : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - never sold.'}
+            </p>
+          </details>
+        </div>
         </>
         )}
       </div>

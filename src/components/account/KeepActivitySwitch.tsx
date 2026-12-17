@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { Sentences } from '@/components/Sentences';
+import { ListCard } from '@/components/ScreenKit';
+import { SwitchRow } from '@/components/ScreenKitForms';
+import { ActRow } from '@/components/account/ActRow';
 import { clearLocalRecent, localRecentOn, setLocalRecentOn } from '@/lib/recent-tickers';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { TAP } from '@/lib/tap';
 
 const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 /**
- * One switch and one delete button. With an account they act on the account; on Solo, on what this
- * browser keeps. Switching off stops new keeping at once and leaves what is there until it is deleted.
+ * One switch and one delete row, in the Suggestions card of Data and privacy. With an account they act
+ * on the account; on Solo, on what this browser keeps. Switching off stops new keeping at once and
+ * leaves what is there until it is deleted; the delete asks for a second tap.
  */
 export function KeepActivitySwitch() {
   const solo = !isSupabaseConfigured();
@@ -62,30 +65,26 @@ export function KeepActivitySwitch() {
   }
 
   return (
-    <div className="space-y-2 rounded-cell border border-line-strong bg-panel p-3">
-      <label className={`flex items-center gap-2 text-sm font-semibold text-ink ${TAP}`}>
-        <input type="checkbox" checked={on === true} disabled={on === null} onChange={(event) => void choose(event.target.checked)} />
-        {solo ? 'Keep the tickers I open and search' : 'Keep what I open, search and ask'}
-      </label>
-      <p className="text-xs leading-relaxed text-ink-2">
-        <Sentences
-          plain
-          headline={solo ? 'Kept in this browser, to make suggestions.' : 'Kept in Lyra, to make suggestions.'}
-          lines={['Switching it off stops new keeping at once.', 'What is already kept stays until you delete it.']}
-        />
-      </p>
-      <button
-        type="button"
+    <ListCard title="Suggestions">
+      <SwitchRow
+        name={solo ? 'Keep the tickers I open and search' : 'Keep what I open, search and ask'}
+        second={solo ? 'Kept in this browser for suggestions' : 'Kept in Lyra for suggestions'}
+        checked={on === true}
+        disabled={on === null}
+        onChange={(next) => void choose(next)}
+      />
+      <ActRow
+        name={confirming ? 'Tap again to delete it' : 'Delete what was kept'}
+        second="What is already kept stays until you delete it."
         onClick={() => (confirming ? void erase() : setConfirming(true))}
-        className="inline-flex min-h-11 items-center rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative"
-      >
-        {confirming ? 'Tap again to delete it' : 'Delete what was kept'}
-      </button>
-      {note.length ? (
-        <p role="status" className="text-xs text-ink-2">
-          <Sentences plain headline={note[0]} lines={note.slice(1)} />
-        </p>
-      ) : null}
-    </div>
+        after={
+          note.length ? (
+            <p role="status" className="pb-2 text-xs text-ink-2">
+              <Sentences plain headline={note[0]} lines={note.slice(1)} />
+            </p>
+          ) : null
+        }
+      />
+    </ListCard>
   );
 }
