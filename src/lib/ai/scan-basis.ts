@@ -41,12 +41,16 @@ export function scanBasisLine(finishedAt: string | null | undefined, now: Date, 
     : 'LAST SCAN: time not known. Scores are worked out on daily bars; every price and score here is as of the last scan - it is not real-time and not live. Never give a time for it.';
 }
 
-/** The sentence put in place of a removed real-time claim. */
-export function scanBasisSentence(finishedAt: string | null | undefined, now: Date): string {
-  const age = ageWords(finishedAt, now);
+/** The true-basis sentence for an age in words ("3 hours ago"), or without one. */
+function basisSentence(age: string | null): string {
   return age
     ? `Lyra's figures are as of the last scan, ${age}, with scores worked out on daily bars - not real-time.`
     : "Lyra's figures are as of the last scan, with scores worked out on daily bars - not real-time.";
+}
+
+/** The sentence put in place of a removed real-time claim. */
+export function scanBasisSentence(finishedAt: string | null | undefined, now: Date): string {
+  return basisSentence(ageWords(finishedAt, now));
 }
 
 /** The market strip is sample data (no live capture): no figure from it reaches the model. */
@@ -109,6 +113,62 @@ export function removeRealTimeClaims(text: string, truth: string): { text: strin
     return [truth + (/\s$/.test(sentence) ? ' ' : '')];
   });
   return { text: out.join('').trim(), removed: touched };
+}
+
+/**
+ * Words that say Lyra's figures are not real. "not real-time" is a different claim (the one above),
+ * and "sample" counts only as a label on data ("sample data", "is a sample"), never a sample of names.
+ * Curly and straight apostrophes both count: the free models write either.
+ */
+const NOT_REAL = new RegExp(
+  [
+    String.raw`\bplaceholders?\b`,
+    String.raw`\billustrat(?:ion|ions|ive|ively)\b`,
+    String.raw`\bmade[- ]up\b`,
+    String.raw`\b(?:dummy|fictional|fabricated)\b`,
+    String.raw`\bsample (?:data|figures?|numbers?|scores?|prices?|values?|only)\b`,
+    String.raw`\b(?:is|are)(?: just| only)?(?: an?)? samples?\b(?! of\b)`,
+    String.raw`\bnot real\b(?![- ]?time)`,
+    String.raw`\b(?:is|are)n['\u2019]t real\b(?![- ]?time)`,
+    String.raw`\b(?:does|do)n['\u2019]t (?:reflect|represent) (?:today['\u2019]s |the )?(?:actual|real)\b`,
+  ].join('|'),
+  'i',
+);
+
+/** Labels that are true wherever they appear: demo, a tour and practice trades are marked as such on screen. */
+const MARKED_ELSEWHERE = /\b(?:demo|tour|practice|paper[- ]trad\w*)\b/i;
+
+/**
+ * What the context itself says is a sample, as the words a sentence would use to name it. A sentence
+ * that names one of these may call it a sample; any other sentence that calls figures not real is a
+ * false claim about Lyra's data.
+ */
+function sampleSubjects(context: string): RegExp[] {
+  const subjects: RegExp[] = [MARKED_ELSEWHERE];
+  if (/market strip on screen is SAMPLE/i.test(context)) subjects.push(/\bstrip\b/i);
+  if (/panels labelled Sample/i.test(context)) subjects.push(/\blabell?ed\b/i);
+  if (/ignore sample HOLDINGS/.test(context)) subjects.push(/\b(?:holdings?|watchlist|cash)\b/i);
+  return subjects;
+}
+
+/** The sentences that call Lyra's figures placeholder, illustrative, sample or made up, when the context does not. */
+export function sampleClaimSentences(text: string, context: string): string[] {
+  // A dataset that is all sample says so in its own words: there, calling it sample is the truth.
+  if (/Every signal and price here is an illustrative SAMPLE/.test(context)) return [];
+  const subjects = sampleSubjects(context);
+  return splitSentences(text).filter((sentence) => NOT_REAL.test(sentence) && !subjects.some((subject) => subject.test(sentence)));
+}
+
+/**
+ * The output check beside the real-time one: an answer that calls Lyra's figures placeholder,
+ * illustrative, sample or made up, when nothing it was given says so, becomes the plain fallback.
+ * The age comes from the context's own LAST SCAN line, so the fallback says what the reader was told.
+ */
+export function removeSampleClaims(text: string, context: string): { text: string; removed: number } {
+  const claims = sampleClaimSentences(text, context);
+  if (claims.length === 0) return { text, removed: 0 };
+  const age = /LAST SCAN: (.+? ago)\./.exec(context)?.[1] ?? null;
+  return { text: scanBasisFallback(basisSentence(age)), removed: claims.length };
 }
 
 const SCREENS: Array<[RegExp, string]> = [

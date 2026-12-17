@@ -317,6 +317,24 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
 }
 
 /** Compact, structured snapshot of the user's world for grounding. Numbers come from the scan. */
+/**
+ * Solo's market lines. The strip on screen is a sample; the read Updates shows is not: it is the last
+ * US session of the names Lyra lists, worked out by code from public closing prices.
+ */
+function soloMarketLines(close: CloseSetups | null): string[] {
+  const never = "Never call Lyra's scores, prices or this read sample, placeholder or illustrative.";
+  if (!close?.figures?.length) {
+    return [
+      `MACRO: the market strip on screen is SAMPLE data - quote nothing from it. Solo has no market read to answer from right now. If asked about the market, say plainly that the market read is not available in Solo right now and that the strip on screen is sample. ${never}`,
+    ];
+  }
+  return [
+    `MACRO: the market strip on screen is SAMPLE data - quote nothing from it. If asked about the market, answer from MARKET READ below and say what it covers. ${never}`,
+    `MARKET READ (Lyra's own read of the US session of ${sessionLabel(close.session)}, worked out by code from the closing prices of the names Lyra lists - it covers those names, not an index or the whole market; the same read Updates shows):`,
+    ...close.figures.map((block) => `- ${block.title}: ${block.lines.join(' ')}`),
+  ];
+}
+
 export function buildGrounding(
   data: DashboardData,
   now: Date,
@@ -357,7 +375,9 @@ export function buildGrounding(
   // so rather than present demo numbers as today's market.
   // A sample market strip never reaches the model: with no figures it cannot quote them (row 561).
   if (market && market.source !== 'live') {
-    lines.push(SAMPLE_MACRO_LINE);
+    // Solo holds its own read of the last session, worked out by code: a market question is answered
+    // from that, or told plainly that Solo has none, never left to call Lyra's figures a placeholder.
+    lines.push(...(soloMode ? soloMarketLines(closeSetups) : [SAMPLE_MACRO_LINE]));
   } else if (market) {
     const pct = (v: number | null) => (v === null ? null : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     const macroBits = [
