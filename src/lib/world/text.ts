@@ -329,3 +329,65 @@ export function regionsFor(snapshot: WorldSnapshot, order: readonly WorldRegion[
 }
 
 export { REGION_LABEL };
+
+/** One market region on Home's World markets card: its headline index on the region's own day. */
+export interface WorldCardRow {
+  region: WorldRegion;
+  label: string;
+  /** The headline index's name, or null when none was read for the region's day. */
+  index: string | null;
+  /** "-3.8%", or null with no index. */
+  change: string | null;
+  tone: 'up' | 'down' | 'flat';
+  /** "Trading now" or "Fri 13 Dec close", and the earlier close a change is measured from when it is not the day before. */
+  status: string;
+}
+
+/** What Home's World markets card shows: nothing personal, only the stored board cut down. */
+export interface WorldCard {
+  /** When the board was read (ISO). */
+  asOf: string;
+  rows: WorldCardRow[];
+}
+
+/**
+ * The board cut to one headline index per market region (the macro gauges stay on Updates), chosen
+ * as the Updates board chooses it: an index from the region's own day with a day's change.
+ */
+export function worldCard(snapshot: WorldSnapshot): WorldCard {
+  const rows = snapshot.regions
+    .filter((region) => region.region !== 'macro')
+    .map((region): WorldCardRow => {
+      const { current } = regionParts(region);
+      const index = current.find((move) => move.kind === 'index' && move.session === region.session && move.change1d !== null) ?? null;
+      if (!index) return { region: region.region, label: region.label, index: null, change: null, tone: 'flat', status: 'No index close read' };
+      const since = dayChangeSince(index);
+      const day = region.trading ? 'Trading now' : `${sessionLabel(region.session)} close`;
+      const change = index.change1d as number;
+      return {
+        region: region.region,
+        label: region.label,
+        index: index.label,
+        change: formatChange(change, index.unit),
+        tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
+        status: since ? `${day}, change since ${sessionLabel(since)}` : day,
+      };
+    });
+  return { asOf: snapshot.asOf, rows };
+}
+
+const SYDNEY = 'Australia/Sydney';
+
+/**
+ * When the board was read, in Sydney time: "1:47 am" on the day it is now in Sydney, and with its
+ * date on any other day ("Tue 17 Dec, 1:47 am"), so an old board is never read as today's.
+ */
+export function sydneyReadTime(asOf: string, nowMs: number): string {
+  const read = new Date(asOf);
+  if (Number.isNaN(read.getTime())) return asOf;
+  const day = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: SYDNEY });
+  const time = read.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: SYDNEY });
+  if (day(read) === day(new Date(nowMs))) return time;
+  const date = read.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: SYDNEY });
+  return `${date.replace(',', '')}, ${time}`;
+}

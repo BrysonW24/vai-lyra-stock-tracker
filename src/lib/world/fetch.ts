@@ -241,6 +241,40 @@ async function refill(nowMs: number, fetchImpl: typeof fetch, last: WorldSnapsho
   return snapshot;
 }
 
+/** What the store holds for the board, read without ever reading the board itself. */
+export type StoredWorld = { status: 'stored'; snapshot: WorldSnapshot } | { status: 'empty' } | { status: 'failed' };
+
+function snapshotShaped(value: unknown): value is WorldSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Partial<WorldSnapshot>;
+  return typeof v.asOf === 'string' && Array.isArray(v.regions) && Array.isArray(v.moves);
+}
+
+/**
+ * The last board kept in the store, for a card that only shows what is already there (Home's World
+ * markets). It never refills, never reads Yahoo and never writes, even when nothing is stored. A
+ * store that does not answer, or an entry that is not a board, is 'failed', never 'empty': the card
+ * must not say there is nothing when it could not look.
+ */
+export async function readStoredWorldSnapshot(): Promise<StoredWorld> {
+  let value: unknown;
+  try {
+    if (sharedStoreConfigured()) {
+      // Read the shared store directly: cacheGet turns a store that did not answer into a miss.
+      const raw = await upstashCommand(['GET', storePrefix() + SNAPSHOT_KEY]);
+      if (raw === null || raw === undefined) return { status: 'empty' };
+      value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } else {
+      // In-process copy: there is no store to fail.
+      value = await cacheGet<WorldSnapshot>(SNAPSHOT_KEY);
+      if (value === null) return { status: 'empty' };
+    }
+  } catch {
+    return { status: 'failed' };
+  }
+  return snapshotShaped(value) ? { status: 'stored', snapshot: value } : { status: 'failed' };
+}
+
 /**
  * The world snapshot, shared by everyone: ten minutes when most of the board was read, one minute
  * when it was not. A request that finds no fresh copy joins the read this instance is already
