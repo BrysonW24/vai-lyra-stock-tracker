@@ -111,3 +111,100 @@ export function readClock(iso: string | null | undefined, zone: string, now: Dat
   const date = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: zone }).format(at).replace(/\s+/g, ' ').trim();
   return `${date}, ${time}`;
 }
+
+/* ---------------------------------------------------------------------------
+ * "What moves the score" and the read under the score (ticker.html). Words for the engine's own states
+ * and figures: nothing is worked out here, no threshold is chosen here. A state the words do not know
+ * shows as the engine wrote it, and a missing figure is left out, never guessed.
+ * ------------------------------------------------------------------------- */
+
+/** The engine's MACD state in one word. The worker writes snake_case; the live daily read writes a phrase. */
+const MACD_WORD: Record<string, string> = {
+  bearish_but_improving: 'Improving',
+  'Below signal, improving': 'Improving',
+  bullish_cross: 'Turned up',
+  bearish_cross: 'Turned down',
+  weakening: 'Weakening',
+  'Below signal, weakening': 'Weakening',
+  'Above signal, rising': 'Rising',
+  'Above signal, fading': 'Fading',
+  neutral: 'Flat',
+  // The demo data's words (demo-data.ts), mapped to the same words as the engine's states.
+  Recovering: 'Improving',
+  Weakening: 'Weakening',
+  Flat: 'Flat',
+};
+
+/** What data.ts writes when a name has no MACD state: shown as missing, never as a word. */
+const NO_MACD = new Set(['', 'Tracked', 'Not scanned']);
+
+/** The same state as one sentence of the read. Flat says nothing. */
+const MACD_SENTENCE: Record<string, string> = {
+  bearish_but_improving: 'Momentum is improving but has not confirmed.',
+  'Below signal, improving': 'Momentum is improving but has not confirmed.',
+  bullish_cross: 'Momentum has just turned up.',
+  bearish_cross: 'Momentum has just turned down.',
+  weakening: 'Momentum is fading.',
+  'Below signal, weakening': 'Momentum is weak and still falling.',
+  'Above signal, rising': 'Momentum is positive and rising.',
+  'Above signal, fading': 'Momentum is positive but fading.',
+  Recovering: 'Momentum is improving but has not confirmed.',
+  Weakening: 'Momentum is fading.',
+};
+
+/** The score's band as the read's first sentence, the same bands as the score tag. */
+const BAND_SENTENCE: Record<SignalStatus, string> = {
+  strong_setup: 'Beaten down and turning up.',
+  watchlist_setup: 'Beaten down and starting to turn.',
+  no_signal: 'No setup here right now.',
+  weakening: 'The setup is weakening.',
+  invalidated: 'The earlier setup no longer holds.',
+  overextended: 'The price has already run.',
+};
+
+/** The MACD state in one word, or a dash when there is none. */
+export function macdWord(state: string | null | undefined): string {
+  if (!state || NO_MACD.has(state.trim())) return '-';
+  return MACD_WORD[state] ?? state;
+}
+
+type ScoreInputs = Pick<SignalRow, 'status' | 'macdState' | 'distanceFromLow' | 'rsi' | 'priceVsSma200' | 'scoredOn' | 'sample'>;
+
+/** "60-day" on daily bars; a stored hourly scan counts bars, so it says so (as More detail does). */
+function lowSpan(signal: ScoreInputs, solo: boolean): string {
+  return isStoredRead(signal, solo) ? '60-bar' : '60-day';
+}
+
+/** Up to three sentences: the band, momentum, and where the price sits against its low. */
+export function scoreRead(signal: ScoreInputs, solo = false): string[] {
+  const out = [BAND_SENTENCE[signal.status]];
+  const momentum = signal.macdState ? MACD_SENTENCE[signal.macdState] : undefined;
+  if (momentum) out.push(momentum);
+  if (Number.isFinite(signal.distanceFromLow)) {
+    const pct = `${Math.abs(Math.round(signal.distanceFromLow))}%`;
+    out.push(signal.distanceFromLow >= 0 ? `It sits ${pct} above its ${lowSpan(signal, solo)} low.` : `It sits ${pct} below its ${lowSpan(signal, solo)} low.`);
+  }
+  return out.filter(Boolean);
+}
+
+export interface ScoreDriver {
+  name: string;
+  value: string;
+  tone: 'up' | 'down' | 'flat';
+}
+
+/** The four rows of "What moves the score", each the engine's own figure or state. */
+export function scoreDrivers(signal: ScoreInputs, solo = false): ScoreDriver[] {
+  const tone = (n: number): ScoreDriver['tone'] => (!Number.isFinite(n) || n === 0 ? 'flat' : n > 0 ? 'up' : 'down');
+  const average = isStoredRead(signal, solo) ? '200-bar average' : '200-day average';
+  return [
+    { name: 'RSI', value: Number.isFinite(signal.rsi) ? String(Math.round(signal.rsi)) : '-', tone: 'flat' },
+    { name: 'MACD', value: macdWord(signal.macdState), tone: 'flat' },
+    { name: `Against its ${lowSpan(signal, solo)} low`, value: formatSignedPercent(signal.distanceFromLow), tone: tone(signal.distanceFromLow) },
+    {
+      name: 'Trend',
+      value: Number.isFinite(signal.priceVsSma200) ? `${signal.priceVsSma200 >= 0 ? 'Above' : 'Below'} its ${average}` : '-',
+      tone: tone(signal.priceVsSma200),
+    },
+  ];
+}
