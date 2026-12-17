@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra: the confirm card names the company, and next steps can open a page or a card",
+  "highlights": [
+    "The card that asks you to confirm a change now shows the company and its scan score beside the ticker, or no score yet when the scan has not scored it.",
+    "Under an answer about one name, the next steps can now open that name's page, or add it to your watchlist through the same confirm card.",
+    "Nothing changes until you press Confirm, and Lyra never offers a buy, a sell or an amount."
+  ]
+}
