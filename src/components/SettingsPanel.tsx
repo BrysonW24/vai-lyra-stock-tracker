@@ -2,11 +2,10 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { KeyRound, Palette, SlidersHorizontal } from 'lucide-react';
+import { KeyRound, SlidersHorizontal } from 'lucide-react';
 import { pageTitleClass } from '@/lib/ui';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
-import { ThemeToggle } from '@/components/ThemeToggle';
 import { scanTimeframe } from '@/lib/format';
 import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
 
@@ -79,22 +78,9 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
         )}
       </div>
 
-      {/* Row 438: on a phone the view settings come first, so "Settings" does not open on a ticker list. */}
+      {/* Row 438: on a phone the way to Appearance comes first, so "Settings" does not open on a ticker list. */}
       <aside className="space-y-3 max-lg:order-first">
         {navigation}
-
-        <div className="terminal-panel rounded-panel p-4">
-          <div className="flex items-center gap-2">
-            <Palette size={16} className="text-accent" />
-            <h2 className="text-body font-semibold text-ink">Appearance</h2>
-          </div>
-          <p className="mt-2 text-xs leading-5 text-ink-3">
-            Light is the default and dark is a choice. Your pick applies to the whole app and is remembered on this device.
-          </p>
-          <div className="mt-3">
-            <ThemeToggle />
-          </div>
-        </div>
 
         <div className="terminal-panel rounded-panel p-4">
           <div className="flex items-center gap-2">
