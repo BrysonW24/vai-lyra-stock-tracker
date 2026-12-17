@@ -52,7 +52,13 @@ function MenuRow({ name, onOpen, dialog = false }: { name: string; onOpen: () =>
 }
 
 export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinnerQueue }) {
-  const [view, setView] = useState<View>('lab');
+  const [view, setViewState] = useState<View>('lab');
+  // A change of view is a change of page: start it at the top, as a new page would.
+  const setView = (next: View) => {
+    setViewState(next);
+    // The page's own scroller (the html element); a test DOM without scrolling skips it.
+    if (typeof document !== 'undefined') document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
+  };
   const [whyOpen, setWhyOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('configure');
