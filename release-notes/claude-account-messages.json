@@ -1,0 +1,9 @@
+{
+  "title": "Messages: the new layout",
+  "highlights": [
+    "Messages lists what Lyra sent under each day, with the reason as a short tag; a row still opens to the message and why it came.",
+    "An empty list and a failed read now look like the rest of the app, with the same buttons as before.",
+    "A Why you get a message link opens What gets sent on How Lyra works.",
+    "Message times lists its choices as 9:00am and 9:00pm, the same way the rest of the page writes times."
+  ]
+}

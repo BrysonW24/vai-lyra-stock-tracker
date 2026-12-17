@@ -79,7 +79,7 @@ export function SaaSTooltip({ title, body, position = 'top', align = 'center', o
               <button
                 type="button"
                 onClick={onDismiss}
-                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5 text-[11px] font-semibold text-positive transition hover:bg-positive/20 sm:min-h-0"
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5 text-[11px] font-semibold text-positive transition hover:bg-positive/20"
               >
                 <CheckCircle2 size={12} /> Got it!
               </button>
@@ -88,7 +88,7 @@ export function SaaSTooltip({ title, body, position = 'top', align = 'center', o
               <button
                 type="button"
                 onClick={onReplay}
-                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-cell border border-accent/30 bg-accent-tint/60 px-3 py-1.5 text-[11px] font-semibold text-accent transition hover:bg-accent-tint sm:min-h-0"
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-cell border border-accent/30 bg-accent-tint/60 px-3 py-1.5 text-[11px] font-semibold text-accent transition hover:bg-accent-tint"
               >
                 <RotateCcw size={12} /> Replay
               </button>
