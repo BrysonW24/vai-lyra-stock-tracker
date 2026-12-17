@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDown } from 'lucide-react';
-import { TickerLogo } from '@/components/TickerLogo';
+import { GroupLabel, HeadlineFigure, ListCard, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { getNodesForTheme, getThemeCompanies, getThemes, type ExposureType } from '@/lib/world-radar';
 
@@ -17,11 +16,7 @@ const SUPPLY_CHAIN_TERMS: HelpTerm[] = [
   { term: 'Falsifier', what: 'The condition that would break the thesis. Tracking what would prove you wrong is how the map stays honest rather than turning into a story you only confirm.' },
 ];
 
-const EXPOSURE_CLASS: Record<ExposureType, string> = {
-  direct: 'border-positive/40 bg-positive-tint text-positive',
-  supplier: 'border-blue-info/40 bg-blue-tint text-blue-info',
-  'second-order': 'border-line-strong bg-panel text-ink-3',
-};
+const EXPOSURE_WORD: Record<ExposureType, string> = { direct: 'Direct', supplier: 'Supplier', 'second-order': 'Second-order' };
 
 function tierLabel(index: number, total: number): string {
   if (index === 0) return 'Demand';
@@ -38,18 +33,23 @@ function tierLabel(index: number, total: number): string {
 export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {}) {
   const themes = getThemes();
   const [slug, setSlug] = useState(themes.find((t) => t.slug === initialSlug)?.slug ?? themes[0]?.slug ?? '');
+  const [openId, setOpenId] = useState<string | null>(null);
   const theme = themes.find((t) => t.slug === slug) ?? themes[0];
   if (!theme) return null;
 
   const nodes = getNodesForTheme(theme.slug);
   const companies = getThemeCompanies(theme.slug);
   const layers = [...new Set(nodes.map((n) => n.layer))].sort((a, b) => a - b);
-  const companiesForNode = (id: string) => companies.filter((c) => c.nodes.includes(id));
+  const ordered = layers.flatMap((layer) => nodes.filter((n) => n.layer === layer).map((node) => ({ node, tier: tierLabel(layers.indexOf(layer), layers.length) })));
+  const tightest = nodes.reduce<(typeof nodes)[number] | undefined>((best, n) => (!best || n.bottleneck > best.bottleneck ? n : best), undefined);
+  // The tightest link is open until the reader picks another; a theme change falls back to its own tightest.
+  const opened = ordered.find(({ node }) => node.id === openId) ?? ordered.find(({ node }) => node.id === tightest?.id);
+  const openedCompanies = opened ? companies.filter((c) => c.nodes.includes(opened.node.id)) : [];
 
   return (
-    <section className="terminal-panel space-y-3 rounded-panel p-3">
+    <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sub font-semibold text-ink">Choose a theme</p>
+        <GroupLabel>Choose a theme</GroupLabel>
         <HelpDrawer
           title="What the terms mean"
           subtitle="Tiers, bottleneck scores and exposure tags"
@@ -62,7 +62,7 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
       <select
         aria-label="Supply chain theme"
         value={theme.slug}
-        onChange={(event) => setSlug(event.target.value)}
+        onChange={(event) => { setSlug(event.target.value); setOpenId(null); }}
         className="min-h-12 w-full min-w-0 rounded-control border border-line-strong bg-panel px-3 text-body font-medium text-ink md:hidden"
       >
         {themes.map((t) => <option key={t.slug} value={t.slug}>{t.emoji} {t.name}</option>)}
@@ -73,7 +73,7 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
             key={t.slug}
             type="button"
             aria-pressed={t.slug === theme.slug}
-            onClick={() => setSlug(t.slug)}
+            onClick={() => { setSlug(t.slug); setOpenId(null); }}
             className={`min-h-11 rounded-control border px-3 text-sub font-medium transition ${
               t.slug === theme.slug ? 'border-blue bg-blue-tint text-blue-info' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
             }`}
@@ -83,57 +83,65 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
         ))}
       </div>
 
-      <div>
-        <p className="text-[13px] font-semibold text-ink">{theme.emoji} {theme.name}</p>
-        <p className="mt-0.5 text-xs leading-snug text-ink-2">{theme.thesis}</p>
-        <p className="mt-1 text-xs leading-snug text-negative-soft">
-          <span className="font-semibold uppercase tracking-[0.1em]">What could change this view</span> {theme.falsifier}
-        </p>
+      <div className="space-y-1">
+        <GroupLabel>{`${theme.emoji} ${theme.name}`}</GroupLabel>
+        {tightest && <HeadlineFigure label="Tightest link" value={String(tightest.bottleneck)} note={`${tightest.name} - out of 100`} />}
       </div>
 
       <div className="space-y-1">
-        {layers.map((layer, i) => (
-          <div key={layer}>
-            <p className="mb-1 font-mono text-xs uppercase tracking-[0.14em] text-ink-3">{tierLabel(i, layers.length)}</p>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {nodes
-                .filter((n) => n.layer === layer)
-                .map((node) => {
-                  const nodeCompanies = companiesForNode(node.id);
-                  return (
-                    <div key={node.id} className="rounded-cell border border-line bg-panel p-2">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="min-w-0 text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{node.name}</span>
-                        <span className="shrink-0 font-mono text-xs uppercase tracking-[0.1em] text-accent" title="Bottleneck score">btl {node.bottleneck}</span>
-                      </div>
-                      {nodeCompanies.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {nodeCompanies.map((c) => (
-                            <span key={c.symbol} className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 font-mono text-xs ${EXPOSURE_CLASS[c.exposure]}`} title={`${c.name} · ${c.exposure}`}>
-                              <TickerLogo symbol={c.symbol} size={11} /> {c.symbol}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-            </div>
-            {i < layers.length - 1 && (
-              <div className="flex justify-center py-0.5 text-line-hair">
-                <ArrowDown size={14} />
-              </div>
-            )}
-          </div>
-        ))}
+        <GroupLabel>From demand down to the bottleneck</GroupLabel>
+        <ul className="space-y-1" aria-label="Links in this chain">
+          {ordered.map(({ node, tier }) => {
+            const isTightest = node.id === tightest?.id;
+            const isOpen = node.id === opened?.node.id;
+            return (
+              <li key={node.id}>
+                <button
+                  type="button"
+                  aria-pressed={isOpen}
+                  onClick={() => setOpenId(node.id)}
+                  className={`block min-h-11 w-full rounded-cell border px-3 py-2 text-left ${isOpen ? 'border-blue bg-blue-tint' : 'border-line bg-panel'}`}
+                >
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{node.name}</span>
+                    <span className={`shrink-0 font-mono text-body font-semibold ${isTightest ? 'text-accent' : 'text-ink'}`} title="Bottleneck score">{node.bottleneck}</span>
+                  </span>
+                  <span className="block text-sub text-ink-3">{tier}</span>
+                  <span className="mt-1 block h-1.5 w-full rounded-full bg-line" aria-hidden="true">
+                    <span className={`block h-1.5 rounded-full ${isTightest ? 'bg-accent' : 'bg-blue-info'}`} style={{ width: `${Math.max(2, Math.min(100, node.bottleneck))}%` }} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 font-mono text-xs text-ink-3">
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-positive" /> direct</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-info" /> supplier</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-ink-dim" /> second-order</span>
-        <span className="ml-auto">Demand flows down to the bottleneck. Research only.</span>
-      </div>
+      {opened && (
+        <div className="space-y-2">
+          <GroupLabel>{opened.node.name}</GroupLabel>
+          <HeadlineFigure label="Tightness" value={String(opened.node.bottleneck)} note={`Out of 100 - ${opened.tier}`} />
+          {openedCompanies.length > 0 && (
+            <ListCard label="Companies at this link">
+              {openedCompanies.map((c) => (
+                <li key={c.symbol}>
+                  <TickerRow symbol={c.symbol} company={c.name} sub={EXPOSURE_WORD[c.exposure]} href={`/ticker/${c.symbol}`} prefetch={false} />
+                </li>
+              ))}
+            </ListCard>
+          )}
+          <div>
+            <GroupLabel>What would break this</GroupLabel>
+            <p className="mt-1 text-body text-ink-2">{theme.falsifier}</p>
+          </div>
+        </div>
+      )}
+
+      <details className="rounded-cell border border-line bg-panel px-3 py-2">
+        <summary className="min-h-11 cursor-pointer py-2 text-body font-medium text-ink">The thesis</summary>
+        <p className="pb-2 text-body text-ink-2">{theme.thesis}</p>
+      </details>
+      <SourceLine words="Demand flows down to the bottleneck. Research only." />
     </section>
   );
 }

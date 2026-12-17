@@ -14,7 +14,7 @@ export default async function SupplyChainPage({ searchParams }: { searchParams?:
   return (
     <AppShell data={data}>
       <div className="mb-3"><PageHeader title="Who supplies whom" sub="Explore the links between companies and themes." /></div>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
         <SampleNote label="Written research, not a live feed">
           The supply chains and the companies in them were written up to June 2026.
         </SampleNote>
