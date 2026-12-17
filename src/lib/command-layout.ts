@@ -49,6 +49,7 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   economy: { label: "Australia's economy", group: 'markets' },
   'daily-brief': { label: 'Daily brief', group: 'markets', wide: true },
   countdown: { label: 'Countdown to big dates', group: 'markets', wide: true },
+  'evening-briefing': { label: 'Evening briefing', hint: 'the latest, checked against its sources', group: 'markets' },
   awards: { label: 'Where government money went', group: 'markets' },
   'gov-caps': { label: 'Small companies with government backing', group: 'markets' },
   themes: { label: 'Themes running now', group: 'markets' },
