@@ -54,7 +54,7 @@ test('Solo tablet setup fits answers and explains coverage once', async ({ page 
 
   await page.goto('/onboarding?beat=strategy&only=1');
   const choices = main.locator('button[aria-pressed]:visible');
-  for (const answer of ['Weekly', 'Ride momentum', 'Some']) {
+  for (const answer of ['Weekly', 'Balanced', 'Ride momentum', 'Some']) {
     await checkTargets(choices, 3);
     await expect(caveat).toHaveCount(0);
     await main.getByRole('button', { name: answer, exact: true }).click();
