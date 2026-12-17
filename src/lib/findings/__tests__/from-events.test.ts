@@ -114,3 +114,24 @@ describe('scheduled briefings are not findings', () => {
     expect(findings.map((f) => f.id)).toEqual(['s-1']);
   });
 });
+
+describe('findingsFromEvents - one name, several findings', () => {
+  const wday = (id: string, created: string, type: string, title: string) => ev({ id, type, title, symbol: 'WDAY', created_at: created, payload: { signal_score: 60 } });
+
+  it('marks the earlier finding of the same kind as replaced, on the day of the one that replaced it', () => {
+    const found = findingsFromEvents([
+      wday('b', '2026-12-14T02:00:00Z', 'signal_alert', 'WDAY invalidated'),
+      wday('a', '2026-12-10T02:00:00Z', 'signal_alert', 'WDAY strong setup'),
+    ]);
+    expect(found.find((f) => f.id === 'b')!.replacedOn).toBeUndefined();
+    expect(found.find((f) => f.id === 'a')!.replacedOn).toBe('2026-12-14T02:00:00Z');
+  });
+
+  it('keeps findings of a different kind on the same name unmarked, since both still hold', () => {
+    const found = findingsFromEvents([
+      wday('b', '2026-12-14T02:00:00Z', 'theme_breakout', 'WDAY theme moves'),
+      wday('a', '2026-12-10T02:00:00Z', 'signal_alert', 'WDAY strong setup'),
+    ]);
+    expect(found.every((f) => f.replacedOn === undefined)).toBe(true);
+  });
+});
