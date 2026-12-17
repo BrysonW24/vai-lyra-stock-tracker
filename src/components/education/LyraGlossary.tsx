@@ -19,10 +19,21 @@ const TERMS = [
   },
 ] as const;
 
-export function LyraGlossary() {
+/** How many terms the glossary holds, for the row that opens it. */
+export const GLOSSARY_TERM_COUNT = TERMS.length;
+
+/**
+ * `inRow` is for the Learn page, where the glossary sits inside a row that opens and that row already
+ * names it: no card of its own, and the heading kept for screen readers only.
+ */
+export function LyraGlossary({ inRow = false }: { inRow?: boolean }) {
   return (
-    <section id="glossary" className="terminal-panel scroll-mt-24 space-y-3 rounded-panel p-4" aria-labelledby="lyra-glossary-title">
-      <h2 id="lyra-glossary-title" className="text-lg font-semibold text-ink">Lyra glossary</h2>
+    <section
+      id="glossary"
+      className={`scroll-mt-24 space-y-3 ${inRow ? 'pt-1' : 'terminal-panel rounded-panel p-4'}`}
+      aria-labelledby="lyra-glossary-title"
+    >
+      <h2 id="lyra-glossary-title" className={inRow ? 'sr-only' : 'text-lg font-semibold text-ink'}>Lyra glossary</h2>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {TERMS.map(({ term, meaning }) => (
           <div key={term} className="min-w-0">
