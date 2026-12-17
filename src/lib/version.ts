@@ -23,6 +23,114 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.498.0',
+    date: '2026-12-18',
+    title: 'Small text and taps: signal drawer, prime help, scan change, tips, lessons',
+    highlights: [
+      'Text in the signal drawer, the prime setups help, the scan-change panel, the tip, the lesson carousel and the tile labels is now 12px or larger on every screen size, not only on phones.',
+      'The lesson carousel\'s Back, Next and slide dots are 44px to tap on a phone, and the dots drop to their own row so nothing overflows.',
+    ],
+  },
+  {
+    version: '0.497.2',
+    date: '2026-12-18',
+    title: 'The 28px buttons are really 28px with a mouse',
+    highlights: [
+      'Small controls meant to be 28px tall with a mouse were painting at 26px. They are now 28px.',
+      'Touch sizes stay 44px.',
+    ],
+  },
+  {
+    version: '0.497.1',
+    date: '2026-12-18',
+    title: 'Plan fields on Portfolio are a full 44px on touch',
+    highlights: [
+      'The text boxes and buttons in a holding\'s plan now reach 44px on a phone or a touch tablet.',
+      'With a mouse they stay compact at 28px.',
+    ],
+  },
+  {
+    version: '0.497.0',
+    date: '2026-12-18',
+    title: 'Explore: the side panels and source lines are easier to read and tap',
+    highlights: [
+      'The panel that opens from a row, used on Awards, Calendar, Economy, IPOs, Smart money, Supply chain and Themes, has its line under the title at full size and a full-size close button on a laptop too.',
+      'The help panel on Themes and Supply chain shows its terms, definitions and note at full size, and Learn more is a full-size link.',
+      'Source lines under Explore cards are no longer in small print.',
+    ],
+  },
+  {
+    version: '0.496.0',
+    date: '2026-12-18',
+    title: 'Ask Lyra reads Lyra\'s calendar',
+    highlights: [
+      'Ask Lyra answers what is coming up from Lyra\'s stored calendar for the next 14 days: your held and watched names first, then the scanned names, then market-wide dates.',
+      'Each event says where it came from and the day it was read.',
+      'If the calendar could not be read, Ask Lyra says so, and an empty calendar only ever means nothing is on it in those 14 days.',
+    ],
+  },
+  {
+    version: '0.495.0',
+    date: '2026-12-18',
+    title: 'Home: Recent setup changes and Events as short cards',
+    highlights: [
+      'Recent setup changes lists the three names whose score moved most at the last scan, with the change in points; a failed read says so and shows nothing.',
+      'Events that could move a name lists the dated events in the next seven days for the scanned names, your own names first, read from the stored calendar. An unreadable calendar says so, and an empty week says nothing is on the calendar.',
+      'The Signals and Catalyst radar boards on Home are replaced by these two cards; the Full setup chips are no longer on Home\'s change list.',
+    ],
+  },
+  {
+    version: '0.494.2',
+    date: '2026-12-18',
+    title: 'Charts page text is easier to read on a phone',
+    highlights: [
+      'Every label on the Portfolio charts - headings, the book line, sector shares, composition legend and the score factor cards - is now at least 12px.',
+      'The score factor bars keep their letters readable without clipping.',
+    ],
+  },
+  {
+    version: '0.494.1',
+    date: '2026-12-18',
+    title: 'Portfolio text and taps are big enough to read and press',
+    highlights: [
+      'Small notes on Portfolio, the split note, the tax-discount badge, the dividend source lines and the price-read error, are now at least 12px on every screen.',
+      'The ticker link, the plan link and the trade-log link on Portfolio now have a full 44px tap on a phone, and 28px with a mouse.',
+      'Nothing else changes: every figure and word stays as it was.',
+    ],
+  },
+  {
+    version: '0.494.0',
+    date: '2026-12-18',
+    title: 'Home: Customise opens as a sheet, and works by keyboard',
+    highlights: [
+      'On a phone Customise opens from the bottom of the screen; on a wider screen it sits down the right side with Home in view, so you see cards move as you change them.',
+      'Moving, removing or adding a card keeps your place: focus stays on the card you moved, or goes to the next one.',
+      'Up and down are quiet buttons; remove and add are boxed, so they read as the action.',
+      'Opening and closing Customise never changes your saved layout.',
+    ],
+  },
+  {
+    version: '0.493.0',
+    date: '2026-12-18',
+    title: 'Ask Lyra dates its catalyst list',
+    highlights: [
+      'Ask Lyra is told its list of upcoming catalysts is kept by hand, when it was last updated and how old that is, and each event carries its own date.',
+      'An answer that uses an event from that list says where it came from.',
+      'When nothing on the list is dated ahead, Ask Lyra says the list has not been updated, never that nothing is coming.',
+    ],
+  },
+  {
+    version: '0.492.0',
+    date: '2026-12-18',
+    title: 'Home: Evening briefing, a card you can add',
+    highlights: [
+      'Evening briefing shows the first headlines of the latest briefing, each checked against its source, with when it was published in Sydney time.',
+      'It is off until you add it in Customise, and only asks for the briefing while it is on your Home.',
+      'It shows the briefing Lyra already keeps; it writes nothing and sends nothing.',
+      'When the briefing cannot be read it says so and offers Try again, rather than looking empty.',
+    ],
+  },
+  {
     version: '0.491.0',
     date: '2026-12-18',
     title: 'Home: World markets, a card you can add',

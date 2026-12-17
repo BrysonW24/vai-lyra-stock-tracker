@@ -290,6 +290,17 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.498.0  2026-12-18  Small text and taps: signal drawer, prime help, scan change, tips, lessons
+0.497.2  2026-12-18  The 28px buttons are really 28px with a mouse
+0.497.1  2026-12-18  Plan fields on Portfolio are a full 44px on touch
+0.497.0  2026-12-18  Explore: the side panels and source lines are easier to read and tap
+0.496.0  2026-12-18  Ask Lyra reads Lyra's calendar
+0.495.0  2026-12-18  Home: Recent setup changes and Events as short cards
+0.494.2  2026-12-18  Charts page text is easier to read on a phone
+0.494.1  2026-12-18  Portfolio text and taps are big enough to read and press
+0.494.0  2026-12-18  Home: Customise opens as a sheet, and works by keyboard
+0.493.0  2026-12-18  Ask Lyra dates its catalyst list
+0.492.0  2026-12-18  Home: Evening briefing, a card you can add
 0.491.0  2026-12-18  Home: World markets, a card you can add
 0.490.0  2026-12-18  Home: Your goal and cash as one calm card, with the goal set inside it
 0.489.1  2026-12-18  The price chart no longer shows another company's chart
@@ -984,7 +995,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(693 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(704 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
