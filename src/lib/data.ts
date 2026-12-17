@@ -217,21 +217,40 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
 
     seen.add(record.symbol);
 
+    // Unknown stays unknown: a missing score is never a 0, a missing previous score is never "no
+    // change", and a missing part is never a 0 bar. The flags ride beside the numbers, which keep
+    // their old values for every other reader.
+    const rawScore: unknown = record.signal_score;
+    const scored = typeof rawScore === 'number' && Number.isFinite(rawScore);
+    const delta = record.signal_score_delta ?? nullableNumberFromPayload(record.raw_payload, 'score_delta');
+    const previous = record.previous_signal_score;
+    const knownDelta = delta ?? (scored && typeof previous === 'number' ? (rawScore as number) - previous : null);
+    const parts = {
+      rsiScore: nullableNumberFromPayload(record.raw_payload, 'rsi_score'),
+      macdScore: nullableNumberFromPayload(record.raw_payload, 'macd_score'),
+      priceLocationScore: nullableNumberFromPayload(record.raw_payload, 'price_location_score'),
+      trendScore: nullableNumberFromPayload(record.raw_payload, 'trend_score'),
+      volumeScore: nullableNumberFromPayload(record.raw_payload, 'volume_score'),
+    };
+
     rows.push({
       symbol: record.symbol,
       companyName: companies.get(record.symbol) ?? record.symbol,
-      score: Math.round(record.signal_score),
-      scoreDelta: record.signal_score_delta ?? numberFromPayload(record.raw_payload, 'score_delta'),
+      score: scored ? Math.round(rawScore as number) : 0,
+      ...(scored ? {} : { scoreUnknown: true as const }),
+      scoreDelta: knownDelta ?? 0,
+      ...(knownDelta === null ? { previousScoreUnknown: true as const } : {}),
+      ...(Object.values(parts).some((part) => part === null) ? { breakdownUnknown: true as const } : {}),
       status: record.signal_status,
       actionState: record.action_state ?? 'hold',
       lifecycleState: record.lifecycle_state ?? 'unchanged',
       signalType: record.signal_type,
       scoreBreakdown: {
-        rsiScore: numberFromPayload(record.raw_payload, 'rsi_score'),
-        macdScore: numberFromPayload(record.raw_payload, 'macd_score'),
-        priceLocationScore: numberFromPayload(record.raw_payload, 'price_location_score'),
-        trendScore: numberFromPayload(record.raw_payload, 'trend_score'),
-        volumeScore: numberFromPayload(record.raw_payload, 'volume_score'),
+        rsiScore: parts.rsiScore ?? 0,
+        macdScore: parts.macdScore ?? 0,
+        priceLocationScore: parts.priceLocationScore ?? 0,
+        trendScore: parts.trendScore ?? 0,
+        volumeScore: parts.volumeScore ?? 0,
       },
       close: numberFromPayload(record.raw_payload, 'close'),
       // Unmeasured stays NaN (renders '-'); a 0 here read as a flat hour that was never measured.
