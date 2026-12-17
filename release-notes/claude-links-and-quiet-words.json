@@ -1,0 +1,10 @@
+{
+  "title": "Links go where the setting is",
+  "highlights": [
+    "Behind pace on your goal, and the /goal reply on Telegram, open Home with your goal panel shown first, even when your Home has it switched off. If it cannot load, Home says so.",
+    "The goal panel says why you cannot set a target: signed out, a goal needs an account; on Solo, Solo keeps no goal. Behind pace is only offered when you can act on it.",
+    "Telegram's links for message times and the morning and evening read open Message times or Notifications, not Settings, and muting a name points to the alerts bell on your watchlist.",
+    "Quiet hours names your own end time, such as \"Alerts wait until 7:00am\", the slot note writes it the same way, and it says scheduled summaries still arrive.",
+    "Appearance says the short menu is for Simple view, and presses no theme until your saved one is read, so Dark is never shown as Light first."
+  ]
+}

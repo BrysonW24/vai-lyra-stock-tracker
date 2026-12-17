@@ -69,12 +69,21 @@ export function withQuietHours(schedule: Schedule, quiet: QuietHours): Schedule 
   });
 }
 
+/** A saved "HH:MM" as a reader says it: "07:00" is "7:00am", "22:30" is "10:30pm". Anything else is left as it is. */
+export function wallClock(time: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  if (hour > 23) return time;
+  return `${hour % 12 || 12}:${match[2]}${hour < 12 ? 'am' : 'pm'}`;
+}
+
 /** What to say under a slot whose time falls in quiet hours. */
 export function slotNote(form: ScheduleForm, slot: Slot): string | null {
   const time = form[slot];
   if (!time) return null;
   const schedule = withQuietHours(DEFAULT_SCHEDULE, form);
-  return inQuietHours(schedule, minutesOf(time)) ? `This is inside your quiet hours, so it waits until ${form.quietEnd}.` : null;
+  return inQuietHours(schedule, minutesOf(time)) ? `This is inside your quiet hours, so it waits until ${wallClock(form.quietEnd)}.` : null;
 }
 
 export type Home = 'account' | 'device';
