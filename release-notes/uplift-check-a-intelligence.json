@@ -1,8 +1,0 @@
-{
-  "title": "Intelligence: a shorter page and bigger filters",
-  "highlights": [
-    "The story list opens on the newest 20, with Show more for the rest, so the page is no longer a very long scroll.",
-    "The ticker, category, sentiment and relevance filters are easier to tap on a phone."
-  ],
-  "bump": "patch"
-}
