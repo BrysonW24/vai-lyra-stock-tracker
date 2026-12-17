@@ -88,6 +88,8 @@ export function expectParsesBack(html: string): void {
   const walk = (el: Element, parent: string) => {
     for (const child of Array.from(el.children)) {
       const tag = child.tagName.toLowerCase();
+      // writtenParents skips these (an svg <title>, a <style>), so both sides must.
+      if (RAW_TEXT.test(tag)) continue;
       parsed.push(`${parent}>${tag}`);
       walk(child, tag);
     }

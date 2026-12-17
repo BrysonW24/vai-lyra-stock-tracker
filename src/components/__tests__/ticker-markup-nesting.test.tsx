@@ -38,6 +38,10 @@ describe('markup the browser parses back unchanged', () => {
     expect(nestingDifferences('<table><tbody><tr><td>x</td></tr></tbody></table><p><span>x</span></p>')).toEqual([]);
   });
 
+  it('an svg title or a style tag is skipped on both sides', () => {
+    expectParsesBack('<p><svg><title>icon</title><path d="M0 0"></path></svg></p><style>p{}</style>');
+  });
+
   it("React's hidden stream wrappers for late table rows are not flagged", () => {
     expect(nestingDifferences('<table><tbody><tr><td>x</td></tr></tbody></table><table hidden><tr id="S:4"><td>y</td></tr></table>')).toEqual([]);
   });
