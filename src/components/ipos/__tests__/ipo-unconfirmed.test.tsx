@@ -29,9 +29,9 @@ describe('an unconfirmed listing', () => {
     expect(container.textContent?.toLowerCase()).not.toContain('unconfirmed');
   });
 
-  it('is still shown, under Not confirmed, with "Expected 2026-07-31, not confirmed"', () => {
+  it('is still shown, under Not confirmed, with "Expected 31 Jul 2026, not confirmed"', () => {
     render(<IpoExplorer ipos={[ghost]} source="live" updatedAt={null} />);
     expect(screen.getAllByText('Not confirmed').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Expected 2026-07-31, not confirmed/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Expected 31 Jul 2026, not confirmed/).length).toBeGreaterThan(0);
   });
 });

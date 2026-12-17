@@ -106,6 +106,8 @@ interface ChatMessage {
   undoId?: string;
   /** The share count and price the log took, once a trade is confirmed. */
   recorded?: { shares: number; price: number };
+  /** What else happened to a logged trade, such as the cash being left alone. */
+  actionNote?: string;
   qty?: string;
   price?: string;
   /** No model wrote this reply: it is the engine's own figures, printed when the free pool could not answer. */
@@ -262,6 +264,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** Actions running now, by message index: the double-tap guard (state lags a fast second tap). */
+  const runningActions = useRef(new Set<number>());
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [input, setInput] = useState('');
@@ -455,6 +459,18 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const runAction = async (i: number) => {
     const msg = messages[i];
     if (!msg.action || msg.actionStatus === 'running' || msg.actionStatus === 'done') return;
+    // A ref, not the message state: a second tap before the re-render would still read the old status.
+    if (runningActions.current.has(i)) return;
+    runningActions.current.add(i);
+    try {
+      await runActionOnce(i, msg);
+    } finally {
+      runningActions.current.delete(i);
+    }
+  };
+
+  const runActionOnce = async (i: number, msg: ChatMessage) => {
+    if (!msg.action) return;
     const { type, symbol } = msg.action;
     const quantity = Number(msg.qty);
     const averageBuyPrice = Number(msg.price);
@@ -481,7 +497,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares, price: tradePrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
-      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
+      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded' | 'actionNote'>;
       if (data.ok) {
         const { quantity, fillPrice } = data.data ?? {};
         outcome = { actionStatus: 'done', undoId: data.data?.id, recorded: quantity && fillPrice ? { shares: Number(quantity), price: Number(fillPrice) } : undefined };
@@ -499,9 +515,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { actionStatus: 'failed' };
         } else {
           let refused: string | undefined;
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares ?? undefined, price: tradePrice ?? undefined, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
+          let note: string | undefined;
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares ?? undefined, price: tradePrice ?? undefined, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; }, onNotice: (words) => { note = words; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
-          outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price } } : { actionStatus: 'failed', actionError: refused };
+          outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price }, actionNote: note } : { actionStatus: 'failed', actionError: refused };
         }
       } else if (res.status === 401) {
         // Configured deploy, signed out: accounts DO exist here, so "sign in to save" is right.
@@ -523,7 +540,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     if (msg.undoId.startsWith(LOCAL_TRADE_ID_PREFIX)) {
       if (msg.action.type === 'add_watchlist') removeLocalWatchItem(msg.action.symbol);
       else if (msg.action.type === 'add_portfolio') removeLocalHolding(msg.action.symbol);
-      else undoLocalTradeLog(msg.undoId);
+      else {
+        // Say what undo did: a refusal keeps the trade, and a cash left alone is said.
+        const undone = undoLocalTradeLog(msg.undoId);
+        setMessages((m) => m.map((x, j) => (j === i ? (undone.ok ? { ...x, actionStatus: 'undone', actionNote: undone.note } : { ...x, actionNote: undone.error }) : x)));
+        return;
+      }
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'undone' } : x)));
       return;
     }
@@ -689,15 +711,17 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
               {type === 'log_trade'
                 ? m.undoId?.startsWith(LOCAL_TRADE_ID_PREFIX)
-                  ? // Local rows track holdings but not a cash balance - do not claim cash moved.
+                  ? // Only what happened: the holdings moved; the cash sentence, if any, is the note (taken at a rate, or left alone).
                     `${symbol} trade logged on this device. Holdings updated.`
                   : `${symbol} trade logged. Cash and holdings updated.`
                 : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at $${figure(m.recorded.price)}.` : ''}
+              {m.actionNote ? ` ${m.actionNote}` : ''}
             </p>
           ) : (
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
               Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : `${symbol} is off your ${type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
+              {m.actionNote ? ` ${m.actionNote}` : ''}
             </p>
           )}
           {m.actionStatus === 'done' && type === 'log_trade' && (

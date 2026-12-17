@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { Segmented, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatCurrency } from '@/lib/format';
@@ -34,6 +34,7 @@ export function LogTradeForm({
   const [shares, setShares] = useState('');
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState<{ id: string; message: string } | null>(null);
 
@@ -53,11 +54,14 @@ export function LogTradeForm({
       setErrors(found);
       return;
     }
-    if (busy) return;
+    // A ref, not the state: a second tap before the re-render would still see busy as false.
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     onBusy?.(true);
     setErrors({});
     const refused: Errors = {};
+    let notice = '';
     let log;
     try {
       log = await addLocalTradeLog({
@@ -70,11 +74,15 @@ export function LogTradeForm({
         onRefused: (reason, field) => {
           refused[field ?? 'form'] = reason;
         },
+        onNotice: (words) => {
+          notice = words;
+        },
       });
     } catch {
       setErrors({ form: 'Check your trade log before retrying this unconfirmed entry.' });
       return;
     } finally {
+      busyRef.current = false;
       setBusy(false);
       onBusy?.(false);
     }
@@ -84,7 +92,7 @@ export function LogTradeForm({
     }
     const result = {
       id: log.id,
-      message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}. Undo it from the list below.`,
+      message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}.${notice ? ` ${notice}` : ''} Undo it from the list below.`,
     };
     setDone(result);
     setShares('');
