@@ -142,7 +142,7 @@
   {
    "id": "A08",
    "screen": "TICKER Current metrics RSI; RADAR RSI and RSI Delta; HOME strongest RSI; MetricStrip Read tile",
-   "component": "TickerDetail.tsx:120; SignalTable.tsx:338-339; page.tsx:371; MetricStrip.tsx:152",
+   "component": "TickerDetail.tsx:120; SignalTable.tsx:338-339; page.tsx:371; MetricStrip.tsx:152 [MetricStrip.tsx retired 18 Dec 2026: the old Home tiles are gone; Home's Scores card (SimpleScores.tsx) now draws the band counts, closing in, at risk and the scan line, and the other tiles' figures are no longer on Home]",
    "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) wilderRsi",
    "writer": "DB rsi_14 replaced by recompute",
    "outside_source": "Yahoo daily closes",
@@ -154,7 +154,6 @@
    "files": [
     "src/components/TickerDetail.tsx",
     "src/components/SignalTable.tsx",
-    "src/components/MetricStrip.tsx",
     "src/lib/data.ts",
     "src/lib/live-signals.ts"
    ]
@@ -323,7 +322,7 @@
   {
    "id": "A18",
    "screen": "App shell Live/Stale badge (every screen) and HOME MetricStrip Scan tile",
-   "component": "src/components/AppShellClient.tsx:404-438 via scanFreshness (src/lib/scan-freshness.ts:12); MetricStrip.tsx:99-108,187",
+   "component": "src/components/AppShellClient.tsx:404-438 via scanFreshness (src/lib/scan-freshness.ts:12); MetricStrip.tsx:99-108,187 [MetricStrip.tsx retired 18 Dec 2026: the old Home tiles are gone; Home's Scores card (SimpleScores.tsx) now draws the band counts, closing in, at risk and the scan line, and the other tiles' figures are no longer on Home]",
    "loader_or_api": "src/lib/data.ts:669-674 newest stock_scanner_runs row for job hourly_stock_scanner by started_at (any status)",
    "writer": "workers/stock_scanner/main.py:289 create_run + :307-309 finish_run(status=\"skipped\") on every cron outside 09:00-17:30 ET",
    "outside_source": "GitHub Actions cron :17 and :47",
@@ -335,7 +334,6 @@
    "files": [
     "src/components/AppShellClient.tsx",
     "src/lib/scan-freshness.ts",
-    "src/components/MetricStrip.tsx",
     "src/lib/data.ts",
     "workers/stock_scanner/main.py"
    ]
@@ -343,7 +341,7 @@
   {
    "id": "A19",
    "screen": "HOME MetricStrip Coverage tile and Scan tile detail count",
-   "component": "MetricStrip.tsx:108,189 formatNumber(latestRun.tickersScanned)",
+   "component": "MetricStrip.tsx:108,189 formatNumber(latestRun.tickersScanned) [MetricStrip.tsx retired 18 Dec 2026: the old Home tiles are gone; Home's Scores card (SimpleScores.tsx) now draws the band counts, closing in, at risk and the scan line, and the other tiles' figures are no longer on Home]",
    "loader_or_api": "data.ts:285 tickers_scanned ?? 0 from the newest stock_scanner_runs row",
    "writer": "main.py finish_run(tickers_scanned=...) ; skipped runs write 0",
    "outside_source": "none",
@@ -353,14 +351,13 @@
    "status": "BROKEN",
    "evidence": "Skipped runs finish with tickers_scanned default 0 (supabase_repo.py finish_run signature, main.py:309). Radar header counts data.signals.length (99, matching /api/names-scored count 99). Coverage 0 vs radar 99 whenever the newest run is a skip (from 17:30 ET to 09:00 ET and weekends).",
    "files": [
-    "src/components/MetricStrip.tsx",
     "src/lib/data.ts"
    ]
   },
   {
    "id": "A20",
    "screen": "HOME MetricStrip Cadence tile; shell badge timeframe",
-   "component": "MetricStrip.tsx:188 scanTimeframe(data) + detail \"Hourly · market hrs\"; AppShellClient.tsx:431-435",
+   "component": "MetricStrip.tsx:188 scanTimeframe(data) + detail \"Hourly · market hrs\"; AppShellClient.tsx:431-435 [MetricStrip.tsx retired 18 Dec 2026: the old Home tiles are gone; Home's Scores card (SimpleScores.tsx) now draws the band counts, closing in, at risk and the scan line, and the other tiles' figures are no longer on Home]",
    "loader_or_api": "src/lib/format.ts:60 -> latestRun.timeframe (\"1h\")",
    "writer": "stock_scanner_runs.timeframe",
    "outside_source": "none",
@@ -370,7 +367,6 @@
    "status": "BROKEN",
    "evidence": "Tile says \"1H / Hourly · market hrs\" but every score on Home, Radar and Ticker is recomputed on DAILY bars by applyLiveSignals (data.ts:698, live-signals.ts:71 interval=1d). The radar header says the opposite: \"scored on daily bars\" (src/app/radar/page.tsx:28). format.ts:140 scoreCadence also says \"Recomputed hourly.\" for live mode. CORRECTION 2026-12-10 (after the #306 check): mode of each observation. The tile was observed on Production signed out, where the base rows are samples and no worker row is on screen. Account mode was read in code only: the signal table, radar and ticker scores are the daily recompute (data.ts:718), but NOT every score: an account watchlist row reads the scanner's own score first (data.ts:477 signalScore = overlay.signal_score ?? signal.score), which is the 1h scan, and alerts come from the 1h scan. So 'every score ... is recomputed on daily bars' was too wide, and scoreCadence 'Recomputed hourly.' is right for the account watchlist page where it is used (src/app/watchlist/page.tsx:62,67). Side effect not filed in v3: on an account the same name can show one score on the watchlist (1h scan) and another on its ticker page (daily bars).",
    "files": [
-    "src/components/MetricStrip.tsx",
     "src/components/AppShellClient.tsx",
     "src/lib/format.ts"
    ]
@@ -449,7 +445,7 @@
   {
    "id": "A25",
    "screen": "RADAR Delta column, TICKER Score delta, HOME strongest Delta, MetricStrip Near/Worst/Risk",
-   "component": "SignalTable.tsx:335; TickerDetail.tsx:93; page.tsx:370; MetricStrip.tsx:122-171",
+   "component": "SignalTable.tsx:335; TickerDetail.tsx:93; page.tsx:370; MetricStrip.tsx:122-171 [MetricStrip.tsx retired 18 Dec 2026: the old Home tiles are gone; Home's Scores card (SimpleScores.tsx) now draws the band counts, closing in, at risk and the scan line, and the other tiles' figures are no longer on Home]",
    "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) scoreDelta = score(last daily bar) - score(previous daily bar)",
    "writer": "live-signals.ts:346",
    "outside_source": "Yahoo daily",
@@ -461,7 +457,6 @@
    "files": [
     "src/components/SignalTable.tsx",
     "src/components/TickerDetail.tsx",
-    "src/components/MetricStrip.tsx",
     "src/lib/data.ts",
     "src/lib/live-signals.ts"
    ]
@@ -520,7 +515,7 @@
   {
    "id": "A30",
    "screen": "HOME MetricStrip Strong / watch / risk tile",
-   "component": "MetricStrip.tsx:70-72,120",
+   "component": "MetricStrip.tsx:70-72,120 [MetricStrip.tsx retired 18 Dec 2026: the old Home tiles are gone; Home's Scores card (SimpleScores.tsx) now draws the band counts, closing in, at risk and the scan line, and the other tiles' figures are no longer on Home]",
    "loader_or_api": "getDashboardData signals",
    "writer": "live recompute",
    "outside_source": "Yahoo daily",
@@ -530,13 +525,13 @@
    "status": "READ-ONLY-CHECKED",
    "evidence": "Risk = invalidated + weakening (MetricStrip.tsx:72) vs radar Risk = weakening + invalidated + overextended (radar/page.tsx:18). Equal today only because the live recompute never emits overextended.",
    "files": [
-    "src/components/MetricStrip.tsx"
+    "src/components/simple/SimpleScores.tsx"
    ]
   },
   {
    "id": "A31",
    "screen": "HOME MetricStrip Setup / Runner-up / Worst tiles",
-   "component": "MetricStrip.tsx:74-79,147-171",
+   "component": "MetricStrip.tsx:74-79,147-171 [MetricStrip.tsx retired 18 Dec 2026: the old Home tiles are gone; Home's Scores card (SimpleScores.tsx) now draws the band counts, closing in, at risk and the scan line, and the other tiles' figures are no longer on Home]",
    "loader_or_api": "getDashboardData signals",
    "writer": "live recompute",
    "outside_source": "Yahoo daily",
@@ -546,7 +541,7 @@
    "status": "READ-ONLY-CHECKED",
    "evidence": "\"Worst\" = lowest scoreDelta (day-over-day), not a risk status; the tile is labelled Risk/Worst so a name can be \"Worst\" while its status is strong_setup (e.g. MSFT 80 strong, delta -20).",
    "files": [
-    "src/components/MetricStrip.tsx"
+    "src/components/simple/SimpleScores.tsx"
    ]
   },
   {

@@ -2,12 +2,10 @@
 /** A holding bought before a split must not read as a loss while the split history is still out. */
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({ NVDA: null }) }));
 
-import { MetricStrip } from '@/components/MetricStrip';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { computeGoalProgress } from '@/lib/goal';
 import { withSplits } from '@/lib/holding-splits-server';
@@ -15,14 +13,12 @@ import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashb
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { compareWithIndex } from '@/lib/portfolio-frame';
 import { bookTotals } from '@/lib/portfolio-totals';
-import type { DashboardData, PortfolioHolding } from '@/types/scanner';
+import type { PortfolioHolding } from '@/types/scanner';
 
 // 10 shares paid at the old price; today's price is restated for a 10-for-1 split.
 const record = [{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 481, purchaseDate: '2024-01-02' }];
 const build = (quote: LocalQuotes[string]) => buildLocalPortfolioHoldings(record, [], { NVDA: quote }, { awaitSplits: true });
 const alerts = (holdings: PortfolioHolding[]) => computePortfolioActions({ holdings }).map((a) => `${a.kind} ${a.title} ${a.detail}`).join(' ');
-const tiles = (portfolio: PortfolioHolding[]) =>
-  renderToStaticMarkup(createElement(MetricStrip, { data: { mode: 'solo', portfolio, signals: [], watchlist: [], latestRun: { timeframe: '1d' } } as unknown as DashboardData }));
 
 describe('until the splits are known', () => {
   it('shows the value, and no gain, percentage or loss alert', () => {
@@ -40,8 +36,6 @@ describe('until the splits are known', () => {
     const goal = computeGoalProgress({ equity: book.value, investedBasis: book.cost, uncostedValue: book.uncostedValue, noReturn: book.noGain });
     expect(goal.returnKnown).toBe(false);
     expect(goal.subline).toContain('Checking splits');
-    expect(tiles(holdings)).toContain('Reading splits');
-    expect(tiles(holdings)).not.toMatch(/-\d+\.\d%/);
   });
 
   it('draws the gain once the history is in', () => {
@@ -56,8 +50,6 @@ describe('until the splits are known', () => {
     expect(holdings[0]!.splitCheck).toBe('failed');
     expect(bookTotals(holdings).gainNote).toBe('Share splits could not be read for NVDA: value, weights and gain may not account for a split.');
     expect(alerts(holdings)).not.toContain('cut_loss');
-    expect(tiles(holdings)).toContain('Splits unread');
-    expect(tiles(holdings)).not.toMatch(/-\d+\.\d%/);
 
     const book = bookTotals(holdings);
     const goal = computeGoalProgress({ equity: book.value, investedBasis: book.cost, returnDoubted: book.doubted });
@@ -103,24 +95,18 @@ describe('largest holding and shares by name', () => {
     vi.unstubAllGlobals();
     return text;
   };
-  const largest = (holdings: PortfolioHolding[]) => tiles(holdings).split('Largest')[1]!.split('</p>').slice(0, 3).join(' ');
 
   it('names no largest and shows no shares while splits load', async () => {
-    expect(largest(book('pending'))).toContain('Reading splits');
-    expect(largest(book('pending'))).not.toMatch(/MSFT|\d%/);
     const text = await frame(book('pending'));
     expect(text).toContain('Checking splits');
     expect(text).not.toContain('76%');
   });
 
   it('marks both after a failed read', async () => {
-    expect(largest(book('failed'))).toContain('Splits unread');
-    expect(largest(book('failed'))).not.toMatch(/MSFT|NVDA|\d%/);
     expect(await frame(book('failed'))).toContain('split unchecked');
   });
 
   it('is unchanged once loaded', async () => {
-    expect(largest(book())).toMatch(/MSFT[\s\S]*76\.\d%/);
     const text = await frame(book());
     expect(text).toMatch(/MSFT[\s\S]*76\.4%/);
     expect(text).not.toMatch(/unchecked|Checking/);
