@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement, type ReactNode } from 'react';
+import type { WatchlistRow } from '@/types/scanner';
+import { demoDashboardData } from '@/lib/demo-data';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, prefetch, ...rest }: { href: string; children?: ReactNode; prefetch?: boolean }) =>
+    createElement('a', { href, 'data-prefetch': String(prefetch), ...rest }, children),
+}));
+
+import { SimpleNearLevels, nearLevelRows } from '@/components/simple/SimpleNearLevels';
+import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
+
+const base = demoDashboardData.watchlist[0];
+const row = (symbol: string, over: Partial<WatchlistRow>): WatchlistRow => ({ ...base, symbol, companyName: symbol, ...over });
+
+describe('Names near your price levels', () => {
+  it('lists names within the approaching distance either side, closest first, three at most', () => {
+    const rows = [
+      row('AAA', { targetBuyZone: 100, distanceToTarget: 4.2 }),
+      row('BBB', { targetBuyZone: 170, distanceToTarget: -1.1 }),
+      row('CCC', { targetBuyZone: 50, distanceToTarget: 9 }),
+      row('DDD', { targetBuyZone: 20, distanceToTarget: 0.2 }),
+      row('EEE', { targetBuyZone: 30, distanceToTarget: 2.5 }),
+    ];
+    expect(nearLevelRows(rows).map((r) => r.symbol)).toEqual(['DDD', 'BBB', 'EEE', 'AAA']);
+    const html = renderToStaticMarkup(<SimpleNearLevels rows={rows} />);
+    expect(html).toContain('Names near your price levels');
+    expect(html).toContain('1% below');
+    expect(html).toContain('At your level');
+    expect(html).toContain('3% above');
+    expect(html).not.toContain('AAA');
+    expect(html).not.toContain('CCC');
+  });
+
+  it('leaves out a level it cannot read, a name not scanned and a score-only rule', () => {
+    const rows = [
+      row('AAA', { targetBuyZone: 100, distanceToTarget: 1, levelUnchecked: true }),
+      row('BBB', { targetBuyZone: 100, distanceToTarget: 1, scanned: false }),
+      row('CCC', { targetBuyZone: null, distanceToTarget: 0 }),
+      row('DDD', { targetBuyZone: 100, distanceToTarget: Number.NaN }),
+    ];
+    expect(nearLevelRows(rows)).toEqual([]);
+    const html = renderToStaticMarkup(<SimpleNearLevels rows={rows} />);
+    expect(html).toContain('None near a level');
+    expect(html).toContain('href="/watchlist"');
+  });
+
+  it('marks the demo as sample and never prefetches a reader name', () => {
+    const html = renderToStaticMarkup(<SimpleNearLevels rows={[row('AAA', { targetBuyZone: 100, distanceToTarget: 1 })]} sample />);
+    expect(html).toContain('Sample');
+    expect(html).toContain('href="/tickers/AAA" data-prefetch="false"');
+  });
+});
+
+describe('What to check next', () => {
+  it('says what happened to a name, and never offers to buy, sell or hold', () => {
+    const html = renderToStaticMarkup(
+      <SimpleCheckNext
+        signals={[{ symbol: 'NVDA', companyName: 'NVIDIA', score: 82, status: 'strong_setup' }]}
+        portfolio={[{ symbol: 'TSLA', unrealisedPnl: -900, marketValue: 4100, riskState: 'elevated' }]}
+        watchlist={[{ symbol: 'AMD', triggerState: 'approaching' }]}
+      />,
+    );
+    expect(html).toContain('What to check next');
+    expect(html).toContain('TSLA');
+    expect(html).toContain('Against cost');
+    expect(html).toContain('NVDA');
+    expect(html).toContain('href="/tickers/NVDA" data-prefetch="false"');
+    expect(html).not.toMatch(/\b(buy|sell|hold)\b/i);
+    expect(html).not.toContain('Add to watchlist');
+  });
+
+  it('shows the header and one line when nothing is new', () => {
+    const html = renderToStaticMarkup(<SimpleCheckNext signals={[]} portfolio={[]} watchlist={[]} />);
+    expect(html).toContain('Nothing new');
+  });
+});

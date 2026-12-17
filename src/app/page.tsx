@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
-import { NextBestActions } from '@/components/NextBestActions';
+import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { AiOfferCard } from '@/components/AiOfferCard';
 import { ExecutiveStrip } from '@/components/ExecutiveStrip';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
@@ -14,7 +14,7 @@ import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { CatalystRadar } from '@/components/CatalystRadar';
 import { SignalEventsPanel } from '@/components/SignalEventsPanel';
-import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
+import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import type { SignalRow } from '@/types/scanner';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
@@ -174,7 +174,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const strongSignals = twinAffinity
     ? applyAffinityTiebreak(strongBase, (s) => s.score, (s) => affinityFor(s.symbol, twinAffinity))
     : strongBase;
-  const watchlistNearTrigger = [...data.watchlist].sort((a, b) => b.scoreDelta - a.scoreDelta).slice(0, 5);
   const portfolioRows = data.portfolio.slice(0, 4);
   const sigBySymbol = new Map(data.signals.map((s) => [s.symbol, s]));
   const bookSignals =
@@ -248,13 +247,13 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
     calmWidget('economy'),
-    { id: 'next-best', node: <NextBestActions signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
+    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'charts', node: <HoldingsMomentumBoard holdings={data.portfolio} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} /> },
     { id: 'signals', node: <SignalEventsPanel signals={data.signals} /> },
     { id: 'catalysts', node: <CatalystRadar /> },
-    { id: 'watchlist', node: <WatchlistTriggerBoard rows={watchlistNearTrigger} /> },
+    { id: 'watchlist', node: <SimpleNearLevels rows={data.watchlist} sample={data.mode === 'demo'} /> },
     {
       id: 'portfolio-exposure',
       node: (
