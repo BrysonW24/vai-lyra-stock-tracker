@@ -45,6 +45,7 @@ import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
+import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
@@ -189,6 +190,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'date-weather', node: <section className="terminal-panel rounded-panel px-4 py-1"><LocalContextBar /></section> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
+    { id: 'world', node: <HomeWorld /> },
     calmWidget('economy'),
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
