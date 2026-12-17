@@ -21,7 +21,9 @@ describe('row 499 tablet onboarding', () => {
     const profileAnswers = profile.container.querySelectorAll('button[aria-pressed]');
     expect(profileAnswers.length).toBeGreaterThan(20);
     for (const button of profileAnswers) {
-      expect(button.className, button.textContent ?? '').toContain('max-lg:min-h-[44px]');
+      const classes = button.className.split(' ');
+      // 44px below 1024px and on touch at any width; 28px with a mouse on a wide screen.
+      expect(classes, button.textContent ?? '').toEqual(expect.arrayContaining(['min-h-7', 'max-lg:min-h-11', '[@media(pointer:coarse)]:min-h-11']));
     }
     profile.unmount();
     const strategy = render(<StrategyPicker value={{ strategyId: getStrategyList()[0].id, overrides: {} }} onChange={() => {}} />);

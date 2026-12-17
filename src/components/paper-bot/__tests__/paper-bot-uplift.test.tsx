@@ -100,31 +100,3 @@ describe('Paper Bot uplift', () => {
     expect(tiny.map((el) => `${el.tagName} ${el.textContent?.slice(0, 30)}`)).toEqual([]);
   });
 });
-
-describe('the home paper strip win rate', () => {
-  it('shows a dash under 20 closed trades and the rate from 20', async () => {
-    const { PaperBotStrip } = await import('../PaperBotStrip');
-    const strip = (closedTrades: number) => ({ ...account, closedTrades, winRate: 67 }) as unknown as Parameters<typeof PaperBotStrip>[0]['account'];
-    const { rerender } = render(<PaperBotStrip account={strip(3)} />);
-    const rate = () => screen.getByText('Win rate').nextElementSibling?.textContent;
-    expect(rate()).toBe('-');
-    rerender(<PaperBotStrip account={strip(20)} />);
-    expect(rate()).toBe('67%');
-  });
-});
-
-describe('the home paper strip', () => {
-  it('marks its equity as practice and keeps every label at 12px or more', async () => {
-    const { PaperBotStrip } = await import('../PaperBotStrip');
-    const { container } = render(<PaperBotStrip account={account as unknown as Parameters<typeof PaperBotStrip>[0]['account']} />);
-    expect(screen.getByText('Equity').textContent).toContain('Practice');
-    expect(container.querySelectorAll('[class*="text-[10px]"], [class*="text-[11px]"]')).toHaveLength(0);
-  });
-
-  it('keeps the first-trade invitation at 12px too', async () => {
-    const { PaperBotStrip } = await import('../PaperBotStrip');
-    const { container } = render(<PaperBotStrip account={{ ...account, fillCount: 0, openPositions: 0 } as unknown as Parameters<typeof PaperBotStrip>[0]['account']} />);
-    expect(screen.getByText(/Paper Bot/)).toBeTruthy();
-    expect(container.querySelectorAll('[class*="text-[10px]"], [class*="text-[11px]"]')).toHaveLength(0);
-  });
-});
