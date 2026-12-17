@@ -14,8 +14,7 @@ import {
   capBandFor,
   domainOptions,
   DATA_SOURCES,
-  AVAILABILITY_LABEL,
-  AVAILABILITY_BLURB,
+  availabilityOf,
   getModel,
   verticalOptions,
   type LabConfig,
@@ -132,12 +131,15 @@ export function ConfigurePanel({
   onChange,
   onRun,
   running = false,
+  engineRan = false,
 }: {
   config: LabConfig;
   data: RunData;
   onChange: (patch: Partial<LabConfig>) => void;
   onRun: () => void;
   running?: boolean;
+  /** This site has a stored engine run, so the engine's models read as switched on. */
+  engineRan?: boolean;
 }) {
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [tickerInfo, setTickerInfo] = useState(false);
@@ -161,7 +163,7 @@ export function ConfigurePanel({
   const modelOptions: LabOption[] = LAB_MODELS.map((m) => ({
     value: m.key,
     label: m.name,
-    badge: { text: AVAILABILITY_LABEL[m.availability], tone: AVAIL_TONE[m.availability] },
+    badge: { text: availabilityOf(m, engineRan).label, tone: AVAIL_TONE[availabilityOf(m, engineRan).tone] },
   }));
 
   const outcomeOptions: LabOption[] = model.outcomes.map((o) => ({
@@ -253,7 +255,7 @@ export function ConfigurePanel({
             close();
           }}
         />
-        <p className="mt-3 text-xs text-ink-3">{AVAILABILITY_BLURB[model.availability]}</p>
+        <p className="mt-3 text-xs text-ink-3">{availabilityOf(model, engineRan).blurb}</p>
       </Sheet>
 
       <Sheet open={sheet === 'outcome'} title="Outcome" onClose={close}>
@@ -423,10 +425,10 @@ function refineParts(config: LabConfig): string[] {
   return parts;
 }
 
-export function AboutModel({ model, engineVersion }: { model: LabModel; engineVersion: string }) {
+export function AboutModel({ model, engineVersion, engineRan = false }: { model: LabModel; engineVersion: string; engineRan?: boolean }) {
   return (
     <div className="space-y-3">
-      <p className="text-sub text-ink-2">{AVAILABILITY_BLURB[model.availability]}</p>
+      <p className="text-sub text-ink-2">{availabilityOf(model, engineRan).blurb}</p>
       <dl className="space-y-2 text-sub">
         <Row k="Predicts" v={model.predicts} />
         <Row k="Horizon" v={model.horizon} />

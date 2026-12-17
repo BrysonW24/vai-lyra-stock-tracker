@@ -200,9 +200,16 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
 
   const bottom = 'pb-[calc(env(safe-area-inset-bottom)+6rem)] xl:pb-10';
 
-  // What the engine is today. It is off (EMERGING_WINNER_HAS_RUN), so nothing here says it scans. It
-  // shows on the sub-pages too, as the old banner sat above every tab.
-  const notice = (
+  // What the engine is on this site, read from its stored runs: a finished run means it has scored real
+  // companies here; none means built, not switched on; a failed read says only that it could not be read.
+  // It shows on the sub-pages too, as the old banner sat above every tab.
+  const engineRan = !ew.demo && !ew.unavailable && !ew.empty;
+  const lastRun = ew.generated_at ? new Date(ew.generated_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+  const notice = ew.unavailable ? (
+    <Notice kind="caution" headline="The engine's runs could not be read" lines={[engineNote]} />
+  ) : engineRan ? (
+    <Notice kind="info" headline="Switched on" lines={['It has scored real companies and logged them.', lastRun ? `The latest finished run is from ${lastRun}.` : 'A finished run is stored.']} />
+  ) : (
     <Notice
       kind="caution"
       headline="Built, not switched on"
@@ -221,7 +228,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
           />
         </div>
         <div className="mb-3">{notice}</div>
-        {view === 'previous' ? <PreviousRuns onReplay={onReplay} /> : <ModelsView titled={false} />}
+        {view === 'previous' ? <PreviousRuns onReplay={onReplay} /> : <ModelsView titled={false} engineRan={engineRan} />}
       </div>
     );
   }
@@ -230,7 +237,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     <div className="space-y-3">
       {notice}
 
-      <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} running={phase === 'running'} />
+      <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} running={phase === 'running'} engineRan={engineRan} />
 
       <ListCard label="More about the models">
         <MenuRow name="Previous runs" onOpen={() => openView('previous')} />
@@ -298,7 +305,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
       ) : null}
 
       <Sheet open={whyOpen} title={`Why ${model.name}?`} onClose={() => setWhyOpen(false)}>
-        <AboutModel model={model} engineVersion={ew.engine_version} />
+        <AboutModel model={model} engineVersion={ew.engine_version} engineRan={engineRan} />
       </Sheet>
 
       <Sheet open={howOpen} title="How it works" onClose={() => setHowOpen(false)}>
