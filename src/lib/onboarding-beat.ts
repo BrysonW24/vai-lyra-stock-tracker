@@ -40,6 +40,8 @@ interface SaveBeatOptions {
   untouched?: boolean;
   /** The alert choices as the question opened, to tell whether this visit moved the alert mode. */
   openedAlerts?: AlertPreferences;
+  /** Told the saved status word when the account kept a muted, quiet, custom or briefs-only choice: no mode is sent to the account then. */
+  onKeptAlertChoice?: (status: string) => void;
 }
 
 const upper = (symbol: string) => symbol.toUpperCase().trim();
@@ -54,13 +56,14 @@ async function post(url: string, body: unknown, duplicatePattern?: RegExp): Prom
   }
 }
 
-async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<string>): Promise<string[]> {
+async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<string>, onKept?: (status: string) => void): Promise<string[]> {
   if (beat === 'profile' || beat === 'capital' || beat === 'alerts' || beat === 'strategy') {
     const result = await syncOperatorProfile(beat === 'profile' ? state.profile : undefined, undefined, {
       capital: beat === 'capital' ? (state.capital ?? {}) : undefined,
       alerts: beat === 'alerts' ? state.alerts : undefined,
       strategy: beat === 'strategy' ? state.strategy : undefined,
     });
+    if (beat === 'alerts' && result.ok && result.keptAlertChoice) onKept?.(result.alertStatus ?? '');
     const named = beat === 'alerts' ? 'alert preferences' : beat === 'strategy' ? 'strategy' : beat;
     return result.ok || result.demo ? [] : [`your ${named}`];
   }
@@ -204,7 +207,11 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
 /** Returns what did not save, in the words shown to the user. Empty means it all landed. */
 export async function saveOnboardingBeat(beat: Beat, state: OnboardingState, options: SaveBeatOptions): Promise<string[]> {
   if (options.untouched && (beat === 'capital' || beat === 'alerts')) return [];
-  const failed = options.demoTour ? [] : await saveToAccount(beat, state, options.added);
+  let kept = false;
+  const failed = options.demoTour ? [] : await saveToAccount(beat, state, options.added, (status) => {
+    kept = true;
+    options.onKeptAlertChoice?.(status);
+  });
   if (options.localMode) failed.push(...saveToDevice(beat, state, options.demoTour));
 
   if (beat === 'alerts' && state.alerts) {
@@ -220,7 +227,8 @@ export async function saveOnboardingBeat(beat: Beat, state: OnboardingState, opt
     // A mode already on this device (Muted from the top bar, say) stands unless this visit's choices
     // move the alerts to a different one. Solo's screen offers no choice, so it never moves it.
     const keepsSavedMode = hasStoredAlertPrefs() && modeOf(options.openedAlerts ?? state.alerts) === mode;
-    if (!keepsSavedMode && !saveAlertPrefsWithStatus({ mode }) && options.localMode) failed.push('your alert preferences on this device');
+    // A choice the account kept is not written over, by this visit or on this device.
+    if (!keepsSavedMode && !kept && !saveAlertPrefsWithStatus({ mode }) && options.localMode) failed.push('your alert preferences on this device');
   }
   return failed;
 }

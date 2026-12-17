@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
       if (currencyError) return NextResponse.json({ ok: false, error: 'Could not save your currency.' }, { status: 400 });
     }
 
-    // True when a first run met a saved mute, quiet, custom or briefs-only choice and left it as it was.
+    // True when a save that sent alerts met a saved mute, quiet, custom or briefs-only choice and left the mode as it was.
     let keptAlertChoice = false;
     // The one word for the saved status (src/lib/alert-status.ts), so the finish says what Home and Notifications say.
     let keptStatus: AlertStatusWord | null = null;
@@ -185,7 +185,8 @@ export async function POST(request: NextRequest) {
       const choiceSaved = saved.mute_all === true || saved.alert_mode === 'quiet' || saved.alert_mode === 'muted' || saved.alert_mode === 'custom' || saved.frequency === 'briefings_only';
       // Untouched: no row, or the sign-up row (frequency null or 'hourly'). A saved 'daily' or other frequency is the reader's.
       const untouched = !choiceSaved && (!saved.frequency || saved.frequency === 'hourly');
-      keptAlertChoice = body.firstAlerts === true && choiceSaved;
+      // Any save that sends alerts over a saved choice: the client then writes no mode of its own either.
+      keptAlertChoice = choiceSaved;
       if (keptAlertChoice) keptStatus = alertStatus(alertFactsFromRow(savedRow.data as AlertStatusRow | null, DEFAULT_NOTIFICATION_PREFERENCES)).word;
       const a = body.alerts;
       const { error: alertsError } = await supabase

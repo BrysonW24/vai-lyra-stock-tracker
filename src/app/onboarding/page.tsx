@@ -431,6 +431,8 @@ export default function OnboardingPage() {
     }
   }, [hydrated, state, currentStep, phase]);
 
+  if (alertsKept !== null) return <AlertsKeptNotice status={alertsKept} onDone={() => router.replace('/')} />;
+
   if (hydrated && changing) {
     return <ChangeSetupMenu soloMode={!isSupabaseConfigured()} />;
   }
@@ -620,7 +622,9 @@ export default function OnboardingPage() {
       delete capital.baseCurrency;
       toSave = { ...state, capital };
     }
+    const kept: { word: string | null } = { word: null };
     const failed = await saveOnboardingBeat(beat, toSave, {
+      onKeptAlertChoice: (status) => { kept.word = status; },
       localMode,
       demoTour,
       added: addedHoldings.current,
@@ -639,6 +643,10 @@ export default function OnboardingPage() {
     markSetupAnswered(beat);
     logActivation('beat_completed', { step: currentStep });
     const next = onlyThisBeat.current ? undefined : NEXT_BEAT[beat];
+    if (kept.word !== null) {
+      setAlertsKept(kept.word);
+      return;
+    }
     if (!next) {
       router.replace('/');
       return;
@@ -1211,8 +1219,6 @@ export default function OnboardingPage() {
       </main>
     );
   }
-
-  if (alertsKept !== null) return <AlertsKeptNotice status={alertsKept} onDone={() => router.replace('/')} />;
 
   if (!singleBeat && state.firstQuestion !== undefined && phase === 'questionnaire') {
     const device = !isSupabaseConfigured() || onDemoTour();

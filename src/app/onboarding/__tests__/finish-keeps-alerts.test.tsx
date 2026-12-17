@@ -69,12 +69,13 @@ async function finishWithNamesOn() {
 describe('finishing setup over a saved alert choice', () => {
   it.each([
     ['Alerts off', /Your alerts are still off, as you left them/],
-    ['Briefs only', /You are still on Briefs only, as you left them/],
+    ['Briefs only', /You are still on briefs only, as you set it/],
     ['Alerts on', /Your alerts stay as you set them/],
   ])('with a saved %s it says so, links to Notifications, and saves no live mode on the device', async (word, sentence) => {
     kept = word;
     await finishWithNamesOn();
     expect(await screen.findByText(sentence)).toBeTruthy();
+    expect(screen.getByText('You can change this in Notifications.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open Notifications' }).getAttribute('href')).toBe('/account/notifications');
     expect(replace).not.toHaveBeenCalled();
     expect(calls.find((call) => call.url === '/api/onboarding')?.body.firstAlerts).toBe(true);
@@ -88,5 +89,37 @@ describe('finishing setup over a saved alert choice', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(screen.queryByText(/as you left them|as you set them/)).toBeNull();
     expect(window.localStorage.getItem('lyra.alertPrefs') ?? '').toContain('live');
+  });
+});
+
+describe('the detailed alerts step over a saved choice', () => {
+  const open = () => {
+    window.history.replaceState(null, '', '/onboarding?beat=alerts&only=1');
+    render(<OnboardingPage />);
+  };
+  const flip = async () => {
+    fireEvent.click(await screen.findByRole('switch', { name: /Strong setup/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  };
+  const accountMode = () => calls.filter((call) => call.url === '/api/notifications' && 'alertMode' in ((call.body.preferences as Record<string, unknown>) ?? {}));
+
+  it.each([
+    ['Alerts off', /Your alerts are still off, as you left them/],
+    ['Briefs only', /You are still on briefs only, as you set it/],
+  ])('a saved %s account that turns names on is not switched to live, and is told', async (word, sentence) => {
+    kept = word;
+    open();
+    await flip();
+    expect(await screen.findByText(sentence)).toBeTruthy();
+    expect(calls.find((call) => call.url === '/api/onboarding')?.body.alerts).toBeTruthy();
+    expect(accountMode()).toEqual([]);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('an account with no saved choice still sends its mode, and goes Home', async () => {
+    open();
+    await flip();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(accountMode().length).toBeGreaterThan(0);
   });
 });
