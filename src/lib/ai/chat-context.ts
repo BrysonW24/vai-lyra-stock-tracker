@@ -4,7 +4,7 @@
  * into a compact CONTEXT block for the copilot, and derives a response tone from the user's
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
-import { isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } from '@/lib/portfolio-totals';
+import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } from '@/lib/portfolio-totals';
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
@@ -385,7 +385,7 @@ export function buildGrounding(
       const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
       const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
-      const value = cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, h.currency)} (${gain})`;
+      const value = cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`;
       lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, ${scorePhrase(sig.score, sig.scoreDelta)}, ${plainStatus(sig.status)}` : ''}`);
     }
   } else {
