@@ -22,10 +22,8 @@ export default async function CalendarPage() {
       <div className="grid min-w-0 grid-cols-1 gap-[12px] pb-28 xl:pb-6">
         <PageHeader title="Calendar" sub="What is coming, by date" />
         {calendar.unavailable ? (
-          <>
-            <DataUnavailable what="the calendar" />
-            <form action="/calendar" method="get"><button type="submit" className="inline-flex min-h-11 items-center justify-center text-body font-medium text-blue-info">Try again</button></form>
-          </>
+          // The shared stand-in carries its own full-width Try again, so the page adds none.
+          <DataUnavailable what="the calendar" />
         ) : (calendar.source === 'live' && calendar.events.length === 0) || (calendar.source === 'sample' && data.mode !== 'demo') ? (
           // Solo has no synced calendar: the sample set (made-up dates) is shown on the demo tour only.
           <NothingSyncedYet what="upcoming events" />

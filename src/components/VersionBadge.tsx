@@ -19,17 +19,20 @@ export function VersionBadge({
   // white are literal on purpose (blue-tint turns pale when the app is in light).
   const styles =
     variant === 'light'
-      ? 'border-[#0e1e3a]/15 bg-white/60 text-[#0e1e3a] hover:border-blue/40'
-      : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair';
+      ? 'border-[#0e1e3a]/15 bg-white/60 text-[#0e1e3a] group-hover:border-blue/40'
+      : 'border-line-strong bg-panel text-ink-2 group-hover:border-line-hair';
   return (
+    // The link is 44px tall so it is easy to tap; the pill inside keeps its small look.
     <Link
       href="/whats-new"
       title={`Released ${formatVersionDate(APP_VERSION_DATE)} - see what's new`}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs tracking-wide transition ${styles} ${className}`}
+      className={`group inline-flex min-h-11 items-center ${className}`}
     >
-      <span className={variant === 'light' ? 'text-blue' : 'text-positive'}>●</span>
-      v{APP_VERSION}
-      {showDate && <span className="opacity-60">· {formatVersionDate(APP_VERSION_DATE)}</span>}
+      <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs tracking-wide transition ${styles}`}>
+        <span className={variant === 'light' ? 'text-blue' : 'text-positive'}>●</span>
+        v{APP_VERSION}
+        {showDate && <span className="opacity-60">· {formatVersionDate(APP_VERSION_DATE)}</span>}
+      </span>
     </Link>
   );
 }

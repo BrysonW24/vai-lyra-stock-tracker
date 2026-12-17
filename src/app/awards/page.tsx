@@ -16,10 +16,11 @@ export default async function AwardsPage() {
 
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
-        <PageHeader title="Gov Awards" sub="Contracts that name tracked companies" />
+      <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
+        <PageHeader title="Gov Awards" sub="Contracts that name scanned companies" />
         <GovAwardsView
           companies={Object.fromEntries(data.signals.map((s) => [s.symbol, s.companyName]))}
+          industries={Object.fromEntries(data.tickers.filter((t) => t.industry).map((t) => [t.symbol, t.industry]))}
           themes={Object.fromEntries(getThemes().map((theme) => [theme.slug, theme.name]))}
           awards={awards.awards}
           source={awards.source}
