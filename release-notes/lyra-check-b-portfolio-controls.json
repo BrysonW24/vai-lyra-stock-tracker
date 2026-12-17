@@ -1,0 +1,8 @@
+{
+  "title": "Plan fields on Portfolio are a full 44px on touch",
+  "highlights": [
+    "The text boxes and buttons in a holding's plan now reach 44px on a phone or a touch tablet.",
+    "With a mouse they stay compact at 28px."
+  ],
+  "bump": "patch"
+}

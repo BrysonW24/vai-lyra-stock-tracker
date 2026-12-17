@@ -1,4 +1,5 @@
-/** The one place the AI reads listings from: the stored table, the way /ipos reads it. Server only. */
+/** The one place the AI reads listings and dated events from: the stored tables, the way /ipos and /calendar read them. Server only. */
+import { getCalendarEventsLive, type CalendarDataset } from '@/lib/calendar-live';
 import { getIposLive, type IpoDataset } from '@/lib/ipos-live';
 
 /** A listings read that cannot wait: the chat does not hold an answer for a slow table. */
@@ -10,5 +11,14 @@ export async function readIposForAi(now: Date = new Date()): Promise<IpoDataset>
   return Promise.race([
     getIposLive(now).catch(() => gone),
     new Promise<IpoDataset>((resolve) => setTimeout(() => resolve(gone), READ_MS)),
+  ]);
+}
+
+/** The stored calendar the AI reads, or "could not be read" if it took too long or failed. */
+export async function readCalendarForAi(now: Date = new Date()): Promise<CalendarDataset> {
+  const gone: CalendarDataset = { events: [], source: 'live', updatedAt: null, unavailable: true };
+  return Promise.race([
+    getCalendarEventsLive(now).catch(() => gone),
+    new Promise<CalendarDataset>((resolve) => setTimeout(() => resolve(gone), READ_MS)),
   ]);
 }

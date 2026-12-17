@@ -6,6 +6,7 @@ import { SimpleAsk, askCostLines } from '@/components/simple/SimpleAsk';
 import { SimpleDateWeather } from '@/components/simple/SimpleDateWeather';
 import { SimplePractice, practiceChange } from '@/components/simple/SimplePractice';
 import { SimpleTip, tipIndexFor } from '@/components/simple/SimpleTip';
+import { loadAi, saveAi } from '@/lib/account';
 import { FINANCE_FACTS } from '@/lib/finance-facts';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import { emptyPaperAccountSummary, type PaperAccountSummary } from '@/lib/trading/paper-account-store';
@@ -75,6 +76,31 @@ describe('Ask Lyra - the way to a key', () => {
     await act(async () => {});
     expect(screen.queryByRole('button', { name: 'Ask Lyra' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Add your own key' }).getAttribute('href')).toBe('/account/ai#own-key');
+  });
+});
+
+describe('Ask Lyra - a saved key and the wait', () => {
+  const NONE = { ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false, answersFrom: 'none' };
+
+  it('counts a key the reader saved as able to answer, and never prints it', async () => {
+    saveAi({ ...loadAi(), provider: 'openai', mode: 'byo', apiKey: 'sk-secret-123456' });
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => NONE })));
+    const { container } = render(<SimpleAsk />);
+    await act(async () => {});
+    expect(loadAi().apiKey).toBe('sk-secret-123456');
+    expect(screen.getByRole('button', { name: 'Ask Lyra' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add your own key' })).toBeNull();
+    expect(container.textContent).toContain('the key you saved');
+    expect(container.textContent).not.toContain('sk-secret');
+    window.localStorage.clear();
+  });
+
+  it('shows no key button and no cost words while the status is still being read', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const { container } = render(<SimpleAsk />);
+    await act(async () => {});
+    expect(screen.queryByRole('link', { name: 'Add your own key' })).toBeNull();
+    expect(container.querySelector('[data-ask-cost]')).toBeNull();
   });
 });
 

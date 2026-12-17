@@ -66,3 +66,9 @@ export function sanitiseSoloContext(input: unknown): SoloDeviceContext | null {
 
   return { holdings, watchlist, ...(capital ? { capital } : {}) };
 }
+
+/** The held and watched names in a device book the reader sent; none when they withheld it or sent nothing. */
+export function deviceBookNames(context: SoloDeviceContext | null | undefined): string[] {
+  if (!context || context.withheld) return [];
+  return [...context.holdings.map((holding) => holding.symbol), ...context.watchlist.map((row) => row.symbol)];
+}
