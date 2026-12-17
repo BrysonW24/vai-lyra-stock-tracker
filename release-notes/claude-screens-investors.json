@@ -1,7 +1,0 @@
-{
-  "title": "Well-known investors: a manager opens in a sheet, and the stat tiles are a plain line",
-  "highlights": [
-    "Each manager is one row with its move count; opening it shows its filing dates, the moves as a list and the option lines apart, in a sheet instead of the old table.",
-    "The three stat tiles are now one line: filings read, new positions and small caps held."
-  ]
-}

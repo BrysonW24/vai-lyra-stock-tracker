@@ -1,8 +1,0 @@
-{
-  "title": "The model run steps read in plain words",
-  "highlights": [
-    "The six run steps are numbered and named in plain words, without the M1 to M6 codes.",
-    "A run on the bundled example set is headed Run, sample set, and each name it lists is tagged Sample."
-  ],
-  "bump": "patch"
-}
