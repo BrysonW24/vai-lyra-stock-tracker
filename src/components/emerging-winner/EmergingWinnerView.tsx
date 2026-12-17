@@ -293,12 +293,17 @@ function isUnclassified(archetype: string): boolean {
   return archetype.startsWith('Unclassified');
 }
 
-/** What the ranking takes into account, in plain words. */
-const RANKED_BY_WORDS = [
-  'Ranked by priority: how close the name is to past winners, how sure the model is, the risk checks, how fresh its catalyst is and its place in your book.',
-  'Likeness to past winners is shown beside it.',
-].join(' ');
-const UNTYPED_WORDS = 'These names are not sorted into types yet, because the model that does it has not been trained.';
+/** What the ranking takes into account, named from the signals the run actually had: one that is "unavailable" is not used, so it is not claimed. */
+export function rankedByWords(rows: EmergingWinnerResult[]): string {
+  const has = (key: string) => rows.some((r) => typeof r.ranking_signals?.[key] === 'number');
+  const parts = ['how close the name is to past winners', 'how sure the model is'];
+  if (has('catalyst_freshness')) parts.push('how fresh its catalyst is');
+  if (has('portfolio_relevance')) parts.push("its place in your book");
+  parts.push('its risk checks');
+  const last = parts.pop();
+  return `Ranked by ${parts.join(', ')} and ${last}.`;
+}
+const UNTYPED_WORDS = "Lyra's rules didn't find a type for names without one.";
 
 /** One ranked name: a compact row that opens in place. A name the risk gates held back keeps a dashed edge and says the first gate it failed. */
 function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWinnerResult; name?: string; demo: boolean; open: boolean; onToggle: () => void }) {
@@ -474,7 +479,7 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
 
       {ranked.length > 0 && (
         <div className="space-y-1 text-sub text-ink-2">
-          <p>{RANKED_BY_WORDS}</p>
+          <p>{rankedByWords(ranked)}</p>
           {ranked.some((r) => isUnclassified(r.archetype)) ? <p>{UNTYPED_WORDS}</p> : null}
         </div>
       )}

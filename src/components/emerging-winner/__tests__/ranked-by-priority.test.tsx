@@ -8,7 +8,7 @@ vi.mock('next/link', () => ({
   default: ({ href, children, prefetch: _prefetch, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a>,
 }));
 
-import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
+import { EmergingWinnerView, rankedByWords } from '@/components/emerging-winner/EmergingWinnerView';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
 
@@ -16,7 +16,7 @@ afterEach(cleanup);
 
 const UNTYPED = 'Unclassified (learned archetype model not yet trained)';
 const base = DEMO_QUEUE.queue[0];
-const row = (symbol: string, priority: number, similarity: number) => ({ ...base, symbol, priority_score: priority, winner_similarity: similarity, archetype: UNTYPED, surfaced: true });
+const row = (symbol: string, priority: number, similarity: number) => ({ ...base, symbol, priority_score: priority, winner_similarity: similarity, archetype: UNTYPED, surfaced: true, ranking_signals: { catalyst_freshness: "unavailable" as const, portfolio_relevance: "unavailable" as const } });
 const queue: EmergingWinnerQueue = {
   ...DEMO_QUEUE, demo: false, generated_at: '2026-12-01T20:00:00Z', engine_version: 'ew-test',
   queue: [row('PNFP', 47.8, 59.5), row('QNT', 37.8, 54.1), row('MAIR', 35.9, 34.9)],
@@ -29,11 +29,17 @@ describe('Rising names ranking', () => {
     expect(text.indexOf('PNFP')).toBeLessThan(text.indexOf('QNT'));
     expect(text).toMatch(/PNFP[\s\S]*?48[\s\S]*?priority[\s\S]*?likeness 60/);
     expect(text).toMatch(/MAIR[\s\S]*?36[\s\S]*?priority[\s\S]*?likeness 35/);
-    expect(screen.getByText(/Ranked by priority: how close the name is to past winners/)).toBeTruthy();
+    expect(screen.getByText('Ranked by how close the name is to past winners, how sure the model is and its risk checks.')).toBeTruthy();
   });
   it('says an unassigned type once, not on every row', () => {
     const { container } = render(<EmergingWinnerView queue={queue} />);
     expect(container.textContent).not.toContain('Unclassified');
-    expect(screen.getAllByText(/not sorted into types yet/)).toHaveLength(1);
+    expect(screen.getAllByText("Lyra's rules didn't find a type for names without one.")).toHaveLength(1);
+  });
+  it('names only the signals the run had', () => {
+    const withBoth = [{ ...base, ranking_signals: { catalyst_freshness: 60, portfolio_relevance: 40 } }] as never;
+    expect(rankedByWords(withBoth)).toBe("Ranked by how close the name is to past winners, how sure the model is, how fresh its catalyst is, its place in your book and its risk checks.");
+    const none = [{ ...base, ranking_signals: { catalyst_freshness: 'unavailable', portfolio_relevance: 'unavailable' } }] as never;
+    expect(rankedByWords(none)).toBe('Ranked by how close the name is to past winners, how sure the model is and its risk checks.');
   });
 });
