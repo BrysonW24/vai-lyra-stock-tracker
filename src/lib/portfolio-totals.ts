@@ -1,5 +1,5 @@
 import { formatCurrency, formatPercent, toneClass } from '@/lib/format';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /**
@@ -19,8 +19,8 @@ export interface CurrencyTotal {
   cost: number;
 }
 
-/** The currency a holding is in: its own code, else its listing (.AX is AUD, a plain symbol USD), never a blanket default. */
-export const currencyOf = (holding: { symbol?: string; currency?: string }) => currencyForSymbol(holding.symbol ?? '', holding.currency);
+/** The currency a holding is in: its own code, else its listing (.AX is AUD, a plain US symbol USD); any other name is 'unknown', a group of its own that is never added to dollars. */
+export const currencyOf = (holding: { symbol?: string; currency?: string }) => tradeCurrency(holding.symbol ?? '', holding.currency);
 /** What was paid for a holding, fees included: the same cost the book's gain is measured on. */
 export const costOf = (holding: PortfolioHolding) => holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0);
 
@@ -277,12 +277,15 @@ export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHol
   });
 }
 
+/** " of AUD" after a weight within one currency; nothing when Lyra cannot tell which, so no "of unknown". */
+const ofCurrency = (holding: { symbol?: string; currency?: string }) => (currencyOf(holding) === 'unknown' ? '' : ` of ${currencyOf(holding)}`);
+
 /** The weight as shown: "40.0%", or "62.0% of USD" when two currencies are held, or "-". */
 export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | 'currencyWeight' | 'currency'> & { symbol?: string } & { splitCheck?: PortfolioHolding['splitCheck'] }): string {
   // A weight is a share of value, and value is not known until the split check is.
   if (holding.splitCheck) return holding.splitCheck === 'pending' ? 'Checking splits' : 'split unchecked';
   const own = holding.currencyWeight;
-  return own !== undefined && Number.isFinite(own) ? `${formatPercent(own)} of ${currencyOf(holding)}` : formatPercent(holding.portfolioWeight);
+  return own !== undefined && Number.isFinite(own) ? `${formatPercent(own)}${ofCurrency(holding)}` : formatPercent(holding.portfolioWeight);
 }
 
 /**
@@ -292,6 +295,6 @@ export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | '
 export function rowWeightText(holding: Parameters<typeof weightText>[0]): string {
   if (holding.splitCheck) return weightText(holding);
   const own = holding.currencyWeight;
-  if (own !== undefined && Number.isFinite(own)) return `${formatPercent(own, 0)} of ${currencyOf(holding)}`;
+  if (own !== undefined && Number.isFinite(own)) return `${formatPercent(own, 0)}${ofCurrency(holding)}`;
   return Number.isFinite(holding.portfolioWeight) ? `${formatPercent(holding.portfolioWeight, 0)} of book` : weightText(holding);
 }

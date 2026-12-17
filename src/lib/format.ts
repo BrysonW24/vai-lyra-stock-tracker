@@ -42,6 +42,10 @@ export function formatCurrency(value: number, currency = 'USD'): string {
   if (!Number.isFinite(value)) {
     return '-';
   }
+  // A code Lyra could not tell ('unknown') is never made a dollar: it is a plain number.
+  if (!/^[A-Za-z]{3}$/.test(currency)) {
+    return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
 
   return value.toLocaleString('en-US', {
     style: 'currency',
