@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The positions are typed in by hand, and the tiles must count what is actually listed. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InvestorRadar } from '@/components/investors/InvestorRadar';
 import { getInvestors, type Investor } from '@/lib/world-radar';
@@ -15,34 +15,38 @@ const manager = (id: string, moves: Investor['moves']): Investor => ({
   moves,
 });
 
+/** A manager whose 13F was read, for the quarter to 30 Sep 2026. */
+const read = (id: string, moves: Investor['moves'], periodEnd = '2026-09-30'): Investor => ({ ...manager(id, moves), source: 'sec', periodEnd });
+
 const tile = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
 
 describe('InvestorRadar', () => {
   it('says the positions were entered by hand and the filings are delayed', () => {
     render(<InvestorRadar investors={getInvestors()} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.getByRole('note').textContent).toMatch(/not a live feed.*entered by hand/i);
-    expect(screen.getByText('Delayed filing data')).toBeTruthy();
+    expect(screen.getByText('Filings run up to 45 days late')).toBeTruthy();
   });
 
   it('counts new positions and small caps from the moves, and names shared symbols', () => {
     const investors = [
-      manager('a', [
+      read('a', [
         { symbol: 'AAA', name: 'Triple A', action: 'new' },
         { symbol: 'BBB', name: 'Triple B', action: 'hold' },
       ]),
-      manager('b', [{ symbol: 'AAA', name: 'Triple A', action: 'exit' }]),
+      read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'exit' }]),
     ];
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={['BBB']} />);
-    expect(tile('Managers tracked')).toBe('2');
+    expect(tile('Filings read')).toBe('2');
     expect(tile('New positions')).toBe('1');
     expect(tile('Small caps held')).toBe('1');
-    expect(screen.getByText('AAA x2')).toBeTruthy();
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Held by several' })).toBeTruthy();
     expect(screen.getAllByText('SMALL CAP')).toHaveLength(1);
   });
 
   it('says there is no overlap rather than leaving the section empty', () => {
-    render(<InvestorRadar investors={[manager('a', [])]} themesBySlug={{}} smallCapSymbols={[]} />);
-    expect(screen.getByText(/No symbol overlap/)).toBeTruthy();
+    render(<InvestorRadar investors={[read('a', [{ symbol: 'AAA', name: 'A', action: 'new' }]), read('b', [{ symbol: 'BBB', name: 'B', action: 'new' }])]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.getByText('No overlap this quarter')).toBeTruthy();
   });
 });
 
@@ -114,5 +118,70 @@ describe('InvestorRadar - the filing link', () => {
     render(<InvestorRadar investors={[sec({})]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.queryByTestId('filing-link')).toBeNull();
     expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
+  });
+});
+
+describe('InvestorRadar - page length', () => {
+  it('opens on five managers and Show all brings the rest', () => {
+    const investors = Array.from({ length: 8 }, (_, i) => manager(`m${i}`, []));
+    render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.getByText('Manager m4')).toBeTruthy();
+    expect(screen.queryByText('Manager m5')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
+    expect(screen.getByText('Manager m7')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+  });
+
+  it('keeps the whole delay and not-shown caveat on the page', () => {
+    render(<InvestorRadar investors={[manager('a', [])]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.getByText(/Research context, never copy-trading/)).toBeTruthy();
+  });
+});
+
+describe('InvestorRadar - Held by several counts only filings read for the same quarter', () => {
+  const shared = (id: string, periodEnd?: string) => read(id, [{ symbol: 'NVDA', name: 'Nvidia', action: 'increase' }], periodEnd);
+  const rows = (investors: Investor[]) => render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
+
+  it('counts N and M from filings read, names the quarter, and says how many filings were read', () => {
+    const typed = manager('typed', [{ symbol: 'NVDA', name: 'Nvidia', action: 'hold' }]);
+    rows([shared('a'), shared('b'), shared('c', '2026-06-30'), { ...typed, source: 'hand-typed', periodEnd: '2026-03-31' }]);
+    expect(screen.getByText('Quarter to 30 Sep 2026')).toBeTruthy();
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+    expect(screen.getByText('2 of 4 filings read.')).toBeTruthy();
+    expect(screen.getByText('1 manager is on a different quarter and left out.')).toBeTruthy();
+  });
+
+  it('labels a hand-typed manager with when it was entered', () => {
+    rows([{ ...manager('typed', []), source: 'hand-typed', periodEnd: '2026-03-31' }]);
+    expect(screen.getByText(/Entered by hand, March 2026/)).toBeTruthy();
+  });
+
+  it('says no filing has been read when every manager is hand-typed', () => {
+    rows([{ ...manager('typed', []), source: 'hand-typed' }]);
+    expect(screen.getByText('No filings read yet')).toBeTruthy();
+    expect(screen.queryByText('No overlap this quarter')).toBeNull();
+  });
+
+  it('is not "no overlap" when a filing listed no positions', () => {
+    rows([shared('a'), read('b', [])]);
+    expect(screen.getByText('Not enough positions read')).toBeTruthy();
+    expect(screen.queryByText('No overlap this quarter')).toBeNull();
+  });
+
+  it('says it cannot compare when only one filing was read for the quarter', () => {
+    rows([shared('a'), shared('b', '2026-06-30')]);
+    expect(screen.getByText('Not enough filings to compare')).toBeTruthy();
+  });
+
+  it('counts a row\'s M from filings that listed positions, not every filing read', () => {
+    rows([shared('a'), shared('b'), read('c', [])]);
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+  });
+
+  it('counts the tiles from official filings only, never from hand-typed entries', () => {
+    const typed = { ...manager('typed', [{ symbol: 'ZZZ', name: 'Z', action: 'new' }]), source: 'hand-typed' as const };
+    rows([read('a', [{ symbol: 'AAA', name: 'A', action: 'new' }]), typed]);
+    expect(tile('Filings read')).toBe('1');
+    expect(tile('New positions')).toBe('1');
   });
 });

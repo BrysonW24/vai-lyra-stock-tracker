@@ -1,8 +1,9 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Clock } from 'lucide-react';
 import { useState } from 'react';
 import { Segmented } from '@/components/ScreenKitForms';
+import { Action, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { SampleNote } from '@/components/SampleNote';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FILING_CAVEAT, type Investor, type InvestorAction } from '@/lib/world-radar';
@@ -42,6 +43,21 @@ const NOT_SHOWN: string[] = [
   'Timing - filings land up to 45 days after quarter end, and positions may have changed since.',
 ];
 
+/** "30 Sep 2026" and "March 2026": a day or a month written out, never 2026-09-30. Anything that is not a plain date stays as written. */
+function dayWritten(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const month = m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
+}
+function monthYear(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(iso);
+  const month = m ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m[2]) - 1] : undefined;
+  return m && month ? `${month} ${m[1]}` : iso;
+}
+
+/** Managers shown before "Show all". */
+const MANAGERS_TOP = 5;
+
 /**
  * Investor Radar - what tracked elite managers disclosed in their latest filings.
  * The point of this page is the overlap between disciplined money and small caps:
@@ -50,21 +66,34 @@ const NOT_SHOWN: string[] = [
  */
 export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: InvestorRadarProps) {
   const [view, setView] = useState<'manager' | 'shared'>('manager');
+  const [allManagers, setAllManagers] = useState(false);
   const smallCapSet = new Set(smallCapSymbols);
   // Hand-typed managers keep the "entered by hand" warning; a manager read from the SEC filing does not need it.
   const handTyped = investors.some((inv) => inv.source !== 'sec');
 
-  const newPositions = investors.reduce(
+  // The tiles count official filings only: a position typed by hand is not a filing.
+  const official = investors.filter((inv) => inv.source === 'sec');
+  const newPositions = official.reduce(
     (acc, inv) => acc + inv.moves.filter((m) => m.action === 'new').length,
     0,
   );
-  const smallCapMoves = investors.reduce(
+  const smallCapMoves = official.reduce(
     (acc, inv) => acc + inv.moves.filter((m) => smallCapSet.has(m.symbol)).length,
     0,
   );
 
+  // Filings are compared only within one quarter: the newest quarter most managers' read filings share.
+  // Hand-typed managers and filings for another quarter never count towards "N of M".
+  const read = investors.filter((inv) => inv.source === 'sec');
+  const quarterCounts = new Map<string, number>();
+  for (const inv of read) quarterCounts.set(inv.periodEnd, (quarterCounts.get(inv.periodEnd) ?? 0) + 1);
+  const quarter = [...quarterCounts.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? null;
+  const sameQuarter = read.filter((inv) => inv.periodEnd === quarter);
+  const olderCount = read.length - sameQuarter.length;
+  const withPositions = sameQuarter.filter((inv) => inv.moves.some((m) => m.symbol)).length;
+
   const holdersBySymbol = new Map<string, Set<string>>();
-  for (const inv of investors) {
+  for (const inv of sameQuarter) {
     for (const move of inv.moves) {
       if (!move.symbol) continue;
       const holders = holdersBySymbol.get(move.symbol) ?? new Set<string>();
@@ -74,7 +103,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
   }
   const convergence = [...holdersBySymbol.entries()]
     .filter(([, holders]) => holders.size >= 2)
-    .map(([symbol, holders]) => ({ symbol, count: holders.size }))
+    .map(([symbol, holders]) => ({ symbol, count: holders.size, name: sameQuarter.flatMap((inv) => inv.moves).find((m) => m.symbol === symbol)?.name ?? '' }))
     .sort((a, b) => b.count - a.count || a.symbol.localeCompare(b.symbol));
 
   return (
@@ -87,14 +116,11 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         </SampleNote>
       )}
 
-      <section className="rounded-cell border border-accent-border bg-accent-tint p-2.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Delayed filing data</p>
-        <p className="mt-1 text-xs leading-4 text-ink-2">{FILING_CAVEAT}</p>
-      </section>
+      <Notice kind="caution" icon={Clock} headline="Filings run up to 45 days late" lines={['Each shows a quarter end, not today.']} />
 
       <div className="grid grid-cols-3 gap-1.5">
         {([
-          ['Managers tracked', investors.length, 'text-ink'],
+          ['Filings read', official.length, 'text-ink'],
           ['New positions', newPositions, 'text-positive'],
           ['Small caps held', smallCapMoves, 'text-pending'],
         ] as const).map(([label, count, tone]) => (
@@ -105,22 +131,22 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         ))}
       </div>
 
-      {smallCapMoves === 0 && (
+      {official.length > 0 && smallCapMoves === 0 && (
         <p className="text-xs leading-snug text-ink-2">
-          None of these managers disclosed a small cap in their latest filing, so there is no overlap to show yet. The count is zero, not missing.
+          None of the filings read disclosed a small cap, so there is no overlap to show yet. The count is zero, not missing.
         </p>
       )}
 
       <Segmented label="View filings" value={view} onChange={setView}
-        options={[{ value: 'manager', label: 'By manager' }, { value: 'shared', label: 'Overlap' }]} />
+        options={[{ value: 'manager', label: 'Managers' }, { value: 'shared', label: 'Held by several' }]} />
       <div hidden={view !== 'manager'} className="space-y-2">
-        {investors.map((inv) => (
+        {(allManagers ? investors : investors.slice(0, MANAGERS_TOP)).map((inv) => (
           <details className="group terminal-panel rounded-panel px-3 open:pb-3" key={inv.id}>
             <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-semibold text-ink">{inv.name}</span>
                 <span className="block text-sub text-ink-3">{inv.firm}</span>
-                <span className="block text-xs text-ink-3">{inv.filingType} · {inv.periodEnd} · {inv.source === 'sec' ? 'SEC' : 'Entered by hand'}</span>
+                <span className="block text-xs text-ink-3">{inv.filingType} · {inv.periodEnd} · {inv.source === 'sec' ? 'SEC' : `Entered by hand, ${monthYear(inv.periodEnd)}`}</span>
               </span>
               <ChevronDown size={18} aria-hidden className="shrink-0 text-ink-3 group-open:rotate-180" />
             </summary>
@@ -220,31 +246,40 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             )}
           </details>
         ))}
+        {!allManagers && investors.length > MANAGERS_TOP && (
+          <Action quiet wide onClick={() => setAllManagers(true)}>
+            Show all {investors.length}
+          </Action>
+        )}
       </div>
 
-      <section hidden={view !== 'shared'} className="terminal-panel rounded-panel p-3">
-        <p className="text-xs uppercase tracking-[0.12em] text-ink-3">Across managers</p>
-        <p className="mt-1 text-xs leading-4 text-ink-2">
-          Symbols in two or more managers’ reports. A report can include a sale.
-        </p>
-        {convergence.length > 0 ? (
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {convergence.map(({ symbol, count }) => (
-              <span
-                className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-xs text-blue-info"
-                key={symbol}
-              >
-                {symbol} x{count}
-              </span>
+      <div hidden={view !== 'shared'} className="space-y-3">
+        {quarter ? <p className="text-sub font-semibold text-ink">Quarter to {dayWritten(quarter)}</p> : null}
+        {read.length === 0 ? (
+          <Notice headline="No filings read yet" lines={['Every manager here is entered by hand, so there is nothing to compare.']} />
+        ) : sameQuarter.length < 2 ? (
+          <Notice headline="Not enough filings to compare" lines={[`Only ${sameQuarter.length} filing for the quarter to ${dayWritten(quarter as string)} has been read.`]} />
+        ) : convergence.length > 0 ? (
+          <ListCard title="Held by several" label="Held by several managers">
+            {convergence.map(({ symbol, count, name }) => (
+              <PlainRow key={symbol} name={symbol} second={name || undefined} value={`${count} of ${withPositions}`} />
             ))}
-          </div>
+          </ListCard>
+        ) : withPositions < 2 ? (
+          <Notice headline="Not enough positions read" lines={['Fewer than two of these filings listed any positions.']} />
         ) : (
-          <p className="mt-1.5 text-xs text-ink-3">No symbol overlap across tracked managers this period.</p>
+          <Notice headline="No overlap this quarter" lines={['No name is held by more than one tracked manager.']} />
         )}
-      </section>
+        <p className="text-xs text-ink-3">{sameQuarter.length} of {investors.length} filings read.</p>
+        {olderCount > 0 && (
+          <p className="text-xs text-ink-3">{olderCount} {olderCount === 1 ? 'manager is' : 'managers are'} on a different quarter and left out.</p>
+        )}
+        <p className="text-xs text-ink-3">A report can include a sale.</p>
+      </div>
 
       <section className="terminal-panel rounded-panel p-3">
         <p className="text-xs uppercase tracking-[0.12em] text-ink-3">What 13F does not show</p>
+        <p className="mt-1.5 text-xs leading-4 text-ink-3">{FILING_CAVEAT}</p>
         <ul className="mt-1.5 space-y-1 text-xs leading-4 text-ink-3">
           {NOT_SHOWN.map((item) => (
             <li className="flex gap-1.5" key={item}>

@@ -1,5 +1,6 @@
 import { bookFor } from '@/lib/updates/book';
 import { PageHeader } from '@/components/ScreenKitForms';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { AppShell } from '@/components/AppShell';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink, safeSourceUrl } from '@/components/SourceLink';
@@ -36,7 +37,7 @@ export default async function SmartMoneyPage() {
             </ul>
           </section>
         )}
-        {read.status === 'unavailable' && <p className="text-sm text-ink-2">Finnhub headlines are unavailable.</p>}
+        {read.status === 'unavailable' && <DataUnavailable what="the latest headlines" />}
       </div>
     </AppShell>
   );

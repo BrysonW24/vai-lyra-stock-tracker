@@ -1,7 +1,0 @@
-{
-  "title": "A failed read looks the same everywhere",
-  "highlights": [
-    "When a page cannot load its data, it now says so in a red notice with a full-width Try again button.",
-    "The words are the same as before, and nothing out of date or made up is shown in its place."
-  ]
-}

@@ -12,7 +12,7 @@ import {
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, toneClass } from '@/lib/format';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
-import { Notice, SourceLine, Tag } from '@/components/ScreenKit';
+import { Notice, SourceLine, Tag, TextAction } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import {
@@ -241,6 +241,15 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       {input}
     </label>
   );
+  // The cash notice names Available cash, which sits behind More: open More and go to that box.
+  const openCash = () => {
+    setMore(true);
+    requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLInputElement>('input[aria-labelledby="simulation-available-cash"]');
+      input?.scrollIntoView?.({ block: 'center' });
+      input?.focus({ preventScroll: true });
+    });
+  };
   const finalBalance = compoundingData[compoundingData.length - 1]?.endBalance ?? availableCash;
 
   return (
@@ -328,11 +337,14 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 ))}
               </section>
               {tradeAmount > availableCash && (
-                <Notice
-                  kind="trouble"
-                  headline="Larger than your cash"
-                  lines={['This trade needs money you have not entered.', 'Its weight is over 100% of your cash.']}
-                />
+                <div>
+                  <Notice
+                    kind="trouble"
+                    headline="Larger than your cash"
+                    lines={['This trade needs money you have not entered.', 'Its weight is over 100% of your cash.']}
+                  />
+                  <TextAction label="Change Available cash" onClick={openCash} />
+                </div>
               )}
 
               {/* Three outcomes */}

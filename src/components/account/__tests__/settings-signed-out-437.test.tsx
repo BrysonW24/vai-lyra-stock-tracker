@@ -67,7 +67,7 @@ describe('the schedule, signed out (V4-073)', () => {
   it('says to sign in first, with a way to do it', async () => {
     render(<SchedulePicker />);
     const notice = await screen.findByTestId('schedule-signed-out');
-    expect(notice.textContent).toContain('Sign in to choose when Lyra writes to you.');
+    expect(notice.textContent!.replace(/\s+/g, ' ')).toContain('Sign in to choose when Lyra writes to you.');
     expect(within(notice).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     const morning = screen.getByLabelText('Morning');
     expect(notice.compareDocumentPosition(morning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -80,7 +80,7 @@ describe('the schedule, signed out (V4-073)', () => {
     const controls = [...container.querySelectorAll('button, input, select')] as HTMLElement[];
     expect(controls.length).toBeGreaterThan(15);
     expect(controls.filter((control) => !control.matches(':disabled')).map((control) => control.textContent || control.getAttribute('aria-label'))).toEqual([]);
-    expect((screen.getByRole('button', { name: 'Save schedule' }) as HTMLButtonElement).matches(':disabled')).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).matches(':disabled')).toBe(true);
   });
 
   it('offers a short list of hours, not 49 options', async () => {
@@ -104,7 +104,7 @@ describe('the schedule in Solo (V4-073)', () => {
     expect(screen.getByText('Solo does not send messages. You can save these preferences on this device.')).toBeTruthy();
     expect(screen.queryByText(/kept for an account/i)).toBeNull();
     expect((screen.getByLabelText('Morning') as HTMLSelectElement).matches(':disabled')).toBe(false);
-    expect((screen.getByRole('button', { name: 'Save schedule' }) as HTMLButtonElement).matches(':disabled')).toBe(false);
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).matches(':disabled')).toBe(false);
   });
 
   it('keeps a time saved earlier that is not on the short list, in order', async () => {

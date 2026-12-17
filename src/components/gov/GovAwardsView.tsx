@@ -141,7 +141,7 @@ export function GovAwardsView({
         <HeadlineFigure label="Awards on record" value={String(live.length)} note="Live: United States, from USAspending" />
       </div>
       {readStatus === 'partial' && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{coverage}, so some awards may be missing.</p>}
-      <div className="flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
+      <div className="no-scrollbar flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
         <Chips<'largest' | 'newest'> label="Order awards" options={[{ value: 'largest', label: 'Largest' }, { value: 'newest', label: 'Newest' }]}
           value={order} onChange={(next) => { setOrder(next); setAll(false); }} />
         {groups.map((group) => (
