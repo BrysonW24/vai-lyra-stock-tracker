@@ -12,6 +12,7 @@ import type { NextRequest } from 'next/server';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 const mocks = vi.hoisted(() => ({
+  constraints: null as { baseCurrency: string | null } | null,
   body: {} as Record<string, unknown>,
   data: null as unknown,
   answerWith: vi.fn(),
@@ -46,7 +47,7 @@ vi.mock('@/lib/market-context-live', async () => {
   const { demoMarketContext } = await import('@/lib/market-context');
   return { getMarketContextLive: async () => ({ ...demoMarketContext, source: 'sample' }) };
 });
-vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, buildConstraintsBlock: () => '' }));
+vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => mocks.constraints, buildConstraintsBlock: () => '' }));
 vi.mock('@/lib/ai/audit', () => ({ recordAiRun: mocks.recordAiRun, hashInput: () => 'hash' }));
 vi.mock('@/lib/twin/chat-memory', () => ({ loadRecentChatTurns: async () => [], appendChatTurns: async () => {} }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => mocks.quote }));
@@ -408,6 +409,15 @@ describe('POST /api/ai/chat with the free pool', () => {
     const reply = await ask(sentence);
     expect(reply.text).toContain(said);
     expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('declines a buy, with no card, when a signed-in reader has saved no currency', async () => {
+    mocks.constraints = { baseCurrency: null };
+    const reply = await ask('I bought 10 shares of NVDA at $180');
+    mocks.constraints = null;
+    expect(reply.action).toBeUndefined();
+    expect(reply.text).toContain("Your currency isn't set");
+    expect(reply.text).toContain('/onboarding?beat=capital&only=1');
   });
 
   it('puts the typed share count and price on the card, whatever the quote says', async () => {

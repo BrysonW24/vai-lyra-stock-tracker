@@ -162,9 +162,10 @@ const LEARNING_STYLE_INSTRUCTION: Record<string, string> = {
 export function buildConstraintsBlock(c: UserConstraints, cardStatesGoal = false): string {
   const lines: string[] = [];
   // Every amount here is the reader's own money, so it carries their currency. A value that is not a
-  // currency code would throw in the formatter, so it falls back to US dollars like a missing one.
+  // currency code would throw in the formatter, so it counts as a missing one: the amount is given with
+  // "currency not set", never as US dollars.
   const code = (c.baseCurrency ?? '').trim().toUpperCase();
-  const money = (value: number) => formatCurrency(value, /^[A-Z]{3}$/.test(code) ? code : 'USD');
+  const money = (value: number) => (/^[A-Z]{3}$/.test(code) ? formatCurrency(value, code) : `${formatCurrency(value, '')} (currency not set)`);
   const cash = typeof c.cashAvailable === 'number' && c.cashAvailable > 0 ? c.cashAvailable : null;
 
   // A user who answered "never traded before" is a brand-new beginner. Treat experience as

@@ -204,7 +204,11 @@ export async function readTradePlan(args: {
   if (!symbol) return { hasPlan: false, note: 'A symbol is required to build a trade plan.' };
 
   const constraints = await getUserConstraints();
-  const accountSize = typeof constraints?.cashAvailable === 'number' && constraints.cashAvailable > 0 ? constraints.cashAvailable : null;
+  if (!constraints) {
+    // Signed out: there is no saved account to size against, so there is no currency to ask for.
+    return { hasPlan: false, note: 'The user is not signed in, so there is no saved cash or currency to size a plan against. They can sign in, or work one out by hand on the plan page.' };
+  }
+  const accountSize = typeof constraints.cashAvailable === 'number' && constraints.cashAvailable > 0 ? constraints.cashAvailable : null;
   if (accountSize === null) {
     return { hasPlan: false, note: 'The user has not set their available cash, so a sized plan cannot be built. Ask them to set it in settings.' };
   }
@@ -224,7 +228,7 @@ export async function readTradePlan(args: {
   const dist = sig ? getOutcomeDistribution('momentum_recovery_v1', String(sig.status)) : null;
   const outcome = expectancyFromOutcome(dist);
   // Cash with no saved currency cannot be sized against: say so rather than assume US dollars.
-  if (!constraints?.baseCurrency) {
+  if (!constraints.baseCurrency) {
     return { hasPlan: false, note: "The user's currency isn't set, so nothing was sized. Ask them to set it in Your money (/onboarding?beat=capital&only=1)." };
   }
   const baseCurrency = constraints.baseCurrency.toUpperCase();

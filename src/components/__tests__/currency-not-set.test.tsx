@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
+import { formatCurrency } from '@/lib/format';
 import { bookTotals, bookOf } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -22,6 +23,17 @@ describe('currency not set', () => {
   it('leads a book with no saved currency by the currency the holdings are in, never US dollars', () => {
     expect(bookTotals([aud], null, 0, null).currency).toBe('AUD');
     expect(bookOf({ portfolio: [aud], baseCurrency: null }).currency).toBe('AUD');
+  });
+
+  it('never converts with no saved currency: each currency keeps its own total, and an empty book has no currency', () => {
+    const usd = { symbol: 'NVDA', currency: 'USD', marketValue: 500, costBasis: 400, unrealisedPnl: 100, quantity: 2, averageBuyPrice: 200, price: 250 } as unknown as PortfolioHolding;
+    const fx = { asOf: '10 Dec', usdPer: { AUD: 0.65 } };
+    const mixed = bookTotals([aud, usd], null, 0, fx);
+    expect(mixed.currency).toBe('AUD');
+    expect(mixed.value).toBe(1000);
+    expect(mixed.note).toContain('US$500.00 in USD (no exchange rate applied)');
+    expect(bookTotals([], null, 0, fx).currency).toBe('');
+    expect(formatCurrency(1234.5, '')).toBe('1,234.5');
   });
 
   it('shows a signed-in reader with none saved plain numbers and the notice, not US$', () => {

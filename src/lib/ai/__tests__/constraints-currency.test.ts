@@ -13,8 +13,11 @@ describe('the profile block carries the reader\'s own currency', () => {
     expect(block).not.toMatch(/(?<!A)\$\d/);
   });
 
-  it('uses US dollars when no currency is saved, and does not fail on a bad one', () => {
-    expect(buildConstraintsBlock({ ...money, baseCurrency: null })).toContain('$12,000.00');
-    expect(buildConstraintsBlock({ ...money, baseCurrency: 'dollars' })).toContain('$12,000.00');
+  it('says the currency is not set, never US dollars, when none is saved or it is not a code', () => {
+    for (const baseCurrency of [null, 'dollars']) {
+      const block = buildConstraintsBlock({ ...money, baseCurrency });
+      expect(block).toContain('12,000 (currency not set)');
+      expect(block).not.toContain('$12,000');
+    }
   });
 });

@@ -159,11 +159,13 @@ export interface Book extends CurrencyTotal {
  * currency it can convert is brought into the total at that rate and the note says which rate and
  * which day (board row 297); a currency it has no rate for is still named beside the total.
  */
-export function bookTotals(holdings: PortfolioHolding[], preferred: string | null = 'USD', cash = 0, fx: FxRates | null = null): Book {
+export function bookTotals(holdings: PortfolioHolding[], preferred: string | null = 'USD', cash = 0, rates: FxRates | null = null): Book {
   const totals = totalsByCurrency(holdings);
-  // A null `preferred` is a reader who saved no currency: the holdings' own currency leads, and none is guessed.
+  // A null `preferred` is a reader who saved no currency: nothing is converted into a currency they never chose
+  // (each currency is named with its own total beside the first), none is guessed, and an empty book has none.
+  const fx = preferred === null ? null : rates;
   const currency =
-    preferred !== null && (cash > 0 || totals.some((total) => total.currency === preferred)) ? preferred : (totals[0]?.currency ?? preferred ?? 'USD');
+    preferred !== null && (cash > 0 || totals.some((total) => total.currency === preferred)) ? preferred : (totals[0]?.currency ?? preferred ?? '');
   const base = totals.find((total) => total.currency === currency) ?? { currency, value: 0, pnl: 0, cost: 0 };
   const converted = fx ? totals.filter((total) => total.currency !== currency && convert(1, total.currency, currency, fx) !== null) : [];
   const into = (amount: number, from: string) => convert(amount, from, currency, fx) as number;
