@@ -52,6 +52,20 @@ describe('storedFundMoves', () => {
     const noEarlier = backingFor('NVDA', undefined, storedFundMoves([withPrev(undefined)], at));
     expect(noEarlier.sources[0]?.detail ?? '').not.toMatch(/compared with/);
   });
+  it('with one stored filing per manager, as live, a real buy still counts and a reduce or exit claims nothing', () => {
+    const at = new Date('2026-12-17T00:00:00Z');
+    const manager = (id: string, moves: Investor['moves']): Investor => ({ ...inv('sec'), id, name: id, firm: id, moves }); // no previousPeriodEnd: nothing earlier is stored
+    const moves = storedFundMoves([
+      manager('ark-invest', [{ symbol: 'NVDA', name: 'Nvidia', action: 'increase' }, { symbol: 'PLTR', name: 'Palantir', action: 'reduce' }]),
+      manager('coatue-management', [{ symbol: 'AVGO', name: 'Broadcom', action: 'increase' }, { symbol: 'TSM', name: 'TSMC', action: 'increase' }]),
+      manager('situational-awareness-lp', [{ symbol: 'TSM', name: 'TSMC', action: 'exit' }]),
+    ], at);
+    const backs = (symbol: string) => moves.filter((m) => m.symbol === symbol && (m.action === 'new' || m.action === 'increase')).length;
+    expect([backs('NVDA'), backs('AVGO'), backs('TSM'), backs('PLTR')]).toEqual([1, 1, 1, 0]);
+    expect(moves.find((m) => m.symbol === 'NVDA')?.comparedWith).toBeUndefined();
+    const tsm = getThemeCompanies().find((c) => c.symbol === 'TSM');
+    if (tsm) expect(backingFor('TSM', undefined, moves).sources.find((x) => x.kind === 'smart-money')?.detail).toMatch(/since its previous filing/);
+  });
   it('gives nothing for a hand-typed manager', () => {
     expect(storedFundMoves([inv('hand-typed'), inv(undefined)])).toEqual([]);
   });
