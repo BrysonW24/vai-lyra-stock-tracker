@@ -3,14 +3,21 @@
  * How Lyra works, as account-how-it-works.html draws it (17 Dec): the rule as the headline, then one
  * row per section, all closed on arrival and one open at a time, each with a few short lines and its
  * full text one tap further. Every section of the page as it was keeps its row, in the same order.
+ * A link to #pipeline, #score or #watchlist-portfolio opens its row (Lyra-comms review, 17 Dec).
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HowLyraWorks } from "@/components/HowLyraWorks";
 import HowItWorksPage from "@/app/account/how-it-works/page";
 import { HOW_IT_WORKS_ANCHOR } from "@/lib/how-it-works-links";
 
-afterEach(cleanup);
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
 
 const TITLES = [
   "Where the data goes",
@@ -23,6 +30,15 @@ const TITLES = [
   "Your watchlist and portfolio",
   "Small company research",
 ];
+
+/** What a row shows once open, leaving out what sits behind its More detail. */
+const shown = (row: HTMLDetailsElement) => {
+  const body = row
+    .querySelector(":scope > div")!
+    .cloneNode(true) as HTMLElement;
+  body.querySelectorAll("details").forEach((more) => more.remove());
+  return body.textContent ?? "";
+};
 
 const sections = (container: HTMLElement) => [
   ...container.querySelectorAll<HTMLDetailsElement>(
@@ -38,7 +54,8 @@ describe("How Lyra works", () => {
     ).toBeTruthy();
     const rule = screen.getByRole("region", { name: "The rule" });
     expect(rule.textContent).toContain("The maths decides.");
-    expect(rule.textContent).toContain("AI only explains.");
+    expect(rule.textContent).toContain("AI explains.");
+    expect(rule.textContent).not.toContain("only");
   });
 
   it("keeps every section as a row, in the same order, all closed and opening one at a time", () => {
@@ -50,7 +67,66 @@ describe("How Lyra works", () => {
     expect(rows.every((row) => !row.open)).toBe(true);
     // One shared name: the browser closes the open section when another opens.
     expect(new Set(rows.map((row) => row.getAttribute("name"))).size).toBe(1);
-    expect(rows[6].querySelector("summary")?.textContent).toContain("Planned");
+  });
+
+  it("says what Your goal does today, and tags only the plain-words part Planned", () => {
+    const { container } = render(<HowLyraWorks />);
+    const goal = sections(container)[6];
+    expect(goal.querySelector("summary")?.textContent).not.toContain("Planned");
+    expect(shown(goal)).toContain(
+      "set a target amount and see your pace on Home",
+    );
+    const planned = within(goal).getByText("Planned");
+    expect(planned.parentElement?.textContent).toContain(
+      "Tell Lyra your goal in plain words.",
+    );
+  });
+
+  it("says the alert floor and cap are defaults", () => {
+    const { container } = render(<HowLyraWorks />);
+    const sent = shown(sections(container)[2]);
+    expect(sent).toContain("Below relevance 40 is dropped, by default.");
+    expect(sent).toContain("At most 6 alerts an hour, by default.");
+  });
+
+  it.each(Object.values(HOW_IT_WORKS_ANCHOR))(
+    "opens the row #%s points at, on arrival",
+    (id) => {
+      window.history.replaceState(null, "", `/account/how-it-works#${id}`);
+      const { container } = render(<HowLyraWorks />);
+      const open = sections(container).filter((row) => row.open);
+      expect(open).toHaveLength(1);
+      expect(open[0].querySelector(`#${id}`)).toBeTruthy();
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    },
+  );
+
+  it("opens the row when the hash changes on the page", () => {
+    const { container } = render(<HowLyraWorks />);
+    expect(sections(container).some((row) => row.open)).toBe(false);
+    act(() => {
+      window.history.replaceState(null, "", "/account/how-it-works#score");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(sections(container)[1].open).toBe(true);
+  });
+
+  it("shows how often scores update where the Watchlist link lands, not behind More detail", () => {
+    const { container } = render(<HowLyraWorks />);
+    const pipeline = shown(sections(container)[0]);
+    expect(pipeline).toContain("Scores update about twice an hour");
+    expect(pipeline).toContain(
+      "On Solo, scores are recomputed from daily prices.",
+    );
+  });
+
+  it("keeps the fixed-rules sentence under More detail", () => {
+    const { container } = render(<HowLyraWorks />);
+    const pipeline = sections(container)[0];
+    expect(pipeline.textContent).toContain(
+      "Lyra uses fixed rules to score and rank stocks and choose which alerts to send.",
+    );
+    expect(shown(pipeline)).not.toContain("fixed rules");
   });
 
   it("keeps the places other screens link to, with the full text one tap further", () => {

@@ -5,6 +5,7 @@ import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { Action, ICON, IconTile, kitLabelClass, Tag } from '@/components/ScreenKit';
+import { HowItWorksHashOpener } from '@/components/HowItWorksHashOpener';
 import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCheck, Sparkles, Target, type LucideIcon } from 'lucide-react';
 
 /**
@@ -12,7 +13,8 @@ import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCh
  * one row per section that opens to a few short lines, one section at a time and all closed on
  * arrival. Each section keeps its full text one tap further, under "More detail", so nothing the
  * page said before is gone. The numbers mirror the code and the root doc HOW-LYRA-WORKS.md; when a
- * weight changes, change both. No AI, no live data - static, and no script: native disclosures.
+ * weight changes, change both. No AI, no live data. The rows are native disclosures; one small client
+ * piece opens the row a link points at (#pipeline, #score, #watchlist-portfolio), since Safari may not.
  */
 
 const SCOUT_FEEDS = scoutSources.filter((source) => source.kind === 'rss').length;
@@ -85,10 +87,11 @@ function Section({
 export function HowLyraWorks() {
   return (
     <div className="space-y-[12px]">
+      <HowItWorksHashOpener group={GROUP_NAME} />
       <section aria-label="The rule" className="terminal-panel rounded-panel p-4">
         <p className={kitLabelClass}>How Lyra works</p>
         <p className="mt-[2px] text-[34px] font-bold leading-[1.1] tracking-[-0.02em] text-ink">The maths decides.</p>
-        <p className="mt-[2px] text-body font-semibold text-blue-info">AI only explains.</p>
+        <p className="mt-[2px] text-body font-semibold text-blue-info">AI explains.</p>
       </section>
 
       <section aria-label="Sections" className="terminal-panel rounded-panel px-4">
@@ -99,6 +102,7 @@ export function HowLyraWorks() {
           second="Data, score, rank, send, check"
           detail={
             <>
+              <p>Lyra uses fixed rules to score and rank stocks and choose which alerts to send.</p>
               <p>
                 Data is pulled by ordinary API calls, turned into a score by a fixed formula, ranked by
                 a relevance number, routed to your channels by a pure function, then every published
@@ -119,6 +123,8 @@ export function HowLyraWorks() {
             ))}
           </ol>
           <p>Plain code at every step.</p>
+          <p>Scores update about twice an hour, when the scan runs.</p>
+          <p>On Solo, scores are recomputed from daily prices.</p>
           <p>Each score is measured against what happened next.</p>
         </Section>
 
@@ -178,7 +184,7 @@ export function HowLyraWorks() {
         <Section
           icon={ListChecks}
           title="What gets sent"
-          second="Yours first, 6 an hour at most"
+          second="Yours first, 6 an hour by default"
           detail={
             <>
               <p>
@@ -198,8 +204,8 @@ export function HowLyraWorks() {
           }
         >
           <p>What you hold or watch comes first.</p>
-          <p>Below relevance 40 is dropped.</p>
-          <p>At most 6 alerts an hour.</p>
+          <p>Below relevance 40 is dropped, by default.</p>
+          <p>At most 6 alerts an hour, by default.</p>
           <p>Quiet hours hold alerts, and none are lost.</p>
           <p>Safety alerts always arrive.</p>
         </Section>
@@ -286,7 +292,7 @@ export function HowLyraWorks() {
           icon={Target}
           group="research"
           title="Your goal"
-          tag="Planned"
+          second="A target amount and your pace"
           detail={
             <p>
               Tell Lyra your goal in plain words - &quot;grow steadily&quot; or &quot;max upside, high
@@ -297,8 +303,12 @@ export function HowLyraWorks() {
             </p>
           }
         >
-          <p>Tell Lyra your goal in plain words.</p>
-          <p>Lyra reorders what you see to match.</p>
+          <p>With an account, you can set a target amount and see your pace on Home.</p>
+          <p className="flex flex-wrap items-center gap-2">
+            <Tag kind="caution">Planned</Tag>
+            <span>Tell Lyra your goal in plain words.</span>
+          </p>
+          <p>Lyra will reorder what you see to match.</p>
           <p>It never says buy or sell.</p>
         </Section>
 
