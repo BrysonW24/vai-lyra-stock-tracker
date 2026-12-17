@@ -1,7 +1,7 @@
 /** Sample listings are all invented and marked demo, and nothing the AI reads comes from them. */
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { getIpos } from '@/lib/ipos';
+import { describe, expect, it, vi } from 'vitest';
+import { effectiveIpoStatus, getIpos } from '@/lib/ipos';
 import { searchEvidence } from '@/lib/ai/tools';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -24,6 +24,20 @@ describe('sample IPO listings', () => {
   it('still has listed names so Recent, returns and the drawer have something to show', () => {
     expect(getIpos().filter((i) => i.status === 'recent').length).toBeGreaterThanOrEqual(8);
     expect(getIpos().filter((i) => i.status === 'upcoming').length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('sample dates never go stale', () => {
+  it.each(['2026-12-17', '2027-06-01', '2029-01-15'])('on %s: some listed lately, some to come, at most one not confirmed', (day) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(`${day}T03:00:00Z`));
+    const now = new Date();
+    const all = getIpos().map((i) => ({ ...i, status: effectiveIpoStatus(i, now) }));
+    const days = (iso: string) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000);
+    expect(all.filter((i) => i.status === 'recent' && days(i.ipoDate) >= -90).length).toBeGreaterThanOrEqual(3);
+    expect(all.filter((i) => i.status === 'upcoming' && days(i.ipoDate) >= 0).length).toBeGreaterThanOrEqual(4);
+    expect(all.filter((i) => i.status === 'unconfirmed').length).toBeLessThanOrEqual(1);
+    vi.useRealTimers();
   });
 });
 

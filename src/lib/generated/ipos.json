@@ -2,7 +2,7 @@
   {
     "symbol": "MRDC9",
     "companyName": "Meridian Compute (demo)",
-    "ipoDate": "2025-05-15",
+    "ipoDate": "2025-03-17",
     "exchange": "NASDAQ",
     "category": "ai_infrastructure",
     "status": "recent",
@@ -33,12 +33,13 @@
       }
     ],
     "description": "Illustrative AI-hardware IPO used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -640
   },
   {
     "symbol": "CALD9",
     "companyName": "Caldera Data (demo)",
-    "ipoDate": "2026-08-26",
+    "ipoDate": "2026-12-08",
     "exchange": "NASDAQ",
     "category": "cloud_data",
     "status": "upcoming",
@@ -66,12 +67,13 @@
       }
     ],
     "description": "Illustrative real-time data platform listing (demo only).",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -9
   },
   {
     "symbol": "HELX9",
     "companyName": "Helix Robotics (demo)",
-    "ipoDate": "2026-12-15",
+    "ipoDate": "2026-12-31",
     "exchange": "NASDAQ",
     "category": "ai_infrastructure",
     "status": "upcoming",
@@ -99,12 +101,13 @@
       }
     ],
     "description": "Illustrative humanoid-robotics listing (demo only).",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": 14
   },
   {
     "symbol": "QNTC9",
     "companyName": "Quantic Compute (demo)",
-    "ipoDate": "2027-04-01",
+    "ipoDate": "2027-03-22",
     "exchange": "NASDAQ",
     "category": "semiconductor",
     "status": "upcoming",
@@ -132,12 +135,13 @@
       }
     ],
     "description": "Illustrative quantum-computing listing (demo only).",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": 95
   },
   {
     "symbol": "SHLD9",
     "companyName": "Sentinel Mesh (demo)",
-    "ipoDate": "2026-11-25",
+    "ipoDate": "2027-01-19",
     "exchange": "NASDAQ",
     "category": "cybersecurity",
     "status": "upcoming",
@@ -165,12 +169,13 @@
       }
     ],
     "description": "Illustrative AI security-operations listing (demo only).",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": 33
   },
   {
     "symbol": "GRID9",
     "companyName": "GridScale Energy (demo)",
-    "ipoDate": "2026-10-30",
+    "ipoDate": "2027-02-13",
     "exchange": "NYSE",
     "category": "ai_infrastructure",
     "status": "upcoming",
@@ -198,12 +203,13 @@
       }
     ],
     "description": "Illustrative data-centre energy infrastructure listing (demo only).",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": 58
   },
   {
     "symbol": "VOXL9",
     "companyName": "Voxel Health (demo)",
-    "ipoDate": "2027-05-10",
+    "ipoDate": "2027-07-15",
     "exchange": "NASDAQ",
     "category": "software",
     "status": "upcoming",
@@ -231,12 +237,13 @@
       }
     ],
     "description": "Illustrative healthcare-AI software listing (demo only).",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": 210
   },
   {
     "symbol": "ORBT9",
     "companyName": "Orbital Comms (demo)",
-    "ipoDate": "2027-02-28",
+    "ipoDate": "2027-05-16",
     "exchange": "NASDAQ",
     "category": "ai_infrastructure",
     "status": "upcoming",
@@ -264,12 +271,13 @@
       }
     ],
     "description": "Illustrative satellite-connectivity listing (demo only).",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": 150
   },
   {
     "symbol": "LUMN9",
     "companyName": "Lumen Ledger (demo)",
-    "ipoDate": "2026-11-12",
+    "ipoDate": "2026-12-11",
     "exchange": "NASDAQ",
     "category": "fintech_tech",
     "status": "recent",
@@ -300,12 +308,13 @@
       }
     ],
     "description": "Invented payments-software company used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -6
   },
   {
     "symbol": "ARCF9",
     "companyName": "Arcfield Cloud (demo)",
-    "ipoDate": "2026-10-08",
+    "ipoDate": "2026-11-23",
     "exchange": "NYSE",
     "category": "cloud_data",
     "status": "recent",
@@ -336,12 +345,13 @@
       }
     ],
     "description": "Invented cloud-data company used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -24
   },
   {
     "symbol": "NOVR9",
     "companyName": "Novara Silicon (demo)",
-    "ipoDate": "2026-06-18",
+    "ipoDate": "2026-10-07",
     "exchange": "NASDAQ",
     "category": "semiconductor",
     "status": "recent",
@@ -372,12 +382,13 @@
       }
     ],
     "description": "Invented chip company used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -71
   },
   {
     "symbol": "PRSM9",
     "companyName": "Prism Secure (demo)",
-    "ipoDate": "2026-04-22",
+    "ipoDate": "2026-10-31",
     "exchange": "NYSE",
     "category": "cybersecurity",
     "status": "recent",
@@ -408,12 +419,13 @@
       }
     ],
     "description": "Invented security company used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -47
   },
   {
     "symbol": "BRKL9",
     "companyName": "Brooklet Social (demo)",
-    "ipoDate": "2026-02-26",
+    "ipoDate": "2026-07-20",
     "exchange": "NASDAQ",
     "category": "consumer_internet",
     "status": "recent",
@@ -444,12 +456,13 @@
       }
     ],
     "description": "Invented consumer-internet company used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -150
   },
   {
     "symbol": "TERA9",
     "companyName": "Terrane Software (demo)",
-    "ipoDate": "2025-09-17",
+    "ipoDate": "2026-01-21",
     "exchange": "NASDAQ",
     "category": "software",
     "status": "recent",
@@ -480,12 +493,13 @@
       }
     ],
     "description": "Invented software company used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -330
   },
   {
     "symbol": "KITE9",
     "companyName": "Kiteline Systems (demo)",
-    "ipoDate": "2025-05-08",
+    "ipoDate": "2025-07-15",
     "exchange": "NYSE",
     "category": "cloud_data",
     "status": "recent",
@@ -515,6 +529,7 @@
       }
     ],
     "description": "Invented infrastructure company used for demo coverage.",
-    "domain": "example.com"
+    "domain": "example.com",
+    "dayOffset": -520
   }
 ]
