@@ -1,0 +1,9 @@
+{
+  "title": "The scanner holds back a symbol whose price no longer follows on",
+  "highlights": [
+    "If a symbol's price is more than about three times away from the last close Lyra stored, with splits taken out, it is not scored that night and nothing is stored for it.",
+    "The reason names both prices and dates, and is kept on the scan record with the other names held back.",
+    "A real split does not trip it, and a name stays on the list: nothing is switched off automatically."
+  ],
+  "bump": "patch"
+}
