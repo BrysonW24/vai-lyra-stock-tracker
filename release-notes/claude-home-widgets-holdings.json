@@ -1,0 +1,12 @@
+{
+  "title": "Home: one holdings card, and level distances that never round onto the level",
+  "highlights": [
+    "Your holdings in depth is now one card in place of three: each holding's share of your book and its move today, largest first.",
+    "Tap a holding to open its value, amount spent, gain or loss, setup score and risk in place, with its chart, setup and news tabs.",
+    "Every figure is in the holding's own currency, never converted.",
+    "If you had any of the three old holdings cards on Home, the new card is there once, where the first of them was; if you had removed all three, it stays off.",
+    "Names near your price levels says Under 1% above or below for a small gap, and At your level only when the price is exactly on it.",
+    "What to check next no longer repeats the ticker where the company name is missing.",
+    "The chart study buttons have a 44px tap area on a phone."
+  ]
+}

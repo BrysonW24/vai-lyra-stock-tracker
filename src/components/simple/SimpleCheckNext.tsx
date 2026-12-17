@@ -58,7 +58,7 @@ export function SimpleCheckNext({ signals, portfolio, watchlist }: { signals: Nb
           <TickerRow
             key={action.id}
             symbol={symbol}
-            company={signal?.companyName ?? symbol}
+            company={signal?.companyName || undefined}
             score={scored ? signal.score : undefined}
             word={Boolean(scored)}
             value={scored ? undefined : fact.value}
