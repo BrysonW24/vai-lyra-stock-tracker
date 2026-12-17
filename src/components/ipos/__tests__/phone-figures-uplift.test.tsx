@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getIpos } from '@/lib/ipos';
-import { writtenDay } from '@/lib/written-day';
+import { writtenDay } from '@/lib/local-day';
 
 afterEach(cleanup);
 

@@ -1,9 +1,8 @@
 'use client';
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { DEFAULT_DAY_ZONE, writtenDay } from '@/lib/local-day';
 import { todayHere } from '@/lib/today-here';
-import { writtenDay } from '@/lib/written-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';

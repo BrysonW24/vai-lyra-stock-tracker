@@ -5,7 +5,7 @@ import { SourceLink } from '@/components/SourceLink';
 import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceFavicon } from '@/components/SourceFavicon';
-import { writtenDay } from '@/lib/written-day';
+import { writtenDay } from '@/lib/local-day';
 import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel, type IpoCompany } from '@/lib/ipos';
 import type { IpoSource } from '@/lib/ipos-live';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
