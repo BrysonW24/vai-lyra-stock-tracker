@@ -23,6 +23,13 @@ function fmtDuration(totalMs: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
+/** The average session in whole minutes; a real session that rounds to nothing reads "Under 1 min", not "0 min". */
+function averageWords(sessions: number, minutes: number): string {
+  const whole = Math.round(minutes);
+  if (sessions > 0 && whole === 0) return 'Under 1 min';
+  return `${whole} min`;
+}
+
 /** Usage records the first path segment; these two have no page of their own. */
 const SECTION_HOME: Record<string, string> = { '/auth': '/auth/login' };
 /** One row for every company page: there is no page of its own to open, so the row is not a link (it used to open Today's scan). */
@@ -112,7 +119,8 @@ export function UsageDashboard() {
 
       <ListCard label="Your counts">
         <PlainRow name="Sessions" value={String(summary.sessions)} second={`${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'}`} />
-        <PlainRow name="Average session" value={`${summary.avgSessionMinutes} min`} />
+        {/* Whole minutes, as account-usage.html shows them; the stored figure keeps its decimal. */}
+        <PlainRow name="Average session" value={averageWords(summary.sessions, summary.avgSessionMinutes)} />
         <PlainRow name="Questions asked" value={String(summary.aiRequests)} />
         <PlainRow name="Pages used" value={String(summary.surfacesUsed)} />
       </ListCard>

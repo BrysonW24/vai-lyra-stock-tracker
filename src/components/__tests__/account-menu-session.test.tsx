@@ -38,7 +38,7 @@ describe('account menu', () => {
     expect(screen.getByRole('menuitem', { name: 'Account' }).getAttribute('href')).toBe('/account');
     expect(screen.getAllByRole('menuitem', { name: 'Take the tour' })).toHaveLength(1);
     expect(screen.queryByText('Demo tour')).toBeNull();
-    expect(screen.getByRole('menuitem', { name: 'Your Activity' }).getAttribute('href')).toBe('/usage');
+    expect(screen.getByRole('menuitem', { name: 'Your activity' }).getAttribute('href')).toBe('/usage');
   });
 
   it('with a session says so and offers Sign out', async () => {

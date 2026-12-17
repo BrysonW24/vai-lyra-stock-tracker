@@ -9,7 +9,7 @@ import { hide, input, show, startClock, take, type ActiveClock, type Step } from
 /**
  * Usage tracking - two complementary layers:
  *
- *  1. LOCAL (private, in-app): feeds the "Your Activity" page from the user's OWN browser storage -
+ *  1. LOCAL (private, in-app): feeds the "Your activity" page from the user's OWN browser storage -
  *     sessions, per-surface visits + dwell (the heatmap), all on-device, no server, no plan needed.
  *  2. VERCEL Web Analytics (owner-side aggregate): default pageviews are captured by <Analytics/>;
  *     this adds `page_time` and `ui_click` custom events (visible in the Vercel dashboard). `track()`
