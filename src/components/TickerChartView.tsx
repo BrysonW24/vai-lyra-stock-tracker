@@ -72,12 +72,12 @@ export function TickerChartView({
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-1.5 py-1 font-mono text-[10px] text-ink-2 sm:min-h-0 transition hover:border-line-hair hover:text-ink"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-1.5 py-1 font-mono text-[10px] text-ink-2 transition hover:border-line-hair hover:text-ink"
         >
           <ArrowLeft size={12} /> Back
         </button>
         <details className="group">
-          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] text-ink-2 transition hover:text-ink sm:min-h-0 [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] text-ink-2 transition hover:text-ink [&::-webkit-details-marker]:hidden">
             Chart tools
             <ChevronDown size={12} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
           </summary>
@@ -95,7 +95,7 @@ export function TickerChartView({
                 onClick={() => toggle(key)}
                 aria-pressed={indicators[key]}
                 className={[
-                  'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition sm:min-h-0',
+                  'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition',
                   indicators[key]
                     ? 'border-accent bg-accent-tint/80 text-accent'
                     : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
@@ -108,7 +108,7 @@ export function TickerChartView({
               type="button"
               onClick={() => setIndicators(ALL_ON)}
               className={[
-                'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition sm:min-h-0',
+                'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition',
                 allOn ? 'border-blue-deep bg-blue-tint text-pending' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
               ].join(' ')}
             >
@@ -122,7 +122,7 @@ export function TickerChartView({
       {/* The chart is a third-party frame that swallows about eight Tab presses with no focus mark (audit V4-158). */}
       <a
         href="#after-chart"
-        className="sr-only left-3 top-3 z-[100] rounded-cell border border-line-strong bg-panel px-3 py-2 text-sm font-semibold text-ink shadow-xl focus:not-sr-only focus:fixed"
+        className="sr-only left-3 top-3 z-[100] min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 py-2 text-sm font-semibold text-ink shadow-xl focus:not-sr-only focus:fixed focus:inline-flex"
       >
         Skip chart
       </a>
