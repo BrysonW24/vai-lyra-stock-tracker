@@ -40,11 +40,31 @@ function save(rec: UsageRecord): void {
   }
 }
 
-/** Count one session per browser session (deduped via sessionStorage). */
+/**
+ * Count one session per browser session (deduped via sessionStorage). It also marks when this record
+ * began counting only active time; an older record keeps every count it has, and the mark is what
+ * lets /usage say its earlier times may be too long.
+ */
 export function ensureSession(): void {
   if (typeof window === 'undefined') return;
   try {
-    if (window.sessionStorage.getItem(SESSION_FLAG)) return;
+    const rec = getUsage();
+    const marked = rec.activeSince ? rec : { ...rec, activeSince: nowISO() };
+    if (window.sessionStorage.getItem(SESSION_FLAG)) {
+      if (marked !== rec) save(marked);
+      return;
+    }
+    window.sessionStorage.setItem(SESSION_FLAG, '1');
+    save(recordSession(marked, nowISO()));
+  } catch {
+    /* no-op */
+  }
+}
+
+/** A new session after thirty minutes away (src/lib/active-time.ts), in the same browser session. */
+export function startNewSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
     window.sessionStorage.setItem(SESSION_FLAG, '1');
     save(recordSession(getUsage(), nowISO()));
   } catch {

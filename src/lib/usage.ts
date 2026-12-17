@@ -37,6 +37,11 @@ export interface UsageRecord {
   bySurface: Record<string, SurfaceUsage>;
   /** Distinct active days (yyyy-mm-dd), for the streak/active-days stat. */
   activeDays: string[];
+  /**
+   * When this record began counting only active time (src/lib/active-time.ts). Missing on records
+   * written before that clock, whose times may count hidden or idle stretches; never back-filled.
+   */
+  activeSince?: string;
 }
 
 const DAY = (iso: string) => iso.slice(0, 10);
@@ -54,6 +59,7 @@ export function emptyUsage(nowISO: string): UsageRecord {
     aiRequests: 0,
     bySurface: {},
     activeDays: [],
+    activeSince: nowISO,
   };
 }
 
@@ -71,6 +77,7 @@ export function normaliseUsage(value: unknown, nowISO: string): UsageRecord {
     aiRequests: Number.isFinite(v.aiRequests) ? Number(v.aiRequests) : 0,
     bySurface: v.bySurface && typeof v.bySurface === 'object' ? (v.bySurface as Record<string, SurfaceUsage>) : {},
     activeDays: Array.isArray(v.activeDays) ? v.activeDays.filter((d): d is string => typeof d === 'string') : [],
+    ...(typeof v.activeSince === 'string' ? { activeSince: v.activeSince } : {}),
   };
 }
 
@@ -135,6 +142,11 @@ export interface UsageSummary {
   mostUsed: SurfaceSummary | null;
   /** All surfaces, most-visited first - the heatmap source. */
   surfaces: SurfaceSummary[];
+  /**
+   * When the record began counting only active time, if it holds time from before then (which may
+   * include hidden or idle stretches); null when every time on it is active time.
+   */
+  timesTooLongBefore: string | null;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -169,5 +181,6 @@ export function summarizeUsage(rec: UsageRecord): UsageSummary {
     surfacesUsed: entries.length,
     mostUsed: surfaces[0] ?? null,
     surfaces,
+    timesTooLongBefore: rec.activeSince && rec.totalMs > 0 && rec.firstSeen < rec.activeSince ? rec.activeSince : null,
   };
 }

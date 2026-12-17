@@ -33,6 +33,15 @@ const line = (i: TodayInput, id: string) => buildTodayLines(i).find((l) => l.id 
 const ADVICE = /consider|trim|tighten|buy|sell|bank some|exit|put some|review/i;
 
 describe('Today', () => {
+  it('counts a name Lyra cannot place (VOD.L) as a currency of its own, not as dollars', () => {
+    const mixed = input();
+    mixed.holdings[0] = { ...mixed.holdings[0], symbol: 'NVDA', currency: undefined };
+    mixed.holdings[1] = { ...mixed.holdings[1], symbol: 'VOD.L', currency: undefined };
+    expect(line(mixed, 'needs').note ?? '').toContain('not checked across two currencies');
+    mixed.holdings[1] = { ...mixed.holdings[1], symbol: 'AMD', currency: undefined };
+    expect(line(mixed, 'needs').note ?? '').not.toContain('two currencies');
+  });
+
   it('uses the same dated conversion and included holding count as the book total', () => {
     const mixed = input();
     mixed.holdings[1] = { ...mixed.holdings[1], currency: 'AUD' };
