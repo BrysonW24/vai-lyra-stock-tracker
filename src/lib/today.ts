@@ -37,7 +37,7 @@ export interface TodayInput {
   events: CalendarEvent[];
   calendarSource: 'live' | 'sample';
   calendarUnavailable?: boolean;
-  baseCurrency?: string;
+  baseCurrency?: string | null;
   cash?: number;
   fx?: FxRates | null;
   riskComfort?: string | null;
@@ -86,7 +86,7 @@ function changedLine(input: TodayInput, at: Date | null): TodayLine {
   const { holdings } = input;
   if (holdings.length === 0) return { ...base, text: 'No holdings added yet.' };
 
-  const book = bookTotals(holdings, input.baseCurrency ?? 'USD', input.cash ?? 0, input.fx ?? null);
+  const book = bookTotals(holdings, input.baseCurrency ?? null, input.cash ?? 0, input.fx ?? null);
   const bySymbol = new Map(input.signals.map((s) => [s.symbol, s]));
   const moves = holdings.flatMap((h) => {
     const signal = bySymbol.get(h.symbol);

@@ -47,6 +47,7 @@ import { getSetupStatus } from '@/lib/setup-status';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { loadTwinAffinity } from '@/lib/twin/repo';
 import { applyAffinityTiebreak, affinityFor } from '@/lib/twin/ranking';
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { formatCurrency, formatNumber, formatPercent, toneClass, trendArrow } from '@/lib/format';
 import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
@@ -118,9 +119,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
-  const cashAvailable = typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : 0;
   // One total in the base currency (other currencies converted at the day's rate, said beside it); priced holdings only.
-  const baseCurrency = constraints?.baseCurrency ?? 'USD';
+  // A reader who saved no currency has none: it is said on the page, never filled in as US dollars, and their cash is left out.
+  const baseCurrency = constraints?.baseCurrency ?? null;
+  const cashAvailable = typeof constraints?.cashAvailable === 'number' && baseCurrency !== null ? constraints.cashAvailable : 0;
   const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -239,7 +241,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
+    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet />}<GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /></> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },

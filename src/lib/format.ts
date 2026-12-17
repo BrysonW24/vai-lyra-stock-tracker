@@ -43,6 +43,8 @@ export function formatCurrency(value: number, currency = 'USD'): string {
     return '-';
   }
 
+  // No currency (the reader has saved none, or a book is empty): a plain number, never a guessed sign.
+  if (!currency) return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
   return value.toLocaleString('en-US', {
     style: 'currency',
     currency,
@@ -57,6 +59,7 @@ export function formatCurrency(value: number, currency = 'USD'): string {
 export function formatWholeCurrency(value: number, currency = 'USD'): string {
   if (!Number.isFinite(value)) return '-';
   const whole = Math.round(value);
+  if (!currency) return (whole === 0 ? 0 : whole).toLocaleString('en-US');
   return (whole === 0 ? 0 : whole).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 
