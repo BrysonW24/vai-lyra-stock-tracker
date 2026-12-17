@@ -439,6 +439,10 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
           lines={[
             'The model scores small companies on weekday nights while it is still being tested.',
             when ? `This list is its run of ${when}.` : 'This list is its latest run.',
+            // A newer run had no complete result, so this is the whole run before it.
+            ...(queue.passedOver
+              ? [`A newer run, started ${runTime(queue.passedOver.runAt)}, has no complete result yet.`, 'This is the one before it.']
+              : []),
           ]}
         />
       )}

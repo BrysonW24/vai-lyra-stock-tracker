@@ -102,10 +102,10 @@ describe('loading a whole run', () => {
     expect(queue).toMatchObject({ demo: false, queue: [] });
   });
 
-  it('says the latest run ranked nobody, with that run\'s date and an empty queue', async () => {
+  it('counts a lone run with no rows as unfinished, never as a run that ranked nobody', async () => {
     const queue = await loadEmergingWinnerQueue();
-    expect(queue.empty).toEqual({ reason: 'no_rows', runAt: RUN.started_at, version: 'ew-v1' });
-    expect(queue).toMatchObject({ demo: false, queue: [], generated_at: RUN.started_at });
+    expect(queue.empty).toEqual({ reason: 'unfinished', runAt: RUN.started_at });
+    expect(queue).toMatchObject({ demo: false, queue: [] });
   });
 });
 
@@ -117,7 +117,23 @@ describe('a run that is not whole', () => {
     const queue = await loadEmergingWinnerQueue();
     expect(queue.queue).toHaveLength(300);
     expect(queue.generated_at).toBe('2026-12-16T11:00:00Z');
+    expect(queue.passedOver).toEqual({ runAt: '2026-12-17T11:00:00Z' });
     expect(reads.every(([id]) => id === 'old')).toBe(true);
+  });
+
+  it('passes over a newest run with 0 rows and a count of 0 for the whole one behind it', async () => {
+    runs = { data: [run('new', '2026-12-17T11:00:00Z', 0), run('old', '2026-12-16T11:00:00Z', 300)], error: null };
+    rowsByRun = { old: rowsFor(300) };
+    const queue = await loadEmergingWinnerQueue();
+    expect(queue.empty).toBeUndefined();
+    expect(queue.queue).toHaveLength(300);
+    expect(queue.generated_at).toBe('2026-12-16T11:00:00Z');
+    expect(queue.passedOver).toEqual({ runAt: '2026-12-17T11:00:00Z' });
+  });
+
+  it('says nothing was passed over when the newest run is whole', async () => {
+    finished(300);
+    expect((await loadEmergingWinnerQueue()).passedOver).toBeUndefined();
   });
 
   it('passes over a run that stopped part way, its count set but its rows short', async () => {

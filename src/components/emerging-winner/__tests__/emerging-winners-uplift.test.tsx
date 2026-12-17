@@ -37,6 +37,16 @@ describe('Emerging Winners, as drawn', () => {
     expect(container.textContent!.indexOf('A test run')).toBeLessThan(container.textContent!.indexOf('Ranked in this run'));
   });
 
+  it('says when a newer run had no complete result and this is the one before it', () => {
+    render(<EmergingWinnerView queue={live({ passedOver: { runAt: '2026-12-02T20:00:00Z' } })} />);
+    const notice = (screen.getByText('A test run').closest('[role="status"]')!.textContent ?? '').replace(/\s+/g, ' ');
+    expect(notice).toMatch(/A newer run, started 3 Dec 2026.{1,6}7:00.am Sydney, has no complete result yet\./);
+    expect(notice).toContain('This is the one before it.');
+    cleanup();
+    render(<EmergingWinnerView queue={live()} />);
+    expect(screen.queryByText(/A newer run/)).toBeNull();
+  });
+
   it('counts every ranked name, and says how many passed the gates', () => {
     const queue = live();
     const passed = queue.queue.filter((r) => r.surfaced).length;

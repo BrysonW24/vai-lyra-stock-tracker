@@ -2,7 +2,7 @@
  * Server-side loader for the Emerging Winner Engine research queue. Reads the newest FINISHED run's
  * predictions (candidate_count set and equal to its rows) from the immutable ledger (migration 056) via
  * the anon key (RLS: read-only), every page of it. Demo-safe: with no Supabase it returns the generated
- * DEMO_QUEUE (labelled illustrative). With no run, a run that ranked nobody, or no finished run, it
+ * DEMO_QUEUE (labelled illustrative). With no run, or no run with a complete result (a run with no rows counts as unfinished), it
  * returns an EMPTY queue marked `empty` with the reason, so a page can say which; a reader that wants
  * the illustrative set (the Model Lab) reads DEMO_QUEUE itself. A failed read, of any page, is
  * `unavailable` - samples must never stand in for a run that could not be loaded.
@@ -46,7 +46,7 @@ function nothingToShow(empty: EmptyReason): EmergingWinnerQueue {
   return {
     queue: [],
     generated_at: 'runAt' in empty ? empty.runAt : null,
-    engine_version: 'version' in empty ? empty.version : '',
+    engine_version: '',
     demo: false,
     empty,
     note: SHADOW_NOTE,
@@ -82,10 +82,8 @@ export async function loadEmergingWinnerQueue(): Promise<EmergingWinnerQueue> {
         .select('id', { count: 'exact', head: true })
         .eq('run_id', run.id);
       if (countErr || typeof count !== 'number') return UNAVAILABLE;
-      if (typeof run.candidate_count !== 'number' || count !== run.candidate_count) continue;
-      if (count === 0) {
-        return nothingToShow({ reason: 'no_rows', runAt: run.started_at, version: run.engine_version });
-      }
+      // 0 rows and a count of 0 is also how a run just started, or one that died, looks: never "finished".
+      if (typeof run.candidate_count !== 'number' || count !== run.candidate_count || count === 0) continue;
       const queue = await readRun(supabase, run.id);
       // One failed page, or a count that moved under the read, fails the whole read: a part of a run is never shown.
       if (!queue || queue.length !== count) return UNAVAILABLE;
@@ -95,6 +93,7 @@ export async function loadEmergingWinnerQueue(): Promise<EmergingWinnerQueue> {
         engine_version: run.engine_version,
         demo: false,
         note: SHADOW_NOTE,
+        ...(run.id !== (runs[0] as RunRow).id ? { passedOver: { runAt: (runs[0] as RunRow).started_at } } : {}),
       };
     }
     const newest = runs[0] as RunRow;
