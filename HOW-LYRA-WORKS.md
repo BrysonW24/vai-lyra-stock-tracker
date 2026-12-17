@@ -31,8 +31,8 @@ Companion docs: `ARCHITECTURE.md` (structure) - `HARNESS.md` (enforcement) - `LO
                                                      ▼
                                  ┌────────────────────────────────────────────┐
                                  │  OUTCOME LOOP: label forward returns from    │  ← what makes it
-                                 │  the SAME candles → track record + efficacy  │    auditable, not
-                                 │  ledger → arms HUMAN retuning                 │    a vibe
+                                 │  the SAME candles → track record, which       │    auditable, not
+                                 │  arms HUMAN retuning                          │    a vibe
                                  └────────────────────────────────────────────┘
                                                      ▲
                                  ┌───────────────────┴────────────────────────┐
@@ -275,7 +275,7 @@ flowchart TD
 
 A formula you cannot check is just a guess with better manners. What makes Lyra's ranking
 trustworthy is that **every published number is measured against reality** and the measurement
-is auditable (`workers/stock_scanner/outcome_job.py`, `efficacy_job.py`).
+is auditable (`workers/stock_scanner/outcome_job.py`).
 
 - **Label** each `strong_setup` / `watchlist_setup` with forward returns at **1d/5d/20d/60d**
   (7/35/140/420 bars) computed from the **same stored candles** that scored it - no re-fetch, no
@@ -284,14 +284,10 @@ is auditable (`workers/stock_scanner/outcome_job.py`, `efficacy_job.py`).
   it never falls back to a decorative number (`src/lib/track-record.ts:6-13`).
 - **Engagement** is recorded via an **unguessable** beacon - only a real `notification_events`
   row can be engaged, first per (event, channel) stands (`.../engaged/route.ts:39-56`).
-- **Efficacy ledger** rebuilds win rate + avg return **per score-component, per band (tercile),
-  per horizon** every night - a full idempotent rebuild, never incremental
-  (`efficacy_job.py:26-42,101-126`).
 
 **Crucial invariant:** scoring **never reads outcomes** - the engine stays static and
-explainable; the ledger is the *only* join between score and reality, and **retuning is HUMAN,
-not automatic** (a person reads the evidence via the `/signal-quality` chain and moves a weight
-behind a pinning test) (`efficacy_job.py:5-13`).
+explainable, and **retuning is HUMAN, not automatic** (a person reads the outcomes via the
+`/signal-quality` chain and moves a weight behind a pinning test).
 
 ```mermaid
 flowchart TD
@@ -299,11 +295,9 @@ flowchart TD
   SC[stock_candles: same OHLCV that scored] --> L2[compute returns 1d/5d/20d/60d]
   L1 --> L2 --> L3[(signal_outcomes)]
   L3 --> R1[track record: measured or empty]
-  L3 --> L6[rebuild component_efficacy]
-  SS[per-component scores] --> L6 --> L7[(efficacy ledger:<br/>comp x band x horizon)]
   E1[alert link nid] --> E2[engagement beacon, POST once] --> E4[(engagements: first per event/channel)]
-  L7 --> R3[/signal-quality: HUMAN reads evidence/]
-  R3 -. evidence only, never auto .-> W[weights + thresholds] -. arms next scan .-> SS
+  L3 --> R3[/signal-quality: HUMAN reads evidence/]
+  R3 -. evidence only, never auto .-> W[weights + thresholds] -. arms next scan .-> SG
 ```
 
 This is the honest reply to "I would not trust a random deterministic approach": you are not
@@ -316,8 +310,8 @@ give you.
 ## 6. The AI scout - noticing the wider world (news, gov, partnerships)
 
 A nightly Python worker turns the outside world into evidence-linked ideas - **deterministically**
-(`workers/scout/main.py`). It pulls a registry of **100 sources**
-(`content/scout-sources.jsonl`: 36 open RSS, 1 API, 22 crawl, 41 gated X), **attaches** each item
+(`workers/scout/main.py`). It pulls a registry of **37 free sources**
+(`content/scout-sources.jsonl`: 36 open RSS and 1 API on a free Finnhub key), **attaches** each item
 to the vertical map by pure keyword/entity matching, **clusters** the unmapped remainder, and
 files idea cards.
 
@@ -338,7 +332,7 @@ feed back (declined entities join a stop-list; sources earn/lose credit) (`outco
 
 ```mermaid
 flowchart TD
-    REG["scout-sources.jsonl (100 rows)"] --> FETCH["fetch per kind (guarded, never raises)"]
+    REG["scout-sources.jsonl (37 rows)"] --> FETCH["fetch per kind (guarded, never raises)"]
     FETCH --> DEDUPE["dedupe by sha256 id, cap 400"]
     DEDUPE --> ATTACH["attach vs vertical map (keyword/entity)"]
     ATTACH -->|no theme| UNMAPPED[unmapped]
@@ -382,7 +376,7 @@ are UTC**; timezone correctness lives inside the jobs (`hourly-stock-scanner.yml
 | Schedule | Job | What it does |
 |---|---|---|
 | `17,47 * * * *` | **hourly-stock-scanner** | The scan - but only inside **9:00-16:30 ET, Mon-Fri** (`scheduler_guard.py:13-15`); outside that it records `skipped` |
-| `5 22 * * 1-5` | **nightly-maintenance** | events → fundamentals → intelligence → **scout** → **outcomes** (label + coaching + efficacy) → **digest** (daily, Fri weekly, reviews, macro, CGT) → held-event sweep |
+| `5 22 * * 1-5` | **nightly-maintenance** | events → fundamentals → intelligence → **scout** → **outcomes** (label + coaching) → **digest** (daily, Fri weekly, reviews, macro, CGT) → held-event sweep |
 | `31 4 (AEST) / 31 3 (AEDT) * * 1-5` | **rba-decision-alert** | ~250 clean no-ops/yr; fires only on real decision dates |
 | `0 13 * * *` | **Vercel gov-awards** | warms the 6h gov-spending cache |
 
@@ -397,7 +391,7 @@ flowchart TD
     GUARD -->|no| SKIP[status=skipped]
     GUARD -->|yes| SCAN[scan: indicators->signals->overlays] --> DISP[dispatch]
     N["5 22 * * 1-5"] --> M[events->fundamentals->intelligence->scout]
-    M --> OUT[outcome_job: label 1d/5d/20d/60d + efficacy]
+    M --> OUT[outcome_job: label 1d/5d/20d/60d]
     OUT --> DIG[digest: daily / Fri weekly / reviews / macro / CGT] --> SWEEP[release held + retry failed]
     DIG --> DISP
     R["RBA cron (DST-split)"] --> RGATE{decision date today?}
@@ -508,8 +502,7 @@ codebase already enforces (`run-agent.ts` `trade_readiness`, `v0.49.0`).
 3. Safety-critical alerts always deliver, bypassing every filter except "no channels"
    (`router.ts:59-75`).
 4. Deferred / rate-capped events are held, never dropped - late beats lost (`dispatch.ts:816-862`).
-5. Scoring never reads outcomes; the efficacy ledger is the only join, and retuning is human
-   (`efficacy_job.py:5-13`).
+5. Scoring never reads outcomes, and retuning is human.
 6. Track record is measured-only or empty - never a decorative win rate (`track-record.ts:6-13`).
 7. The house AI key is handed out only to authenticated callers; BYOK always works
    (`credentials.ts:56-91`).

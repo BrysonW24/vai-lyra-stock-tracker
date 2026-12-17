@@ -7,7 +7,7 @@
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import type { MessageType } from '@/lib/messaging/ledger';
 import { curate, type CurableItem } from '@/lib/preferences/curate';
-import { CAP_TIERS, normaliseProfile, type CapTier } from '@/lib/preferences/profile';
+import { SIZE_TICKS, normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 
 export interface ExamItem extends CurableItem {
   headline: string;
@@ -39,6 +39,7 @@ export interface ExamCase {
 export type Failure = 'lead' | 'figure' | 'name' | 'guard' | 'empty_tier' | 'blank' | 'advice' | 'missing';
 
 const TIER_WORDS: Record<CapTier, string> = {
+  penny: 'penny',
   micro: '(?:penny|micro)',
   small: 'small',
   mid: 'mid',
@@ -100,7 +101,7 @@ export function codeMessage(testCase: ExamCase): string {
 /** The same case as a request to a model, so any model can sit the exam and be marked by `grade`. */
 export function modelPrompt(testCase: ExamCase): { system: string; prompt: string } {
   const profile = normaliseProfile(testCase.profile);
-  const sizes = CAP_TIERS.filter((tier) => profile.capTiers.includes(tier.id)).map((tier) => `${tier.label} companies`);
+  const sizes = SIZE_TICKS.filter((tier) => profile.capTiers.includes(tier.id)).map((tier) => `${tier.label} companies`);
   return {
     system:
       'You write a short market update for one reader from the items given. Research only: never advice, never a forecast. Use only the figures and company names in the items. Lead with what the reader follows. If a company size they chose has no item, say "Nothing for <size> companies today."',

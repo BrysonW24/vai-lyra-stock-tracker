@@ -1,6 +1,6 @@
 'use client';
 
-import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
+import { SIZE_TICKS, type CapTier } from '@/lib/preferences/profile';
 
 /**
  * Which company sizes a person wants to hear about. Optional: nothing ticked means every size. The
@@ -12,7 +12,7 @@ export function InterestChecklist({ value, onChange }: { value: readonly CapTier
     <fieldset className="mb-4 space-y-2">
       <legend className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Company sizes you want to hear about</legend>
       <div className="grid gap-1.5 sm:grid-cols-2">
-        {CAP_TIERS.map((tier) => (
+        {SIZE_TICKS.map((tier) => (
           <label
             key={tier.id}
             className={`flex min-h-[44px] cursor-pointer items-start gap-2 rounded-cell border px-2.5 py-2 ${value.includes(tier.id) ? 'border-accent' : 'border-line'}`}
@@ -26,7 +26,7 @@ export function InterestChecklist({ value, onChange }: { value: readonly CapTier
         ))}
       </div>
       <p className="text-[11px] font-medium text-ink-2" role="status">
-        {value.length === 0 ? 'None chosen: you hear about every size.' : `${value.length} of ${CAP_TIERS.length} chosen`}
+        {value.length === 0 ? 'None chosen: you hear about every size.' : `${value.length} of ${SIZE_TICKS.length} chosen`}
       </p>
       <p className="text-[11px] leading-snug text-ink-3">Optional. Your choices narrow the names you hear about; they do not add names to Lyra&apos;s scan.</p>
     </fieldset>

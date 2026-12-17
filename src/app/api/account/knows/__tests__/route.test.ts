@@ -14,6 +14,7 @@ const db = {
 function client(name: 'session' | 'admin') {
   return {
     auth: {
+      updateUser: async () => ({ error: null }),
       getUser: async () => ({
         data: { user: db.user ? { id: db.user, email: db.email, email_confirmed_at: db.email ? '2026-12-01' : null } : null },
       }),
@@ -28,7 +29,7 @@ function client(name: 'session' | 'admin') {
           return query;
         };
       }
-      for (const op of ['update', 'delete']) {
+      for (const op of ['update', 'delete', 'upsert']) {
         query[op] = (value?: unknown) => {
           write = { client: name, table, op, value, filters };
           db.writes.push(write);
@@ -106,7 +107,7 @@ describe('/api/account/knows', () => {
 
   it('switches keeping off for that account', async () => {
     expect(await erase({ item: 'capture' })).toBe(200);
-    expect(db.writes[0]).toMatchObject({ table: 'user_settings', value: { twin_capture_enabled: false }, filters: [['user_id', 'u1']] });
+    expect(db.writes[0]).toMatchObject({ table: 'user_settings', value: { user_id: 'u1', twin_capture_enabled: false } });
   });
 
   it('nulls the setup answers and rejects anything else', async () => {

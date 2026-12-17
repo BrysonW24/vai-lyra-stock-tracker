@@ -14,7 +14,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | # | Loop | Trigger | Ledger it writes | Who reads it back | Standing gate |
 |---|---|---|---|---|---|
 | 1 | Hourly scan | GHA cron `:17`/`:47`, around the clock (the market-hours guard exists but is OFF in production - the app's freshness badge is not market-aware yet; see the workflow header) | candles, signals, scores, indicators, alerts | dashboard, loop 2, loop 4 | CI worker tests, `check:schema-drift` |
-| 2 | Outcome learning | nightly 22:05 UTC | `signal_outcomes`, `component_efficacy` | track record, `/signal-quality` retune | efficacy saturation ERROR |
+| 2 | Outcome learning | nightly 22:05 UTC | `signal_outcomes` | track record, `/signal-quality` retune | outcome job run record |
 | 3 | Digest + reviews | nightly / period-end | notification events (with `ENABLE_GOAL_STANDING` on, the weekly report and monthly review also state the reader's standing against their goal, recorded on `ai_runs` as `goal_standing`) | you, on your phone | worker tests |
 | 3b | Daily read (AI) | `daily-read.yml` at 09:05 + 10:05 UTC Tue-Sat; sends once per completed US session, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = daily_read` (session sent, bars, model, effort, tokens, cost, guard removals) | the operator's Telegram; the next firing (dedupe + budget pacing) | `test_daily_read.py`, `test_ai_read_guard.py`, `test_ai_switch.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
 | 3c | AI briefing (web research) | `ai-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per reader-local day, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = ai_briefing` (the checked items with their sources, how many were removed and why, model, searches, pages opened, tokens, cost, who was reached); `briefing_subscribers` (the no-account audience from `/subscribe`: channel, topics, holdings, status, last date served) | the operator's Telegram; every account through the notification router (`ai_briefing` events); every active subscriber - their own reorder of the same items - on Telegram through the app's bot or by email (Resend); the `/briefing` page; the next firing (dedupe, resend of an undelivered briefing, budget pacing, the repeat check; a subscriber already served today is skipped) | `test_ai_briefing.py`, `test_briefing_subscribers.py`, `test_ai_switch.py`, `check:app-columns` (both manifests), the workflow's failure pager |
@@ -116,14 +116,8 @@ setup actually go" messages, 14d max age,
                                                  3 a night, one per symbol)
   |
   v
-component_efficacy FULL rebuild:                 efficacy_job.py
-signal_outcomes x stock_signal_scores
-per (strategy, component, tercile band,
-5d/20d horizon) -> n, win_rate, avg_return
-  |
-  v
 /signal-quality chain: a HUMAN (or agent with    .claude/commands/signal-quality.md
-a human merge) reads the evidence and retunes
+a human merge) reads the outcomes and retunes
 thresholds/weights in code
   |
   v
@@ -209,8 +203,7 @@ firing, so a delivered session is never re-sent and an undelivered one always is
 and `choose_effort()` read the same rows (the hourly read's rows from v0.132.2 included), so the
 US$ ceiling (`SUMMARY_MONTHLY_BUDGET_USD`, default 10) holds without any other store. The guard's
 removal count is on every row - a rising count is the signal that the prompt or the fact sheet has
-drifted. Known open half-loop: the onboarding "Hourly digest" toggle (`hourly_digest_enabled`) is
-still read by nothing; this read goes to the operator's chat only. The message text is not stored
+drifted. This read goes to the operator's chat only. The message text is not stored
 anywhere (the ledger table is globally readable; the text names the operator's holdings).
 
 ### 3c. The AI briefing - the web's facts, checked against the pages they came from, for everyone
@@ -598,8 +591,8 @@ Three sub-loops sharing one nightly run (`workers/scout/main.py`):
 
 ```text
 NOTICE (every night)
-  fetch ~100 registered sources (36 RSS open; 1 API +   workers/scout/sources.py,
-  22 crawl + 41 X gated behind keys)                    providers.py
+  fetch 37 free sources (36 open RSS; 1 API on a free   workers/scout/sources.py,
+  Finnhub key)                                          providers.py
   |
   v
   dedupe -> deterministic attach to vertical themes     attach.py (keyword index from
@@ -747,7 +740,8 @@ chain audits groundedness; the scout brief on idea cards runs the same budgeted 
 server-side evidence grounding and a template fallback that stands when anything fails.
 
 Facts a reader asks Lyra to remember live in `person_facts` (migration 083, `/api/memory`): only
-the reader's own act adds one, each stops being read after a year, and "forget everything" also removes the
+the reader's own act adds one, at most 40 live for each reader and each stops being read after a year
+(the database holds both, migration 109), and "forget everything" also removes the
 saved turns. **Open half-loop:** no answer reads these facts yet.
 
 The free pool reports itself (`src/lib/ai/pool-tally.ts`): a count a day in Redis of requests
@@ -978,9 +972,10 @@ means no code reads it back. A pull request opened before this check is covered 
 | `stock_tickers` | 1 |  |
 | `watchlist_items` | 1, 3e | reader state the scanner and guide read |
 | `watchlist_signal_overlay` | 1 |  |
-| `component_efficacy` | 2 | written, never read by code |
+| `component_efficacy` | 2 | no longer written (row 285); the table waits to be dropped |
 | `signal_outcomes` | 2 |  |
-| `stock_signal_scores` | 2 | read by the efficacy rebuild |
+| `call_records` | 2 | owner only: the home screen keeps each exit, trim or wait call it showed the founder, the nightly outcome job fills the 5, 20 and 60 day price move, and `/ai-ops` reads it back |
+| `stock_signal_scores` | 2 | written with every signal |
 | `ai_runs` | 3d, 8 |  |
 | `send_queue` | 3k | written and read by the scheduled workers |
 | `briefing_subscribers` | 3c |  |
@@ -1018,17 +1013,17 @@ means no code reads it back. A pull request opened before this check is covered 
 | `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
 | `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |
 | `company_events` | 7 |  |
-| `event_risks` | 7 | written, never read |
+| `event_risks` | 7 | shown on /data (row 543) |
 | `fundamental_snapshots` | 7 |  |
 | `hype_scores` | 7 |  |
 | `ipos` | 7 |  |
 | `news_items` | 7 |  |
 | `ticker_news_map` | 7 | Legacy lookup before the first published snapshot. |
 | `news_tag_snapshot` | 7 | Singleton latest 120 articles and ticker tags, published atomically by the opt-in intelligence worker. |
-| `valuation_metrics` | 7 | written, never read |
+| `valuation_metrics` | 7 | shown on /data (row 543) |
 | `chat_turns` | 8 |  |
 | `person_facts` | 8 | written and shown to the reader; no answer reads it yet |
-| `interaction_events` | 8, 5 | read by the twin reflection |
+| `interaction_events` | 8, 5 | read by the twin reflection; recently opened and searched tickers via `recentTickers` (no screen or answer calls it yet), pruned to 100 and 90 days by migration 111 |
 | `paper_accounts` | 9 |  |
 | `paper_equity_snapshots` | 9 |  |
 | `paper_orders` | 9 | written, never read |
@@ -1090,9 +1085,8 @@ means no code reads it back. A pull request opened before this check is covered 
   named reader. If you add a table, add its loop here - and its budget/horizon to
   [`scripts/check-data-economics.mjs`](./scripts/check-data-economics.mjs).
 - The known open half-loops: engagement -> routing (loop 4, ledger first, tuning later);
-  `content_feedback` -> a page or the nightly review (loop 3d); `component_efficacy` -> a screen or
-  the retune chain (loop 2); `stock_indicators`, `event_risks`, `valuation_metrics` (written, never
-  read); the "Hourly digest" toggle (`hourly_digest_enabled`, loop 3b); ML recovery-model refit on
+  `content_feedback` -> a page or the nightly review (loop 3d); `stock_indicators` (written, never
+  read); ML recovery-model refit on
   real bars (loop 1, trains on synthetic reference data today); and the dormant Python trading
   modules (`workers/stock_scanner/paper_trading.py`, `backtest_engine.py`,
   `trade_snapshot_engine.py` - test-covered but no production caller; the live paper bot is the

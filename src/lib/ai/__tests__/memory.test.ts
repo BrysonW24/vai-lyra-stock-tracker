@@ -91,3 +91,15 @@ describe('memory the reader controls', () => {
     expect(turnsOnly.tables.chat_turns).toHaveLength(0);
   });
 });
+
+it('says memory is full when the database refuses the fact the API let through', async () => {
+  // Two saves at once can both see 39: migration 109 refuses the 41st.
+  const { client } = store({ person_facts: [] });
+  const from = client.from.bind(client);
+  client.from = ((table: string) => {
+    const query = from(table) as unknown as Record<string, unknown>;
+    query.insert = () => ({ select: () => ({ single: async () => ({ data: null, error: { code: '23514', message: 'person_facts_full' } }) }) });
+    return query;
+  }) as unknown as typeof client.from;
+  expect(await rememberFact(client, 'me', 'one more')).toEqual({ ok: false, reason: 'full' });
+});

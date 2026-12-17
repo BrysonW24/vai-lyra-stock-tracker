@@ -114,11 +114,19 @@ def run_job(monkeypatch, repo: JobRepo, lookback: str) -> list[str]:
         lambda *args, **kwargs: sent.append(kwargs["symbol"])
         or SimpleNamespace(log_status="sent", error_message=None, deduped=False, reached_someone=True),
     )
-    monkeypatch.setattr(
-        "workers.stock_scanner.efficacy_job.rebuild_component_efficacy", lambda _repo: 0
-    )
     outcome_job.main()
     return sent
+
+
+def test_the_nightly_job_writes_no_component_efficacy(monkeypatch) -> None:
+    """Row 285: nothing read that ledger, so the job no longer rebuilds it from the full score history."""
+    touched: list[str] = []
+    repo = JobRepo(datetime.now(timezone.utc) - timedelta(days=3))
+    repo.client = SimpleNamespace(table=lambda name: touched.append(name))
+    # The owner's call record rides the same run and has its own tests (test_call_outcomes.py).
+    monkeypatch.setattr(outcome_job, "label_calls", lambda _client: 0)
+    run_job(monkeypatch, repo, "120")
+    assert repo.status == "success" and touched == []
 
 
 def test_backfill_labels_old_setups_and_sends_nothing(monkeypatch) -> None:

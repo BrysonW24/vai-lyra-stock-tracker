@@ -28,7 +28,7 @@ const explicit = (...tables: string[]): PersonTable[] => tables.map((table) => (
 export const PERSON_TABLES: readonly PersonTable[] = [
   { table: 'profiles', column: 'id', erase: 'cascade' },
   ...cascade(
-    'activation_events', 'ai_runs', 'alert_mutes', 'channel_pairing_codes', 'chat_turns', 'community_idea_votes',
+    'activation_events', 'ai_runs', 'alert_mutes', 'call_records', 'channel_pairing_codes', 'chat_turns', 'community_idea_votes',
     'content_feedback', 'execution_audit_logs', 'findings', 'inbound_messages', 'interaction_events',
     'notification_channels', 'notification_deliveries', 'notification_events', 'onboarding_progress',
     'operator_profiles', 'order_approvals', 'order_intents', 'outbound_messages', 'paper_accounts',

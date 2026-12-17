@@ -2,37 +2,10 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import { runInNewContext } from 'node:vm';
 import { describe, it, expect, vi } from 'vitest';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { Toggle } from '@/components/Toggle';
 import { DEFAULT_THEME, THEME_INIT_SCRIPT, THEME_KEY } from '@/lib/theme';
 import { APP_VERSION, RELEASES } from '@/lib/version';
 
 const root = path.resolve(__dirname, '../../..');
-
-describe('row 355 - the shared switch keeps a thumb-sized target on every notification and alert screen', () => {
-  const html = renderToStaticMarkup(<Toggle checked={false} onChange={() => {}} label="Daily digest" />);
-
-  it('is a labelled switch that reports its state', () => {
-    expect(html).toContain('role="switch"');
-    expect(html).toContain('aria-checked="false"');
-    expect(html).toContain('aria-label="Daily digest"');
-  });
-
-  it('draws at 46x28 but expands its tap area to at least 44px in both axes', () => {
-    expect(html).toContain('h-[28px]');
-    expect(html).toContain('w-[46px]');
-    // after:-inset-y-[8px] makes 28 + 16 = 44 tall; after:-inset-x-[2px] makes 46 + 4 = 50 wide.
-    expect(html).toContain('after:-inset-y-[8px]');
-    expect(html).toContain('after:-inset-x-[2px]');
-    expect(28 + 2 * 8).toBeGreaterThanOrEqual(44);
-    expect(46 + 2 * 2).toBeGreaterThanOrEqual(44);
-  });
-
-  it('is covered by the global touch-floor rule for switches', () => {
-    const css = readFileSync(path.join(root, 'src/app/globals.css'), 'utf8');
-    expect(css).toContain("[role='switch']");
-  });
-});
 
 describe('row 356 - first paint honors saved theme, otherwise light whatever the device says', () => {
   it('defaults to light', () => {

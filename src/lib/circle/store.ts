@@ -32,7 +32,7 @@ import { normaliseCheckIn, type CheckIn } from '@/lib/preferences/check-in';
 import type { Learned, Seen } from './learning';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 import { circleDb, type CircleDb } from '@/lib/circle/members-db';
-import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
+import { SIZE_TICKS, type CapTier } from '@/lib/preferences/profile';
 import type { FeedbackKind, StoredRequest } from '@/lib/preferences/requests';
 
 export class CircleStoreUnavailable extends Error {
@@ -168,7 +168,7 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     role: raw.role === 'owner' ? 'owner' : 'member',
     joinedAt: typeof raw.joinedAt === 'string' ? raw.joinedAt : new Date(0).toISOString(),
     topics: asStrings(raw.topics).filter(isCircleTopic),
-    capTiers: CAP_TIERS.map((tier) => tier.id).filter((id) => asStrings(raw.capTiers).includes(id)),
+    capTiers: SIZE_TICKS.map((tier) => tier.id).filter((id) => asStrings(raw.capTiers).includes(id)),
     holdings: asStrings(raw.holdings).slice(0, MAX_HOLDINGS),
     muted: asStrings(raw.muted).slice(0, MAX_HOLDINGS),
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },

@@ -4,10 +4,13 @@
  * The server enforces auth + the opt-in consent gate; this helper never blocks or surfaces errors. No-op during SSR.
  */
 import { accountSave } from '@/lib/account-save';
+import { saveLocalRecent } from '@/lib/recent-tickers';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 export interface InteractionEvent {
   eventType:
     | 'ticker_open'
+    | 'ticker_search'
     | 'theme_open'
     | 'convergence_expand'
     | 'drawer_open'
@@ -25,6 +28,11 @@ const seen = new Set<string>();
 
 export function captureInteraction(ev: InteractionEvent): void {
   if (typeof window === 'undefined') return;
+  // Solo has no account: the tickers it opens and searches are kept in this browser only.
+  if (!isSupabaseConfigured() && ev.entityType === 'ticker' && ev.entityId) {
+    if (ev.eventType === 'ticker_open') saveLocalRecent(ev.entityId, 'viewed');
+    if (ev.eventType === 'ticker_search') saveLocalRecent(ev.entityId, 'searched');
+  }
   const key = `${ev.eventType}:${ev.entityType ?? ''}:${ev.entityId ?? ''}`;
   if (seen.has(key)) return;
   seen.add(key);

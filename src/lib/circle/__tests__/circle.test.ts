@@ -807,7 +807,7 @@ describe('circle sign-up in the chat', () => {
     await handleCircleTap(tap('cl:c:micro', 'c'), h.io);
     expect((await h.store.getMember('1001'))!.capTiers).toEqual(['micro', 'mega']);
     await handleCircleTap(tap('cl:cd', 'e'), h.io);
-    expect(h.sent.at(-1)!.text).toContain('Penny / micro, Ultra large (mega)');
+    expect(h.sent.at(-1)!.text).toContain('Micro, Ultra large (mega)');
     expect(h.sent.at(-1)!.text).toContain('not sorted by size yet');
   });
 
