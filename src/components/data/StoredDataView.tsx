@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, Notice, SourceLine } from '@/components/ScreenKit';
+import { Sentences } from '@/components/Sentences';
 import { Chips } from '@/components/ScreenKitForms';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { subjectParts } from '@/lib/stored-subject';
+import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import type { StoredRow, StoredTableData } from '@/lib/stored-tables';
 
 const FIRST = 10;
@@ -42,16 +44,18 @@ function line(table: StoredTableData['spec']['table'], row: StoredRow): { title:
   return { title: text(row.symbol), support: text(row.valuation_flag), value: typeof row.pe_ratio === 'number' ? `P/E ${row.pe_ratio}` : '-', tone: 'flat' };
 }
 
-const dayOf = (spec: StoredTableData['spec'], row: StoredRow): string => {
+/** A calendar day. Dates stored as days stay as they are; a stored time is placed on the reader's own day. */
+const dayOf = (spec: StoredTableData['spec'], row: StoredRow, zone?: string | null): string => {
   const raw = spec.table === 'market_events' ? row.session_date : spec.table === 'event_risks' ? row.risk_date : row[spec.readAt];
-  return typeof raw === 'string' ? raw.slice(0, 10) : '';
+  if (typeof raw !== 'string' || !raw) return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : Number.isNaN(Date.parse(raw)) ? raw.slice(0, 10) : localDayIso(new Date(raw), zone);
 };
 
 /**
  * The stored tables, one tab at a time: a headline figure for the newest row, rows under their day that open
  * to every column and the original source, and Show older. Solo has no database and says so.
  */
-export function StoredDataView({ tables }: { tables: StoredTableData[] }) {
+export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE }: { tables: StoredTableData[]; zone?: string | null }) {
   const [tab, setTab] = useState(tables[0]?.spec.table ?? '');
   const [shown, setShown] = useState(FIRST);
   const [open, setOpen] = useState<string | null>(null);
@@ -63,10 +67,10 @@ export function StoredDataView({ tables }: { tables: StoredTableData[] }) {
   const visible = rows.slice(0, shown);
   const days = new Map<string, StoredRow[]>();
   for (const row of visible) {
-    const key = dayOf(spec, row);
+    const key = dayOf(spec, row, zone);
     days.set(key, [...(days.get(key) ?? []), row]);
   }
-  const newestDay = rows.map((row) => dayOf(spec, row)).filter(Boolean).sort().pop();
+  const newestDay = rows.map((row) => dayOf(spec, row, zone)).filter(Boolean).sort().pop();
 
   return (
     <div className="space-y-3">
@@ -89,18 +93,18 @@ export function StoredDataView({ tables }: { tables: StoredTableData[] }) {
         <>
           <p className="text-sub text-ink-2">{spec.about}</p>
           {unavailable ? (
-            <p className="text-sub text-ink-2">This table cannot be read just now. Lyra shows nothing rather than guess.</p>
+            <p className="text-sub text-ink-2"><Sentences plain headline="This table cannot be read just now." lines={['Lyra shows nothing rather than guess.']} /></p>
           ) : rows.length === 0 ? (
-            <p className="text-sub text-ink-2">Nothing stored here yet. The job that fills it has not written a row.</p>
+            <p className="text-sub text-ink-2"><Sentences plain headline="Nothing stored here yet." lines={['The job that fills it has not written a row.']} /></p>
           ) : (
             <>
               <section className="terminal-panel rounded-panel p-4" aria-label={NEWEST[spec.table]}>
-                <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T00:00:00Z`)) : '-'} />
+                <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
                 {readAt && <p className="mt-1 text-xs text-ink-3">Read <LocalTime iso={readAt} /></p>}
               </section>
               {Array.from(days, ([day, dayRows]) => (
-                <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T00:00:00Z`)) : 'Undated'}>
-                  {day && <GroupLabel>{DAY.format(new Date(`${day}T00:00:00Z`))}</GroupLabel>}
+                <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T12:00:00Z`)) : 'Undated'}>
+                  {day && <GroupLabel>{DAY.format(new Date(`${day}T12:00:00Z`))}</GroupLabel>}
                   <ul className="terminal-panel rounded-panel px-4">
                     {dayRows.map((row, i) => {
                       const key = `${spec.table}:${day}:${i}`;

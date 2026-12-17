@@ -21,6 +21,20 @@ const live = (n: number): StoredTableData[] => [
 ];
 
 describe('Stored data as tabs and rows', () => {
+  it('puts a stored time on the reader\'s own day', () => {
+    configured = true;
+    const tables = live(0);
+    tables[3] = { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 30, valuation_flag: 'fair', computed_at: '2026-12-10T22:30:00Z' }], readAt: '2026-12-10T22:30:00Z', unavailable: false };
+    const view = (zone: string) => <StoredDataView tables={tables} zone={zone} />;
+    const { unmount } = render(view('Australia/Sydney'));
+    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    expect(screen.getByRole('heading', { name: 'Friday 11 Dec' })).toBeTruthy();
+    unmount();
+    render(view('UTC'));
+    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    expect(screen.getByRole('heading', { name: 'Thursday 10 Dec' })).toBeTruthy();
+  });
+
   it('reads a stored subject in words with a signed percentage, under its day', () => {
     configured = true;
     render(<StoredDataView tables={live(3)} />);
