@@ -75,26 +75,69 @@ describe('Simulation Lab uplift', () => {
   it('says how each scenario ends in words, and puts the rest in rows that open', () => {
     setUp();
     const ends = [...screen.getByRole('table').querySelectorAll('tbody tr')].map((row) => row.lastElementChild?.textContent);
-    expect(ends).toEqual(['at the target', 'neither', 'at the stop']);
+    // Stop 10% and target 20%: the +20% row is at the target, the -15% row is past the stop (not "at" it).
+    expect(ends).toEqual(['at the target', 'between them', 'past the stop']);
     // Each row's figure sits under its name, outside the clamped summary.
     const rows = [...document.querySelectorAll('details')].map((row) => [row.querySelector('summary')?.textContent, row.nextElementSibling?.textContent]);
     expect(rows).toEqual([
       ['Position size', '20.00 shares · 20.0% of cash'],
-      ['Win rate needed', '43% to break even'],
+      // $100 risked against $200 made: 100 / 300.
+      ['Win rate needed', '33% to break even'],
       // 5,000 at 2.5% a month for 12 months is 5,000 x 1.025^12, not 13 months of growth.
       ['Compounding over months', '$6,724.44 after 12 months'],
     ]);
     expect(screen.getByText(/Worked out from what you typed\. Not a forecast\./)).toBeTruthy();
   });
 
-  it('shows what a box takes only while typing in it, and a price as a person would type it', () => {
+  it('uses a number as it is typed, and shows what a box takes only while the number does not fit', () => {
     render(<SimulationLab portfolio={[]} signals={[{ symbol: 'AMD', close: 432.2000005449219 }] as never} />);
     const entry = screen.getByLabelText('Entry price (USD)') as HTMLInputElement;
     expect(entry.value).toBe('432.2');
     const hint = document.getElementById(entry.getAttribute('aria-describedby') ?? '');
     expect(hint?.className).toBe('sr-only');
+    // A number that fits applies at once: no "Results still use" while the reader is still in the box.
     fireEvent.change(entry, { target: { value: '43' } });
-    expect(hint?.className).toBe('text-xs text-ink-3');
-    expect(hint?.textContent).toContain('Results still use 432.2.');
+    expect(hint?.className).toBe('sr-only');
+    expect(hint?.textContent).not.toContain('Results still use');
+    fireEvent.change(entry, { target: { value: '43x' } });
+    expect(hint?.className).toBe('text-xs text-negative');
+    expect(hint?.textContent).toContain('Results still use 43.');
   });
+
+  it('works the win rate out from this trade: $2,000 at a 6% stop and 14% target needs 30%', () => {
+    render(<SimulationLab portfolio={[]} signals={[]} />);
+    type('Trade amount (USD)', '2000');
+    type('Entry price (USD)', '50');
+    type('Stop loss (%)', '6');
+    type('Target profit (%)', '14');
+    const row = [...document.querySelectorAll('details')].find((d) => d.querySelector('summary')?.textContent === 'Win rate needed');
+    expect(row?.nextElementSibling?.textContent).toBe('30% to break even');
+    expect(row?.textContent).toContain('At the target');
+    expect(row?.textContent).toContain('At the stop');
+    expect(row?.textContent).not.toContain('scenario');
+  });
+
+  it('gives no win rate, not 50%, with no stop or no target', () => {
+    render(<SimulationLab portfolio={[]} signals={[]} />);
+    type('Trade amount (USD)', '2000');
+    type('Entry price (USD)', '50');
+    type('Stop loss (%)', '0');
+    const row = [...document.querySelectorAll('details')].find((d) => d.querySelector('summary')?.textContent === 'Win rate needed');
+    expect(row?.nextElementSibling?.textContent).toBe('Needs a stop and a target');
+    expect(row?.nextElementSibling?.textContent).not.toContain('50');
+  });
+
+  it('says "at" the target or stop only where the move is the trade\'s, else past or between', () => {
+    render(<SimulationLab portfolio={[]} signals={[]} />);
+    type('Trade amount (USD)', '2000');
+    type('Entry price (USD)', '50');
+    type('Stop loss (%)', '6');
+    type('Target profit (%)', '14');
+    const ends = [...screen.getByRole('table').querySelectorAll('tbody tr')].map((row) => row.lastElementChild?.textContent);
+    // The scenario rows are +20% and -15%: both go past the 14% target and the 6% stop.
+    expect(ends).toEqual(['past the target', 'between them', 'past the stop']);
+    type('Target profit (%)', '20');
+    expect([...screen.getByRole('table').querySelectorAll('tbody tr')][0]?.lastElementChild?.textContent).toBe('at the target');
+  });
+
 });
