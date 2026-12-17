@@ -97,7 +97,8 @@ def ipo_notices(
     """Pure: upcoming listings within the notice window."""
     notices: list[EventNotice] = []
     for ipo in ipos:
-        if str(ipo.get("status")) not in {"upcoming", "priced"}:
+        # A withdrawn or unconfirmed listing is not a listing that is coming.
+        if str(ipo.get("status")) not in {"upcoming", "priced"} or str(ipo.get("provider_status")) in {"withdrawn", "missing"}:
             continue
         symbol = (ipo.get("symbol") or "").upper()
         if not symbol:

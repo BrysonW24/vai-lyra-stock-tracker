@@ -97,6 +97,7 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
         if repo.enabled and provider.is_live:
             event_sources = _persist_events_to_supabase(repo, events)
             _persist_ipos_to_supabase(repo, ipos)
+            _mark_missing_ipos(repo, ipos, getattr(provider, "last_ipo_read", None))
             # Event risk is derived from the events; only meaningful (and only persisted) for real ones.
             # With no earnings calendar every ticker would be written as "no event risk".
             if events:
@@ -245,6 +246,7 @@ def _persist_ipos_to_supabase(repo: SupabaseRepository, ipos: list) -> None:
             "exchange": ipo.exchange,
             "category": ipo.category,
             "status": ipo.status,
+            "provider_status": ipo.provider_status,
             "offer_price": ipo.offer_price,
             **({"offer_price_high": ipo.offer_price_high} if ipo.offer_price_high is not None else {}),
             "shares_offered_m": ipo.shares_offered_m,
@@ -269,6 +271,42 @@ def _persist_ipos_to_supabase(repo: SupabaseRepository, ipos: list) -> None:
     if records:
         upsert_with_provenance(repo.client, "ipos", records, "symbol")
         logger.info(f"Persisted {len(records)} IPO records to Supabase")
+
+
+def missing_ipo_symbols(stored: list[dict], read_symbols: set[str], window_from: str, window_to: str) -> list[str]:
+    """Pure: stored listings still shown as upcoming or priced whose date sits inside the window a complete
+    read covered, yet the read did not name them. They are no longer confirmed by the provider."""
+    out = []
+    for row in stored:
+        day = str(row.get("ipo_date") or "")[:10]
+        if row.get("status") not in ("upcoming", "priced") or not (window_from <= day <= window_to):
+            continue
+        symbol = row.get("symbol")
+        if symbol and symbol not in read_symbols:
+            out.append(symbol)
+    return out
+
+
+def _mark_missing_ipos(repo: SupabaseRepository, ipos: list, read: dict | None) -> int:
+    """Stop showing a listing as upcoming when a complete, successful read covering its date no longer lists
+    it. A failed, empty or partial read marks nothing. If the listing comes back, the next upsert restores it."""
+    if not repo.client or not read or not read.get("complete"):
+        return 0
+    stored = (
+        repo.client.table("ipos")
+        .select("symbol, ipo_date, status")
+        .in_("status", ["upcoming", "priced"])
+        .gte("ipo_date", read["from"])
+        .lte("ipo_date", read["to"])
+        .execute()
+        .data
+        or []
+    )
+    gone = missing_ipo_symbols(stored, {i.symbol for i in ipos}, read["from"], read["to"])
+    if gone:
+        repo.client.table("ipos").update({"status": "unconfirmed", "provider_status": "missing"}).in_("symbol", gone).execute()
+        logger.info(f"Marked {len(gone)} IPO listings no longer confirmed by the provider: {gone}")
+    return len(gone)
 
 
 def _compute_and_persist_event_risks(

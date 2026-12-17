@@ -31,7 +31,8 @@ export type IpoCategory =
    *  rendered honestly as 'Not categorised', never defaulted to Software (2026-08-14). */
   | 'uncategorised';
 
-export type IpoStatus = 'upcoming' | 'priced' | 'recent';
+/** 'unconfirmed': its date has passed and the provider never said it priced or listed, so Lyra cannot call it listed. */
+export type IpoStatus = 'upcoming' | 'priced' | 'recent' | 'unconfirmed';
 
 export interface IpoKeyPerson {
   name: string;
@@ -139,12 +140,13 @@ export function hydrateIpoSeed(seed: IpoSeed): IpoCompany {
 
 /**
  * Status derived from the calendar, not the (possibly stale) stored field: an IPO
- * whose date has passed can no longer be "upcoming" - without a live tape we can only
- * say it has traded, so it becomes "recent". Stored "priced"/"recent" pass through.
+ * whose date has passed can no longer be "upcoming", but a date passing is not proof it listed:
+ * it becomes "unconfirmed" (the page says "Expected <date>, not confirmed"). Only the provider
+ * saying so (stored "recent") is a listing. Stored "priced"/"recent" pass through.
  * Pure so both the static seed and the live table get the same treatment.
  */
 export function effectiveIpoStatus(ipo: Pick<IpoCompany, 'status' | 'ipoDate'>, now: Date): IpoStatus {
-  if (ipo.status === 'upcoming' && ipo.ipoDate < todayHere(now)) return 'recent';
+  if (ipo.status === 'upcoming' && ipo.ipoDate < todayHere(now)) return 'unconfirmed';
   return ipo.status;
 }
 
@@ -227,6 +229,7 @@ export function ipoStatusClass(status: IpoStatus): string {
     upcoming: 'border-[#3b5bdb] bg-[#0d1530] text-[#8aa2ff]',
     priced: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
     recent: 'border-[#1d7f55] bg-[#0d251b] text-[#43d18b]',
+    unconfirmed: 'border-line-strong bg-panel text-ink-3',
   };
   return classes[status];
 }

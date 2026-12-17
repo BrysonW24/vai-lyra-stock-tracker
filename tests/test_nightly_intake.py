@@ -108,8 +108,63 @@ def test_the_ipo_call_names_its_dates_and_survives_real_shapes(monkeypatch) -> N
 
     assert {"from", "to"} <= set(seen)
     assert [(i.symbol, i.offer_price, i.shares_offered_m, i.exchange, i.status) for i in ipos] == [
-        ("ABC", 14.0, 5.0, "unknown", "upcoming")
+        ("ABC", 14.0, 5.0, "unknown", "upcoming"),
+        ("GONE", 14.0, 5.0, "unknown", "withdrawn"),
     ]
+    assert {i.symbol: i.provider_status for i in ipos} == {"ABC": "expected", "GONE": "withdrawn"}
+
+
+def test_a_past_listing_is_recent_only_when_the_provider_says_priced() -> None:
+    s = events_provider.ipo_status
+    assert s("expected", "2026-07-01", "2026-07-17") == "unconfirmed"
+    assert s("filed", "2026-07-01", "2026-07-17") == "unconfirmed"
+    assert s(None, "2026-07-01", "2026-07-17") == "unconfirmed"
+    assert s("priced", "2026-07-01", "2026-07-17") == "recent"
+    assert s("priced", "2026-07-20", "2026-07-17") == "priced"
+    assert s("expected", "2026-07-20", "2026-07-17") == "upcoming"
+    assert s("withdrawn", "2026-07-20", "2026-07-17") == "withdrawn"
+
+
+def test_a_listing_missing_from_a_complete_read_is_marked_and_a_listing_whose_date_moved_is_not() -> None:
+    from workers.events_worker.main import missing_ipo_symbols
+
+    stored = [
+        {"symbol": "GONE", "ipo_date": "2026-08-01", "status": "upcoming"},
+        {"symbol": "KEEP", "ipo_date": "2026-08-02", "status": "priced"},
+        {"symbol": "MOVED", "ipo_date": "2026-08-03", "status": "upcoming"},
+        {"symbol": "OLD", "ipo_date": "2026-05-01", "status": "upcoming"},  # before the window: not covered
+        {"symbol": "DONE", "ipo_date": "2026-08-04", "status": "recent"},
+    ]
+    # MOVED came back under a new date (the symbol is still named), so it is not missing.
+    read = {"KEEP", "MOVED"}
+    assert missing_ipo_symbols(stored, read, "2026-07-01", "2026-10-15") == ["GONE"]
+
+
+class _Client:
+    def __init__(self):
+        self.touched = False
+
+    def table(self, *_a):
+        self.touched = True
+        return self
+
+
+def test_a_failed_or_empty_read_marks_nothing() -> None:
+    from workers.events_worker.main import _mark_missing_ipos
+
+    class Repo:
+        client = _Client()
+
+    assert _mark_missing_ipos(Repo, [], None) == 0
+    assert _mark_missing_ipos(Repo, [], {"complete": False, "from": "a", "to": "b"}) == 0
+    assert Repo.client.touched is False
+
+
+def test_an_empty_calendar_is_not_a_complete_read(monkeypatch) -> None:
+    monkeypatch.setattr(finnhub_http, "finnhub_get", lambda *_a, **_k: {"ipoCalendar": []})
+    provider = events_provider.FinnhubEventsProvider("k")
+    assert provider.fetch_ipos() == []
+    assert provider.last_ipo_read["complete"] is False
 
 
 class _HalfRefusedNews:
