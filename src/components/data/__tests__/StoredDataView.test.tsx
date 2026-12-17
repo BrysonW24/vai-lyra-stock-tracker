@@ -57,7 +57,7 @@ describe('Stored data as tabs and rows', () => {
     expect(screen.getByText('Newest market event')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Friday 11 Dec' })).toBeTruthy();
     expect(screen.getByText('Semiconductors')).toBeTruthy();
-    expect(screen.getByText('Theme · United States')).toBeTruthy();
+    expect(screen.getByText('Theme · United States · One day')).toBeTruthy();
     expect(screen.getByText('+4.24%')).toBeTruthy();
     expect(screen.getByText('-11%')).toBeTruthy();
   });
