@@ -6,6 +6,7 @@ import { SourceFavicon } from '@/components/SourceFavicon';
 import { Action, HeadlineFigure, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
+import { closeDayOf } from '@/lib/price-as-of';
 import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel } from '@/lib/ipos';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
@@ -41,9 +42,22 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   const data = await getDashboardData();
   const est = ipo.modelEstimate;
   // Listed means trading: a priced or upcoming deal has an expected day, not a listing day.
-  const listed = effectiveIpoStatus(ipo, new Date()) === 'recent';
+  const shownStatus = effectiveIpoStatus(ipo, new Date());
+  const listed = shownStatus === 'recent';
   // The close Lyra already holds for a company in its scan set, with that close's date. Shown as stored, never turned into a return here.
-  const held = data.signals.find((signal) => signal.symbol === ipo.symbol);
+  // Matched on the ticker AND the company (its exchange, or failing that its name): a reused ticker must never show another company's price.
+  const norm = (name: string) => name.toLowerCase().replace(/\b(inc|corp|corporation|ltd|limited|plc|co|holdings|class [a-z])\b\.?/g, '').replace(/[^a-z0-9]/g, '');
+  const held = data.signals.find((signal) => {
+    if (signal.symbol !== ipo.symbol) return false;
+    const setting = data.tickers.find((t) => t.symbol === signal.symbol);
+    const sameExchange = Boolean(setting?.exchange) && ipo.exchange !== '-' && setting?.exchange.toLowerCase() === ipo.exchange.toLowerCase();
+    const a = norm(signal.companyName ?? '');
+    const b = norm(ipo.companyName);
+    return sameExchange || (a.length > 2 && a === b);
+  });
+  // The close's own day, only once that session has closed, with the currency it is quoted in.
+  const closeDay = held ? closeDayOf({ symbol: held.symbol, stamp: held.lastUpdated, priceDay: held.priceDay, priceFinal: held.priceFinal }) : null;
+  const heldCurrency = ipo.symbol.toUpperCase().endsWith('.AX') ? 'A$' : 'US$';
   const profitKnown = ipo.profitable === true || Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN);
   const known = (n: number | undefined) => n !== undefined && Number.isFinite(n);
   const rows: [string, string][] = [];
@@ -51,7 +65,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   if (known(ipo.valuationUsdM)) rows.push([listed ? 'Value at listing' : 'Expected value', billions(ipo.valuationUsdM)]);
   if (known(ipo.offerPrice)) rows.push(['Offer price', offerPriceLabel(ipo, formatCurrency)]);
   if (known(ipo.currentPrice)) rows.push(['Current price', formatCurrency(ipo.currentPrice as number)]);
-  else if (held && Number.isFinite(held.close)) rows.push([`Last close, ${dayWritten(held.lastUpdated.slice(0, 10))}`, formatCurrency(held.close)]);
+  else if (held && closeDay && held.priceFinal === true && Number.isFinite(held.close)) rows.push([`Last close, ${closeDay}`, `${heldCurrency}${formatNumber(held.close, 2)}`]);
   if (known(ipo.sharesOfferedM) && ipo.sharesOfferedM > 0) rows.push(['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`]);
   if (known(ipo.firstDayClosePct)) rows.push(['First-day close', formatSignedPercent(ipo.firstDayClosePct as number)]);
   if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', `${formatPercent(ipo.revenueGrowthPct as number)} a year`]);
@@ -80,7 +94,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               <p className="font-mono text-xs text-ink-3">{[ipo.symbol, ipo.exchange !== '-' ? ipo.exchange : '', `${listed ? 'Listed' : 'Expected'} ${dayWritten(ipo.ipoDate)}`].filter(Boolean).join(' · ')}</p>
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
-              <span className={`rounded border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
+              <span className={`rounded border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(shownStatus)}`}>{shownStatus}</span>
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
             </div>
           </div>
