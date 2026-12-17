@@ -46,9 +46,9 @@ import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { computeOrientation } from '@/lib/orientation';
 import {
   formatCurrency,
-  formatSignedNumber,
   } from '@/lib/format';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { byScoreDesc, changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type {
   DashboardData,
   PortfolioHolding,
@@ -77,7 +77,7 @@ function buildStripPanels(
       ? data.portfolio
           .map((holding) => signalBySymbol.get(holding.symbol))
           .filter((signal): signal is SignalRow => Boolean(signal))
-      : [...data.signals].sort((a, b) => b.score - a.score).slice(0, 4);
+      : [...data.signals].sort(byScoreDesc).slice(0, 4);
   const watchedSignals = localWatchlist
     .map((item) => signalBySymbol.get(item.symbol))
     .filter((signal): signal is SignalRow => Boolean(signal));
@@ -222,8 +222,7 @@ function SoloPortfolioExposure({
                 </span>
                 <span className="text-ink-3">Signal</span>
                 <span className="text-right text-ink-title">
-                  {holding.signalScore}{' '}
-                  {formatSignedNumber(holding.scoreDelta, 0)}
+                  {isKnown(holding.signalScore) ? `${holding.signalScore} ${changeText(holding.scoreDelta, holding.signalScore)}` : NO_SCORE_YET}
                 </span>
               </div>
             </div>

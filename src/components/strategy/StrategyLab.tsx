@@ -15,7 +15,7 @@ import {
   matchStrategy,
   describeRule,
 } from '@/lib/strategy';
-import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
+import { formatNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { Action, GroupLabel, ICON, ScoreChip, SourceLine } from '@/components/ScreenKit';
@@ -23,6 +23,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { DataMark } from '@/components/phone/DataLabel';
 import { FIXED_KEY_HEAD, FIXED_KEY_CELL } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
+import { changeText, isKnown, scoreText } from '@/lib/score-words';
 
 interface StrategyLabProps {
   signals: SignalRow[];
@@ -230,7 +231,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                           {/* A sample row says so, as on Radar: the Solo banner promises samples are labelled. */}
                           {signal.sample ? <span className="ml-2"><DataMark kind="sample" /></span> : null}
                         </td>
-                        <td className="px-3 py-2">{signal.score} <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span> <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" /></td>
+                        <td className="px-3 py-2">{scoreText(signal.score)} <span className={toneClass(signal.scoreDelta)}>{isKnown(signal.score) ? changeText(signal.scoreDelta, signal.score) : ''}</span> <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" /></td>
                         <td className="px-3 py-2">{formatNumber(signal.rsi)}</td>
                         <td className="px-3 py-2">{formatNumber(signal.histDelta, 2)}</td>
                         <td className="px-3 py-2">{formatNumber(signal.volumeRatio, 2)}x</td>

@@ -434,7 +434,9 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
   const score = scoreSnap(snap, prevSnap);
   const prevScore = prevSnap ? scoreSnap(prevSnap, prevPrevSnap) : null;
   const prevPrevScore = prevPrevSnap ? scoreSnap(prevPrevSnap, null) : null;
-  const scoreDelta = prevScore ? score.final - prevScore.final : 0;
+  // No previous bar to score: a first scan, so the change is null (never "+0"). The lifecycle still
+  // reads it as no move, as before.
+  const scoreDelta = prevScore ? score.final - prevScore.final : null;
   const status = statusFor(score.final, prevScore ? prevScore.final : null);
   const prevStatus = prevScore ? statusFor(prevScore.final, prevPrevScore ? prevPrevScore.final : null) : null;
   const action = actionFor(status);
@@ -444,10 +446,10 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
 
   return {
     score: Math.round(score.final),
-    scoreDelta: Math.round(scoreDelta),
+    scoreDelta: scoreDelta === null ? null : Math.round(scoreDelta),
     status,
     actionState: action,
-    lifecycleState: lifecycleFor(status, prevStatus, scoreDelta),
+    lifecycleState: lifecycleFor(status, prevStatus, scoreDelta ?? 0),
     scoreBreakdown: {
       rsiScore: score.rsiScore,
       macdScore: score.macdScore,

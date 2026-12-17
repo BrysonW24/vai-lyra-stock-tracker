@@ -1,4 +1,5 @@
 import type { SignalRow, SignalStatus } from '@/types/scanner';
+import { isKnown } from '@/lib/score-words';
 
 /**
  * One wire row about a score change, in words that cannot contradict themselves (row 432, V4-056).
@@ -38,9 +39,10 @@ export function changeInterval(signal: Pick<SignalRow, 'scoredOn'>): string {
  * row (not a read), no change, or a change that would put the earlier score outside 0 to 100.
  */
 export function signalChangeLabel(signal: Pick<SignalRow, 'score' | 'scoreDelta' | 'status' | 'scoredOn' | 'sample'>): string | null {
-  if (signal.sample) return null;
+  // A sample row, a first scan, or a row with no score has no change to tell.
+  if (signal.sample || !isKnown(signal.scoreDelta) || !isKnown(signal.score)) return null;
   const delta = Math.round(signal.scoreDelta);
-  if (!Number.isFinite(delta) || delta === 0) return null;
+  if (delta === 0) return null;
   const now = Math.round(signal.score);
   const before = now - delta;
   if (!Number.isFinite(now) || before < 0 || before > 100) return null;

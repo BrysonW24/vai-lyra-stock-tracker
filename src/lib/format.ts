@@ -129,7 +129,12 @@ export function statusClass(status: SignalStatus): string {
   return classes[status];
 }
 
-export function toneClass(value: number): string {
+/** Green up, red down, grey for no move - and grey for a change that is not known (null). */
+export function toneClass(value: number | null): string {
+  if (value === null) {
+    return 'text-[#8190a0]';
+  }
+
   if (value > 0) {
     return 'text-[#43d18b]';
   }

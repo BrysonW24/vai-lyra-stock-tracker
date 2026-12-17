@@ -15,6 +15,7 @@ import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
+import { isKnown } from '@/lib/score-words';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
 export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; asOf?: string | null; sessionDate?: string; source?: string; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
@@ -170,13 +171,13 @@ export function buildLocalPortfolioHoldings(
         ...(signal?.priceDay && signal?.scoredOn === 'daily' ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(priceSessionDate ? { priceSessionDate, priceSource } : {}),
         portfolioWeight: 0,
-        signalScore: signal?.score ?? 0,
-        scoreDelta: signal?.scoreDelta ?? 0,
+        signalScore: signal ? signal.score : null,
+        scoreDelta: signal ? signal.scoreDelta : null,
         signalStatus,
         actionState: (signal?.actionState ?? 'hold') as ActionState,
         rsi,
-        // Outside the scanned universe there is no engine read at all - the zeros above
-        // are structural placeholders and PortfolioView renders "not scanned" instead.
+        // Outside the scanned universe there is no engine read at all: the score is null and the
+        // other zeros above are structural placeholders; PortfolioView renders "not scanned" instead.
         scanned: signal != null && !signal.sample,
         macdState: signal?.macdState ?? 'Not scanned',
         riskState,
@@ -237,7 +238,8 @@ export function buildLocalWatchlistRows(
     const invalidated =
       signal?.status === 'invalidated' || signal?.status === 'weakening';
     const priceGateMet = priced && level !== null && currentPrice <= level;
-    const scoreGateMet = (signal?.score ?? 0) >= targetSignalScore;
+    // An unscored name never meets the score gate: no score is not a 0 that happens to fall short.
+    const scoreGateMet = isKnown(signal?.score) && signal.score >= targetSignalScore;
     const triggerState: WatchlistRow['triggerState'] = invalidated
       ? 'invalidated'
       : priceGateMet && scoreGateMet
@@ -257,8 +259,8 @@ export function buildLocalWatchlistRows(
         currentPrice,
         dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes[item.symbol]?.changePercent),
         distanceToTarget,
-        signalScore: signal?.score ?? 0,
-        scoreDelta: signal?.scoreDelta ?? 0,
+        signalScore: signal ? signal.score : null,
+        scoreDelta: signal ? signal.scoreDelta : null,
         ...(signal?.priceFinal === false ? { scoreOpen: true, scoredThrough: signal.scoredThrough ?? null } : {}),
         signalStatus: (signal?.status ?? 'no_signal') as SignalStatus,
         triggerState,
