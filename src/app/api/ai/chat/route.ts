@@ -282,13 +282,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, text: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.', suggestions: [] });
       }
       const userConstraints = await getUserConstraints().catch(() => null);
-      const cash = userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null;
-      const baseCurrency = (
-        userConstraints?.baseCurrency ||
-        soloContext?.capital?.baseCurrency ||
-        'USD'
-      ).toUpperCase();
+      const savedCurrency = userConstraints?.baseCurrency || soloContext?.capital?.baseCurrency || null;
+      // Cash in no saved currency is not checked against: it is never assumed to be US dollars.
+      const cash = savedCurrency ? (userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null) : null;
       const tradeCurrency = (quote?.currency || 'USD').toUpperCase();
+      const baseCurrency = (savedCurrency ?? tradeCurrency).toUpperCase();
       const price = quote && quote.valid && quote.price && quote.price > 0 ? quote.price : null;
 
       const onDevice = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -320,7 +318,9 @@ export async function POST(request: NextRequest) {
       const estCashAfter = typeof cash === 'number' && !crossCurrency ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && !crossCurrency && explicitTrade.notional > cash;
       const shortAcross = typeof cash === 'number' && crossCurrency && explicitTrade.notional + (typed?.typedFee ?? 0) > cash;
-      const cashNote = !crossCurrency || typeof cash !== 'number'
+      const cashNote = !savedCurrency
+        ? " Your currency isn't set, so this was not checked against your cash (set it in Your money at /onboarding?beat=capital&only=1)."
+        : !crossCurrency || typeof cash !== 'number'
         ? ''
         : shortAcross
           ? ` It will not record yet: ${money(explicitTrade.notional + (typed?.typedFee ?? 0), tradeCurrency)} is a bigger number than the ${money(cash, baseCurrency)} ${baseCurrency} cash saved here, and Lyra does not convert currencies. Update your cash first.`

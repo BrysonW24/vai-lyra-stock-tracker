@@ -94,7 +94,8 @@ export async function getUserConstraints(): Promise<UserConstraints | null> {
       riskComfort: (row.risk_comfort as string) ?? undefined,
       primaryGoal: (row.primary_goal as string) ?? undefined,
       cashAvailable: (row.cash_available as number) ?? null,
-      baseCurrency: (profile?.base_currency as string) ?? 'USD',
+      // Never guessed: a reader who saved no currency has none, and the screens say so.
+      baseCurrency: (profile?.base_currency as string | null) || null,
       monthlyContribution: (row.monthly_contribution as number) ?? null,
       goalTargetAmount,
       maxPositionSizePct: (row.max_position_size_pct as number) ?? null,

@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
 import { groupsBySymbol } from '@/lib/group-names';
 import { getDashboardData } from '@/lib/data';
@@ -71,9 +72,10 @@ export default async function PlanPage() {
     })
     .filter((x) => x.close > 0);
 
-  const hasCapitalOnFile = typeof constraints?.cashAvailable === 'number' && constraints.cashAvailable > 0;
+  // Cash with no saved currency is not on file in any currency: the plan starts from an example instead.
+  const baseCurrency = constraints?.baseCurrency ?? null;
+  const hasCapitalOnFile = typeof constraints?.cashAvailable === 'number' && constraints.cashAvailable > 0 && baseCurrency !== null;
   const defaultAccountSize = hasCapitalOnFile ? (constraints!.cashAvailable as number) : 5000;
-  const baseCurrency = constraints?.baseCurrency ?? 'USD';
   const defaultMaxPositionPct =
     typeof constraints?.maxPositionSizePct === 'number' && constraints.maxPositionSizePct > 0 ? constraints.maxPositionSizePct : 20;
 
@@ -89,6 +91,8 @@ export default async function PlanPage() {
 
   return (
     <AppShell data={data}>
+      {/* Signed in with no saved currency: say so, never plan in US dollars by default. */}
+      {constraints && baseCurrency === null && <CurrencyNotSet leftOut="Your cash is left out of the plan until then." />}
       <TradePlanCard
         emptyWhy={emptyWhy}
         onlySamples={onlySamples}
@@ -97,7 +101,7 @@ export default async function PlanPage() {
         defaultAccountSize={defaultAccountSize}
         baseCurrency={baseCurrency}
         defaultMaxPositionPct={defaultMaxPositionPct}
-        crossCurrencyDefault={baseCurrency.toUpperCase() !== 'USD'}
+        crossCurrencyDefault={baseCurrency !== null && baseCurrency.toUpperCase() !== 'USD'}
         hasCapitalOnFile={hasCapitalOnFile}
         openPositionsValue={openPositions.length > 0 ? openPositionsValue : undefined}
         soloMode={soloMode}

@@ -53,9 +53,9 @@ function cashLine(log: TradeLog, currency: string): string | null {
   return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
 }
 
-/** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
+/** A trade with no saved currency takes its ticker's own: never a guess for the reader. */
 function currencyOfTrade(log: TradeLog): string {
-  return log.currency ?? (log.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? currencyForSymbol(log.symbol) : 'USD');
+  return log.currency ?? currencyForSymbol(log.symbol);
 }
 
 function tradeAmount(amount: number, code: string): string {

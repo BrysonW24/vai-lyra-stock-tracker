@@ -159,10 +159,11 @@ export interface Book extends CurrencyTotal {
  * currency it can convert is brought into the total at that rate and the note says which rate and
  * which day (board row 297); a currency it has no rate for is still named beside the total.
  */
-export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash = 0, fx: FxRates | null = null): Book {
+export function bookTotals(holdings: PortfolioHolding[], preferred: string | null = 'USD', cash = 0, fx: FxRates | null = null): Book {
   const totals = totalsByCurrency(holdings);
+  // A null `preferred` is a reader who saved no currency: the holdings' own currency leads, and none is guessed.
   const currency =
-    cash > 0 || totals.some((total) => total.currency === preferred) ? preferred : (totals[0]?.currency ?? preferred);
+    preferred !== null && (cash > 0 || totals.some((total) => total.currency === preferred)) ? preferred : (totals[0]?.currency ?? preferred ?? 'USD');
   const base = totals.find((total) => total.currency === currency) ?? { currency, value: 0, pnl: 0, cost: 0 };
   const converted = fx ? totals.filter((total) => total.currency !== currency && convert(1, total.currency, currency, fx) !== null) : [];
   const into = (amount: number, from: string) => convert(amount, from, currency, fx) as number;
@@ -203,8 +204,8 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
 }
 
 /** The book total as every account surface draws it: the account's currency and cash, and the day's rate when there is one. */
-export function bookOf(data: { portfolio: PortfolioHolding[]; fx?: FxRates | null; baseCurrency?: string; cashAvailable?: number }, holdings: PortfolioHolding[] = data.portfolio): Book {
-  return bookTotals(holdings, data.baseCurrency ?? 'USD', data.cashAvailable ?? 0, data.fx ?? null);
+export function bookOf(data: { portfolio: PortfolioHolding[]; fx?: FxRates | null; baseCurrency?: string | null; cashAvailable?: number }, holdings: PortfolioHolding[] = data.portfolio): Book {
+  return bookTotals(holdings, data.baseCurrency ?? null, data.cashAvailable ?? 0, data.fx ?? null);
 }
 
 /** One lookup's price and the close before it, so the two always belong to the same read. */

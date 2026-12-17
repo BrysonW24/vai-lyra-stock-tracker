@@ -223,7 +223,11 @@ export async function readTradePlan(args: {
 
   const dist = sig ? getOutcomeDistribution('momentum_recovery_v1', String(sig.status)) : null;
   const outcome = expectancyFromOutcome(dist);
-  const baseCurrency = (constraints?.baseCurrency ?? 'USD').toUpperCase();
+  // Cash with no saved currency cannot be sized against: say so rather than assume US dollars.
+  if (!constraints?.baseCurrency) {
+    return { hasPlan: false, note: "The user's currency isn't set, so nothing was sized. Ask them to set it in Your money (/onboarding?beat=capital&only=1)." };
+  }
+  const baseCurrency = constraints.baseCurrency.toUpperCase();
   const priceCurrency = tradingCurrency(symbol);
   if (!priceCurrency) {
     return { hasPlan: false, note: `Lyra cannot tell which currency ${symbol} is priced in, so nothing was sized.` };

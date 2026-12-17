@@ -13,6 +13,7 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, toneC
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { Notice, SourceLine, Tag, TextAction } from '@/components/ScreenKit';
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import {
@@ -28,7 +29,12 @@ interface SimulationLabProps {
   portfolio: PortfolioHolding[];
   signals: SignalRow[];
   soloMode?: boolean;
+  /** The currency the signed-in reader saved; null when none is saved, left out when nobody is signed in. Never assumed to be US dollars. */
+  baseCurrency?: string | null;
 }
+
+/** An amount in its currency, or a plain number when the reader has saved none. */
+const money = (value: number, currency: string) => (currency ? formatCurrency(value, currency) : formatNumber(value));
 
 /** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
 export const MEASURED_WIN_RATE_PCT = 50;
@@ -91,9 +97,11 @@ function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
   );
 }
 
-export function SimulationLab({ portfolio, signals, soloMode = false }: SimulationLabProps) {
+export function SimulationLab({ portfolio, signals, soloMode = false, baseCurrency }: SimulationLabProps) {
   const [activePortfolio, setActivePortfolio] = useState(portfolio);
-  const [activeCurrency, setActiveCurrency] = useState('USD');
+  // Empty means the reader has saved none: amounts are plain numbers and the page says so. Nobody signed in
+  // (the example tour, built on US-listed names) shows its examples in US dollars.
+  const [activeCurrency, setActiveCurrency] = useState(baseCurrency === undefined && !soloMode ? 'USD' : (baseCurrency?.toUpperCase() ?? ''));
   // Input state
   const [availableCash, setAvailableCash] = useState(5000);
   const [ticker, setTicker] = useState('AMD');
@@ -147,7 +155,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
     refreshCash();
     const first = loadLocalHoldings()[0];
     const accountCurrency =
-      loadOnboardingSummary()?.capital?.baseCurrency?.toUpperCase() ?? 'USD';
+      loadOnboardingSummary()?.capital?.baseCurrency?.toUpperCase() ?? '';
     const firstSignal = first
       ? signals.find((signal) => signal.symbol === first.symbol)
       : undefined;
@@ -155,7 +163,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       setTicker(first.symbol);
       const quoteCurrency = first.symbol.endsWith('.AX') ? 'AUD' : 'USD';
       setEntryPrice(
-        quoteCurrency === accountCurrency
+        // With no saved currency the price cannot be matched to one: left blank, not assumed to fit.
+        accountCurrency !== '' && quoteCurrency === accountCurrency
           ? firstSignal?.close || first.averageBuyPrice
           : 0,
       );
@@ -176,8 +185,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       );
     };
   }, [signals, soloMode]);
+  const unit = activeCurrency ? ` (${activeCurrency})` : '';
   const cur = (value: number) =>
-    Number.isFinite(value) ? formatCurrency(value, activeCurrency) : '-';
+    Number.isFinite(value) ? money(value, activeCurrency) : '-';
   const scenarioReady =
     ticker.trim().length > 0 && entryPrice > 0 && tradeAmount > 0;
 
@@ -194,7 +204,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
     };
 
     // Exposure is a share of cash in one currency, so only holdings in that currency count.
-    return fullSimulationAnalysis(inputs, activePortfolio?.filter((h) => (h.currency ?? 'USD') === activeCurrency) ?? null);
+    return fullSimulationAnalysis(inputs, activePortfolio?.filter((h) => h.currency === activeCurrency) ?? null);
   }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, activePortfolio, activeCurrency]);
 
   // Scenarios with custom bull/bear moves
@@ -257,6 +267,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       {/* Two columns from a wide screen: the form left, what it works out right. */}
       <section className="grid gap-3 xl:grid-cols-[360px_1fr]">
         <aside className="terminal-panel h-fit rounded-panel p-3">
+          {!activeCurrency && (soloMode || baseCurrency === null) && (
+            <div className="mb-3"><CurrencyNotSet leftOut="Amounts here are plain numbers, not in any currency." /></div>
+          )}
           {!touched && (
             <p className="mb-3 flex flex-wrap items-center gap-2">
               <Tag kind="caution">Example numbers</Tag>
@@ -265,7 +278,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           )}
           {soloMode && (
             <p className="mb-3 text-xs leading-snug text-blue-info">
-              Solo treats every amount as {activeCurrency} and does not convert currencies.
+              Solo treats every amount as {activeCurrency || 'one currency'} and does not convert currencies.
             </p>
           )}
           {/* The two results at the top of the page come from these five; the rest sit behind More. */}
@@ -279,8 +292,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 className="min-h-11 min-w-0 w-full rounded-control border border-line-strong bg-panel px-3 text-body tabular-nums text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
               />
             ), true)}
-            {field('simulation-entry-price', `Entry price (${activeCurrency})`, <ScenarioNumber labelId="simulation-entry-price" value={entryPrice} onAccept={accept(setEntryPrice)} min={0} />)}
-            {field('simulation-trade-amount', `Trade amount (${activeCurrency})`, <ScenarioNumber labelId="simulation-trade-amount" value={tradeAmount} onAccept={accept(setTradeAmount)} min={0} />)}
+            {field('simulation-entry-price', `Entry price ${unit}`, <ScenarioNumber labelId="simulation-entry-price" value={entryPrice} onAccept={accept(setEntryPrice)} min={0} />)}
+            {field('simulation-trade-amount', `Trade amount ${unit}`, <ScenarioNumber labelId="simulation-trade-amount" value={tradeAmount} onAccept={accept(setTradeAmount)} min={0} />)}
             {field('simulation-stop-loss', 'Stop loss (%)', <ScenarioNumber labelId="simulation-stop-loss" value={stopPercent} onAccept={accept(setStopPercent)} min={0} />)}
             {field('simulation-target-profit', 'Target profit (%)', <ScenarioNumber labelId="simulation-target-profit" value={targetPercent} onAccept={accept(setTargetPercent)} min={0} />)}
           </div>
@@ -313,7 +326,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           {!scenarioReady ? (
             <div className="terminal-panel rounded-panel p-6 text-center">
               <p className="text-sm font-semibold text-ink-title">
-                Enter a ticker and a positive {activeCurrency} entry price
+                Enter a ticker and a positive {activeCurrency ? `${activeCurrency} ` : ''}entry price
               </p>
               <p className="mt-1 text-xs text-ink-3">
                 Position sizing, risk, and scenario outcomes appear only after
@@ -358,7 +371,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                         <TableHeading label="Scenario" help="Bull, base and bear assumptions in their original order until a figure is sorted." className={SCENARIO_HEADING} />
                         <TableHeading label="Price move" help="Assumed percentage change from the entry price." className={SCENARIO_HEADING} sortKey="move" sort={scenarioSort} onSort={toggleScenarioSort} />
                         <TableHeading label="Result price" help="Entry price after the assumed move, in the selected currency." className={SCENARIO_HEADING} sortKey="result" sort={scenarioSort} onSort={toggleScenarioSort} />
-                        <TableHeading label={`P&L (${activeCurrency})`} help="Estimated profit or loss on this trade in the selected currency." className={SCENARIO_HEADING} sortKey="money" sort={scenarioSort} onSort={toggleScenarioSort} />
+                        <TableHeading label={`P&L ${unit}`} help="Estimated profit or loss on this trade in the selected currency." className={SCENARIO_HEADING} sortKey="money" sort={scenarioSort} onSort={toggleScenarioSort} />
                         <TableHeading label="P&L (%)" help="Estimated profit or loss as a percentage of the entry price." className={SCENARIO_HEADING} sortKey="percent" sort={scenarioSort} onSort={toggleScenarioSort} />
                         <TableHeading label="Status" help="Whether this scenario reaches the target, stop, or neither." className={SCENARIO_HEADING} />
                       </tr>
@@ -417,8 +430,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                   </div>
                   <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                     {[
-                      [`Risk (${activeCurrency})`, cur(analysis.riskReward.riskDollar), toneClass(-1)],
-                      [`Reward (${activeCurrency})`, cur(analysis.riskReward.rewardDollar), toneClass(1)],
+                      [`Risk ${unit}`, cur(analysis.riskReward.riskDollar), toneClass(-1)],
+                      [`Reward ${unit}`, cur(analysis.riskReward.rewardDollar), toneClass(1)],
                       ['R:R ratio', formatNumber(analysis.riskReward.riskRewardRatio, 2), 'text-ink-title'],
                       ['Risk % capital', formatPercent(analysis.riskReward.riskPercent), toneClass(-1)],
                     ].map(([label, value, tone]) => (
@@ -451,10 +464,10 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
               >
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                   {[
-                    [`Bull scenario P&L (${activeCurrency})`, cur(winRateAnalysis.avgWinDollar), toneClass(1)],
-                    [`Bear scenario P&L (${activeCurrency})`, cur(winRateAnalysis.avgLossDollar), toneClass(-1)],
+                    [`Bull scenario P&L ${unit}`, cur(winRateAnalysis.avgWinDollar), toneClass(1)],
+                    [`Bear scenario P&L ${unit}`, cur(winRateAnalysis.avgLossDollar), toneClass(-1)],
                     ['Breakeven win %', formatPercent(winRateAnalysis.requiredWinRatePercent, 1), 'text-ink-title'],
-                    [`EV per trade (${activeCurrency})`, cur(assumptionEv), toneClass(assumptionEv)],
+                    [`EV per trade ${unit}`, cur(assumptionEv), toneClass(assumptionEv)],
                   ].map(([label, value, tone]) => (
                     <div key={label}>
                       <p className="text-xs font-medium text-ink-2">{label}</p>
@@ -471,7 +484,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             )}
             <OpeningRow
               name="Compounding over months"
-              preview={`${formatCurrency(finalBalance, activeCurrency)} after ${compoundingData.length - 1} months`}
+              preview={`${money(finalBalance, activeCurrency)} after ${compoundingData.length - 1} months`}
             >
               <CompoundingProjectionChart
                 data={compoundingData}
@@ -528,10 +541,10 @@ function CompoundingProjectionChart({
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <div>
           <p className="text-sub font-semibold text-ink">Compounding projection</p>
-          <p className="mt-1 text-xs text-ink-2">Growth to {formatCurrency(finalBalance, currency)} over {data.length - 1} months.</p>
+          <p className="mt-1 text-xs text-ink-2">Growth to {money(finalBalance, currency)} over {data.length - 1} months.</p>
         </div>
         <div className="text-right">
-          <p className={`numeric font-mono text-sm font-semibold ${toneClass(totalGain)}`}>{formatCurrency(totalGain, currency)}</p>
+          <p className={`numeric font-mono text-sm font-semibold ${toneClass(totalGain)}`}>{money(totalGain, currency)}</p>
           <p className={`numeric font-mono text-xs ${toneClass(totalGain)}`}>{formatSignedPercent(totalGainPercent, 1)}</p>
         </div>
       </div>
