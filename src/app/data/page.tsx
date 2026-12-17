@@ -12,7 +12,7 @@ export default async function StoredDataPage() {
   const [data, tables, zone] = await Promise.all([getDashboardData(), getStoredTables(), savedZone()]);
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
         <PageHeader title="Stored data" sub="What Lyra keeps, and how fresh" />
         <StoredDataView tables={tables} zone={zone} />
       </div>
