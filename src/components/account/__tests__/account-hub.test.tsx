@@ -34,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const SCREENS = ['/account/profile', '/account/ai', '/account/notifications', '/account/schedule', '/account/data', '/account/knows', '/account/messages', '/settings', '/account/advanced'];
+const SCREENS = ['/account/profile', '/account/ai', '/account/notifications', '/account/schedule', '/account/data', '/account/knows', '/account/messages', '/account/appearance', '/account/advanced'];
 const listed = (container: HTMLElement) => [...container.querySelectorAll('section[aria-label] a')].map((link) => link.getAttribute('href'));
 
 describe('the Account list', () => {
@@ -79,6 +79,8 @@ describe('the Account list', () => {
     render(<AccountHub />);
     expect(within(screen.getByRole('link', { name: /Appearance/ })).getByText('Dark')).toBeTruthy();
     expect(within(screen.getByRole('link', { name: /Message times/ })).getByText('7:00, 18:00')).toBeTruthy();
+    // Appearance has its own page now (account-appearance.html, 17 Dec); /settings keeps the scan list.
+    expect(screen.getByRole('link', { name: /Appearance/ }).getAttribute('href')).toBe('/account/appearance');
   });
 
   it('leaves out a Solo time whose slot has no days, as the times screen schedules nothing there', () => {
