@@ -9,6 +9,7 @@ import {
   saveScheduleSettings,
   slotChoices,
   slotNote,
+  wallClock,
   type LoadResult,
   type SaveResult,
   type ScheduleForm,
@@ -248,7 +249,7 @@ export function SchedulePicker() {
                 second={
                   fixed
                     ? "Briefings are skipped in these hours"
-                    : "Alerts wait until morning"
+                    : `Alerts wait until ${wallClock(form.quietEnd)}`
                 }
                 checked={form.quietHoursEnabled}
                 onChange={(on) => change({ quietHoursEnabled: on })}
@@ -283,6 +284,12 @@ export function SchedulePicker() {
                   />
                 </div>
               ))}
+              {/* Someone could expect silence: the scheduled reads are not held (briefings-only skips them instead). */}
+              {fixed ? null : (
+                <p className={`${muted} col-span-2`}>
+                  Scheduled summaries still arrive in these hours.
+                </p>
+              )}
             </section>
           )}
 

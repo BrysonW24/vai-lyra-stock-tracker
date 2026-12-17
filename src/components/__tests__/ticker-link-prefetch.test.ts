@@ -44,6 +44,8 @@ const PUBLIC: Record<string, number> = {
   // The wire's rows are the universe's score changes and the news, the same for everyone.
   'components/LiveWire.tsx': 1,
   'components/SmartMoneyCard.tsx': 1,
+  // The chain's companies are written research, the same for everyone.
+  'components/supply-chain/SupplyChainGraph.tsx': 1,
   'components/TickerNotScanned.tsx': 1,
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,

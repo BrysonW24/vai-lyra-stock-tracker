@@ -23,7 +23,7 @@ export function ShortNavToggle({ on }: { on: boolean }) {
   return (
     <SwitchRow
       name="Short menu"
-      second="Fewer tabs at the bottom"
+      second="Fewer tabs at the bottom, in Simple view"
       checked={checked}
       onChange={set}
       disabled={pending}

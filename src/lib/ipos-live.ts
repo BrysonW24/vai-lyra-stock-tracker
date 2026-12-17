@@ -63,7 +63,7 @@ interface IpoRow {
   read_at?: string | null;
 }
 
-const STATUSES: ReadonlySet<string> = new Set(['upcoming', 'priced', 'recent']);
+const STATUSES: ReadonlySet<string> = new Set(['upcoming', 'priced', 'recent', 'unconfirmed']);
 const CATEGORIES: ReadonlySet<string> = new Set([
   'mega_cap_platform', 'ai_infrastructure', 'semiconductor', 'software',
   'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech',
@@ -90,7 +90,7 @@ function posNum(v: number | string | null | undefined): number {
 
 export function mapIpoRow(row: IpoRow): IpoCompany | null {
   if (!row.symbol || !row.company_name || !row.ipo_date) return null;
-  // A status Lyra does not know (withdrawn, postponed) is left out: it must never read as a listing that is still coming.
+  // A status Lyra does not know (withdrawn, postponed, a listing the provider no longer names) is left out: it must never read as a listing that is still coming.
   if (row.status && !STATUSES.has(row.status)) return null;
   const offerPrice = posNum(row.offer_price);
 
