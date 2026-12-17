@@ -42,12 +42,18 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
     list.push(row);
     days.set(row.filed, list);
   }
+  const total = board.total ?? board.rows.length;
+  const capped = total > board.rows.length;
+  const everyone = !filter && !view;
+  const universe = board.read + board.pending;
+  const checked = board.pending > 0 ? `${board.read} of ${universe} companies checked so far` : `${board.read} companies checked`;
   return (
     <section className="space-y-3" aria-label="Recent filings · SEC EDGAR">
       {!board.unavailable && (
         <div role="status">
-          <HeadlineFigure label={filter ? `${filter} filings in the last 30 days` : 'Filed in the last 30 days'}
-            value={String(visible.length)} note={`Newest first · ${board.read} companies checked`} />
+          <HeadlineFigure label={filter ? `${filter} filings in the newest ${board.rows.length}` : capped && !everyone ? `In the newest ${board.rows.length} filings` : 'Filed in the last 30 days'}
+            value={String(everyone ? total : visible.length)}
+            note={`${capped ? `Newest ${board.rows.length} shown` : 'Newest first'} · ${checked}`} />
         </div>
       )}
       {!board.unavailable && board.rows.length > 0 && (
@@ -58,7 +64,7 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filing type">
               {forms.map((type) => (
                 <button type="button" key={type} aria-pressed={filter === type}
-                  className="min-h-11 min-w-11 rounded-control px-2 text-xs font-semibold text-ink-2 aria-pressed:bg-blue-tint aria-pressed:text-blue-info"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-line-strong bg-panel px-3 text-xs font-semibold text-ink-2 aria-pressed:border-transparent aria-pressed:bg-blue-tint aria-pressed:text-blue-info"
                   onClick={() => { setSelected(''); setForm(filter === type ? '' : type); }}>
                   {type}
                 </button>

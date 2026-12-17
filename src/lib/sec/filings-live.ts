@@ -65,6 +65,8 @@ interface CompanyFilings {
 
 export interface LiveFilingsBoard {
   rows: LiveFiling[];
+  /** Every filing found in the window, before the list is cut to the newest few. Older boards lack it. */
+  total?: number;
   /** Companies whose index has been read. */
   read: number;
   /** Companies not read yet in this pass: another pass reads them. */
@@ -152,11 +154,11 @@ async function pass({ budgetMs = 6_000, nowMs = Date.now(), fetchImpl = fetch, s
 
   const names = new Map(SCANNED_NAMES.map(([symbol, name]) => [symbol, name]));
   const read = SCANNED_NAMES.filter(([symbol]) => kept[symbol]).length;
-  const rows = Object.values(kept)
+  const all = Object.values(kept)
     .flatMap((company) => company.filings)
     .filter((filing) => names.has(filing.symbol))
     .map((filing) => ({ ...filing, name: names.get(filing.symbol)! }))
-    .sort((a, b) => b.filed.localeCompare(a.filed) || a.symbol.localeCompare(b.symbol))
-    .slice(0, MAX_ROWS);
-  return { rows, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0 };
+    .sort((a, b) => b.filed.localeCompare(a.filed) || a.symbol.localeCompare(b.symbol));
+  const rows = all.slice(0, MAX_ROWS);
+  return { rows, total: all.length, read, pending: SCANNED_NAMES.length - read, unavailable: read === 0 };
 }
