@@ -28,7 +28,11 @@ describe('the looking-around banner', () => {
     render(<DemoConversionCta />);
     expect(await screen.findByText('You are looking around.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Set up' }).getAttribute('href')).toBe('/onboarding');
-    expect(screen.getByRole('button', { name: 'Not now' }).className).toContain('min-h-[44px]');
+    const close = screen.getByRole('button', { name: 'Not now' });
+    expect(close.className).toContain('h-11');
+    expect(close.className).toContain('w-11');
+    // On a phone the second sentence steps aside, so the note is one line and two taps.
+    expect(screen.getByText('Set up Lyra on this device.').className).toContain('max-sm:hidden');
   });
 
   it('Not now puts it away on this route and the next, for the session', async () => {
