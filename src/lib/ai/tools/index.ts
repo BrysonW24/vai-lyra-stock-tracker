@@ -15,6 +15,8 @@ import { loadTwinReflection } from '@/lib/twin/repo';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
+import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
+import { fundStatusWords } from '@/lib/world-radar';
 import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
 
@@ -112,11 +114,15 @@ export async function readSignals(symbol?: string) {
 export async function readConvergence(limit = 6, minKinds = 2) {
   const data = await getDashboardData();
   const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
-  const intel = buildSignalIntelligence(momentumBySymbol);
+  const funds = await getFundMovesRead(CHAT_READ_MS);
+  const intel = buildSignalIntelligence(momentumBySymbol, undefined, funds.moves);
   const top = topConvergence(intel, limit, minKinds);
+  const noFunds = fundStatusWords(funds.status);
   return {
     generatedAt: intel.generatedAt,
     stats: intel.stats,
+    // Could not look is not the same as nothing found: with this set, fund backing below is unknown, not absent.
+    ...(noFunds ? { fundFilings: `${noFunds}, so fund backing is unknown, not absent` } : {}),
     convergence: top.map((c) => ({
       symbol: c.entity,
       name: c.name,
@@ -222,8 +228,9 @@ export async function readTradePlan(args: {
 
   // Enrich from the covered small-cap universe when the name is present.
   const company = getThemeCompanies().find((c) => c.symbol.toUpperCase() === symbol);
+  const funds = await getFundMovesRead(CHAT_READ_MS);
   const liquidity = company?.liquidity;
-  const lifecycleStage = company ? stageFor(company, backingFor(company.symbol), sig?.score ?? 50) : undefined;
+  const lifecycleStage = company ? stageFor(company, backingFor(company.symbol, undefined, funds.moves), sig?.score ?? 50) : undefined;
 
   const dist = sig ? getOutcomeDistribution('momentum_recovery_v1', String(sig.status)) : null;
   const outcome = expectancyFromOutcome(dist);
@@ -263,8 +270,10 @@ export async function readTradePlan(args: {
     provenance: dist?.provenance,
   });
 
+  const noFunds = fundStatusWords(funds.status);
   return {
     hasPlan: true,
+    ...(noFunds ? { fundFilings: `${noFunds}, so the lifecycle stage may leave out fund backing (unknown, not absent)` } : {}),
     // The text below already says "not enough history yet"; the object must not carry the number.
     plan: withMeasuredExpectancyOnly(plan),
     currency: baseCurrency,

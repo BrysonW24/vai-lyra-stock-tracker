@@ -6,6 +6,9 @@ import { getDashboardData } from '@/lib/data';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getThemeCompanies } from '@/lib/world-radar';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
+import { getFundMovesRead } from '@/lib/investor-filings';
+import { fundStatusWords } from '@/lib/world-radar';
+import { Notice } from '@/components/ScreenKit';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 
@@ -27,6 +30,10 @@ export default async function PlanPage() {
   );
   const constraints = await getUserConstraints().catch(() => null);
   const companies = getThemeCompanies();
+  const funds = await getFundMovesRead();
+  const fundMoves = funds.moves;
+  // Only a failed read is a notice: with no database connected (Solo) there is nothing to read and nothing to warn about.
+  const fundUnknown = funds.status === 'failed' ? fundStatusWords('failed') : null;
   const groups = groupsBySymbol(data.tickers ?? []);
 
   // Real portfolio context so the plan is portfolio-aware, not just single-position: total open
@@ -47,7 +54,7 @@ export default async function PlanPage() {
     .slice(0, 80)
     .map((s) => {
       const company = companies.find((c) => c.symbol.toUpperCase() === s.symbol.toUpperCase());
-      const lifecycleStage = company ? stageFor(company, backingFor(company.symbol), s.score ?? 50) : undefined;
+      const lifecycleStage = company ? stageFor(company, backingFor(company.symbol, undefined, fundMoves), s.score ?? 50) : undefined;
       const dist = getOutcomeDistribution('momentum_recovery_v1', String(s.status));
       // Same-theme capital already deployed EXCLUDING this name (the guard adds this position on top).
       const theme = company?.theme;
@@ -93,6 +100,7 @@ export default async function PlanPage() {
     <AppShell data={data}>
       {/* Signed in with no saved currency: say so, never plan in US dollars by default. */}
       {constraints && baseCurrency === null && <CurrencyNotSet leftOut="Your cash is left out of the plan until then." />}
+      {fundUnknown ? <Notice kind="caution" headline={`${fundUnknown.charAt(0).toUpperCase()}${fundUnknown.slice(1)}`} lines={['A name\'s lifecycle stage may leave out fund backing.']} /> : null}
       <TradePlanCard
         emptyWhy={emptyWhy}
         onlySamples={onlySamples}

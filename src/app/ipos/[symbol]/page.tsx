@@ -7,7 +7,7 @@ import { Action, HeadlineFigure, ListCard, PlainRow, SourceLine } from '@/compon
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { closeDayOf } from '@/lib/price-as-of';
-import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, ipoStatusLabel, offerPriceLabel } from '@/lib/ipos';
+import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, ipoStatusLabel, offerPriceLabel, noScenarioWords, SCENARIO_BAND_WORDS, usdMillionsWords } from '@/lib/ipos';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
 export const revalidate = 3600;
@@ -147,7 +147,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               <span className="text-ink-3">Gross margin</span>
               <span className="text-right text-ink-title">{ipo.grossMarginPct !== undefined ? formatPercent(ipo.grossMarginPct) : 'n/a'}</span>
               <span className="text-ink-3">Net income</span>
-              <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? `${formatCurrency(ipo.netIncomeUsdM)}M` : 'n/a'}</span>
+              <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? usdMillionsWords(ipo.netIncomeUsdM) : 'n/a'}</span>
               <span className="text-ink-3">Profitable</span>
               <span className={`text-right ${!profitKnown ? 'text-ink-title' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'text-positive' : 'text-accent'}`}>{!profitKnown ? 'not tracked' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'Yes' : 'Not yet'}</span>
               <span className="text-ink-3">Employees</span>
@@ -162,7 +162,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           {est ? (
             <div className="terminal-panel rounded-panel border border-pending/40 bg-pending/10 p-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-pending">Model scenario · {est.horizonMonths}m</h2>
+                <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-pending">Price band</h2>
                 <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center font-mono">
@@ -170,6 +170,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
                 <div><p className="text-xs uppercase text-ink-3">Base</p><p className="text-base text-ink-title">{formatCurrency(est.basePrice)}</p></div>
                 <div><p className="text-xs uppercase text-ink-3">Bull</p><p className="text-base text-positive">{formatCurrency(est.bullPrice)}</p></div>
               </div>
+              <p data-testid="band-words" className="mt-3 text-xs leading-5 text-ink-2">{SCENARIO_BAND_WORDS}</p>
               <ul className="mt-3 space-y-1">
                 {est.rationale.map((r, i) => (
                   <li key={i} className="text-xs leading-5 text-ink-2">• {r}</li>
@@ -184,7 +185,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               {/* No reference price -> no modelled range: never a $0.00 scenario (2026-08-14). */}
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Model scenario</h2>
               <p className="mt-2 text-xs leading-5 text-ink-3">
-                No tracked reference price for this listing yet, so no bear/base/bull range is modelled. The range appears once the live sync carries an offer or market price.
+                {noScenarioWords(ipo)} The range appears once the live sync carries what it needs.
               </p>
             </div>
           )}

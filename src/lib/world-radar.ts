@@ -147,6 +147,8 @@ export interface Investor {
   filingUrl?: string;
   /** Set when a quarter between this filing and the one its changes are compared with is not in our records. */
   comparedWithPeriod?: string;
+  /** The period end of the stored filing this one's changes are compared with, when there is one. */
+  previousPeriodEnd?: string;
   /** SEC CIK, used by the filings job to find the manager. */
   cik?: number;
   /** Option lines from the filing. Never part of any weight. */
@@ -217,6 +219,91 @@ export function getInvestors(): Investor[] {
 
 export function getInvestorsForTheme(slug: string): Investor[] {
   return INVESTORS.filter((i) => i.themes.includes(slug));
+}
+
+/**
+ * One position a tracked fund reported in a stored SEC filing. The only fund evidence a score, a reason or the
+ * AI may use: the hand-typed list in content/investors is never one. It carries the quarter it is from.
+ */
+export interface StoredFundMove {
+  fund: string;
+  firm: string;
+  symbol: string;
+  action: InvestorAction;
+  /** The quarter the filing covers (YYYY-MM-DD). */
+  periodEnd: string;
+  /** The quarter 'new' and 'increase' are measured against. Present only when that earlier filing is stored. */
+  comparedWith?: string;
+  filingDate: string;
+  form: string;
+}
+
+const DAY_MS = 86_400_000;
+const FILING_DEADLINE_DAYS = 45;
+
+/**
+ * The oldest quarter end whose filing still counts today: the latest quarter whose 13F deadline (45 days after the
+ * quarter ends) has passed, or the quarter before it. A manager's older filing can still be shown with its date, but
+ * it earns no points and backs no claim. Returns YYYY-MM-DD.
+ */
+export function oldestCountingPeriod(now: Date): string {
+  const ends: string[] = [];
+  for (let year = now.getUTCFullYear() - 2; year <= now.getUTCFullYear(); year++) {
+    for (const md of ['03-31', '06-30', '09-30', '12-31']) ends.push(`${year}-${md}`);
+  }
+  const due = ends.filter((end) => Date.parse(`${end}T00:00:00Z`) + FILING_DEADLINE_DAYS * DAY_MS <= now.getTime());
+  return due[due.length - 2] ?? due[0] ?? '0000-00-00';
+}
+
+/**
+ * The positions of every manager whose newest filing was read from SEC and is recent enough to count (see
+ * oldestCountingPeriod). A hand-typed manager gives none, and neither does a filing a year old.
+ */
+export function storedFundMoves(investors: Investor[], now: Date = new Date()): StoredFundMove[] {
+  const out: StoredFundMove[] = [];
+  const oldest = oldestCountingPeriod(now);
+  for (const inv of investors) {
+    if (inv.source !== 'sec' || inv.periodEnd < oldest) continue;
+    // The earlier quarter is named only when that filing is stored. If it is stored and more than a quarter back, a
+    // "new" or "increase" is not a change from the quarter before it, so it is reported as held. If it is not stored
+    // the gap is unknown: the change stands as the filing's own, "since its previous filing", and is never guessed from dates.
+    const gap = inv.previousPeriodEnd ? (Date.parse(inv.periodEnd) - Date.parse(inv.previousPeriodEnd)) / DAY_MS : null;
+    const tooFarBack = gap !== null && (gap <= 0 || gap > 120);
+    for (const move of inv.moves) {
+      if (!move.symbol) continue;
+      const change = move.action === 'new' || move.action === 'increase';
+      out.push({
+        fund: inv.name,
+        firm: inv.firm,
+        symbol: move.symbol.toUpperCase(),
+        action: change && tooFarBack ? 'listed' : move.action,
+        ...(change && gap !== null && !tooFarBack ? { comparedWith: inv.previousPeriodEnd } : {}),
+        periodEnd: inv.periodEnd,
+        filingDate: inv.filingDate,
+        form: inv.filingType,
+      });
+    }
+  }
+  return out;
+}
+
+/** Whether the stored fund filings could be used: read, failed to read, or no database is connected. */
+export type FundFilingsStatus = 'read' | 'failed' | 'not-connected';
+
+/** The words for a status that is not 'read', so "no fund backing" is never confused with "could not look". Null when read. */
+export function fundStatusWords(status: FundFilingsStatus): string | null {
+  if (status === 'failed') return 'fund filings could not be read just now';
+  if (status === 'not-connected') return 'fund filings are not connected here';
+  return null;
+}
+
+const QUARTER_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "the quarter ended 30 Sep 2026", from a filing's period end. */
+export function quarterEnded(periodEnd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(periodEnd);
+  const month = m ? QUARTER_MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month ? `the quarter ended ${Number(m[3])} ${month} ${m[1]}` : 'a quarter we could not date';
 }
 
 /** Every disclosed move across tracked investors touching a symbol. */
