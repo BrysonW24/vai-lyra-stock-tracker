@@ -1336,23 +1336,6 @@
    ]
   },
   {
-   "id": "B43",
-   "screen": "onboarding (trade-snapshots)",
-   "component": "src/components/onboarding/TradeSnapshotExplainer.tsx:48-64",
-   "loader_or_api": "src/lib/trade-snapshots.ts:51-120 DEMO_BEST_TRADE / DEMO_WORST_TRADE",
-   "writer": "none (authored)",
-   "outside_source": "None",
-   "unit_currency": "'$' entry, signed percent",
-   "max_age_and_labelled": "Static",
-   "missing_stale_failed_behaviour": "Missing fields shown as 0 via '?? 0' (lines 52-60)",
-   "status": "READ-ONLY-CHECKED",
-   "evidence": "Labelled 'Example'. Uses real tickers with authored figures: NVDA entry '2024-05-12' (a Sunday) at $820 (pre-split price), +42.8% in 60 days. Labelled, but a first-year investor may read it as NVDA history.",
-   "files": [
-    "src/components/onboarding/TradeSnapshotExplainer.tsx",
-    "src/lib/trade-snapshots.ts"
-   ]
-  },
-  {
    "id": "C01",
    "screen": "/track-record",
    "component": "src/components/track-record/TrackRecordView.tsx:133",
