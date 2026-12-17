@@ -817,6 +817,7 @@
         "src/lib/view-mode.ts",
         "src/lib/usage.ts",
         "src/lib/usage-store.ts",
+        "src/lib/active-time.ts",
         "src/lib/native/",
         "public/",
         "src/lib/launcher-events.ts",
