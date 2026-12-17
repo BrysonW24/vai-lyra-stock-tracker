@@ -31,8 +31,8 @@ describe("What's new (V4-077)", () => {
 describe('Your activity (V4-076)', () => {
   it('sits under Account, with a link back to it', () => {
     render(<UsageDashboard />);
-    const crumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(crumb).getByRole('link', { name: 'Account' }).getAttribute('href')).toBe('/account');
-    expect(screen.getByRole('heading', { level: 1, name: 'Your Activity' })).toBeTruthy();
+    // The breadcrumb became the kit's back arrow (account-usage.html, 17 Dec); it still goes to Account.
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account');
+    expect(screen.getByRole('heading', { level: 1, name: 'Your activity' })).toBeTruthy();
   });
 });
