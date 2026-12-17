@@ -67,7 +67,7 @@ export function OpportunityMap({
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Opportunity map" className="block">
         {/* Sweet-spot quadrant (top-right) */}
         <rect x={xPix(50)} y={yPix(100)} width={xPix(100) - xPix(50)} height={yPix(50) - yPix(100)} fill="hsl(152 62% 46% / 0.06)" />
-        <text x={xPix(100) - 4} y={yPix(100) + 11} textAnchor="end" fontSize={8} className="fill-positive">
+        <text x={xPix(100) - 4} y={yPix(100) + 14} textAnchor="end" fontSize={14} className="fill-positive">
           sweet spot
         </text>
 
@@ -82,10 +82,10 @@ export function OpportunityMap({
         {/* Axes */}
         <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="rgb(var(--lyra-ink-rgb) / 0.15)" />
         <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="rgb(var(--lyra-ink-rgb) / 0.15)" />
-        <text x={padL + plotW / 2} y={H - 4} textAnchor="middle" fontSize={9} className="fill-ink-3">
+        <text x={padL + plotW / 2} y={H - 4} textAnchor="middle" fontSize={14} className="fill-ink-3">
           Winner resemblance -&gt;
         </text>
-        <text x={-(padT + plotH / 2)} y={9} transform="rotate(-90)" textAnchor="middle" fontSize={9} className="fill-ink-3">
+        <text x={-(padT + plotH / 2)} y={13} transform="rotate(-90)" textAnchor="middle" fontSize={14} className="fill-ink-3">
           Risk headroom -&gt;
         </text>
 
@@ -111,7 +111,7 @@ export function OpportunityMap({
                 strokeDasharray={anyCap && !b.capKnown ? '3 2' : undefined}
               />
               {labelled.has(b.r.symbol) || active ? (
-                <text x={xPix(b.x)} y={yPix(b.y) - b.radius - 2} textAnchor="middle" fontSize={8} className="fill-ink-title" fontWeight={600}>
+                <text x={xPix(b.x)} y={yPix(b.y) - b.radius - 2} textAnchor="middle" fontSize={14} className="fill-ink-title" fontWeight={600}>
                   {b.r.symbol}
                 </text>
               ) : null}
@@ -121,7 +121,7 @@ export function OpportunityMap({
       </svg>
 
       {/* Legend */}
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-3">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: riskColor('pass') }} /> pass
         </span>
