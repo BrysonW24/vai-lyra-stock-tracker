@@ -78,7 +78,8 @@ export function MarketReadView({ read, available, solo, view, computedAt, now = 
       ) : !read ? (
         <Notice kind="trouble" headline="Today's read is unavailable right now." lines={unavailable} />
       ) : stale ? (
-        <Notice kind="trouble" headline="Today's read is unavailable right now." lines={[`The figures below are from ${dayLabel(read.session)}.`]} facts={[STALE_READ_NOTE]} />
+        // Names the session whose read is missing and the one shown, so it agrees with Home's day. Amber, never red: nothing broke.
+        <Notice kind="caution" headline={`No checked read for ${dayLabel(last)} yet.`} lines={[`The figures below are from ${dayLabel(read.session)}.`]} facts={[STALE_READ_NOTE]} />
       ) : closed ? (
         <Notice headline="No US session today." lines={[`These are ${weekday}'s figures.`]} facts={next ? [`Next session ${dayLabel(next)}, 9:30am New York`] : undefined} />
       ) : null}

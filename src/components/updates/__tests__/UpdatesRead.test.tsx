@@ -77,7 +77,8 @@ describe('Updates on a phone', () => {
 
   it('recognises the New York 1pm early close and distinguishes it from a holiday', () => {
     render(<MarketReadView read={{ ...read, session: '2026-12-23' }} available now={new Date('2026-12-24T18:05:00Z')} />);
-    expect(screen.getByRole('alert').textContent).toMatch(/Wed 23\sDec/);
+    // The waiting notice is amber (a status), not red: nothing broke.
+    expect(screen.getByRole('status').textContent).toMatch(/Wed 23\sDec/);
     expect(screen.queryByText('No US session today.')).toBeNull();
   });
 
