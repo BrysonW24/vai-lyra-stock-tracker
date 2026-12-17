@@ -263,3 +263,43 @@ def test_sample_data_never_reaches_a_live_table(module, runner, factory, monkeyp
     getattr(module, runner)(None, repo)
 
     assert repo.written == {}
+
+
+def test_a_one_row_reply_against_ten_stored_listings_marks_nothing() -> None:
+    from workers.events_worker.main import _mark_missing_ipos
+
+    calls = []
+
+    class Q:
+        def __init__(self, data):
+            self.data = data
+
+        def select(self, *_a): return self
+        def in_(self, *_a): return self
+        def gte(self, *_a): return self
+        def lte(self, *_a): return self
+        def execute(self): return self
+        def update(self, *a):
+            calls.append(a)
+            return self
+
+    class Client:
+        def table(self, *_a):
+            return Q([{"symbol": f"S{n}", "ipo_date": "2026-08-01", "status": "upcoming"} for n in range(10)])
+
+    class Repo:
+        client = Client()
+
+    one = [events_provider.IpoCompany("S0", "S0", "2026-08-01", "x", "pending", "upcoming", 1.0, 1.0, 0.0, 0.0)]
+    read = {"complete": True, "named": 1, "from": "2026-07-01", "to": "2026-10-15"}
+    assert _mark_missing_ipos(Repo, one, read) == 0
+    assert calls == []
+
+
+def test_a_row_dropped_as_malformed_makes_the_read_incomplete(monkeypatch) -> None:
+    ahead = (datetime.now(timezone.utc) + timedelta(days=10)).strftime("%Y-%m-%d")
+    good = {"symbol": "ABC", "date": ahead, "name": "Abc", "status": "expected", "price": "1"}
+    monkeypatch.setattr(finnhub_http, "finnhub_get", lambda *_a, **_k: {"ipoCalendar": [good, {"name": "no symbol"}]})
+    provider = events_provider.FinnhubEventsProvider("k")
+    provider.fetch_ipos()
+    assert provider.last_ipo_read["complete"] is False

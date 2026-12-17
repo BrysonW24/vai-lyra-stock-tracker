@@ -302,6 +302,11 @@ def _mark_missing_ipos(repo: SupabaseRepository, ipos: list, read: dict | None) 
         .data
         or []
     )
+    # A reply far smaller than what is stored is a truncated read, not a calendar that lost listings:
+    # mark nothing unless the read names at least half of the stored listings in its window.
+    if len(stored) >= 4 and read.get("named", 0) * 2 < len(stored):
+        logger.warning(f"IPO read named {read.get('named')} of {len(stored)} stored listings; marking nothing")
+        return 0
     gone = missing_ipo_symbols(stored, {i.symbol for i in ipos}, read["from"], read["to"])
     if gone:
         repo.client.table("ipos").update({"status": "unconfirmed", "provider_status": "missing"}).in_("symbol", gone).execute()

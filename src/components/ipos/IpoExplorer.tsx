@@ -128,7 +128,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   }, [rows, headingSort]);
 
   // Listed means trading. A priced deal has its terms set and has not traded, so it waits with Upcoming.
-  const phoneRows = useMemo(() => sortedAll.filter((i) => (tab === 'upcoming' ? i.status !== 'recent' : i.status === 'recent')), [sortedAll, tab]);
+  const phoneRows = useMemo(() => sortedAll.filter((i) => (tab === 'upcoming' ? i.status !== 'recent' && i.status !== 'unconfirmed' : i.status === 'recent')), [sortedAll, tab]);
+  // A past listing the provider never confirmed is neither Upcoming nor Recent: it waits in its own list, with its words.
+  const notConfirmed = useMemo(() => sortedAll.filter((i) => i.status === 'unconfirmed'), [sortedAll]);
   // Recent is the last 90 days; older listings sit behind Show all, each with its date on the row.
   const windowStart = useMemo(() => new Date(Date.parse(`${todayHere(new Date(), zone)}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10), [zone]);
   const phoneHead = tab === 'recent' ? phoneRows.filter((i) => i.ipoDate >= windowStart) : phoneRows;
@@ -433,7 +435,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                   <div className="min-w-0">
                     <p className="md:truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
-                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
+                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.status === 'unconfirmed' ? `Expected ${ipo.ipoDate}, not confirmed` : ipo.ipoDate}</p>
                     {isSpacUnit(ipo) && <SpacChip />}
                     {source === 'sample' && <ExampleChip />}
                   </div>
@@ -456,6 +458,19 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             </button>
           ))}
         </div>
+        {tab === 'recent' && notConfirmed.length > 0 && (
+          <div className="hidden border-t border-line max-md:block" aria-label="Not confirmed listings">
+            <p className="px-3 pt-3 text-xs uppercase tracking-[0.1em] text-ink-3">Not confirmed</p>
+            <div className="divide-y divide-line">
+              {notConfirmed.map((ipo) => (
+                <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
+                  <p className="font-mono font-semibold text-ink">{ipo.companyName}</p>
+                  <p className="font-mono text-xs text-ink-3">{ipo.symbol} · Expected {ipo.ipoDate}, not confirmed</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {!phoneAll && phoneRows.length > phoneShown.length && (
           <div className="hidden border-t border-line p-3 max-md:block">
             <Action quiet wide onClick={() => setPhoneAll(true)}>

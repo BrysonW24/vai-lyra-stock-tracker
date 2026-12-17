@@ -139,9 +139,11 @@ class FinnhubEventsProvider:
 
         ipos: dict[str, IpoCompany] = {}
         rows = data.get("ipoCalendar")
+        dropped = 0
         for item in rows if isinstance(rows, list) else []:
-            symbol, date = item.get("symbol"), item.get("date")
+            symbol, date = item.get("symbol") if isinstance(item, dict) else None, item.get("date") if isinstance(item, dict) else None
             if not symbol or not date:
+                dropped += 1
                 continue
             provider_status = str(item.get("status") or "").lower() or None
             ipos[symbol] = IpoCompany(
@@ -163,7 +165,8 @@ class FinnhubEventsProvider:
         # A read that can be trusted to say "this listing is gone": the call worked and named at least one
         # listing. A failed, empty or malformed read must never mark anything missing.
         self.last_ipo_read = {
-            "complete": bool(ipos),
+            "complete": bool(ipos) and dropped == 0 and isinstance(rows, list),
+            "named": len(ipos),
             "from": (now - timedelta(days=30)).strftime("%Y-%m-%d"),
             "to": (now + timedelta(days=90)).strftime("%Y-%m-%d"),
         }
