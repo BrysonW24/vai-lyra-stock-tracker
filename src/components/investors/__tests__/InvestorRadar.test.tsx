@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The positions are typed in by hand, and the tiles must count what is actually listed. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InvestorRadar } from '@/components/investors/InvestorRadar';
 import { getInvestors, type Investor } from '@/lib/world-radar';
@@ -21,7 +21,7 @@ describe('InvestorRadar', () => {
   it('says the positions were entered by hand and the filings are delayed', () => {
     render(<InvestorRadar investors={getInvestors()} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.getByRole('note').textContent).toMatch(/not a live feed.*entered by hand/i);
-    expect(screen.getByText('Delayed filing data')).toBeTruthy();
+    expect(screen.getByText('Filings run up to 45 days late')).toBeTruthy();
   });
 
   it('counts new positions and small caps from the moves, and names shared symbols', () => {
@@ -36,13 +36,14 @@ describe('InvestorRadar', () => {
     expect(tile('Managers tracked')).toBe('2');
     expect(tile('New positions')).toBe('1');
     expect(tile('Small caps held')).toBe('1');
-    expect(screen.getByText('AAA x2')).toBeTruthy();
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Held by several' })).toBeTruthy();
     expect(screen.getAllByText('SMALL CAP')).toHaveLength(1);
   });
 
   it('says there is no overlap rather than leaving the section empty', () => {
     render(<InvestorRadar investors={[manager('a', [])]} themesBySlug={{}} smallCapSymbols={[]} />);
-    expect(screen.getByText(/No symbol overlap/)).toBeTruthy();
+    expect(screen.getByText('No overlap this quarter')).toBeTruthy();
   });
 });
 
@@ -114,5 +115,22 @@ describe('InvestorRadar - the filing link', () => {
     render(<InvestorRadar investors={[sec({})]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.queryByTestId('filing-link')).toBeNull();
     expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
+  });
+});
+
+describe('InvestorRadar - page length', () => {
+  it('opens on five managers and Show all brings the rest', () => {
+    const investors = Array.from({ length: 8 }, (_, i) => manager(`m${i}`, []));
+    render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.getByText('Manager m4')).toBeTruthy();
+    expect(screen.queryByText('Manager m5')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
+    expect(screen.getByText('Manager m7')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+  });
+
+  it('keeps the whole delay and not-shown caveat on the page', () => {
+    render(<InvestorRadar investors={[manager('a', [])]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.getByText(/Research context, never copy-trading/)).toBeTruthy();
   });
 });

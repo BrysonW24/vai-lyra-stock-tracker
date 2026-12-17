@@ -1,8 +1,9 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Clock } from 'lucide-react';
 import { useState } from 'react';
 import { Segmented } from '@/components/ScreenKitForms';
+import { Action, ListCard, Notice, PlainRow } from '@/components/ScreenKit';
 import { SampleNote } from '@/components/SampleNote';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FILING_CAVEAT, type Investor, type InvestorAction } from '@/lib/world-radar';
@@ -42,6 +43,9 @@ const NOT_SHOWN: string[] = [
   'Timing - filings land up to 45 days after quarter end, and positions may have changed since.',
 ];
 
+/** Managers shown before "Show all". */
+const MANAGERS_TOP = 5;
+
 /**
  * Investor Radar - what tracked elite managers disclosed in their latest filings.
  * The point of this page is the overlap between disciplined money and small caps:
@@ -50,6 +54,7 @@ const NOT_SHOWN: string[] = [
  */
 export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: InvestorRadarProps) {
   const [view, setView] = useState<'manager' | 'shared'>('manager');
+  const [allManagers, setAllManagers] = useState(false);
   const smallCapSet = new Set(smallCapSymbols);
   // Hand-typed managers keep the "entered by hand" warning; a manager read from the SEC filing does not need it.
   const handTyped = investors.some((inv) => inv.source !== 'sec');
@@ -74,7 +79,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
   }
   const convergence = [...holdersBySymbol.entries()]
     .filter(([, holders]) => holders.size >= 2)
-    .map(([symbol, holders]) => ({ symbol, count: holders.size }))
+    .map(([symbol, holders]) => ({ symbol, count: holders.size, name: investors.flatMap((inv) => inv.moves).find((m) => m.symbol === symbol)?.name ?? '' }))
     .sort((a, b) => b.count - a.count || a.symbol.localeCompare(b.symbol));
 
   return (
@@ -87,10 +92,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         </SampleNote>
       )}
 
-      <section className="rounded-cell border border-accent-border bg-accent-tint p-2.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Delayed filing data</p>
-        <p className="mt-1 text-xs leading-4 text-ink-2">{FILING_CAVEAT}</p>
-      </section>
+      <Notice kind="caution" icon={Clock} headline="Filings run up to 45 days late" lines={['Each shows a quarter end, not today.']} />
 
       <div className="grid grid-cols-3 gap-1.5">
         {([
@@ -112,9 +114,9 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
       )}
 
       <Segmented label="View filings" value={view} onChange={setView}
-        options={[{ value: 'manager', label: 'By manager' }, { value: 'shared', label: 'Overlap' }]} />
+        options={[{ value: 'manager', label: 'Managers' }, { value: 'shared', label: 'Held by several' }]} />
       <div hidden={view !== 'manager'} className="space-y-2">
-        {investors.map((inv) => (
+        {(allManagers ? investors : investors.slice(0, MANAGERS_TOP)).map((inv) => (
           <details className="group terminal-panel rounded-panel px-3 open:pb-3" key={inv.id}>
             <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
@@ -220,31 +222,29 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             )}
           </details>
         ))}
+        {!allManagers && investors.length > MANAGERS_TOP && (
+          <Action quiet wide onClick={() => setAllManagers(true)}>
+            Show all {investors.length}
+          </Action>
+        )}
       </div>
 
-      <section hidden={view !== 'shared'} className="terminal-panel rounded-panel p-3">
-        <p className="text-xs uppercase tracking-[0.12em] text-ink-3">Across managers</p>
-        <p className="mt-1 text-xs leading-4 text-ink-2">
-          Symbols in two or more managers’ reports. A report can include a sale.
-        </p>
+      <div hidden={view !== 'shared'} className="space-y-3">
         {convergence.length > 0 ? (
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {convergence.map(({ symbol, count }) => (
-              <span
-                className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-xs text-blue-info"
-                key={symbol}
-              >
-                {symbol} x{count}
-              </span>
+          <ListCard title="Held by several" label="Held by several managers">
+            {convergence.map(({ symbol, count, name }) => (
+              <PlainRow key={symbol} name={symbol} second={name || undefined} value={`${count} of ${investors.length}`} />
             ))}
-          </div>
+          </ListCard>
         ) : (
-          <p className="mt-1.5 text-xs text-ink-3">No symbol overlap across tracked managers this period.</p>
+          <Notice headline="No overlap this quarter" lines={['No name is held by more than one tracked manager.']} />
         )}
-      </section>
+        <p className="text-xs text-ink-3">A report can include a sale.</p>
+      </div>
 
       <section className="terminal-panel rounded-panel p-3">
         <p className="text-xs uppercase tracking-[0.12em] text-ink-3">What 13F does not show</p>
+        <p className="mt-1.5 text-xs leading-4 text-ink-3">{FILING_CAVEAT}</p>
         <ul className="mt-1.5 space-y-1 text-xs leading-4 text-ink-3">
           {NOT_SHOWN.map((item) => (
             <li className="flex gap-1.5" key={item}>
