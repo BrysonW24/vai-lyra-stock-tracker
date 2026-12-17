@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { render, waitFor } from '@testing-library/react';
+import { alertFactsFromRow, alertStatus, type AlertStatusFacts } from '@/lib/alert-status';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
+import { AlertModeChoice } from '@/components/notifications/AlertModeChoice';
+import { TelegramOffer } from '@/components/simple/TelegramOffer';
+
+const on: AlertStatusFacts = {
+  briefsOnly: false,
+  muted: false,
+  stockAlertsOff: false,
+  modeChosen: true,
+  quietHoursEnabled: false,
+  quietStart: '23:00',
+  quietEnd: '06:00',
+};
+
+describe('one word for alerts', () => {
+  it('follows the sender: briefings only, then a mute, then the switch, then no mode chosen', () => {
+    expect(alertStatus({ ...on, briefsOnly: true, muted: true, stockAlertsOff: true }).word).toBe('Briefs only');
+    expect(alertStatus({ ...on, muted: true, modeChosen: false }).word).toBe('Alerts off');
+    expect(alertStatus({ ...on, stockAlertsOff: true }).word).toBe('Alerts off');
+    expect(alertStatus({ ...on, modeChosen: false }).word).toBe('Not set');
+    expect(alertStatus(on)).toEqual({ word: 'Alerts on', on: true, title: 'Alerts on' });
+  });
+
+  it('gives the saved quiet times without saying quiet hours are on now', () => {
+    const status = alertStatus({ ...on, quietHoursEnabled: true });
+    expect(status.word).toBe('Alerts on');
+    expect(status.title).toBe('Alerts on, quiet 23:00 to 06:00');
+  });
+
+  it('reads the stored row the same way: briefings_only with alerts off is Briefs only, a running snooze is not a mute', () => {
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    const word = (row: Parameters<typeof alertFactsFromRow>[0]) => alertStatus(alertFactsFromRow(row, DEFAULT_NOTIFICATION_PREFERENCES)).word;
+    expect(word({ frequency: 'briefings_only', alerts_enabled: false, alert_mode: 'live' })).toBe('Briefs only');
+    expect(word({ alerts_enabled: false, alert_mode: 'live' })).toBe('Alerts off');
+    expect(word({ alert_mode: 'live', mute_all: true, muted_until: later })).toBe('Alerts on');
+    expect(word({ alert_mode: 'live', mute_all: true })).toBe('Alerts off');
+    expect(word({})).toBe('Not set');
+    expect(alertStatus(alertFactsFromRow({ alert_mode: 'live', quiet_hours_enabled: true, quiet_start: '23:00:00', quiet_end: '06:00:00' }, DEFAULT_NOTIFICATION_PREFERENCES)).title).toBe('Alerts on, quiet 23:00 to 06:00');
+  });
+});
+
+describe('Home and Notifications say the same word', () => {
+  it('Home shows the word for the connected account, with no names watched too', async () => {
+    const { container } = render(<TelegramOffer connected summary={{ daily: true, weekly: false, instant: false, muted: false, alerts: 'Briefs only' }} />);
+    await waitFor(() => expect(container.querySelector('dl')).not.toBeNull());
+    const rows = [...container.querySelectorAll('dl > div')].map((row) => row.textContent);
+    expect(rows).toEqual(['AlertsBriefs only', 'Daily summaryOn', 'Weekly reviewOff']);
+  });
+
+  it('Notifications presses no choice and says why when briefs only', () => {
+    const html = renderToStaticMarkup(
+      <AlertModeChoice choice="on" busy={false} onChoose={() => {}} status={alertStatus({ ...on, briefsOnly: true })} />,
+    );
+    expect(html).not.toContain('aria-pressed="true"');
+    expect(html).toContain('Briefs only.');
+    expect(html).toContain('Your scheduled briefs arrive, with no alerts about a single stock.');
+  });
+
+  it('Notifications still presses On when alerts go out', () => {
+    const html = renderToStaticMarkup(<AlertModeChoice choice="on" busy={false} onChoose={() => {}} status={alertStatus(on)} />);
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).not.toContain('Briefs only');
+  });
+});

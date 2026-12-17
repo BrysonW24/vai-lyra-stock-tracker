@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Check, ArrowRight, ChevronDown, SquareCheckBig } from 'lucide-react';
 import { IconTile, Tag } from '@/components/ScreenKit';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -49,6 +49,7 @@ export function SimpleSetup({
   /** The beginner walkthrough, for someone who has not set up or says they have never traded. */
   guide?: { label: string; href: string };
 }) {
+  const stepsLabel = useId();
   // Solo has no backend to send anything from, so it must not offer alerts.
   const soloMode = !isSupabaseConfigured();
   const [local, setLocal] = useState<{ holdings: number; watch: number; profile: boolean; skipped: Beat[] | null; onboarded: boolean } | null>(null);
@@ -186,10 +187,11 @@ export function SimpleSetup({
         None of this is required. Each answer takes about a minute and makes every read yours.
       </p>
 
+      {/* The guide and the Paper Bot are links, not steps: no step circle. The count in the header is
+          the rows under Steps and nothing else (walk 0.446.0: 2 of 4 done over six rows). */}
       <ul className="mt-3 divide-y divide-line/70 border-t border-line/70">
         <li>
           <Link href={guide?.href ?? '/education'} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
-            <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
             <span className="min-w-0 flex-1">
               <span className="block text-base font-medium text-ink-title">{guide?.label ?? 'Learn the basics (5 min)'}</span>
               <span className="block text-sm leading-snug text-ink-2">Start with the plain-English investing guide.</span>
@@ -200,7 +202,6 @@ export function SimpleSetup({
         {status.signedIn ? (
           <li>
             <Link href="/paper-bot" className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
-              <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-medium text-ink-title">Try the Paper Bot</span>
                 <span className="block text-sm leading-snug text-ink-2">Review a simulated trade before you approve it.</span>
@@ -209,6 +210,9 @@ export function SimpleSetup({
             </Link>
           </li>
         ) : null}
+      </ul>
+      <p id={stepsLabel} className="border-t border-line/70 px-4 pt-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">Steps</p>
+      <ul aria-labelledby={stepsLabel} className="divide-y divide-line/70">
         {items.map((item, i) => (
           <li key={item.id}>
             {item.done ? (

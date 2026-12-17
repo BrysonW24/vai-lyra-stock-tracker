@@ -18,6 +18,8 @@ import { VOICE_PRESETS, voicePreset } from '@/lib/notifications/voice';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 import { deviceTimezone } from '@/lib/timezone';
 import { AlertModeChoice, ImportantAlerts } from './AlertModeChoice';
+import { alertStatus } from '@/lib/alert-status';
+import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { focusButton, PhoneRow, savedChannel, TelegramConnect, usePhonePush, verifiedDestination, WaitingButton, type Channel, type NotificationApiState } from './DeliveryChannels';
 
 /** The ways this page can reach a reader, in the order it sets them up. */
@@ -345,11 +347,20 @@ export function PushNotificationSetup() {
         <TelegramTimes />
       )}
       {ready && (
-        <AlertModeChoice choice={choice} snoozedUntil={snoozedUntil} busy={waiting}
+        <AlertModeChoice choice={choice} snoozedUntil={snoozedUntil} busy={waiting} status={alertStatus({
+          briefsOnly: account.briefingsOnly === true,
+          muted: choice === 'muted',
+          stockAlertsOff: prefs.instantAlerts === false,
+          modeChosen: choice !== null,
+          quietHoursEnabled: prefs.quietHoursEnabled,
+          quietStart: prefs.quietStart,
+          quietEnd: prefs.quietEnd,
+        })}
           onChoose={(next) => void writeAlerts(accountAlertsPatch(next, prefs))} />
       )}
-      <fieldset disabled={!ready || waiting} aria-label="Notification settings" aria-busy={status === 'loading'}
-        className={`min-w-0 space-y-3 ${!ready && status !== 'loading' ? 'opacity-60' : ''}`}>
+      {status === 'loading' ? <SettingsLoading rows={5} label="Loading your notification settings" /> : (
+      <fieldset disabled={!ready || waiting} aria-label="Notification settings"
+        className={`min-w-0 space-y-3 ${!ready ? 'opacity-60' : ''}`}>
         <ListCard title="Send to" titleLook="label">
           {connected && <SwitchRow mark={<ChannelLogo channel="telegram" />} name="Telegram" second="On" action={{ label: 'Manage', onClick: () => open('telegram') }} />}
           {!account.briefingsOnly && <>
@@ -397,6 +408,7 @@ export function PushNotificationSetup() {
         </>}
         {account.briefingsOnly && !panel && feedback}
       </fieldset>
+      )}
       {status === 'signedOut' && (
         <details className="terminal-panel rounded-panel px-4">
           <summary className="min-h-11 cursor-pointer py-3 text-sub text-blue-info">Preview a sample alert</summary>

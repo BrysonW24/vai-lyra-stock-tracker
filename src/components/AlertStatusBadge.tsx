@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readAccountSnooze, useAlertPrefs } from '@/lib/alert-prefs';
 import { alertsChoiceEntry } from '@/lib/alerts-control';
+import { alertStatus } from '@/lib/alert-status';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /** Fired when the badge is tapped, so the account (gecko) menu opens to the controls. */
@@ -15,8 +16,10 @@ const READ_EVERY_MS = 30_000;
  * Header badge saying at a glance whether alerts are on. Tapping it opens the account (gecko) menu,
  * where the Alerts control lives (On, Quiet hours, Muted - src/lib/alerts-control.ts).
  *
- * "Alerts on" covers On and Quiet hours alike: quiet hours hold alerts overnight, they do not stop
- * them, so a pill saying "Quiet hours" at noon would mislead. The tooltip names the choice.
+ * The word is the shared one (src/lib/alert-status.ts), so Home and Notifications say the same:
+ * Briefs only, Alerts off, Not set or Alerts on. "Alerts on" covers On and Quiet hours alike: quiet
+ * hours hold alerts overnight, they do not stop them, so the tooltip gives the saved times
+ * ("Alerts on, quiet 23:00 to 06:00") rather than a bare "Quiet hours" that reads as on now.
  *
  * Alerts being off is a choice, not a fault (audit V4-011): it reads "Alerts off" in the same
  * neutral grey in both themes, with no red dot, and the tooltip says how to turn them on.
@@ -25,7 +28,18 @@ export function AlertStatusBadge() {
   const soloMode = !isSupabaseConfigured();
   const { prefs, statusLabel, isMuted, tempMuted, important } = useAlertPrefs();
   // An account with no chosen mode sends no single-stock pings: neutral, not Live green.
-  const unset = !prefs.modeChosen && !isMuted;
+  const status = alertStatus({
+    briefsOnly: prefs.briefsOnly === true,
+    muted: isMuted && !tempMuted,
+    stockAlertsOff: prefs.stockAlertsOff === true,
+    modeChosen: prefs.modeChosen,
+    quietHoursEnabled: prefs.quietHoursEnabled,
+    quietStart: prefs.quietStart,
+    quietEnd: prefs.quietEnd,
+  });
+  // Briefs only and a switched-off account read like Muted: grey, no ping, the word from the helper.
+  const off = status.word === 'Briefs only' || (status.word === 'Alerts off' && !isMuted);
+  const unset = !prefs.modeChosen && !isMuted && !off;
   // Until the account answers, the device default (Live) is a guess, not a fact: stay neutral.
   // 'signed-out' and 'failed' are different reasons for the same neutral badge, and both can change
   // without a reload: signing in, coming back to the tab, or the network returning.
@@ -106,8 +120,8 @@ export function AlertStatusBadge() {
   const pill = 'flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:px-2.5 sm:max-xl:min-h-11';
   const quiet = 'border-line-strong bg-panel text-ink-2';
   const meta = unset || pending ? { dot: '#8b93a1', tone: quiet } : alertsChoiceEntry('on');
-  const word = unset ? 'Not set' : 'Alerts on';
-  const choiceText = unset ? 'Not set' : `${statusLabel}${important ? ', only the important ones' : ''}`;
+  const word = status.word;
+  const choiceText = `${status.title}${important && status.on ? ', only the important ones' : ''}`;
 
   if (soloMode) {
     return (
@@ -148,6 +162,17 @@ export function AlertStatusBadge() {
 
   // Only once the account has answered: while checking, signed out or after a failed read the badge
   // stays the neutral "Alerts" below, since the device's saved mode may be another account's.
+  if (off && !pending) {
+    return (
+      <span className="relative">
+        <button type="button" onClick={open} title={`${status.title} - tap to change`} className={`${pill} ${quiet}`}>
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
+          <span className="max-[359px]:sr-only">{status.word}</span>
+        </button>
+      </span>
+    );
+  }
+
   if (isMuted && !pending) {
     // "Muted 12m" becomes "Alerts off 12m": the time left on a snooze is kept.
     const label = tempMuted ? statusLabel.replace(/^Muted/, 'Alerts off') : 'Alerts off';
@@ -167,7 +192,7 @@ export function AlertStatusBadge() {
       <button
         type="button"
         onClick={onTap}
-        title={pending ? `Alerts: ${whyText}` : `Alerts: ${choiceText} - tap to change`}
+        title={pending ? `Alerts: ${whyText}` : `${choiceText} - tap to change`}
         className={`${pill} ${meta.tone}`}
       >
         <span className="relative flex h-1.5 w-1.5">
