@@ -24,7 +24,9 @@ function fmtDuration(totalMs: number): string {
 }
 
 /** Usage records the first path segment; these two have no page of their own. */
-const SECTION_HOME: Record<string, string> = { '/auth': '/auth/login', '/tickers': '/radar' };
+const SECTION_HOME: Record<string, string> = { '/auth': '/auth/login' };
+/** One row for every company page: there is no page of its own to open, so the row is not a link (it used to open Today's scan). */
+const NO_PAGE = new Set(['/tickers']);
 
 /** The list shows this many pages until "See all" opens the rest. */
 const FIRST = 4;
@@ -78,6 +80,20 @@ export function UsageDashboard() {
   const since = sinceLabel(summary.firstSeen);
   const top = summary.surfaces[0]?.visits ?? 0;
   const shown = all ? summary.surfaces : summary.surfaces.slice(0, FIRST);
+  const pageRow = (s: { label: string; visits: number }, index: number) => (
+    <>
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 break-words text-sm font-semibold text-ink">{s.label}</span>
+        <span className="shrink-0 font-mono text-sm tabular-nums text-ink-2">
+          {s.visits}
+          {index === 0 ? ` visit${s.visits === 1 ? '' : 's'}` : ''}
+        </span>
+      </span>
+      <span aria-hidden className="mt-[6px] block h-[6px] overflow-hidden rounded-full bg-line">
+        <span className="block h-full rounded-full bg-blue-info" style={{ width: `${top > 0 ? Math.max(3, Math.round((s.visits / top) * 100)) : 0}%` }} />
+      </span>
+    </>
+  );
 
   return (
     <div className="mx-auto max-w-xl space-y-[12px]">
@@ -103,18 +119,13 @@ export function UsageDashboard() {
         <ul>
           {shown.map((s, index) => (
             <li key={s.surface} className="border-b border-line last:border-b-0">
-              <Link href={SECTION_HOME[s.surface] ?? s.surface} className="block min-h-11 py-[10px] transition hover:bg-panel">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 break-words text-sm font-semibold text-ink">{s.label}</span>
-                  <span className="shrink-0 font-mono text-sm tabular-nums text-ink-2">
-                    {s.visits}
-                    {index === 0 ? ` visit${s.visits === 1 ? '' : 's'}` : ''}
-                  </span>
-                </span>
-                <span aria-hidden className="mt-[6px] block h-[6px] overflow-hidden rounded-full bg-line">
-                  <span className="block h-full rounded-full bg-blue-info" style={{ width: `${top > 0 ? Math.max(3, Math.round((s.visits / top) * 100)) : 0}%` }} />
-                </span>
-              </Link>
+              {NO_PAGE.has(s.surface) ? (
+                <div className="block min-h-11 py-[10px]">{pageRow(s, index)}</div>
+              ) : (
+                <Link href={SECTION_HOME[s.surface] ?? s.surface} className="block min-h-11 py-[10px] transition hover:bg-panel">
+                  {pageRow(s, index)}
+                </Link>
+              )}
             </li>
           ))}
         </ul>

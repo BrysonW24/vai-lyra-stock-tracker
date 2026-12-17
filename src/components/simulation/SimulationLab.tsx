@@ -34,7 +34,13 @@ interface SimulationLabProps {
 export const MEASURED_WIN_RATE_PCT = 50;
 type ScenarioSortKey = 'move' | 'result' | 'money' | 'percent';
 /** A scenario's end in words, as the mockup's rows say it. */
-const STATUS_WORDS = { won: 'at the target', lost: 'at the stop', breakeven: 'neither' } as const;
+/** Said against THIS trade's stop and target, never the scenario's own wording: "at" only where the move is the trade's. */
+function scenarioWords(move: number, stopPct: number, targetPct: number): string {
+  const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  if (targetPct > 0 && move >= targetPct) return same(move, targetPct) ? 'at the target' : 'past the target';
+  if (stopPct > 0 && move <= -stopPct) return same(move, -stopPct) ? 'at the stop' : 'past the stop';
+  return 'between them';
+}
 const SCENARIO_HEADING = 'px-3 py-2 [&_button]:!min-h-[44px] [&_button]:!text-[12px]';
 
 function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
@@ -53,11 +59,15 @@ function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
   const number = Number(text);
   const range = max !== undefined ? `from ${min} to ${max}` : min !== undefined ? `of ${min} or more` : '';
   const hint = `Enter a ${whole ? 'whole number' : 'number (decimals allowed)'}${range ? ` ${range}` : ''}.`;
-  const valid = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)
-    && Number.isFinite(number)
-    && (!whole || (/^-?\d+$/.test(text) && Number.isSafeInteger(number)))
-    && (min === undefined || number >= min)
-    && (max === undefined || number <= max);
+  const isValid = (candidate: string) => {
+    const n = Number(candidate);
+    return /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(candidate)
+      && Number.isFinite(n)
+      && (!whole || (/^-?\d+$/.test(candidate) && Number.isSafeInteger(n)))
+      && (min === undefined || n >= min)
+      && (max === undefined || n <= max);
+  };
+  const valid = isValid(text);
   const invalid = draft !== null && !valid;
 
   return (
@@ -69,7 +79,12 @@ function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
         aria-labelledby={labelId}
         aria-describedby={hintId}
         aria-invalid={invalid}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          const next = event.target.value;
+          setDraft(next);
+          // A number that fits is used as it is typed, so the results never lag a box the reader is still in.
+          if (isValid(next)) onAccept(Number(next));
+        }}
         onBlur={() => {
           if (draft !== null && valid) {
             onAccept(number);
@@ -84,8 +99,8 @@ function ScenarioNumber({ value, onAccept, labelId, min, max, whole = false }: {
       />
       {/* What a box takes is read out with it; on screen it shows only while typing, so a full form is not a
           column of the same sentence. */}
-      <span id={hintId} className={invalid ? 'text-xs text-negative' : draft !== null ? 'text-xs text-ink-3' : 'sr-only'}>
-        {hint}{draft !== null && ` Results still use ${shown}.`}
+      <span id={hintId} className={invalid ? 'text-xs text-negative' : 'sr-only'}>
+        {hint}{invalid && ` Results still use ${shown}.`}
       </span>
     </>
   );
@@ -220,20 +235,17 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
     return calculateCompoundingProjection(availableCash, monthlyTargetPercent, numberOfTrades);
   }, [availableCash, monthlyTargetPercent, numberOfTrades]);
 
-  // Win rate analysis. The inputs are the BULL/BEAR SCENARIO P&Ls (not the trade plan's
-  // target/stop exits) - the tiles are labelled as scenario figures so the label matches
-  // the number (2026-08-14 audit).
+  // Win rate needed, for THIS trade: what its stop loses and its target makes (30% for $2,000 at a 6% stop and
+  // 14% target: 120 / (120 + 280)). With no stop or no target there is no figure, not an assumed 50%.
   const winRateAnalysis = useMemo(() => {
-    const avgWin = scenarios[0]?.pnlDollar ?? 0; // Bull scenario profit
-    const avgLoss = Math.abs(scenarios[2]?.pnlDollar ?? 0); // Bear scenario loss (absolute)
-    return calculateWinRate(avgWin, avgLoss);
-  }, [scenarios]);
-  // EV at the USER'S win-rate assumption. calculateWinRate's expectedValuePerTrade is
-  // evaluated AT the breakeven rate - identically $0 by construction - so rendering it
-  // as "EV per trade" showed a permanent $0.00 as if measured (2026-08-14 audit).
-  const assumptionEv =
-    (winRateAnalysis.avgWinDollar * winRateAssumption) / 100 -
-    winRateAnalysis.avgLossDollar * (1 - winRateAssumption / 100);
+    const { riskDollar, rewardDollar } = analysis.riskReward;
+    if (!(stopPercent > 0) || !(targetPercent > 0) || !(riskDollar > 0) || !(rewardDollar > 0)) return null;
+    return calculateWinRate(rewardDollar, riskDollar);
+  }, [analysis, stopPercent, targetPercent]);
+  // EV at the USER'S win-rate assumption (calculateWinRate's own EV is $0 by construction at breakeven).
+  const assumptionEv = winRateAnalysis
+    ? (winRateAnalysis.avgWinDollar * winRateAssumption) / 100 - winRateAnalysis.avgLossDollar * (1 - winRateAssumption / 100)
+    : 0;
 
   const field = (id: string, label: string, input: ReactNode, wide = false) => (
     <label className={`grid min-w-0 gap-1 ${wide ? 'col-span-2' : ''}`} key={id}>
@@ -382,7 +394,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                                     : 'border-line-strong bg-panel text-ink-3',
                               ].join(' ')}
                             >
-                              {STATUS_WORDS[s.status]}
+                              {scenarioWords(s.priceMove, stopPercent, targetPercent)}
                             </span>
                           </td>
                         </tr>
@@ -447,26 +459,31 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             {scenarioReady && (
               <OpeningRow
                 name="Win rate needed"
-                preview={`${formatPercent(winRateAnalysis.requiredWinRatePercent, 0)} to break even`}
+                preview={winRateAnalysis ? `${formatPercent(winRateAnalysis.requiredWinRatePercent, 0)} to break even` : 'Needs a stop and a target'}
               >
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-                  {[
-                    [`Bull scenario P&L (${activeCurrency})`, cur(winRateAnalysis.avgWinDollar), toneClass(1)],
-                    [`Bear scenario P&L (${activeCurrency})`, cur(winRateAnalysis.avgLossDollar), toneClass(-1)],
-                    ['Breakeven win %', formatPercent(winRateAnalysis.requiredWinRatePercent, 1), 'text-ink-title'],
-                    [`EV per trade (${activeCurrency})`, cur(assumptionEv), toneClass(assumptionEv)],
-                  ].map(([label, value, tone]) => (
-                    <div key={label}>
-                      <p className="text-xs font-medium text-ink-2">{label}</p>
-                      <p className={`numeric mt-1 break-words font-mono text-body font-semibold [overflow-wrap:anywhere] ${tone}`}>{value}</p>
+                {winRateAnalysis ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                      {[
+                        [`At the target (${activeCurrency})`, cur(winRateAnalysis.avgWinDollar), toneClass(1)],
+                        [`At the stop (${activeCurrency})`, cur(-winRateAnalysis.avgLossDollar), toneClass(-1)],
+                        ['Breakeven win %', formatPercent(winRateAnalysis.requiredWinRatePercent, 1), 'text-ink-title'],
+                        [`Result per trade (${activeCurrency})`, cur(assumptionEv), toneClass(assumptionEv)],
+                      ].map(([label, value, tone]) => (
+                        <div key={label}>
+                          <p className="text-xs font-medium text-ink-2">{label}</p>
+                          <p className={`numeric mt-1 break-words font-mono text-body font-semibold [overflow-wrap:anywhere] ${tone}`}>{value}</p>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-                <p className="mt-3 text-xs leading-5 text-ink-2">
-                  Win/loss figures are your bull and bear scenario P&Ls, not the plan&apos;s target/stop exits. At your{' '}
-                  {formatPercent(winRateAssumption, 0)} win-rate assumption, expected value per trade is{' '}
-                  <span className={toneClass(assumptionEv)}>{cur(assumptionEv)}</span>.
-                </p>
+                    <p className="mt-3 text-xs leading-5 text-ink-2">
+                      At your {formatPercent(winRateAssumption, 0)} win-rate assumption, the result per trade is{' '}
+                      <span className={toneClass(assumptionEv)}>{cur(assumptionEv)}</span>.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs leading-5 text-ink-2">Enter a stop loss and a target profit above 0% to see the win rate this trade needs.</p>
+                )}
               </OpeningRow>
             )}
             <OpeningRow
