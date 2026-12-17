@@ -1,9 +1,0 @@
-{
-  "title": "Setup answer chips reach their size floor, and Evening briefing gets its own icon",
-  "highlights": [
-    "The answer chips in the setup check, and in setup, are 28px tall with a mouse and 44px on touch and on phones.",
-    "In Customise Home, the Evening briefing and World markets rows show the icons their Home cards use, not a plus that looked like an add button.",
-    "The small question labels above the chips are now 12px."
-  ],
-  "bump": "patch"
-}

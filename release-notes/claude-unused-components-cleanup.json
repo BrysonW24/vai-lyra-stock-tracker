@@ -1,7 +1,0 @@
-{
-  "title": "Clean-up: twelve unused screen parts and their animations removed",
-  "highlights": [
-    "Removed twelve screen parts that no page showed, the example-trades data only one of them used, and the animations only they used.",
-    "Nothing you see or save changes."
-  ]
-}

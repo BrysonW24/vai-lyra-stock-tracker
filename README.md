@@ -290,6 +290,19 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.513.0  2026-12-18  Models: the model list, run charts and saved runs are easier to read and tap
+0.512.0  2026-12-18  Clean-up: twelve unused screen parts and their animations removed
+0.511.0  2026-12-18  Home: the holdings board, goal target and alert controls are easier to read and tap
+0.510.0  2026-12-18  Solo's read of a closed session no longer shrinks
+0.509.1  2026-12-18  No currency is guessed as US dollars
+0.509.0  2026-12-18  Setup: the market, holdings, capital, ticker search and finishing screens are easier to read and tap
+0.508.0  2026-12-18  The help panel in the new look
+0.507.0  2026-12-18  Solo says it does not have the calendar yet
+0.506.0  2026-12-18  Ask Lyra's count of risers and fallers matches the read
+0.505.0  2026-12-18  Ask Lyra's name rows follow the scores
+0.504.0  2026-12-18  Old Home boards removed
+0.503.2  2026-12-18  Filings page text is easier to read on a phone
+0.503.1  2026-12-18  Setup answer chips reach their size floor, and Evening briefing gets its own icon
 0.503.0  2026-12-18  Easier to read and tap: economy, price chart, figure sources, the Simple and Full switch, and more
 0.502.0  2026-12-18  Home: Tip, Ask Lyra, date and weather and practice trading as short cards
 0.501.0  2026-12-18  Model Lab: the run, results and verdict are easier to read and tap
@@ -1001,7 +1014,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(710 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(723 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
