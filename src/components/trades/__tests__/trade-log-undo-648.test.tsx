@@ -35,7 +35,7 @@ async function logBuy(symbol: string, shares: string) {
   fireEvent.change(screen.getByLabelText('Shares'), { target: { value: shares } });
   fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '150' } });
   fireEvent.click(screen.getByRole('button', { name: 'Log trade' }));
-  await screen.findByText(`Logged: bought ${shares} ${symbol} at 150. Undo it from the list below.`);
+  await screen.findByText(`Logged: bought ${shares} ${symbol} at US$150.00. Undo it from the list below.`);
 }
 
 function undoTrade(trade: RegExp) {
