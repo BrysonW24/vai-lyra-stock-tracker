@@ -170,6 +170,11 @@ export function AdvancedSettings() {
                   />
                 </div>
               </div>
+              {/* On Solo a reset wipes the only copy of the book, so this stays in sight, never behind More. */}
+              <div id="pin-forget-warning" className="text-sub text-ink-2">
+                <p>If you forget it, you can reset from the lock screen.</p>
+                <p>That clears local data, it does not recover the PIN.</p>
+              </div>
               <Action block onClick={() => void enablePin()}>
                 <KeyRound aria-hidden size={18} /> Enable PIN lock
               </Action>
@@ -186,7 +191,6 @@ export function AdvancedSettings() {
             </summary>
             <div className="pb-1 text-xs leading-relaxed text-ink-2">
               <p>The PIN is stored as a one-way hash in this browser only.</p>
-              <p>If you forget it, you can reset from the lock screen - that clears local data, it does not recover the PIN.</p>
             </div>
           </details>
         </div>

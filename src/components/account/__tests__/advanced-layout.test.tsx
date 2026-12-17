@@ -41,6 +41,11 @@ describe('Advanced layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
     const sheet = screen.getByRole('dialog', { name: 'Device lock' });
     expect(sheet.textContent).toContain('Not account-level security.');
+    // The forgotten-PIN warning is in sight above Enable with nothing opened, never behind More.
+    const warning = within(sheet).getByText('If you forget it, you can reset from the lock screen.');
+    expect(warning.closest('details')).toBeNull();
+    expect(within(sheet).getByText('That clears local data, it does not recover the PIN.').closest('details')).toBeNull();
+    expect(warning.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Enable PIN lock' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(within(sheet).getByLabelText('Set PIN'), { target: { value: '1234' } });
     fireEvent.change(within(sheet).getByLabelText('Confirm PIN'), { target: { value: '1235' } });
     await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Enable PIN lock' })));
