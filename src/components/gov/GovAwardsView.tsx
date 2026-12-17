@@ -64,7 +64,7 @@ function AwardDetail({ award, theme, who, readAt, close }: { award: GovAward; th
           note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ?? 'Start date unavailable'}`} />
       </div>
       <dl className="terminal-panel divide-y divide-line rounded-card px-[16px]">
-        {[['From', award.agency], ['Theme', theme], ['Described as', award.summary]].map(([key, value]) => (
+        {[['From', award.agency], ['Theme', theme], ['Described as', sentenceCase(award.summary)]].map(([key, value]) => (
           <div key={key} className="grid gap-1 py-[12px]">
             <dt className="text-xs font-semibold text-ink-3">{key}</dt>
             <dd className="break-words text-body text-ink">{value}</dd>

@@ -36,6 +36,8 @@ describe('Gov Awards', () => {
     fireEvent.click(screen.getByRole('button', { name: /US\$5M/ }));
     const drawer = screen.getByRole('dialog', { name: 'Superconductor motor' });
     expect(within(drawer).getByText('AMSC · American Superconductor · Power')).toBeTruthy();
+    // The agency's capitals read in sentence case under Described as, as the render asks until plain titles exist.
+    expect(within(drawer).getByText('Superconductor motor. Phases I, II and III.')).toBeTruthy();
     expect(within(drawer).getByText('Open on USAspending', { exact: false })).toBeTruthy();
   });
 
