@@ -45,8 +45,8 @@ export function WhatsNewClient() {
       {tab === 'ideas' && <IdeasBoard />}
       {tab === 'scout' && (
         <div className="space-y-3">
-          <ScoutProposals />
           <ScoutFeed />
+          <ScoutProposals />
         </div>
       )}
     </div>

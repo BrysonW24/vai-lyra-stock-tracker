@@ -2,7 +2,9 @@
 
 import { LocalDay } from '@/components/LocalTime';
 import { useEffect, useMemo, useState } from 'react';
-import { Bot, ChevronUp, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import { Action, ICON, kitLabelClass, Notice, Tag } from '@/components/ScreenKit';
+import { CommunityCard, LINK_BUTTON, PlainTag, StatusPicker, StatusTag, VoteButton } from '@/components/community/CommunityKit';
 import { loadAi } from '@/lib/account';
 import { communityApiBase, communityParticipantKey, communityStoredKey, forgetCommunityKey } from '@/lib/community';
 
@@ -48,15 +50,6 @@ interface IdeasResponse {
   error?: string;
 }
 
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  planned: { label: 'Planned', cls: 'border-blue-focus/40 bg-blue-tint text-blue-info' },
-  in_progress: { label: 'In progress', cls: 'border-accent-border bg-accent-tint text-accent' },
-  shipped: { label: 'Shipped', cls: 'border-positive/40 bg-positive-tint text-positive' },
-  declined: { label: 'Not planned', cls: 'border-line-hair bg-panel text-ink-3' },
-};
-
-const ALL_STATUSES = ['open', 'planned', 'in_progress', 'shipped', 'declined'];
-
 /** Non-default idea kinds get a chip so scout cards say what they propose. */
 const KIND_LABEL: Record<string, string> = {
   vertical: 'New vertical',
@@ -72,6 +65,7 @@ export function ScoutProposals() {
   // fabricated demo proposal could render as a real filed one (2026-08-14 audit).
   const [demo, setDemo] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [expandedEvidence, setExpandedEvidence] = useState<Set<string>>(new Set());
   // AI reads per scout card: undefined = not asked, 'loading', or the grounded text.
@@ -92,8 +86,10 @@ export function ScoutProposals() {
         setIdeas(data.ideas ?? []);
         setMaintainer(Boolean(data.maintainer));
         setDemo(Boolean(data.demo));
+        setFailed(!data.ok);
       } catch {
-        // The feed below still renders; proposals are additive.
+        // The feed still renders; this card says it could not read the proposals.
+        if (!cancelled) setFailed(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -194,155 +190,107 @@ export function ScoutProposals() {
     }
   }
 
-  // Nothing filed yet: stay out of the way - the perception feed below is the story.
-  if (!loading && sorted.length === 0) return null;
+  const demoTag = demo ? <Tag kind="caution">Demo preview</Tag> : undefined;
+  const sub = loading ? undefined : failed && sorted.length === 0 ? 'Could not be read' : sorted.length > 0 ? `${sorted.length} to review` : 'None right now';
 
   return (
-    <section className="terminal-panel overflow-hidden rounded-lg">
-      <div className="border-b border-line/70 px-3 py-2">
-        <p className="text-[11px] text-ink-3">
-          <span className="font-semibold text-blue-info">Scout proposals</span>
-          {demo && <span className="rounded-full border border-line-hair bg-panel px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-3">Demo preview</span>}
-          <span className="text-ink-dim"> · </span>signals strong enough to file - nothing changes unless a human accepts one
-        </p>
-      </div>
-
-      {note && <p className="border-b border-line/70 bg-accent-tint/80 px-3 py-2 text-[11px] text-accent">{note}</p>}
+    <CommunityCard icon={Sparkles} group="research" title="Scout proposals" sub={sub} aside={demoTag}>
+      {note && <Notice kind="caution" headline={note} />}
 
       {loading ? (
-        <p className="flex items-center gap-2 px-3 py-4 text-[12px] text-ink-3"><Loader2 size={14} className="animate-spin" /> Loading proposals...</p>
+        <p role="status" className="flex items-center gap-2 py-4 text-sub text-ink-3"><Loader2 size={16} aria-hidden className="animate-spin" /> Loading proposals...</p>
+      ) : failed && sorted.length === 0 ? (
+        <div className="pb-2"><Notice kind="trouble" headline="Could not read the scout proposals." lines={['None are shown because they could not be read.']} /></div>
+      ) : sorted.length === 0 ? (
+        <p className="py-2 text-sub text-ink-3">No proposals right now.</p>
       ) : (
-        <ul className="divide-y divide-panel-deep/80">
-          {sorted.map((idea) => {
-            const status = STATUS_META[idea.status];
-            return (
-              <li key={idea.id} className="glass-row flex items-start gap-3 px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-dim"><LocalDay iso={idea.createdAt} /></span>
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full border border-blue-focus/40 bg-blue-tint px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-blue-info"
-                      title="Raised automatically by the AI scout from recurring unmapped news signal. Nothing changes unless a human accepts it."
-                    >
-                      <Bot size={9} /> Scout{typeof idea.confidence === 'number' ? ` ${idea.confidence}` : ''}
-                    </span>
-                    {KIND_LABEL[idea.kind] && (
-                      <span className="rounded-full border border-line-hair bg-panel px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2">
-                        {KIND_LABEL[idea.kind]}
-                      </span>
-                    )}
-                    {status && (
-                      <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] ${status.cls}`}>{status.label}</span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[13px] font-semibold leading-snug text-ink">{idea.title}</p>
-                  {idea.description && <p className="mt-0.5 text-[12px] leading-relaxed text-ink-2">{idea.description}</p>}
-                  {idea.kind === 'vertical' && (idea.status === 'planned' || idea.status === 'in_progress') && (
-                    <p className="mt-1 text-[10px] leading-snug text-blue-info">
-                      {idea.status === 'planned'
-                        ? 'Queued for drafting - the next agent session builds this vertical as a reviewable PR (/draft-vertical).'
-                        : 'Being drafted - a vertical PR is in flight for this card.'}
-                    </p>
-                  )}
-                  {typeof briefs[idea.id] === 'string' && briefs[idea.id] !== 'loading' && (
-                    <div className="mt-1.5 border-l-2 border-accent-border/60 bg-accent-tint/40 py-1 pl-2 pr-1">
-                      <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-accent"><Sparkles size={10} /> Lyra&apos;s read - grounded in the evidence below</p>
-                      <p className="mt-0.5 text-[12px] leading-relaxed text-ink-title">{briefs[idea.id]}</p>
-                    </div>
-                  )}
-                  {idea.evidence.length > 0 && briefs[idea.id] === undefined && (
-                    <button
-                      type="button"
-                      onClick={() => loadBrief(idea)}
-                      className="mt-1.5 inline-flex min-h-[44px] items-center gap-1 rounded border border-accent-border/50 bg-accent-tint/60 px-3 text-[12px] font-medium text-accent transition hover:border-accent-border hover:bg-accent-tint"
-                    >
-                      <Sparkles size={12} /> AI read of this signal
-                    </button>
-                  )}
-                  {briefs[idea.id] === 'loading' && (
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-ink-3"><Loader2 size={12} className="animate-spin" /> Reading the evidence...</p>
-                  )}
-                  {idea.evidence.length > 0 && (
-                    <ul className="mt-1.5 space-y-0.5">
-                      {(expandedEvidence.has(idea.id) ? idea.evidence : idea.evidence.slice(0, 4)).map((ev, i) => (
-                        <li key={`${idea.id}-ev-${i}`} className="flex items-start gap-1 text-[11px] leading-snug text-ink-3">
-                          <ExternalLink size={10} className="mt-0.5 shrink-0 text-ink-dim" />
-                          <span className="min-w-0">
-                            {ev.url ? (
-                              <a href={ev.url} target="_blank" rel="noopener noreferrer" className="underline decoration-line-hair underline-offset-2 transition hover:text-ink-title">
-                                {ev.title}
-                              </a>
-                            ) : (
-                              <span>{ev.title}</span>
-                            )}
-                            {(ev.sourceName || ev.sourceId || ev.publishedAt) && (
-                              <span className="text-ink-dim">
-                                {' '}- {ev.sourceName || ev.sourceId}
-                                {ev.publishedAt && <> · <LocalDay iso={ev.publishedAt} /></>}
-                              </span>
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                      {idea.evidence.length > 4 && (
-                        <li>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedEvidence((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(idea.id)) next.delete(idea.id);
-                                else next.add(idea.id);
-                                return next;
-                              })
-                            }
-                            className="min-h-[44px] text-[10px] font-medium text-ink-dim underline decoration-line-hair underline-offset-2 transition hover:text-ink-title sm:min-h-[32px]"
-                          >
-                            {expandedEvidence.has(idea.id) ? 'Show fewer evidence links' : `+ ${idea.evidence.length - 4} more evidence links`}
-                          </button>
-                        </li>
-                      )}
-                    </ul>
-                  )}
-                  {maintainer && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                      {ALL_STATUSES.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setStatus(idea, s)}
-                          disabled={idea.status === s}
-                          className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] transition ${
-                            idea.status === s
-                              ? 'border-positive bg-positive-tint text-positive'
-                              : 'border-line-strong bg-panel text-ink-dim hover:text-ink-title'
-                          }`}
-                        >
-                          {STATUS_META[s]?.label ?? 'Open'}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+        <ul className="divide-y divide-line">
+          {sorted.map((idea) => (
+            <li key={idea.id} className="flex items-start gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <Tag kind="info">{`Scout${typeof idea.confidence === 'number' ? ` ${idea.confidence}` : ''}`}</Tag>
+                  {KIND_LABEL[idea.kind] && <PlainTag>{KIND_LABEL[idea.kind]}</PlainTag>}
+                  <StatusTag status={idea.status} />
+                  <span className="text-xs text-ink-3"><LocalDay iso={idea.createdAt} /></span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => toggleVote(idea)}
-                  aria-pressed={idea.voted}
-                  aria-label={idea.voted ? `Remove your vote (${idea.voteCount})` : `Upvote (${idea.voteCount})`}
-                  className={`flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border transition active:scale-[0.96] motion-reduce:active:scale-100 ${
-                    idea.voted
-                      ? 'border-positive/50 bg-positive-tint/80 text-positive shadow-[0_6px_16px_-8px_rgba(67,209,139,0.55)]'
-                      : 'glass-well text-ink-2 hover:border-line-hair hover:text-ink'
-                  }`}
-                >
-                  <ChevronUp size={15} className={idea.voted ? '' : 'text-ink-dim'} />
-                  <span className="font-mono text-[12px] font-semibold tabular-nums leading-none">{idea.voteCount}</span>
-                </button>
-              </li>
-            );
-          })}
+                <p className="mt-1.5 text-[15px] font-[650] leading-snug text-ink">{idea.title}</p>
+                {idea.description && <p className="mt-0.5 text-sub leading-relaxed text-ink-2">{idea.description}</p>}
+                {idea.kind === 'vertical' && (idea.status === 'planned' || idea.status === 'in_progress') && (
+                  <p className="mt-1 text-xs leading-snug text-blue-info">
+                    {idea.status === 'planned'
+                      ? 'Queued for drafting - the next agent session builds this vertical as a reviewable PR (/draft-vertical).'
+                      : 'Being drafted - a vertical PR is in flight for this card.'}
+                  </p>
+                )}
+                {idea.evidence.length > 0 && (
+                  <ul className="mt-1.5">
+                    {(expandedEvidence.has(idea.id) ? idea.evidence : idea.evidence.slice(0, 4)).map((ev, i) => (
+                      <li key={`${idea.id}-ev-${i}`} className="flex items-start gap-1.5 py-0.5 text-sub leading-snug text-ink-2">
+                        <ExternalLink size={ICON.small} strokeWidth={ICON.stroke} aria-hidden className="mt-0.5 shrink-0 text-ink-3" />
+                        <span className="min-w-0">
+                          {ev.url ? (
+                            <a href={ev.url} target="_blank" rel="noopener noreferrer" className="underline decoration-line underline-offset-2 hover:text-blue-info">
+                              {ev.title}
+                            </a>
+                          ) : (
+                            <span>{ev.title}</span>
+                          )}
+                          {(ev.sourceName || ev.sourceId || ev.publishedAt) && (
+                            <span className="text-ink-3">
+                              {' '}- {ev.sourceName || ev.sourceId}
+                              {ev.publishedAt && <> · <LocalDay iso={ev.publishedAt} /></>}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                    {idea.evidence.length > 4 && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedEvidence((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(idea.id)) next.delete(idea.id);
+                              else next.add(idea.id);
+                              return next;
+                            })
+                          }
+                          className={`${LINK_BUTTON} gap-1`}
+                        >
+                          {expandedEvidence.has(idea.id) ? <ChevronUp size={ICON.small} aria-hidden /> : <ChevronDown size={ICON.small} aria-hidden />}
+                          {expandedEvidence.has(idea.id) ? 'Show fewer evidence links' : `+ ${idea.evidence.length - 4} more evidence links`}
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                )}
+                {idea.evidence.length > 0 && briefs[idea.id] === undefined && (
+                  <div className="mt-1"><Action quiet onClick={() => loadBrief(idea)}><Sparkles size={ICON.small} aria-hidden /> AI read of this signal</Action></div>
+                )}
+                {briefs[idea.id] === 'loading' && (
+                  <p role="status" className="mt-1.5 flex items-center gap-1.5 text-sub text-ink-3"><Loader2 size={16} aria-hidden className="animate-spin" /> Reading the evidence...</p>
+                )}
+                {typeof briefs[idea.id] === 'string' && briefs[idea.id] !== 'loading' && (
+                  <div className="mt-2 rounded-r-card border-l-[3px] border-blue-focus/40 bg-blue-tint py-2 pl-3 pr-2">
+                    <p className={`${kitLabelClass} normal-case tracking-normal text-blue-info`}>Lyra&apos;s read, grounded in the evidence</p>
+                    <p className="mt-0.5 text-sub leading-relaxed text-ink">{briefs[idea.id]}</p>
+                  </div>
+                )}
+                {maintainer && <StatusPicker status={idea.status} onPick={(next) => setStatus(idea, next)} />}
+              </div>
+              <VoteButton voted={idea.voted} count={idea.voteCount} onClick={() => toggleVote(idea)} />
+            </li>
+          ))}
         </ul>
       )}
-    </section>
+      {!loading && (
+        <div className="border-t border-line py-2 text-xs text-ink-3">
+          <p>Signals strong enough to file.</p>
+          <p>Nothing changes unless a person accepts one.</p>
+        </div>
+      )}
+    </CommunityCard>
   );
 }
