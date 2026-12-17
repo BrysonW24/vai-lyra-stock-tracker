@@ -1,0 +1,8 @@
+{
+  "title": "Connections map: filter chips on a phone",
+  "highlights": [
+    "The phone list on the Connections map is filtered by chips (All, Companies, Themes, Bottlenecks, Agencies) as drawn in the mockup, in place of a drop-down.",
+    "Nothing removed: every name, link and drawer works as before."
+  ],
+  "bump": "patch"
+}
