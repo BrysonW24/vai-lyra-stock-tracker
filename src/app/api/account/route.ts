@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { erasePerson } from '@/lib/person-data';
+import { validTimezone } from '@/lib/timezone';
 
 /**
  * Account profile & settings API.
@@ -50,20 +51,17 @@ export async function POST(request: NextRequest) {
 
     const body = (await request.json()) as AccountRequest;
 
-    // Upsert into profiles table (display_name, email, base_currency, timezone).
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .upsert(
-        {
-          id: user.id,
-          display_name: body.displayName || null,
-          email: body.email || null,
-          base_currency: body.baseCurrency || 'USD',
-          timezone: body.timezone || 'Australia/Sydney',
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' },
-      );
+    // Only what the request actually sends is written. A save that sends a name leaves the saved currency,
+    // timezone, theme and timeframe exactly as they are: there are no defaults on a row that exists.
+    const profileRow: Record<string, unknown> = { id: user.id, updated_at: new Date().toISOString() };
+    if (typeof body.displayName === 'string') profileRow.display_name = body.displayName || null;
+    if (typeof body.email === 'string') profileRow.email = body.email || null;
+    const currency = typeof body.baseCurrency === 'string' ? body.baseCurrency.trim().toUpperCase() : '';
+    if (/^[A-Z]{3}$/.test(currency)) profileRow.base_currency = currency;
+    const zone = validTimezone(body.timezone);
+    if (zone) profileRow.timezone = zone;
+
+    const { error: profileError } = await supabase.from('profiles').upsert(profileRow, { onConflict: 'id' });
 
     if (profileError) {
       return NextResponse.json(
@@ -75,19 +73,19 @@ export async function POST(request: NextRequest) {
     // Upsert into user_settings table (theme, default_timeframe, twin capture opt-in).
     // twin_capture_enabled is only written when the caller explicitly sends it, so a plain
     // profile save never silently flips a privacy switch.
-    const settingsRow: Record<string, unknown> = {
-      user_id: user.id,
-      theme: body.theme || 'dark',
-      default_timeframe: body.defaultTimeframe || '1h',
-      updated_at: new Date().toISOString(),
-    };
+    const settingsRow: Record<string, unknown> = { user_id: user.id, updated_at: new Date().toISOString() };
+    let settingsSent = false;
+    if (typeof body.theme === 'string' && body.theme) { settingsRow.theme = body.theme; settingsSent = true; }
+    if (typeof body.defaultTimeframe === 'string' && body.defaultTimeframe) { settingsRow.default_timeframe = body.defaultTimeframe; settingsSent = true; }
     if (typeof body.twinCaptureEnabled === 'boolean') {
       settingsRow.twin_capture_enabled = body.twinCaptureEnabled;
+      settingsSent = true;
     }
 
-    const { error: settingsError } = await supabase
-      .from('user_settings')
-      .upsert(settingsRow, { onConflict: 'user_id' });
+    // Nothing about settings in the request: nothing is written, so no row is made with made-up values.
+    const { error: settingsError } = settingsSent
+      ? await supabase.from('user_settings').upsert(settingsRow, { onConflict: 'user_id' })
+      : { error: null };
 
     if (settingsError) {
       return NextResponse.json(
