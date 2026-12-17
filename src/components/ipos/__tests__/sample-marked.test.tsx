@@ -16,13 +16,17 @@ describe('IPO page sample marking', () => {
     const { container } = render(<IpoExplorer ipos={ipos} source="sample" updatedAt={null} />);
     expect(container.querySelector('[role="note"]')?.textContent).toContain('example figures, not real listings');
     expect(container.querySelector('h1')?.parentElement?.querySelector('[data-example-mark]')?.textContent).toContain('made-up figures');
-    // Every tile is marked, and so is every phone card: the first ten before Show all, every listing after it.
+    // Every tile is marked, and so is every phone card: the first five of Recent before Show all, all of Recent after it, then Upcoming.
     const phoneMarks = () => container.querySelectorAll('.md\\:hidden [data-example-mark]').length;
-    expect(phoneMarks()).toBe(10);
-    fireEvent.click(screen.getByRole('button', { name: `Show all ${ipos.length}` }));
-    expect(phoneMarks()).toBe(ipos.length);
-    // each row is also drawn in the table, so with every phone card shown the marks are at least two per listing
-    expect(container.querySelectorAll('[data-example-mark]').length).toBeGreaterThanOrEqual(ipos.length * 2);
+    const recent = ipos.filter((i) => i.status !== 'upcoming').length;
+    const upcoming = ipos.length - recent;
+    expect(phoneMarks()).toBe(Math.min(5, recent));
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${recent}` }));
+    expect(phoneMarks()).toBe(recent);
+    fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
+    expect(phoneMarks()).toBe(Math.min(5, upcoming));
+    // every listing is also marked in the table, whichever tab the phone shows
+    expect(container.querySelectorAll('[data-ipo-table] [data-example-mark]').length).toBeGreaterThanOrEqual(ipos.length);
     expect(container.textContent).toContain('Example, made-up figures');
   });
 

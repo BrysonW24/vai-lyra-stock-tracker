@@ -78,15 +78,25 @@ describe('/ipos on a phone', () => {
   it('makes every listing a 44px row, and the open listing reads whole', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt="2026-12-09T00:00:00Z" />);
     const notTargets = (list: Element[]) => list.filter((row) => !classesOf(row).some((cls) => TARGET.includes(cls))).map((row) => row.textContent?.slice(0, 30));
-    // The first ten listings, then every listing once Show all is pressed: the same 44px check on each.
+    // The first five of the Recent tab, then all of it once Show all is pressed, then the Upcoming tab: the same 44px check on each,
+    // and between the two tabs every listing is there.
+    const recentCount = getIpos().filter((i) => i.status !== 'upcoming').length;
+    const upcomingCount = getIpos().length - recentCount;
     const first = phoneRows(container);
-    expect(first.length).toBe(10);
+    expect(first.length).toBe(Math.min(5, recentCount));
     expect(notTargets(first)).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: `Show all ${getIpos().length}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${recentCount}` }));
     const rows = phoneRows(container);
-    expect(rows.length).toBe(getIpos().length);
+    expect(rows.length).toBe(recentCount);
     expect(notTargets(rows)).toEqual([]);
-    fireEvent.click(rows[0]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
+    const upcoming = phoneRows(container);
+    expect(upcoming.length).toBe(upcomingCount > 5 ? 5 : upcomingCount);
+    expect(notTargets(upcoming)).toEqual([]);
+    expect(recentCount + upcomingCount).toBe(getIpos().length);
+    fireEvent.click(screen.getByRole('radio', { name: 'Recent' }));
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${recentCount}` }));
+    fireEvent.click(phoneRows(container)[0]);
     expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
     expect(textUnder12(document.body)).toEqual([]);
     expect(cutShort(document.body)).toEqual([]);
