@@ -2,11 +2,11 @@ import { AppShell } from '@/components/AppShell';
 import { UsageDashboard } from '@/components/UsageDashboard';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Your Activity' };
+export const metadata = { title: 'Your activity' };
 
 /**
- * Your Activity - a private, on-device usage dashboard (time on app, sessions, AI requests, and a
- * surface heatmap). The stats live in the browser, so the page shell is server-rendered and the
+ * Your activity - a private, on-device usage page (time on app, sessions, questions asked, and the
+ * pages used most). The stats live in the browser, so the page shell is server-rendered and the
  * dashboard itself reads local storage on the client.
  */
 export default async function UsagePage() {
