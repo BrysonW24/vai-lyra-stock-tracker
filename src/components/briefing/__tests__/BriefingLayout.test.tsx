@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { briefingFromRow } from '@/lib/briefing';
+import { BriefingView } from '../BriefingView';
+
+vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
+vi.mock('@/lib/updates/use-company-sizes', () => ({ useCompanySizes: () => () => 'mega' }));
+afterEach(cleanup);
+
+const item = (headline: string, extra: Record<string, unknown> = {}) => ({
+  headline, theme: 'semiconductors', desk: 'news', listed: true, lyra_symbols: ['NVDA'],
+  what_happened: `${headline} happened.`, why_it_matters: 'It matters.', risks: 'Timing.', not_disclosed: 'The price.',
+  sources: [{ label: 'Wire', url: 'https://news.example/a' }], ...extra,
+});
+const edition = (date: string, items: unknown[]) => briefingFromRow({ payload: { date, items } })!;
+
+describe('the briefing as rows', () => {
+  const briefings = [
+    edition('2026-12-11', [item('Chip order lands'), item('Lab files to list', { desk: 'ipo', theme: 'other', lyra_symbols: [] })]),
+    ...['10', '09', '08', '07', '04'].map((d) => edition(`2026-12-${d}`, [item(`Old ${d}`)])),
+  ];
+
+  it('shows the count, section chips, and opens an item to what was not disclosed', () => {
+    render(<BriefingView briefings={briefings} source="live" book={{ mode: 'none' } as never} />);
+    expect(screen.getByText('Items, each checked against its source')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All 2' })).toBeTruthy();
+    expect(screen.queryByText('Not disclosed:')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Chip order lands/ }));
+    expect(screen.getByText('Not disclosed:')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Wire/ })).toBeTruthy();
+  });
+
+  it('a section chip narrows the rows, and earlier editions show three at first with Show older', () => {
+    render(<BriefingView briefings={briefings} source="live" book={{ mode: 'none' } as never} />);
+    const chips = screen.getByRole('group', { name: 'Sections' });
+    const second = Array.from(chips.querySelectorAll('button'))[2]!;
+    fireEvent.click(second);
+    expect(screen.getAllByRole('button', { name: /happened|Chip order|Lab files/ }).length).toBe(1);
+    expect(screen.getAllByRole('button', { name: /items?$/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
+    expect(screen.getAllByRole('button', { name: /items?$/ })).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
+  });
+});
