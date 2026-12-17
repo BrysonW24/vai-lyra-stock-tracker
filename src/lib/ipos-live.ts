@@ -90,6 +90,8 @@ function posNum(v: number | string | null | undefined): number {
 
 export function mapIpoRow(row: IpoRow): IpoCompany | null {
   if (!row.symbol || !row.company_name || !row.ipo_date) return null;
+  // A status Lyra does not know (withdrawn, postponed) is left out: it must never read as a listing that is still coming.
+  if (row.status && !STATUSES.has(row.status)) return null;
   const offerPrice = posNum(row.offer_price);
 
   const seed: IpoSeed = {
@@ -110,7 +112,8 @@ export function mapIpoRow(row: IpoRow): IpoCompany | null {
     revenueGrowthPct: num(row.revenue_growth_pct),
     grossMarginPct: num(row.gross_margin_pct),
     netIncomeUsdM: num(row.net_income_usd_m),
-    profitable: row.profitable === true,
+    // The stored column defaults to false, so false alone means "not measured" unless net income says otherwise.
+    profitable: row.profitable === true ? true : Number.isFinite(num(row.net_income_usd_m)) ? (num(row.net_income_usd_m) as number) > 0 : null,
     employees: row.employees ?? undefined,
     products: strArray(row.products),
     notableProjects: strArray(row.notable_projects),

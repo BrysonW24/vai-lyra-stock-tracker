@@ -1,0 +1,9 @@
+{
+  "title": "Connections map: the new layout",
+  "highlights": [
+    "An example map says so in a notice at the top.",
+    "A name you open appears in a Selected card with how many names it links to.",
+    "A failed read says so in one red notice with a Try again button."
+  ],
+  "bump": "minor"
+}

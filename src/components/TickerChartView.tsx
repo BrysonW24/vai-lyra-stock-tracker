@@ -72,18 +72,18 @@ export function TickerChartView({
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-1.5 py-1 font-mono text-[10px] text-ink-2 transition hover:border-line-hair hover:text-ink"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-1.5 py-1 font-mono text-xs text-ink-2 transition hover:border-line-hair hover:text-ink"
         >
           <ArrowLeft size={12} /> Back
         </button>
         <details className="group">
-          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] text-ink-2 transition hover:text-ink [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink [&::-webkit-details-marker]:hidden">
             Chart tools
             <ChevronDown size={12} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <span className="mx-0.5 h-3.5 w-px bg-line-strong" />
-            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Indicators</span>
+            <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-3">Indicators</span>
             {([
               ['bb', 'BB'],
               ['rsi', 'RSI'],
@@ -95,7 +95,8 @@ export function TickerChartView({
                 onClick={() => toggle(key)}
                 aria-pressed={indicators[key]}
                 className={[
-                  'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition',
+                  // 44px both ways, so a short label (BB, RSI) is still a whole tap.
+                  'min-h-[44px] min-w-11 rounded-cell border px-1.5 py-1 font-mono text-xs transition',
                   indicators[key]
                     ? 'border-accent bg-accent-tint/80 text-accent'
                     : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
@@ -108,7 +109,7 @@ export function TickerChartView({
               type="button"
               onClick={() => setIndicators(ALL_ON)}
               className={[
-                'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition',
+                'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-xs font-semibold uppercase tracking-[0.08em] transition',
                 allOn ? 'border-blue-deep bg-blue-tint text-pending' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
               ].join(' ')}
             >

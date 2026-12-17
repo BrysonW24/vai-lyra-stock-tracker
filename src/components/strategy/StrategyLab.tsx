@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { sharedCloseDay } from '@/lib/price-as-of';
+import { useSearchParams } from 'next/navigation';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
-import { ArrowUpRight, TrendingUp } from 'lucide-react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import { NumberField } from '@/components/onboarding/StrategyPicker';
 import {
@@ -15,11 +17,12 @@ import {
 } from '@/lib/strategy';
 import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
-import { PageHeader } from '@/components/ScreenKitForms';
-import { FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL } from '@/components/tables/fit';
+import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
+import { Action, GroupLabel, ICON, ScoreChip, SourceLine } from '@/components/ScreenKit';
+import { TickerLogo } from '@/components/TickerLogo';
+import { DataMark } from '@/components/phone/DataLabel';
+import { FIXED_KEY_HEAD, FIXED_KEY_CELL } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
-import { stateLabel } from '@/lib/portfolio-actions';
-import { useDirectCalls } from '@/components/DirectCalls';
 
 interface StrategyLabProps {
   signals: SignalRow[];
@@ -32,11 +35,50 @@ interface ThresholdOverride {
 
 type MatchSortKey = 'ticker' | 'score' | 'rsi' | 'hist' | 'volume';
 const MATCH_HEADING = 'px-3 py-2 [&_button]:!min-h-[44px] [&_button]:!text-[12px]';
+/** The one rule set whose RSI range can be adjusted, and that range as the rule set writes it. */
+const ADJUSTABLE = 'momentum-recovery';
+
+/** The history-state key marking an entry this page pushed when a rule set was opened. */
+const OPENED_HERE = 'labStrategy';
+
+/** True when the current history entry is one this page pushed (not a ?strategy link opened directly). */
+function openedHere(): boolean {
+  const state = window.history.state as Record<string, unknown> | null;
+  return typeof state?.[OPENED_HERE] === 'string';
+}
+
+/** A rule set id from the address, if it names one. */
+function known(id: string | null): string | null {
+  return id && getStrategyById(id) ? id : null;
+}
+
+function rsiBoundsOf(id: string): [number, number] | null {
+  const rule = getStrategyById(id)?.rules.find((r) => r.field === 'rsi');
+  return rule && rule.operator === 'between' && Array.isArray(rule.value) && rule.value.length === 2
+    ? [Number(rule.value[0]), Number(rule.value[1])]
+    : null;
+}
 
 export function StrategyLab({ signals }: StrategyLabProps) {
-  const direct = useDirectCalls();
-  const [selectedStrategyId, setSelectedStrategyId] = useState(PRESET_STRATEGIES[0].id);
+  // The open rule set is in the address (?strategy=), so Back returns to the list on a phone. On a
+  // wide screen the list and the open rule set sit side by side, the first one open by default.
+  // Outside the app router (a test render) there are no search params: the list, first one open.
+  const asked = useSearchParams()?.get('strategy') ?? null;
+  const [chosen, setChosen] = useState<string | null>(known(asked));
+  useEffect(() => setChosen(known(asked)), [asked]);
+  useEffect(() => {
+    // A page restored from the back/forward cache shows the rule set its address names.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setChosen(known(new URLSearchParams(window.location.search).get('strategy')));
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+  const selectedStrategyId = chosen ?? PRESET_STRATEGIES[0].id;
   const [thresholds, setThresholds] = useState<ThresholdOverride>({});
+  // The sheet edits a draft; Show matches applies it, Reset returns to the rule set's own range.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [draft, setDraft] = useState<ThresholdOverride>({});
   const { sort: matchSort, toggle: toggleMatchSort } = useTableSort<MatchSortKey>();
 
   const selectedStrategy = getStrategyById(selectedStrategyId);
@@ -44,25 +86,19 @@ export function StrategyLab({ signals }: StrategyLabProps) {
     return <div className="text-ink-3">Strategy not found</div>;
   }
 
-  // Apply threshold overrides to rules for live matching
-  let activeStrategy = selectedStrategy;
-  if ((thresholds.rsiMin !== undefined || thresholds.rsiMax !== undefined) && selectedStrategyId === 'momentum-recovery') {
-    const rsiRule = selectedStrategy.rules.find((r) => r.field === 'rsi');
-    if (rsiRule && rsiRule.operator === 'between' && Array.isArray(rsiRule.value)) {
-      const rsiBounds: number[] = rsiRule.value;
-      activeStrategy = {
-        ...selectedStrategy,
-        rules: selectedStrategy.rules.map((r) =>
-          r.field === 'rsi'
-            ? {
-                ...r,
-                value: [thresholds.rsiMin ?? rsiBounds[0], thresholds.rsiMax ?? rsiBounds[1]],
-              }
-            : r,
-        ),
-      };
-    }
-  }
+  const withRange = (range: ThresholdOverride) => {
+    const bounds = rsiBoundsOf(selectedStrategyId);
+    if (selectedStrategyId !== ADJUSTABLE || !bounds || (range.rsiMin === undefined && range.rsiMax === undefined)) return selectedStrategy;
+    return {
+      ...selectedStrategy,
+      rules: selectedStrategy.rules.map((r) => (r.field === 'rsi' ? { ...r, value: [range.rsiMin ?? bounds[0], range.rsiMax ?? bounds[1]] } : r)),
+    };
+  };
+  const activeStrategy = withRange(thresholds);
+  const bounds = rsiBoundsOf(selectedStrategyId) ?? [30, 50];
+  const draftLow = draft.rsiMin ?? thresholds.rsiMin ?? bounds[0];
+  const draftHigh = draft.rsiMax ?? thresholds.rsiMax ?? bounds[1];
+  const draftCount = matchStrategy(withRange({ rsiMin: draftLow, rsiMax: draftHigh }), signals).length;
 
   const matches = matchStrategy(activeStrategy, signals);
   const strategies = getStrategyList().map((strategy) => {
@@ -80,161 +116,98 @@ export function StrategyLab({ signals }: StrategyLabProps) {
     }
   });
 
+  const choose = (id: string) => {
+    setChosen(id);
+    setThresholds({});
+    setDraft({});
+    const state = window.history.state as Record<string, unknown> | null;
+    window.history.pushState({ ...(state ?? {}), [OPENED_HERE]: id }, '', `?strategy=${encodeURIComponent(id)}`);
+  };
+  // Back from a rule set this page opened goes back one entry, so the phone's own Back does not
+  // return to it. A ?strategy link opened directly has nothing of ours behind it: that entry becomes
+  // the list instead, so the reader is not taken off the page.
+  const backToList = () => {
+    if (openedHere()) {
+      window.history.back();
+      return;
+    }
+    const { [OPENED_HERE]: _none, ...rest } = (window.history.state as Record<string, unknown> | null) ?? {};
+    window.history.replaceState(rest, '', window.location.pathname);
+    setChosen(null);
+  };
+  const closeDay = signals.length ? sharedCloseDay(signals.map((signal) => ({ symbol: signal.symbol, stamp: signal.lastUpdated, priceDay: signal.priceDay, priceFinal: signal.priceFinal }))) : null;
+
   return (
     <div className="space-y-3 pb-20 md:pb-0">
-      {/* Header */}
-      <section className="terminal-panel rounded-panel px-3 py-3">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="text-blue-focus" size={18} />
-          <div>
-            <PageHeader title="Test a rule" />
-            <p className="mt-1 font-mono text-xs text-ink-3">
-              {signals.length ? `${signals.length} scanned` : 'No scan'} · Demo backtests use example figures.
-            </p>
-          </div>
-        </div>
-      </section>
+      <div className={chosen ? 'max-lg:hidden' : ''}>
+        <PageHeader title="Test a rule" />
+      </div>
 
-      {/* Main content: left selector, right rules + matches */}
-      {/* Under 1024px this is one column. It is minmax(0,1fr), not the default auto, so the 1,100px
-          matches table scrolls inside its own box and cannot make the whole page slide sideways. */}
+      {/* Under 1024px this is one column and one step at a time: the list, then the rule set a reader
+          opens. It is minmax(0,1fr), not the default auto, so the 1,100px matches table scrolls inside
+          its own box and cannot make the whole page slide sideways. */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
-        {/* Strategy selector */}
-        <aside className="min-w-0 space-y-2">
-          {strategies.map((strat) => (
-            <button
-              key={strat.id}
-              aria-pressed={selectedStrategyId === strat.id}
-              onClick={() => {
-                setSelectedStrategyId(strat.id);
-                setThresholds({}); // Reset overrides on strategy change
-              }}
-              className={`w-full rounded-panel p-3 text-left transition-colors ${
-                selectedStrategyId === strat.id ? 'terminal-panel border border-blue-focus bg-panel' : 'terminal-panel border border-transparent hover:border-line'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-ink">{strat.name}</p>
-                  <p className="mt-1 text-xs text-ink-2">{strat.description}</p>
-                </div>
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2 font-mono text-xs">
-                <span className="text-sm font-semibold tabular-nums text-blue-info">
-                  {strat.count === null || !signals.length ? 'No scan' : `${strat.count} ${strat.count === 1 ? 'match' : 'matches'}`}
-                </span>
-                <span
-                  className={`rounded px-1.5 py-0.5 ${
-                    strat.riskLevel === 'low'
-                      ? 'bg-positive-tint text-positive'
-                      : strat.riskLevel === 'medium'
-                        ? 'bg-accent-tint text-accent'
-                        : 'bg-negative/10 text-negative'
-                  }`}
-                >
-                  {strat.riskLevel}
-                </span>
-              </div>
-            </button>
-          ))}
-          <div className="rounded-cell border border-line-strong bg-chrome p-2 text-center text-xs text-ink-3">
-            {strategies.length} preset strategies. No live backtest yet - stats are illustrative.
-          </div>
+        <aside className={`min-w-0 ${chosen ? 'max-lg:hidden' : ''}`}>
+          <ul className="terminal-panel rounded-panel px-4" aria-label="Rule sets">
+            {strategies.map((strat) => {
+              const open = strat.id === selectedStrategyId;
+              return (
+                <li key={strat.id} className="border-b border-line last:border-b-0">
+                  <button
+                    type="button"
+                    aria-current={open ? 'true' : undefined}
+                    onClick={() => choose(strat.id)}
+                    className={`flex min-h-[52px] w-full items-center gap-3 py-2 text-left ${open ? 'lg:text-blue-info' : ''}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className={`min-w-0 break-words text-sm font-semibold ${open ? 'text-ink lg:text-blue-info' : 'text-ink'}`}>{strat.name}</span>
+                        <span className="shrink-0 font-mono text-sm tabular-nums text-ink-2">
+                          {strat.count === null || !signals.length ? 'No scan' : `${strat.count} now`}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ink-3">{strat.description}</span>
+                    </span>
+                    <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 lg:hidden" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </aside>
 
-        {/* Rules, backtest, and matches */}
-        <div className="min-w-0 space-y-3">
-          {/* Rule set + threshold tweaks */}
-          <section className="terminal-panel rounded-panel p-3">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Rule set</h2>
-            <div className="mt-3 space-y-2">
-              {selectedStrategy.rules.map((rule, idx) => (
-                <div key={idx} className="rounded-cell border border-line bg-chrome px-2 py-2 font-mono text-xs text-ink-2">
-                  {describeRule(rule)}
-                </div>
-              ))}
+        <div className={`min-w-0 space-y-3 ${chosen ? '' : 'max-lg:hidden'}`}>
+          <div className="lg:hidden">
+            <PageHeader title={selectedStrategy.name} onBack={backToList} />
+          </div>
+          <section className="terminal-panel rounded-panel p-3" aria-label={`${selectedStrategy.name} rules`}>
+            <h2 className="text-body font-semibold text-ink max-lg:hidden">{selectedStrategy.name}</h2>
+            <p className="text-sub text-ink-2 lg:mt-1">{selectedStrategy.description}</p>
+            <div className="mt-3">
+              <GroupLabel>Rules</GroupLabel>
+              <ul className="mt-1">
+                {activeStrategy.rules.map((rule, idx) => (
+                  <li key={idx} className="flex min-h-11 items-center border-b border-line font-mono text-sub text-ink-2 last:border-b-0">
+                    {describeRule(rule)}
+                  </li>
+                ))}
+              </ul>
             </div>
-
-            {/* Threshold tweaker for Momentum Recovery */}
-            {selectedStrategyId === 'momentum-recovery' && (
-              <div className="mt-4 space-y-2 border-t border-line pt-3">
-                <p className="text-xs uppercase tracking-[0.14em] text-ink-3">Quick adjust RSI range</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs text-ink-3">Min</label>
-                    <NumberField
-                      label="RSI low"
-                      value={thresholds.rsiMin ?? 30}
-                      min={0}
-                      max={100}
-                      refuse={(v) => (v >= (thresholds.rsiMax ?? 50) ? 'The low must be under the high.' : null)}
-                      onCommit={(v) => setThresholds((prev) => ({ ...prev, rsiMin: v }))}
-                      className="mt-1 w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-ink-3">Max</label>
-                    <NumberField
-                      label="RSI high"
-                      value={thresholds.rsiMax ?? 50}
-                      min={0}
-                      max={100}
-                      refuse={(v) => (v <= (thresholds.rsiMin ?? 30) ? 'The high must be over the low.' : null)}
-                      onCommit={(v) => setThresholds((prev) => ({ ...prev, rsiMax: v }))}
-                      className="mt-1 w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
-                    />
-                  </div>
-                </div>
-                <p className="text-xs text-ink-3">Live re-match: {matches.length} signals</p>
+            {selectedStrategyId === ADJUSTABLE && (
+              <div className="mt-2">
+                <Action quiet onClick={() => { setDraft({}); setSheetOpen(true); }}>Adjust RSI range</Action>
               </div>
             )}
           </section>
 
-          {/* Backtest stats - no live backtest engine yet, so these are presented as
-              an illustrative empty state. The layout and metric definitions stay so
-              the slots are ready when real signal_outcomes data lands; the concrete
-              numbers are deliberately withheld rather than faked. */}
-          <section className="space-y-1.5">
-            <div className="rounded-cell border border-dashed border-line-strong bg-chrome px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-title">Backtest stats</p>
-                <span className="rounded border border-line-hair px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-ink-3">Illustrative</span>
-              </div>
-              <p className="mt-1 text-xs leading-snug text-ink-3">
-                Illustrative - no live backtest yet. These slots fill in once historical signal outcomes are recorded; Lyra never shows a fabricated win rate or trade count.
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 md:grid-cols-3">
-              {([
-                ['Win Rate', 'Share of backtested trades that ended in profit.'],
-                ['Avg Return', 'Average % move per trade across the backtest.'],
-                ['Median Return', 'The middle trade outcome - less skewed by outliers.'],
-                ['Max Drawdown', 'Worst peak-to-trough drop along the way.'],
-                ['Best Sector', 'Where this strategy worked best historically.'],
-                ['Sample Size', 'How many trades the stats are based on.'],
-              ] as const).map(([label, help]) => (
-                <div className="terminal-panel rounded-cell p-2" key={label}>
-                  {/* On a phone the label wraps and "pending" drops under it; a label is only cut from 768px up. */}
-                  <div className="flex items-center justify-between gap-x-2 max-md:flex-wrap">
-                    <p className="text-xs uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
-                    <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">pending</span>
-                  </div>
-                  <p className="numeric mt-0.5 font-mono text-sm font-semibold text-ink-dim md:text-base">-</p>
-                  <p className="mt-1 text-xs leading-snug text-ink-3">{help}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Current matches table */}
+          {/* Matches now: one row a name on a phone; the sortable table on a wide screen. */}
           <section className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Current matches ({matches.length})</h2>
-            </div>
+            <h2 className="border-b border-line px-3 py-3 text-body font-semibold text-ink">{signals.length ? `Matches now (${matches.length})` : 'Matches now'}</h2>
 
-            {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-[1100px] text-left text-[12px]">
+              {/* Six columns fit the box at 768 and 1280. The Action column only repeated Status in lower
+                  case and pushed the table to 1,100px, so Action needed a sideways scroll (2026-12-17). */}
+              <table className="w-full text-left text-[12px]">
                 <caption className="sr-only">Current names matching the selected strategy and their latest scan figures</caption>
                 <thead className="bg-chrome font-mono uppercase text-ink-3">
                   <tr>
@@ -244,7 +217,6 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     <TableHeading label="Hist Δ" help="Change in the MACD histogram since the prior scan." className={MATCH_HEADING} sortKey="hist" sort={matchSort} onSort={toggleMatchSort} />
                     <TableHeading label="Vol" help="Trading volume compared with its recent average, shown as a multiple." className={MATCH_HEADING} sortKey="volume" sort={matchSort} onSort={toggleMatchSort} />
                     <TableHeading label="Status" help="Current scan setup state for this name." className={MATCH_HEADING} />
-                    <TableHeading label="Action" help="Lyra's current scan action, separate from your own plan." className={`${MATCH_HEADING} ${FIXED_ACTION_HEAD}`} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -255,6 +227,8 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                           <Link href={`/tickers/${signal.symbol}`} className="inline-flex items-center gap-1">
                             {signal.symbol} <ArrowUpRight size={11} />
                           </Link>
+                          {/* A sample row says so, as on Radar: the Solo banner promises samples are labelled. */}
+                          {signal.sample ? <span className="ml-2"><DataMark kind="sample" /></span> : null}
                         </td>
                         <td className="px-3 py-2">{signal.score} <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span> <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" /></td>
                         <td className="px-3 py-2">{formatNumber(signal.rsi)}</td>
@@ -263,13 +237,12 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                         <td className="px-3 py-2">
                           <StatusBadge status={signal.status} />
                         </td>
-                        <td className={`px-3 py-2 text-blue-focus ${FIXED_ACTION_CELL}`}>{stateLabel(signal.actionState, direct)}</td>
                       </tr>
                     ))
                   ) : (
                     <tr className="font-mono text-ink-3">
-                      <td colSpan={7} className="px-3 py-4 text-center text-sm">
-                        No signals match this strategy yet.
+                      <td colSpan={6} className="px-3 py-4 text-center text-sm">
+                        {signals.length ? 'No names match now.' : 'No scan yet, so nothing was checked.'}
                       </td>
                     </tr>
                   )}
@@ -277,39 +250,92 @@ export function StrategyLab({ signals }: StrategyLabProps) {
               </table>
             </div>
 
-            {/* Mobile card view */}
-            <div className="divide-y divide-line md:hidden">
+            <ul className="px-4 md:hidden">
               {matches.length > 0 ? (
                 matches.map((signal) => (
-                  <Link href={`/tickers/${signal.symbol}`} className="block px-3 py-3" key={signal.symbol}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-mono text-lg font-semibold">{signal.symbol}</p>
-                        <p className="font-mono text-xs text-ink-3">
-                          Score {signal.score} <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} /> | RSI {formatNumber(signal.rsi)}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <StatusBadge status={signal.status} />
-                      </div>
-                    </div>
-                    <p className="mt-2 font-mono text-xs text-ink-2">
-                      Hist Δ {formatNumber(signal.histDelta, 2)} | Vol {formatNumber(signal.volumeRatio, 2)}x
-                    </p>
-                  </Link>
+                  <li key={signal.symbol} className="border-b border-line last:border-b-0">
+                    <Link href={`/tickers/${signal.symbol}`} className="flex min-h-[60px] items-center gap-3 py-2">
+                      <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={36} drawn />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body font-semibold text-ink">{signal.symbol}</span>
+                        {signal.companyName ? <span className="block break-words text-xs text-ink-3">{signal.companyName}</span> : null}
+                        <span className="mt-0.5 block font-mono text-xs tabular-nums text-ink-2">
+                          RSI {formatNumber(signal.rsi, 0)} · volume {formatNumber(signal.volumeRatio, 1)}x usual
+                        </span>
+                        <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
+                        {signal.sample ? <span className="mt-1 block"><DataMark kind="sample" /></span> : null}
+                      </span>
+                      <ScoreChip score={signal.score} word />
+                    </Link>
+                  </li>
                 ))
               ) : (
-                <div className="px-3 py-4 text-center font-mono text-xs text-ink-3">No signals match this strategy.</div>
+                <li className="py-3 text-sub text-ink-2">
+                  {signals.length ? (
+                    <>
+                      <p>No names match now.</p>
+                      <p className="text-xs text-ink-3">Lyra checks again at the next scan.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>No scan yet, so nothing was checked.</p>
+                      <p className="text-xs text-ink-3">Matches show here after the first scan.</p>
+                    </>
+                  )}
+                </li>
               )}
-            </div>
+            </ul>
           </section>
+
+          {/* No backtest engine yet: one row says so, and no figure is ever drawn in place of one. */}
+          <ul className="terminal-panel rounded-panel px-4">
+            <OpeningRow name="How it has done" preview="Not measured yet">
+              <p>Lyra has not recorded the outcomes of this rule set yet.</p>
+              <p>Its win rate, average move and worst drop show here once they are measured.</p>
+              <p>Lyra never shows a made-up win rate.</p>
+            </OpeningRow>
+          </ul>
         </div>
       </div>
 
-      {/* Footer note */}
-      <div className="rounded-cell border border-line-strong bg-chrome p-3 text-center font-mono text-xs text-ink-3">
-        Backtest stats illustrative. Not financial advice. Use for research only.
-      </div>
+      <SourceLine words={signals.length ? `${strategies.length} rule sets. Matches from the ${closeDay ? `last scan, ${closeDay}` : 'latest scan'}.` : `${strategies.length} rule sets. No scan yet.`} />
+
+      <Sheet open={sheetOpen} title="RSI range" onClose={() => setSheetOpen(false)}>
+        <p className="text-sub text-ink-2">{selectedStrategy.name}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="grid gap-1">
+            <span aria-hidden className="text-sub font-medium text-ink-2">RSI low</span>
+            <NumberField
+              label="RSI low"
+              value={draftLow}
+              min={0}
+              max={100}
+              refuse={(v) => (v >= draftHigh ? 'The low must be under the high.' : null)}
+              onCommit={(v) => setDraft((prev) => ({ ...prev, rsiMin: v }))}
+              className="min-h-11 w-full rounded-control border border-line-strong bg-panel px-3 font-mono text-body text-ink focus:border-blue-focus focus:outline-none"
+            />
+          </div>
+          <div className="grid gap-1">
+            <span aria-hidden className="text-sub font-medium text-ink-2">RSI high</span>
+            <NumberField
+              label="RSI high"
+              value={draftHigh}
+              min={0}
+              max={100}
+              refuse={(v) => (v <= draftLow ? 'The high must be over the low.' : null)}
+              onCommit={(v) => setDraft((prev) => ({ ...prev, rsiMax: v }))}
+              className="min-h-11 w-full rounded-control border border-line-strong bg-panel px-3 font-mono text-body text-ink focus:border-blue-focus focus:outline-none"
+            />
+          </div>
+        </div>
+        <p role="status" className="mt-3 text-sub text-ink-2">
+          {draftCount} {draftCount === 1 ? 'name matches' : 'names match'} at {draftLow} to {draftHigh}.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Action onClick={() => { setThresholds({ rsiMin: draftLow, rsiMax: draftHigh }); setSheetOpen(false); }}>Show matches</Action>
+          <Action quiet onClick={() => { setDraft({}); setThresholds({}); setSheetOpen(false); }}>Reset</Action>
+        </div>
+      </Sheet>
     </div>
   );
 }

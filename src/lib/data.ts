@@ -734,6 +734,19 @@ async function soloFxRates(): Promise<FxRates | null> {
   return { asOf, usdPer: { AUD: 1 / rate.rate } };
 }
 
+/** An empty signal row for a listed name the sample does not carry, to be filled in by the live read. It never reaches a screen unfilled. */
+function soloShellRow(symbol: string, companyName: string): SignalRow {
+  return {
+    symbol, companyName, score: 0, scoreDelta: 0, status: 'no_signal', actionState: 'watch', lifecycleState: 'unchanged', signalType: 'Daily read',
+    scoreBreakdown: { rsiScore: 0, macdScore: 0, priceLocationScore: 0, trendScore: 0, volumeScore: 0 },
+    close: Number.NaN, priceChange1h: Number.NaN, priceChange1d: Number.NaN, rsi: Number.NaN, previousRsi: Number.NaN, rsiDelta: Number.NaN,
+    macdHistogram: Number.NaN, previousMacdHistogram: Number.NaN, histDelta: Number.NaN, macdState: '', histogramSlope: Number.NaN,
+    volumeRatio: Number.NaN, distanceFromLow: Number.NaN, priceVsSma20: Number.NaN, priceVsSma50: Number.NaN, priceVsSma200: Number.NaN,
+    lastAlert: null, lastUpdated: '', explanation: { triggeredBecause: [], missingConfirmation: [], riskNotes: [], action: 'watch' },
+    summary: { rsi: '', macd: '', volume: '', trend: '', price: '' },
+  };
+}
+
 export async function getDashboardData(history?: DashboardPriceHistory): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
@@ -742,7 +755,15 @@ export async function getDashboardData(history?: DashboardPriceHistory): Promise
     // Solo mode still uses the public market snapshot, but it must never inherit the
     // sample user's private-looking portfolio, watchlist, alert history, or overlay
     // counts. Client surfaces layer this device's real local data over these signals.
-    const signals = await applyLiveSignals(demoDashboardData.signals, 'demo', history);
+    // A name on the listed catalogue that the sample does not carry is scored too when its own page asks:
+    // Updates scores every listed name, so a page that said "Lyra does not score it" contradicted that list.
+    // Its row is a blank shell the engine fills in; if the price read fails the row is dropped, never shown as a sample.
+    const asked = history?.symbol?.toUpperCase();
+    const listed = asked ? demoDashboardData.tickers.find((t) => t.symbol.toUpperCase() === asked && t.isActive !== false) : undefined;
+    const carried = demoDashboardData.signals.some((row) => row.symbol.toUpperCase() === asked);
+    const shell = listed && !carried ? [soloShellRow(listed.symbol, listed.companyName)] : [];
+    const read = await applyLiveSignals([...demoDashboardData.signals, ...shell], 'demo', history);
+    const signals = read.filter((row) => !(shell.length > 0 && row.symbol === shell[0]!.symbol && row.sample));
     // The day's rate, so a book in two currencies has one total on every screen, not just /portfolio.
     return { ...buildSoloMarketDashboard(demoDashboardData, signals), fx: await soloFxRates() };
   }
