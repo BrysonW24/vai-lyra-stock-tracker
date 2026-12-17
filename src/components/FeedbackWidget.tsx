@@ -30,7 +30,6 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
   const [type, setType] = useState<FeedbackType>('idea');
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState('');
-  const [botInterest, setBotInterest] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -68,12 +67,11 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
   const submit = async () => {
     if (!message.trim() || status === 'sending') return;
     setStatus('sending');
-    const fullMessage = botInterest ? `${message}\n\n[Also interested in: Trading bot (paper trading)]` : message;
     try {
       const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, message: fullMessage, email }),
+        body: JSON.stringify({ type, message, email }),
       });
       const data = (await res.json()) as { ok?: boolean; filed?: boolean };
       if (data.ok && data.filed === false) {
@@ -83,7 +81,6 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
         setStatus('sent');
         setMessage('');
         setEmail('');
-        setBotInterest(false);
         window.setTimeout(close, 1900);
       } else {
         setStatus('error');
@@ -195,16 +192,6 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                     placeholder="you@example.com"
                     className="h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-base text-ink-title placeholder:text-ink-dim outline-none focus:border-blue-focus/60 sm:h-9 sm:text-[13px]"
                   />
-                </label>
-
-                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={botInterest}
-                    onChange={(e) => setBotInterest(e.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-blue-focus"
-                  />
-                  <span className="text-xs text-ink-title">I&apos;d be interested in a trading bot (paper trading)</span>
                 </label>
 
                 {status === 'error' && <p className="text-[11px] text-negative">Something went wrong - please try again.</p>}

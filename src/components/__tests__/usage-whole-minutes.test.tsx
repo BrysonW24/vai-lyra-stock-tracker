@@ -25,4 +25,13 @@ describe('/usage average session', () => {
     const row = within(counts).getAllByRole('listitem')[1];
     expect(row.textContent).toBe('Average session33 min');
   });
+
+  it('reads Under 1 min where sessions exist but the average rounds to nothing', async () => {
+    const rec = recordVisit(recordSession(emptyUsage(NOW), NOW), '/', 20_000, NOW);
+    expect(summarizeUsage(rec).avgSessionMinutes).toBe(0.3);
+    window.localStorage.setItem('lyra.usage.v1', JSON.stringify(rec));
+    render(<UsageDashboard />);
+    const counts = await screen.findByRole('region', { name: 'Your counts' });
+    expect(within(counts).getAllByRole('listitem')[1].textContent).toBe('Average sessionUnder 1 min');
+  });
 });
