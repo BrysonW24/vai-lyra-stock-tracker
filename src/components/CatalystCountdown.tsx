@@ -1,11 +1,13 @@
 'use client';
 
-import { DataMark } from '@/components/phone/DataLabel';
-
 import { useEffect, useState } from 'react';
-import { Banknote, CalendarClock, Cpu, Landmark, Rocket, Timer, type LucideIcon } from 'lucide-react';
-import { CATALYSTS, scoreCatalyst, type CatalystCategory, type ScoredCatalyst } from '@/lib/catalysts';
+import { Timer } from 'lucide-react';
+import { DataMark } from '@/components/phone/DataLabel';
+import { PlainRow } from '@/components/ScreenKit';
+import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
+import { CATALYSTS, scoreCatalyst, type CatalystCategory, type DateConfidence, type ScoredCatalyst } from '@/lib/catalysts';
 import { macroEventMeta, type CalendarEvent } from '@/lib/calendar';
+import { formatSessionDay } from '@/lib/format';
 
 /**
  * Epoch ms of a wall-clock time in an IANA zone (the RBA announces at 2:30pm SYDNEY,
@@ -46,14 +48,16 @@ interface LiveMoment {
   id: string;
   title: string;
   category: CatalystCategory;
+  /** The calendar day it lands (YYYY-MM-DD), as the row names it. */
+  date: string;
+  /** Curated moments only: whether the date is confirmed, expected or rumoured. Calendar rows are dated. */
+  confidence: DateConfidence;
   targetMs: number;
-  /** Sort weight. Curated moments carry the blended 0-100 heat score; calendar rows a
-   *  fixed importance mapping - which is why the chip shows `heatLabel`, not this. */
+  /** Sort weight: curated moments carry the blended 0-100 heat score; calendar rows a fixed
+   *  importance mapping. It picks which three show; it is never drawn. */
   heat: number;
-  /** What the chip renders: "heat NN" for curated (blended score), the importance word
-   *  for calendar rows - one look must never carry two different quantities unlabelled. */
-  heatLabel: string;
-  href: string;
+  /** Where the row opens. Curated moments have no page of their own on Home, so they open nothing. */
+  href?: string;
 }
 
 /**
@@ -76,57 +80,49 @@ function liveMoments(events: CalendarEvent[], nowMs: number): LiveMoment[] {
         id: event.id,
         title: macroEventMeta(event) ? event.title : event.ticker ? `${event.ticker}: ${event.title}` : event.title,
         category,
+        date: event.date,
+        confidence: 'confirmed' as const,
         targetMs,
         heat: event.importance === 'high' ? 88 : event.importance === 'medium' ? 68 : 50,
-        heatLabel: event.importance,
         href: '/calendar',
       };
     })
     .filter((moment) => moment.targetMs > nowMs);
 }
 
-const CATEGORY_ICON: Record<CatalystCategory, LucideIcon> = {
-  ipo: Rocket,
-  funding: Banknote,
-  earnings: CalendarClock,
-  product: Cpu,
-  launch: Rocket,
-  regulatory: Landmark,
-  macro: Landmark,
+const CATEGORY_WORD: Record<CatalystCategory, string> = {
+  ipo: 'Listing',
+  funding: 'Funding',
+  earnings: 'Earnings',
+  product: 'Product',
+  launch: 'Launch',
+  regulatory: 'Regulation',
+  macro: 'Economy',
 };
 
-function parts(targetMs: number, nowMs: number) {
-  let diff = Math.max(0, targetMs - nowMs);
-  const d = Math.floor(diff / 86_400_000);
-  diff -= d * 86_400_000;
-  const h = Math.floor(diff / 3_600_000);
-  diff -= h * 3_600_000;
-  const m = Math.floor(diff / 60_000);
-  diff -= m * 60_000;
-  const s = Math.floor(diff / 1000);
-  return { d, h, m, s };
+/** "3 days", "5 hrs", "Under an hour": a countdown in the unit a reader plans by. */
+export function untilWords(targetMs: number, nowMs: number): string {
+  const diff = Math.max(0, targetMs - nowMs);
+  const days = Math.floor(diff / 86_400_000);
+  if (days >= 1) return `${days} day${days === 1 ? '' : 's'}`;
+  const hours = Math.floor(diff / 3_600_000);
+  if (hours >= 1) return `${hours} hr${hours === 1 ? '' : 's'}`;
+  return 'Under an hour';
 }
 
-function Seg({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="flex flex-col items-center">
-      <span className="font-mono text-base font-semibold tabular-nums leading-none text-ink md:text-lg">
-        {String(value).padStart(2, '0')}
-      </span>
-      <span className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-ink-dim">{label}</span>
-    </div>
-  );
+/** The second line: the day, what kind of date it is, and how sure the date is when it is not confirmed. */
+function whenLine(moment: LiveMoment): string {
+  const day = formatSessionDay(moment.date) || moment.date;
+  const sure = moment.confidence === 'confirmed' ? '' : moment.confidence === 'expected' ? ' · date expected' : ' · date rumoured';
+  return `${day} · ${CATEGORY_WORD[moment.category]}${sure}`;
 }
 
-function Colon() {
-  return <span className="pb-3 font-mono text-sm text-line-hair">:</span>;
-}
+const TITLE = 'Countdown to big dates';
 
 /**
- * Catalyst Countdown - the live, ticking hero for the biggest upcoming moments
- * (OpenAI / SpaceX / Anthropic and the like). Surfaces the hottest few catalysts that
- * are still ahead with a second-by-second countdown so Command feels alive and the
- * "set up before it lands" window is impossible to miss. Research framing only.
+ * The next big dates - central bank decisions, listings, earnings and the hand-curated moments - as
+ * kit rows: what it is, the day, and how long until it. The three with the most heat are picked
+ * and shown soonest first. Research framing only.
  */
 export function CatalystCountdown({
   events = [],
@@ -136,120 +132,63 @@ export function CatalystCountdown({
   events?: CalendarEvent[];
   /** Provenance of the calendar rows - sample seeds carry re-anchored, invented dates. */
   calendarSource?: 'live' | 'sample';
-  /** The page's data mode - sample dates may only tick on the demo tour. */
+  /** The page's data mode - sample dates may only show on the demo tour. */
   pageMode?: 'demo' | 'solo' | 'supabase';
 }) {
-  const [mounted, setMounted] = useState(false);
-  const [nowMs, setNowMs] = useState(0);
+  const [nowMs, setNowMs] = useState<number | null>(null);
   // Honesty rule (2026-08-11 audit): a countdown is a trade-around instant, so calendar
-  // rows may only tick when they are LIVE - or on the demo tour, clearly chipped. A real
+  // rows may only count down when they are LIVE - or on the demo tour, clearly marked. A real
   // deployment with no live calendar shows the curated editorial list alone.
   const useCalendar = calendarSource === 'live' || pageMode === 'demo';
   const calendarIsSample = useCalendar && calendarSource !== 'live';
 
-  // Tick every second, client-only, to avoid any server/client hydration mismatch.
+  // Client-only clock, so the server and the first client render agree. The rows read in days and
+  // hours, so a minute's tick is enough.
   useEffect(() => {
-    setMounted(true);
     setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
 
-  if (!mounted) {
-    return <div className="terminal-panel h-[92px] animate-pulse rounded-panel" aria-hidden />;
-  }
+  const frame = { title: TITLE, icon: Timer, group: 'discover' as const, href: '/calendar', linkLabel: 'Open the calendar' };
+  // The same frame while the clock starts: no shimmer, nothing that jumps.
+  if (nowMs === null) return <SimpleSection {...frame} />;
 
-  // Two sources, one board: the hand-curated catalyst list plus the LIVE calendar
-  // (seeded RBA/FOMC macro events, IPO listings, earnings) - the calendar side ticks
-  // to the actual announcement instant, so "RBA decision in 04:11:32:09" is real.
+  // Two sources, one card: the hand-curated catalyst list plus the LIVE calendar
+  // (seeded RBA/FOMC macro events, IPO listings, earnings).
   const curated: LiveMoment[] = CATALYSTS.map((catalyst) => scoreCatalyst(catalyst, new Date(nowMs)))
     .filter((catalyst: ScoredCatalyst) => catalyst.daysUntil >= 0)
     .map((catalyst) => ({
       id: catalyst.id,
       title: catalyst.title,
       category: catalyst.category,
+      date: catalyst.date,
+      confidence: catalyst.dateConfidence,
       targetMs: new Date(`${catalyst.date}T00:00:00`).getTime(),
       heat: catalyst.heat,
-      heatLabel: `heat ${catalyst.heat}`,
-      href: '#catalyst-radar',
     }));
   const featured: LiveMoment[] = [...curated, ...(useCalendar ? liveMoments(events, nowMs) : [])]
     .sort((a, b) => (b.heat !== a.heat ? b.heat - a.heat : a.targetMs - b.targetMs))
-    .slice(0, 3);
+    .slice(0, 3)
+    .sort((a, b) => a.targetMs - b.targetMs);
 
   // No upcoming moments loaded. The card says so in the reader's words; how old the curated list is
   // belongs to the maintainers, not on the home screen (row 454, V4-132).
   if (featured.length === 0) {
     return (
-      <section className="terminal-panel overflow-hidden rounded-panel">
-        <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-          <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
-            <Timer size={13} className="text-ink-dim" /> Big moments
-          </p>
-          <a href="#catalyst-radar" className="inline-flex min-h-[44px] shrink-0 items-center font-mono text-xs text-ink-3 sm:min-h-0 transition hover:text-ink-title">
-            All catalysts →
-          </a>
-        </div>
-        <p className="px-3 pb-2.5 text-[11px] leading-snug text-ink-2">
-          No dates loaded yet. This is not a sign the calendar is clear.
-        </p>
-      </section>
+      <SimpleSection {...frame}>
+        <SimpleEmpty>No dates loaded yet. This is not a sign the calendar is clear.</SimpleEmpty>
+      </SimpleSection>
     );
   }
 
   return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
-          <Timer size={13} className="text-accent" /> Big moments
-          <span className="relative flex h-1.5 w-1.5" title="Counting down to the moments worth positioning for">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent" />
-          </span>
-          <span className="font-mono text-[8px] tracking-[0.14em] text-accent">counting down</span>
-          {calendarIsSample ? (
-            <><DataMark kind="sample" /> dates</>
-          ) : null}
-        </p>
-        <a href="#catalyst-radar" className="inline-flex min-h-[44px] shrink-0 items-center font-mono text-xs text-ink-3 sm:min-h-0 transition hover:text-ink-title">
-          All catalysts →
-        </a>
-      </div>
-
-      <div className="no-scrollbar flex gap-2 overflow-x-auto p-2.5">
-        {featured.map((catalyst, i) => {
-          const Icon = CATEGORY_ICON[catalyst.category];
-          const t = parts(catalyst.targetMs, nowMs);
-          const hot = i === 0;
-          return (
-            <a
-              key={catalyst.id}
-              href={catalyst.href}
-              className={`flex min-w-[228px] flex-1 flex-col gap-1.5 rounded-cell border p-2.5 transition ${
-                hot ? 'border-accent-border/70 bg-accent-tint/60' : 'border-line bg-panel hover:border-line-hair'
-              }`}
-            >
-              <div className="flex items-center gap-1.5">
-                <Icon size={13} className={hot ? 'text-accent' : 'text-blue-info'} />
-                <span className="rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-ink-2">
-                  {catalyst.category}
-                </span>
-                <span className="ml-auto font-mono text-[9px] text-ink-3">{catalyst.heatLabel}</span>
-              </div>
-              <p className="truncate text-[12px] font-semibold leading-snug text-ink">{catalyst.title}</p>
-              <div className="flex items-end gap-1.5">
-                <Seg value={t.d} label="days" />
-                <Colon />
-                <Seg value={t.h} label="hrs" />
-                <Colon />
-                <Seg value={t.m} label="min" />
-                <Colon />
-                <Seg value={t.s} label="sec" />
-              </div>
-            </a>
-          );
-        })}
-      </div>
-    </section>
+    <SimpleSection {...frame} chip={calendarIsSample ? <DataMark kind="sample" /> : undefined} rows>
+      <ul>
+        {featured.map((moment) => (
+          <PlainRow key={moment.id} name={moment.title} second={whenLine(moment)} value={untilWords(moment.targetMs, nowMs)} href={moment.href} />
+        ))}
+      </ul>
+    </SimpleSection>
   );
 }

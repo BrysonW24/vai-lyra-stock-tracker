@@ -16,7 +16,7 @@ import { ListRow } from '@/components/phone/ListRow';
  * from the reader's own book or watchlist are not prefetched; links everyone sees may be.
  */
 const OWN: Record<string, number> = {
-  'components/DailyBriefCard.tsx': 2,
+  'components/DailyBriefCard.tsx': 1,
   // Lists the reader's own names first, under Your book.
   'components/briefing/BriefingView.tsx': 1,
   'components/GoalCockpit.tsx': 2,
@@ -33,6 +33,8 @@ const OWN: Record<string, number> = {
   'components/research/ResearchQueueView.tsx': 1,
   // Rank and list the reader's own holdings and watchlist names on Home.
   'components/simple/SimpleCheckNext.tsx': 1,
+  // Your holdings in depth: the reader's own book.
+  'components/simple/SimpleHoldings.tsx': 1,
   'components/simple/SimpleNearLevels.tsx': 1,
   'components/simple/SimpleSetups.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
@@ -41,7 +43,6 @@ const OWN: Record<string, number> = {
 
 /** The same list for everyone, so a prefetch says nothing about the reader. */
 const PUBLIC: Record<string, number> = {
-  'app/page.tsx': 2,
   'components/FullSetupLink.tsx': 1,
   // The wire's rows are the universe's score changes and the news, the same for everyone.
   'components/LiveWire.tsx': 1,
@@ -52,8 +53,6 @@ const PUBLIC: Record<string, number> = {
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
-  // The public small caps list. Setup rows live in SimpleSetups and can contain personal names.
-  'components/simple/SimpleHome.tsx': 1,
   'components/strategy/StrategyLab.tsx': 2,
 };
 

@@ -103,11 +103,13 @@ export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book 
           Show older
         </Action>
       )}
-      <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
-        {live
-          ? 'Open a row to check the Finnhub source behind each AI summary.'
-          : 'These rows are examples, not live news: the company names are real but the catalysts and dates are made up to show the layout.'}
-      </p>
+      {visible.length > 0 && (
+        <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
+          {live
+            ? 'Open a row to check the Finnhub source behind each AI summary.'
+            : 'These rows are examples, not live news: the company names are real but the catalysts and dates are made up to show the layout.'}
+        </p>
+      )}
 
       <DetailDrawer
         open={!!selected}

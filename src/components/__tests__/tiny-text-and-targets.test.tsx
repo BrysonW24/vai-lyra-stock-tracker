@@ -128,12 +128,12 @@ describe('the investigation map on a phone (row 563)', () => {
 describe('bare text links on a phone', () => {
   // jsdom lays nothing out, so what can be read from the drawn link is the phone-only height it
   // carries. Its measured height is the phone walk's job (phone.e2e.ts).
-  it('the "All catalysts" link carries a 44px phone height', () => {
+  it('the countdown\'s calendar link carries a 44px height', () => {
     const { container } = render(<CatalystCountdown />);
-    const links = Array.from(container.querySelectorAll('a[href="#catalyst-radar"]'));
+    const links = Array.from(container.querySelectorAll('a[href="/calendar"]'));
     expect(links.length).toBeGreaterThan(0);
-    // Train 28 made this link 44px tall with 12px text on a phone; that replaced the 28px it had here.
-    for (const link of links) expect(link.classList.contains('min-h-[44px]')).toBe(true);
+    // Train 28 made the old "All catalysts" link 44px tall on a phone; the header arrow that replaced it keeps that.
+    for (const link of links) expect(link.classList.contains('min-h-11')).toBe(true);
   });
 
   it('the "Updates" link in the briefing notice is given height on a phone', () => {
