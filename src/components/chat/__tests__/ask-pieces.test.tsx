@@ -33,9 +33,6 @@ afterEach(() => {
   hoisted.path = '/';
 });
 
-/** The gradient controls: buttons and links only, since the reader's own question is drawn in the gradient too. */
-const gradientControls = () => [...document.querySelectorAll('button[class*="brand-gradient"], a[class*="brand-gradient"]')];
-
 /** Every call the widget made to the watchlist store, by method. */
 const saves: string[] = [];
 
