@@ -1,15 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  FlaskConical,
-  Info,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { LabSelect, type LabOption } from '@/components/models/lab/LabSelect';
+import { useState, type ReactNode } from 'react';
+import { ChevronRight, Database, FlaskConical, Globe2, Info, Shapes, Target, type LucideIcon } from 'lucide-react';
+import { Action, IconTile, ICON, Tag, kitLabelClass, ListCard } from '@/components/ScreenKit';
+import { Sheet } from '@/components/ScreenKitForms';
+import { LabSelect, LabOptionList, type LabOption } from '@/components/models/lab/LabSelect';
 import {
   LAB_MODELS,
   UNIVERSES,
@@ -31,11 +26,10 @@ import {
 } from '@/lib/models/lab';
 
 /**
- * Left panel - the Model Lab config card. Model + Outcome selectors, the vertical chips, universe,
- * ticker list, the shared data-source availability grid, and the gradient Run CTA (sticky on
- * mobile so the primary action never scrolls away). Advanced narrowing (market, cap band, focus
- * domains) stays one tap away under Refine; "Why this model?" opens the model's honest dossier.
- * Every availability state shown here is read from lab.ts - nothing is invented in this file.
+ * The question a Model Lab run asks, as learn-model-lab.html draws it: five rows (Model, Outcome,
+ * Theme, Universe, Data sources), each opening a sheet that holds every control it had before, then
+ * the one Run button. Every availability state shown here is read from lab.ts; nothing is invented in
+ * this file.
  */
 
 const AVAIL_TONE: Record<Availability, 'live' | 'not-on' | 'reference' | 'planned'> = {
@@ -45,33 +39,90 @@ const AVAIL_TONE: Record<Availability, 'live' | 'not-on' | 'reference' | 'planne
   planned: 'planned',
 };
 
-/** Compact display names + one-line descriptors for the shared source catalogue (presentation only -
- * the keys and connection states come straight from DATA_SOURCES in lab.ts). */
+/** Display names and one line for the shared source catalogue (presentation only - the keys and
+ * connection states come straight from DATA_SOURCES in lab.ts). */
 const SOURCE_DISPLAY: Record<string, { name: string; blurb: string }> = {
-  market: { name: 'Market data', blurb: 'Price, volume and indicator history' },
-  signals: { name: 'Lyra signals', blurb: 'Deterministic engine scores' },
-  themes: { name: 'Theme maps', blurb: 'Theme and supply-chain mappings' },
-  fundamentals: { name: 'Fundamentals', blurb: 'SEC EDGAR margins and dilution' },
-  government: { name: 'Government contracts', blurb: 'Contract and award evidence' },
-  insider: { name: 'Insider / smart money', blurb: 'Insider and sponsorship flow' },
-  hiring: { name: 'Hiring history', blurb: 'Job-posting history' },
+  market: { name: 'Market data', blurb: 'Prices and volume' },
+  signals: { name: 'Lyra signals', blurb: 'The fixed-rule scores' },
+  themes: { name: 'Theme maps', blurb: 'Themes and supply chains' },
+  fundamentals: { name: 'Fundamentals', blurb: 'SEC filings' },
+  government: { name: 'Government contracts', blurb: 'Contracts and awards' },
+  insider: { name: 'Insider activity', blurb: 'Insider and sponsor flow' },
+  hiring: { name: 'Hiring history', blurb: 'Job posting history' },
 };
 
-function SourceStatus({ source }: { source: DataSource }) {
-  if (source.state === 'connected') {
-    return <CheckCircle2 size={15} className="shrink-0 text-positive" aria-label="Available" />;
-  }
-  if (source.state === 'limited') {
-    return (
-      <span className="shrink-0 rounded-full bg-accent-tint px-2 py-0.5 text-[10px] font-medium text-accent ring-1 ring-accent/40">
-        Limited
-      </span>
-    );
-  }
+function SourceTag({ source }: { source: DataSource }) {
+  if (source.state === 'connected') return <Tag kind="good">On</Tag>;
+  if (source.state === 'limited') return <Tag kind="caution">Limited</Tag>;
+  return <Tag kind="info">Not connected</Tag>;
+}
+
+type SheetKey = 'model' | 'outcome' | 'theme' | 'universe' | 'sources';
+
+/** One row of the question: a tile, its name, what is chosen, and the arrow to its sheet. */
+function QuestionRow({
+  icon,
+  group,
+  name,
+  value,
+  second,
+  onOpen,
+}: {
+  icon: LucideIcon;
+  group: 'research' | 'learn' | 'desk';
+  name: string;
+  value: string;
+  second?: string;
+  onOpen: () => void;
+}) {
   return (
-    <span className="shrink-0 rounded-full bg-pending/[0.07] px-2 py-0.5 text-[10px] font-medium text-pending ring-1 ring-pending/30">
-      Not connected
-    </span>
+    <li className="border-b border-line last:border-b-0">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`${name}, ${value}`}
+        onClick={onOpen}
+        className="flex min-h-[52px] w-full items-center gap-3 py-1.5 text-left">
+        <IconTile icon={icon} group={group} row />
+        <span className="flex min-w-0 flex-1 flex-col justify-center">
+          <span className="text-[16px] font-semibold leading-6 text-ink">{name}</span>
+          {second ? <span className="block text-xs text-ink-3">{second}</span> : null}
+        </span>
+        <span className="min-w-0 max-w-[45%] break-words text-right text-sub text-ink-2">{value}</span>
+        <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+      </button>
+    </li>
+  );
+}
+
+/** A chip that can be on or off, many at once: the kit's chip look. */
+function ToggleChip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: ReactNode; title?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      title={title}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm ${
+        on ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong bg-panel text-ink-2'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A small capitals heading inside a sheet, with an optional word that acts at its end. */
+function SheetLabel({ children, clear }: { children: string; clear?: () => void }) {
+  return (
+    <div className="mb-1.5 flex min-h-11 items-center justify-between">
+      <h3 className={kitLabelClass}>{children}</h3>
+      {clear ? (
+        <button type="button" onClick={clear} className="-mr-2 inline-flex min-h-11 min-w-11 items-center justify-center text-sub text-blue-info">
+          Clear
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -88,9 +139,9 @@ export function ConfigurePanel({
   onRun: () => void;
   running?: boolean;
 }) {
-  const [refineOpen, setRefineOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [tickerInfo, setTickerInfo] = useState(false);
+  const close = () => setSheet(null);
 
   const model = getModel(config.modelKey);
   const outcome = model.outcomes.find((o) => o.key === config.outcomeKey) ?? model.outcomes[0];
@@ -99,6 +150,7 @@ export function ConfigurePanel({
   const isEw = model.family === 'ew';
   const domains = domainOptions(data);
   const focus = config.domainFocus ?? [];
+  const themeName = isEw ? 'Theme' : 'Sectors';
 
   const marketOptions: LabOption[] = MARKETS.map((m) => ({
     value: m.key,
@@ -126,13 +178,25 @@ export function ConfigurePanel({
     badge: u.real ? undefined : { text: 'target', tone: 'reference' },
   }));
 
-  // Right-aligned universe note - the real filter behind the selection (lab.ts caps small-micro at $2B).
-  const universeNote = config.universeKey === 'small-micro' ? 'Market cap under $2B' : null;
+  // The real filter behind small + micro (lab.ts caps it at $2B), said on the row as the mockup does.
+  const universeLabel = UNIVERSES.find((u) => u.key === config.universeKey)?.label ?? config.universeKey;
+  const universeValue = config.ticker.trim()
+    ? config.ticker.trim().toUpperCase()
+    : config.universeKey === 'small-micro'
+      ? 'Under $2B'
+      : universeLabel;
+  const refine = refineParts(config);
+
+  const themeValue =
+    config.verticals.length === 0 ? 'Any' : config.verticals.length === 1 ? config.verticals[0] : `${config.verticals.length} chosen`;
 
   // The shared availability catalogue, in a stable display order. States come from lab.ts.
   const allSources = Object.keys(SOURCE_DISPLAY)
     .map((k) => DATA_SOURCES[k])
     .filter(Boolean);
+  const limited = allSources.filter((s) => s.state === 'limited').length;
+  const missing = allSources.filter((s) => s.state !== 'connected' && s.state !== 'limited').length;
+  const sourcesSecond = [limited ? `${limited} limited` : '', missing ? `${missing} not connected` : ''].filter(Boolean).join(', ') || 'All on';
   const modelSourceNames = model.sources.map((k) => SOURCE_DISPLAY[k]?.name ?? DATA_SOURCES[k]?.label ?? k);
 
   function toggleVertical(label: string) {
@@ -148,101 +212,103 @@ export function ConfigurePanel({
   }
 
   return (
-    <section className="terminal-panel rounded-2xl p-4">
-      <header>
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-title">
-          <FlaskConical size={17} className="text-blue-info" /> Choose a model
-        </h2>
-        <p className="mt-1 text-[12px] leading-relaxed text-ink-2">
-          Choose the question, define the search, watch Lyra investigate.
-        </p>
-        <p className="mt-0.5 text-[11px] text-ink-dim">Research only - the deterministic engine decides, models inform.</p>
-      </header>
+    <div className="space-y-3">
+      <ListCard title="The question">
+        <QuestionRow icon={FlaskConical} group="research" name="Model" value={model.name} onOpen={() => setSheet('model')} />
+        <QuestionRow icon={Target} group="research" name="Outcome" value={outcome.label} onOpen={() => setSheet('outcome')} />
+        <QuestionRow icon={Shapes} group="learn" name={themeName} value={themeValue} onOpen={() => setSheet('theme')} />
+        <QuestionRow
+          icon={Globe2}
+          group="research"
+          name="Universe"
+          value={universeValue}
+          second={refine.length ? refine.join(' · ') : undefined}
+          onOpen={() => setSheet('universe')}
+        />
+        <QuestionRow
+          icon={Database}
+          group="desk"
+          name="Data sources"
+          value={String(allSources.length)}
+          second={sourcesSecond}
+          onOpen={() => setSheet('sources')}
+        />
+      </ListCard>
 
-      <div className="mt-4 space-y-4">
-        {/* Model */}
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Model</span>
-            <button
-              type="button"
-              onClick={() => setAboutOpen((v) => !v)}
-              aria-expanded={aboutOpen}
-              className="rounded-md border border-ink/10 bg-ink/[0.03] px-2 py-0.5 text-[10px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
-            >
-              Why this model?
-            </button>
+      {/* The one primary action. Sticky above the phone's tab bar so it never scrolls away. */}
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-10 lg:static">
+        <Action block onClick={onRun} disabled={!canRun} className={canRun ? '' : 'cursor-not-allowed opacity-60'}>
+          {running ? 'Running...' : outcome.runnable ? model.cta : 'Planned - not yet buildable'}
+        </Action>
+      </div>
+
+      <Sheet open={sheet === 'model'} title="Model" onClose={close}>
+        <LabOptionList
+          value={config.modelKey}
+          options={modelOptions}
+          ariaLabel="Model"
+          className="-mx-3"
+          onChange={(v) => {
+            onChange({ modelKey: v });
+            close();
+          }}
+        />
+        <p className="mt-3 text-xs text-ink-3">{AVAILABILITY_BLURB[model.availability]}</p>
+      </Sheet>
+
+      <Sheet open={sheet === 'outcome'} title="Outcome" onClose={close}>
+        <p className="mb-2 text-sub text-ink-2">What {model.name} ranks by.</p>
+        <LabOptionList
+          value={config.outcomeKey}
+          options={outcomeOptions}
+          ariaLabel="Outcome"
+          className="-mx-3"
+          onChange={(v) => {
+            onChange({ outcomeKey: v });
+            close();
+          }}
+        />
+      </Sheet>
+
+      <Sheet open={sheet === 'theme'} title={themeName} onClose={close}>
+        <SheetLabel clear={config.verticals.length ? () => onChange({ verticals: [] }) : undefined}>
+          {isEw ? 'Archetype or vertical' : 'Sectors'}
+        </SheetLabel>
+        {verticals.length === 0 ? (
+          <p className="text-sub text-ink-3">No segments in the current universe.</p>
+        ) : (
+          <div role="group" aria-label={themeName} className="flex flex-wrap gap-2">
+            {verticals.map((v) => (
+              <ToggleChip key={v.label} on={config.verticals.includes(v.label)} onClick={() => toggleVertical(v.label)}>
+                {v.label}
+                <span className="font-mono text-xs text-ink-3">{v.count}</span>
+              </ToggleChip>
+            ))}
           </div>
-          <LabSelect value={config.modelKey} options={modelOptions} onChange={(v) => onChange({ modelKey: v })} ariaLabel="Model" />
-          {aboutOpen ? <AboutModel model={model} engineVersion={data.ew.engine_version} /> : null}
-        </div>
+        )}
+        <p className="mt-2 text-xs text-ink-3">None chosen searches them all.</p>
+      </Sheet>
 
-        {/* Outcome */}
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Outcome</span>
-            <span className="text-[10px] text-ink-dim">changes with the model</span>
-          </div>
-          <LabSelect value={config.outcomeKey} options={outcomeOptions} onChange={(v) => onChange({ outcomeKey: v })} ariaLabel="Outcome" />
-          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-3">{outcome.sub}.</p>
-        </div>
+      <Sheet open={sheet === 'universe'} title="Universe" onClose={close}>
+        <LabOptionList
+          value={config.universeKey}
+          options={universeOptions}
+          ariaLabel="Universe"
+          className="-mx-3"
+          onChange={(v) => onChange({ universeKey: v })}
+        />
+        {config.universeKey === 'small-micro' ? <p className="mt-1 text-xs text-ink-3">Market cap under $2B.</p> : null}
 
-        {/* Archetype / Vertical chips */}
-        <div>
+        <div className="mt-4">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">
-              {isEw ? 'Archetype / Vertical' : 'Sectors'}
-            </span>
-            {config.verticals.length ? (
-              <button type="button" onClick={() => onChange({ verticals: [] })} className="text-[10px] text-ink-3 hover:text-blue-info">
-                clear
-              </button>
-            ) : null}
-          </div>
-          {verticals.length === 0 ? (
-            <p className="text-[12px] text-ink-3">No segments in the current universe.</p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {verticals.map((v) => {
-                const active = config.verticals.includes(v.label);
-                return (
-                  <button
-                    key={v.label}
-                    type="button"
-                    onClick={() => toggleVertical(v.label)}
-                    aria-pressed={active}
-                    className={`rounded-full border px-2.5 py-1 text-[12px] transition-all duration-200 ${
-                      active
-                        ? 'border-blue-info/60 bg-blue-info/25 text-ink-title shadow-[0_0_12px_rgba(56,189,248,0.15)]'
-                        : 'border-ink/12 bg-transparent text-ink-2 hover:border-ink/30 hover:text-ink-title'
-                    }`}
-                  >
-                    {v.label}
-                    <span className={`ml-1.5 font-mono text-[10px] ${active ? 'text-blue-info' : 'text-ink-dim'}`}>{v.count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Universe */}
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Universe</span>
-            {universeNote ? <span className="text-[10px] text-ink-dim">{universeNote}</span> : null}
-          </div>
-          <LabSelect value={config.universeKey} options={universeOptions} onChange={(v) => onChange({ universeKey: v })} ariaLabel="Universe" />
-        </div>
-
-        {/* Ticker list */}
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Ticker symbol (optional)</span>
+            <label htmlFor="lab-ticker" className={kitLabelClass}>
+              Ticker symbol (optional)
+            </label>
             <button
               type="button"
               onClick={() => setTickerInfo((v) => !v)}
               aria-label="What does the ticker list do?"
+              aria-expanded={tickerInfo}
               // A 44px box around the 13px icon (row 597); the negative margin gives the space back.
               className="-m-[15.5px] grid h-11 w-11 shrink-0 place-items-center text-ink-3 transition hover:text-blue-info"
             >
@@ -250,222 +316,134 @@ export function ConfigurePanel({
             </button>
           </div>
           <input
+            id="lab-ticker"
             value={config.ticker}
             onChange={(e) => onChange({ ticker: e.target.value })}
             placeholder="e.g. BKSY, RKLB, ACHR"
-            className="glass-well w-full rounded-xl px-3 py-2.5 text-[13px] text-ink-title placeholder:text-ink-dim focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+            className="glass-well min-h-11 w-full rounded-xl px-3 py-2.5 text-sub text-ink-title placeholder:text-ink-dim focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
           />
-          <p className="mt-1.5 text-[11px] text-ink-3">Leave blank to search the full universe.</p>
+          <p className="mt-1.5 text-xs text-ink-3">Leave blank to search the full universe.</p>
           {tickerInfo ? (
-            <p className="mt-1.5 rounded-lg bg-blue-tint px-2.5 py-2 text-[11px] leading-relaxed text-blue-info ring-1 ring-blue-info/20">
-              Enter one name for a deep, company-level read, or a comma-separated list (e.g. BKSY, RKLB, ACHR) to curate
-              exactly the names you want compared side by side.
+            <p className="mt-1.5 rounded-lg bg-blue-tint px-2.5 py-2 text-xs leading-relaxed text-blue-info">
+              Enter one name for a company-level read.
+              <br />
+              Or enter a list (e.g. BKSY, RKLB, ACHR) to compare exactly those names.
             </p>
           ) : null}
         </div>
 
-        {/* Refine (collapsed) - market, cap band, focus domains */}
-        <Collapsible
-          open={refineOpen}
-          onToggle={() => setRefineOpen((v) => !v)}
-          icon={<SlidersHorizontal size={14} className="text-ink-3" />}
-          title="Refine"
-          subtitle={refineSubtitle(config)}
-        >
-          <div className="space-y-4 pt-1">
-            {/* Global market */}
-            <div>
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-3">Global market</p>
-              <LabSelect value={config.market ?? 'us'} options={marketOptions} onChange={(v) => onChange({ market: v })} ariaLabel="Market" />
-              {!marketFor(config.market).live ? (
-                <p className="mt-1.5 text-[11px] text-accent">
-                  {marketFor(config.market).label} arrives with the international dataset. The engine scans US (SEC) today, so
-                  this market returns nothing yet - the control is here so you can see the roadmap.
-                </p>
-              ) : config.market === 'global' ? (
-                <p className="mt-1.5 text-[11px] text-ink-3">
-                  Same checks, larger source. Today the available universe is US-listed (SEC, ~10,400 names); more markets land
-                  as the international dataset connects.
-                </p>
-              ) : null}
-            </div>
-
-            {/* Market-cap band (EW - the engine that carries a real market cap) */}
-            {isEw ? (
-              <div>
-                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-3">Market-cap band</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {CAP_BANDS.map((c) => {
-                    const active = (config.capBand ?? 'all') === c.key;
-                    return (
-                      <button
-                        key={c.key}
-                        type="button"
-                        onClick={() => onChange({ capBand: c.key })}
-                        aria-pressed={active}
-                        title={c.hint}
-                        className={`rounded-full border px-2.5 py-1 text-[12px] transition-all duration-200 ${
-                          active
-                            ? 'border-blue-info/60 bg-blue-info/25 text-ink-title'
-                            : 'border-ink/12 bg-transparent text-ink-2 hover:border-ink/30'
-                        }`}
-                      >
-                        {c.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-1.5 text-[11px] text-ink-3">
-                  {capBandFor(config.capBand).hint} · filters on the real market cap; unknown-cap names are excluded from a specific band.
-                </p>
-              </div>
-            ) : null}
-
-            {/* Domain focus (EW - the 10 fundamentals; prioritise the ones you care about) */}
-            {isEw ? (
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Focus domains</span>
-                  {focus.length ? (
-                    <button type="button" onClick={() => onChange({ domainFocus: [] })} className="text-[10px] text-ink-3 hover:text-blue-info">
-                      clear
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {domains.map((d) => {
-                    const active = focus.includes(d.key);
-                    return (
-                      <button
-                        key={d.key}
-                        type="button"
-                        onClick={() => toggleFocus(d.key)}
-                        aria-pressed={active}
-                        className={`rounded-full border px-2.5 py-1 text-[12px] transition-all duration-200 ${
-                          active
-                            ? 'border-blue-info/60 bg-blue-info/25 text-ink-title'
-                            : 'border-ink/12 bg-transparent text-ink-2 hover:border-ink/30'
-                        }`}
-                      >
-                        {d.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-1.5 text-[11px] text-ink-3">
-                  {focus.length ? 'Results re-rank by strength in these domains.' : 'Pick the fundamentals that matter to you; results re-rank to lead with them.'}
-                </p>
-              </div>
-            ) : null}
-          </div>
-        </Collapsible>
-
-        {/* Available data sources - the shared availability truth from lab.ts */}
-        <div>
-          <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-3">Available data sources</p>
-          <div className="grid grid-cols-2 gap-1.5">
-            {allSources.map((s) => {
-              const display = SOURCE_DISPLAY[s.key] ?? { name: s.label, blurb: '' };
-              return (
-                <div key={s.key} className="glass-well flex items-start justify-between gap-1.5 rounded-lg px-2 py-1.5">
-                  <div className="min-w-0">
-                    <p className="break-words text-[11px] font-medium text-ink-title" title={s.label}>
-                      {display.name}
-                    </p>
-                    <p className="break-words text-[10px] text-ink-3" title={display.blurb}>
-                      {display.blurb}
-                    </p>
-                  </div>
-                  <SourceStatus source={s} />
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-[10px] leading-relaxed text-ink-dim">
-            {model.name} reads: {modelSourceNames.join(', ')}.
-          </p>
+        <div className="mt-4">
+          <SheetLabel>Global market</SheetLabel>
+          <LabSelect value={config.market ?? 'us'} options={marketOptions} onChange={(v) => onChange({ market: v })} ariaLabel="Market" />
+          {!marketFor(config.market).live ? (
+            <p className="mt-1.5 text-xs text-accent">
+              {marketFor(config.market).label} arrives with the international dataset.
+              <br />
+              Lyra scans US (SEC) names today, so this market returns nothing yet.
+            </p>
+          ) : config.market === 'global' ? (
+            <p className="mt-1.5 text-xs text-ink-3">
+              Same checks, larger source.
+              <br />
+              Today the universe is US-listed (SEC, ~10,400 names).
+            </p>
+          ) : null}
         </div>
-      </div>
 
-      {/* Run CTA - sticky on small screens so the primary action stays in reach */}
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-10 mt-4 lg:static">
-        <button
-          type="button"
-          onClick={onRun}
-          disabled={!canRun}
-          className={`group flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-[15px] font-bold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus ${
-            canRun
-              ? 'bg-[image:var(--lyra-cta-gradient)] text-white shadow-lg shadow-positive/25 hover:brightness-110'
-              : 'cursor-not-allowed bg-ink/10 text-ink-3'
-          }`}
-        >
-          {running ? 'Running...' : outcome.runnable ? model.cta : 'Planned - not yet buildable'}
-          {canRun ? <ArrowRight size={17} className="transition-transform duration-200 group-hover:translate-x-0.5" /> : null}
-        </button>
-      </div>
-      <p className="mt-2 text-center text-[11px] text-ink-dim">Runs on the currently loaded data with the settings above.</p>
-    </section>
+        {isEw ? (
+          <div className="mt-4">
+            <SheetLabel>Market-cap band</SheetLabel>
+            <div role="group" aria-label="Market-cap band" className="flex flex-wrap gap-2">
+              {CAP_BANDS.map((c) => (
+                <ToggleChip key={c.key} on={(config.capBand ?? 'all') === c.key} onClick={() => onChange({ capBand: c.key })} title={c.hint}>
+                  {c.label}
+                </ToggleChip>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-ink-3">
+              {capBandFor(config.capBand).hint}.
+              <br />
+              Names with no known market cap are left out of a band.
+            </p>
+          </div>
+        ) : null}
+
+        {isEw ? (
+          <div className="mt-4">
+            <SheetLabel clear={focus.length ? () => onChange({ domainFocus: [] }) : undefined}>Focus domains</SheetLabel>
+            <div role="group" aria-label="Focus domains" className="flex flex-wrap gap-2">
+              {domains.map((d) => (
+                <ToggleChip key={d.key} on={focus.includes(d.key)} onClick={() => toggleFocus(d.key)}>
+                  {d.label}
+                </ToggleChip>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-ink-3">
+              {focus.length ? 'Results re-rank by strength in these domains.' : 'Results re-rank to lead with the ones you pick.'}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="mt-4">
+          <Action quiet wide onClick={close}>
+            Done
+          </Action>
+        </div>
+      </Sheet>
+
+      <Sheet open={sheet === 'sources'} title="Data sources" onClose={close}>
+        <ul>
+          {allSources.map((s) => {
+            const display = SOURCE_DISPLAY[s.key] ?? { name: s.label, blurb: '' };
+            return (
+              <li key={s.key} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
+                <span className="min-w-0">
+                  <span className="block break-words text-body font-semibold text-ink">{display.name}</span>
+                  {display.blurb ? <span className="block break-words text-xs text-ink-3">{display.blurb}</span> : null}
+                </span>
+                <SourceTag source={s} />
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-3 text-xs text-ink-3">
+          {model.name} reads: {modelSourceNames.join(', ')}.
+        </p>
+      </Sheet>
+    </div>
   );
 }
 
-function refineSubtitle(config: LabConfig): string {
+function refineParts(config: LabConfig): string[] {
   const parts: string[] = [];
   const market = marketFor(config.market);
   if (market.key !== 'us') parts.push(market.label);
   if ((config.capBand ?? 'all') !== 'all') parts.push(`${capBandFor(config.capBand).label} cap`);
   if ((config.domainFocus?.length ?? 0) > 0) parts.push(`${config.domainFocus!.length} focus`);
-  return parts.join(' · ') || 'market · cap band · focus domains';
+  return parts;
 }
 
-function AboutModel({ model, engineVersion }: { model: LabModel; engineVersion: string }) {
+export function AboutModel({ model, engineVersion }: { model: LabModel; engineVersion: string }) {
   return (
-    <div className="glass-well mt-2 space-y-3 rounded-xl p-2.5">
-      <p className="text-[11px] leading-relaxed text-ink-2">{AVAILABILITY_BLURB[model.availability]}</p>
-      <dl className="space-y-1.5 text-[12px]">
+    <div className="space-y-3">
+      <p className="text-sub text-ink-2">{AVAILABILITY_BLURB[model.availability]}</p>
+      <dl className="space-y-2 text-sub">
         <Row k="Predicts" v={model.predicts} />
         <Row k="Horizon" v={model.horizon} />
         <Row k="Universe" v={model.universeNote} />
         <Row k="Explainability" v={model.explainability} />
         <Row k="Version" v={model.family === 'ew' ? engineVersion || model.version : model.version} />
       </dl>
-      <div className="border-t border-ink/5 pt-2.5">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">What it looks for</p>
-        <ul className="mt-1.5 flex flex-wrap gap-1">
+      <div className="border-t border-line pt-3">
+        <h3 className={kitLabelClass}>What it looks for</h3>
+        <ul className="mt-2 flex flex-wrap gap-1.5">
           {model.looksFor.map((l) => (
-            <li key={l} className="rounded-md bg-ink/[0.04] px-1.5 py-0.5 text-[11px] text-ink-2">
+            <li key={l} className="rounded-md bg-ink/[0.04] px-2 py-1 text-xs text-ink-2">
               {l}
             </li>
           ))}
         </ul>
       </div>
-    </div>
-  );
-}
-
-function Collapsible({
-  open,
-  onToggle,
-  icon,
-  title,
-  subtitle,
-  children,
-}: {
-  open: boolean;
-  onToggle: () => void;
-  icon: React.ReactNode;
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-ink/10 bg-ink/[0.03]">
-      <button type="button" onClick={onToggle} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
-        {icon}
-        <span className="text-[13px] font-medium text-ink-title">{title}</span>
-        {subtitle && !open ? <span className="min-w-0 flex-1 break-words text-[11px] text-ink-3">{subtitle}</span> : <span className="flex-1" />}
-        <ChevronDown size={15} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open ? <div className="border-t border-ink/5 px-3 pb-3">{children}</div> : null}
     </div>
   );
 }

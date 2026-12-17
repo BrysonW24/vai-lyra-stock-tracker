@@ -48,7 +48,6 @@ export function LabSelect({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const reasonPrefix = useId();
   const ref = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value) ?? options[0];
 
@@ -76,7 +75,7 @@ export function LabSelect({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center gap-2 rounded-xl border border-ink/12 bg-ink/[0.04] text-left transition hover:border-ink/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
+        className={`flex min-h-11 w-full items-center gap-2 rounded-xl border border-ink/12 bg-ink/[0.04] text-left transition hover:border-ink/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
           compact ? 'px-2.5 py-1.5' : 'px-3 py-2.5'
         }`}
       >
@@ -88,51 +87,78 @@ export function LabSelect({
       </button>
 
       {open ? (
-        <div
-          role="listbox"
-          aria-label={ariaLabel}
-          className="absolute z-40 mt-1.5 w-full overflow-hidden rounded-xl border border-ink/12 bg-panel shadow-2xl shadow-black/50"
-        >
-          <ul className="max-h-72 overflow-y-auto py-1">
-            {options.map((o) => {
-              const active = o.value === value;
-              const reasonId = `${reasonPrefix}-${o.value}-reason`;
-              return (
-                <li key={o.value}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    aria-disabled={Boolean(o.disabled)}
-                    aria-describedby={o.disabled ? reasonId : undefined}
-                    onClick={() => {
-                      if (o.disabled) return;
-                      onChange(o.value);
-                      setOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-2 px-3 py-2 text-left transition ${
-                      o.disabled
-                        ? 'cursor-not-allowed opacity-45'
-                        : active
-                          ? 'bg-blue-info/[0.12]'
-                          : 'hover:bg-ink/[0.06]'
-                    }`}
-                  >
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                      {active ? <Check size={14} className="text-blue-info" /> : null}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words text-[13px] text-ink-title">{o.label}</span>
-                      {o.sub || o.disabled ? <span id={o.disabled ? reasonId : undefined} className="block break-words text-[11px] text-ink-3">{o.sub ?? 'Not available yet.'}</span> : null}
-                    </span>
-                    {o.badge ? <Badge text={o.badge.text} tone={o.badge.tone} /> : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+        <div className="absolute z-40 mt-1.5 w-full overflow-hidden rounded-xl border border-ink/12 bg-panel shadow-2xl shadow-black/50">
+          <LabOptionList
+            value={value}
+            options={options}
+            ariaLabel={ariaLabel}
+            className="max-h-72 overflow-y-auto py-1"
+            onChange={(v) => {
+              onChange(v);
+              setOpen(false);
+            }}
+          />
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The choices themselves, as a list: the dropdown above opens it, and the Model Lab's sheets show it
+ * whole. A disabled choice stays visible and focusable, says why it cannot be chosen, and does nothing.
+ */
+export function LabOptionList({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  className = '',
+}: {
+  value: string;
+  options: LabOption[];
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  const reasonPrefix = useId();
+  return (
+    <ul role="listbox" aria-label={ariaLabel} className={className}>
+      {options.map((o) => {
+        const active = o.value === value;
+        const reasonId = `${reasonPrefix}-${o.value}-reason`;
+        return (
+          <li key={o.value}>
+            <button
+              type="button"
+              role="option"
+              aria-selected={active}
+              aria-disabled={Boolean(o.disabled)}
+              aria-describedby={o.disabled ? reasonId : undefined}
+              onClick={() => {
+                if (o.disabled) return;
+                onChange(o.value);
+              }}
+              className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left transition ${
+                o.disabled ? 'cursor-not-allowed opacity-45' : active ? 'bg-blue-info/[0.12]' : 'hover:bg-ink/[0.06]'
+              }`}
+            >
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                {active ? <Check size={14} className="text-blue-info" /> : null}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-sub text-ink-title">{o.label}</span>
+                {o.sub || o.disabled ? (
+                  <span id={o.disabled ? reasonId : undefined} className="block break-words text-xs text-ink-3">
+                    {o.sub ?? 'Not available yet.'}
+                  </span>
+                ) : null}
+              </span>
+              {o.badge ? <Badge text={o.badge.text} tone={o.badge.tone} /> : null}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
