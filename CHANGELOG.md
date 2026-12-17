@@ -6,23 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.289.0] - 2026-12-13
-
-The pilot gates page now covers all five gates.
-
-### Changed
-
-- The operator page shows what is on record for gates four and five, and marks what is checked by hand
-
-## [0.286.0] - 2026-12-13
-
-The operator can see where the pilot gates stand.
-
-### Changed
-
-- A page for the operator shows the current numbers behind the first three pilot gates, or says there is not enough data yet
-- People used for testing can be marked so they are not counted as pilot readers
-
 ## [0.279.0] - 2026-12-13
 
 Solo's Ask Lyra names the same strong setups as Updates.
@@ -5199,9 +5182,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.289.0...HEAD
-[0.289.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.286.0...v0.289.0
-[0.286.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...v0.286.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.279.0...HEAD
 [0.279.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.274.0...v0.279.0
 [0.274.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.273.0...v0.274.0
 [0.273.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.270.0...v0.273.0
