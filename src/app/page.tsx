@@ -1,4 +1,4 @@
-import { bookTotals, currencyOf, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { bookTotals } from '@/lib/portfolio-totals';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -8,15 +8,13 @@ import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { AiOfferCard } from '@/components/AiOfferCard';
-import { ExecutiveStrip } from '@/components/ExecutiveStrip';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { CatalystRadar } from '@/components/CatalystRadar';
 import { SignalEventsPanel } from '@/components/SignalEventsPanel';
 import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
-import type { SignalRow } from '@/types/scanner';
-import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
+import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { GettingStartedBanner, WhenNoTopRow } from '@/components/GettingStartedBanner';
 import { ProductTour } from '@/components/ProductTour';
@@ -48,7 +46,7 @@ import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-rep
 import { loadTwinAffinity } from '@/lib/twin/repo';
 import { applyAffinityTiebreak, affinityFor } from '@/lib/twin/ranking';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
-import { formatCurrency, formatNumber, formatPercent, toneClass, trendArrow } from '@/lib/format';
+import { formatNumber, formatPercent, toneClass, trendArrow } from '@/lib/format';
 import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
@@ -60,13 +58,13 @@ import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/S
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
-import { byScoreDesc, changeText, isKnown, knownDesc, knownScores, NO_SCORE_YET, scoreText } from '@/lib/score-words';
+import { byScoreDesc, changeText, knownScores, scoreText } from '@/lib/score-words';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
 const NEEDS_DASHBOARD = new Set([
-  'goal-cockpit', 'runners', 'metrics', 'daily-brief', 'next-best', 'prime', 'charts', 'signals',
-  'watchlist', 'portfolio-exposure', 'compact-feed', 'strongest', 'gov-caps',
+  'goal-cockpit', 'metrics', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals',
+  'watchlist', 'compact-feed', 'strongest', 'gov-caps',
 ]);
 
 /**
@@ -177,34 +175,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const strongSignals = twinAffinity
     ? applyAffinityTiebreak(strongBase, (s) => s.score ?? Number.NEGATIVE_INFINITY, (s) => affinityFor(s.symbol, twinAffinity))
     : strongBase;
-  const portfolioRows = data.portfolio.slice(0, 4);
-  const sigBySymbol = new Map(data.signals.map((s) => [s.symbol, s]));
-  const bookSignals =
-    data.portfolio.length > 0
-      ? data.portfolio.map((h) => sigBySymbol.get(h.symbol)).filter((s): s is SignalRow => Boolean(s))
-      : [...data.signals].sort(byScoreDesc).slice(0, 4);
-  const watchlistSignals = data.watchlist
-    .map((w) => ({ row: w, signal: sigBySymbol.get(w.symbol) }))
-    .filter((x): x is { row: (typeof data.watchlist)[number]; signal: SignalRow } => Boolean(x.signal));
-  const stripPanels = [
-    { label: data.portfolio.length > 0 ? 'Your book' : 'Top signals', signals: bookSignals },
-    {
-      label: 'Watchlist leaders',
-      signals: [...watchlistSignals].sort((a, b) => knownDesc(a.row.scoreDelta, b.row.scoreDelta)).map((x) => x.signal).slice(0, 4),
-    },
-    {
-      label: 'Watchlist losers',
-      signals: [...watchlistSignals].sort((a, b) => a.signal.priceChange1d - b.signal.priceChange1d).map((x) => x.signal).slice(0, 4),
-    },
-    {
-      label: 'Watchlist picks',
-      signals: [...watchlistSignals]
-        .filter((x) => x.row.triggerState === 'approaching' || x.row.triggerState === 'triggered' || x.signal.status === 'strong_setup')
-        .sort((a, b) => knownDesc(a.row.signalScore, b.row.signalScore))
-        .map((x) => x.signal)
-        .slice(0, 4),
-    },
-  ];
 
   const calm = new Map(
     homeWidgets({
@@ -241,7 +211,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /></> },
-    { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
     { id: 'ai-offer', node: <AiOfferCard /> },
@@ -253,61 +222,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
-    { id: 'charts', node: <HoldingsMomentumBoard holdings={data.portfolio} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} /> },
+    { id: 'holdings', node: <SimpleHoldings holdings={data.portfolio} bookCurrency={book.currency} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} sample={data.mode === 'demo'} /> },
     { id: 'signals', node: <SignalEventsPanel signals={data.signals} /> },
     { id: 'catalysts', node: <CatalystRadar /> },
     { id: 'watchlist', node: <SimpleNearLevels rows={data.watchlist} sample={data.mode === 'demo'} /> },
-    {
-      id: 'portfolio-exposure',
-      node: (
-        <section className="terminal-panel overflow-hidden rounded-panel">
-          <div className="flex items-center justify-between border-b border-line px-3 py-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Portfolio exposure / current holdings</p>
-              <p className="mt-0.5 font-mono text-[10px] text-ink-2">What you hold, its weight and its risk state</p>
-            </div>
-            <Link href="/portfolio" className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink">
-              Portfolio <ArrowUpRight size={12} />
-            </Link>
-          </div>
-          {portfolioRows.length === 0 ? (
-            // A signed-in user with no holdings used to see a header over an empty bordered grid
-            // (2026-07-27 audit V3 fix) - give the live path the same honest empty state the Solo path has.
-            <p className="px-3 py-6 text-center font-mono text-xs text-ink-3">
-              No holdings yet.{' '}
-              <Link href="/portfolio" className="text-pending transition hover:text-ink">Add one</Link>{' '}
-              to see your exposure, weights and per-position risk here.
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-px bg-line md:grid-cols-2 xl:grid-cols-4">
-              {portfolioRows.map((holding) => (
-                <div className="bg-panel-deep p-2" key={holding.symbol}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-sm font-semibold text-ink">{holding.symbol}</p>
-                      <p className="font-mono text-[10px] text-ink-3">Weight {weightText(holding)}</p>
-                    </div>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-accent">
-                      {holding.suggestedAction}
-                    </span>
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
-                    <span className="text-ink-3">Value</span>
-                    <span className="text-right text-ink-title">{formatCurrency(holding.marketValue, currencyOf(holding))}</span>
-                    <span className="text-ink-3">P/L</span>
-                    <span className={`text-right ${gainTone(holding)}`}>{hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))}${splitCaveat(holding)}` : NO_COST}</span>
-                    <span className="text-ink-3">Signal</span>
-                    <span className="text-right text-ink-title">{isKnown(holding.signalScore) ? `${scoreText(holding.signalScore)} ${changeText(holding.scoreDelta, holding.signalScore)}` : NO_SCORE_YET}</span>
-                    <span className="text-ink-3">Risk</span>
-                    <span className="text-right text-ink-title">{holding.riskState.replaceAll('_', ' ')}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      ),
-    },
     {
       id: 'compact-feed',
       node: (

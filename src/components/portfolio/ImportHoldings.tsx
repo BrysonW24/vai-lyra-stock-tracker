@@ -1,11 +1,12 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { currencyLabel } from '@/lib/money-named';
 import { useRouter } from 'next/navigation';
 import { FileCheck2, Upload } from 'lucide-react';
 import { Action, TextAction, kitLabelClass } from '@/components/ScreenKit';
 import { HoldingSubmit } from '@/components/portfolio/HoldingSubmit';
-import { currencyForSymbol, normaliseSymbol } from '@/lib/symbols';
+import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { accountSave } from '@/lib/account-save';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { mergeImported, parseBrokerCsv, type Broker, type ImportRow, type ParseResult } from '@/lib/portfolio-import/parse';
@@ -238,7 +239,7 @@ export function ImportHoldings({ heldSymbols, onView, onSaving }: {
                         {lots.map((lot) => (
                           <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block tabular-nums">
                             <span className="block text-sub text-ink">
-                              {lot.quantity.toLocaleString('en-AU', { maximumFractionDigits: 10 })} at {currencyForSymbol(symbol)}{' '}
+                              {lot.quantity.toLocaleString('en-AU', { maximumFractionDigits: 10 })} at {currencyLabel(tradeCurrency(symbol))}{' '}
                               {lot.averageBuyPrice.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 10 })}
                             </span>
                             <span className={small}>

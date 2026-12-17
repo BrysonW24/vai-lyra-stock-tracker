@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SourceLink } from '@/components/SourceLink';
-import { LocalDay } from '@/components/LocalTime';
+import { FALLBACK_ZONE, LocalDay, formatDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TableHeading } from '@/components/tables/heading';
 import { formatSignedPercent } from '@/lib/format';
@@ -68,7 +68,16 @@ export const secFilingsUrl = (symbol: string) =>
   `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(symbol)}&type=10-K&dateb=&owner=include&count=10`;
 
 /** The shared Source link, on the row where the figure appears: SEC, the filing list, when it was read (row 579). */
-const sourceOf = (row: Ok) => <SourceLink name="SEC EDGAR" href={secFilingsUrl(row.symbol)} readAt={row.readAt} className="-ml-2 max-w-full flex-wrap !text-xs" />;
+const sourceOf = (row: Ok, pageRead: string | null) => (
+  <SourceLink
+    name="SEC EDGAR"
+    href={secFilingsUrl(row.symbol)}
+    // The page says once when it read SEC; a row says its own read time only when that is another day.
+    // Days are compared in one fixed zone (Sydney, the first-paint zone), so server and browser always agree.
+    readAt={pageRead && formatDay(row.readAt, FALLBACK_ZONE) === formatDay(pageRead, FALLBACK_ZONE) ? null : row.readAt}
+    className="-ml-2 max-w-full flex-wrap !text-xs"
+  />
+);
 
 /** The phone list opens on this many companies; Show more opens the rest. */
 const PHONE_FIRST = 10;
@@ -146,7 +155,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                         {row.symbol}
                       </span>
                       <span className="block text-xs text-ink-3">{filedLine(row)}</span>
-                      {sourceOf(row)}
+                      {sourceOf(row, oldestRead)}
                     </th>
                     {COLUMNS.map((column) => (
                       <td key={column.label} className="px-1 py-2 text-right tabular-nums text-ink-2 lg:px-2">
@@ -183,7 +192,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                       <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
                     </summary>
                     <p className="text-xs text-ink-3">{filedLine(row)}</p>
-                    {sourceOf(row)}
+                    {sourceOf(row, oldestRead)}
                     <dl className="space-y-1.5 pb-4 text-sub">
                       {COLUMNS.map((column) => (
                         <div key={column.label} className="flex justify-between gap-2">

@@ -16,7 +16,7 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, toneC
 import { dayChangeOf, NO_DAY_CHANGE } from '@/lib/day-change';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, removeLocalWatchItem, WATCHLIST_CHANGED_EVENT, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { watchRuleReason } from '@/lib/watch-rule-reason';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { outsideScan } from '@/lib/solo-not-scored';
@@ -54,7 +54,7 @@ function Card({ children, closeDay, soloMode }: { children: ReactNode; closeDay:
 /** A rule in words: the score it waits for and, when one is set, the price level. */
 function ruleText(item: Row): string {
   const score = `Rule: a score of ${item.targetSignalScore} or more`;
-  return item.targetBuyZone === null ? score : `${score}, at or under your ${formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))} level`;
+  return item.targetBuyZone === null ? score : `${score}, at or under your ${formatCurrency(item.targetBuyZone, tradeCurrency(item.symbol))} level`;
 }
 
 /** A Solo name saved with no price level: on the list with its price and score, and no level line. */
@@ -308,10 +308,10 @@ export function WatchTriggers(props: Props) {
                     <td className={cell}>
                       {item.targetBuyZone === null
                         ? `score ≥${item.targetSignalScore}`
-                        : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
+                        : formatCurrency(item.targetBuyZone, tradeCurrency(item.symbol))}
                     </td>
                     <td className={cell}>
-                      {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
+                      {formatCurrency(item.currentPrice, tradeCurrency(item.symbol))}
                       {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} priceDay={item.priceBarDay} priceFinal={item.priceFinal} source={item.priceSource} readerZone={readerZone} className="block" />}
                     </td>
                     <td className={cell}>{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
@@ -360,7 +360,7 @@ export function WatchTriggers(props: Props) {
 
       <ul data-watch-list className={props.simple ? 'px-4' : 'px-4 md:hidden'}>
         {watchlist.map((item) => {
-          const currency = currencyForSymbol(item.symbol);
+          const currency = tradeCurrency(item.symbol);
           const scanned = item.scanned !== false;
           const barReady = item.targetBuyZone !== null && !item.levelUnchecked && Number.isFinite(item.currentPrice) && Number.isFinite(item.distanceToTarget);
           const levelTag =

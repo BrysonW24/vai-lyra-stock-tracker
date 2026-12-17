@@ -4,6 +4,8 @@ import { validTimezone } from '@/lib/timezone';
 import { DEFAULT_ALERTS, matchesOldDefaults } from '@/lib/onboarding';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
+import { alertFactsFromRow, alertStatus, type AlertStatusRow, type AlertStatusWord } from '@/lib/alert-status';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 
 /**
  * Onboarding persistence API. Saves operator profile, capital context, strategy, alert
@@ -154,15 +156,20 @@ export async function POST(request: NextRequest) {
     // here means a new AU user's AUD trades work without first visiting Account settings. On failure the setup stays open for a retry:
     // the profiles row exists from the signup trigger, so this only updates the one column.
     if (body.capital?.baseCurrency) {
+      // Saved in capitals, and only a real three-letter code: "gbp" is GBP, "pence" is refused.
+      const baseCurrency = String(body.capital.baseCurrency).trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(baseCurrency)) return NextResponse.json({ ok: false, error: 'That is not a currency code, so use three letters like AUD.' }, { status: 400 });
       const { error: currencyError } = await supabase
         .from('profiles')
-        .update({ base_currency: body.capital.baseCurrency, updated_at: new Date().toISOString() })
+        .update({ base_currency: baseCurrency, updated_at: new Date().toISOString() })
         .eq('id', user.id);
       if (currencyError) return NextResponse.json({ ok: false, error: 'Could not save your currency.' }, { status: 400 });
     }
 
-    // True when a first run met a saved mute, quiet, custom or briefs-only choice and left it as it was.
+    // True when a save that sent alerts met a saved mute, quiet, custom or briefs-only choice and left the mode as it was.
     let keptAlertChoice = false;
+    // The one word for the saved status (src/lib/alert-status.ts), so the finish says what Home and Notifications say.
+    let keptStatus: AlertStatusWord | null = null;
     if (body.alerts) {
       const timezone = validTimezone(body.timezone);
       const namesOn = body.alerts.strongSetupAlerts || body.alerts.watchlistTriggerAlerts || body.alerts.portfolioRiskAlerts;
@@ -171,7 +178,7 @@ export async function POST(request: NextRequest) {
       // custom mode, a mute, or briefs-only is. A row that cannot be read is said, never guessed at.
       const savedRow = await supabase
         .from('user_alert_preferences')
-        .select('alert_mode, mute_all, frequency')
+        .select('alert_mode, mute_all, frequency, alerts_enabled, muted_until, quiet_hours_enabled, quiet_start, quiet_end')
         .eq('user_id', user.id)
         .maybeSingle();
       if (savedRow.error) {
@@ -181,7 +188,9 @@ export async function POST(request: NextRequest) {
       const choiceSaved = saved.mute_all === true || saved.alert_mode === 'quiet' || saved.alert_mode === 'muted' || saved.alert_mode === 'custom' || saved.frequency === 'briefings_only';
       // Untouched: no row, or the sign-up row (frequency null or 'hourly'). A saved 'daily' or other frequency is the reader's.
       const untouched = !choiceSaved && (!saved.frequency || saved.frequency === 'hourly');
-      keptAlertChoice = body.firstAlerts === true && choiceSaved;
+      // Any save that sends alerts over a saved choice: the client then writes no mode of its own either.
+      keptAlertChoice = choiceSaved;
+      if (keptAlertChoice) keptStatus = alertStatus(alertFactsFromRow(savedRow.data as AlertStatusRow | null, DEFAULT_NOTIFICATION_PREFERENCES)).word;
       const a = body.alerts;
       const { error: alertsError } = await supabase
         .from('user_alert_preferences')
@@ -248,7 +257,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json(keptAlertChoice ? { ok: true, keptAlertChoice: true } : { ok: true });
+    return NextResponse.json(keptAlertChoice ? { ok: true, keptAlertChoice: true, alertStatus: keptStatus } : { ok: true });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : 'Unknown error' },

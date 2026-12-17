@@ -22,11 +22,15 @@ export function nearLevelRows(rows: WatchlistRow[]): WatchlistRow[] {
     .sort((a, b) => Math.abs(a.distanceToTarget) - Math.abs(b.distanceToTarget));
 }
 
-/** "1% below", "3% above", "At your level": the distance is ink, never green or red. */
-function distanceWords(distance: number): string {
-  const pct = Math.round(Math.abs(distance));
-  if (pct === 0) return 'At your level';
-  return `${pct}% ${distance < 0 ? 'below' : 'above'}`;
+/**
+ * "1% below", "3% above", "Under 1% above", "At your level": the distance is ink, never green or red.
+ * Only a distance of exactly 0 is at the level, as on Watchlist; a gap under 1% never rounds onto it.
+ */
+export function distanceWords(distance: number): string {
+  if (distance === 0) return 'At your level';
+  const side = distance < 0 ? 'below' : 'above';
+  const size = Math.abs(distance);
+  return size < 1 ? `Under 1% ${side}` : `${Math.round(size)}% ${side}`;
 }
 
 /**

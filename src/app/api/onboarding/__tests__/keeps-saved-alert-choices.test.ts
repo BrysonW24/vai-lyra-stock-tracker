@@ -58,6 +58,24 @@ describe('the setup alerts step over an account that has saved choices', () => {
   });
 });
 
+describe('the detailed step over a saved choice', () => {
+  it.each([
+    ['muted', { alert_mode: 'muted', mute_all: true, frequency: 'hourly' }, 'Alerts off'],
+    ['briefs only', { alert_mode: 'live', mute_all: false, frequency: 'briefings_only' }, 'Briefs only'],
+    ['quiet', { alert_mode: 'quiet', mute_all: false, frequency: 'hourly' }, 'Alerts on'],
+  ])('reports the kept %s status, so the client sends no mode of its own', async (_n, saved, word) => {
+    db.saved = saved;
+    expect(await (await submit(repeatStep)).json()).toEqual({ ok: true, keptAlertChoice: true, alertStatus: word });
+  });
+
+  it('says nothing extra for a new account or a saved live one', async () => {
+    db.saved = signUpRow;
+    expect(await (await submit(repeatStep)).json()).toEqual({ ok: true });
+    db.saved = { alert_mode: 'live', mute_all: false, frequency: 'daily' };
+    expect(await (await submit(repeatStep)).json()).toEqual({ ok: true });
+  });
+});
+
 describe('a new account', () => {
   it.each([['no row at all', null], ['the row sign-up creates', signUpRow]])('still gets every default with %s', async (_n, row) => {
     db.saved = row;
@@ -104,9 +122,19 @@ describe('the first alerts run', () => {
     expect(db.rows[0]).not.toHaveProperty('alert_mode');
     expect(db.rows[0]).not.toHaveProperty('mute_all');
     expect(db.rows[0]).toMatchObject({ strong_setup_enabled: true });
-    expect(res).toEqual({ ok: true, keptAlertChoice: true });
+    expect(res).toMatchObject({ ok: true, keptAlertChoice: true, alertStatus: expect.stringMatching(/^(Alerts off|Briefs only|Alerts on)$/) });
     await submit(repeatStep);
     for (const key of ['alert_mode', 'mute_all', 'frequency', 'weekly_digest_enabled']) expect(db.rows[1], key).not.toHaveProperty(key);
+  });
+
+  it.each([
+    ['muted', { alert_mode: 'muted', mute_all: true, frequency: 'hourly' }, 'Alerts off'],
+    ['briefs only', { alert_mode: 'live', mute_all: false, frequency: 'briefings_only' }, 'Briefs only'],
+    ['quiet', { alert_mode: 'quiet', mute_all: false, frequency: 'hourly' }, 'Alerts on'],
+    ['custom', { alert_mode: 'custom', mute_all: false, frequency: 'hourly' }, 'Alerts on'],
+  ])('names the saved %s status with the one shared word', async (_n, saved, word) => {
+    db.saved = saved;
+    expect(await (await submit(on)).json()).toEqual({ ok: true, keptAlertChoice: true, alertStatus: word });
   });
 
   it('an unreadable saved row is said and nothing is written', async () => {

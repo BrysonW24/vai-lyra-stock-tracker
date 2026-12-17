@@ -1,9 +1,0 @@
-{
-  "title": "Setup and settings no longer write over what you chose",
-  "highlights": [
-    "Going through the setup alerts step a second time no longer turns a briefs-only account back to stock alerts, switches the weekly review back on, or resets the digest time. A default is written only for a new account.",
-    "A first run of alerts setup never overwrites a muted, quiet or briefs-only choice you already saved.",
-    "A settings save that sends a blank or unrecognised alert mode, voice, quiet time or cap now leaves the saved value alone, so a muted account stays muted.",
-    "Reconnecting a chat channel or re-subscribing to push keeps the saved label and device name."
-  ]
-}

@@ -3,7 +3,7 @@ import { formatCurrency, formatSignedPercent, relativeTime } from '@/lib/format'
 import { dayInWords } from '@/lib/local-day';
 import { priceAsOf } from '@/lib/price-as-of';
 import { STRONG_SCORE } from '@/lib/score-bands';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { isKnown } from '@/lib/score-words';
 
@@ -28,7 +28,7 @@ export function figuresShown(signal: Pick<SignalRow, 'sample'>, mode: TickerPage
 
 /** The price, in the name's own currency, or "-". */
 export function priceText(signal: Pick<SignalRow, 'symbol' | 'close' | 'sample'>, mode: TickerPageMode): string {
-  return figuresShown(signal, mode) ? formatCurrency(signal.close, currencyForSymbol(signal.symbol)) : '-';
+  return figuresShown(signal, mode) ? formatCurrency(signal.close, tradeCurrency(signal.symbol)) : '-';
 }
 
 /**
@@ -39,7 +39,7 @@ export function dayChangeLine(signal: Pick<SignalRow, 'symbol' | 'close' | 'pric
   const pct = signal.priceChange1d;
   if (!figuresShown(signal, mode) || !Number.isFinite(pct) || !Number.isFinite(signal.close) || pct <= -100) return { text: '-', tone: 'flat' };
   const move = signal.close - signal.close / (1 + pct / 100);
-  const money = formatCurrency(Math.abs(move), currencyForSymbol(signal.symbol));
+  const money = formatCurrency(Math.abs(move), tradeCurrency(signal.symbol));
   return { text: `${move < 0 ? '-' : '+'}${money} (${formatSignedPercent(pct)}) today`, tone: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat' };
 }
 

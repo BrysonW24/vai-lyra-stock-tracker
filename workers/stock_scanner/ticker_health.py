@@ -5,11 +5,17 @@ returning a short ETF, and the scanner scored that fund and showed it as Ansys. 
 printing bars and kept its last score. Neither raises an error, so both have to be looked for.
 
 A ticker that fails here is not scored: no score is better than a confident one about the wrong thing.
+
+Three checks: the provider's name and type against ours, the age of the bars, and (price_continuity_reason) the
+provider's price against the last close we stored, with splits divided out. A refused name stays active and
+scannable: it is retried every run and reported, with its reason, on the run record (payload.not_scored_reasons).
 """
 
 from __future__ import annotations
 
+import math
 import re
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
 from workers.stock_scanner.models import Candle, Ticker
@@ -18,6 +24,10 @@ from workers.stock_scanner.models import Candle, Ticker
 STALE_AFTER_WEEKDAYS = 5
 
 _FUND_TYPES = {"ETF", "MUTUALFUND"}
+# How far a price may sit from our last stored close, once splits are accounted for, before the symbol is
+# held back. A bad tick or a gap-down stays well inside it; a different security does not.
+CONTINUITY_RATIO = 3.0
+
 # Words that say nothing about which company this is.
 _GENERIC = {
     "the", "inc", "corp", "corporation", "company", "ltd", "limited", "plc", "group", "holding", "holdings",
@@ -66,3 +76,53 @@ def unhealthy_reason(ticker: Ticker, candles: list[Candle], listing: dict | None
         if age > STALE_AFTER_WEEKDAYS:
             return f"no new bar for {age} trading days"
     return None
+
+
+def _day(value: datetime) -> str:
+    return value.date().isoformat()
+
+
+def price_continuity_reason(
+    candles: list[Candle],
+    stored: tuple[datetime, float] | None,
+    read_splits: Callable[[], list[tuple[str, float]]] | None,
+) -> str | None:
+    """Why this symbol's price does not follow on from the close we already hold for it, or None.
+
+    A reused symbol can keep the old company's name in our table and still pass the name check (no
+    listing metadata, a name that shares a word). Its price gives it away: it starts nowhere near where
+    the last stored bar ended.
+
+    `stored` is our latest stored bar (time, close), `candles` the provider's priced bars. The provider's
+    closes are restated for splits and ours are as they were written, so a real split shows up as the
+    same jump. When the two closes are more than CONTINUITY_RATIO apart, the provider's split events
+    after the stored bar are divided out; only a jump that is still there is refused. A first scan
+    (nothing stored) has nothing to follow on from. If the splits cannot be read, the symbol is refused
+    for that run and the reason says so. Nothing is stored for a refused symbol.
+    """
+    if stored is None or not candles:
+        return None
+    stored_time, stored_close = stored
+    if not (math.isfinite(stored_close) and stored_close > 0):
+        return None
+    ordered = sorted(candles, key=lambda c: c.candle_time)
+    # The provider's bar for the stored bar's own time (or the nearest before it); with no overlap, its first.
+    bar = next((c for c in reversed(ordered) if c.candle_time <= stored_time), ordered[0])
+    ratio = float(bar.close) / stored_close
+    if 1 / CONTINUITY_RATIO <= ratio <= CONTINUITY_RATIO:
+        return None
+    jump = f"the provider's close is {bar.close:.2f} on {_day(bar.candle_time)}, our last stored close is {stored_close:.2f} on {_day(stored_time)}"
+    try:
+        events = read_splits() if read_splits else None
+    except Exception:  # noqa: BLE001 - an unreadable split history is a reason to hold the symbol back, never a crash
+        events = None
+    if events is None:
+        return f"{jump}, and its split history could not be read, so it is held back tonight"
+    factor = 1.0
+    for ex_date, split in events:
+        if ex_date > _day(stored_time) and split > 0:
+            factor *= split
+    if 1 / CONTINUITY_RATIO <= ratio * factor <= CONTINUITY_RATIO:
+        return None
+    seen = f" even after {len(events)} recorded split(s)" if factor != 1.0 else " and no split explains it"
+    return f"{jump}{seen}; it may now be a different security"

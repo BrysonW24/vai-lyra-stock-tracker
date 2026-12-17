@@ -79,6 +79,13 @@ describe('EducationHub', () => {
     expect(screen.getByText(/No topics found matching/)).toBeTruthy();
   });
 
+  it('shows no live example for a topic with no rule of its own, however many names are scanned', () => {
+    query = 'module=free-cash-flow';
+    render(<EducationHub signals={[{ ...signal('ANY', 50), status: 'strong_setup' }]} />);
+    expect(screen.queryByText('Live example on the radar')).toBeNull();
+    expect(screen.queryByText('ANY')).toBeNull();
+  });
+
   it('points to a scanned name only when it fits the lesson', () => {
     query = 'module=rsi';
     const { unmount } = render(<EducationHub signals={[signal('HOT', 70)]} />);

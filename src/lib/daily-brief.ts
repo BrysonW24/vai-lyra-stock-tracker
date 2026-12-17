@@ -3,6 +3,7 @@ import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatPercent, formatSessionDay, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
 import { byScoreDesc, changeText, isKnown } from '@/lib/score-words';
+import { currencyLabel } from '@/lib/money-named';
 
 /**
  * Daily Brief - a plain-English synthesis of today's scan.
@@ -69,7 +70,7 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
     ? `${setupCount} strong setup${setupCount > 1 ? 's' : ''} on the radar`
     : 'No strong setups on the radar right now';
   const bookClause = Number.isFinite(book.pnlPct) && !book.holdings.some((h) => h.splitCheck)
-    ? ` · your ${book.note ? (book.currency ? `priced ${book.currency} holdings are` : 'priced holdings are') : book.gainNote ? 'holdings with a cost saved are' : 'book is'} ${formatSignedPercent(book.pnlPct)} unrealised`
+    ? ` · your ${book.note ? (currencyLabel(book.currency) ? `priced ${book.currency} holdings are` : 'priced holdings are') : book.gainNote ? 'holdings with a cost saved are' : 'book is'} ${formatSignedPercent(book.pnlPct)} unrealised`
     : '';
   const headline = `${setupClause}${bookClause}.`;
 

@@ -12,7 +12,7 @@ import { holdingSplitNote, inNewShares, type HoldingSplit } from '@/lib/holding-
 import { dayChangeOf } from '@/lib/day-change';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 import { isKnown } from '@/lib/score-words';
@@ -126,7 +126,7 @@ export function buildLocalPortfolioHoldings(
       marketValue,
       unrealisedPnl,
       unrealisedPnlPercent,
-      currency: currencyForSymbol(holding.symbol, quote?.currency),
+      currency: tradeCurrency(holding.symbol, quote?.currency),
       priceAsOf: scanned ? signal.lastUpdated : (quote?.asOf ?? null),
       ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),
       retired: quote?.retired === true,

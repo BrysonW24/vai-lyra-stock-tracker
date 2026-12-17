@@ -290,6 +290,25 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.474.0  2026-12-18  Setup: how you pick a name asks one question at a time, all four
+0.473.0  2026-12-18  Company figures say where and when they were read once
+0.472.0  2026-12-18  Setup says when your saved alert choice stays
+0.471.0  2026-12-18  With no currency set, the notice says only what is left out
+0.470.0  2026-12-18  Log trade waits when a buy is more than your saved cash
+0.469.0  2026-12-18  Setup and settings no longer write over what you chose
+0.468.0  2026-12-18  Home: names near your levels and what to check next, redrawn
+0.467.1  2026-12-18  Saving your profile no longer changes other saved settings
+0.467.0  2026-12-18  The AI can read the stored IPO listings again, never the samples
+0.466.0  2026-12-18  Guides: topics are a short list, and one topic opens as one screen
+0.465.0  2026-12-18  Alerts say the same thing everywhere
+0.464.0  2026-12-18  An opened holding on Portfolio shows its money moves and its own trades
+0.463.1  2026-12-18  The model run steps read in plain words
+0.463.0  2026-12-18  Trade log: undo says what it will really do
+0.462.0  2026-12-18  Ask Lyra: the confirm card names the company, and next steps can open a page or a card
+0.461.1  2026-12-18  The Run Emerging Winner screen says what it is
+0.461.0  2026-12-18  Latest news: every row is one tap, and a signal change opens its own view
+0.460.0  2026-12-18  Well-known investors: a manager opens in a sheet, and the stat tiles are a plain line
+0.459.0  2026-12-18  Smart Money: the headlines-only state reads like the rest of Lyra
 0.458.0  2026-12-17  Home says when nothing is on it
 0.457.0  2026-12-17  Time on Lyra counts only time you are reading
 0.456.1  2026-12-17  A holding without a saved currency is read from its listing
@@ -940,7 +959,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(649 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(668 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

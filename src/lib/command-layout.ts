@@ -53,11 +53,9 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
   themes: { label: 'Themes running now', group: 'markets' },
 
   'goal-cockpit': { label: 'Your goal and cash', group: 'money', wide: true },
-  charts: { label: 'Your holdings in depth', hint: 'trend and news', group: 'money', wide: true },
-  'portfolio-exposure': { label: 'Your holdings by size', group: 'money', wide: true },
+  holdings: { label: 'Your holdings in depth', hint: 'share of your book, chart and news', group: 'money', wide: true },
   watchlist: { label: 'Names near your price levels', group: 'money', wide: true },
   'next-best': { label: 'What to check next', group: 'money', wide: true },
-  runners: { label: 'Your names at a glance', group: 'money', wide: true },
   'paper-bot': { label: 'Practice trading', group: 'money', wide: true },
 
   prime: { label: 'Best setups board', group: 'setups', wide: true },
@@ -74,6 +72,10 @@ export const HOME_WIDGETS: Record<string, HomeWidgetMeta> = {
 
 /** The four strips the old layout kept under one "context" entry. Each is its own widget now. */
 const LEGACY_CONTEXT_PARTS = ['markets-tape', 'au-tape', 'news-tape', 'insight'];
+
+/** The three boards one holdings card replaced (Lyra-comms, 17 Dec): in depth, by size, at a glance. */
+export const OLD_HOLDINGS_PARTS = ['charts', 'portfolio-exposure', 'runners'];
+export const HOLDINGS_WIDGET = 'holdings';
 
 export function widgetLabel(id: string): string {
   return HOME_WIDGETS[id]?.label ?? id;
@@ -124,7 +126,7 @@ export function defaultLayout(known: string[], australia = false): CommandLayout
   return { order: [...known], hidden: known.filter((id) => offByDefault(id, australia)) };
 }
 
-interface SavedLayout {
+export interface SavedLayout {
   order?: string[];
   hidden?: string[];
   /** Every widget that existed when this was saved, so one added later starts in its default state. */
@@ -133,6 +135,30 @@ interface SavedLayout {
 
 function expandLegacy(ids: string[] | undefined): string[] {
   return (ids ?? []).flatMap((id) => (id === 'context' ? LEGACY_CONTEXT_PARTS : [id]));
+}
+
+/**
+ * A layout saved with the three old holdings boards, read as the one card that replaced them. If any of
+ * them was on Home, the card is on once, where the first of those sat; if the reader had all three off,
+ * it stays off. Everything else keeps its order. This only reads: the saved layout is rewritten when the
+ * reader next changes something, so opening Home alone never alters it.
+ */
+export function mergeOldHoldings(saved: SavedLayout): SavedLayout {
+  const order = saved.order ?? [];
+  const seen = saved.seen ?? order;
+  const isOld = (id: string) => OLD_HOLDINGS_PARTS.includes(id);
+  if (!order.some(isOld) && !seen.some(isOld)) return saved;
+  const hidden = new Set(saved.hidden ?? []);
+  // On Home: in the saved order and not hidden. An old board the layout never saw took its default, off.
+  const shownOld = order.filter((id) => isOld(id) && seen.includes(id) && !hidden.has(id));
+  // A layout that already holds the new card keeps the card's own place and state.
+  const hasCard = order.includes(HOLDINGS_WIDGET);
+  const anchor = hasCard ? null : shownOld[0] ?? order.find(isOld) ?? null;
+  const nextOrder = order.flatMap((id) => (id === anchor ? [HOLDINGS_WIDGET] : isOld(id) ? [] : [id]));
+  const nextHidden = (saved.hidden ?? []).filter((id) => !isOld(id) && (hasCard || id !== HOLDINGS_WIDGET));
+  if (!hasCard && shownOld.length === 0) nextHidden.push(HOLDINGS_WIDGET);
+  const nextSeen = [...seen.filter((id) => !isOld(id) && id !== HOLDINGS_WIDGET), HOLDINGS_WIDGET];
+  return { order: nextOrder, hidden: nextHidden, seen: nextSeen };
 }
 
 function readSaved(): SavedLayout | null {
@@ -148,8 +174,9 @@ function readSaved(): SavedLayout | null {
 export function loadCommandLayout(known: string[], australia = false): CommandLayoutState {
   const base = defaultLayout(known, australia);
   try {
-    const saved = readSaved();
-    if (!saved) return base;
+    const read = readSaved();
+    if (!read) return base;
+    const saved = mergeOldHoldings(read);
     const seen = new Set(saved.seen ?? saved.order ?? []);
     const hidden = new Set((saved.hidden ?? []).filter((id) => known.includes(id)));
     // A widget added since the reader last saved takes its default state, on or off.

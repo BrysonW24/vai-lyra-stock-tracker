@@ -13,7 +13,7 @@ import { WATCHLIST_EDIT_EVENT } from '@/lib/local-watchlist';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { formatCurrency } from '@/lib/format';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import type { NotificationPreferences } from '@/lib/notifications/types';
 
 type Name = { movementAlertPcts?: number[]; id?: string; symbol: string; targetSignalScore?: number; notes?: string; companyName?: string; targetBuyZone?: number | null; levelUnchecked?: boolean };
@@ -141,13 +141,13 @@ export function useBookAlerts({ kind, names, solo }: Book) {
     : [];
   const level = selected?.targetBuyZone;
   const levelText = selected?.levelUnchecked ? 'Level not checked' : level && Number.isFinite(level)
-    ? formatCurrency(level, currencyForSymbol(selected!.symbol)) : 'No level set';
+    ? formatCurrency(level, tradeCurrency(selected!.symbol)) : 'No level set';
   function description(name: Name) {
     if (muted.has(name.symbol)) return 'Off';
     const parts: string[] = [];
     const sizes = moveLabels(portfolio ? DEFAULT_WATCHLIST_ALERT_PCTS : name.movementAlertPcts ?? []);
     if (prefs?.[movement] && sizes.length) parts.push(`${sizes.join(', ')} moves`);
-    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, currencyForSymbol(name.symbol))} level`);
+    if (prefs?.levelAlerts && name.targetBuyZone && !name.levelUnchecked) parts.push(`${formatCurrency(name.targetBuyZone, tradeCurrency(name.symbol))} level`);
     if (prefs?.strongSetupAlerts) parts.push('Strong setup');
     return parts.join(' · ') || name.symbol;
   }

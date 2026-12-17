@@ -15,7 +15,8 @@ Privacy is the design constraint, not an afterthought:
 
 Same deterministic machinery as the news scout: entity extraction from cluster.py, a
 recurrence bar, dedupe-keyed upserts (origin='scout', kind='content-gap'). Humans gate
-everything on the board as usual.
+everything on the board as usual: the upsert sends no status, so a new card starts open (the column
+default) and a card already decided keeps its status when the topic recurs.
 """
 
 from __future__ import annotations
@@ -105,7 +106,6 @@ def mine_content_gaps(repo: SupabaseRepository, stoplist: set[str] | None = None
                         }
                     ],
                     "confidence": min(80, 20 + 10 * n + 5 * distinct_users),
-                    "status": "open",
                 },
                 on_conflict="dedupe_key",
             ).execute()

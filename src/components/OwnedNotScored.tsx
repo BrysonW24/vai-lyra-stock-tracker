@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { requestTickerLookup } from '@/lib/request-quote';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { dayInWords } from '@/lib/local-day';
 import { formatCurrency, formatShares } from '@/lib/format';
 
@@ -68,7 +68,7 @@ export function OwnedNotScored({ symbol, accountLots = [] }: { symbol: string; a
 
   if (!owned) return null;
   const price = quote?.valid && typeof quote.price === 'number' && quote.price > 0 ? quote.price : null;
-  const currency = currencyForSymbol(symbol, quote?.currency);
+  const currency = tradeCurrency(symbol, quote?.currency);
   const value = price === null ? null : price * owned.quantity;
   const gainPct = price !== null && owned.averagePrice > 0 ? (price / owned.averagePrice - 1) * 100 : null;
   return (

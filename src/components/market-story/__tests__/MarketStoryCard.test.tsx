@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The market story card: sourced lines, links back, the reader's own time, honest gaps (row 527). */
+/** The market story on /story: sourced lines, links back, the reader's own time, honest gaps (row 527). Home's card: market-story-home.test.tsx. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
@@ -31,18 +31,18 @@ function serve(payload: StoryPayload | 'fail') {
 describe('MarketStoryCard', () => {
   it('shows a stored line with its source as a link and the time it was read', async () => {
     serve(base);
-    const { container } = render(<MarketStoryCard />);
+    const { container } = render(<MarketStoryCard full />);
     expect(await screen.findByText(/S&P 500/)).toBeTruthy();
     const links = screen.getAllByRole('link', { name: /Lyra market snapshot/ });
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) expect(link.getAttribute('href')).toBe('/economy');
     expect(container.textContent).toMatch(/Read \w{3}, \d+ \w{3}/);
-    expect(container.textContent).toMatch(/Times are in your time zone \(/);
+    expect(container.textContent).toMatch(/times in \S+/);
   });
 
   it('says plainly what is empty and invents nothing for it', async () => {
     serve(base);
-    const { container } = render(<MarketStoryCard />);
+    const { container } = render(<MarketStoryCard full />);
     await screen.findByText(/S&P 500/);
     expect(container.textContent).toContain('No company events read yet.');
     expect(container.textContent).toContain('Nothing dated in the next two weeks for your names.');
@@ -66,7 +66,7 @@ describe('MarketStoryCard', () => {
 
   it('does not call a failed crossover read an empty market', async () => {
     serve({ ...base, crossoverStatus: 'unavailable' });
-    const { container } = render(<MarketStoryCard />);
+    const { container } = render(<MarketStoryCard full />);
     await screen.findByText(/S&P 500/);
     expect(container.textContent).toContain('Crossover signals could not be read just now.');
     expect(container.textContent).not.toContain('No names or themes where several independent sources agree yet.');
