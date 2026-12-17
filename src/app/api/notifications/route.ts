@@ -201,6 +201,9 @@ function hasOwn<T extends object>(object: T, key: keyof NotificationPreferences 
   return Object.prototype.hasOwnProperty.call(object, key);
 }
 
+/** PostgREST / Postgres codes for a table that is not there. */
+const NO_TABLE = new Set(['42P01', 'PGRST205']);
+
 export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
@@ -210,7 +213,7 @@ export async function GET() {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const [{ data: prefRow }, { data: channels }, { count: activePushCount }, { data: profile }] = await Promise.all([
+    const [{ data: prefRow, error: prefError }, { data: channels, error: channelError }, { count: activePushCount, error: pushError }, { data: profile }] = await Promise.all([
       supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
       supabase
         .from('notification_channels')
@@ -224,6 +227,14 @@ export async function GET() {
         .eq('is_active', true),
       supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     ]);
+
+    // A failed read is said, never answered with the defaults: a screen that saves the settings back would
+    // write them over the real ones. A table that is not there (an un-migrated database) holds nothing, so
+    // its defaults are the truth. The name below is only for the greeting, so without it there is none.
+    const missing = (error: { code?: string } | null) => !error || NO_TABLE.has(String(error.code ?? ''));
+    if (!missing(prefError) || !missing(channelError) || !missing(pushError)) {
+      return NextResponse.json({ ok: false, readFailed: true, error: 'Your alert settings could not be read just now.' }, { status: 503 });
+    }
 
     // The proof is server-only, so it is read with the service key.
     const server = createSupabaseServiceClient();
