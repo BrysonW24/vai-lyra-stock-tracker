@@ -642,8 +642,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 {PROVIDER_META[ai.provider].group === 'hosted'
                   ? aiHosting.openaiKeyNote
                   : PROVIDER_META[ai.provider].group === 'free'
-                    ? `Free open model - grab a free key from ${PROVIDER_META[ai.provider].keyHost} (no card needed). It stays in this browser, only ever sent to the provider.`
-                    : `Your key stays in this browser and is only used for ${PROVIDER_META[ai.provider].label} requests - never committed or stored by Lyra.`}
+                    ? `Free open model - grab a free key from ${PROVIDER_META[ai.provider].keyHost} (no card needed). It's saved only in this browser and sent with each question.`
+                    : `It's saved only in this browser and sent with each question, and only used for ${PROVIDER_META[ai.provider].label} requests.`}
               </p>
 
                 </div>

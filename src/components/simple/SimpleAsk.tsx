@@ -12,10 +12,10 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 /** What asking costs the reader, in the words the old offer card used: free, the hosted beta, or their own key. */
 export function askCostLines(facts: { free: boolean; hosted: boolean; ownKey?: boolean }): string[] {
   // A key the reader saved answers first (resolveAiCredentials honours it before the free pool or the house key).
-  if (facts.ownKey) return ['It answers with the key you saved.', 'The key stays in this browser.'];
+  if (facts.ownKey) return ['It answers with the key you saved.', "It's saved only in this browser and sent with each question."];
   if (facts.free) return ['It answers with a free open-source model, so no key is needed.', 'Add your own key anytime for a model of your choice.'];
   if (facts.hosted) return ['It uses the hosted beta model.', 'You can bring your own key instead.'];
-  return ['No hosted model is set up here, so Ask needs your own key.', 'The key stays in this browser.'];
+  return ['No hosted model is set up here, so Ask needs your own key.', "It's saved only in this browser and sent with each question."];
 }
 
 /** "Ask Lyra" on Home: always the same card, one button that opens Ask. It states what asking costs. */
