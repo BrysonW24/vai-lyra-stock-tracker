@@ -21,7 +21,7 @@ export function OutcomeHistoryPanel({ signalType, signalStatus }: OutcomeHistory
       <p className="mt-2 text-sm leading-5 text-ink-2">
         How past &quot;{label}&quot; signals actually turned out - win rate and median and average return after 1, 5, 20 and 60 days - is measured from real labelled outcomes.
       </p>
-      <Link href="/track-record" className="mt-2 inline-block text-sm font-semibold text-accent underline underline-offset-2">
+      <Link href="/track-record" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent underline underline-offset-2">
         See the measured results
       </Link>
       <p className="mt-3 text-[10px] text-ink-dim">Research data only. Past performance is not future results.</p>
