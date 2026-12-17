@@ -169,7 +169,6 @@ export function RunTimeline({
   const finished = done || mode === 'completed';
   const active = mode === 'live';
 
-  const reviewedC = useCountUp(run.summary.reviewed, totalMs, active);
   const passedC = useCountUp(run.summary.passed, totalMs, active);
   const surfacedC = useCountUp(run.summary.surfaced, totalMs, active);
   // 4th cell - the real per-stage workload the pipeline states in its own logs
@@ -177,16 +176,21 @@ export function RunTimeline({
   const unitsPerName = family === 'ew' ? 10 : 5;
   const workC = useCountUp(run.summary.reviewed * unitsPerName, totalMs, active);
 
-  const reviewed = idle ? null : mode === 'completed' ? run.summary.reviewed : reviewedC;
+  // The size of the universe is known the moment a run starts, so it is shown at once, never counted up from 0.
+  const reviewed = idle ? null : run.summary.reviewed;
   const passed = idle ? null : mode === 'completed' ? run.summary.passed : passedC;
   const surfaced = idle ? null : mode === 'completed' ? run.summary.surfaced : surfacedC;
   const work = idle ? null : mode === 'completed' ? run.summary.reviewed * unitsPerName : workC;
 
   const subtitle = idle
     ? `${modelName} ready - press Run to watch the pipeline work.`
-    : finished
-      ? `${modelName} complete - every number below is from this run.`
-      : `${modelName} running - Lyra is investigating your universe.`;
+    : run.summary.illustrative
+      ? finished
+        ? `${modelName} example run complete - every number below comes from the bundled example set, not from companies Lyra scanned.`
+        : `${modelName} example run - stepping through stages already worked out on the bundled example set.`
+      : finished
+        ? `${modelName} complete - every number below is from this run.`
+        : `${modelName} replay - stepping through stages already worked out on your latest scan.`;
 
   return (
     <section className="terminal-panel rounded-2xl p-4">
@@ -196,7 +200,7 @@ export function RunTimeline({
             timer describe a staged REPLAY of the completed pipeline, never live execution
             time (2026-08-11 audit). */}
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-ink-title">Model execution</h2>
+          <h2 className="text-sm font-semibold text-ink-title">{run.summary.illustrative ? 'Run · sample set' : 'Model execution'}</h2>
           {idle ? (
             <span className="rounded-full bg-ink/10 px-2 py-0.5 text-[10px] font-medium text-ink-3">Idle</span>
           ) : finished ? (
@@ -229,6 +233,7 @@ export function RunTimeline({
             stage={stage}
             state={states[i]}
             last={i === run.stages.length - 1}
+            n={i + 1}
             open={allLogsOpen || open === stage.id}
             onToggle={() => setOpen((cur) => (cur === stage.id ? null : stage.id))}
           />
@@ -288,12 +293,14 @@ function StageRow({
   stage,
   state,
   last,
+  n,
   open,
   onToggle,
 }: {
   stage: RunStage;
   state: StageState;
   last: boolean;
+  n: number;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -332,7 +339,7 @@ function StageRow({
           <StageDot state={state} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{stage.label}</span>
+          <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{n} {stage.label}</span>
           <span
             id={statusId}
             className={`block text-[10px] ${

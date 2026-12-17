@@ -7,6 +7,7 @@ import { Action as KitAction, ListCard, Notice, PlainRow } from '@/components/Sc
 import { clearOnDevice, deviceAiSection, deviceSections } from '@/lib/knows/device';
 import type { Action, ClearItem, KnowsSection } from '@/lib/knows/sections';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { PageHeader } from '@/components/ScreenKitForms';
 
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
@@ -80,7 +81,7 @@ export function KnowsView() {
     <div className="mx-auto max-w-xl space-y-3">
       <PageHeader title="What Lyra knows about you" sub="Your saved answers, activity and preferences." />
 
-      {loaded === null && <p className="text-sm text-ink-2">Loading...</p>}
+      {loaded === null && <SettingsLoading rows={4} label="Loading what Lyra knows about you" />}
 
       {loaded?.status === 'unavailable' && (
         <div className="space-y-2">

@@ -771,7 +771,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
   const stages: RunStage[] = [
     {
       id: 'm1',
-      label: 'Domain scorecard (M1)',
+      label: 'Domain scores',
       sources: ['Market', 'Fundamentals', 'Themes', 'Government awards', 'Liquidity'],
       output: `10 domains scored x ${nf(considered.length)} candidate${considered.length === 1 ? '' : 's'}`,
       logs: clean([
@@ -785,7 +785,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     },
     {
       id: 'm2',
-      label: 'Winner classifier (M2)',
+      label: 'Winner classifier',
       sources: ['Domain profile'],
       output: `Resemblance scored for ${nf(considered.length)} (real-v1, trained on real outcomes)`,
       logs: clean([
@@ -797,7 +797,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     },
     {
       id: 'm3',
-      label: 'Historical analogue (M3)',
+      label: 'Past look-alikes',
       sources: ['Illustrative analogue library'],
       output: `Matched against the reference library`,
       logs: clean([
@@ -811,7 +811,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     },
     {
       id: 'm4',
-      label: 'Archetype + ranker (M4)',
+      label: 'Type and ranking',
       sources: ['Theme context', 'Nearest-winner prior'],
       output: `${distinctArchetypes} archetype${distinctArchetypes === 1 ? '' : 's'}, priority-ranked`,
       logs: clean([
@@ -823,7 +823,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     },
     {
       id: 'm5',
-      label: 'Risk gate stack (M5)',
+      label: 'Risk gates',
       sources: ['Liquidity', 'Dilution', 'Manipulation', 'Downside', 'Survivability'],
       output: `5 gates · ${nf(gateStats.pass)} pass / ${nf(gateStats.block)} block · ${nf(nonBlocked)} cleared`,
       logs: clean([
@@ -837,7 +837,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     },
     {
       id: 'm6',
-      label: 'Timing + network (M6)',
+      label: 'Timing and network',
       sources: ['Temporal', 'Network clusters'],
       output: `Annotated (shadow challenger - contributes nothing to ranking)`,
       logs: clean([
@@ -860,6 +860,11 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
   if (capExcluded > 0) {
     notes.push(`${band.label} band (${band.hint}): ${nf(capExcluded)} name${capExcluded === 1 ? '' : 's'} excluded (out of band or market cap not sourced).`);
   }
+  // "Surfaced" is the engine's own rule: not stopped by a risk gate. It is not a quality bar, so the weak ones are named.
+  const weakListed = results.filter((r) => r.tone === 'weak').length;
+  if (weakListed > 0) {
+    notes.push(`Surfaced means no risk gate blocked a name, not that its result is strong: ${nf(weakListed)} of the ${nf(results.length)} listed rate weak, under 40 of 100.`);
+  }
   if (focusLabels.length) {
     notes.push(`Ranked by your focus domains: ${focusLabels.join(', ')} - names strongest in these rise, others sink.`);
   }
@@ -870,7 +875,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     summary: {
       reviewed: considered.length,
       passed: nonBlocked,
-      surfaced: results.length,
+      surfaced: results.filter((r) => !r.ew?.risk.blocked).length,
       universeLabel: model.universeNote,
       illustrative: true,
       version: data.ew.engine_version || model.version,

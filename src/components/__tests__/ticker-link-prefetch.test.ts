@@ -25,13 +25,15 @@ const OWN: Record<string, number> = {
   'components/SignalDrawer.tsx': 2,
   // Has Portfolio and Watchlist filters, so the same link also lists the reader's own names.
   'components/SignalTable.tsx': 1,
-  'components/SoloCommandLayout.tsx': 1,
   'components/WatchlistTriggerBoard.tsx': 1,
   'components/charts/ChartsView.tsx': 1,
   'components/portfolio/PortfolioView.tsx': 2,
   // Today's scan has Your list and Portfolio chips, so the same row also lists the reader's own names.
   'components/radar/RadarList.tsx': 1,
   'components/research/ResearchQueueView.tsx': 1,
+  // Rank and list the reader's own holdings and watchlist names on Home.
+  'components/simple/SimpleCheckNext.tsx': 1,
+  'components/simple/SimpleNearLevels.tsx': 1,
   'components/simple/SimpleSetups.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,

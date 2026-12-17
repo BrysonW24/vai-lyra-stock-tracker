@@ -1,18 +1,18 @@
 'use client';
 
-import { Chips } from '@/components/ScreenKitForms';
+import { Chips, Sheet } from '@/components/ScreenKitForms';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Activity, CalendarDays, Newspaper } from 'lucide-react';
+import { Activity, ArrowUpRight, CalendarDays, ChevronRight, Newspaper } from 'lucide-react';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { DataMark } from '@/components/phone/DataLabel';
-import { SourceLink } from '@/components/SourceLink';
+import { safeSourceUrl } from '@/components/SourceLink';
+import { LocalTime } from '@/components/LocalTime';
 import type { FeedItem, FeedKind, FeedTone } from '@/lib/feed';
-import { TAP_INLINE } from '@/lib/tap';
-import { Action } from '@/components/ScreenKit';
+import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { dayLabel, localDayIso } from '@/lib/local-day';
 
 /** Rows shown before "Show older": a day or so of the wire, not 169 rows (uplift, mockup explore-wire). */
@@ -40,6 +40,100 @@ const FILTERS: Array<{ key: 'all' | FeedKind; label: string }> = [
 
 /** What each kind of row is read from, as the incomplete-list line names it. */
 const PART: Record<FeedKind, string> = { signal: 'signal changes', news: 'the news', event: 'the calendar' };
+
+/** The sentence of a row, with the ticker as plain bold type: the whole row is the one thing to tap. */
+function rowSentence(item: FeedItem): string {
+  return item.ticker && item.text.toUpperCase().startsWith(`${item.ticker.toUpperCase()} `) ? item.text.slice(item.ticker.length + 1) : item.text;
+}
+
+/**
+ * One line of the wire, and one tap: a signal change opens its view, a headline or event opens the page it was
+ * read from, and a row with nothing to open is plain. No link sits inside another.
+ */
+function WireRow({ item, ago, onOpen }: { item: FeedItem; ago: string; onOpen: () => void }) {
+  const Icon = KIND_ICON[item.kind];
+  const url = item.kind === 'signal' || item.sample ? null : safeSourceUrl(item.url);
+  const body = (
+    <>
+      <span className={`mt-0.5 shrink-0 ${TONE[item.tone]}`}>
+        <Icon size={18} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sub font-medium leading-snug text-ink">
+          {item.ticker ? <span className="font-mono font-semibold">{item.ticker}</span> : null}
+          {item.ticker ? ' ' : ''}
+          {rowSentence(item)}
+        </span>
+        {item.kind !== 'signal' && !item.sample ? (
+          <span className="mt-0.5 block font-mono text-xs text-ink-3">
+            {ago} · {url ? `Source: ${item.source}` : `Source: ${item.source} (no link stored)`}
+            {url && item.readAt ? <> - read <LocalTime iso={item.readAt} /></> : null}
+          </span>
+        ) : (
+          <span className="mt-0.5 block font-mono text-xs text-ink-3">
+            {ago} · {item.source}
+            {item.sample ? ' · sample' : ''}
+          </span>
+        )}
+      </span>
+    </>
+  );
+  const look = 'flex min-h-[52px] w-full items-start gap-2 px-3 py-2 text-left';
+  if (item.kind === 'signal' && !item.sample) {
+    return (
+      <button type="button" onClick={onOpen} className={`${look} transition hover:bg-panel`}>
+        {body}
+        <ChevronRight aria-hidden size={18} className="mt-0.5 shrink-0 text-ink-3" />
+      </button>
+    );
+  }
+  if (url) {
+    return (
+      <a href={url} target="_blank" rel="noopener noreferrer" className={`${look} transition hover:bg-panel`}>
+        {body}
+        <ArrowUpRight aria-hidden size={18} className="mt-0.5 shrink-0 text-ink-3" />
+      </a>
+    );
+  }
+  return <div className={look}>{body}</div>;
+}
+
+const STATUS_WORDS: Record<NonNullable<FeedItem['status']>, string> = { improving: 'Improving', weakening: 'Weakening', neutral: 'No clear direction' };
+
+/** A signal change opened: what the engine recorded, the headlines of the same day, and the way to the ticker. */
+function SignalView({ item, sameDay }: { item: FeedItem; sameDay: FeedItem[] }) {
+  return (
+    <div className="space-y-3">
+      <ListCard label="What changed">
+        {item.status ? <PlainRow name="Direction" value={STATUS_WORDS[item.status]} tone={item.status === 'improving' ? 'up' : item.status === 'weakening' ? 'down' : 'flat'} /> : null}
+        {typeof item.change === 'number' && item.change !== 0 ? <PlainRow name="Score moved" value={`${item.change > 0 ? '+' : ''}${item.change}`} tone={item.change > 0 ? 'up' : 'down'} /> : null}
+        <PlainRow name="Recorded" second={item.source} value="" />
+      </ListCard>
+      <p className="font-mono text-xs text-ink-3"><LocalTime iso={item.time} /></p>
+      {sameDay.length > 0 ? (
+        <ListCard title="Headlines the same day" label="Headlines the same day">
+          {sameDay.map((n) => (
+            <li className="border-b border-line last:border-b-0" key={n.id}>
+              <a href={safeSourceUrl(n.url) ?? undefined} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] items-center gap-3 py-2 transition hover:bg-panel">
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block text-body font-semibold leading-[1.3] text-ink">{n.text}</span>
+                  <span className="block truncate text-xs text-ink-3">{n.source}</span>
+                </span>
+                <ArrowUpRight aria-hidden size={18} className="shrink-0 text-ink-3" />
+              </a>
+            </li>
+          ))}
+        </ListCard>
+      ) : null}
+      {item.ticker ? (
+        // The wire's rows are the universe's score changes, the same for everyone: this link may prefetch off, like every ticker link.
+        <Link prefetch={false} href={`/tickers/${item.ticker}`} className="inline-flex min-h-11 w-full items-center justify-center gap-[6px] rounded-control bg-[image:var(--lyra-brand-gradient)] px-[16px] py-[6px] text-center text-body font-semibold leading-tight text-[color:var(--lyra-on-brand)] transition hover:brightness-105">
+          Open {item.ticker}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * Live Wire feed - dense rolling stream of every signal change + market/policy headlines,
@@ -79,6 +173,7 @@ export function LiveWire({
   const names = useBookSymbols(book);
   const [scope, setScope] = useState('all');
   const [limit, setLimit] = useState(PAGE);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const personal = scope === 'mine' && names.length > 0 && liveItems.length > 0;
   const shown = list.filter((item) =>
@@ -92,6 +187,8 @@ export function LiveWire({
   const dayOf = (item: FeedItem) => (zone && todayIso ? localDayIso(new Date(item.time), zone) : '');
   const yesterday = todayIso ? new Date(Date.parse(`${todayIso}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10) : '';
   const dayHeading = (day: string) => (day === todayIso ? `Today, ${dayLabel(day).replace(/^\w+ /, '')}` : day === yesterday ? `Yesterday, ${dayLabel(day).replace(/^\w+ /, '')}` : dayLabel(day));
+  const opened = list.find((item) => item.id === openId && item.kind === 'signal') ?? null;
+  const sameDay = (a: FeedItem, b: FeedItem) => (zone && todayIso ? localDayIso(new Date(a.time), zone) === localDayIso(new Date(b.time), zone) : a.time.slice(0, 10) === b.time.slice(0, 10));
   const isLive = liveItems.length > 0;
   const empty = items.length === 0;
   const soloEmpty = solo && items.length === 0;
@@ -150,44 +247,12 @@ export function LiveWire({
           </p>
         )}
         {visible.map((item, index) => {
-          const Icon = KIND_ICON[item.kind];
           const day = dayOf(item);
           const newDay = day !== '' && (index === 0 || day !== dayOf(visible[index - 1]!));
           return (
             <div key={item.id}>
               {newDay && <p className="bg-chrome px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">{dayHeading(day)}</p>}
-            <div className="flex items-start gap-2 px-3 py-2">
-              <span className={`mt-0.5 shrink-0 ${TONE[item.tone]}`}>
-                <Icon size={18} aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sub font-medium leading-snug text-ink">
-                  {item.ticker && (
-                    <>
-                      {/* A ticker inside the sentence: 44px to tap on a touch screen without moving the line (row 614). */}
-                      <Link prefetch={false} href={`/tickers/${item.ticker}`} className={`font-mono font-semibold text-ink underline-offset-2 hover:underline ${TAP_INLINE}`}>
-                        {item.ticker}
-                      </Link>{' '}
-                    </>
-                  )}
-                  {item.ticker && item.text.toUpperCase().startsWith(`${item.ticker.toUpperCase()} `)
-                    ? item.text.slice(item.ticker.length + 1)
-                    : item.text}
-                </p>
-                {/* Row 525: a news or event row from a source links to the original, with when Lyra read it. */}
-                {item.kind !== 'signal' && !item.sample ? (
-                  <>
-                    <p className="mt-0.5 font-mono text-xs text-ink-3">{ago(item.time)}</p>
-                    <SourceLink name={item.source} href={item.url} readAt={item.readAt} className="-ml-2 max-w-full flex-wrap" />
-                  </>
-                ) : (
-                  <p className="mt-0.5 font-mono text-xs text-ink-3">
-                    {ago(item.time)} · {item.source}
-                    {item.sample ? ' · sample' : ''}
-                  </p>
-                )}
-              </div>
-            </div>
+              <WireRow item={item} ago={ago(item.time)} onOpen={() => setOpenId(item.id)} />
             </div>
           );
         })}
@@ -200,6 +265,10 @@ export function LiveWire({
           </Action>
         </div>
       )}
+
+      <Sheet open={Boolean(opened)} title={opened?.text ?? ''} onClose={() => setOpenId(null)}>
+        {opened ? <SignalView item={opened} sameDay={list.filter((n) => n.kind === 'news' && !n.sample && n.ticker === opened.ticker && Boolean(safeSourceUrl(n.url)) && sameDay(n, opened))} /> : null}
+      </Sheet>
 
       {!empty && <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
         {hasLiveSignalChanges

@@ -2,7 +2,7 @@ import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { WatchlistRow } from '@/types/scanner';
-import { formatCurrency, formatVolumeRatio } from '@/lib/format';
+import { formatListingPrice, formatVolumeRatio } from '@/lib/format';
 import { changeText, FIRST_SCAN, isKnown } from '@/lib/score-words';
 
 /**
@@ -50,7 +50,7 @@ function reading(item: WatchlistRow): string {
         return `On the bench - watching on signal only; still soft at ${item.signalScore} of a ${item.targetSignalScore} target. Add a buy price to also gate on price.`;
     }
   }
-  const zone = formatCurrency(item.targetBuyZone);
+  const zone = formatListingPrice(item.targetBuyZone, item.symbol);
   switch (item.triggerState) {
     case 'triggered':
       return `Both gates met - price is in your ${zone} buy zone and the signal has confirmed at ${item.signalScore}. Your move.`;
@@ -121,8 +121,8 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                 <div className="mt-2 grid grid-cols-2 gap-3">
                   <Gate
                     label="Price into zone"
-                    current={formatCurrency(item.currentPrice)}
-                    target={item.levelUnchecked ? 'not checked' : item.targetBuyZone === null ? 'any' : formatCurrency(item.targetBuyZone)}
+                    current={formatListingPrice(item.currentPrice, item.symbol)}
+                    target={item.levelUnchecked ? 'not checked' : item.targetBuyZone === null ? 'any' : formatListingPrice(item.targetBuyZone, item.symbol)}
                     pct={item.targetBuyZone === null ? 100 : priceProgress}
                     tone="bg-blue-info"
                   />

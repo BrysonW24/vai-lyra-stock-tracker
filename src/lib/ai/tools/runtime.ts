@@ -7,6 +7,8 @@
  */
 import { canAgentUseTool } from '@/lib/ai/policy';
 import type { AiAgentName, AiToolName } from '@/lib/ai/policy';
+import { ipoEvidence } from '@/lib/ai/ipo-facts';
+import { readIposForAi } from '@/lib/ai/ipo-read';
 import { searchEvidence, readSignals, readConvergence, readPortfolioOwn, readThemes, readTradingTwin, readTradePlan } from './index';
 
 export class ToolDeniedError extends Error {
@@ -30,7 +32,13 @@ export async function executeTool(
   }
   switch (tool) {
     case 'search_evidence':
-      return searchEvidence(String(args.query ?? ''), typeof args.limit === 'number' ? args.limit : 6);
+    {
+      const query = String(args.query ?? '');
+      const limit = typeof args.limit === 'number' ? args.limit : 6;
+      // Listings come from the stored table, never the sample file; a failed read is returned as an item that says so.
+      const listings = ipoEvidence(await readIposForAi(), query, limit);
+      return [...listings, ...searchEvidence(query, limit)].slice(0, limit);
+    }
     case 'read_signals':
       return readSignals(args.symbol ? String(args.symbol) : undefined);
     case 'read_convergence':

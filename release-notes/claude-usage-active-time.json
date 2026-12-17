@@ -1,9 +1,0 @@
-{
-  "title": "Time on Lyra counts only time you are reading",
-  "highlights": [
-    "Time while the tab is hidden no longer counts, and the clock starts again when you come back.",
-    "Time stops counting two minutes after your last tap, key or scroll, so a tab left open does not add up.",
-    "Thirty minutes away starts a new session, so one long-open tab is no longer one long session.",
-    "Your activity keeps your earlier counts, and says times before the change may be too long."
-  ]
-}

@@ -7,6 +7,7 @@ import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/s
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
 import { finishChatReply } from '@/lib/ai/chat-reply';
+import { readIposForAi } from '@/lib/ai/ipo-read';
 import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
@@ -121,6 +122,35 @@ function answerRows(
   return rows.length ? { rows } : {};
 }
 
+/**
+ * The confirm card's name row: company and industry from the shared lookup, and the scan's score.
+ * A name the scan has not scored gets null, which the card says as "no score yet", never a 0 or "-".
+ */
+async function cardName(symbol: string, given?: Awaited<ReturnType<typeof getDashboardData>>): Promise<{ company?: string; score: number | null }> {
+  const data = given ?? (await getDashboardData().catch(() => null));
+  if (!data) return { score: null };
+  const signal = data.signals.find((row) => row.symbol === symbol && !row.sample);
+  const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
+  const company = companyLine(name === symbol ? null : name, groupsBySymbol(data.tickers ?? [])[symbol]);
+  const score = typeof signal?.score === 'number' && Number.isFinite(signal.score) ? signal.score : null;
+  return { ...(company ? { company } : {}), score };
+}
+
+/**
+ * The Do and Go next steps, built by code from the name the answer was about (its first answer row),
+ * never by the model. Do only adds that name to the watchlist, only with actions on and only when it
+ * is not on the watchlist already, and it still opens the confirm card. Go opens the name's page.
+ * Never a buy, a sell or an amount.
+ */
+function codeSteps(rows: { symbol: string }[] | undefined, watching: ReadonlySet<string>, actionsOn: boolean) {
+  const subject = rows?.[0]?.symbol;
+  if (!subject) return {};
+  return {
+    ...(actionsOn && !watching.has(subject) ? { doStep: { type: 'add_watchlist' as const, symbol: subject, label: `Add ${subject} to my watchlist` } } : {}),
+    goStep: { label: `Open ${subject}`, href: `/tickers/${subject}` },
+  };
+}
+
 function asksAboutDelivery(question: string): boolean {
   const channel = /\b(?:telegram|whatsapp|push|e-?mail|alerts?|notifications?|delivery)\b/i;
   const setup = /\b(?:connect(?:ing)?|pair(?:ing)?|link(?:ing)?|enable|set ?up|turn on|send|test|receive|configure|activate)\b/i;
@@ -233,11 +263,15 @@ export async function POST(request: NextRequest) {
         ownSymbols,
         usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
       );
+      const named = answerRows(text, data);
+      const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
       return NextResponse.json({
         ok: true,
         text,
-        ...answerRows(text, data),
+        ...named,
         ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false })),
+        // The same Do and Go as a model's reply: a figures-only answer names stocks too.
+        ...codeSteps(named.rows, watching, Boolean(agentActions)),
         figuresOnly: true,
       });
     };
@@ -357,6 +391,7 @@ export async function POST(request: NextRequest) {
           ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]
           : [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', ...(crossCurrency ? [] : ['How much cash will I have left?'])],
         action: {
+          ...(await cardName(explicitTrade.symbol)),
           type: 'log_trade',
           symbol: explicitTrade.symbol,
           side: explicitTrade.side,
@@ -417,6 +452,8 @@ export async function POST(request: NextRequest) {
     const closeSetups = soloMode ? await soloCloseSetups() : null;
     // Fund backing the AI may mention comes only from stored SEC filings; if they cannot be read it says nothing about funds.
     const { moves: fundMoves, status: fundStatus } = await getFundMovesRead(CHAT_READ_MS);
+    // Listings the AI may mention come only from the stored table (never the sample file); a failed read is said, not read as "none".
+    const ipoRead = await readIposForAi();
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -424,7 +461,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -453,7 +490,7 @@ export async function POST(request: NextRequest) {
       // watchlist or portfolio entry - a buy the model proposed, with an amount the model chose,
       // is never offered after its advice was stopped.
       if (action && isOfferable(action) && last?.role === 'user' && explicitlyAsked(last.content, action)) {
-        return NextResponse.json({ ok: true, text: offerText(action), ...(await stepsAfter(scanned, { card })), action, answeredBy: completion.via });
+        return NextResponse.json({ ok: true, text: offerText(action), ...(await stepsAfter(scanned, { card })), action: { ...action, ...(await cardName(action.symbol, data)) }, answeredBy: completion.via });
       }
       return NextResponse.json({
         ok: true,
@@ -480,7 +517,18 @@ export async function POST(request: NextRequest) {
       ]).catch(() => {});
     }
 
-    return NextResponse.json({ ok: true, text: finalText, ...answerRows(finalText, data, closeSetups), ...next, action, answeredBy: completion.via });
+    const named = answerRows(finalText, data, closeSetups);
+    const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
+    return NextResponse.json({
+      ok: true,
+      text: finalText,
+      ...named,
+      ...next,
+      // No Do step beside a card already on screen: one change offered at a time.
+      ...codeSteps(named.rows, watching, Boolean(agentActions) && !action),
+      action: action ? { ...action, ...(await cardName(action.symbol, data)) } : action,
+      answeredBy: completion.via,
+    });
   } catch (error) {
     console.error(
       JSON.stringify({
