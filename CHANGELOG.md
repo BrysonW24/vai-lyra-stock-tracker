@@ -6,6 +6,187 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.425.0] - 2026-12-17
+
+An opened IPO listing reads at a glance.
+
+### Changed
+
+- An opened listing leads with its return since listing, then The listing rows, and one button to open the ticker.
+- Small text on the listing drawer is now 12px or more.
+
+## [0.424.0] - 2026-12-17
+
+Investor Radar opens short.
+
+### Changed
+
+- Filings run up to 45 days late is now one short notice at the top.
+- Managers and Held by several are two tabs, and Managers opens on five with Show all.
+- Held by several lists each name with how many of the tracked managers hold it.
+- The longer note on what a 13F leaves out moves to the bottom of the page.
+
+## [0.423.0] - 2026-12-17
+
+Appearance has its own page.
+
+### Changed
+
+- Account > Appearance holds the three look choices: Theme (Light or Dark), View (Simple or Full) and a Short menu switch.
+- Your saved theme, view and menu choice carry over, and Light is still the default.
+- Settings keeps the scan list, where your data lives and the strategy rules, and its first row opens Appearance.
+
+## [0.422.0] - 2026-12-17
+
+Calendar: pick an event type from a sheet.
+
+### Changed
+
+- On the Calendar, More opens a Show sheet listing every event type, and the chosen type shows on the chip.
+
+## [0.421.0] - 2026-12-17
+
+Smart Money: Show older and clearer empty states.
+
+### Changed
+
+- Smart Money opens on ten backing events, with Show older for the rest.
+- A read with no events says Nothing found.
+- A failed read says Data unavailable and that nothing is shown in its place.
+
+## [0.420.0] - 2026-12-17
+
+New listings: Recent and Upcoming tabs on a phone.
+
+### Changed
+
+- On a phone, New listings has Recent and Upcoming tabs, a count for the tab and a Sort sheet.
+- Each tab opens on five listings, with Show all for the rest.
+- An empty Upcoming tab says nothing is on the calendar.
+
+## [0.419.0] - 2026-12-17
+
+Small taps made whole.
+
+### Changed
+
+- The chart tool toggles (BB, RSI, MACD) are full-size taps, and their labels are easier to read.
+- The More detail row on a ticker is easier to click with a mouse.
+- The Lyra mark on the page-not-found screen is a full-size tap.
+- The filter chips on Government contracts scroll sideways without a scroll bar under them.
+- Government contract titles keep a person's initial and the big contractors' names (Boeing, Raytheon, Northrop Grumman and others) in their own capitals.
+
+## [0.418.0] - 2026-12-17
+
+Test a rule: the seven rule sets as a list, one opens at a time.
+
+### Changed
+
+- Test a rule lists the seven rule sets, each with how many names match now.
+- On a phone a rule set opens on its own, with its rules, its matches and how it has done.
+- The RSI range for Oversold Recovery is adjusted in a sheet that counts the names before you apply it.
+- The six illustrative backtest tiles are gone: one row says the outcomes are not measured yet.
+- On a wide screen the matches table drops the Action column, which only repeated Status, so it fits with no sideways scroll.
+
+## [0.417.0] - 2026-12-17
+
+Calculators say it once; Home's practice strip marked as practice.
+
+### Changed
+
+- Calculators: inside a calculator, the line under the answer says it is an estimate and not advice, and only How it works follows it.
+- The Trade Plan link on Position size ends in the app's chevron instead of a typed arrow.
+- Home's paper strip marks its equity as Practice, so it cannot be read as a real portfolio figure.
+- Every label on Home's paper strip is at least 12px.
+- Back from a rule set in Test a rule goes back one step, so the phone's own Back no longer returns to the rule set you just left. A rule set opened from a link goes back to the list.
+- With no scan yet, an opened rule set says nothing was checked, and the source line names the day of the scan its matches come from.
+
+## [0.416.0] - 2026-12-17
+
+Message times, a card for each time.
+
+### Changed
+
+- Message times has a card for the morning and one for the evening, each with its time and its seven days.
+- Quiet hours is one switch, with From and Until under it while it is on.
+- A save that does not go through says Not saved in a red notice, and the button becomes Try again.
+
+## [0.415.0] - 2026-12-17
+
+Plan a trade says what to change when nothing fits.
+
+### Changed
+
+- When no whole share fits your limits, Plan a trade now says one share is past them, then: raise a limit, or allow part shares.
+- The More row counts its warnings right: 1 more warning, 2 more warnings.
+- How you trade reads Learned from what you watch and practise, before it has a profile too.
+- On What-if tests, "Larger than your cash" now has a Change Available cash button that opens the box under More.
+
+## [0.414.0] - 2026-12-17
+
+Your activity, on one card at a time.
+
+### Changed
+
+- Your activity leads with your time on Lyra, then four counts and one list of the pages you use most, each with a bar.
+- The full list opens with See all, and every page is still one tap away.
+- Clear my activity now asks first, and says your holdings and watchlist are not touched.
+
+## [0.413.0] - 2026-12-17
+
+A failed read looks the same everywhere.
+
+### Changed
+
+- When a page cannot load its data, it now says so in a red notice with a full-width Try again button.
+- The words are the same as before, and nothing out of date or made up is shown in its place.
+
+## [0.412.1] - 2026-12-17
+
+Model Lab: Back returns to the question.
+
+### Changed
+
+- Previous runs and Models and methods now open as their own steps, so the phone's back gesture returns to the question instead of leaving the page.
+- Both pages show the Built, not switched on notice.
+- The illustrative and scope chips on a run are now 12px, and the question sits in the middle of a wide screen.
+
+## [0.412.0] - 2026-12-17
+
+Gov Awards, closer to its design.
+
+### Changed
+
+- Each award now names the ticker, the company and its industry, from the scan list.
+- An opened award is titled with its own first sentence, and who it names sits under the title.
+- Try again now runs across the width when the read failed.
+
+## [0.411.1] - 2026-12-17
+
+The version link on Welcome is easier to tap.
+
+### Changed
+
+- The version pill at the foot of the Welcome page is now a full-size tap to What's New, and it looks the same.
+
+## [0.411.0] - 2026-12-17
+
+What's New is a plain list of releases.
+
+### Changed
+
+- What's New opens on its title and three chips: Updates, Ideas and Scout.
+- Each release is a row with its title, version and date; its notes are folded under Details.
+- The tagline and the second version badge in the header are gone, and the newest release is marked Current.
+
+## [0.410.0] - 2026-12-17
+
+How you trade: the attention shares say what they rest on.
+
+### Changed
+
+- Where your attention goes now says how many things you watched or practised the shares come from, with recent ones counting more.
+
 ## [0.409.0] - 2026-12-17
 
 Saved: scores dated, each name one tap away.
@@ -6290,7 +6471,25 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.409.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.425.0...HEAD
+[0.425.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.424.0...v0.425.0
+[0.424.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.423.0...v0.424.0
+[0.423.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.422.0...v0.423.0
+[0.422.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.421.0...v0.422.0
+[0.421.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.420.0...v0.421.0
+[0.420.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.419.0...v0.420.0
+[0.419.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.418.0...v0.419.0
+[0.418.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.417.0...v0.418.0
+[0.417.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.416.0...v0.417.0
+[0.416.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.415.0...v0.416.0
+[0.415.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.414.0...v0.415.0
+[0.414.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.413.0...v0.414.0
+[0.413.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.412.1...v0.413.0
+[0.412.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.412.0...v0.412.1
+[0.412.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.411.1...v0.412.0
+[0.411.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.411.0...v0.411.1
+[0.411.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.410.0...v0.411.0
+[0.410.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.409.0...v0.410.0
 [0.409.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.408.0...v0.409.0
 [0.408.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.407.0...v0.408.0
 [0.407.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.406.0...v0.407.0
