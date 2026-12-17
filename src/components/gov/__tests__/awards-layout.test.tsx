@@ -65,6 +65,22 @@ describe('award titles keep names and initials', () => {
     expect(sentenceCase(summary, names)).toBe(read);
   });
 
+  // Lyra-check-b's two leftovers on #1079 (17 Dec): a one-letter initial, and large contractors that are not the recipient.
+  it('keeps a one-letter initial in capitals and does not end the title there', () => {
+    const read = sentenceCase('SMALL BUSINESS INNOVATION RESEARCH (SBIR) PHASE I: J. SMITH LAB STUDY. NEXT.');
+    expect(read).toContain('phase I: J. ');
+    expect(firstSentence(read)).toBe(read.slice(0, read.indexOf(' study.') + ' study'.length));
+  });
+
+  it.each([
+    ['U.S. ARMY CONTRACT FOR BOEING 747 PARTS', 'U.S. Army contract for Boeing 747 parts'],
+    ['COUNTER-UAS SENSOR DEVELOPMENT BY RAYTHEON. PHASE II.', 'Counter-UAS sensor development by Raytheon. Phase II.'],
+    ['NORTHROP GRUMMAN AND GENERAL DYNAMICS TEAMING WITH L3HARRIS.', 'Northrop Grumman and General Dynamics teaming with L3Harris.'],
+    ['GENERAL SUPPORT SERVICES.', 'General support services.'],
+  ])('keeps a large contractor\'s spelling when it is not the recipient: %s', (summary, read) => {
+    expect(sentenceCase(summary)).toBe(read);
+  });
+
   it('never cuts a title after an initialism, and uses the whole summary when the first sentence is short', () => {
     expect(firstSentence('U.S. Army contracting command. Second part.')).toBe('U.S. Army contracting command');
     expect(firstSentence('SBIR. Thin-film chips for NASA.')).toBe('SBIR. Thin-film chips for NASA');
