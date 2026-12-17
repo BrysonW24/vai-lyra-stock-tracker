@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Row 415 (second pass): Home's Dismiss buttons and the "All catalysts" link are 44px targets on a phone. */
+/** Row 415 (second pass): Home's Dismiss buttons and the countdown's calendar link are 44px targets on a phone. */
 import { cleanup, render, waitFor, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,13 +52,15 @@ describe('the other Home targets', () => {
     expect(container.querySelector('button[aria-label="Dismiss"]')!.className).toMatch(/min-h-\[44px\]/);
   });
 
-  it('the All catalysts link is a 44px target with 12px text', () => {
+  // The countdown's old "All catalysts" text link pointed at a widget that is off by default; its
+  // header arrow now opens the calendar, a 44px square with its name for a screen reader.
+  it('the countdown\'s calendar link is a 44px target', () => {
     const { container } = render(<CatalystCountdown events={[]} />);
-    const link = [...container.querySelectorAll('a')].find((a) => /All catalysts/.test(a.textContent ?? ''));
+    const link = container.querySelector('a[href="/calendar"]');
     expect(link).toBeTruthy();
-    expect(link!.className).toMatch(/min-h-\[44px\]/);
-    expect(link!.className).toContain('text-xs');
-    expect(link!.className).not.toMatch(/text-\[10px\]/);
+    expect(link!.className).toContain('min-h-11');
+    expect(link!.className).toContain('min-w-11');
+    expect(link!.textContent).toBe('Open the calendar');
   });
 
   it('a watchlist ticker link is a 44px target', () => {

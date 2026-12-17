@@ -16,7 +16,7 @@ import { ListRow } from '@/components/phone/ListRow';
  * from the reader's own book or watchlist are not prefetched; links everyone sees may be.
  */
 const OWN: Record<string, number> = {
-  'components/DailyBriefCard.tsx': 2,
+  'components/DailyBriefCard.tsx': 1,
   // Lists the reader's own names first, under Your book.
   'components/briefing/BriefingView.tsx': 1,
   'components/GoalCockpit.tsx': 2,
