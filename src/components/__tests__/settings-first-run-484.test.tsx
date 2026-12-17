@@ -85,7 +85,7 @@ describe('/settings on Solo', () => {
     // trade typed into the chat is read on the server. Push and Telegram send nothing on Solo.
     expect(
       screen.getByText(
-        "This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. In Full view the daily brief sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read.",
+        "This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. If you add the Daily brief to Home, it sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/stay in this browser/)).toBeNull();
@@ -109,9 +109,9 @@ describe('/settings on an account', () => {
   });
 });
 
-describe('/account profile hints', () => {
+describe('/account/profile hints', () => {
   it('suggests a neutral name and does not say "Tap"', async () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const name = (await screen.findByLabelText('Display name')) as HTMLInputElement;
     expect(name.placeholder).toBe('e.g. Sam');
     expect(screen.getByText('Select the circle to pick any emoji from your keyboard.')).toBeTruthy();

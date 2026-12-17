@@ -17,6 +17,11 @@
  */
 import type { NotificationEvent, NotificationType, VoiceId } from './types';
 
+// Preview and dispatch use the same account profile, including the nameless fallback.
+export function voiceFirstName(profile: { display_name?: string | null } | null | undefined): string | undefined {
+  return profile?.display_name?.trim().split(/\s+/)[0] || undefined;
+}
+
 export type EventFamily = 'research' | 'portfolio' | 'watchlist' | 'paper' | 'orders' | 'digest' | 'test';
 
 const FAMILY_BY_TYPE: Record<NotificationType, EventFamily> = {
@@ -44,6 +49,7 @@ const FAMILY_BY_TYPE: Record<NotificationType, EventFamily> = {
   daily_digest: 'digest',
   // The AI briefing is researched from the web, not the user's book: it reads as research.
   ai_briefing: 'research',
+  market_read: 'research',
   weekly_report: 'digest',
   monthly_review: 'digest',
   quarterly_review: 'digest',

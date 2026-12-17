@@ -25,7 +25,9 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   const unscoredRows = data.tickers.filter((ticker) => !scored.has(ticker.symbol));
   // An account says what it scans in one line; the long list is behind one fold (row 438, V4-075).
   const paused = data.tickers.filter((ticker) => !ticker.isActive).length;
-  const enabled = data.tickers.length - paused;
+  // The scan reads names that are both active and switched on for it - the count the worker reports.
+  const unscanned = data.tickers.filter((ticker) => ticker.isActive && ticker.scanEnabled === false).length;
+  const enabled = data.tickers.length - paused - unscanned;
   const rules = [
     ['Strong setup threshold', data.thresholds.alert],
     ['Watchlist threshold', data.thresholds.watchlist],
@@ -38,7 +40,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   ];
 
   return (
-    <section className="grid gap-3 lg:grid-cols-[1fr_360px]">
+    <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="terminal-panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <h2 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'What Lyra scans'}</h2>
@@ -65,6 +67,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
             <p className="border-b border-line px-3 py-2 text-xs leading-5 text-ink-3" data-scan-summary>
               Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
               {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
+              {unscanned > 0 && ` ${unscanned} other ${unscanned === 1 ? 'name is' : 'names are'} on file but not scanned.`}
             </p>
             <details>
               <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-ink-2 hover:text-ink">
@@ -80,10 +83,10 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
       <aside className="space-y-3 max-lg:order-first">
         {navigation}
 
-        <div className="terminal-panel p-3">
+        <div className="terminal-panel rounded-panel p-4">
           <div className="flex items-center gap-2">
             <Palette size={16} className="text-accent" />
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Appearance</h2>
+            <h2 className="text-body font-semibold text-ink">Appearance</h2>
           </div>
           <p className="mt-2 text-xs leading-5 text-ink-3">
             Light is the default and dark is a choice. Your pick applies to the whole app and is remembered on this device.
@@ -93,15 +96,15 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           </div>
         </div>
 
-        <div className="terminal-panel p-3">
+        <div className="terminal-panel rounded-panel p-4">
           <div className="flex items-center gap-2">
             <KeyRound size={16} className="text-accent" />
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Where your data lives</h2>
+            <h2 className="text-body font-semibold text-ink">Where your data lives</h2>
           </div>
           <p className="mt-3 text-xs leading-5 text-ink-3">
             {solo
-              ? "This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. In Full view the daily brief sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read."
-              : 'RSI, MACD, scores, action states, portfolio risk, watchlist triggers, and alerts are produced by the worker and stored in Supabase.'}
+              ? "This build has no database. Your holdings and watchlist are saved in this browser only. Lyra looks up prices and splits by ticker symbol. If you add the Daily brief to Home, it sends our server a short summary of your book when it opens. When you ask the AI a question, your book goes with it if you use your own key; with Lyra's free model it goes only after you tick Include my book, which is off until you do. A trade you type into the chat is sent to our server to be read."
+              : "RSI, MACD, scores, action states, portfolio risk, watchlist triggers, and alerts are worked out by Lyra's scanner, not on this screen."}
           </p>
           <p className="mt-2 text-xs leading-5 text-ink-3">
             Your name, AI key and notifications are in{' '}
@@ -114,7 +117,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 
         <div className="terminal-panel overflow-hidden">
           <div className="border-b border-line px-3 py-2">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Strategy rules</h2>
+            <h2 className="text-body font-semibold text-ink">Strategy rules</h2>
           </div>
           <div className="divide-y divide-line">
             {rules.map(([label, value]) => (
@@ -182,7 +185,7 @@ function TickerTable({ rows, solo, scored }: { rows: TickerSetting[]; solo: bool
               {solo ? (
                 <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
               ) : (
-                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'scanned' : 'paused'}</td>
+                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive && ticker.scanEnabled !== false ? 'text-positive' : 'text-ink-3'}`}>{!ticker.isActive ? 'paused' : ticker.scanEnabled === false ? 'not scanned' : 'scanned'}</td>
               )}
             </tr>
           ))}

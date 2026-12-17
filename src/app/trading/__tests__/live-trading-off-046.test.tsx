@@ -1,9 +1,10 @@
+// @vitest-environment jsdom
 /**
  * V4-046 (Lyra-comms ruling, after V4-059: a sample never names a real company). /trading is
  * "Live trading (switched off)", and its demo order is an example on a made-up ticker, never a
- * real name beside BUY. The "Demo - not your account" banner and the gates stay.
+ * real name beside BUY. The example must be labelled before the first order figure in its sheet.
  */
-import { renderToStaticMarkup } from 'react-dom/server';
+import { render, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SURFACE_LABELS } from '@/lib/surfaces';
 
@@ -19,14 +20,23 @@ describe('live trading, switched off (V4-046)', () => {
     expect(SURFACE_LABELS['/trading']).toBe('Live trading (switched off)');
   });
 
-  it('shows the order as an example on a made-up ticker, keeps the demo banner and the gates', async () => {
-    const html = renderToStaticMarkup(await TradingPage());
-    expect(html).toContain('<h1 class="text-sm font-semibold text-ink">Live trading (switched off)</h1>');
-    expect(html).toContain('data-mark="example"');
-    expect(html.replace(/<[^>]*>/g, '')).toContain('Example order - a made-up ticker, not a real company');
-    expect(html).toContain('An example order for EXMPL, a made-up ticker');
-    expect(html).toContain('Demo - not your account');
-    expect(html).toContain('was BLOCKED by');
-    expect(html).not.toMatch(/NVDA|Live Bot/);
+  it('keeps all gates unmet and the fictional order labelled before the first example figure', async () => {
+    const { container } = render(await TradingPage());
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Live trading');
+    expect(screen.getByText('Off')).toBeTruthy();
+    expect(screen.getByText('0 of 7 gates met')).toBeTruthy();
+    expect(screen.getAllByText('Not met')).toHaveLength(7);
+    expect(container.textContent).not.toMatch(/EXMPL|NVDA|Live Bot/);
+    fireEvent.click(screen.getByRole('button', { name: /Example blocked order/ }));
+    const sheet = screen.getByRole('dialog');
+    expect(sheet.querySelector('[data-mark="example"]')).toBeTruthy();
+    expect(sheet.textContent).toContain('EXMPL');
+    expect(sheet.textContent).toContain('Made-up ticker');
+    expect(sheet.textContent).not.toMatch(/NVDA|Live Bot/);
+    expect(sheet.textContent).toContain('Demo - not your account');
+    expect(sheet.textContent!.indexOf('Demo - not your account')).toBeLessThan(sheet.textContent!.indexOf('Blocked by'));
+    fireEvent.click(within(sheet).getByText('Show all 20 checks'));
+    expect(within(sheet).getAllByText('Block')).toHaveLength(5);
+    expect(within(sheet).getAllByText('Pass')).toHaveLength(15);
   });
 });

@@ -51,12 +51,12 @@ export function NothingSyncedYet({
   );
 }
 
-/** Pages that are only meaningful with the live scan or the user's own rows behind them. */
+/** Home and Radar handle failed reads inline. Small Caps keeps its written research when prices are unavailable. */
 const DATA_ROUTES = [
-  '/portfolio', '/watchlist', '/radar', '/wire', '/plan', '/trades', '/tickers', '/twin', '/charts',
-  '/comparison', '/simulation', '/strategy-lab', '/small-caps', '/paper-bot', '/saved',
+  '/portfolio', '/watchlist', '/wire', '/plan', '/trades', '/tickers', '/twin', '/charts',
+  '/comparison', '/simulation', '/strategy-lab', '/paper-bot', '/saved',
 ];
 
 export function needsLiveData(pathname: string): boolean {
-  return pathname === '/' || DATA_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  return DATA_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }

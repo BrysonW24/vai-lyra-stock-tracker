@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 describe('the landing page', () => {
   it('says the true thing about your book, drops the stack list and the co-pilot block, never says daily or demo-first', async () => {
@@ -26,6 +26,28 @@ describe('the landing page', () => {
     expect(text).not.toContain('Coming soon');
     expect(text).not.toContain('Explore the demo first');
     expect(text).not.toContain('every morning');
+  });
+
+  it('keeps account and guest actions visible before optional detail', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.invalid');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test');
+    vi.stubEnv('SUBSCRIBER_BRIEFING_ENABLED', '0');
+    const { container } = render(await WelcomePage());
+    const intro = container.querySelector('section')!;
+    const account = screen.getAllByText('Create account', { selector: 'a' })[0];
+    expect(intro.contains(account)).toBe(true);
+    expect(account.getAttribute('href')).toBe('/auth/signup');
+    expect(screen.getByText('Sign in', { selector: 'a' }).getAttribute('href')).toBe('/auth/login');
+    expect(screen.getByText('Look around first', { selector: 'a' }).getAttribute('href')).toBe('/api/demo');
+    expect(screen.getByText('Telegram setup', { selector: 'a' }).getAttribute('href')).toBe('/telegram');
+    expect(screen.getByText('Briefing waitlist', { selector: 'a' }).getAttribute('href')).toBe('/subscribe');
+    expect(intro.textContent).toContain('Read-only demo');
+    for (const label of ['How the six models work', 'Lyra roadmap']) {
+      const panel = screen.getByText(label).closest('details')!;
+      expect(panel.open).toBe(false);
+      screen.getByText(label).click();
+      expect(panel.open).toBe(true);
+    }
   });
 
   it('labels its example cards and links Disclaimer and Support in the footer', async () => {

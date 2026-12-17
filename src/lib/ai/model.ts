@@ -15,6 +15,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { answerWith, type AnswerVia } from '@/lib/ai/answer';
+import { countAiOutcome, OWN_KEY_MODEL, type ChainOutcome } from '@/lib/ai/usage';
 import { recordAiRun, hashInput, type AiRunStatus } from '@/lib/ai/audit';
 import type { ResolvedAiCredentials } from '@/lib/ai/credentials';
 import { poolHasTargetAfter } from '@/lib/ai/free-pool';
@@ -174,10 +175,22 @@ async function attempt<Input, Value>(
     costUsd: answer.costUsd,
   });
   if (checked.status === 'ok') return { reply: { ok: true, value: checked.value, ...served }, poolTarget };
+  count(spec.feature, served, 'guard_cut');
   return {
     reply: { ok: false, failed: 'check', reason: checked.reason ?? checked.status, ...(checked.value !== undefined ? { value: checked.value } : {}), ...served },
     poolTarget,
   };
+}
+
+/** The call telemetry's count of what happened to an answer (src/lib/ai/usage.ts). Not waited for. */
+function count(component: string, served: Served, outcome: ChainOutcome): void {
+  void countAiOutcome(component, served.provider, served.via === 'user' ? OWN_KEY_MODEL : served.model, outcome);
+}
+
+/** No model's answer can be shown: the route answers with the figures or an honest state. */
+function settled<Value>(component: string, reply: ModelReply<Value>): ModelReply<Value> {
+  if (!reply.ok) count(component, reply, 'fell_figures');
+  return reply;
 }
 
 export async function askModel<Input, Value>(spec: PromptSpec<Input, Value>, input: NoInfer<Input>, asker: Asker): Promise<ModelReply<Value>> {
@@ -185,14 +198,18 @@ export async function askModel<Input, Value>(spec: PromptSpec<Input, Value>, inp
   const startedAt = Date.now();
   const first = await attempt(spec, input, asker, rendered, asker.creds, asker.deadlineMs != null ? { deadlineMs: asker.deadlineMs } : {});
   const failedOnPool = !first.reply.ok && first.reply.failed === 'check' && first.reply.via === 'free_pool';
-  if (!asker.retryNextPoolModel || !failedOnPool || !first.poolTarget || !poolHasTargetAfter(first.poolTarget)) return first.reply;
+  if (!asker.retryNextPoolModel || !failedOnPool || !first.poolTarget || !poolHasTargetAfter(first.poolTarget)) return settled(spec.feature, first.reply);
 
   const left = (asker.deadlineMs ?? DEFAULT_ASK_MS) - (Date.now() - startedAt);
-  if (left < MIN_RETRY_MS) return first.reply;
+  if (left < MIN_RETRY_MS) return settled(spec.feature, first.reply);
   // Pool only: whatever the first credentials were (an open-first house fallback, a house key that
   // handed over), the retry carries no key Lyra pays for.
   const poolOnly: ResolvedAiCredentials = { provider: asker.creds.provider, apiKey: '', model: undefined, source: 'free_pool' };
   const second = await attempt(spec, input, asker, rendered, poolOnly, { deadlineMs: left, poolAfter: first.poolTarget });
   // A retry that also fails leaves the first refusal as the answer: the route's honest state.
-  return second.reply.ok ? second.reply : first.reply;
+  if (second.reply.ok) {
+    count(spec.feature, second.reply, 'fell_next');
+    return second.reply;
+  }
+  return settled(spec.feature, first.reply);
 }

@@ -5,6 +5,8 @@
  *   node scripts/circle-read.mjs morning               send the morning read (once per Sydney day)
  *   node scripts/circle-read.mjs evening --rehearsal   send it to the owners only, marked as a rehearsal
  *   node scripts/circle-read.mjs morning --force       send again even if today's was sent
+ *   node scripts/circle-read.mjs morning --accounts    connected accounts whose message time is due
+ *                                                      (account-reads.yml; the kind only counts in a rehearsal)
  *
  * The request is signed with UPDATES_PUBLISH_SECRET exactly as the free market read's writer signs
  * its publish (src/lib/updates/publish-auth.ts): `x-lyra-signature: t=<unix seconds>,v1=<hmac>` over
@@ -32,7 +34,8 @@ if (secret.length < 32) {
   process.exit(0);
 }
 const base = (process.env.LYRA_CIRCLE_URL?.trim() || 'https://lyra.vivacityai.com.au').replace(/\/$/, '');
-const body = JSON.stringify({ kind, rehearsal: flags.has('--rehearsal') || undefined, force: flags.has('--force') || undefined });
+const audience = flags.has('--accounts') ? 'accounts' : undefined;
+const body = JSON.stringify({ kind, audience, rehearsal: flags.has('--rehearsal') || undefined, force: flags.has('--force') || undefined });
 const timestamp = Math.floor(Date.now() / 1000);
 const signature = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
 
@@ -44,8 +47,12 @@ const res = await fetch(`${base}/api/circle/broadcast`, {
 }).catch((error) => ({ ok: false, status: 0, json: async () => ({ reason: error instanceof Error ? error.name : 'network' }) }));
 
 const result = await res.json().catch(() => ({}));
-const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, note, missing, lateBy, reason } = result ?? {};
-console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, note, missing, lateBy, reason }));
+const { readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, note, missing, lateBy, announced, waiting, reason } = result ?? {};
+console.log(JSON.stringify({ http: res.status, readId, status, rehearsal, recipients, delivered, failed, blocked, skipped, note, missing, lateBy, announced, waiting, reason }));
+if (status === 'off') {
+  console.log('circle-read: reads for connected accounts are switched off on the app (ACCOUNT_READS_ENABLED) - nothing sent.');
+  process.exit(0);
+}
 if (res.status === 503 && (reason === 'not_configured' || reason === 'no_bot')) {
   console.log(`::warning::circle-read: the app says the circle is not switched on (${reason}) - nothing sent.`);
   process.exit(0);

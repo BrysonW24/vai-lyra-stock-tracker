@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+const { client } = vi.hoisted(() => ({ client: vi.fn().mockResolvedValue(null) }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: client }));
+
+const { alertsNow, getHomeAccount, getTelegramConnected } = await import('@/lib/home-account');
+const { alertsLine } = await import('@/components/simple/SimpleAlerts');
+
+const row = (symbol: string, over: Partial<{ target_price: number | null; movement_alert_pcts: number[] | null; move_steps_already_past: number[] | null }> = {}) => ({
+  symbol,
+  target_price: null,
+  movement_alert_pcts: [],
+  ...over,
+});
+const now = new Date('2026-12-15T00:00:00Z');
+
+describe('Your alerts: the names an alert would go out for now', () => {
+  it('keeps a name with the default 20% move still ahead after the smaller sizes have passed', () => {
+    const watched = row('AMD', { movement_alert_pcts: null, move_steps_already_past: [-15, -10, -5, 5, 10, 15] });
+    expect(alertsNow([watched], null, [], now)).toEqual({ state: 'on', names: 1 });
+  });
+
+  it('counts each name once, by a level or a move step, with no saved steps meaning the default ones', () => {
+    const rows = [
+      row('TXN', { target_price: 170 }),
+      row('NVDA', { movement_alert_pcts: [-5, 5] }),
+      row('NVDA', { target_price: 100 }),
+      row('DEFAULT', { movement_alert_pcts: null }),
+      row('NONE'),
+      row('PAST', { movement_alert_pcts: [5], move_steps_already_past: [5] }),
+    ];
+    expect(alertsNow(rows, null, [], now)).toEqual({ state: 'on', names: 3 });
+  });
+
+  it('follows the reader switching a kind off, and a name muted until later', () => {
+    const rows = [row('TXN', { target_price: 170 }), row('NVDA', { movement_alert_pcts: [5] })];
+    expect(alertsNow(rows, { level_alerts: false }, [], now)).toEqual({ state: 'on', names: 1 });
+    expect(alertsNow(rows, { level_alerts: false, watchlist_movement_alerts: false }, [], now)).toEqual({ state: 'on', names: 0 });
+    const mutes = [
+      { symbol: 'TXN', is_muted: true, muted_until: '2026-12-20T00:00:00Z' },
+      { symbol: 'NVDA', is_muted: true, muted_until: '2026-12-01T00:00:00Z' },
+    ];
+    expect(alertsNow(rows, null, mutes, now)).toEqual({ state: 'on', names: 1 });
+  });
+
+  it('says off or muted for the whole account, never a count that is not sent', () => {
+    const rows = [row('TXN', { target_price: 170 })];
+    expect(alertsLine(alertsNow(rows, { alerts_enabled: false }, [], now))).toBe('Off for every name');
+    expect(alertsLine(alertsNow(rows, { mute_all: true }, [], now))).toBe('Muted for every name');
+    expect(alertsLine(alertsNow(rows, { alert_mode: 'muted' }, [], now))).toBe('Muted for every name');
+    expect(alertsLine(alertsNow(rows, null, [], now))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow([], null, [], now))).toBe('No alerts on yet');
+  });
+
+  it('counts only after an account snooze ends, using the send time even across time zones', () => {
+    const rows = [row('TXN', { target_price: 170 })];
+    const prefs = { muted_until: '2026-12-15T11:01:00+11:00' };
+    expect(alertsLine(alertsNow(rows, prefs, [], now))).toBe('Muted for every name');
+    expect(alertsLine(alertsNow(rows, prefs, [], new Date('2026-12-15T00:01:00Z')))).toBe('On for 1 name');
+    expect(alertsLine(alertsNow(rows, { muted_until: 'bad' }, [], now))).toBe('On for 1 name');
+  });
+
+  it('reads only the verified Telegram channel for Updates, withholding the offer on failure', async () => {
+    const result = vi.fn().mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ id: 'chat' }] }).mockResolvedValueOnce({ error: {} });
+    const eq = vi.fn().mockReturnThis();
+    const from = vi.fn().mockReturnValue({ select: vi.fn().mockReturnThis(), eq, limit: result });
+    const session = { auth: { getUser: async () => ({ data: { user: { id: 'reader' } } }) }, from };
+    client.mockResolvedValueOnce(session).mockResolvedValueOnce(session).mockResolvedValueOnce(session);
+    expect(await getTelegramConnected()).toBe(false);
+    expect(await getTelegramConnected()).toBe(true);
+    expect(await getTelegramConnected()).toBeNull();
+    expect(from.mock.calls).toEqual(Array(3).fill(['notification_channels']));
+    expect(eq.mock.calls.slice(0, 4)).toEqual([['user_id', 'reader'], ['channel_type', 'telegram'], ['is_active', true], ['is_verified', true]]);
+  });
+
+  it('claims nothing without an account to read', async () => {
+    expect(await getHomeAccount()).toEqual({ telegramConnected: null, alerts: null });
+    expect(await getTelegramConnected()).toBeNull();
+  });
+});

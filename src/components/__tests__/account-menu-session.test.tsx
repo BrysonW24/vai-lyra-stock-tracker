@@ -32,7 +32,12 @@ describe('account menu', () => {
     await waitFor(() => expect(screen.getByText('Not signed in')).toBeTruthy());
     expect(screen.queryByText('Signed in')).toBeNull();
     expect(screen.queryByText('Sign out')).toBeNull();
-    expect(screen.getByText('Create a free account')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Not signed in' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe('/auth/signup');
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
+    expect(screen.getByRole('menuitem', { name: 'Account' }).getAttribute('href')).toBe('/account');
+    expect(screen.getAllByRole('menuitem', { name: 'Take the tour' })).toHaveLength(1);
+    expect(screen.queryByText('Demo tour')).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Your Activity' }).getAttribute('href')).toBe('/usage');
   });
 

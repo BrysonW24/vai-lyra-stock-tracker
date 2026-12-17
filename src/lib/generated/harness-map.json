@@ -238,10 +238,12 @@
       "section": "The circle (Lyra on Telegram for a few invited friends: private AI chat on the free pool, twice-daily world reads, feedback to the owner - Redis only, no paid key) and the world board (Asia, Europe, the US and Australia from Yahoo daily closes, the tech pulse, Finnhub headlines and IPOs)",
       "paths": [
         "src/lib/circle/",
+        "src/app/telegram/",
         "src/lib/world/",
         "src/app/api/circle/",
         "scripts/circle-read.mjs",
-        ".github/workflows/circle-reads.yml"
+        ".github/workflows/circle-reads.yml",
+        ".github/workflows/account-reads.yml"
       ],
       "chains": [
         "ai-quality",
@@ -335,6 +337,7 @@
         "src/lib/notifications/",
         "src/lib/push/",
         "src/lib/alert-prefs.ts",
+        "src/lib/alerts-control.ts",
         "src/lib/alert-health.ts",
         "src/lib/timezone.ts",
         "contracts/"
@@ -487,6 +490,7 @@
         "src/lib/market-context-live.ts",
         "src/lib/small-cap-lifecycle.ts",
         "src/lib/small-cap-research.ts",
+        "src/lib/small-caps-view.ts",
         "src/lib/research-as-of.ts",
         "src/lib/smart-money.ts",
         "src/lib/smart-money-live.ts",
@@ -789,6 +793,8 @@
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",
         "src/lib/command-layout.ts",
+        "src/lib/home-account.ts",
+        "src/lib/home-words.ts",
         "src/lib/education.ts",
         "src/lib/flags.ts",
         "src/lib/focus-trap.ts",
@@ -816,7 +822,11 @@
         "src/lib/not-available.ts",
         "src/lib/figures/",
         "src/lib/tap.ts",
-        "src/lib/scan-coverage.ts"
+        "src/lib/scan-coverage.ts",
+        "src/lib/sentences.ts",
+        "src/lib/group-names.ts",
+        "src/lib/how-it-works-links.ts",
+        "src/lib/ticker-screen.ts"
       ],
       "chains": [
         "ux-surface"
@@ -858,9 +868,9 @@
   ],
   "gates": [
     {
-      "name": "Version bump",
+      "name": "Release record",
       "command": "npm run check:version",
-      "enforces": "shippable change => RELEASES entry; package.json/version.ts/CHANGELOG.md lockstep; a moved version must move UP vs origin/main (two agent sessions share one tree - the version counter has no lock). Judges the version in the COMMITS BEING PUSHED, not the working tree. Test files are exempt (they ship nothing).",
+      "enforces": "shippable change => a release note (release-notes/<branch>.json) or a RELEASES entry from npm run release:stamp; a waiting note is valid and is never dropped unreleased; a Production build refuses while one waits (prebuild); package.json/version.ts/CHANGELOG.md lockstep; a moved version must move UP vs origin/main (two agent sessions share one tree - the version counter has no lock). Judges the version in the COMMITS BEING PUSHED, not the working tree. Test files are exempt (they ship nothing).",
       "runsIn": "pre-push hook + CI version-guard"
     },
     {
@@ -942,7 +952,7 @@
     {
       "title": "Layer 2 - Git hooks + CI",
       "items": [
-        "Pre-push hook (.githooks/pre-push, wired by npm install via the prepare script): blocks any push that changes shippable code (src/supabase/workers/ public/content/sql/contracts) without a version bump. Emergency bypass VD_SKIP_VERSION=1 exists; normal flow never uses it.",
+        "Pre-push hook (.githooks/pre-push, wired by npm install via the prepare script): blocks any push that changes shippable code (src/supabase/workers/ public/content/sql/contracts) without a release note or a version bump. Emergency bypass VD_SKIP_VERSION=1 exists; normal flow never uses it.",
         "CI (.github/workflows/ci.yml) on every push/PR: version-guard (server-side, so the local hook cannot be dodged), type-check (strict TS, no any), lint, Vitest, production build, pytest, and the parity/coverage gates. A change that touches only notes folders (the paths-ignore list in that file) skips the run; root docs and docs/ do not.",
         "Actions are pinned to commit SHAs with the release in a comment (Dependabot moves both). circle-reads.yml, free-daily-read.yml and model-bakeoff.yml still use tags."
       ]
@@ -987,8 +997,8 @@
     "Start: npm run doctor, git status --short (another agent may share this live",
     "Work through the owning chain: find your section in",
     "Execute, don't advise: chains end with shipped, verified work. Placeholder copy,",
-    "Explain: every ship carries a RELEASES entry a user can understand, and a",
+    "Explain: every ship carries a release note a user can understand, and a",
     "Never bypass: no VD_SKIP_VERSION, no --no-verify, no deleted eval case to go",
-    "Finish: all gates green, version bumped (RELEASES -> npm run release ->"
+    "Finish: all gates green, release note written (release-notes/<branch>.json;"
   ]
 }

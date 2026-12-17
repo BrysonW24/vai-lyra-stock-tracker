@@ -1,6 +1,7 @@
 'use client';
 
-import { SampleNote } from '@/components/SampleNote';
+import { Action, ListCard } from '@/components/ScreenKit';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -42,8 +43,8 @@ const MOVE_TONE: Record<InvestorAction, string> = {
 
 function formatUsdM(amount?: number): string | null {
   if (amount === undefined) return null;
-  if (amount >= 1000) return `$${(amount / 1000).toFixed(1)}B`;
-  return `$${Math.round(amount)}M`;
+  if (amount >= 1000) return `US$${(amount / 1000).toFixed(1)}B`;
+  return `US$${Math.round(amount)}M`;
 }
 
 function SectionTitle({ title, meta }: { title: string; meta?: string }) {
@@ -106,143 +107,55 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
   const sortedEvents = [...events].sort((a, b) => b.date.localeCompare(a.date));
   const themeSymbols = new Set(companies.map((c) => c.symbol));
 
-  const scoreTiles: { label: string; value: number; tone: string }[] = [
-    { label: 'Confidence', value: theme.confidence, tone: 'text-ink' },
-    { label: 'Momentum', value: theme.momentum, tone: 'text-ink' },
-    { label: 'Capital flow', value: theme.capitalFlow, tone: 'text-ink' },
-    { label: 'Policy', value: theme.policySupport, tone: 'text-ink' },
-    { label: 'Small-cap opp', value: theme.smallCapOpportunity, tone: 'text-ink' },
-    { label: 'Crowding risk', value: theme.crowdingRisk, tone: theme.crowdingRisk >= 60 ? 'text-negative-soft' : 'text-ink' },
+  const scoreTiles = [
+    { label: 'Price momentum', value: theme.momentum },
+    { label: 'Capital going in', value: theme.capitalFlow },
+    { label: 'Policy support', value: theme.policySupport },
+    { label: 'Room for small companies', value: theme.smallCapOpportunity },
+    { label: 'Crowding', value: theme.crowdingRisk, risk: true },
+    { label: 'News', value: theme.newsVelocity },
   ];
-
   return (
-    <div className="space-y-3">
-      <SampleNote label="Written research, not a live feed">
-        This dossier was written up to {RESEARCH_AS_OF}. Its scores run 0 to 100. Only the momentum part of a company score comes from the scanner.
-      </SampleNote>
-      {/* a) Header */}
-      <section className="terminal-panel rounded-panel p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-lg leading-none">{theme.emoji}</span>
-          <h1 className="text-sm font-semibold text-ink">{theme.name}</h1>
-          <div className="ml-auto flex flex-wrap gap-1">
-            <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${MATURITY_TONE[theme.maturity]}`}>
-              {theme.maturity}
-            </span>
-            <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-2">
-              {theme.horizon}
-            </span>
-          </div>
-        </div>
-        <p className="mt-2 text-sm leading-snug text-ink-title">{theme.thesis}</p>
-        <p className="mt-1.5 text-[11px] max-md:text-xs leading-snug text-ink-2">{theme.thesisLong}</p>
+    <div className="min-w-0 space-y-[12px]">
+      <PageHeader title={theme.name} sub={`${companies.length} companies · ${theme.horizon}`} backHref="/themes" />
+      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
+        <span className={`rounded border px-2 py-1 capitalize ${MATURITY_TONE[theme.maturity]}`}>{theme.maturity}</span>
+        <span>Confidence {theme.confidence}/100</span>
+      </div>
+      <p role="note" className="rounded-control bg-blue-tint px-3 py-2 text-xs text-ink-2">
+        This dossier was written up to {RESEARCH_AS_OF}. Its scores run 0 to 100.
+        <br />Only company momentum can come from the scanner.
+      </p>
+      <section className="terminal-panel rounded-card p-[16px]">
+        <h2 className="text-body font-semibold text-ink">The idea</h2>
+        <p className="mt-1 text-sub text-ink-2">{theme.thesis}</p>
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sub font-medium text-blue-info">More about the idea</summary>
+          <p className="text-sub text-ink-2">{theme.thesisLong}</p>
+        </details>
       </section>
-
-      {/* b) Score strip */}
-      <section className="grid grid-cols-2 gap-1.5 md:grid-cols-6">
+      <section className="terminal-panel grid grid-cols-2 gap-x-5 gap-y-2 rounded-card p-[16px] md:grid-cols-6">
+        <h2 className="col-span-full text-body font-semibold text-ink">How it scores</h2>
         {scoreTiles.map((tile) => (
-          <div className="terminal-panel rounded-panel p-2" key={tile.label}>
-            <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{tile.label}</p>
-            <p className={`mt-0.5 font-mono text-sm font-semibold md:text-base ${tile.tone}`}>{tile.value}</p>
+          <div key={tile.label} className="col-span-2 flex items-center gap-3 text-sub md:col-span-3">
+            <span className="min-w-0 flex-1 break-words text-ink-2">{tile.label}</span>
+            <span aria-hidden className="h-[6px] w-1/4 overflow-hidden rounded-full bg-well">
+              <span className={`block h-full rounded-full ${tile.risk ? 'bg-ink-3' : 'bg-blue'}`} style={{ width: `${tile.value}%` }} />
+            </span>
+            <span className="w-8 text-right font-mono font-semibold text-ink">{tile.value}</span>
           </div>
         ))}
+        <p className="col-span-full text-xs text-ink-3">Higher crowding means more people already share this view.</p>
       </section>
-
-      {/* c) Why now + falsifier */}
-      <section className="grid gap-1.5 sm:grid-cols-2">
-        <div className="terminal-panel rounded-panel p-2.5">
-          <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-positive">Why now</p>
-          <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-title">{theme.whyNow}</p>
-        </div>
-        <div className="terminal-panel rounded-panel border border-negative/40 p-2.5">
-          <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-negative-soft">What would prove this wrong</p>
-          <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-title">{theme.falsifier}</p>
-        </div>
-      </section>
-
-      {/* d) Bottlenecks */}
-      <section className="terminal-panel rounded-panel p-2.5">
-        <SectionTitle title="Physical bottlenecks" meta={`${theme.bottlenecks.length}`} />
-        <div className="mt-1.5 flex flex-wrap gap-1">
-          {theme.bottlenecks.map((b) => (
-            <span key={b} className="rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-accent">
-              {b}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      {/* e) Supply chain */}
-      <section className="terminal-panel rounded-panel p-3">
-        <SectionTitle title="Supply chain" meta={`${sortedNodes.length} nodes · layer 1 = demand end`} />
-        <div className="mt-2 space-y-1.5">
-          {sortedNodes.length === 0 && <p className="text-[10px] max-md:text-xs text-ink-3">No supply-chain nodes mapped for this theme yet.</p>}
-          {sortedNodes.map((node) => {
-            const open = openNode === node.id;
-            return (
-              <div key={node.id} className="overflow-hidden rounded-cell border border-line bg-panel-deep">
-                <button
-                  type="button"
-                  onClick={() => setOpenNode(open ? null : node.id)}
-                  aria-expanded={open}
-                  className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-panel max-md:min-h-11"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-blue-deep bg-blue-tint font-mono text-[10px] max-md:text-xs font-semibold text-pending">
-                      {node.layer}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <p className="text-[12px] font-semibold text-ink">{node.name}</p>
-                        {node.bottleneck >= 70 && (
-                          <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.08em] text-accent">
-                            Bottleneck
-                          </span>
-                        )}
-                      </div>
-                      {!open && <p className="text-[10px] max-md:text-xs text-ink-3">{node.description}</p>}
-                    </div>
-                  </div>
-                  <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
-                </button>
-                {open && (
-                  <div className="space-y-2 border-t border-line px-2.5 py-2">
-                    <p className="text-[10px] max-md:text-xs leading-snug text-ink-3">{node.description}</p>
-                    <DetailBlock label="Why it matters" body={node.whyItMatters} tone="text-pending" />
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <MiniBar label="Scarcity" value={node.scarcity} color="var(--lyra-blue-info)" />
-                      <MiniBar label="Bottleneck" value={node.bottleneck} color="var(--lyra-accent)" />
-                      <MiniBar label="Pricing power" value={node.pricingPower} color="var(--lyra-positive)" />
-                    </div>
-                    {node.commodities.length > 0 && (
-                      <div>
-                        <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Commodities</p>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {node.commodities.map((c) => (
-                            <span key={c} className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2">
-                              {c}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {node.risks.length > 0 && (
-                      <div>
-                        <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-negative-soft">Risks</p>
-                        <RiskList risks={node.risks} />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {theme.bottlenecks.length > 0 && (
+        <ListCard title="Bottlenecks">
+          {theme.bottlenecks.map((name) => <li key={name} className="border-b border-line py-2 text-sub text-ink-2 last:border-0">{name}</li>)}
+        </ListCard>
+      )}
 
       {/* f) Companies */}
       <section className="terminal-panel rounded-panel p-3">
-        <SectionTitle title="Companies" meta={`${companies.length} ranked`} />
+        <SectionTitle title="Top companies" meta={`${companies.length} ranked`} />
         <div className="mt-2 space-y-1.5">
           {companies.length === 0 && <p className="text-[10px] max-md:text-xs text-ink-3">No companies mapped to this theme yet.</p>}
           {companies.map((company) => {
@@ -256,9 +169,9 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-panel max-md:min-h-11"
                 >
                   <div className="flex min-w-0 items-center gap-1.5 max-md:flex-wrap">
-                    <TickerLogo symbol={company.symbol} companyName={company.name} size={13} />
+                    <TickerLogo symbol={company.symbol} companyName={company.name} size={28} drawn />
                     <span className="shrink-0 font-mono text-[11px] max-md:text-xs font-semibold text-ink">{company.symbol}</span>
-                    <span className="min-w-0 text-[10px] max-md:text-xs text-ink-3 max-md:basis-full">{company.name}</span>
+                    <span className="min-w-0 break-words text-sub text-ink-3 max-md:basis-full">{company.name}</span>
                     <span className="hidden shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2 sm:inline">
                       {SIZE_LABEL[company.sizeBucket]}
                     </span>
@@ -319,6 +232,87 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
         </div>
       </section>
 
+      <Action quiet wide href={`/supply-chain?theme=${theme.slug}`}>See who supplies whom</Action>
+      {/* c) Why now + falsifier */}
+      <section className="grid gap-1.5 sm:grid-cols-2">
+        <div className="terminal-panel rounded-panel p-2.5">
+          <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-positive">Why now</p>
+          <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-title">{theme.whyNow}</p>
+        </div>
+        <div className="terminal-panel rounded-panel border border-negative/40 p-2.5">
+          <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-negative-soft">What would prove this wrong</p>
+          <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-title">{theme.falsifier}</p>
+        </div>
+      </section>
+
+      {/* e) Supply chain */}
+      <section className="terminal-panel rounded-panel p-3">
+        <SectionTitle title="Supply chain" meta={`${sortedNodes.length} nodes · layer 1 = demand end`} />
+        <div className="mt-2 space-y-1.5">
+          {sortedNodes.length === 0 && <p className="text-[10px] max-md:text-xs text-ink-3">No supply-chain nodes mapped for this theme yet.</p>}
+          {sortedNodes.map((node) => {
+            const open = openNode === node.id;
+            return (
+              <div key={node.id} className="overflow-hidden rounded-cell border border-line bg-panel-deep">
+                <button
+                  type="button"
+                  onClick={() => setOpenNode(open ? null : node.id)}
+                  aria-expanded={open}
+                  className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-panel max-md:min-h-11"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-blue-deep bg-blue-tint font-mono text-[10px] max-md:text-xs font-semibold text-pending">
+                      {node.layer}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <p className="text-[12px] font-semibold text-ink">{node.name}</p>
+                        {node.bottleneck >= 70 && (
+                          <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.08em] text-accent">
+                            Bottleneck
+                          </span>
+                        )}
+                      </div>
+                      {!open && <p className="text-[10px] max-md:text-xs text-ink-3">{node.description}</p>}
+                    </div>
+                  </div>
+                  <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+                </button>
+                {open && (
+                  <div className="space-y-2 border-t border-line px-2.5 py-2">
+                    <p className="text-[10px] max-md:text-xs leading-snug text-ink-3">{node.description}</p>
+                    <DetailBlock label="Why it matters" body={node.whyItMatters} tone="text-pending" />
+                    <div className="grid gap-1.5 sm:grid-cols-3">
+                      <MiniBar label="Scarcity" value={node.scarcity} color="var(--lyra-blue-info)" />
+                      <MiniBar label="Bottleneck" value={node.bottleneck} color="var(--lyra-accent)" />
+                      <MiniBar label="Pricing power" value={node.pricingPower} color="var(--lyra-positive)" />
+                    </div>
+                    {node.commodities.length > 0 && (
+                      <div>
+                        <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Commodities</p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {node.commodities.map((c) => (
+                            <span key={c} className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2">
+                              {c}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {node.risks.length > 0 && (
+                      <div>
+                        <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-negative-soft">Risks</p>
+                        <RiskList risks={node.risks} />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* g) Capital events */}
       <section className="terminal-panel rounded-panel p-3">
         <SectionTitle title="Capital events" meta={`${sortedEvents.length} tracked · newest first`} />
@@ -340,6 +334,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   {amount && <span className="ml-auto shrink-0 font-mono text-[10px] max-md:text-xs font-semibold text-positive">{amount}</span>}
                 </div>
                 <p className="mt-1 text-[10px] max-md:text-xs leading-snug text-ink-2">{event.summary}</p>
+                <p className="mt-1 text-xs text-ink-3">{event.sourceName}</p>
               </div>
             );
           })}

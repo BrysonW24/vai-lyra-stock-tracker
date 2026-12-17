@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ALERT_MODES, readAccountSnooze, useAlertPrefs } from '@/lib/alert-prefs';
+import { readAccountSnooze, useAlertPrefs } from '@/lib/alert-prefs';
+import { alertsChoiceEntry } from '@/lib/alerts-control';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /** Fired when the badge is tapped, so the account (gecko) menu opens to the controls. */
@@ -11,15 +12,18 @@ export const OPEN_ACCOUNT_MENU_EVENT = 'lyra:account-menu-open';
 const READ_EVERY_MS = 30_000;
 
 /**
- * Header badge showing the current alert mode (Live, Quiet, Custom) so you can see at a glance
- * that alerts are live. Tapping it opens the account (gecko) menu, where the mode controls live.
+ * Header badge saying at a glance whether alerts are on. Tapping it opens the account (gecko) menu,
+ * where the Alerts control lives (On, Quiet hours, Muted - src/lib/alerts-control.ts).
+ *
+ * "Alerts on" covers On and Quiet hours alike: quiet hours hold alerts overnight, they do not stop
+ * them, so a pill saying "Quiet hours" at noon would mislead. The tooltip names the choice.
  *
  * Alerts being off is a choice, not a fault (audit V4-011): it reads "Alerts off" in the same
  * neutral grey in both themes, with no red dot, and the tooltip says how to turn them on.
  */
 export function AlertStatusBadge() {
   const soloMode = !isSupabaseConfigured();
-  const { prefs, activeMode, statusLabel, isMuted, tempMuted } = useAlertPrefs();
+  const { prefs, statusLabel, isMuted, tempMuted, important } = useAlertPrefs();
   // An account with no chosen mode sends no single-stock pings: neutral, not Live green.
   const unset = !prefs.modeChosen && !isMuted;
   // Until the account answers, the device default (Live) is a guess, not a fact: stay neutral.
@@ -100,7 +104,9 @@ export function AlertStatusBadge() {
   // A phone gets a full 44px tap target and a little more room; the pill keeps its size from 640px up.
   const pill = 'flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:px-2.5 sm:max-xl:min-h-11';
   const quiet = 'border-line-strong bg-panel text-ink-2';
-  const meta = unset || pending ? { dot: '#8b93a1', tone: quiet } : (ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0]);
+  const meta = unset || pending ? { dot: '#8b93a1', tone: quiet } : alertsChoiceEntry('on');
+  const word = unset ? 'Not set' : 'Alerts on';
+  const choiceText = unset ? 'Not set' : `${statusLabel}${important ? ', only the important ones' : ''}`;
 
   if (soloMode) {
     return (
@@ -160,7 +166,7 @@ export function AlertStatusBadge() {
       <button
         type="button"
         onClick={onTap}
-        title={pending ? `Alerts: ${whyText}` : `Alerts: ${statusLabel} - tap to change`}
+        title={pending ? `Alerts: ${whyText}` : `Alerts: ${choiceText} - tap to change`}
         className={`${pill} ${meta.tone}`}
       >
         <span className="relative flex h-1.5 w-1.5">
@@ -169,7 +175,7 @@ export function AlertStatusBadge() {
           )}
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: meta.dot }} />
         </span>
-        <span className="max-[359px]:sr-only">{pending ? 'Alerts' : statusLabel}</span>
+        <span className="max-[359px]:sr-only">{pending ? 'Alerts' : word}</span>
       </button>
       {pending && reason && (
         <span role="status" className="absolute right-0 top-full z-50 mt-1 w-56 rounded-cell border border-line-strong bg-panel px-2 py-1.5 text-xs text-ink-2 shadow-lg">

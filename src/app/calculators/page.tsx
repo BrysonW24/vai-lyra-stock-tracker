@@ -1,5 +1,5 @@
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { CalculatorsView } from '@/components/calculators/CalculatorsView';
 import { getDashboardData } from '@/lib/data';
 
@@ -10,7 +10,7 @@ export default async function CalculatorsPage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Calculators</PageHeading>
+      <div className="mb-3"><PageHeader title="Calculators" sub="Explore returns, income and risk." /></div>
       <CalculatorsView />
     </AppShell>
   );

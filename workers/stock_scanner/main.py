@@ -119,6 +119,24 @@ def _may_use_operator_chat(user_id: str | None, settings) -> bool:
     return not user_id or user_id == settings.default_user_id
 
 
+def _added_at(alert_type: str, payload: dict) -> dict:
+    """A watched name's move is counted from when it was added: removing and adding it again sets a
+    new add-time price, so what was told before that is about a different price."""
+    added = payload.get("added_at") if alert_type.startswith("watchlist_price_move_") else None
+    return {"not_before": added} if added else {}
+
+
+def _keyed_for_this_add(repository, decision):
+    """The router tells a dedupe key once, for ever. A step told before this add gets the add time
+    in its key, so it can be told again; every other step keeps the key it always had."""
+    added = _added_at(decision.alert_type, decision.payload).get("not_before")
+    key = decision.payload.get("dedupe_key")
+    if not added or not decision.user_id or not key or not repository.told_before(decision.user_id, key, added):
+        return decision
+    stamp = int(datetime.fromisoformat(added.replace("Z", "+00:00")).timestamp())
+    return replace(decision, payload={**decision.payload, "dedupe_key": f"{key}:{stamp}"})
+
+
 def _send_and_log_alert(
     repository: SupabaseRepository,
     signal_id: str | None,
@@ -134,7 +152,7 @@ def _send_and_log_alert(
     chat_id: str | None = None,
     silent: bool = False,
 ) -> int:
-    if repository.recently_alerted(decision_symbol, alert_type, cooldown_hours, user_id=user_id):
+    if repository.recently_alerted(decision_symbol, alert_type, cooldown_hours, user_id=user_id, **_added_at(alert_type, payload)):
         # The earlier implementation inserted a new "skipped" row every scan. That both bloated
         # stock_alerts and refreshed the cooldown timestamp indefinitely. A duplicate is already
         # evidenced by the original sent row; keep the worker log, not another DB row.
@@ -270,6 +288,8 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
     except Exception as exc:  # noqa: BLE001 - this read only chooses the sound
         LOGGER.warning("Quiet hours could not be read: %s", type(exc).__name__)
         quiet_prefs = {}
+    if quiet_prefs.get("frequency") == "briefings_only":
+        return 0
     return _send_and_log_alert(
         repository, signal_id, ticker, signal, decision.symbol, decision.alert_type,
         message, {"reason": decision.reason, **decision.payload}, decision.cooldown_hours, settings,
@@ -484,6 +504,7 @@ def main() -> None:
                     decision.alert_type,
                     decision.cooldown_hours,
                     user_id=decision.user_id,
+                    **_added_at(decision.alert_type, decision.payload),
                 ):
                     LOGGER.info("User alert deduped by cooldown: %s", decision.alert_type)
                     continue
@@ -519,6 +540,7 @@ def main() -> None:
                     message = f"{decision.alert_type.replace('_', ' ').title()}\n\n{decision.reason}\n\nNot financial advice."
 
                 if decision.user_id and settings.notification_dispatch_enabled:
+                    decision = _keyed_for_this_add(repository, decision)
                     dispatch_result = dispatch_notification(
                         settings,
                         user_id=decision.user_id,

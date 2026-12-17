@@ -30,18 +30,43 @@ test('phone and tablet top bar keep their search and 44px touch controls', async
   }
 });
 
-test('fine pointer desktop keeps compact controls and the full search hint', async ({ browser, baseURL }) => {
+test('Full desktop keeps compact controls and the full search hint', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 }, hasTouch: false });
   try {
-    await context.addCookies([{ name: 'lyra_onboarded', value: '1', domain: 'localhost', path: '/' }]);
+    await context.addCookies([
+      { name: 'lyra_onboarded', value: '1', domain: 'localhost', path: '/' },
+      { name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' },
+    ]);
     const page = await context.newPage();
     await page.goto('/');
     await expect(page.getByRole('textbox', { name: 'Search a ticker' })).toHaveAttribute('placeholder', 'Search a ticker - e.g. NVDA');
     expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
-    const wire = await page.getByRole('link', { name: 'Live Wire' }).boundingBox();
+    const wire = await page.getByRole('link', { name: 'Latest news' }).boundingBox();
     expect(wire?.height).toBeLessThan(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   } finally {
     await context.close();
   }
+});
+
+test('Simple desktop keeps the six daily destinations, search and account controls in one bar', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.addInitScript(() => localStorage.setItem('lyra.tourSeen', 'true'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const header = page.locator('header').first();
+  const search = header.getByRole('textbox', { name: 'Search a ticker' });
+  await expect(search).toHaveAttribute('placeholder', 'Search ticker');
+  const sections = header.getByRole('navigation', { name: 'Sections' });
+  const tabs = sections.locator('a, button');
+  await expect(tabs).toHaveText(['Home', 'Watchlist', 'Portfolio', 'Updates', 'Ask', 'Explore']);
+  const boxes = await tabs.evaluateAll((items) => items.map((item) => {
+    const { top, width, height } = item.getBoundingClientRect();
+    return { top, width, height };
+  }));
+  expect(boxes.every(({ top, width, height }) => top === boxes[0].top && width >= 44 && height >= 44)).toBe(true);
+  await header.getByRole('button', { name: 'Account menu' }).click({ timeout: 8000 });
+  await expect(page.getByRole('menuitem', { name: 'Latest news' })).toHaveAttribute('href', '/wire');
+  await expect(page.getByRole('button', { name: 'Full', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

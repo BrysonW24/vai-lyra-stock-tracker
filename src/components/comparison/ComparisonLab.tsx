@@ -42,6 +42,12 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   const scanned = data.signals;
   const bySymbol = useMemo(() => new Map(scanned.map((s) => [s.symbol, s])), [scanned]);
 
+  // An account must never pick up a different reader's device-only book.
+  const portfolioNames = () => {
+    const holdings = data.unavailable ? [] : data.mode === 'supabase' ? data.portfolio : loadLocalHoldings();
+    return [...new Set(holdings.map((holding) => holding.symbol.toUpperCase()).filter((symbol) => bySymbol.has(symbol)))].slice(0, 6);
+  };
+  const [portfolioMissing, setPortfolioMissing] = useState(false);
   const defaults = useMemo(() => scanned.slice(0, 3).map((s) => s.symbol), [scanned]);
   const [selected, setSelected] = useState<string[]>(defaults);
   const [metricKey, setMetricKey] = useState<MetricKey>('score');
@@ -49,10 +55,8 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
 
   // Smart default: if the user has a portfolio, compare the names Lyra scans.
   useEffect(() => {
-    const owned = loadLocalHoldings()
-      .map((h) => h.symbol)
-      .filter((s) => bySymbol.has(s));
-    if (owned.length > 0) setSelected(owned.slice(0, 6));
+    const owned = portfolioNames();
+    if (owned.length > 0) setSelected(owned);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -65,10 +69,8 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   };
   const removeTicker = (ticker: string) => setSelected((prev) => prev.filter((t) => t !== ticker));
   const usePortfolio = () => {
-    const owned = loadLocalHoldings()
-      .map((h) => h.symbol)
-      .filter((s) => bySymbol.has(s))
-      .slice(0, 6);
+    const owned = portfolioNames();
+    setPortfolioMissing(!owned.length);
     if (owned.length > 0) setSelected(owned);
   };
   const filteredTickers = scanned
@@ -82,19 +84,20 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
         {/* On a phone the button drops under the heading instead of squeezing it into a column narrower than one word. */}
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 max-md:flex-wrap">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Ticker selector</p>
-            <p className="mt-0.5 text-[10px] text-ink-2">Any name in the current scan - up to 6</p>
+            <p className="text-sub font-semibold text-ink">Ticker selector</p>
+            <p className="mt-0.5 text-xs text-ink-2">{selected.length} of 6 · Current scan</p>
           </div>
           <button
             type="button"
             onClick={usePortfolio}
-            className="shrink-0 rounded-cell border border-accent-border bg-accent-tint px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-accent transition hover:border-accent max-md:min-h-11 max-md:px-3 max-md:text-xs"
+            className="shrink-0 rounded-cell border border-accent-border bg-accent-tint px-2 py-1 text-xs font-semibold uppercase tracking-[0.1em] text-accent transition hover:border-accent max-md:min-h-11 max-md:px-3 max-md:text-xs"
           >
             Use my portfolio
           </button>
         </div>
 
         <div className="space-y-2 px-3 py-2.5">
+          {portfolioMissing && <p role="status" className="text-sub text-ink-2">No holdings match the current scan, so your selection is unchanged.</p>}
           {selected.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {selected.map((t) => (
@@ -103,7 +106,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
                   type="button"
                   onClick={() => removeTicker(t)}
                   title="Remove"
-                  className={`inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel-deep px-2 py-0.5 font-mono text-[11px] font-semibold text-ink max-md:min-h-11 max-md:px-3 max-md:text-xs transition hover:border-negative/50 ${TAP}`}
+                  className={`inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel-deep px-2 py-0.5 font-mono text-xs font-semibold text-ink max-md:min-h-11 max-md:px-3 max-md:text-xs transition hover:border-negative/50 ${TAP}`}
                 >
                   {t} <span className="text-ink-3">×</span>
                 </button>
@@ -113,22 +116,23 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
 
           <div>
             <input
+              aria-label="Add a scanned ticker"
               value={tickerSearch}
               onChange={(e) => setTickerSearch(e.target.value)}
               placeholder="Add a scanned ticker (e.g. NVDA)"
-              className="h-8 w-full rounded border border-line-strong bg-panel px-2 font-mono text-xs text-ink-title outline-none placeholder:text-ink-dim focus:border-blue-focus/50 max-md:h-11 max-md:text-base"
+              className="min-h-11 w-full rounded-control border border-line-strong bg-panel px-3 text-body text-ink-title outline-none placeholder:text-ink-3 focus:border-blue-focus/50 max-md:h-11 max-md:text-base"
             />
             {tickerSearch.trim().length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {filteredTickers.length === 0 ? (
-                  <span className="font-mono text-[10px] text-ink-3">Not in the current scan set</span>
+                  <span className="font-mono text-xs text-ink-3">Not in the current scan set</span>
                 ) : (
                   filteredTickers.slice(0, 8).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => addTicker(t)}
-                      className="inline-flex items-center rounded-full border border-line bg-ground px-2 py-0.5 font-mono text-[11px] text-ink-3 transition hover:text-ink-title max-md:min-h-11 max-md:px-3 max-md:text-xs"
+                      className="inline-flex items-center rounded-full border border-line bg-ground px-2 py-0.5 font-mono text-xs text-ink-3 transition hover:text-ink-title max-md:min-h-11 max-md:px-3 max-md:text-xs"
                     >
                       + {t}
                     </button>
@@ -149,16 +153,17 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
           {/* Metric switcher */}
           <section className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Metric</p>
+              <p className="text-sub font-semibold text-ink">Compare by</p>
             </div>
             <div className="flex flex-wrap gap-2 px-4 py-3">
               {METRICS.map((m) => (
                 <button
                   key={m.key}
+                  aria-pressed={metricKey === m.key}
                   onClick={() => setMetricKey(m.key)}
-                  className={`whitespace-nowrap rounded-cell border px-2.5 py-1.5 text-[11px] font-semibold transition max-md:min-h-11 max-md:text-xs ${
+                  className={`min-h-11 rounded-control border px-3 text-sub font-semibold transition ${
                     metricKey === m.key
-                      ? 'border-line-strong bg-panel-deep text-accent'
+                      ? 'border-blue bg-blue-tint text-blue-info'
                       : 'border-line bg-ground text-ink-3 hover:text-ink-title'
                   }`}
                 >
@@ -166,7 +171,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
                 </button>
               ))}
             </div>
-            <p className="border-t border-line px-4 py-2 text-[10px] leading-relaxed text-ink-3">
+            <p className="border-t border-line px-4 py-2 text-xs leading-relaxed text-ink-3">
               <span className="text-ink-2">{metric.label}</span> - {metric.explain}.
             </p>
           </section>
@@ -177,7 +182,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
           {/* Comparison table - the full real read per name */}
           <ComparisonTable rows={rows} />
 
-          <p className="px-1 font-mono text-[10px] leading-snug text-ink-dim">
+          <p className="px-1 font-mono text-xs leading-snug text-ink-3">
             Latest scan values only. Lyra records no per-ticker intraday history yet, so nothing here is a
             time series - and none is invented. Research only, never advice.
           </p>
@@ -202,7 +207,7 @@ function MetricBars({ rows, metric }: { rows: SignalRow[]; metric: MetricDef }) 
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="border-b border-line px-4 py-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{metric.label} - current scan</p>
+        <p className="text-sub font-semibold text-ink">{metric.label} - current scan</p>
         <p className="mt-1 text-xs text-ink-2">Measured values from the latest scan, ranked.</p>
       </div>
       <div className="space-y-2 px-4 py-3">
@@ -248,7 +253,7 @@ function ComparisonTable({ rows }: { rows: SignalRow[] }) {
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="border-b border-line px-4 py-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Side by side</p>
+        <p className="text-sub font-semibold text-ink">Side by side</p>
         <p className="mt-1 text-xs text-ink-2">Every metric the engine computed this scan. # stays the score rank when you sort the table.</p>
       </div>
 
@@ -299,7 +304,7 @@ function ComparisonTable({ rows }: { rows: SignalRow[] }) {
           <div className="grid grid-cols-[72px_1fr] gap-3 px-3 py-3" key={s.symbol}>
             <div>
               <p className="font-mono text-lg font-semibold text-ink">{s.symbol}</p>
-              <p className="font-mono text-[10px] text-ink-3">#{i + 1}</p>
+              <p className="font-mono text-xs text-ink-3">#{i + 1}</p>
             </div>
             <div className="min-w-0 space-y-1 font-mono tabular-nums">
               <p className="flex justify-between text-xs text-ink-title">

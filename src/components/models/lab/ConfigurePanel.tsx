@@ -150,9 +150,9 @@ export function ConfigurePanel({
   return (
     <section className="terminal-panel rounded-2xl p-4">
       <header>
-        <h1 className="flex items-center gap-2 text-lg font-semibold text-ink-title">
-          <FlaskConical size={17} className="text-blue-info" /> Model Lab
-        </h1>
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-title">
+          <FlaskConical size={17} className="text-blue-info" /> Choose a model
+        </h2>
         <p className="mt-1 text-[12px] leading-relaxed text-ink-2">
           Choose the question, define the search, watch Lyra investigate.
         </p>

@@ -40,6 +40,7 @@ const PUBLIC_FILES = new Set(['/manifest.webmanifest', '/sw.js']);
 
 function isPublicPath(pathname: string): boolean {
   return (
+    pathname === '/telegram' ||
     PUBLIC_FILES.has(pathname) ||
     PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     pathname.startsWith('/api')

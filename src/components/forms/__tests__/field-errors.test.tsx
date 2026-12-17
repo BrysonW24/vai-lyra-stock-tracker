@@ -38,17 +38,19 @@ describe('trade plan', () => {
 
   it('ties every label to its box', () => {
     plan();
-    for (const label of ['Symbol', /^Price you would buy at/, /^Price where you would get out/, /^Price you hope to sell at/, /^Money available/, /^Account risk if stop is hit/, /^Most in one name/]) {
+    expect(screen.getByRole('button', { name: /Change ticker, currently NVDA/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
+    for (const label of [ /^Price you would buy at/, /^Get out at/, /^Hope to sell at/, /^Money available/, /^At risk if the stop is hit/, /^Most in one name/]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
   });
 
   it('says a stop above the entry is on the wrong side, and does not call it "No stop set"', () => {
     plan();
-    const stop = type(/^Price where you would get out/, '250');
+    const stop = type(/^Get out at/, '250');
     expect(stop.getAttribute('aria-invalid')).toBe('true');
     expect(errorOf(stop)).toBe('A stop for a buy must be below the entry. Enter a lower price.');
-    expect(screen.queryByText('No stop set')).toBeNull();
+    expect(screen.queryByText(/No stop set/)).toBeNull();
     // No size or worst case is worked out from it.
     expect(screen.queryByText('Size')).toBeNull();
     expect(screen.getByText('One box needs fixing')).toBeTruthy();
@@ -56,12 +58,13 @@ describe('trade plan', () => {
 
   it('says a target below the entry is on the wrong side', () => {
     plan();
-    expect(errorOf(type(/^Price you hope to sell at/, '100'))).toBe('A target for a buy must be above the entry. Enter a higher price.');
+    expect(errorOf(type(/^Hope to sell at/, '100'))).toBe('A target for a buy must be above the entry. Enter a higher price.');
   });
 
   it('gives the range for risk and for max position, and sizes nothing outside it', () => {
     plan();
-    expect(errorOf(type(/^Account risk if stop is hit/, '150'))).toBe('Risk must be between 0.1 and 5%.');
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
+    expect(errorOf(type(/^At risk if the stop is hit/, '150'))).toBe('Risk must be between 0.1 and 5%.');
     expect(errorOf(type(/^Most in one name/, '-5'))).toBe('Max position must be between 1 and 100%.');
     expect(screen.getByText('2 boxes need fixing')).toBeTruthy();
     expect(screen.queryByText('Risk budget')).toBeNull();
@@ -70,17 +73,17 @@ describe('trade plan', () => {
   it('refuses a price of twenty 9s in a sentence', () => {
     plan();
     expect(errorOf(type(/^Price you would buy at/, '9'.repeat(20)))).toBe('That price is too large. Enter a price under 1,000,000.');
-    expect(screen.queryByText(/under one whole share/)).toBeNull();
+    expect(screen.queryByText(/No whole share fits/)).toBeNull();
   });
 
   it('shows the plan again, with no error left, once the boxes are right', () => {
     plan();
-    const stop = type(/^Price where you would get out/, '250');
+    const stop = type(/^Get out at/, '250');
     fireEvent.change(stop, { target: { value: '190' } });
     expect(stop.getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Size')).toBeTruthy();
-    expect(screen.getByText('Worst case (stop hit)')).toBeTruthy();
+    expect(screen.getByText('If the stop is hit')).toBeTruthy();
   });
 
   it('leaves an empty entry box as a prompt, not an error', () => {
@@ -95,7 +98,7 @@ describe('Solo profile', () => {
   const stored = () => JSON.parse(window.localStorage.getItem('lyra.account.profile') ?? 'null') as { email?: string } | null;
 
   it('gives the name and email boxes a 44px height on a phone, with or without an error', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const tall = (box: HTMLElement) => (box.getAttribute('class') ?? '').split(/\s+/).includes('max-sm:min-h-[44px]');
     expect(tall(screen.getByLabelText('Display name'))).toBe(true);
     expect(tall(screen.getByLabelText(/Email/))).toBe(true);
@@ -106,7 +109,7 @@ describe('Solo profile', () => {
   });
 
   it('does not save "not an email", shows no tick, and says what to type under the box', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const email = type(/Email/, 'not an email');
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(errorOf(email)).toBe('That does not look like an email address. Type it like name@example.com, or leave it empty.');
@@ -117,7 +120,7 @@ describe('Solo profile', () => {
   });
 
   it('clears the sentence when the box is edited and saves a real address', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     const email = type(/Email/, 'not an email');
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     fireEvent.change(email, { target: { value: 'sam@example.com' } });
@@ -128,7 +131,7 @@ describe('Solo profile', () => {
   });
 
   it('saves with the email left empty, and caps the name box', () => {
-    render(<AccountSettings section="account" />);
+    render(<AccountSettings section="profile" />);
     expect((screen.getByLabelText('Display name') as HTMLInputElement).maxLength).toBe(60);
     fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
     expect(stored()).not.toBeNull();

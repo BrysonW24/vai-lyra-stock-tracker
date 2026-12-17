@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Row 415 (second pass): Home's Dismiss buttons and the "All catalysts" link are 44px targets on a phone. */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
@@ -32,14 +32,17 @@ describe('Dismiss buttons on a phone', () => {
 });
 
 describe('the other Home targets', () => {
-  it('the getting-started banner dismiss is 44px on a phone and its text clears it', async () => {
+  it('the setup row can be put away, with 44px targets', async () => {
     window.localStorage.setItem('lyra.tourSeen', 'true');
-    const { container } = render(<GettingStartedBanner />);
-    await waitFor(() => expect(container.querySelector('button[aria-label="Dismiss"]')).toBeTruthy());
-    const cls = container.querySelector('button[aria-label="Dismiss"]')!.className;
-    expect(cls).toContain('h-11');
-    expect(cls).toContain('w-11');
-    expect(container.querySelector('div.min-w-0')!.className).toContain('pr-11');
+    render(<GettingStartedBanner />);
+    fireEvent.click(await screen.findByText('Finish setting up'));
+    const hide = screen.getByRole('button', { name: 'Hide this' });
+    expect(hide.className).toContain('min-h-11');
+    expect(screen.getByRole('link', { name: 'Set up Lyra' }).className).toContain('min-h-11');
+    fireEvent.click(hide);
+    expect(screen.queryByText('Finish setting up')).toBeNull();
+    expect(window.localStorage.getItem('lyra.gettingStartedDismissed')).toBe('true');
+    window.localStorage.removeItem('lyra.gettingStartedDismissed');
   });
 
   it('the rating prompt dismiss is 44px on a phone', async () => {

@@ -16,7 +16,7 @@
     "market_story": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The written market story" },
     "smart_money": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The Smart Money read of the headlines" },
     "circle_chat": { "runs": "app", "mode": "open", "allows": ["open"], "what": "Circle chat on Telegram" },
-    "circle_note": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The note on a circle read" },
+    "circle_note": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The note on a circle read, shared or written for one member" },
     "daily_read": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The evening read of the last US session" },
     "evening_briefing": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The evening briefing" },
     "content_review": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The nightly review of what the workers sent" }

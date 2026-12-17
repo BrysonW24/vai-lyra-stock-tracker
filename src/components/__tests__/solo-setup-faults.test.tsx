@@ -10,6 +10,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
+import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import type { SetupStatus } from '@/lib/setup-status';
 
@@ -67,8 +69,11 @@ describe('Solo setup', () => {
   });
 
   it('promises no firing on a build that sends nothing', () => {
-    const { container } = render(<AddWatchRuleForm />);
+    const { container } = render(<><AddWatchRuleForm /><WatchlistSource closeDay={null} soloMode /></>);
     expect(container.textContent).not.toMatch(/to fire|Triggers when/);
-    expect(container.textContent).toMatch(/sends no alerts/i);
+    // That Solo sends no alerts is said on How it works, where the line under the list leads.
+    const section = render(<HowLyraWorks />).container.querySelector('#watchlist-portfolio');
+    expect(section?.textContent).toMatch(/sends no alerts/i);
+    expect(section?.textContent).not.toMatch(/to fire|Triggers when/);
   });
 });

@@ -99,6 +99,7 @@ describe('the rest reach 44px on touch', () => {
   it('the /plan checkbox labels', () => {
     const symbols: PlanSymbolContext[] = [{ symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome: null }];
     render(<TradePlanCard symbols={symbols} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+    fireEvent.click(screen.getByRole('button', { name: /^Your limits/ }));
     const labels = [...document.querySelectorAll('input[type="checkbox"]')].map((box) => box.closest('label'));
     expect(labels.length).toBe(2);
     for (const label of labels) hasAll(label, TAP);

@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ScreenKitForms';
 import { after } from 'next/server';
 import { AppShell } from '@/components/AppShell';
 import { DataUnavailable } from '@/components/DataUnavailable';
@@ -5,7 +6,7 @@ import { SecFundamentalsView } from '@/components/fundamentals/SecFundamentalsVi
 import { getDashboardData } from '@/lib/data';
 import { readSecFundamentals } from '@/lib/sec/read';
 
-export const metadata = { title: 'Fundamentals' };
+export const metadata = { title: 'Company figures' };
 /** Room to finish reading SEC after the page has answered. */
 export const maxDuration = 60;
 
@@ -14,5 +15,5 @@ export default async function FundamentalsPage() {
   if (board.pending) after(() => readSecFundamentals({ budgetMs: 40_000 }));
   const nothing = board.rows.every((row) => row.state === 'failed');
 
-  return <AppShell data={data}>{nothing ? <DataUnavailable what="company fundamentals" /> : <SecFundamentalsView rows={board.rows} />}</AppShell>;
+  return <AppShell data={data}>{nothing ? <><PageHeader title="Company figures" /><DataUnavailable what="company fundamentals" /></> : <SecFundamentalsView rows={board.rows} />}</AppShell>;
 }

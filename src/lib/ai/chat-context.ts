@@ -368,7 +368,7 @@ export function buildGrounding(
   // Where the data comes from, said from the same words the header uses, so the two cannot disagree.
   lines.push(dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).chatLine);
   lines.push(scanBasisLine(data.latestRun?.finishedAt, now, timeZone));
-  const where = screenLine(screen);
+  const where = screenLine(screen, soloMode);
   if (where) lines.push(where);
 
   if (data.portfolio.length > 0) {

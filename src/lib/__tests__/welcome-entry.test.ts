@@ -5,14 +5,14 @@ describe('getWelcomeEntry', () => {
   it('starts onboarding for a first-time Solo visitor', () => {
     expect(getWelcomeEntry(false, false)).toEqual({
       href: '/onboarding',
-      label: 'Enter my console',
+      label: 'Set up Lyra',
     });
   });
 
   it('sends a returning Solo visitor straight to the console', () => {
     expect(getWelcomeEntry(false, true)).toEqual({
       href: '/',
-      label: 'Open my console',
+      label: 'Open Lyra',
     });
   });
 

@@ -35,9 +35,9 @@ function tierLabel(index: number, total: number): string {
  * supply-chain nodes -> companies) and lays it out as flow tiers from demand down to the
  * physical bottleneck, with each company tagged by exposure. Switch themes up top.
  */
-export function SupplyChainGraph() {
+export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {}) {
   const themes = getThemes();
-  const [slug, setSlug] = useState(themes[0]?.slug ?? '');
+  const [slug, setSlug] = useState(themes.find((t) => t.slug === initialSlug)?.slug ?? themes[0]?.slug ?? '');
   const theme = themes.find((t) => t.slug === slug) ?? themes[0];
   if (!theme) return null;
 
@@ -49,7 +49,7 @@ export function SupplyChainGraph() {
   return (
     <section className="terminal-panel space-y-3 rounded-panel p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Supply-chain map - demand to bottleneck</p>
+        <p className="text-sub font-semibold text-ink">Choose a theme</p>
         <HelpDrawer
           title="What the terms mean"
           subtitle="Tiers, bottleneck scores and exposure tags"
@@ -59,14 +59,23 @@ export function SupplyChainGraph() {
           footnote="The map is curated, first-principles research context. Lyra shows where the bottlenecks and exposures sit - it never tells you to buy or sell. Research only."
         />
       </div>
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+      <select
+        aria-label="Supply chain theme"
+        value={theme.slug}
+        onChange={(event) => setSlug(event.target.value)}
+        className="min-h-12 w-full min-w-0 rounded-control border border-line-strong bg-panel px-3 text-body font-medium text-ink md:hidden"
+      >
+        {themes.map((t) => <option key={t.slug} value={t.slug}>{t.emoji} {t.name}</option>)}
+      </select>
+      <div className="hidden flex-wrap gap-2 md:flex">
         {themes.map((t) => (
           <button
             key={t.slug}
             type="button"
+            aria-pressed={t.slug === theme.slug}
             onClick={() => setSlug(t.slug)}
-            className={`shrink-0 rounded-cell border px-2.5 py-1 font-mono text-[10px] transition ${
-              t.slug === theme.slug ? 'border-accent bg-accent-tint text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
+            className={`min-h-11 rounded-control border px-3 text-sub font-medium transition ${
+              t.slug === theme.slug ? 'border-blue bg-blue-tint text-blue-info' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
             }`}
           >
             {t.emoji} {t.name}
@@ -76,16 +85,16 @@ export function SupplyChainGraph() {
 
       <div>
         <p className="text-[13px] font-semibold text-ink">{theme.emoji} {theme.name}</p>
-        <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{theme.thesis}</p>
-        <p className="mt-1 text-[10px] leading-snug text-negative-soft">
-          <span className="font-semibold uppercase tracking-[0.1em]">Falsifier:</span> {theme.falsifier}
+        <p className="mt-0.5 text-xs leading-snug text-ink-2">{theme.thesis}</p>
+        <p className="mt-1 text-xs leading-snug text-negative-soft">
+          <span className="font-semibold uppercase tracking-[0.1em]">What could change this view</span> {theme.falsifier}
         </p>
       </div>
 
       <div className="space-y-1">
         {layers.map((layer, i) => (
           <div key={layer}>
-            <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-dim">{tierLabel(i, layers.length)}</p>
+            <p className="mb-1 font-mono text-xs uppercase tracking-[0.14em] text-ink-3">{tierLabel(i, layers.length)}</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {nodes
                 .filter((n) => n.layer === layer)
@@ -94,13 +103,13 @@ export function SupplyChainGraph() {
                   return (
                     <div key={node.id} className="rounded-cell border border-line bg-panel p-2">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-[11px] font-semibold text-ink">{node.name}</span>
-                        <span className="shrink-0 font-mono text-[8px] uppercase tracking-[0.1em] text-accent" title="Bottleneck score">btl {node.bottleneck}</span>
+                        <span className="min-w-0 text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{node.name}</span>
+                        <span className="shrink-0 font-mono text-xs uppercase tracking-[0.1em] text-accent" title="Bottleneck score">btl {node.bottleneck}</span>
                       </div>
                       {nodeCompanies.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
                           {nodeCompanies.map((c) => (
-                            <span key={c.symbol} className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 font-mono text-[9px] ${EXPOSURE_CLASS[c.exposure]}`} title={`${c.name} · ${c.exposure}`}>
+                            <span key={c.symbol} className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 font-mono text-xs ${EXPOSURE_CLASS[c.exposure]}`} title={`${c.name} · ${c.exposure}`}>
                               <TickerLogo symbol={c.symbol} size={11} /> {c.symbol}
                             </span>
                           ))}
@@ -119,7 +128,7 @@ export function SupplyChainGraph() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 font-mono text-[9px] text-ink-dim">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 font-mono text-xs text-ink-3">
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-positive" /> direct</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-info" /> supplier</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-ink-dim" /> second-order</span>

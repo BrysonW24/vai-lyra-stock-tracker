@@ -1,16 +1,16 @@
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { ComparisonLab } from '@/components/comparison/ComparisonLab';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Comparison Lab' };
+export const metadata = { title: 'Compare names' };
 
 export default async function ComparisonPage() {
   const data = await getDashboardData();
 
   return (
     <AppShell data={data}>
-      <PageHeading>Comparison Lab</PageHeading>
+      <div className="mb-3"><PageHeader title="Compare names" sub="Compare up to six stocks side by side." /></div>
       <ComparisonLab data={data} />
     </AppShell>
   );

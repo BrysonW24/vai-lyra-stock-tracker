@@ -1,9 +1,9 @@
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Simulation Lab' };
+export const metadata = { title: 'What-if tests' };
 
 export default async function SimulationPage() {
   const data = await getDashboardData();
@@ -14,7 +14,7 @@ export default async function SimulationPage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Simulation Lab</PageHeading>
+      <div className="mb-3"><PageHeader title="What-if tests" sub="Change the example numbers to test a trade." /></div>
       <SimulationLab
         portfolio={data.portfolio}
         signals={data.signals}

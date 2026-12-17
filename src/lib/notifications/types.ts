@@ -41,6 +41,7 @@ export type NotificationType =
   | 'kill_switch_enabled'
   | 'daily_digest'
   | 'ai_briefing'
+  | 'market_read'
   | 'weekly_report'
   | 'monthly_review'
   | 'quarterly_review'
@@ -82,6 +83,7 @@ const NOTIFICATION_TYPE_ROSTER: Record<NotificationType, true> = {
   kill_switch_enabled: true,
   daily_digest: true,
   ai_briefing: true,
+  market_read: true,
   weekly_report: true,
   monthly_review: true,
   quarterly_review: true,
@@ -171,6 +173,7 @@ export interface NotificationPreferences {
   minRelevanceScore: number;
   paperTradeAlerts: boolean;
   orderApprovalAlerts: boolean;
+  strongSetupAlerts?: boolean;
   watchlistMovementAlerts: boolean;
   /** The "your level" alert, on a level the reader set. On unless they switch it off. */
   levelAlerts: boolean;
@@ -235,6 +238,9 @@ export interface DeliveryRecord {
 /** High-risk inbound commands require an exact pending-approval match - never free-form.
  * 'stop' (also the bare word STOP) ends a briefing subscription for the chat. */
 export type InboundCommand =
+  | 'connect'
+  | 'briefing'
+  | 'alerts'
   | 'status'
   | 'portfolio'
   | 'watchlist'

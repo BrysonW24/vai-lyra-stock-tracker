@@ -1,12 +1,13 @@
+import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { IntelligenceFeed } from '@/components/intelligence/IntelligenceFeed';
 import { Insight } from '@/components/Insight';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 
-export const metadata = { title: 'Intelligence' };
+export const metadata = { title: 'News that matters' };
 
 /**
  * Intelligence page - async server component wrapping the client feed, with a rotating
@@ -20,15 +21,15 @@ export default async function IntelligencePage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <PageHeading>Intelligence</PageHeading>
-        <Insight />
+        <div className="mb-3"><PageHeader title="News that matters" sub="News on the names Lyra scans." /></div>
         {intel.source === 'unavailable' ? (
           <DataUnavailable what="the news" />
         ) : intel.feed.length === 0 ? (
           <NothingSyncedYet what="news" />
         ) : (
-          <IntelligenceFeed feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} />
+          <IntelligenceFeed book={bookFor(data)} feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} />
         )}
+        <Insight />
       </div>
     </AppShell>
   );

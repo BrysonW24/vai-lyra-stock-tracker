@@ -149,3 +149,29 @@ describe('a busy day in the month grid on a phone', () => {
     expect(shown()).not.toContain('AMZN');
   });
 });
+
+describe('the week strip and local announcement times', () => {
+  it('filters a date, lets the reader clear it and switches to another type', () => {
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Fri 11 Dec, events' }));
+    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
+    expect(screen.queryByText('ZZZZ Earnings')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all dates' }));
+    expect(screen.getByText('ZZZZ Earnings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Economy' }));
+    expect(screen.getByText('FOMC Interest Rate Decision')).toBeTruthy();
+    expect(screen.queryByText('NVDA Earnings')).toBeNull();
+  });
+
+  it('places the timed Fed announcement on the following Sydney day but keeps an untimed earnings date', () => {
+    const fed = { ...events[1], id: 'fomc-decision-2026-12-15', title: 'Fed decision (2:00pm ET)' };
+    render(<CalendarView zone="Australia/Sydney" signals={[]} events={[events[0], fed]} source="live" todayIso="2026-12-10" />);
+    expect(screen.getByText('6:00am Sydney')).toBeTruthy();
+    expect(screen.getByText('Wed 16 Dec')).toBeTruthy();
+    expect(screen.getByText('Fri 11 Dec')).toBeTruthy();
+    expect(screen.queryByText('Tue 15 Dec')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Wed 16 Dec, events' }));
+    expect(screen.getByText('Fed decision')).toBeTruthy();
+    expect(screen.queryByText('NVDA Earnings')).toBeNull();
+  });
+});

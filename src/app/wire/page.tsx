@@ -1,5 +1,6 @@
+import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
-import { PageHeading } from '@/components/PageHeading';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { LiveWire } from '@/components/LiveWire';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
@@ -9,7 +10,7 @@ import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { MarketEvents } from './MarketEvents';
 import { readMarketEvents } from './market-events';
 
-export const metadata = { title: 'Live Wire' };
+export const metadata = { title: 'Latest news' };
 
 export default async function WirePage() {
   const [data, intel, calendar, marketEvents] = await Promise.all([
@@ -53,10 +54,10 @@ export default async function WirePage() {
 
   return (
     <AppShell data={data}>
-      <PageHeading>Live Wire</PageHeading>
+      <div className="mb-3"><PageHeader title="Latest news" sub="Signal changes and headlines, newest first" /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
-        <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />
+        <LiveWire book={bookFor(data)} items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />
         <MarketEvents read={marketEvents} />
       </div>
     </AppShell>

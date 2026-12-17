@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { cgtWords, FIRST_VIEW_HOLDING_COLUMNS, PortfolioView } from '@/components/portfolio/PortfolioView';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -33,6 +34,20 @@ const headers = (container: HTMLElement) =>
 
 /** Row 418: value, gain and each holding in plain terms first; the detail behind More. */
 describe('the portfolio first view', () => {
+  it('shows the same daily move on the book and each holding, separately from the gain on cost', () => {
+    const signals = [{ symbol: 'NVDA', priceChange1d: 20 }] as DashboardData['signals'];
+    const { container, rerender } = render(<PortfolioView data={{ ...data, signals }} firstView />);
+    const total = screen.getByRole('region', { name: 'Portfolio total' });
+    expect(total.textContent).toContain('+$200 (+20.0%) today');
+    expect(total.textContent).toContain('+$200 (+20.0%) since you bought');
+    expect(container.querySelector('[data-view="list"]')?.textContent).toContain('+20.0% today');
+    rerender(<PortfolioView data={{ ...data, signals, portfolio: [holding, { ...holding, symbol: 'AAPL' }] }} firstView />);
+    expect(total.textContent).not.toContain('today');
+    rerender(<PortfolioView data={{ ...data, signals: signals.map((row) => ({ ...row, sample: true })) }} firstView />);
+    expect(total.textContent).not.toContain('today');
+    expect(container.querySelector('[data-view="list"]')?.textContent).not.toContain('today');
+  });
+
   it('sorts raw gain percentages, leaves unknown cost last and describes each heading', () => {
     const portfolio: PortfolioHolding[] = [
       { ...holding, symbol: 'NVDA', unrealisedPnlPercent: 20 },
@@ -53,29 +68,34 @@ describe('the portfolio first view', () => {
     expect(heads.find((th) => th.textContent === 'Market Value')?.querySelector('button')).toBeNull();
   });
 
-  it('shows value and gain as the two first-view tiles, with detail counts folded', () => {
+  it('leads with the value and then the gain, with the detail counts folded', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
-    const value = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
-    const gain = container.querySelector('[aria-label="Gain since you bought"]') as HTMLElement;
-    expect(value.textContent).toContain('$1,200.00');
-    expect(gain.textContent).toContain('+$200.00');
-    expect(value.textContent).not.toContain('since you bought');
-    expect(gain.parentElement?.className).toContain('sm:grid-cols-2');
-    expect(container.querySelector('details[data-more="book"]')).toBeTruthy();
+    const total = container.querySelector('[aria-label="Portfolio total"]') as HTMLElement;
+    // Whole dollars, as the render draws book money.
+    expect(total.textContent!.indexOf('$1,200')).toBeGreaterThan(-1);
+    expect(total.textContent!.indexOf('+$200')).toBeGreaterThan(total.textContent!.indexOf('$1,200'));
+    expect(total.textContent).toContain('since you bought');
+    expect(container.querySelector('[data-book-stats]')?.closest('details')?.open).toBe(false);
   });
-  it('says what the gain is, against what was paid, under the total', () => {
+  it('says what the gain is on through How it works, and keeps what was paid one tap deeper', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
-    expect(container.querySelector('[data-gain-gloss]')?.textContent?.replace(/\s+/g, ' ')).toBe(
-      'That is the gain or loss on the $1,000.00 you paid, if you sold today, before tax. Prices only, no dividends.',
-    );
+    const source = container.querySelector('[data-portfolio-source]')!;
+    expect(source.textContent).toContain('Gain is before tax');
+    expect(source.querySelector('a')?.getAttribute('href')).toBe('/account/how-it-works#watchlist-portfolio');
+    const section = render(<HowLyraWorks />).container.querySelector('#watchlist-portfolio')!;
+    expect(section.textContent).toContain('Gain is on what you paid, as if sold today, before tax.');
+    expect(section.textContent).toContain('Prices only, no dividends.');
+    // The figure paid stays on this page, behind a closed row.
+    const stats = container.querySelector('[data-book-stats]')!;
+    expect(stats.textContent).toContain('$1,000.00');
+    expect(stats.closest('details')?.open).toBe(false);
   });
 
-  it('puts the counts, cost and scan details behind one disclosure', () => {
+  it('puts the counts, cost and scan details behind one closed row, with how the book is split', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
-    const more = container.querySelector('details[data-more="book"]') as HTMLDetailsElement;
-    expect(more).toBeTruthy();
+    const more = container.querySelector('[data-book-stats]')!.closest('details') as HTMLDetailsElement;
     expect(more.open).toBe(false);
-    expect(more.querySelector('summary')?.textContent).toBe('More about your book: holdings, cost and setups');
+    expect(more.querySelector('summary')?.textContent).toBe('How your book is split');
     expect(more.textContent).toContain('Cost basis');
   });
 
@@ -89,10 +109,8 @@ describe('the portfolio first view', () => {
     expect(window.localStorage.getItem('lyra.table.holdingsMore.allColumns')).toBe('1');
   });
 
-  it('leaves a view that does not ask for it as it was', () => {
-    const { container } = render(<PortfolioView data={data} />);
-    expect(container.querySelector('details[data-more="book"]')).toBeNull();
-    expect(container.querySelector('[data-gain-gloss]')).toBeNull();
+  it('offers the extra columns only to a view that asks for the short first one', () => {
+    render(<PortfolioView data={data} />);
     expect(screen.queryByRole('button', { name: /show \d+ more columns/i })).toBeNull();
   });
 });

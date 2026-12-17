@@ -10,6 +10,7 @@ from supabase import Client, create_client
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.reader_day import remember_zone
 from workers.stock_scanner.models import (
+    DEFAULT_MOVE_STEPS,
     Candle,
     IndicatorSnapshot,
     PortfolioOverlay,
@@ -450,7 +451,12 @@ class SupabaseRepository:
                 require_macd_histogram_rising=bool(row.get("require_macd_histogram_rising") if row.get("require_macd_histogram_rising") is not None else False),
                 require_volume_ratio=float(row.get("require_volume_ratio") if row.get("require_volume_ratio") is not None else 0.0),
                 reference_price=float(row["reference_price"]) if row.get("reference_price") is not None else None,
-                movement_alert_pcts=tuple(int(value) for value in (row.get("movement_alert_pcts") if row.get("movement_alert_pcts") is not None else [-10, -5, 5, 10])),
+                # Without the steps the name was already past when migration 113 widened its list.
+                movement_alert_pcts=tuple(
+                    int(value)
+                    for value in (row.get("movement_alert_pcts") if row.get("movement_alert_pcts") is not None else DEFAULT_MOVE_STEPS)
+                    if int(value) not in (row.get("move_steps_already_past") or [])
+                ),
                 notes=row.get("notes"),
                 user_id=row.get("user_id"),
                 target_price_set_at=row.get("target_price_set_at"),
@@ -480,11 +486,13 @@ class SupabaseRepository:
         ).execute()
         return len(overlays)
 
-    def recently_alerted(self, symbol: str, alert_type: str, cooldown_hours: int, user_id: str | None = None) -> bool:
+    def recently_alerted(self, symbol: str, alert_type: str, cooldown_hours: int, user_id: str | None = None, not_before: str | None = None) -> bool:
         if not self.client:
             return False
 
         since = datetime.now(timezone.utc) - timedelta(hours=cooldown_hours)
+        if not_before:  # an alert from before the name was (re)added starts no cooldown for it now
+            since = max(since, datetime.fromisoformat(not_before.replace("Z", "+00:00")))
         query = (
             self.client.table("stock_alerts")
             .select("id")
@@ -501,6 +509,21 @@ class SupabaseRepository:
         if user_id is not None:
             query = query.eq("user_id", user_id)
         result = query.limit(1).execute()
+        return bool(result.data)
+
+    def told_before(self, user_id: str, dedupe_key: str, before: str) -> bool:
+        """Whether the router already held an event under this key for this account before that time."""
+        if not self.client:
+            return False
+        result = (
+            self.client.table("notification_events")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("dedupe_key", dedupe_key)
+            .lt("created_at", before)
+            .limit(1)
+            .execute()
+        )
         return bool(result.data)
 
     def save_alert(

@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { buildAiSystemCard, renderSystemCardMarkdown } from '@/lib/ai/system-card';
@@ -23,17 +24,17 @@ export default function TransparencyPage() {
   const evals = card.evaluations;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 text-ink-title">
+    <main className="mx-auto max-w-2xl space-y-3 px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))] text-ink-title">
       <header className="space-y-1">
-        <Link href="/" className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:underline">
+        <Link href="/" className="inline-flex min-h-[44px] items-center text-sm font-medium text-blue-info hover:underline">
           Back to Lyra
         </Link>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">Transparency</p>
-        <h1 className="text-xl font-semibold text-ink">{card.name} - System Card</h1>
+        <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink-3">Transparency</p>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">{card.name} - System Card</h1>
         <p className="text-xs leading-relaxed text-ink-3">How Lyra&apos;s AI works, what it can use, and the checks behind its answers.</p>
       </header>
 
-      <Section title="Doctrine">
+      <Section title="How Lyra checks answers">
         <ul className="space-y-1.5">
           {card.doctrine.map((d) => (
             <li key={d} className="flex gap-2 text-sm leading-relaxed text-ink-title">
@@ -71,12 +72,12 @@ export default function TransparencyPage() {
           <Stat label="Precision guard" value={String(evals.retrieval.precisionGuard)} ok={evals.retrieval.precisionGuard === 1} />
           <Stat label="Recovery OOS AUC" value={String(evals.recoveryModel.oosAuc)} />
         </div>
-        <p className="mt-2 text-[10px] leading-snug text-ink-dim">
+        <p className="mt-2 text-xs leading-snug text-ink-3">
           These figures come from RUNNING the eval gates when this page loads - the card cannot report green while a gate is red.
         </p>
       </Section>
 
-      <Section title="Agents (least-privilege tool grants)">
+      <Section title="What each agent can access">
         <ul className="space-y-1.5 font-mono text-xs">
           {card.agents.map((a) => (
             <li key={a.name} className="border-t border-line pt-1.5 first:border-t-0 first:pt-0">
@@ -85,7 +86,7 @@ export default function TransparencyPage() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-ink-3">
+        <p className="mt-2 text-xs text-ink-3">
           Structurally forbidden tools: <span className="font-mono text-negative-soft">{card.tools.forbidden.join(', ')}</span>
         </p>
       </Section>
@@ -110,25 +111,27 @@ export default function TransparencyPage() {
 
       <details className="terminal-panel-soft rounded-panel p-3">
         <summary className="cursor-pointer text-xs font-semibold text-blue-info">Canonical text (Markdown)</summary>
-        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-ink-2">
+        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-ink-2">
           {markdown}
         </pre>
       </details>
 
-      <p className="text-[10px] text-ink-dim">
+      <p className="text-xs text-ink-3">
         Machine-readable JSON is available at <code className="text-blue-info">/api/ai/system-card</code>. Research tooling - not financial advice.
       </p>
     </main>
   );
 }
 
-// PanelCard (PATTERNS.md): soft glass panel with an uppercase ink-3 label heading.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="terminal-panel-soft rounded-panel p-3.5">
-      <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">{title}</h2>
-      {children}
-    </section>
+    <details className="group terminal-panel self-start rounded-panel px-4 [overflow-wrap:anywhere]">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 py-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" />
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
   );
 }
 
@@ -137,7 +140,7 @@ function Stat({ label, value, ok }: { label: string; value: string; ok?: boolean
   const tone = ok === undefined ? 'text-ink' : ok ? 'text-positive' : 'text-negative-soft';
   return (
     <div className="rounded-cell border border-line bg-well p-2">
-      <p className="text-[9px] uppercase tracking-[0.1em] text-ink-3">{label}</p>
+      <p className="text-xs uppercase tracking-[0.1em] text-ink-3">{label}</p>
       <p className={`mt-0.5 font-mono text-sm font-semibold tabular-nums ${tone}`}>{value}</p>
     </div>
   );

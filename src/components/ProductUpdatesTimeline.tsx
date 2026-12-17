@@ -53,7 +53,7 @@ export function ProductUpdatesTimeline() {
             aria-label="Search updates"
             className="w-full bg-transparent text-[13px] text-ink-title outline-none placeholder:text-ink-dim"
           />
-          <span className="shrink-0 font-mono text-[10px] text-ink-dim">{filtered.length}/{READER_RELEASES.length}</span>
+          <span className="shrink-0 font-mono text-xs text-ink-dim">{filtered.length}/{READER_RELEASES.length}</span>
         </div>
       </div>
 
@@ -77,11 +77,11 @@ export function ProductUpdatesTimeline() {
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <span className={`font-mono text-sm font-semibold ${current ? 'text-accent' : 'text-ink'}`}>v{rel.version}</span>
                   {current && (
-                    <span className="rounded-full border border-positive/50 bg-positive-tint/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-positive">
+                    <span className="rounded-full border border-positive/50 bg-positive-tint/70 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] text-positive">
                       Current
                     </span>
                   )}
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-dim">{rel.date}</span>
+                  <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">{rel.date}</span>
                 </div>
                 <p className="mt-0.5 text-sm font-medium leading-snug text-ink-title">{rel.title}</p>
                 {/* Audit V4-077: the title is the plain summary; the engineering notes sit in a fold. */}
@@ -92,7 +92,7 @@ export function ProductUpdatesTimeline() {
                     </summary>
                     <ul className="mt-1.5 space-y-1">
                       {rel.highlights.map((h, j) => (
-                        <li key={j} className="flex gap-1.5 text-[11px] leading-relaxed text-ink-2">
+                        <li key={j} className="flex gap-1.5 text-xs leading-relaxed text-ink-2">
                           <span className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-blue-focus/70" />
                           <span>{h}</span>
                         </li>

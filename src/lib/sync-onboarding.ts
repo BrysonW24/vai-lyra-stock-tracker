@@ -18,13 +18,13 @@ export interface OnboardingSyncResult {
 export async function syncOperatorProfile(
   profile: OperatorProfile | undefined,
   completionPct?: number,
-  extras?: { capital?: CapitalContext; alerts?: AlertPreferences; strategy?: StrategySelection },
+  extras?: { capital?: CapitalContext; alerts?: AlertPreferences; firstAlerts?: boolean; strategy?: StrategySelection },
 ): Promise<OnboardingSyncResult> {
   try {
     const response = await accountSave('/api/onboarding', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profile, completionPct, capital: extras?.capital, alerts: extras?.alerts, strategy: extras?.strategy, timezone: deviceTimezone() }),
+      body: JSON.stringify({ profile, completionPct, capital: extras?.capital, alerts: extras?.alerts, firstAlerts: extras?.firstAlerts, strategy: extras?.strategy, timezone: deviceTimezone() }),
     });
 
     const data = await response.json().catch(() => ({ ok: false, error: `Bad response (HTTP ${response.status})` }));

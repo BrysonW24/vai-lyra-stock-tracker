@@ -1,5 +1,9 @@
 'use client';
 
+import { Chips } from '@/components/ScreenKitForms';
+import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
+import type { BriefingBook } from '@/lib/updates/book';
+
 import Link from 'next/link';
 import { useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
@@ -42,6 +46,7 @@ export function LiveWire({
   hasLiveSignalChanges = false,
   solo = false,
   unread = [],
+  book,
 }: {
   items: FeedItem[];
   /** True when the ticker-news stream is the bundled illustrative sample (no live worker rows). */
@@ -52,6 +57,7 @@ export function LiveWire({
   solo?: boolean;
   /** The kinds whose read failed, so a gap here may not be a real one. */
   unread?: FeedKind[];
+  book?: BriefingBook;
 }) {
   const ago = useRelativeTime();
   const [filter, setFilter] = useState<'all' | FeedKind>('all');
@@ -60,7 +66,13 @@ export function LiveWire({
   const liveItems = items.filter((item) => !item.sample);
   const list = liveItems.length > 0 ? liveItems : items;
   const samplesLeftOut = items.length - list.length;
-  const shown = filter === 'all' ? list : list.filter((i) => i.kind === filter);
+  const names = useBookSymbols(book);
+  const [scope, setScope] = useState('all');
+  const personal = scope === 'mine' && names.length > 0 && liveItems.length > 0;
+  const shown = list.filter((item) =>
+    (filter === 'all' || filter === item.kind) &&
+    (!personal || (!item.sample && item.ticker && names.includes(item.ticker))),
+  );
   // The badge asserts only what the stream actually contains: a pulsing Live needs at
   // least one genuinely live row; an all-sample stream says Sample (2026-08-11 audit).
   // An empty stream holds neither, so it carries no badge, however healthy the feeds are.
@@ -74,11 +86,10 @@ export function LiveWire({
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Live wire</p>
-          {!soloEmpty && <p className="mt-0.5 text-[10px] text-ink-2">Every signal change + market headlines, newest first</p>}
+          <p className="text-body font-semibold text-ink" role="status">{shown.length} {shown.length === 1 ? 'item' : 'items'}</p>
         </div>
         {empty ? null : isLive ? (
-          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-positive">
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-[0.12em] text-positive">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-positive" />
@@ -90,22 +101,12 @@ export function LiveWire({
         ) : null}
       </div>
 
-      {/* Small minimal filters */}
-      <div className="flex flex-wrap gap-1 border-b border-line px-3 py-1.5">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={() => setFilter(f.key)}
-            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition ${
-              filter === f.key
-                ? 'border-accent-border bg-accent-tint text-accent'
-                : 'border-line bg-panel text-ink-3 hover:text-ink-title'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="space-y-2 border-b border-line p-3">
+        <Chips label="Feed" options={FILTERS.map(({key, label}) => ({value: key, label}))} value={filter} onChange={setFilter} />
+        {names.length > 0 && isLive && (
+          <Chips label="Whose names" options={[{value: 'all', label: 'Everything'}, {value: 'mine', label: 'My names'}]}
+            value={scope} onChange={setScope} />
+        )}
       </div>
 
       {shown.some((item) => item.sample) && (
@@ -115,21 +116,21 @@ export function LiveWire({
       )}
 
       {!empty && missing.length > 0 && (
-        <p className="border-b border-line px-3 py-1.5 text-[11px] leading-snug text-ink-dim">
+        <p className="border-b border-line px-3 py-1.5 text-xs leading-snug text-ink-3">
           Could not be read just now: {missing.join(', ')}. This list may be incomplete.
         </p>
       )}
 
       <div className="divide-y divide-line">
         {shown.length === 0 && (empty || missing.length === 0) && (
-          <p className="px-3 py-4 text-[11px] text-ink-dim">
+          <p className="px-3 py-4 text-xs text-ink-3">
             {readFailed && empty
               ? 'The wire could not be read just now. Reload in a minute.'
               : soloEmpty
               ? 'Nothing on the wire. Solo keeps no history of signal changes and has no news or calendar feed. Nothing is invented to fill the gap.'
               : empty
                 ? 'Nothing has been recorded yet. Rows appear as the engine records signal changes and the news and calendar feeds sync. Nothing is invented to fill the gap.'
-                : 'Nothing of this kind on the wire.'}
+                : personal ? 'No matching items for your names.' : 'Nothing of this kind on the wire.'}
           </p>
         )}
         {shown.map((item) => {
@@ -137,10 +138,10 @@ export function LiveWire({
           return (
             <div key={item.id} className="flex items-start gap-2 px-3 py-2">
               <span className={`mt-0.5 shrink-0 ${TONE[item.tone]}`}>
-                <Icon size={13} />
+                <Icon size={18} aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[12px] leading-snug text-ink-title">
+                <p className="text-sub font-medium leading-snug text-ink">
                   {item.ticker && (
                     <>
                       {/* A ticker inside the sentence: 44px to tap on a touch screen without moving the line (row 614). */}
@@ -156,11 +157,11 @@ export function LiveWire({
                 {/* Row 525: a news or event row from a source links to the original, with when Lyra read it. */}
                 {item.kind !== 'signal' && !item.sample ? (
                   <>
-                    <p className="mt-0.5 font-mono text-[10px] text-ink-3">{ago(item.time)}</p>
+                    <p className="mt-0.5 font-mono text-xs text-ink-3">{ago(item.time)}</p>
                     <SourceLink name={item.source} href={item.url} readAt={item.readAt} className="-ml-2 max-w-full flex-wrap" />
                   </>
                 ) : (
-                  <p className="mt-0.5 font-mono text-[10px] text-ink-3">
+                  <p className="mt-0.5 font-mono text-xs text-ink-3">
                     {ago(item.time)} · {item.source}
                     {item.sample ? ' · sample' : ''}
                   </p>
@@ -171,7 +172,7 @@ export function LiveWire({
         })}
       </div>
 
-      {!empty && <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
+      {!empty && <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
         {hasLiveSignalChanges
           ? intelligenceIsSample
             ? 'Signal changes are live from the engine. The news and macro/policy wire is still an illustrative sample until live newsflow lands.'

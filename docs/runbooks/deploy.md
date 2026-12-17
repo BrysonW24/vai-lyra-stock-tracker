@@ -142,6 +142,24 @@ The hourly scanner runs from the PUBLIC repo's workflow: `.github/workflows/hour
 | User BYOK | Browser localStorage | Optional. A user's key in Settings -> AI overrides the hosted key for that user's request. |
 | `ANTHROPIC_API_KEY` / `ENABLE_AI_EXPLANATIONS` | Vercel/GitHub server-side | Optional legacy worker-side explanations/smart-money paths. |
 
+## Releases: notes on the branch, numbers on main
+
+A pull request adds `release-notes/<branch>.json` and leaves the version files alone. Before a
+Production deploy, on a clean checkout:
+
+```bash
+npm run release:stamp
+```
+
+That pushes a `release/stamp-*` branch with the release files only and opens a pull request, because
+main only takes changes through one. Merge it, fetch main, check out the new commit, then deploy. A
+Production build fails while any note is still waiting, so it refuses until that pull request is
+merged; if another note merged in the meantime, stamp again. After the deploy,
+`npm run announce -- --since <previous version>`.
+
+`npm run release:stamp -- --push` pushes the commit straight to main instead, for a repo without that
+rule. `-- --help` prints the usage and does nothing.
+
 ## 7. Post-deploy verification checklist
 
 Run against the production URL within minutes of the deploy:

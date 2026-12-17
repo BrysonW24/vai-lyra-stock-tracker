@@ -59,6 +59,7 @@ export function HoldingPlans({
   onRead,
   splitHistory,
   openRequest,
+  only,
 }: {
   holdings: Held[];
   solo: boolean;
@@ -67,6 +68,8 @@ export function HoldingPlans({
   splitHistory?: (symbol: string) => SplitHistory;
   /** Opens the editor for a holding from outside this panel; a new `n` asks again. */
   openRequest?: { symbol: string; n: number } | null;
+  /** Show the one holding a row asked about, not every holding (the Portfolio row's Add plan). */
+  only?: string | null;
 }) {
   const [plans, setPlans] = useState<Map<string, Stored>>(new Map());
   const [owner, setOwner] = useState<string | null>(null);
@@ -191,11 +194,12 @@ export function HoldingPlans({
     }
   }
 
-  const held = [...new Map(holdings.map((h) => [h.symbol, h])).values()];
+  const held = [...new Map(holdings.map((h) => [h.symbol, h])).values()].filter((h) => !only || h.symbol === only);
+  const title = only ? `Your plan for ${only}` : 'Your plan for each holding';
 
   return (
-    <section ref={panel} className="terminal-panel scroll-mt-24 rounded-panel p-3" aria-label="Your plan for each holding">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Your plan for each holding</h2>
+    <section ref={panel} className="terminal-panel scroll-mt-24 rounded-panel p-3" aria-label={title}>
+      <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{title}</h2>
       {/* Never a bare heading: while the plans load the card says so. */}
       {state === 'loading' && <p className="mt-2 text-xs text-ink-3">Reading your saved plans.</p>}
       {state === 'unreadable' && <p className="mt-2 text-xs text-negative">Could not load your saved plans. Reload to try again.</p>}

@@ -74,5 +74,9 @@ export const primaryButtonClass =
  * THE gradient CTA (--lyra-cta-gradient). One per view, maximum - white bold
  * label, usually with a trailing arrow icon and a muted caption underneath.
  */
+/** The kit's one primary button (ScreenKit `Action`): the Lyra gradient with dark text. */
+export const brandButtonClass =
+  'rounded-cell bg-[image:var(--lyra-brand-gradient)] px-4 py-2 text-sm font-semibold text-[color:var(--lyra-on-brand)] transition hover:brightness-105';
+
 export const ctaGradientClass =
   'inline-flex items-center justify-center gap-1.5 rounded-cell bg-[image:var(--lyra-cta-gradient)] px-3.5 py-2 text-xs font-semibold text-white transition hover:brightness-110';

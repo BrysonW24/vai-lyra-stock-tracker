@@ -23,10 +23,12 @@ describe('saving settings during a timed snooze', () => {
     render(<PushNotificationSetup />);
     const [save] = await screen.findAllByRole('button', { name: /save preferences/i });
     await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
-    // Wait for the loaded settings to be on screen before saving them.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const holdings = await screen.findByRole('switch', { name: 'My holdings' });
+    await waitFor(() => expect(holdings.getAttribute('aria-checked')).toBe('true'));
+    fireEvent.click(holdings);
     fireEvent.click(save);
     await waitFor(() => expect(patches.length).toBe(1));
+    expect(patches[0]).toEqual({ portfolioMovementAlerts: false });
     expect(patches[0]).not.toHaveProperty('muteAll');
     expect(patches[0]).not.toHaveProperty('mutedUntil');
   });

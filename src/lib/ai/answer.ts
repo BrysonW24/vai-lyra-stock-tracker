@@ -19,6 +19,8 @@ import { classifyAiFailure, type AiFailureReason } from '@/lib/ai/failures';
 import { countPool } from '@/lib/ai/pool-tally';
 import { chargeFreeCaps, completeFromPool, POOL_DEADLINE_MS } from '@/lib/ai/free-pool';
 import type { ResolvedAiCredentials } from '@/lib/ai/credentials';
+import { failureLabel, OWN_KEY_MODEL, recordAiCall } from '@/lib/ai/usage';
+import { currentTraceLabels } from '@/lib/ai/langfuse/labels';
 
 export interface AnswerRequest {
   system: string;
@@ -137,6 +139,11 @@ export async function answerWith(creds: ResolvedAiCredentials, identity: string,
     const budget = await chargeHostedBudgetShared(creds.source, request.budgetTokens);
     if (budget.decision === 'block') return failed('budget');
   }
+  // A reader's own key is filed under one name, so an unusual model id cannot point at one reader.
+  const filedModel = (used: string) => (own ? OWN_KEY_MODEL : used);
+  // The feature, from the labels the door (model.ts) sets around the call for tracing; unnamed calls are `other`.
+  const component = currentTraceLabels()?.component?.trim() || 'other';
+  const callStarted = Date.now();
   try {
     const result = await complete({
       provider: creds.provider,
@@ -151,9 +158,16 @@ export async function answerWith(creds: ResolvedAiCredentials, identity: string,
       // and never so long that the pool is left with nothing.
       ...(handsOver ? { maxAttempts: 1, timeoutMs: Math.max(1_000, Math.min(HOUSE_ATTEMPT_WITH_POOL_BEHIND_MS, left() - HOUSE_LEAVES_FOR_POOL_MS)), boundQueue: true } : {}),
     });
+    void recordAiCall({
+      component, provider: result.provider, model: filedModel(result.model), ok: Boolean(result.text),
+      ...(result.text ? {} : { reason: 'empty_response' }), latencyMs: Date.now() - callStarted,
+      tokensIn: result.usage?.inputTokens, tokensOut: result.usage?.outputTokens,
+    });
     if (!result.text) return failed('empty_response', result.model);
     return { ok: true, text: result.text, provider: result.provider, model: result.model, usage: result.usage, costUsd: result.costUsd, via };
   } catch (error) {
-    return failed(classifyAiFailure(error));
+    const reason = classifyAiFailure(error);
+    void recordAiCall({ component, provider: creds.provider, model: filedModel(model), ok: false, reason: failureLabel(error, reason), latencyMs: Date.now() - callStarted });
+    return failed(reason);
   }
 }

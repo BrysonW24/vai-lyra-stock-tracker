@@ -27,6 +27,8 @@ export interface EconomySnapshotOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Default true. Tests turn it off so each case fetches what it injected. */
   useCache?: boolean;
+  /** Opt into the longer history on the Economy screen only. */
+  charts?: boolean;
 }
 
 function sourceUrlFor(spec: EconomySourceSpec): string {
@@ -167,7 +169,9 @@ export async function getEconomySnapshot(options: EconomySnapshotOptions = {}): 
         loadSeries(def.source, options),
         def.levels ? loadSeries(def.levels, options) : Promise.resolve([] as EconomyObservation[]),
       ]);
-      return { indicator: buildIndicator(def, series, levels), series };
+      const indicator = buildIndicator(def, series, levels);
+      if (options.charts && series.length > indicator.history.length) indicator.chartHistory = series.slice(-121);
+      return { indicator, series };
     }),
   );
   const indicators = loaded.map((l) => l.indicator);
@@ -178,5 +182,8 @@ export async function getEconomySnapshot(options: EconomySnapshotOptions = {}): 
   const wages = indicators.find((i) => i.id === 'wages');
   const realWages = deriveRealWages(wages, cpi ? { ...cpi.indicator, history: cpi.series } : undefined);
 
+  if (options.charts && wages?.chartHistory && cpi) {
+    realWages.chartHistory = deriveRealWages({ ...wages, history: wages.chartHistory }, { ...cpi.indicator, history: cpi.series }).history;
+  }
   return { indicators: [...indicators, realWages], assembledAt: new Date().toISOString() };
 }

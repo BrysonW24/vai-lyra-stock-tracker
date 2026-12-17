@@ -23,6 +23,577 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.367.0',
+    date: '2026-12-16',
+    title: 'A clearer view on your phone',
+    highlights: [
+      'See insider purchases and sales from the latest scan. Open the SEC filing to check when each trade took place and when it was reported.',
+      'Filter SEC filings by form, find the largest reported annual revenue in the current read and jump straight to a stored table.',
+      'Messages group by day and show how each one was delivered. Accounts on the three-briefing schedule can change quiet hours without moving their Telegram times.',
+      'Research, practice and settings pages have clearer headings and larger controls. Support puts the email button first.',
+    ],
+  },
+  {
+    version: '0.366.0',
+    date: '2026-12-16',
+    title: 'Three short Telegram briefings',
+    highlights: [
+      'An optional Sydney schedule groups news, filings and market themes into morning and evening messages, with a shortlist of stocks near recent lows at noon.',
+      'The schedule replaces individual stock alerts and keeps Telegram quiet between briefings.',
+    ],
+  },
+  {
+    version: '0.365.0',
+    date: '2026-12-16',
+    title: 'A shorter welcome',
+    highlights: [
+      'Start setup or look around straight away. Open the models and roadmap when you want more detail.',
+    ],
+  },
+  {
+    version: '0.364.0',
+    date: '2026-12-15',
+    title: 'See how your alerts will look',
+    highlights: [
+      'Telegram, WhatsApp and Slack show their own logos in notification settings.',
+      'Preview the same sample signal in Telegram or Slack before saving a voice. Switch between Analyst, Coach, Minimal and Narrator to compare the introductions.',
+    ],
+  },
+  {
+    version: '0.363.0',
+    date: '2026-12-15',
+    title: 'Set up Lyra on Telegram',
+    highlights: [
+      'Open the Telegram guide to install the app, join a private circle or connect personal alerts.',
+      'Ask Lyra what you can do or browse Telegram commands by access. Check your connection with /status.',
+      'On the Notification limits screen, Ask Lyra explains why connecting Telegram requires an account.',
+    ],
+  },
+  {
+    version: '0.362.0',
+    date: '2026-12-15',
+    title: 'A shorter setup and clearer mobile screens',
+    highlights: [
+      'Answer one question at a time, then choose a strategy and set money limits from Home.',
+      'Browse the calendar, themes, Australian economy and government awards with filters and source details.',
+      'Connect Telegram, review phone alerts and choose which updates reach you.',
+      'Review a holdings import, log a trade or check a practice order before approving it.',
+      'Ask Lyra explains the controls on the screen you are using and distinguishes practice from live trading.',
+    ],
+  },
+  {
+    version: '0.361.0',
+    date: '2026-12-15',
+    title: 'Your day in Lyra',
+    highlights: [
+      'See your holdings and the names you watch on Home. Tap a row for the details.',
+      'Read the latest market session in Updates, with the biggest moves and changes in strong setups together.',
+      'Ask Lyra shows scores beside names in an answer when the scan has a score.',
+    ],
+  },
+  {
+    version: '0.360.0',
+    date: '2026-12-15',
+    title: 'Watchlist and Portfolio match their drawings',
+    highlights: [
+      'Watchlist rows show the company and its industry where Lyra knows it, the price, today\'s move and one level bar, with the rule and the indicators one tap into the row.',
+      'The count line now tags how many names are near your level and how many are strong, a score of 75 or more.',
+      'Adding a name shows two boxes, Ticker and Price level, with the setup score to watch for and a note behind More.',
+      'One line under each list says which close the prices are from and links to the part of How it works that explains it.',
+      'Portfolio rows read their value in whole dollars, share of the book and gain since bought, then your plan and any flag as short tags, with your plan in full, what you paid and Add plan in the opened row.',
+      'How it works has a new section, Your watchlist and portfolio, holding the notes that used to sit in folds on both screens.',
+    ],
+  },
+  {
+    version: '0.359.0',
+    date: '2026-12-15',
+    title: 'A simpler page for each stock',
+    highlights: [
+      'A stock\'s page now opens with its price, the day\'s move in dollars and percent, and the close it is from.',
+      'Add to watchlist and Log a trade sit under the price. Once the stock is on your watchlist, the button says so.',
+      'The score shows Strong or Watch beside it, with the line where strong setups start.',
+      'One small line says where the prices came from and when they were read. The chart, news, Save and the rest of the research follow it.',
+      'When prices do not load, a red notice says so above the price, instead of example figures.',
+      'The score in words, the signal state and where each figure comes from are under More detail.',
+      'On a laptop, the buttons, the score and your book sit in a column on the right.',
+    ],
+  },
+  {
+    version: '0.358.0',
+    date: '2026-12-15',
+    title: 'Small companies matches its design',
+    highlights: [
+      'Small companies opens on one list of the small companies in Lyra\'s research, best research score first, with a chip for each theme and the top five names to start.',
+      'A notice at the top says the research is written to June 2026 and that these are research scores, not today\'s scan.',
+      'Tap a name to see its research score and the six parts behind it, why it matters and the evidence, then open its value chain or its ticker page.',
+      'Several signals is a chip of its own: the names where two or more kinds of signal meet.',
+      'If today\'s scan cannot be read, the research still shows, and only the price momentum part says Data unavailable.',
+    ],
+  },
+  {
+    version: '0.357.0',
+    date: '2026-12-15',
+    title: 'Today\'s scan matches its design',
+    highlights: [
+      'Today\'s scan opens on the count scanned today and the six best scores, with Show all for the rest.',
+      'Five chips pick the names: All, Strong, Forming, Your list and Portfolio.',
+      'The indicator filters and the sort sit together in one Filter and sort sheet, in plain words.',
+      'Each row opens the ticker page, where the price, the five factors and the setup\'s history are.',
+      'A failed read says so under the heading, with Try again, and a scan of examples says Sample data.',
+    ],
+  },
+  {
+    version: '0.356.0',
+    date: '2026-12-15',
+    title: 'Clearer holding and watch rows',
+    highlights: [
+      'A holding shows its value over today\'s move in green or red.',
+      'A watched name\'s price and move read on one line, with its tag at the end.',
+      'Rows that open show their icon, and the box for adding a name is easier to read.',
+    ],
+  },
+  {
+    version: '0.355.0',
+    date: '2026-12-15',
+    title: 'Headline figures and empty lists as drawn',
+    highlights: [
+      'The big number at the top of a screen is larger, with today\'s change on its own line.',
+      'An empty list says what is missing in a bold line, with what to do next under it.',
+      'The How it works link at the foot of a screen is blue.',
+    ],
+  },
+  {
+    version: '0.354.0',
+    date: '2026-12-15',
+    title: 'Watchlist, Portfolio and Account pieces, as drawn',
+    highlights: [
+      'The pieces for Watchlist and Portfolio rows are ready: tap a row to see more under it, while the ticker still opens the company page.',
+      'Each row can show an alert bell, filled when alerts are on, and a short level bar that says how far the price sits from your level.',
+      'A line under the list says how many names have alerts on, with a link to turn them on for all.',
+      'Switch rows can show an icon first, or a word such as Connect where the switch goes, as the alert sheet draws them.',
+      'The top card of your Account page is ready to draw as designed: your icon in a circle, your name large, and how you are signed in under it.',
+    ],
+  },
+  {
+    version: '0.353.0',
+    date: '2026-12-15',
+    title: 'Corners and colours as drawn',
+    highlights: [
+      'Switches draw their knob inside the track again: on settings and Notifications it had slipped past the end.',
+      'Cards, buttons and boxes have the rounder corners the designs draw, on every screen, and so do the company logos in lists.',
+      'The Research tiles, error notices and pale blue fills use the designed colours.',
+      'Home: the What moved lists stay apart when a page shows two, and the Telegram card\'s close button and small print sit where they are drawn.',
+    ],
+  },
+  {
+    version: '0.352.0',
+    date: '2026-12-15',
+    title: 'Ticker page pieces, as drawn',
+    highlights: [
+      'Cards can carry their title inside, and news rows show a chevron when they open a story.',
+      'A score meter shows how far a score runs and where strong setups start.',
+    ],
+  },
+  {
+    version: '0.351.0',
+    date: '2026-12-15',
+    title: 'Lesson and setup pieces, as drawn',
+    highlights: [
+      'The pieces for the beginner lessons are ready: dots that show which card you are on, lesson cards, questions that explain each answer, and a win card whose medal pops in once.',
+      'Setup steps can show where you are, with a back arrow, a progress bar and a Skip.',
+    ],
+  },
+  {
+    version: '0.350.0',
+    date: '2026-12-15',
+    title: 'Clearer buttons, boxes and notices',
+    highlights: [
+      'Buttons read at a larger size, and the quieter ones have a clear border.',
+      'Text boxes are taller, and show a soft blue ring while you type and a red edge when something needs fixing.',
+      'Notices put their first line a little larger than the rest.',
+    ],
+  },
+  {
+    version: '0.349.0',
+    date: '2026-12-15',
+    title: 'Ask answers, choice lists, and lines between rows',
+    highlights: [
+      'The pieces for Ask\'s answers are ready: the names an answer is about sit in the same card, with a small chart and next steps tinted by what they do.',
+      'A list to pick one option from is ready for the alert voice, the radar sort and setup questions, and it works with arrow keys and screen readers.',
+      'Lists of companies on Updates and Home now draw the thin line between rows, as designed.',
+    ],
+  },
+  {
+    version: '0.348.0',
+    date: '2026-12-15',
+    title: 'Home matches its new design',
+    highlights: [
+      'Your book is one total with its move over the last session; the holdings stay on Portfolio. While a price is missing it shows no total and says which.',
+      'An empty book or watchlist is one quiet line.',
+      'Names you watch and Setups turning up show each name\'s score and sector.',
+      'Coming up is one line, and a new Your alerts line counts the names you have alerts on.',
+      'The Australia tape is named Australia.',
+    ],
+  },
+  {
+    version: '0.347.0',
+    date: '2026-12-15',
+    title: 'Explore tidied to match its design',
+    highlights: [
+      'The menu is more compact, and a search with no result now says which words found nothing.',
+      'A search also finds Settings, What\'s new and Send feedback, so the foot steps aside while you type.',
+      'On a phone, the group holding the page you are on opens by itself and now closes on a tap like the others.',
+      'The evening briefing is called Evening Brief, and says paused only while it is switched off.',
+    ],
+  },
+  {
+    version: '0.346.0',
+    date: '2026-12-15',
+    title: 'Sign in and create account match the approved design',
+    highlights: [
+      'Under the form, How it works opens Support, which now says what to do if you forget your PIN.',
+    ],
+  },
+  {
+    version: '0.345.0',
+    date: '2026-12-15',
+    title: 'Ask matches its design',
+    highlights: [
+      'A failed answer says so plainly, and Try again keeps anything you typed meanwhile.',
+      'When the day\'s free answers run out, Ask says when they come back on your own clock and links today\'s scan.',
+      'A proposed change shows its figures in boxes, stays dim until they are valid, and says what is now true once done.',
+      'Include my book is a switch of its own, and saved questions sit under More questions.',
+      'Ask closes itself when you open a page from it.',
+    ],
+  },
+  {
+    version: '0.344.0',
+    date: '2026-12-15',
+    title: 'Alerts: On, Quiet hours or Muted',
+    highlights: [
+      'The account menu and Notifications now share one Alerts control: On, Quiet hours or Muted.',
+      'Only the important ones is its own switch on Notifications.',
+      'Custom is gone, as it always sent the same as On, and nothing you had set has changed.',
+      'The alert pill in the header says Alerts on or Alerts off, and its tooltip names your choice.',
+    ],
+  },
+  {
+    version: '0.343.0',
+    date: '2026-12-15',
+    title: 'Account list matches its design',
+    highlights: [
+      'The Appearance row shows whether Lyra is light or dark.',
+      'In Solo, the Message times row shows your morning and evening times, leaving out a time set for no days.',
+      'Account rows are taller, with bigger icons and names.',
+      'In Solo the page is called Account, and the top card says This device.',
+    ],
+  },
+  {
+    version: '0.342.0',
+    date: '2026-12-15',
+    title: 'Building blocks for the new Home',
+    highlights: [
+      'What moved can show the names that rose beside the names that fell, each one tap from its page.',
+      'A tidy card for one offer at a time, such as getting Lyra on Telegram, with a close button.',
+    ],
+  },
+  {
+    version: '0.341.0',
+    date: '2026-12-15',
+    title: 'Tidier Watchlist and Portfolio rows',
+    highlights: [
+      'Each name reads as one short line of figures under its logo, the same way on both screens.',
+      'The Watchlist ticker box hint now fits on a phone.',
+    ],
+  },
+  {
+    version: '0.340.0',
+    date: '2026-12-15',
+    title: 'The setup count appears once',
+    highlights: [
+      'Signed in, the Finish setting up total no longer jumps as Home loads.',
+    ],
+  },
+  {
+    version: '0.339.0',
+    date: '2026-12-14',
+    title: 'One setup row when you are signed in',
+    highlights: [
+      'Signed in, Home\'s Getting started list is now the same Finish setting up row.',
+    ],
+  },
+  {
+    version: '0.338.0',
+    date: '2026-12-14',
+    title: 'One setup row on Home',
+    highlights: [
+      'Signed out, Home has one Finish setting up row in place of two banners, so your book shows sooner.',
+    ],
+  },
+  {
+    version: '0.337.0',
+    date: '2026-12-14',
+    title: 'A green note after creating an account',
+    highlights: [
+      'After you create an account, the check your email note is green.',
+    ],
+  },
+  {
+    version: '0.336.0',
+    date: '2026-12-14',
+    title: 'Account rows have icons',
+    highlights: [
+      'Each row in the account list now has an icon and an arrow, so you can find the one you want at a glance.',
+    ],
+  },
+  {
+    version: '0.335.0',
+    date: '2026-12-14',
+    title: 'Steadier building blocks for the main screens',
+    highlights: [
+      'Labels above big figures are a little larger and easier to read.',
+      'The one-time note about Simple and Full opens under the top bar and moves the page down, so it no longer hides the first line on a tablet.',
+      'A green notice says when something worked, such as a sign-in email on its way.',
+    ],
+  },
+  {
+    version: '0.334.1',
+    date: '2026-12-14',
+    title: 'A name you add again tells you its moves afresh',
+    highlights: [
+      'If you remove a name from your watchlist and add it again, the 5%, 10%, 15% and 20% alerts are measured from the new price and are no longer held back by what you were told before.',
+    ],
+  },
+  {
+    version: '0.334.0',
+    date: '2026-12-14',
+    title: 'Updates leads with the figures',
+    highlights: [
+      'Updates opens with the middle move of the last US session, how many names rose and fell, and the strong setups as rows you can tap, marked New or Left',
+      'Biggest moves, by group, world markets, the evening briefing and Lyra\'s read are one line each until you open them',
+      'Every figure as it was published is still there under Every figure',
+    ],
+  },
+  {
+    version: '0.333.0',
+    date: '2026-12-14',
+    title: 'Edit and remove names on your account watchlist',
+    highlights: [
+      'Signed in, each watched name now has Edit level and Remove.',
+      'A name you removed can be added again.',
+    ],
+  },
+  {
+    version: '0.332.0',
+    date: '2026-12-14',
+    title: 'A shorter Watchlist',
+    highlights: [
+      'One list: each name shows its price, how far it is from your level and its score, once. Add a name on one line, and open More on a row for the rest.',
+      'The counts, how the score works and where your list is saved sit behind a tap, so the page leads with your names.',
+    ],
+  },
+  {
+    version: '0.331.0',
+    date: '2026-12-14',
+    title: 'The release step works with a protected main branch',
+    highlights: [
+      'No change to what you see or do: the step that numbers each update now asks for review like any other change.',
+    ],
+  },
+  {
+    version: '0.330.0',
+    date: '2026-12-14',
+    title: 'A new Ask Lyra screen',
+    highlights: [
+      'Ask opens on the question box with three questions to tap; the rest sit under More questions.',
+      'It fills the screen on a phone and sits as a column on a wide screen.',
+      'Your questions and Lyra\'s answers are larger and easier to read, and a failed answer says so plainly.',
+    ],
+  },
+  {
+    version: '0.329.0',
+    date: '2026-12-14',
+    title: 'A shorter Portfolio',
+    highlights: [
+      'Total value leads, with your gain under it. Each holding is a short row; open More for quantity, price paid, your plan, Edit and Remove.',
+      'One Add holding button. Your plans, how your book is split and dividends open when you tap them.',
+    ],
+  },
+  {
+    version: '0.328.0',
+    date: '2026-12-14',
+    title: 'One Home, made of widgets you choose',
+    highlights: [
+      'Home is one screen for everyone now. The Simple and Full switch no longer changes it: your book, the names you watch, setups, what moved and what is coming up are on, with the markets tape above them',
+      'Customise opens a list of everything Home can show. Add a widget, remove one, or move it up and down. Your choices are saved on this device',
+      'Every board from the old Full view is still there as a widget you can add, under plain names. If you had arranged the Full view, your order is kept',
+      'Home cards are shorter: an icon, a name and an arrow. The city and weather line is now a widget you can add, so the weather service is asked only if you do',
+      'The markets, Australia and news tapes move again at every screen size. Each has a pause button that works on a phone, and they stand still if your device asks for less motion',
+      'The Australia tape is on by default only when your device is set to an Australian time zone. Anyone can add or remove it',
+      'The news tape shows two tickers per headline and a count of the rest, in place of a long run of tickers',
+    ],
+  },
+  {
+    version: '0.327.0',
+    date: '2026-12-14',
+    title: 'A new Explore menu',
+    highlights: [
+      'Explore is rebuilt: a Search pages box on top, Your desk as six large rows, then every other page in four groups. A phone folds the groups with a count; a wider screen shows them open.',
+      'Every page has an icon again, on a soft tile coloured by its group.',
+      'Pages have plainer names in the menu and in their headings, such as "Today\'s scan" for Signal Radar. Searching the old name still finds the page.',
+      'Settings, What\'s new and Send feedback sit at the foot of the menu. Stored data is now linked from Settings.',
+    ],
+  },
+  {
+    version: '0.326.0',
+    date: '2026-12-14',
+    title: 'Morning and evening reads for connected Telegram accounts',
+    highlights: [
+      'An account with Telegram connected can get a morning and an evening read at its own message times, with the names it holds and watches. It starts when it is switched on.',
+      'Turn it off with the button under any read, or under Settings > Notifications.',
+      'Each person in the circle can get a note written for them, within a daily budget.',
+      'The bot and the sign-up page no longer give a send time for an evening briefing that nobody is being sent.',
+    ],
+  },
+  {
+    version: '0.325.0',
+    date: '2026-12-14',
+    title: 'A simpler sign in and create account',
+    highlights: [
+      'Sign in and create account have far fewer words, and follow your light or dark setting.',
+      'A wrong email or PIN is said under the box, and after creating an account the page asks you to check your email.',
+    ],
+  },
+  {
+    version: '0.324.0',
+    date: '2026-12-14',
+    title: 'Account is one list',
+    highlights: [
+      'The account page is now one list. Each row opens one short screen with a way back, instead of two rows of tabs above every screen.',
+      'Your profile, your data and the device lock each have a screen of their own.',
+    ],
+  },
+  {
+    version: '0.323.0',
+    date: '2026-12-14',
+    title: 'How updates are numbered',
+    highlights: [
+      'No change to what you see or do: each update now gets its version number just before it goes live.',
+    ],
+  },
+  {
+    version: '0.322.0',
+    date: '2026-12-14',
+    title: 'A preview of Lyra on your phone',
+    highlights: [
+      'See Lyra and Solo on a phone, then compare them with the new designs using sample figures.',
+      'The illustrated setup guide shows how to open your first scan and check the score behind a price move.',
+    ],
+  },
+  {
+    version: '0.317.0',
+    date: '2026-12-14',
+    title: 'Move alerts reach 20%',
+    highlights: [
+      'Lyra now tells you when a holding is 20% up or down from your cost, after the 5%, 10% and 15% steps.',
+      'A name you add to your watchlist starts with the same steps, measured from the price when you added it.',
+    ],
+  },
+  {
+    version: '0.310.0',
+    date: '2026-12-13',
+    title: 'More building blocks: switches, fields and sheets',
+    highlights: [
+      'The rest of the groundwork for simpler screens: switches, fields, filter chips, opening rows and a panel that asks before anything is removed. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.309.0',
+    date: '2026-12-13',
+    title: 'The building blocks for simpler screens',
+    highlights: [
+      'Groundwork for screens with far fewer words: one button style in the Lyra colours, a headline figure, company and list rows, notices, score chips and a single small source line. No screen changes yet.',
+    ],
+  },
+  {
+    version: '0.303.0',
+    date: '2026-12-13',
+    title: 'Next steps under each answer, chosen for you',
+    highlights: [
+      'The "Ask next" buttons under an answer are now picked from what you hold, watch, follow and recently asked about, not written by the model.',
+      'They never ask whether to buy or sell. If your book stays on this device and you do not include it, none of them is about it.',
+      'A new server step offers the same when the chat opens. The screen for that comes next.',
+    ],
+  },
+  {
+    version: '0.302.0',
+    date: '2026-12-13',
+    title: 'Chat answers stay inside their box',
+    highlights: [
+      'A long web address, a list of tickers or a table row in Ask Lyra now wraps inside the message instead of running off the side of the chat.',
+    ],
+  },
+  {
+    version: '0.300.0',
+    date: '2026-12-13',
+    title: 'New sentences start new lines, beginning with four notices',
+    highlights: [
+      'The demo banner, the live-data warning, the empty watch list and the briefing introduction now put each sentence on its own line. The words are the same.',
+      'The Updates link in the briefing notice no longer breaks its sentence in two on a phone.',
+    ],
+  },
+  {
+    version: '0.296.0',
+    date: '2026-12-13',
+    title: 'Company logos are back',
+    highlights: [
+      'Company logos show again beside 98 US names, on every list and page. They are served by Lyra itself, so your browser calls no outside service to draw them.',
+      'Australian names and Block (XYZ) do not have a logo yet and keep the coloured badge.',
+    ],
+  },
+  {
+    version: '0.295.0',
+    date: '2026-12-13',
+    title: 'No Simple and Full switch in Explore',
+    highlights: [
+      'The Simple and Full switch is gone from the Explore menu, where it changed almost nothing you could see. It stays in the header on wider screens and in Settings, and still changes Home and your menu bar.',
+    ],
+  },
+  {
+    version: '0.290.0',
+    date: '2026-12-13',
+    title: 'No AI trial: AI stays free for every account',
+    highlights: [
+      'There is no two-week AI trial any more. Every signed-in account keeps Lyra\'s AI for good, with no countdown and no end date',
+      'The welcome and "your 2 weeks of free AI are up" screens are gone, and AI settings no longer counts down days or says you will need a key',
+      'You can still add your own AI key in Settings if you want a model of your choice. You never need one to keep using Lyra',
+      'Signed-out visitors, Solo and every daily limit work as before',
+    ],
+  },
+  {
+    version: '0.281.0',
+    date: '2026-12-13',
+    title: 'Fewer wrong names and counts',
+    highlights: [
+      'A headline that only uses a company name in an everyday phrase, such as apple juice or the Amazon rainforest, is no longer filed under that company',
+      'The catalyst radar says how many days ago its hand-kept list was updated',
+      'Settings counts only the names the scan reads, and says how many others are on file but not scanned',
+      'The IPO page no longer names a company as the largest raise or biggest ahead when it holds no figure for it',
+    ],
+  },
+  {
+    version: '0.280.0',
+    date: '2026-12-13',
+    title: 'The read-only demo opens the app, and a week of small faults is fixed',
+    highlights: [
+      '"Try the read-only demo" now opens Lyra itself, not the setup questions, and the Updates tab keeps the tab bar.',
+      'Setup has "Skip setup" to leave at once. "Skip for now" still skips one question.',
+      'A long news summary no longer pushes the ticker page sideways.',
+      'Plainer words: "Lyra" where screens said "console", and Settings no longer names the database.',
+      'Today no longer shows $0.00 when nothing is saved, the watchlist says its not-scored note once, and the briefing\'s small links are easier to tap.',
+    ],
+  },
+  {
     version: '0.279.0',
     date: '2026-12-13',
     title: 'Solo\'s Ask Lyra names the same strong setups as Updates',
@@ -30,6 +601,35 @@ export const RELEASES: Release[] = [
       'On Solo, Ask Lyra now answers "which names are strong setups?" from the same list the Updates page shows: every listed name at the last US close, with that session\'s date. Before, it saw only a few sample names, so on 13 December it called ADBE the only strong setup while Updates listed ADBE and SWKS.',
       'Every name that list covers now counts as on the scan in the chat, so it no longer says a name Updates shows is missing.',
       'If that list is still being worked out, the chat answers without it instead of making the reader wait.',
+    ],
+  },
+  {
+    version: '0.278.0',
+    date: '2026-12-13',
+    title: 'The second AI judge is checked too',
+    highlights: [
+      'Once a month the weekly model test already measures its main judge, the free gpt-oss-120b, against 23 answers graded by hand. It now asks the second judge, the free qwen3.8-27b, the same 23, because that model is the one grading the main judge\'s own answers.',
+      'The report shows how often each judge agreed with the hand grades and how often the two agreed with each other. Each answer they split on is listed with its hand grade, so it is clear which one was right.',
+      'The check only runs when the test has room for all 23 under its request cap, so it never stops halfway.',
+    ],
+  },
+  {
+    version: '0.277.0',
+    date: '2026-12-13',
+    title: 'Every app AI call counted: which model, how fast, what happened',
+    highlights: [
+      'Each AI answer the app asks for now adds to a daily count per feature and model: calls, answers, failures, rate limits, time-outs, tokens and how long it took. Numbers and labels only, never the question or the answer, and a reader\'s own key is filed under one shared name.',
+      'The counts also say when the next free model had to answer, when an answer was cut by the checks and when the reader got the figures instead. They sit in the same daily rollup the nightly writers use, and /ai-ops shows the last seven days.',
+      'Counts are kept only where Lyra\'s shared store is set up. A failed count never slows or changes an answer.',
+    ],
+  },
+  {
+    version: '0.275.0',
+    date: '2026-12-13',
+    title: 'The paid AI workers run only when the switch says paid',
+    highlights: [
+      'The Daily Read, the AI Briefing and the Content Review use a model Lyra pays for. Each now runs only when the AI switch (src/lib/ai/ai-components.json) sets it to paid; otherwise the run is skipped with one plain line saying why.',
+      'All three are set to open and switched off today, so nothing changes until someone sets one to paid. The free read and the free briefing are not affected.',
     ],
   },
   {
@@ -49,6 +649,16 @@ export const RELEASES: Release[] = [
     highlights: [
       'Ask Lyra whether to buy, sell or hold and it now says once that it is research only, then offers what it can show you.',
       'Without an account, chat now records an ASX buy when your cash is in US dollars, as the trade form does.',
+    ],
+  },
+  {
+    version: '0.272.0',
+    date: '2026-12-13',
+    title: 'The Langfuse check says why it failed',
+    highlights: [
+      'The hand-started Langfuse check now names each call it made, with the status that came back and a short reason (a wrong key, a wrong host, a rejected payload or a network error), so a failed run shows which one it was.',
+      'It checks the keys look like Langfuse keys (swapped, quoted or broken keys are named) and, when the host refuses them, asks the other Langfuse regions whether the keys belong there. It never prints a key, a header or a reply body.',
+      'It now reads the test trace back the way Langfuse stores it today, and waits up to about three minutes for it, so a working setup passes instead of timing out.',
     ],
   },
   {

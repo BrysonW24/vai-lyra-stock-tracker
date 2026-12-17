@@ -1,27 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, ShieldCheck, Loader2, CheckCircle2, XCircle, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Bell } from 'lucide-react';
+import { Action, ListCard, Notice } from '@/components/ScreenKit';
+import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
+import { PaperAccountPanel, cashText } from './PaperAccountPanel';
 import { loadAi } from '@/lib/account';
-import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
-import { SaaSTooltip } from './SaaSTooltip';
 import { PaperTickerInput } from './PaperTickerInput';
 import { Insight } from '@/components/Insight';
-import { pageTitleClass } from '@/lib/ui';
 import { HowItWorksPanel } from './HowItWorksPanel';
-import { PaperAccountPanel } from './PaperAccountPanel';
 import { FlagsPanel } from './FlagsPanel';
 import { CliPanel } from './CliPanel';
-import { runErrorText, type Account, type Action, type BotRun, type CliEntry, type Flag, type Intent, type MarketQuote } from './paper-bot-types';
-
-const STATUS_COPY: Record<string, { label: string; tone: string }> = {
-  research_only: { label: 'Research only', tone: 'text-ink-2 border-line-strong bg-panel' },
-  blocked_missing_evidence: { label: 'Blocked - missing evidence', tone: 'text-accent border-accent-border/60 bg-accent-tint/80' },
-  blocked_by_risk: { label: 'Blocked by risk', tone: 'text-negative border-negative/50 bg-negative/10' },
-  proposed: { label: 'Paper candidate - needs approval', tone: 'text-pending border-pending/40 bg-blue-tint' },
-  paper_executed: { label: 'Paper filled', tone: 'text-positive border-positive/50 bg-positive-tint' },
-  error: { label: 'Error', tone: 'text-negative border-negative/50 bg-negative/10' },
-};
+import { runErrorText, type Account, type Action as PaperAction, type BotRun, type CliEntry, type Flag, type Intent, type MarketQuote } from './paper-bot-types';
 
 /**
  * Paper Bot - the human-in-the-loop surface for the deterministic, paper-only spine.
@@ -40,15 +30,17 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
   const quantityError = quantity === null ? 'Enter a whole number of shares greater than zero.' : undefined;
   const [liveQuote, setLiveQuote] = useState<MarketQuote | null>(null);
   const [alertsOn, setAlertsOn] = useState(true);
-  const [tourStep, setTourStep] = useState<number>(() => {
-    if (typeof window === 'undefined') return -1;
-    return localStorage.getItem('lyra.paperTourDismissed') === 'true' ? -1 : (isTour ? 0 : -1);
-  });
+  const [tour, setTour] = useState(false);
+  const [form, setForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [closeError, setCloseError] = useState('');
+  const [details, setDetails] = useState(false);
+  const [attempt, setAttempt] = useState(false);
   const [run, setRun] = useState<BotRun | null>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   // Server-signed capability from propose/approve; sent back so the server can verify the gate.
   const [token, setToken] = useState<string | null>(null);
-  const [busy, setBusy] = useState<Action | null>(null);
+  const [busy, setBusy] = useState<PaperAction | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [showHow, setShowHow] = useState(false);
   const [flags, setFlags] = useState<Flag[]>([]);
@@ -65,7 +57,9 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
       const res = await fetch('/api/trading/paper-account');
       if (res.ok) setAccount((await res.json()) as Account);
     } catch {
-      /* analytics are best-effort */
+      /* Keep the last reading. */
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -78,7 +72,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
         setChannels(d.channels ?? []);
       }
     } catch {
-      /* best-effort */
+      // A missed flags poll leaves the last good reading in place.
     }
   }, []);
 
@@ -98,24 +92,27 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
   }, [cliLog]);
 
   useEffect(() => {
-    if (tourStep === 0) {
+    if (isTour && localStorage.getItem('lyra.paperTourDismissed') !== 'true') {
       setSymbol('AAPL');
-      setQuantityInput('10');
+      setTour(true);
+      setForm(true);
     }
-  }, [tourStep]);
+  }, [isTour]);
 
   async function closePosition(symbol: string) {
     if (closing) return;
     setClosing(symbol);
+    setCloseError('');
     try {
       const ai = loadAi();
-      await fetch('/api/trading/paper-bot/command', {
+      const result = await fetch('/api/trading/paper-bot/command', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ line: `close ${symbol}`, ai: { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } }),
       });
+      if (!result.ok || !(await result.json()).ok) setCloseError('Could not close that paper position. Check the account before trying again.');
     } catch {
-      /* best-effort */
+      setCloseError('Connection lost. Check the paper account before trying again.');
     } finally {
       setClosing(null);
       loadAccount();
@@ -146,13 +143,13 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
     }
   }
 
-  async function call(action: Action, body: Record<string, unknown>) {
+  async function call(action: PaperAction, body: Record<string, unknown>) {
     setBusy(action);
     try {
       const res = await fetch('/api/trading/paper-bot', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action, tour: isTour && tourStep > -1, ...body }),
+        body: JSON.stringify({ action, tour, ...body }),
       });
       return (await res.json()) as BotRun;
     } catch {
@@ -162,328 +159,125 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
     }
   }
 
+  function resetProposal() {
+    setRun(null);
+    setToken(null);
+    setIntent(null);
+    setAttempt(false);
+    setLiveQuote(null);
+  }
+
+  function exit() {
+    if (busy) return;
+    if (tour) localStorage.setItem('lyra.paperTourDismissed', 'true');
+    setForm(false);
+    setTour(false);
+    resetProposal();
+  }
+
   async function propose() {
-    if (quantity === null) return;
-    if (tourStep === 0) setTourStep(1);
+    if (quantity === null || !symbol.trim() || busy) return;
     const ai = loadAi();
-    const r = await call('propose', { symbol: symbol.trim().toUpperCase(), quantity, ai: { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } });
+    const r = await call('propose', { symbol: symbol.trim().toUpperCase(), quantity,
+      ai: tour ? undefined : { provider: ai.provider, apiKey: ai.apiKey, model: ai.model } });
     setRun(r);
     setIntent(r.intent ?? null);
     setToken(r.token ?? null);
   }
-  async function approve() {
-    if (tourStep === 2) setTourStep(3);
-    if (!intent) return;
-    const r = await call('approve', { intent, token });
-    if (r.ok && r.intent) {
-      setIntent(r.intent);
-      setToken(r.token ?? null);
-      setRun((prev) => (prev ? { ...prev, intent: r.intent, status: 'proposed' } : prev));
+
+  // A tap is consent to this exact proposal. Keep both signed server checks in sequence.
+  const canApprove = !!token && run?.status === 'proposed' && intent?.status === 'pending_approval' && run.report?.passed === true;
+  async function approveFill() {
+    if (!intent || !canApprove || busy || attempt) return;
+    setAttempt(true);
+    const approved = await call('approve', { intent, token });
+    if (!approved.ok || approved.intent?.status !== 'approved' || !approved.token) {
+      setRun({ ok: false, reason: approved.reason ?? 'The proposal could not be approved. Review it again.' });
+      return;
     }
-  }
-  async function execute() {
-    if (!intent) return;
-    const r = await call('execute', { intent, token });
-    setRun(r);
-    if (r.intent) setIntent(r.intent);
-    if (r.status === 'paper_executed') {
-      // Gate the mock on the SCRIPTED fill only - the server stamps reasonCode
-      // 'tour_mode' exclusively in the signed tour-propose branch. The old bare
-      // `isTour ||` matched the URL param alone, so a REAL durable fill executed on
-      // /paper-bot?tour=true with the tour dismissed got its account snapshot replaced
-      // by a fabricated reset until the next poll (2026-08-14 audit).
-      if (intent.reasonCode === 'tour_mode' && r.fill) {
-        // Force the UI to immediately show the "track it live" layout by mocking the account.
-        // Equity is the real small-account default (DEFAULT_PAPER_STARTING_CASH), not the old
-        // $100k fantasy balance that contradicted the app's $5k default (2026-07-27 audit V13 fix).
-        setAccount({
-          positions: [{ symbol: r.fill.symbol, quantity: r.fill.quantity, avgEntryPrice: r.fill.fillPrice, currentPrice: r.fill.fillPrice, marketValue: r.fill.notional, unrealisedPnl: 0, unrealisedPnlPct: 0 }],
-          totalInvested: r.fill.notional, marketValue: r.fill.notional, unrealisedPnl: 0, unrealisedPnlPct: 0, openPositions: 1, fillCount: 1, startingEquity: DEFAULT_PAPER_STARTING_CASH, equity: DEFAULT_PAPER_STARTING_CASH, equityCurve: [DEFAULT_PAPER_STARTING_CASH, DEFAULT_PAPER_STARTING_CASH], realisedPnl: 0, closedTrades: 0, winRate: 0, avgWin: 0, avgLoss: 0, expectancy: 0, dataSource: 'demo'
-        });
-      } else {
-        await loadAccount();
-      }
-      if (tourStep === 3) setTourStep(4);
+    const filled = await call('execute', { intent: approved.intent, token: approved.token });
+    setRun(filled);
+    setToken(null);
+    if (!tour) {
+      await loadAccount();
+      await loadNotifications();
     }
   }
 
-  // Advance tour when the AI completes its verdict
-  useEffect(() => {
-    if (tourStep === 1 && run?.status === 'proposed' && intent?.status === 'pending_approval') {
-      setTourStep(2);
-    }
-  }, [tourStep, run?.status, intent?.status]);
+  const estimate = liveQuote?.price && quantity ? liveQuote.price * quantity : null;
+  const free = account ? account.equity - account.marketValue : null;
+  const filled = run?.status === 'paper_executed' && !!run.fill;
+  const error = run && (!run.ok || run.status === 'error');
+  const verdict = run?.verdict;
+  const gate = run?.report;
 
-  const status = run?.status ?? '';
-  const statusCopy = STATUS_COPY[status];
-  const canApprove = run?.status === 'proposed' && intent?.status === 'pending_approval';
-  const canExecute = intent?.status === 'approved';
-
-  return (
-    <div className="space-y-3 pb-28 xl:pb-6">
-      {/* Header */}
-      <div className="terminal-panel rounded-panel px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-cell border border-pending/30 bg-blue-tint text-pending">
-            <Bot size={15} />
-          </span>
-          <div className="min-w-0">
-            <h1 className={pageTitleClass}>Paper Bot</h1>
-            <p className="text-[10px] text-ink-3">Practise the pipeline with fake money + real prices. AI explains; you approve; code fills on paper.</p>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                localStorage.setItem('lyra.paperTourDismissed', 'false');
-                setTourStep(0);
-              }}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong bg-panel font-mono text-[11px] font-bold text-ink-3 transition hover:border-pending/40 hover:bg-blue-tint hover:text-pending"
-              title="Restart Tour"
-            >
-              ?
-            </button>
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-positive/50 bg-positive-tint px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-positive">
-              <ShieldCheck size={10} className="shrink-0" /> Live trading disabled
-            </span>
-          </div>
-        </div>
+  return <div className="mx-auto max-w-xl space-y-3 pb-8">
+    <PageHeader title={form ? 'Paper trade' : 'Paper Bot'} backHref={form ? undefined : '/'} onBack={form ? exit : undefined} />
+    {form ? <>
+      {tour && <Notice headline="Practice tour." lines={["The price and checks are examples.", "No fill is saved."]} />}
+      {!run && <section className="terminal-panel space-y-3 rounded-panel p-4">
+        <fieldset disabled={!!busy}>
+          <PaperTickerInput symbol={symbol} quantity={quantity} quantityInput={quantityInput} quantityError={quantityError}
+            onSymbolChange={setSymbol} onQuantityChange={setQuantityInput} onQuoteResolved={setLiveQuote} />
+        </fieldset>
+        {!tour && liveQuote && <p className="text-sub text-ink-2">{liveQuote.symbol} · {liveQuote.name} · {liveQuote.currency} {liveQuote.price ?? 'Price unavailable'}
+          {liveQuote.changePercent != null && ` (${liveQuote.changePercent.toFixed(2)}%)`}</p>}
+        {!tour && estimate !== null && <p className="text-sub">About {cashText(estimate)}. {free !== null && (!liveQuote?.currency || liveQuote.currency === 'USD') &&
+          (estimate > free ? 'More than your cash.' : `Cash after: ${cashText(free - estimate)} before fees.`)}</p>}
+        <Action block disabled={!!busy || !quantity || !symbol.trim()} onClick={propose}>{busy ? 'Checking…' : 'Review paper trade'}</Action>
+      </section>}
+      <div role="status" aria-live="polite" className="space-y-3">
+        {error && <Notice kind="trouble" headline="Could not run." lines={[runErrorText(run.reason)]} />}
+        {filled && run?.fill && <section className="terminal-panel space-y-1 rounded-panel p-4">
+          <h2 className="text-title font-bold">{tour ? 'Example fill' : 'Paper filled'}</h2>
+          <p>{run.fill.side} {run.fill.quantity} {run.fill.symbol} at ${run.fill.fillPrice}</p>
+          <p className="text-sub text-ink-3">Fee ${run.fill.simulatedFee} · Slippage ${run.fill.simulatedSlippage}</p>
+          {tour && <p>This fill is only a walkthrough. Your paper account has not changed.</p>}
+        </section>}
+        {run && !error && !filled && <>
+          <section className="terminal-panel rounded-panel p-4">
+            <strong>{intent?.symbol ?? symbol} · {intent?.quantity ?? quantity} shares</strong>
+            {intent && <p className="text-sub text-ink-2">About {cashText(intent.notionalValue)}. {free !== null && !tour && (intent.notionalValue > free ? 'More than your cash.' : `Cash after: ${cashText(free-intent.notionalValue)} before fees.`)}</p>}
+          </section>
+          <ListCard label="Paper trade checks">
+            <OpeningRow name="1 · Lyra’s read" second={verdict?.readiness?.replaceAll('_', ' ') ?? 'Evidence missing'}>
+              {verdict?.confidence != null && <p>Confidence {Math.round(verdict.confidence * 100)}%</p>}
+              {[...verdict?.reasons ?? [], ...verdict?.missingEvidence ?? [], ...verdict?.citations ?? []].map((line,i) => <p key={i}>{line}</p>)}
+            </OpeningRow>
+            <OpeningRow name="2 · Order built by code" second={intent ? `${intent.side} ${intent.quantity} ${intent.symbol} on paper` : 'No order was built'}>
+              {intent?.aiExplanation ?? 'The AI explains the evidence. It cannot write an order.'}
+            </OpeningRow>
+            <OpeningRow name={gate ? gate.passed ? '3 · Risk check passed' : '3 · Risk check stopped it' : '3 · Risk check unavailable'}
+              second={gate?.blocking?.[0]?.label ?? gate?.warnings?.[0]?.label ?? (gate?.passed ? 'No blocking checks' : 'Insufficient evidence')}>
+              {[...gate?.blocking ?? [], ...gate?.warnings ?? []].map(c => <p key={c.id}>{c.label} {c.detail}</p>)}
+              <p>The server checks the order again before a paper fill.</p>
+            </OpeningRow>
+            <li className="py-3"><strong>4 · {canApprove ? 'You approve' : 'Blocked'}</strong>
+              <p className="text-sub text-ink-3">{canApprove ? 'Nothing fills without your tap.' : gate?.blocking?.[0]?.detail ?? verdict?.missingEvidence?.[0] ?? 'No eligible paper order to approve.'}</p></li>
+          </ListCard>
+        </>}
       </div>
-
-      {/* Audit V4-045: the one action this page is for comes first; the explainer, account,
-      alerts and command line follow, and the quotes and chat teaser are gone. */}
-      {/* Propose form */}
-      <div className={`terminal-panel rounded-panel p-4 relative ${tourStep === 0 ? 'z-50' : ''}`}>
-        {/* Section header */}
-        <div className="mb-3 flex items-center gap-2">
-          <span className="grid h-6 w-6 place-items-center rounded-cell border border-pending/30 bg-blue-tint text-pending">
-            <Bot size={13} />
-          </span>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-title">Propose a Paper Trade</span>
-        </div>
-
-        {/* Buying power banner */}
-        {account && (
-          <div className="mb-3 rounded-cell border border-blue-focus/40 bg-blue-tint/60 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-ink-dim">Buying Power</span>
-              <span className="text-[9px] text-ink-dim">{account.openPositions} position{account.openPositions !== 1 ? 's' : ''} open</span>
-            </div>
-            <div className="mt-1 flex items-end justify-between">
-              <span className="font-mono text-[20px] font-bold tabular-nums text-ink-title">
-                ${(account.equity - account.totalInvested).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-              </span>
-              <span className="text-[10px] text-ink-3">of ${account.equity.toLocaleString(undefined, { maximumFractionDigits: 0 })} equity</span>
-            </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-panel">
-              {/* Progress fill, not a CTA - gradient allowed per the P1 GoalCockpit ruling */}
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-blue-deep to-pending transition-all duration-500"
-                style={{ width: `${Math.min(100, (account.totalInvested / account.equity) * 100)}%` }}
-              />
-            </div>
-            <div className="mt-1 flex justify-between">
-              <span className="text-[8px] text-ink-dim">Invested ${account.totalInvested.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-              <span className="text-[8px] text-ink-dim">{Math.round((account.totalInvested / account.equity) * 100)}% deployed</span>
-            </div>
-          </div>
-        )}
-
-        {/* Rich ticker input with logo + search + live price */}
-        <PaperTickerInput
-          symbol={symbol}
-          quantity={quantity}
-          quantityInput={quantityInput}
-          quantityError={quantityError}
-          onSymbolChange={setSymbol}
-          onQuantityChange={setQuantityInput}
-          onQuoteResolved={setLiveQuote}
-        />
-
-        {/* Cash after estimate (uses live price × qty) */}
-        {account && liveQuote?.price && quantity !== null && (
-          <div className="mt-3 flex items-center justify-between rounded-cell border border-blue-focus/40 bg-well px-3 py-2">
-            <div>
-              <p className="text-[9px] uppercase tracking-[0.1em] text-ink-dim">Cash remaining after order</p>
-              <p className={`font-mono text-[15px] font-bold tabular-nums ${
-                (account.equity - account.totalInvested - liveQuote.price * quantity) < 0 ? 'text-negative' : 'text-positive'
-              }`}>
-                ${Math.max(0, account.equity - account.totalInvested - liveQuote.price * quantity).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-[9px] uppercase tracking-[0.1em] text-ink-dim">% cash used</p>
-              <p className="font-mono text-[13px] font-semibold tabular-nums text-pending">
-                {Math.min(100, Math.round(((liveQuote.price * quantity) / Math.max(1, account.equity - account.totalInvested)) * 100))}%
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* CTA */}
-        <div className="relative mt-3">
-          {tourStep === 0 && (
-            <SaaSTooltip
-              title="Propose a trade"
-              body="Click this to ask the AI to evaluate an AAPL trade. The AI explains, and the deterministic code builds the order."
-              position="top"
-              align="left"
-            />
-          )}
-          <button
-            type="button"
-            onClick={propose}
-            disabled={busy !== null || quantity === null}
-            className="w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded-cell border border-pending/40 bg-blue-tint px-4 py-2.5 text-[13px] font-semibold text-pending transition hover:border-pending/70 hover:bg-blue-deep/30 disabled:opacity-50 sm:min-h-0"
-          >
-            {busy === 'propose' ? <Loader2 size={14} className="animate-spin" /> : <Bot size={14} />}
-            Propose Paper Trade
-          </button>
-        </div>
-        <p className="mt-2 text-[9px] leading-snug text-ink-dim">
-          AI assesses readiness · deterministic code builds the order · risk engine gates it · you approve before any fill. Research, not advice.
-        </p>
+      {run && (canApprove || filled ? <Action block onClick={filled ? exit : approveFill} disabled={!!busy || (!filled && attempt)}>
+        {filled ? 'Done' : busy ? 'Checking…' : 'Approve paper fill'}</Action> :
+        <Action block onClick={resetProposal}>Change the order</Action>)}
+      {!filled && <Action block quiet onClick={exit} disabled={!!busy}>Cancel</Action>}
+    </> : <>
+      {closeError && <Notice kind="trouble" headline={closeError} />}
+      <PaperAccountPanel account={account} loading={loading} onPropose={() => setForm(true)} closing={closing} onClosePosition={closePosition}>
+        <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
+          <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
+        </OpeningRow>
+        <li><CliPanel open={showCli} onToggle={() => setShowCli(s => !s)} log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef}/></li>
+      </PaperAccountPanel>
+    </>}
+    <p className="text-center text-xs text-ink-3">Fake money, real prices. No broker, no real orders.{' '}
+      <button className="min-h-[44px] text-blue-info underline" type="button" onClick={() => setShowHow(true)}>How it works</button></p>
+    <Sheet open={showHow} title="How it works" onClose={() => setShowHow(false)}>
+      <div className="space-y-3">
+        <HowItWorksPanel open={details} onToggle={() => setDetails(v => !v)} />
+        {!form && <Action block quiet onClick={() => { setShowHow(false); setTour(true); setSymbol('AAPL');setQuantityInput('10');setForm(true); }}>Restart tour</Action>}
+        <Insight />
       </div>
-
-      {/* Result */}
-      {run && (
-        <div className={`terminal-panel space-y-3 rounded-panel p-3 relative ${tourStep >= 1 && tourStep <= 3 ? 'z-50' : ''}`}>
-          {run.ok === false ? (
-            <p className="text-[12px] text-negative">Could not run. {runErrorText(run.reason)}</p>
-          ) : (
-            <>
-              {statusCopy && (
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusCopy.tone}`}>
-                  {status === 'paper_executed' ? <CheckCircle2 size={12} /> : status === 'blocked_by_risk' || status === 'blocked_missing_evidence' ? <XCircle size={12} /> : status === 'proposed' ? <AlertTriangle size={12} /> : null}
-                  {statusCopy.label}
-                </span>
-              )}
-
-              {/* Verdict */}
-              {run.verdict?.readiness && (
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">Trade-readiness verdict (AI)</p>
-                  <p className="mt-0.5 font-mono text-[11px] text-ink-title">{run.verdict.readiness} · confidence {Math.round((run.verdict.confidence ?? 0) * 100)}%</p>
-                  {run.verdict.reasons?.length ? (
-                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-ink-2 marker:text-ink-dim">
-                      {run.verdict.reasons.slice(0, 4).map((r, i) => <li key={i}>{r}</li>)}
-                    </ul>
-                  ) : null}
-                  {run.verdict.citations?.length ? (
-                    <p className="mt-1 font-mono text-[9.5px] text-ink-dim">cited: {run.verdict.citations.join(', ')}</p>
-                  ) : null}
-                </div>
-              )}
-
-              {/* Intent */}
-              {intent && (
-                <div className="rounded-cell border border-line bg-chrome p-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">Order intent (deterministic - not AI)</p>
-                  <p className="mt-0.5 font-mono text-[12px] tabular-nums text-ink">
-                    {intent.side.toUpperCase()} {intent.quantity} {intent.symbol} · ${intent.notionalValue.toLocaleString()} · <span className="text-pending">{intent.status}</span>
-                  </p>
-                </div>
-              )}
-
-              {/* Risk report */}
-              {run.report && (
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">Pre-trade risk gate</p>
-                  <p className={`mt-0.5 font-mono text-[11px] ${run.report.passed ? 'text-positive' : 'text-negative'}`}>
-                    {run.report.passed ? 'PASSED' : 'BLOCKED'}{run.report.requiresApproval ? ' · requires approval' : ''}
-                  </p>
-                  {run.report.blocking?.length ? (
-                    <ul className="mt-1 space-y-0.5 text-[11px] text-negative">
-                      {run.report.blocking.map((c) => <li key={c.id}>✗ {c.label}</li>)}
-                    </ul>
-                  ) : null}
-                </div>
-              )}
-
-              {/* Fill */}
-              {run.fill && (
-                <div className="rounded-cell border border-positive/50 bg-positive-tint p-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-positive">Simulated paper fill</p>
-                  <p className="mt-0.5 font-mono text-[12px] tabular-nums text-ink">
-                    {run.fill.side.toUpperCase()} {run.fill.quantity} {run.fill.symbol} @ ${run.fill.fillPrice} · notional ${run.fill.notional.toLocaleString()}
-                  </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-ink-3">fee ${run.fill.simulatedFee} · slippage ${run.fill.simulatedSlippage} · added to your paper account above</p>
-                </div>
-              )}
-
-              {/* Actions */}
-              {(canApprove || canExecute) && (
-                <div className="flex items-center gap-2">
-                  {canApprove && (
-                    <div className="relative">
-                      {tourStep === 2 && (
-                        <SaaSTooltip
-                          title="You are the gate"
-                          body="The AI cannot trade. Deterministic code cannot trade. Only you can approve this intent."
-                          position="top"
-                          align="left"
-                        />
-                      )}
-                      <button type="button" onClick={approve} disabled={busy !== null} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-cell border border-accent-border bg-accent-tint px-3 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent/20 disabled:opacity-50">
-                        {busy === 'approve' ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} Approve for paper
-                      </button>
-                    </div>
-                  )}
-                  {canExecute && (
-                    <div className="relative">
-                      {tourStep === 3 && (
-                        <SaaSTooltip
-                          title="Simulate Fill"
-                          body="Push it through the risk engine one last time and simulate a walkthrough fill at a scripted illustrative price - real trades fill at the live quote."
-                          position="top"
-                          align="left"
-                        />
-                      )}
-                      <button type="button" onClick={execute} disabled={busy !== null} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-cell border border-positive/50 bg-positive-tint px-3 py-1.5 text-xs font-semibold text-positive transition hover:bg-positive/20 disabled:opacity-50">
-                         {busy === 'execute' ? <Loader2 size={13} className="animate-spin" /> : <ArrowRight size={13} />} Submit to paper
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-
-      {/* What is this + why (visual lifecycle) */}
-      <HowItWorksPanel open={showHow} onToggle={() => setShowHow((s) => !s)} />
-
-      {/* Paper account analytics */}
-      <PaperAccountPanel
-        account={account}
-        tourStep={tourStep}
-        closing={closing}
-        onClosePosition={closePosition}
-        onTourDismiss={() => {
-          localStorage.setItem('lyra.paperTourDismissed', 'true');
-          setTourStep(-1);
-        }}
-        onTourReplay={() => setTourStep(0)}
-      />
-
-      {/* Notifications / flags feed */}
-      <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn((a) => !a)} />
-
-      {/* Command line (CLI) - same paper-only engine as the buttons */}
-      <CliPanel
-        open={showCli}
-        onToggle={() => setShowCli((s) => !s)}
-        log={cliLog}
-        input={cliInput}
-        onInputChange={setCliInput}
-        busy={cliBusy}
-        onRun={runCli}
-        endRef={cliEndRef}
-      />
-
-      {/* Insight panel - same as command centre */}
-      <Insight />
-    </div>
-  );
+    </Sheet>
+  </div>;
 }

@@ -10,13 +10,13 @@ afterEach(() => {
 });
 
 describe('the Solo trade log', () => {
-  it('says the log is on the device in one line, with what is sent where behind More', async () => {
+  it('says the log is on the device in one line, with what is sent where behind How it works', async () => {
     vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ ok: true, demo: true, logs: [] }) }));
     const { container } = render(<TradeLogView />);
     const line = await screen.findByText(/Your trade log stays on this device/);
     expect(line.textContent).toBe("Your trade log stays on this device. What you type in chat goes to Lyra's server.");
     const more = container.querySelector('details[data-solo-more]')!;
-    expect(more.querySelector('summary')!.textContent).toBe('More');
+    expect(more.querySelector('summary')!.textContent).toContain('Saved on this device. A record only, not a broker. How it works');
     const note = more.textContent ?? '';
     expect(note).toContain("To price a trade, Lyra's server is sent the ticker.");
     expect(note).toContain("A trade you log in the chat is sent to Lyra's server, where code tries to read it.");

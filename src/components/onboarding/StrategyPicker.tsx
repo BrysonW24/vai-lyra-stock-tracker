@@ -1,13 +1,16 @@
 'use client';
 
 import { useState, useEffect, useId } from 'react';
-import { TrendingUp, ChevronDown, Sparkles } from 'lucide-react';
 import {
   getStrategyById,
   getStrategyList,
   type Strategy,
   type StrategyRule,
 } from '@/lib/strategy';
+import { TrendingUp, ChevronDown, Sparkles, ArrowUpRight, CalendarDays, CalendarRange, ChartNoAxesCombined, ChevronRight, Circle, Clock3, Minus, Sprout, Waves, type LucideIcon } from 'lucide-react';
+import { Action, Tag } from '@/components/ScreenKit';
+import { AnswerRow, SetupAnswerFrame } from './SetupAnswerFrame';
+import type { RiskComfort } from '@/lib/onboarding';
 import { formatNumber } from '@/lib/format';
 import { gradientSelectedStyle } from '@/lib/gradient';
 
@@ -36,6 +39,10 @@ interface StrategyPickerProps {
   onChange: (value: StrategyValue) => void;
   onNext?: () => void;
   beginner?: boolean;
+  onClose?: () => void;
+  saving?: boolean;
+  riskComfort?: RiskComfort;
+  hasSavedStrategy?: boolean;
 }
 
 // Keyed by the strategy's actual display NAME (strat.name). 'Oversold Recovery' is the flagship
@@ -118,7 +125,8 @@ function recommendStrategyId(o: StrategyOverrides): string {
   return 'momentum-recovery';
 }
 
-export function StrategyPicker({ value, onChange, onNext, beginner = false }: StrategyPickerProps) {
+export function StrategyPicker(props: StrategyPickerProps) {
+  const { value, onChange, onNext, beginner = false } = props;
   const [showAdvanced, setShowAdvanced] = useState(false);
   const list = getStrategyList();
   const selectedStrategy = getStrategyById(value.strategyId);
@@ -134,6 +142,11 @@ export function StrategyPicker({ value, onChange, onNext, beginner = false }: St
   const profileComplete = answeredProfile === questions.length;
   // One answer is not enough to call anything a match, and none at all certainly is not.
   const hasMatch = answeredProfile >= 2;
+
+  if (props.onClose && onNext) {
+    return <StrategyQuestions {...props} onClose={props.onClose} onNext={onNext} selected={selectedStrategy}
+      questions={questions.filter((question) => question.key !== 'risk')} />;
+  }
 
   // Gradient throughline: sample the Lyra brand gradient across every option pill
   // in the step so the SELECTED pills form one continuous blue->orange sweep.
@@ -490,3 +503,114 @@ function renderThresholdControls(
 }
 
 export type { StrategyRule };
+
+const REPLAY_RISK = { conservative: 'cautious', balanced: 'balanced', aggressive: 'aggressive', experimental: 'aggressive' };
+const REPLAY_ICON: Record<string, LucideIcon> = {
+  weekly: CalendarDays, monthly: CalendarRange, few: Clock3,
+  compound: Sprout, waves: Waves, day: ChartNoAxesCombined,
+  steady: Minus, moderate: Circle, high: ArrowUpRight,
+};
+
+const MATCH_LINES: Record<string, string> = {
+  'Oversold Recovery': 'A beaten-down share that is starting to turn back up.',
+  'Oversold Bounce': 'A share that sold off hard and could bounce back.',
+  'Trend Continuation': 'A share that has been climbing steadily.',
+  'Breakout Watch': 'A share moving in a narrow range near a key level.',
+  'Overextended Risk': 'A caution flag for a share that rose unusually fast.',
+  'Earnings Caution': 'A strong setup with earnings due soon.',
+  'High Hype / Low Confirmation': 'Lots of buzz, with little support from the numbers.',
+};
+
+function StrategyQuestions({ value, onChange, onClose, onNext, selected, questions, riskComfort, saving, hasSavedStrategy }: StrategyPickerProps & {
+  questions: ProfileQuestion[];
+  selected: Strategy;
+  onClose: () => void;
+  onNext: () => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [all, setAll] = useState(false);
+  const [specific, setSpecific] = useState(false);
+  const [initial] = useState(value);
+  const existing = hasSavedStrategy ?? (initial.strategyId !== 'momentum-recovery' || Object.keys(initial.overrides).length > 0);
+  const current = questions[index];
+  const presets = getStrategyList();
+  const label = 'How you pick a name';
+  const common = { label, total: questions.length, close: onClose, saving };
+  const footer = 'Research, not advice · Change it any time';
+
+  if (current) {
+    const title = {
+      growth: 'How much volatility?',
+      activity: 'How often will you trade?',
+      approach: 'What’s your approach?',
+      risk: 'Your risk appetite?',
+    }[current.key];
+    const short: Record<string, string> = { compound: 'Slow and steady', waves: 'Ride momentum' };
+    function answer(choice: string) {
+      // The first-run risk answer drives the existing matcher. If it is absent,
+      // keep a manually saved risk (or leave it unanswered).
+      const overrides = { ...value.overrides, [current.key]: choice };
+      if (riskComfort) overrides.risk = REPLAY_RISK[riskComfort];
+      onChange({ strategyId: recommendStrategyId(overrides), overrides });
+      setSpecific(false);
+      setIndex(index + 1);
+    }
+    return (
+      <SetupAnswerFrame {...common} title={title} step={index + 1} back={index === 0 ? onClose : () => setIndex(index - 1)}>
+        <ul className="terminal-panel overflow-hidden rounded-card">
+          {current.options.map(({ value: key, label: name }) => (
+            <AnswerRow key={key} name={short[key] ?? name} icon={REPLAY_ICON[key]}
+              picked={value.overrides[current.key] === key} onClick={() => answer(key)} />
+          ))}
+        </ul>
+        {existing && index === 0 && (
+          <button type="button" className="inline-flex min-h-11 items-center justify-between gap-2 text-left text-sub text-blue-info"
+            onClick={() => { onChange(initial); setSpecific(true); setIndex(questions.length); }}>
+            Current choice · {getStrategyById(initial.strategyId)?.name} <ChevronRight aria-hidden size={16} />
+          </button>
+        )}
+      </SetupAnswerFrame>
+    );
+  }
+  if (all) {
+    return (
+      <SetupAnswerFrame {...common} title="All seven" step={questions.length} done back={() => setAll(false)} note={footer}>
+        <p className="text-sub text-ink-2">Pick one to review it.</p>
+        <ul className="terminal-panel overflow-hidden rounded-card">
+          {presets.map((preset) => (
+            <AnswerRow key={preset.id} name={preset.name} second={MATCH_LINES[preset.name] ?? preset.description}
+              picked={preset.id === value.strategyId} onClick={() => {
+                onChange({ ...value, strategyId: preset.id });
+                setSpecific(true);
+                setAll(false);
+              }} />
+          ))}
+        </ul>
+      </SetupAnswerFrame>
+    );
+  }
+  return (
+    <SetupAnswerFrame {...common} title={selected.name} eyebrow={specific ? 'Your choice' : 'Your match'}
+      step={questions.length} done back={() => setIndex(specific ? 0 : questions.length - 1)}
+      note={footer} action={<Action block disabled={saving} onClick={onNext}>{saving ? 'Saving…' : 'Use this'}</Action>}>
+      <p className="text-body text-ink-2">{MATCH_LINES[selected.name] ?? selected.description}</p>
+      <div className="terminal-panel divide-y divide-line rounded-card px-[16px]">
+        <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 py-2">
+          <span className="text-body font-semibold">Fits</span>
+          <Tag>{SUITABILITY[selected.riskLevel].label}</Tag>
+        </div>
+        <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 py-2">
+          <span className="text-body font-semibold">Track record</span>
+          <span className="text-sub text-ink-3">Not measured yet</span>
+        </div>
+        <button type="button" className="flex min-h-[56px] w-full items-center justify-between gap-2 text-body font-semibold" onClick={() => setAll(true)}>
+          See all seven <ChevronRight size={20} aria-hidden />
+        </button>
+      </div>
+      <details className="text-sub text-ink-2">
+        <summary className="min-h-11 cursor-pointer py-3 text-blue-info">What it looks for</summary>
+        <p>{buildRuleSummary(selected, value.overrides)}</p>
+      </details>
+    </SetupAnswerFrame>
+  );
+}

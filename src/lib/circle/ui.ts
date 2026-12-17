@@ -39,40 +39,36 @@ export const CIRCLE_STOPPED = 'Your circle reads are paused - send /resume to st
 export function welcomeText(member: CircleMember, ownerNames: readonly string[]): string {
   const hello = member.name ? `Welcome to Lyra, ${member.name}.` : 'Welcome to Lyra.';
   return [
-    hello,
+    `👋 ${hello}`,
+    'Ask a market question here or choose when to receive your reads.',
     '',
-    'I follow the markets for you - Asia, Europe, the US and Australia, tech and chips, small caps and IPOs.',
+    'Morning · 8:45 am Sydney',
+    'Evening · 7:15 pm Sydney',
     '',
-    '- Twice a day I send a short read: about 8:45am Sydney (how Wall Street and Europe closed) and about 7:15pm (how Asia closed and Europe opened).',
-    '- Ask me anything, any time, in your own words. Only you see this chat.',
-    '- Tell me what you hold, like /hold NVDA CBA.AX 005930.KS, and your names come first.',
-    `- Feedback on Lyra: /feedback and your note, or tap a reason under a read. That goes to ${ownersLabel(ownerNames)}, with your first name. /privacy says exactly what is kept.`,
-    '',
-    PILOT_LINE,
-    '',
-    'First - what do you follow? Tap any, then Done.',
-    '',
+    `${PILOT_OPENING} Type /pause to pause reads.`,
+    `Feedback goes to ${ownersLabel(ownerNames)}, with your first name. /privacy explains what we keep.`,
     NOT_ADVICE,
   ].join('\n');
 }
 
 export const HELP_TEXT = [
-  'Ask me anything in plain words - "why is Korea down?", "how did chips do this week?", "what does the VIX tell me?"',
+  '🧭 Your Lyra circle',
+  'Ask a question here, like “What moved in Asia?”',
   '',
-  '/world - how every market stands right now',
-  '/read - the latest read again',
-  '/hold NVDA CBA.AX - add what you hold (/drop to remove)',
-  '/topics - choose what you follow',
-  '/sizes - choose company sizes',
-  '/tickers PLTR ASTS - ask Lyra to cover more',
-  '/me - what I know about you',
-  '/feedback your note - straight to the owners (/bug, /idea and /praise work too, or tap a reason under a read)',
-  '/pause and /resume - the twice-daily reads',
-  'STOP - pause the reads and end any other Lyra messages to this chat',
-  '/forget - wipe our conversation, and a briefing sign-up you have ended',
-  '/privacy - what is kept and who sees it',
-  '/leave - leave the circle and forget me',
+  '/world  Market snapshot',
+  '/read  Latest read',
+  '/me  Your choices and names',
+  '/topics  What to follow',
+  '/sizes  Company sizes',
+  '/tickers  Request coverage',
   '',
+  '🔔 Your messages',
+  '/pause  Pause reads',
+  '/resume  Resume reads',
+  '/feedback  Send a note to the owners',
+  '/privacy  What Lyra keeps',
+  '',
+  'Send STOP to pause reads and disconnect alerts.',
   NOT_ADVICE,
 ].join('\n');
 
@@ -90,13 +86,21 @@ export function privacyText(ownerNames: readonly string[]): string {
     "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
     `- Feedback: what you send with /feedback and a reason you tap under a read - your own words or the reason's label, with your first name. ${ownersLabel(ownerNames)} ${ownerNames.length > 1 ? 'see' : 'sees'} those, and nothing else you write here. A reply to a read is a question for me, and only you see the answer.`,
     '- Your question, our recent messages and the market figures it needs (including your tickers, never your name) are sent to the free AI service that writes the answer (Groq or Cloudflare, running open-source models). Cloudflare says it does not keep them; Groq keeps logs for up to 30 days and does not train on them.',
+    '- For the note at the top of your read, the topics you follow and the tickers you hold, with their moves, go to the same service, never your name.',
     '',
     'Other members never see your chat, your tickers or your feedback. /leave deletes your record, your chat, your /tickers requests and your 👍/👎; feedback notes you sent stay with the owners.',
   ].join('\n');
 }
 
-export const OWNER_TEXT =
-  'You are an owner. /members lists who is in (numbered, names only), /feedbacks shows the latest feedback and how the recent reads were rated, /requests shows what people asked Lyra to cover, /invite gives you the link to share, /announce sends everyone a note, /kick 3 removes member 3 and /demote 2 takes owner 2 back to a member.';
+export const OWNER_TEXT = [
+  '🔑 Owner tools',
+  '/invite  Invite a friend',
+  '/members  See who joined',
+  '/feedbacks  Feedback and ratings',
+  '/requests  Coverage requests',
+  '',
+  'Type /announce with a note to send it to everyone. Use /kick or /demote with a member number.',
+].join('\n');
 
 export function sizeKeyboard(selected: readonly CapTier[]): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
   const rows = CAP_TIERS.map((tier) => [{ text: `${selected.includes(tier.id) ? '✅ ' : ''}${tier.label}`, callback_data: `cl:c:${tier.id}` }]);
@@ -133,16 +137,17 @@ export const READS_KEYBOARD = {
     [{ text: 'Both', callback_data: 'cl:sr:b' }],
     [{ text: 'Morning only', callback_data: 'cl:sr:m' }],
     [{ text: 'Evening only', callback_data: 'cl:sr:e' }],
+    [{ text: 'Choose topics first', callback_data: 'cl:ch' }],
   ],
 };
 
 export function understoodText(member: CircleMember): string {
   const reads = member.reads.morning && member.reads.evening ? 'morning and evening' : member.reads.morning ? 'morning only' : 'evening only';
   return [
-    'Here is what I understood:',
+    '📬 Your reads',
     '',
     `Following: ${topicsLine(member.topics)}`,
-    `Company sizes: ${sizesLine(member.capTiers ?? [])} (reads are not sorted by size yet)`,
+    ...(member.capTiers?.length ? [`Company sizes: ${sizesLine(member.capTiers)} (reads are not sorted by size yet)`] : []),
     `Your names: ${member.holdings.length ? member.holdings.join(', ') : 'none added'}`,
     `Reads: ${reads}${member.paused ? ' (paused until /resume)' : ''}`,
   ].join('\n');

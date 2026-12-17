@@ -11,7 +11,7 @@ export const EODHD_ASX_SOURCE = 'EODHD · ASX';
 const DAY_MS = 86_400_000;
 
 export function asxFeedEnabled(): boolean {
-  return process.env.ENABLE_EODHD_ASX === 'true' && Boolean(process.env.EODHD_API_KEY?.trim());
+  return process.env.ENABLE_EODHD_ASX?.trim() === 'true' && Boolean(process.env.EODHD_API_KEY?.trim());
 }
 
 /** The licensed feed is only for authenticated Lyra accounts. Solo retains its existing sources. */
@@ -121,15 +121,17 @@ export async function readAsxQuote(symbol: string, now = new Date()): Promise<Ma
   if (!listing) return null;
   const today = localDayIso(now);
   const hour = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23' }).format(now);
-  // A morning read can return yesterday's close. Give the evening publication its own shared cache slot.
-  const slot = Number(hour) >= 19 ? 'evening' : 'day';
+  // A morning read can return yesterday's close. Refresh for the 6 pm Sydney briefing and reuse that read on the ticker page.
+  const slot = Number(hour) >= 18 ? 'evening' : 'day';
   const key = `eodhd:asx:close:v2:${symbol}:${today}:${slot}`;
   const kept = await cacheGet<MarketQuote>(key);
   if (kept) return kept;
   const closes = await readCloses(symbol, localDayIso(new Date(now.getTime() - 21 * DAY_MS)), today);
   const latest = closes?.at(-1);
   if (!latest) return null;
+  const prior = closes?.filter(row => row.date < latest.date).at(-1);
   const quote: MarketQuote = {
+    ...(prior && Date.parse(latest.date) - Date.parse(prior.date) <= 5 * DAY_MS ? {previousClose: prior.close} : {}),
     valid: true, symbol, name: listing.name, price: latest.close, currency: 'AUD', exchange: 'ASX',
     changePercent: null, sessionDate: latest.date, source: EODHD_ASX_SOURCE,
   };

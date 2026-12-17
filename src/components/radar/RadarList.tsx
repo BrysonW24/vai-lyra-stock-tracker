@@ -1,0 +1,264 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
+import { Chips, PageHeader, Sheet } from '@/components/ScreenKitForms';
+import { HourlyBarsMark } from '@/components/HourlyBarsMark';
+import { DataMark } from '@/components/phone/DataLabel';
+import { isStoredRead } from '@/lib/bar-basis';
+import { formatNumber } from '@/lib/format';
+import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
+import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
+import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+import { panelClass } from '@/lib/ui';
+import { useCompanyTiers } from '@/lib/use-company-tiers';
+import type { SignalRow } from '@/types/scanner';
+
+/**
+ * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
+ * five status chips, the indicator filters and the sort in one sheet, and the top rows first. A row opens
+ * the ticker page, where the five factors, the price and the setup's history live. The engine decides
+ * every score and status; this list only filters and orders them.
+ */
+
+type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
+type Only = 'any' | 'eased' | 'turning' | 'near_low' | 'above_200' | 'score_up' | 'weakening';
+type Sort = 'score' | 'change' | 'ticker' | 'size' | 'low' | 'volume';
+
+const SHOW: Array<{ value: Show; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'strong', label: 'Strong' },
+  { value: 'forming', label: 'Forming' },
+  { value: 'your_list', label: 'Your list' },
+  { value: 'portfolio', label: 'Portfolio' },
+];
+
+const ONLY: Array<{ value: Only; label: string }> = [
+  { value: 'any', label: 'Any' },
+  { value: 'eased', label: 'Selling has eased' },
+  { value: 'turning', label: 'Momentum turning up' },
+  { value: 'near_low', label: 'Near its 60-day low' },
+  { value: 'above_200', label: 'Above its 200-day average' },
+  { value: 'score_up', label: 'Score up 8 or more' },
+  { value: 'weakening', label: 'Weakening' },
+];
+
+const SORT: Array<{ value: Sort; label: string }> = [
+  { value: 'score', label: 'Score, highest first' },
+  { value: 'change', label: 'Biggest score change' },
+  { value: 'ticker', label: 'Ticker, A to Z' },
+  { value: 'size', label: 'Company size, largest first' },
+  { value: 'low', label: 'Closest to its low' },
+  { value: 'volume', label: 'Volume against usual' },
+];
+
+/**
+ * The engine's own bands: an RSI inside the 35-50 reset band (both ends count, as signal_engine.py
+ * scores it), the MACD histogram up since the last scan, within 10% of the 60-period low, and a
+ * score up 8 or more (8 counts).
+ */
+const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
+  any: () => true,
+  eased: (signal) => signal.rsi >= RSI_BAND.low && signal.rsi <= RSI_BAND.high,
+  turning: (signal) => signal.histDelta > 0,
+  near_low: (signal) => signal.distanceFromLow <= NEAR_LOW_PCT,
+  above_200: (signal) => signal.priceVsSma200 >= 0,
+  score_up: (signal) => signal.scoreDelta >= 8,
+  weakening: (signal) => signal.status === 'weakening' || signal.status === 'invalidated' || signal.status === 'overextended',
+};
+
+/** What the first screen shows before Show all. */
+const TOP = 6;
+
+/** "9:05am, 13 Dec" in the given zone. */
+function scannedWords(iso: string, timeZone: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, day: 'numeric', month: 'short', timeZone }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((piece) => piece.type === type)?.value ?? '';
+  return `${part('hour')}:${part('minute')}${part('dayPeriod').toLowerCase()}, ${part('day')} ${part('month')}`;
+}
+
+/** The reader's held and saved names: the account's lists, or this device's in Solo. */
+function useOwnNames(solo: boolean, portfolioSymbols: string[], watchlistSymbols: string[]) {
+  const [held, setHeld] = useState(portfolioSymbols);
+  const [saved, setSaved] = useState(watchlistSymbols);
+  useEffect(() => {
+    if (!solo) {
+      setHeld(portfolioSymbols);
+      setSaved(watchlistSymbols);
+      return undefined;
+    }
+    const readHeld = () => setHeld(loadLocalHoldings().map((item) => item.symbol));
+    const readSaved = () => setSaved(loadLocalWatchlist().map((item) => item.symbol));
+    readHeld();
+    readSaved();
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, readHeld);
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, readSaved);
+    return () => {
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, readHeld);
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, readSaved);
+    };
+  }, [solo, portfolioSymbols, watchlistSymbols]);
+  return useMemo(() => ({ held: new Set(held), saved: new Set(saved) }), [held, saved]);
+}
+
+function noMatchLine(show: Show, only: Only): string {
+  if (only !== 'any') return "Nothing in today's scan fits these choices.";
+  if (show === 'portfolio') return "Nothing in your portfolio is in today's scan.";
+  if (show === 'your_list') return "Nothing on your list is in today's scan.";
+  if (show === 'strong') return "No name in today's scan is strong.";
+  return "No name in today's scan is forming.";
+}
+
+export function RadarList({
+  signals,
+  groups,
+  portfolioSymbols,
+  watchlistSymbols,
+  solo,
+  unavailable = false,
+  readAt,
+  readToday,
+}: {
+  signals: SignalRow[];
+  /** Each scanned name's group from the scan list, by its group name. A name without one shows its company alone. */
+  groups: Record<string, string>;
+  portfolioSymbols: string[];
+  watchlistSymbols: string[];
+  /** No account: Your list and Portfolio are this device's lists. */
+  solo: boolean;
+  /** The live read failed. Nothing is drawn in its place. */
+  unavailable?: boolean;
+  /** The newest time a figure in the list was read; null when every row is an example. */
+  readAt: string | null;
+  /** Whether that read is from today. */
+  readToday: boolean;
+}) {
+  const router = useRouter();
+  const [show, setShow] = useState<Show>('all');
+  const [only, setOnly] = useState<Only>('any');
+  const [sort, setSort] = useState<Sort>('score');
+  const [all, setAll] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
+  // Sizes come from the weekly reference list, asked for only when the reader sorts by size.
+  const tiers = useCompanyTiers(sort === 'size' ? signals.map((signal) => signal.symbol) : []);
+  // The time is Sydney's on the first paint (server and browser agree), then the reader's own.
+  const [zone, setZone] = useState('Australia/Sydney');
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Australia/Sydney'), []);
+
+  const rows = useMemo(() => {
+    const shown = signals.filter((signal) => {
+      if (show === 'strong' && signal.status !== 'strong_setup') return false;
+      if (show === 'forming' && signal.status !== 'watchlist_setup') return false;
+      if (show === 'your_list' && !saved.has(signal.symbol)) return false;
+      if (show === 'portfolio' && !held.has(signal.symbol)) return false;
+      return KEEPS[only](signal);
+    });
+    return shown.sort((a, b) => {
+      if (sort === 'change') return b.scoreDelta - a.scoreDelta;
+      if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);
+      if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
+      if (sort === 'volume') return b.volumeRatio - a.volumeRatio;
+      if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || b.score - a.score;
+      return b.score - a.score;
+    });
+  }, [held, only, saved, show, signals, sort, tiers]);
+
+  const header = <PageHeader title="Today's scan" sub="Every scanned name, by score" backHref="/" />;
+
+  if (unavailable) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
+        {header}
+        <Notice kind="trouble" headline="Data unavailable" lines={["Lyra could not read today's scan.", 'Nothing is shown in its place.']} />
+        <Action quiet wide onClick={() => router.refresh()}>
+          Try again
+        </Action>
+      </div>
+    );
+  }
+
+  const examples = signals.length > 0 && signals.every((signal) => signal.sample);
+  const strong = signals.filter((signal) => signal.status === 'strong_setup').length;
+  const forming = signals.filter((signal) => signal.status === 'watchlist_setup').length;
+  const visible = all ? rows : rows.slice(0, TOP);
+  const total = formatNumber(signals.length, 0);
+  const showEverything = () => {
+    setShow('all');
+    setOnly('any');
+    setAll(true);
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
+      {header}
+      {examples ? (
+        <Notice kind="caution" headline="Sample data" lines={['No live scan is connected.', 'These are built-in examples.']} />
+      ) : signals.length > 0 ? (
+        <div className={`${panelClass} p-4`}>
+          <HeadlineFigure label={readToday ? 'Scanned today' : 'Last scan'} value={total} note={`${strong} strong · ${forming} forming`} />
+        </div>
+      ) : null}
+
+      {signals.length === 0 ? (
+        <Notice headline="No names in today's scan" lines={['The scan has not scored any names yet.']} />
+      ) : (
+        <>
+          <Chips label="Which names" value={show} onChange={setShow} options={SHOW} />
+          {rows.length === 0 ? (
+            <>
+              <Notice headline="No names match" lines={[noMatchLine(show, only)]} />
+              <Action quiet wide onClick={showEverything}>
+                Show all {total}
+              </Action>
+            </>
+          ) : (
+            <>
+              <ListCard>
+                {visible.map((signal) => (
+                  <TickerRow
+                    key={signal.symbol}
+                    symbol={signal.symbol}
+                    company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
+                    score={signal.score}
+                    href={`/tickers/${signal.symbol}`}
+                    // Not prefetched: a name from the reader's own lists stays off the network until they open it.
+                    prefetch={false}
+                    note={!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : undefined}
+                  />
+                ))}
+              </ListCard>
+              <div className="space-y-2">
+                <Action quiet wide onClick={() => setSheetOpen(true)}>
+                  Filter and sort
+                </Action>
+                {!all && rows.length > TOP ? (
+                  <Action quiet wide onClick={() => setAll(true)}>
+                    Show all {formatNumber(rows.length, 0)}
+                  </Action>
+                ) : null}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      <SourceLine source={!examples && readAt ? `Prices: Yahoo Finance, scanned ${scannedWords(readAt, zone)}` : undefined} />
+
+      <Sheet open={sheetOpen} title="Filter and sort" onClose={() => setSheetOpen(false)}>
+        <div className="space-y-3">
+          <GroupLabel>Show only</GroupLabel>
+          <Chips label="Show only" value={only} onChange={setOnly} options={ONLY} />
+          <GroupLabel>Sort by</GroupLabel>
+          <Chips label="Sort by" value={sort} onChange={setSort} options={SORT} />
+          <Action wide onClick={() => setSheetOpen(false)}>
+            Show {formatNumber(rows.length, 0)} {rows.length === 1 ? 'name' : 'names'}
+          </Action>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

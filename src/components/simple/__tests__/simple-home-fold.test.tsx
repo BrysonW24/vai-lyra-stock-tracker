@@ -1,55 +1,59 @@
 // @vitest-environment jsdom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SimpleHome } from '@/components/simple/SimpleHome';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { demoDashboardData } from '@/lib/demo-data';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { AllWidgets, HomeFrame, customiseSheet, saveLayout, section, sheetButton, type SimpleHomeProps } from './home-widgets';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 vi.mock('next/link', () => ({ default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
-vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
 const failures = vi.hoisted(() => ({ watch: false, story: false }));
 vi.mock('@/components/simple/SimpleWatching', () => ({ SimpleWatching: () => {
   if (failures.watch) throw new Error('watch card failed');
-  return <section data-testid="watch">watch</section>;
+  return <section data-testid="watch">Names you watch</section>;
 } }));
 vi.mock('@/components/market-story/MarketStoryCard', () => ({ MarketStoryCard: () => {
   if (failures.story) throw new Error('story card failed');
   return <section data-testid="story">story</section>;
 } }));
 
+beforeEach(() => installMemoryStorage());
 afterEach(() => {
   cleanup();
   failures.watch = false;
   failures.story = false;
 });
 
-const view = (over: Partial<Parameters<typeof SimpleHome>[0]> = {}) =>
-  render(
-    <SimpleHome
-      data={{ ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] }}
-      news={[]}
-      newsSource="live"
-      awards={[]}
-      awardsSource="mixed"
-      govBackedCaps={[]}
-      themes={[]}
-      themeCount={0}
-      setupStatus={{ signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false }}
-      economySlot={<section data-testid="economy">economy</section>}
-      {...over}
-    />,
-  );
+const props: SimpleHomeProps = {
+  data: { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] },
+  awards: [],
+  awardsSource: 'mixed',
+  govBackedCaps: [],
+  themes: [],
+  themeCount: 0,
+  setupStatus: { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false },
+  economySlot: <section data-testid="economy">economy</section>,
+};
+const story = section('market-story', <MarketStoryCard />);
+const view = () => render(<HomeFrame {...props} extra={[story]} />);
 
-describe('the lower modules are folded away on the first home (V5-027, V5-045)', () => {
+/**
+ * V5-027, V5-045: a new visitor's Home ends after their own names. The lower modules used to sit in
+ * closed folds; since the widget Home they are widgets that are off until the reader adds them in Customise.
+ */
+describe('the lower modules are off the first home until added (V5-027, V5-045)', () => {
   it('isolates a failed watch or market story card and retries only that card (V5-064)', () => {
     const silence = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       failures.watch = true;
       failures.story = true;
+      saveLayout(['watching', 'book', 'market-story']);
       const { container } = view();
-      const watch = within(container).getByText('Names you watch').closest('section') as HTMLElement;
-      const market = container.querySelector('details[data-fold="market-today"]') as HTMLElement;
+      const watch = container.querySelector('[data-widget="watching"]') as HTMLElement;
+      const market = container.querySelector('[data-widget="market-story"]') as HTMLElement;
       expect(within(watch).getByText('This part did not load.')).toBeTruthy();
       expect(within(market).getByText('This part did not load.')).toBeTruthy();
       expect(within(container).getByText('Your book')).toBeTruthy();
@@ -62,34 +66,37 @@ describe('the lower modules are folded away on the first home (V5-027, V5-045)',
     }
   });
 
-  it('keeps both existing market and government folds inside Explore more', () => {
+  it('keeps the market story, the economy, government money and themes off Home, one tap away in Customise', () => {
     const { container } = view();
-    const more = container.querySelector('details[data-fold="more-on-home"]') as HTMLDetailsElement;
-    expect(more.open).toBe(false);
-    const market = container.querySelector('details[data-fold="market-today"]') as HTMLDetailsElement;
-    expect(market.open).toBe(false);
-    expect(market.querySelector('summary')?.className).toContain('min-h-11');
-    expect(within(market).getByTestId('economy')).toBeTruthy();
-    expect(within(market).getByTestId('story')).toBeTruthy();
-    const gov = container.querySelector('details[data-fold="government-and-themes"]') as HTMLDetailsElement;
-    expect(gov.open).toBe(false);
-    expect(within(gov).getByText('Where government money went')).toBeTruthy();
-    expect(within(gov).getByText('What is running right now')).toBeTruthy();
+    expect(screen.queryByTestId('story')).toBeNull();
+    expect(screen.queryByTestId('economy')).toBeNull();
+    expect(container.textContent).not.toContain('Where government money went');
+    expect(container.textContent).not.toContain('What is running right now');
+
+    fireEvent.click(screen.getByRole('button', { name: /Customise/ }));
+    const group = customiseSheet().querySelector('[data-widget-group="markets"]') as HTMLElement;
+    expect(group.querySelector('h3')?.textContent).toBe('Markets and news');
+    for (const name of ["Today's market story", "Australia's economy", 'Where government money went', 'Themes running now']) {
+      const add = sheetButton(`Add ${name}`, group);
+      expect(add.className).toContain('h-11');
+      expect(add.className).toContain('w-11');
+    }
+    fireEvent.click(sheetButton('Add Where government money went', group));
+    expect(container.querySelector('[data-widget="awards"]')?.textContent).toContain('Where government money went');
+    fireEvent.click(sheetButton("Add Today's market story"));
+    expect(screen.getByTestId('story')).toBeTruthy();
   });
 
-  it('keeps the reader’s names and coming up outside the fold', () => {
+  it('draws the reader\u2019s names, the setups and coming up on arrival', () => {
     const { container } = view();
-    const outside = (text: string) => {
-      const heading = within(container).getByText(text);
-      expect(heading.closest('details')).toBeNull();
-    };
-    for (const text of ['Names you watch', 'Your book', 'Coming up']) outside(text);
-    expect(within(container).getByText('Setups turning up').closest('details')).toBeTruthy();
+    for (const text of ['Names you watch', 'Your book', 'Setups turning up', 'Coming up']) {
+      expect(within(container).getByText(text)).toBeTruthy();
+    }
     expect(container.textContent).not.toContain('What moved');
   });
 
-  it('shows no What moved box when the news feed is not connected', () => {
-    const { container } = view({ newsSource: 'sample' });
+  it('shows no What moved box when there is no real move to show', () => {
+    const { container } = render(<AllWidgets {...props} />);
     expect(container.textContent).not.toContain('What moved');
     expect(container.textContent).not.toContain('Example headlines');
   });

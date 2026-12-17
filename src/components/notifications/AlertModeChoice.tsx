@@ -1,69 +1,81 @@
 'use client';
 
-import { snoozeEndLabel, type AlertMode } from '@/lib/alert-prefs';
+import { Toggle } from '@/components/Toggle';
+import { snoozeEndLabel } from '@/lib/alert-prefs';
+import { ALERTS_CHOICES, ONLY_IMPORTANT, type AlertsChoice } from '@/lib/alerts-control';
 
-export type ChoosableMode = Exclude<AlertMode, 'muted'>;
+import { kitLabelClass } from '@/components/ScreenKit';
 
-/** What each mode sends, as the router decides it (src/lib/notifications/router.ts). */
-const CHOICES: ReadonlyArray<{ mode: ChoosableMode; label: string; sends: string }> = [
-  { mode: 'live', label: 'Live', sends: 'Signal alerts and price moves for single stocks as they happen, plus your summaries.' },
-  { mode: 'quiet', label: 'Quiet', sends: 'Only portfolio risk, strong signal setups, levels you set and scheduled summaries.' },
-  { mode: 'custom', label: 'Custom', sends: 'The same as Live, trimmed by the switches and quiet hours you set below.' },
-];
-
-/**
- * Single-stock alerts are off until a mode is chosen, and this is where a reader is told and chooses.
- * `chosen` is the account's own record: the default mode shown elsewhere is not a choice.
- */
+/** One control, using the account menu's labels and preserving a timed snooze. */
 export function AlertModeChoice({
-  mode,
-  chosen,
-  muted,
+  choice,
   snoozedUntil,
   busy,
   onChoose,
 }: {
-  mode: AlertMode;
-  chosen: boolean;
-  muted: boolean;
-  /** When a running snooze ends. Choosing a mode leaves it running. */
+  choice: AlertsChoice | null;
+  /** When a running snooze ends. A choice leaves it running. */
   snoozedUntil?: string | null;
   busy: boolean;
-  onChoose: (mode: ChoosableMode) => void;
+  onChoose: (choice: AlertsChoice) => void;
 }) {
-  const selected = chosen && (!muted || snoozedUntil) ? mode : null;
   const snoozeEnds = snoozedUntil ? snoozeEndLabel(snoozedUntil) : null;
+  const muted = choice === 'muted';
+  // One sentence a line.
+  const lines = snoozeEnds
+    ? [`Snoozed until ${snoozeEnds}.`, 'Your choice here keeps the snooze.']
+    : muted
+      ? ['Your alerts are muted.', 'Tap On or Quiet hours to turn them back on.']
+      : choice === null
+        ? ['Alerts about a single stock are off until you choose On or Quiet hours.', 'Levels you set yourself still arrive.']
+        : [];
   return (
-    <section className="space-y-2 border-t border-line pt-3" aria-labelledby="alert-mode-heading">
-      <h3 id="alert-mode-heading" className="text-sm font-semibold text-ink-title">
-        Alerts about a single stock
-      </h3>
-      <p className="text-sm leading-relaxed text-ink-2">
-        {snoozeEnds
-          ? `Your alerts are snoozed until ${snoozeEnds}. Choosing a mode keeps the snooze, and the mode applies after it.`
-          : muted
-            ? 'Your alerts are muted. Choose a mode to turn them back on.'
-            : chosen
-              ? 'Your alert mode decides which of these reach you.'
-              : 'Alerts about a single stock are off unless you choose an alert mode. Levels you set yourself still arrive.'}
-      </p>
-      <div className="grid gap-1.5 sm:grid-cols-3">
-        {CHOICES.map((choice) => (
+    <section className="terminal-panel space-y-2 rounded-panel px-4 py-3" aria-labelledby="alert-mode-heading">
+      <h2 id="alert-mode-heading" className={kitLabelClass}>
+        Alerts
+      </h2>
+      <div role="group" aria-labelledby="alert-mode-heading" className="flex flex-wrap gap-2">
+        {ALERTS_CHOICES.map((entry) => (
           <button
-            key={choice.mode}
+            key={entry.value}
             type="button"
-            aria-pressed={selected === choice.mode}
+            aria-pressed={choice === entry.value}
             disabled={busy}
-            onClick={() => onChoose(choice.mode)}
-            className={`min-h-11 rounded-cell border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40 ${
-              selected === choice.mode ? 'border-accent-border bg-accent-tint' : 'border-line hover:border-line-strong'
+            onClick={() => onChoose(entry.value)}
+            className={`min-h-11 rounded-full border px-4 py-2 text-sub max-[375px]:px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40 ${
+              choice === entry.value ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong text-ink-2 hover:bg-well'
             }`}
           >
-            <span className={`block text-sm font-semibold ${selected === choice.mode ? 'text-accent' : 'text-ink-title'}`}>{choice.label}</span>
-            <span className="block text-sm leading-snug text-ink-2">{choice.sends}</span>
+            {entry.label}
           </button>
         ))}
       </div>
+      {lines.length > 0 && (
+        <p className="text-sm leading-relaxed text-ink-2">
+          {lines.map((sentence) => (
+            <span key={sentence} className="block">
+              {sentence}
+            </span>
+          ))}
+        </p>
+      )}
     </section>
+  );
+}
+
+export function ImportantAlerts({ important, muted, busy, onImportant }: {
+  important: boolean;
+  muted: boolean;
+  busy: boolean;
+  onImportant: (on: boolean) => void;
+}) {
+  return (
+    <li className="flex min-h-[52px] items-center justify-between gap-3 border-b border-line py-2">
+      <span className="min-w-0">
+        <span className="block text-body font-medium text-ink">{ONLY_IMPORTANT.label}</span>
+        <span className="block text-xs text-ink-3">{ONLY_IMPORTANT.line}</span>
+      </span>
+      <Toggle checked={important} onChange={onImportant} label={ONLY_IMPORTANT.label} disabled={busy || muted} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+    </li>
   );
 }

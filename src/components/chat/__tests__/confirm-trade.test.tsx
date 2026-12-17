@@ -35,7 +35,7 @@ let offered: Record<string, unknown> = {};
 
 async function confirmATrade() {
   render(<ChatWidget open onClose={() => {}} />);
-  const box = screen.getByPlaceholderText(/Ask about your book/);
+  const box = screen.getByPlaceholderText(/Ask a /);
   fireEvent.change(box, { target: { value: 'I bought $5,000 of NVDA' } });
   fireEvent.click(screen.getByLabelText('Send'));
   const confirm = await screen.findByText('Confirm', { selector: 'button' });
@@ -44,8 +44,8 @@ async function confirmATrade() {
     fireEvent.change(screen.getByLabelText('Buy price'), { target: { value: '120.50' } });
   }
   if (offered.type === 'log_trade') {
-    fireEvent.change(screen.getByLabelText('Trade shares'), { target: { value: '25' } });
-    fireEvent.change(screen.getByLabelText('Trade fill price'), { target: { value: '200' } });
+    fireEvent.change(screen.getByLabelText('Shares'), { target: { value: '25' } });
+    fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '200' } });
   }
   fireEvent.click(confirm);
 }
@@ -90,16 +90,18 @@ describe('confirming a trade in the chat', () => {
     hoisted.holding.mockClear();
     offered = { type: 'add_portfolio', symbol: 'NVDA' };
     render(<ChatWidget open onClose={() => {}} />);
-    fireEvent.change(screen.getByPlaceholderText(/Ask about your book/), { target: { value: 'Add NVDA to my portfolio' } });
+    fireEvent.change(screen.getByPlaceholderText(/Ask a /), { target: { value: 'Add NVDA to my portfolio' } });
     fireEvent.click(screen.getByLabelText('Send'));
     const confirm = await screen.findByText('Confirm', { selector: 'button' });
     const qty = screen.getByLabelText<HTMLInputElement>('Quantity');
     const price = screen.getByLabelText<HTMLInputElement>('Buy price');
-    for (const [quantity, buyPrice] of [['', '120'], ['0', '120'], ['.25', ''], ['.25', '0'], ['.25', '-']]) {
+    // Confirm stays dim while a figure is missing, and the line under that box says which.
+    for (const [quantity, buyPrice, line] of [['', '120', 'Enter how many shares you hold.'], ['0', '120', 'Enter how many shares you hold.'], ['.25', '', 'Enter the price you paid.'], ['.25', '0', 'Enter the price you paid.'], ['.25', '-', 'Enter the price you paid.']]) {
       fireEvent.change(qty, { target: { value: quantity } });
       fireEvent.change(price, { target: { value: buyPrice } });
       fireEvent.click(confirm);
-      expect(screen.getByText('Enter a quantity and buy price greater than zero.').textContent).toContain('greater than zero');
+      expect((confirm as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getByText(line, { selector: '[role="alert"]' })).toBeTruthy();
       expect(qty.value).toBe(quantity);
       expect(price.value).toBe(buyPrice);
       expect(asked).not.toContain('/api/portfolio');

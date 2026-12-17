@@ -42,12 +42,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: error.message || 'Failed to disable push subscription.' }, { status: 400 });
     }
 
-    await supabase
-      .from('user_alert_preferences')
-      .upsert({ user_id: user.id, push_enabled: false, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    // Turning off "This phone" must not silence a reader's other devices.
+    const remaining = endpoint
+      ? await supabase.from('push_subscriptions').select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id).eq('is_active', true)
+      : { count: 0, error: null };
+    if (!remaining.error && remaining.count === 0) {
+      await supabase
+        .from('user_alert_preferences')
+        .upsert({ user_id: user.id, push_enabled: false, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    }
     await record({ type: 'alert', channel: 'app', metric: 'stopped' });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, otherDevices: (remaining.count ?? 0) > 0 });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
   }

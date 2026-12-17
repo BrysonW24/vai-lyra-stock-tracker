@@ -84,6 +84,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
         <TickerDetail
           signal={signal}
+          watching={Boolean(watch)}
           book={
             <YourBookOnName
               symbol={signal.symbol}
@@ -117,11 +118,15 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             eventsSource: !calendar || calendar.unavailable ? 'unavailable' : calendar.source,
             pageMode: data.mode,
           }}
+          more={
+            <>
+              {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
+              <TickerFundamentals symbol={signal.symbol} />
+              <InsiderFilingsPanel read={insiderFilings} />
+              <ResearchSummary symbol={signal.symbol} />
+            </>
+          }
         />
-        {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
-        <TickerFundamentals symbol={signal.symbol} />
-        <InsiderFilingsPanel read={insiderFilings} />
-        <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>
   );

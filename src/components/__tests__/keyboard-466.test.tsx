@@ -19,7 +19,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
-vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
 // A stored logo for NVDA, so the silent-logo check below renders a real image.
 vi.mock('@/lib/generated/ticker-logo-manifest.json', () => ({ default: { NVDA: '/logos/NVDA.png' } }));
 vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
@@ -44,9 +43,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const shell = () =>
+const shell = (viewMode: 'simple' | 'full' = 'simple') =>
   render(
-    <AppShellClient data={data} viewMode="simple" shortNav={false}>
+    <AppShellClient data={data} viewMode={viewMode} shortNav={false}>
       <p>page</p>
     </AppShellClient>,
   );
@@ -65,12 +64,12 @@ describe('the start of the Tab order', () => {
     expect(main.getAttribute('tabindex')).toBe('-1');
   });
 
-  it('names every home link, and keeps the rail logo out of the Tab order', () => {
-    shell();
+  it.each(['simple', 'full'] as const)('names every %s home link, and keeps the Full rail logo out of the Tab order', (mode) => {
+    shell(mode);
     const home = [...document.querySelectorAll<HTMLAnchorElement>('aside a[href="/"], header a[href="/"]')].filter((a) => !a.closest('nav'));
-    expect(home.length).toBe(3);
+    expect(home.length).toBe(mode === 'simple' ? 2 : 3);
     for (const link of home) expect(link.getAttribute('aria-label')).toBe('Lyra home');
-    expect(document.querySelector<HTMLElement>('aside > a[href="/"]')!.tabIndex).toBe(-1);
+    if (mode === 'full') expect(document.querySelector<HTMLElement>('aside > a[href="/"]')!.tabIndex).toBe(-1);
   });
 });
 
@@ -129,7 +128,8 @@ describe('the Quick tour', () => {
   it('is a named dialog with focus on Next', () => {
     const dialog = open();
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('Welcome to your console');
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('Quick tour, 1 of 3');
+    expect(screen.getByRole('heading', { name: 'This is Home' })).toBeTruthy();
     expect(focused().textContent).toContain('Next');
   });
 

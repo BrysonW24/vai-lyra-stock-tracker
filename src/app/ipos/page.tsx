@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { SourceLink } from '@/components/SourceLink';
@@ -5,7 +6,7 @@ import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getDashboardData } from '@/lib/data';
 import { getIposLive } from '@/lib/ipos-live';
 
-export const metadata = { title: 'IPO Radar' };
+export const metadata = { title: 'New listings' };
 // Applies to the statically-cacheable DEMO render only: configured deploys are
 // per-request dynamic because the Supabase server client reads cookies() (which also
 // means every live request sees the nightly Finnhub sync immediately).
@@ -17,6 +18,9 @@ export default async function IposPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        {(ipoData.source === 'unavailable' || !ipoData.ipos.length) && (
+          <PageHeader title="New listings" sub="Recent and upcoming IPOs." />
+        )}
         {ipoData.source === 'unavailable' ? (
           <DataUnavailable what="the IPO calendar" />
         ) : ipoData.ipos.length === 0 ? (

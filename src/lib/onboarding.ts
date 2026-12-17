@@ -135,6 +135,9 @@ export interface StrategySelection {
 }
 
 export interface OnboardingState {
+  /** Phone first run. Older resumable questionnaires keep their original step numbers. */
+  firstQuestion?: number;
+  firstAmounts?: Record<string, { quantity?: string; averageBuyPrice?: string }>;
   path: SetupPath;
   profile?: OperatorProfile;
   marketUniverse?: MarketUniverseSelection;
@@ -190,7 +193,8 @@ export const DEFAULT_ALERTS: AlertPreferences = {
   telegramConnected: false,
 };
 
-export const DEFAULT_WATCHLIST_ALERT_PCTS = [-10, -5, 5, 10];
+/** Kept in step with DEFAULT_MOVE_STEPS in workers/stock_scanner/models.py and migration 113. */
+export const DEFAULT_WATCHLIST_ALERT_PCTS = [-20, -15, -10, -5, 5, 10, 15, 20];
 
 export const DEFAULT_STRATEGY: StrategySelection = {
   strategyId: 'momentum-recovery',

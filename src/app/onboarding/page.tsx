@@ -1,5 +1,7 @@
 'use client';
 
+import { FirstAnswers } from '@/components/onboarding/FirstAnswers';
+
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -151,9 +153,15 @@ async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current:
     return sizes.length ? { ...base, capTiers: sizes } : base;
   }
   if (beat !== 'capital' && beat !== 'alerts' && beat !== 'strategy') return base;
-  const saved = await loadSavedSetup(onDemoTour());
+  const [saved, profile] = await Promise.all([
+    loadSavedSetup(onDemoTour()),
+    beat === 'strategy' ? loadSavedProfile() : null,
+  ]);
   // The strategy question opens on the one chosen, never on the blank starting choice.
-  if (beat === 'strategy') return saved.strategy.state === 'saved' ? { ...base, strategy: saved.strategy.value } : base;
+  if (beat === 'strategy') {
+    opened.current = { beat, firstAnswer: saved.strategy.state !== 'saved', shown: '', unread: saved.strategy.state === 'unknown' };
+    return { ...base, profile: profile ?? base.profile, strategy: saved.strategy.state === 'saved' ? saved.strategy.value : base.strategy };
+  }
   if (beat === 'capital') {
     const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
     // The account's currency can be saved while every money figure is unanswered, so it is read on its
@@ -219,6 +227,7 @@ export default function OnboardingPage() {
   const [isSaving, setIsSaving] = useState(false);
   /** Read once on mount, where the effect runs a single time. */
   const goHome = useRef(() => router.replace('/'));
+  const goToNotifications = useRef(() => router.replace('/account/notifications'));
   const [hydrated, setHydrated] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   /**
@@ -324,7 +333,7 @@ export default function OnboardingPage() {
     if (beatStep !== undefined) {
       // Old Solo links can still name Alerts, but there is no delivery question to answer here.
       if (beat === 'alerts' && !isSupabaseConfigured()) {
-        router.replace('/account/notifications');
+        goToNotifications.current();
         return;
       }
       const resumed = loadOnboardingProgress();
@@ -402,6 +411,7 @@ export default function OnboardingPage() {
           }));
         }
       }
+      fresh.firstQuestion = 0;
       setState(fresh);
       logActivation('onboarding_started');
     }
@@ -488,11 +498,10 @@ export default function OnboardingPage() {
    * "Skip for now": this question's answer goes back to blank, is not saved, and is listed on home
    * under "Make Lyra yours" (and in Change my setup) until it is answered. The last one lands home.
    */
-  const handleSkip = () => {
-    const beat = STEP_BEAT[currentStep];
-    if (!beat || isSaving) return;
+  /** The state with these questions' answers back to blank and listed as skipped. */
+  const skipBeats = (beats: Beat[]): OnboardingState => {
     const blank = createInitialOnboardingState(state.path);
-    const cleared: Partial<OnboardingState> = {
+    const cleared: Record<Beat, Partial<OnboardingState>> = {
       profile: { profile: blank.profile },
       markets: { marketUniverse: blank.marketUniverse, capTiers: undefined },
       watchlist: { watchlist: [] },
@@ -500,13 +509,18 @@ export default function OnboardingPage() {
       strategy: { strategy: blank.strategy },
       capital: { capital: undefined },
       alerts: { alerts: blank.alerts },
-    }[beat];
-    const skippedState: OnboardingState = {
-      ...state,
-      ...cleared,
-      completedSteps: state.completedSteps.filter((step) => step !== currentStep),
-      skipped: Array.from(new Set([...(state.skipped ?? []), beat])),
     };
+    return {
+      ...beats.reduce((next, beat) => ({ ...next, ...cleared[beat] }), state),
+      completedSteps: state.completedSteps.filter((step) => !beats.includes(STEP_BEAT[step] as Beat)),
+      skipped: Array.from(new Set([...(state.skipped ?? []), ...beats])),
+    };
+  };
+
+  const handleSkip = () => {
+    const beat = STEP_BEAT[currentStep];
+    if (!beat || isSaving) return;
+    const skippedState = skipBeats([beat]);
     setState(skippedState);
     logActivation('step_skipped', { step: currentStep, path: state.path });
     // Skipping the experience question leaves "never traded" unknown, so every later question stays.
@@ -516,6 +530,20 @@ export default function OnboardingPage() {
       setCurrentStep(next);
       return;
     }
+    void handleFinish(skippedState);
+  };
+
+  /** "Skip setup": leave now. This question and every unanswered one after it wait on home. */
+  const handleSkipSetup = () => {
+    if (isSaving) return;
+    const steps = setupQuestionStepsFor(state.path, state.profile?.tradedBefore === 'no', !isSupabaseConfigured());
+    const left = steps.slice(steps.indexOf(currentStep)).filter((step) => step === currentStep || !state.completedSteps.includes(step));
+    const skippedState = state.firstQuestion === undefined
+      ? skipBeats(left.flatMap((step) => STEP_BEAT[step] ?? []))
+      : skipBeats(['profile', 'markets', 'watchlist', 'holdings', 'strategy', 'capital',
+        ...(isSupabaseConfigured() && !onDemoTour() ? ['alerts' as const] : [])]);
+    setState(skippedState);
+    logActivation('step_skipped', { step: currentStep, path: state.path });
     void handleFinish(skippedState);
   };
 
@@ -593,7 +621,8 @@ export default function OnboardingPage() {
       localMode,
       demoTour,
       added: addedHoldings.current,
-      untouched: Boolean(was && !was.firstAnswer && was.shown === shownNow),
+      untouched: Boolean(was && !was.firstAnswer && was.shown === shownNow &&
+        !(was.currencyUnread && currencyPicked.current)),
       openedAlerts: was?.alerts,
     });
     if (shouldBlockCompletion(failed)) {
@@ -714,7 +743,8 @@ export default function OnboardingPage() {
       // other choices without it, so that "off" is never written over a saved "on".
       const alertsToSave = keepAlerts
         ? undefined
-        : returning && state.alerts && !pushGranted && !pushChanged.current
+        : state.alerts && ((state.firstQuestion !== undefined && !state.alerts.pushEnabled) ||
+          (returning && !pushGranted && !pushChanged.current))
           ? ({ ...state.alerts, pushEnabled: undefined } as unknown as AlertPreferences)
           : state.alerts;
       const strategyToSave = (returning && !strategyAnswered(state.strategy)) || skipped.has('strategy') ? undefined : state.strategy;
@@ -726,6 +756,7 @@ export default function OnboardingPage() {
         const result = await syncOperatorProfile(profileToSave, returning ? undefined : completeness.percentage, {
           capital: capitalToSave,
           alerts: alertsToSave,
+          firstAlerts: state.firstQuestion !== undefined && alertsToSave ? true : undefined,
           strategy: strategyToSave,
         });
         if (!result.ok && !result.demo) {
@@ -871,7 +902,8 @@ export default function OnboardingPage() {
         // Only the mode is a real, enforced preference now (the dead frequency/scope fields were
         // removed in the 2026-07-27 audit V6 fix). Onboarding's digest choices already drive the
         // server digest prefs separately; the alert mode is what the dispatch router reads.
-        const alertPrefsSaved = saveAlertPrefsWithStatus({ mode });
+        const alertPrefsSaved = state.firstQuestion !== undefined
+          ? saveAlertPrefsOnDevice({ mode }) : saveAlertPrefsWithStatus({ mode });
         if (localMode && !alertPrefsSaved) realFailures.push('your alert preferences on this device');
       }
       // Solo cannot deliver background alerts. Seed a truthful device mode once, while leaving a
@@ -880,16 +912,17 @@ export default function OnboardingPage() {
         realFailures.push('your alert preferences on this device');
       }
 
-      // Company sizes, last and never blocking: optional, kept on this device, and with the account
-      // once there is somewhere to put them.
+      // Once selected, company sizes must survive a reload too.
       if (state.capTiers) {
-        saveDeviceProfile({ capTiers: state.capTiers });
+        const stored = saveDeviceProfile({ capTiers: state.capTiers });
+        if (localMode && stored === false) realFailures.push('your company sizes');
         if (isSupabaseConfigured() && !demoTour) {
-          await fetch('/api/preferences', {
+          const saved = await accountSave('/api/preferences', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ capTiers: state.capTiers }),
-          }).catch((error) => console.warn('[onboarding] company sizes did not save to the account:', error));
+          }).catch(() => null);
+          if (!saved?.ok || !(await saved.json().catch(() => null))?.ok) realFailures.push('your company sizes');
         }
       }
 
@@ -1039,6 +1072,10 @@ export default function OnboardingPage() {
       case 10: // Trading Strategy
         return (
           <StrategyPicker
+            onClose={singleBeat && onlyThisBeat.current ? handleBack : undefined}
+            hasSavedStrategy={opened.current?.beat === 'strategy' && !opened.current.firstAnswer}
+            saving={isSaving}
+            riskComfort={state.profile?.riskComfort}
             value={state.strategy! as StrategyValue}
             onChange={(strategy) => setState({ ...state, strategy })}
             onNext={handleNext}
@@ -1069,6 +1106,10 @@ export default function OnboardingPage() {
       case 7: // Capital Context
         return (
           <CapitalContextForm
+            onClose={singleBeat && onlyThisBeat.current ? handleBack : undefined}
+            saving={isSaving}
+            onCurrencyPick={() => { currencyPicked.current = true; }}
+            deviceOnly={!isSupabaseConfigured() || onDemoTour()}
             capital={state.capital || {}}
             onChange={(capital) => {
               if (capital.baseCurrency !== state.capital?.baseCurrency) currencyPicked.current = true;
@@ -1128,6 +1169,72 @@ export default function OnboardingPage() {
     }
   };
 
+  const retry = singleBeat && unreadSaved && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-sm leading-snug text-negative-soft">
+            <span>{UNREAD_SAVED}</span>
+            <button
+              ref={retryButton}
+              type="button"
+              onClick={() => void retryRead()}
+              disabled={rereading}
+              className="min-h-[44px] rounded-cell border border-negative/40 px-3 text-sm font-semibold text-ink-title disabled:opacity-60"
+            >
+              {rereading ? 'Reading' : 'Try again'}
+            </button>
+          </div>
+  );
+  const error = saveError && currentStep !== OLD_SUMMARY_STEP && (
+          <p role="alert" className="mt-3 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-[12px] leading-snug text-negative-soft">
+            {saveError}
+          </p>
+  );
+
+  if (onlyThisBeat.current && (singleBeat === 'strategy' || singleBeat === 'capital')) {
+    return (
+      <main>
+        {unsavedNotice && <NotSignedInNotice />}
+        {retry}
+        {error}
+        <Fragment key={readAttempt}>{renderStep()}</Fragment>
+      </main>
+    );
+  }
+
+  if (!singleBeat && state.firstQuestion !== undefined && phase === 'questionnaire') {
+    const device = !isSupabaseConfigured() || onDemoTour();
+    const update = (next: OnboardingState) => {
+      const question = next.firstQuestion ?? 0;
+      const step = question < 5 ? 2 : question === 5 ? 3 : question === 6 ? 4 : question === 7 ? 5 : device ? 4 : 8;
+      if (currentStep !== step && next.completedSteps.includes(currentStep)) {
+        logActivation('step_completed', { step: currentStep, path: next.path });
+      }
+      setSaveError(null);
+      setState(next);
+      setCurrentStep(step);
+    };
+    return (
+      <FirstAnswers
+        state={state}
+        device={device}
+        held={heldTickers}
+        busy={isSaving}
+        notice={unsavedNotice ? <NotSignedInNotice /> : undefined}
+        error={error}
+        back={() => router.push('/welcome')}
+        update={update}
+        skipSetup={handleSkipSetup}
+        finish={next => {
+          const deferred = new Set<Beat>(next.skipped ?? []);
+          deferred.add('strategy');
+          deferred.add('capital');
+          const final = { ...next, skipped: [...deferred], capital: undefined, strategy: undefined };
+          setState(final);
+          void handleFinish(final);
+        }}
+      />
+    );
+  }
+
   return (
     <OnboardingShell
       currentStep={currentStep}
@@ -1142,20 +1249,7 @@ export default function OnboardingPage() {
       mobileVisual={currentStep === 3 /* Market Universe has headroom for a compact strip */}
     >
       <SceneSlider sceneIndex={stepIndex}>
-        {singleBeat && unreadSaved && (
-          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-sm leading-snug text-negative-soft">
-            <span>{UNREAD_SAVED}</span>
-            <button
-              ref={retryButton}
-              type="button"
-              onClick={() => void retryRead()}
-              disabled={rereading}
-              className="min-h-[44px] rounded-cell border border-negative/40 px-3 text-sm font-semibold text-ink-title disabled:opacity-60"
-            >
-              {rereading ? 'Reading' : 'Try again'}
-            </button>
-          </div>
-        )}
+        {retry}
         <Fragment key={readAttempt}>{renderStep()}</Fragment>
         {((!singleBeat && STEP_BEAT[currentStep]) || (singleBeat === 'holdings' && onlyThisBeat.current)) && (
           <button
@@ -1167,11 +1261,17 @@ export default function OnboardingPage() {
             Skip for now
           </button>
         )}
-        {saveError && currentStep !== OLD_SUMMARY_STEP && (
-          <p role="alert" className="mt-3 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-[12px] leading-snug text-negative-soft">
-            {saveError}
-          </p>
+        {!singleBeat && STEP_BEAT[currentStep] && (
+          <button
+            type="button"
+            onClick={handleSkipSetup}
+            disabled={isSaving}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-cell text-sm font-medium text-ink-3 underline underline-offset-2 transition hover:text-ink disabled:opacity-60"
+          >
+            Skip setup
+          </button>
         )}
+        {error}
       </SceneSlider>
     </OnboardingShell>
   );

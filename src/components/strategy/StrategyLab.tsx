@@ -15,7 +15,7 @@ import {
 } from '@/lib/strategy';
 import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
-import { pageTitleClass } from '@/lib/ui';
+import { PageHeader } from '@/components/ScreenKitForms';
 import { FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { stateLabel } from '@/lib/portfolio-actions';
@@ -65,6 +65,11 @@ export function StrategyLab({ signals }: StrategyLabProps) {
   }
 
   const matches = matchStrategy(activeStrategy, signals);
+  const strategies = getStrategyList().map((strategy) => {
+    const preset = getStrategyById(strategy.id);
+    const count = strategy.id === selectedStrategyId ? matches.length : preset ? matchStrategy(preset, signals).length : null;
+    return { ...strategy, count };
+  });
   const tableMatches = sortedTableRows(matches, matchSort, (signal, key) => {
     switch (key) {
       case 'ticker': return signal.symbol;
@@ -82,9 +87,9 @@ export function StrategyLab({ signals }: StrategyLabProps) {
         <div className="flex items-center gap-2">
           <TrendingUp className="text-blue-focus" size={18} />
           <div>
-            <h1 className={pageTitleClass}>Strategy Lab</h1>
+            <PageHeader title="Test a rule" />
             <p className="mt-1 font-mono text-xs text-ink-3">
-              Define rule-based strategies | {matches.length} current matches | demo backtest stats are illustrative
+              {signals.length ? `${signals.length} scanned` : 'No scan'} · Demo backtests use example figures.
             </p>
           </div>
         </div>
@@ -96,9 +101,10 @@ export function StrategyLab({ signals }: StrategyLabProps) {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Strategy selector */}
         <aside className="min-w-0 space-y-2">
-          {getStrategyList().map((strat) => (
+          {strategies.map((strat) => (
             <button
               key={strat.id}
+              aria-pressed={selectedStrategyId === strat.id}
               onClick={() => {
                 setSelectedStrategyId(strat.id);
                 setThresholds({}); // Reset overrides on strategy change
@@ -114,7 +120,9 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                 </div>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2 font-mono text-xs">
-                <span className="text-ink-3">{getStrategyById(strat.id)?.rules.length ?? 0} rules</span>
+                <span className="text-sm font-semibold tabular-nums text-blue-info">
+                  {strat.count === null || !signals.length ? 'No scan' : `${strat.count} ${strat.count === 1 ? 'match' : 'matches'}`}
+                </span>
                 <span
                   className={`rounded px-1.5 py-0.5 ${
                     strat.riskLevel === 'low'
@@ -129,8 +137,8 @@ export function StrategyLab({ signals }: StrategyLabProps) {
               </div>
             </button>
           ))}
-          <div className="rounded-cell border border-line-strong bg-chrome p-2 text-center text-[10px] text-ink-3">
-            {getStrategyList().length} preset strategies. No live backtest yet - stats are illustrative.
+          <div className="rounded-cell border border-line-strong bg-chrome p-2 text-center text-xs text-ink-3">
+            {strategies.length} preset strategies. No live backtest yet - stats are illustrative.
           </div>
         </aside>
 
@@ -153,7 +161,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                 <p className="text-xs uppercase tracking-[0.14em] text-ink-3">Quick adjust RSI range</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] text-ink-3">Min</label>
+                    <label className="block text-xs text-ink-3">Min</label>
                     <NumberField
                       label="RSI low"
                       value={thresholds.rsiMin ?? 30}
@@ -165,7 +173,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-ink-3">Max</label>
+                    <label className="block text-xs text-ink-3">Max</label>
                     <NumberField
                       label="RSI high"
                       value={thresholds.rsiMax ?? 50}
@@ -177,7 +185,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     />
                   </div>
                 </div>
-                <p className="text-[10px] text-ink-3">Live re-match: {matches.length} signals</p>
+                <p className="text-xs text-ink-3">Live re-match: {matches.length} signals</p>
               </div>
             )}
           </section>
@@ -189,10 +197,10 @@ export function StrategyLab({ signals }: StrategyLabProps) {
           <section className="space-y-1.5">
             <div className="rounded-cell border border-dashed border-line-strong bg-chrome px-3 py-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-title">Backtest stats</p>
-                <span className="rounded border border-line-hair px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-3">Illustrative</span>
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-title">Backtest stats</p>
+                <span className="rounded border border-line-hair px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-ink-3">Illustrative</span>
               </div>
-              <p className="mt-1 text-[10px] leading-snug text-ink-3">
+              <p className="mt-1 text-xs leading-snug text-ink-3">
                 Illustrative - no live backtest yet. These slots fill in once historical signal outcomes are recorded; Lyra never shows a fabricated win rate or trade count.
               </p>
             </div>
@@ -208,11 +216,11 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                 <div className="terminal-panel rounded-cell p-2" key={label}>
                   {/* On a phone the label wraps and "pending" drops under it; a label is only cut from 768px up. */}
                   <div className="flex items-center justify-between gap-x-2 max-md:flex-wrap">
-                    <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
-                    <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-dim">pending</span>
+                    <p className="text-xs uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
+                    <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">pending</span>
                   </div>
                   <p className="numeric mt-0.5 font-mono text-sm font-semibold text-ink-dim md:text-base">-</p>
-                  <p className="mt-1 text-[10px] leading-snug text-ink-3">{help}</p>
+                  <p className="mt-1 text-xs leading-snug text-ink-3">{help}</p>
                 </div>
               ))}
             </div>

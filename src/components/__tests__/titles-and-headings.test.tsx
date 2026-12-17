@@ -77,10 +77,10 @@ describe('tab titles', () => {
 describe('one main heading a screen', () => {
   it('sign in and create account each have one, in the words under the logo', () => {
     const login = render(<AuthForm mode="login" />);
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Sign in to Lyra']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Sign in']);
     login.unmount();
     render(<AuthForm mode="signup" />);
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Create your Lyra account']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Create your account']);
   });
 
   it('a screen with no visible title gets a heading that takes no space', () => {
@@ -128,8 +128,8 @@ describe('rows 599, 603, 604 and 606', () => {
   it('/radar does not say its own name twice: the table under the heading has a different label', async () => {
     const page = (await import('@/app/radar/page')) as unknown as { default: (props: object) => ReactNode | Promise<ReactNode> };
     const { container } = render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
-    const said = [...container.querySelectorAll('h1, h2, h3, p')].map((el) => (el.textContent ?? '').trim()).filter((t) => t.toLowerCase() === 'signal radar');
-    expect(said).toEqual(['Signal Radar']);
+    const said = [...container.querySelectorAll('h1, h2, h3, p')].map((el) => (el.textContent ?? '').trim()).filter((t) => t.toLowerCase() === "today's scan");
+    expect(said).toEqual(["Today's scan"]);
   });
 
   it('the first page is Home in its tab, its heading, the menu and the visit log, never Command', async () => {

@@ -80,6 +80,11 @@ export class FakeQuery {
     if (this.inserted) {
       // Simulate the unique index on idempotency_key: a second insert with the same
       // non-null key fails 23505, exactly like prod after migration 051.
+      // notification_events also has a partial unique (user_id, dedupe_key) index.
+      const claim = this.inserted;
+      if (claim.dedupe_key != null && this.rows.some(r => r.user_id === claim.user_id && r.dedupe_key === claim.dedupe_key)) {
+        return {data:null, error:{code:'23505', message:'duplicate event'}};
+      }
       const key = this.inserted.idempotency_key;
       if (key != null && this.rows.some((row) => row.idempotency_key === key)) {
         return {

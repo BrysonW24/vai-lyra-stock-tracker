@@ -38,14 +38,14 @@ describe('the sheet for a signed-out visitor', () => {
     expect(await screen.findByText('Start here')).toBeTruthy();
     expect(container.textContent).not.toMatch(/my watchlist|my book|my holdings/i);
     expect(container.textContent).not.toMatch(/I can read your holdings, watchlist/);
-    expect(container.textContent).toMatch(/Sign in to ask about your own holdings and watchlist/);
+    expect(container.textContent).toMatch(/Sign in to ask about your own holdings\./);
   });
 
   it('keeps the full sheet for a signed-in reader', async () => {
     boot(true);
     const { container } = render(<ChatWidget open onClose={() => {}} />);
     await screen.findByText('Watchlist');
-    expect(container.textContent).toMatch(/I can read your holdings, watchlist/);
+    expect(container.textContent).toMatch(/What changed on my watchlist\?/);
   });
 
   it('sends the page it was opened from with the question', async () => {

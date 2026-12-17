@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 async function say(text: string, reply: string) {
-  const box = screen.getByPlaceholderText(/Ask about your book/);
+  const box = screen.getByPlaceholderText(/Ask a /);
   fireEvent.change(box, { target: { value: text } });
   fireEvent.keyDown(box, { key: 'Enter' });
   await screen.findByText(reply);

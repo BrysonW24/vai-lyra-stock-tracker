@@ -8,7 +8,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
-vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
 vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/components/investors/InvestorRadar', () => ({ InvestorRadar: () => null }));
@@ -44,8 +43,8 @@ describe('row 546', () => {
   it('the Trade Log gloss covers sells too', () => {
     render(<AppShellClient data={data} viewMode="simple" shortNav={false}><p>page</p></AppShellClient>);
     fireEvent.click(document.querySelector<HTMLElement>('button[aria-haspopup="dialog"][aria-expanded]')!);
-    expect(screen.queryAllByText('Every buy you have logged through Lyra')).toHaveLength(0);
-    expect(screen.getAllByText('Every trade you have logged through Lyra').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/^Every buy you have logged/)).toHaveLength(0);
+    expect(screen.getAllByText('Every trade you have logged').length).toBeGreaterThan(0);
   });
 
   it('the investors intro says the Small caps held tile reads 0 when none is held', async () => {

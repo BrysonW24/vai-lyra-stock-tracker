@@ -1413,5 +1413,80 @@
       "text": "LMNA filed its report (Tue 8 Dec). You should trim it. Research, not advice.",
       "mark": "advice"
     }
+  },
+  {
+    "id": "account-read-holding-first",
+    "type": "market_read",
+    "why": "a connected account's read leads with what they hold, not the biggest company",
+    "profile": {
+      "holdings": [
+        "LMNA"
+      ]
+    },
+    "sizes": {
+      "QZCH": "mid",
+      "VRDG": "small",
+      "LMNA": "micro",
+      "QBTZ": "small",
+      "MGAX": "mega"
+    },
+    "items": [
+      {
+        "id": "big",
+        "symbols": [
+          "MGAX"
+        ],
+        "theme": "agi-infrastructure",
+        "desk": "news",
+        "headline": "Megaxon raises data centre spending",
+        "body": "It now plans $9 billion this year"
+      },
+      {
+        "id": "chip",
+        "symbols": [
+          "QZCH"
+        ],
+        "theme": "semiconductors",
+        "desk": "news",
+        "headline": "Quartzline opens a second packaging line",
+        "body": "The company said the line adds 40 jobs at its Ohio site"
+      },
+      {
+        "id": "power",
+        "symbols": [
+          "VRDG"
+        ],
+        "theme": "power-grid",
+        "desk": "government",
+        "headline": "Verdigris wins a state grid contract",
+        "body": "The award is worth $12 million over three years"
+      },
+      {
+        "id": "space",
+        "symbols": [
+          "LMNA"
+        ],
+        "theme": "space-economy",
+        "desk": "small_cap",
+        "headline": "Lumenar books two launches",
+        "body": "Both launches are for a weather agency"
+      },
+      {
+        "id": "quantum",
+        "symbols": [
+          "QBTZ"
+        ],
+        "theme": "quantum-computing",
+        "desk": "venture",
+        "headline": "Qubitz raises a private round",
+        "body": "The round was $30 million"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "space"
+      ],
+      "emptyTiers": []
+    }
   }
 ]

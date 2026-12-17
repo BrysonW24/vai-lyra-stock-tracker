@@ -1,43 +1,47 @@
-import { pageTitleClass } from '@/lib/ui';
+'use client';
 
-/**
- * The watchlist's heading for a reader new to it (row 425, audit V4-021 and V4-022): one short
- * line on what the list is and how often it updates, with the score explained behind "How the
- * score works" on every width, and a plain empty state that points at the form.
- */
-export function WatchlistIntro({ bands, cadence }: { bands: string; cadence: string }) {
-  return (
-    <div className="border-b border-line px-3 py-3">
-      <h1 className={pageTitleClass}>Watchlist triggers</h1>
-      <p className="mt-1 text-xs leading-relaxed text-ink-2" data-watchlist-lede>
-        The names you follow, each with its setup score and how close it is to your level. {cadence}
-      </p>
-      <details className="mt-1">
-        <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-medium text-blue-info md:min-h-0 md:py-1">
-          How the score works
-        </summary>
-        <p className="pb-1 text-xs leading-relaxed text-ink-3">
-          <span className="font-semibold text-ink-2">Setup score (0-100)</span> = how strongly each name reads as a beaten-down
-          stock showing an early turn, from five signals: RSI in the reset band, an improving (still-negative) MACD
-          histogram, price near its 60-day low, trend and volume. {bands} Higher means a clearer early-turn setup - not
-          buying strength, and not a price target or fundamentals rating.
-        </p>
-      </details>
-    </div>
-  );
+import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { SourceLine } from '@/components/ScreenKit';
+import { scoreCadenceShort } from '@/lib/format';
+import { howItWorks } from '@/lib/how-it-works-links';
+import { lastCloseWords } from '@/lib/price-as-of';
+import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
+
+/** The page heading: one word. What the list is shows in the list itself. */
+export function WatchlistHeading() {
+  return <PageHeader title="Watchlist" />;
 }
 
-export function WatchlistEmpty() {
+/** The add form says whether its More is open, so the line under the list can name the score bands. */
+export const WATCH_FORM_MORE_EVENT = 'lyra:watch-form-more';
+
+/** What the line under the list says, and which part of How it works explains it. */
+export function watchlistSource({ closeDay, formMore, soloMode }: { closeDay: string | null; formMore: boolean; soloMode: boolean }): { source: string; href: string } {
+  // The line joins its parts with a dot, so the bands sentence loses its full stop here.
+  if (formMore) return { source: SCORE_BANDS_SENTENCE.replace(/\.$/, ''), href: howItWorks('score') };
+  if (closeDay) return { source: lastCloseWords(closeDay), href: howItWorks('watchlistPortfolio') };
+  return { source: scoreCadenceShort(soloMode), href: howItWorks('pipeline') };
+}
+
+/**
+ * The one line under the list, as the render draws it: the close every price is from when they
+ * share one, the score bands while the add form's More is open, otherwise how often scores update.
+ * How the score is built, how often it updates and where Solo keeps the list are on How it works.
+ */
+export function WatchlistSource({ closeDay, soloMode }: { closeDay: string | null; soloMode: boolean }) {
+  const [formMore, setFormMore] = useState(false);
+  useEffect(() => {
+    // The list can appear after the form's More was opened (Solo reads its list first): start from the toggle.
+    setFormMore(document.querySelector('[aria-controls="watch-rule-more"]')?.getAttribute('aria-expanded') === 'true');
+    const read = (event: Event) => setFormMore(Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open));
+    window.addEventListener(WATCH_FORM_MORE_EVENT, read);
+    return () => window.removeEventListener(WATCH_FORM_MORE_EVENT, read);
+  }, []);
+  const { source, href } = watchlistSource({ closeDay, formMore, soloMode });
   return (
-    <div className="px-3 py-8 text-center" data-watchlist-empty>
-      <p className="text-sm font-semibold text-ink-title">You are not watching any names yet</p>
-      <p className="mt-1 text-xs text-ink-3">Add one with a price or a score, and Lyra shows how close it is to your level here.</p>
-      <a
-        href="#watch-rule"
-        className="mt-3 inline-flex min-h-[44px] items-center rounded-cell border border-accent-border bg-accent-tint px-3 text-sm font-semibold text-accent sm:min-h-0 sm:py-1.5"
-      >
-        Add your first name
-      </a>
+    <div className="px-1" data-watchlist-source>
+      <SourceLine words={`${source}.`} href={href} />
     </div>
   );
 }

@@ -16,8 +16,8 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 1 | Hourly scan | GHA cron `:17`/`:47`, around the clock (the market-hours guard exists but is OFF in production - the app's freshness badge is not market-aware yet; see the workflow header) | candles, signals, scores, indicators, alerts | dashboard, loop 2, loop 4 | CI worker tests, `check:schema-drift` |
 | 2 | Outcome learning | nightly 22:05 UTC | `signal_outcomes`, `component_efficacy` | track record, `/signal-quality` retune | efficacy saturation ERROR |
 | 3 | Digest + reviews | nightly / period-end | notification events (with `ENABLE_GOAL_STANDING` on, the weekly report and monthly review also state the reader's standing against their goal, recorded on `ai_runs` as `goal_standing`) | you, on your phone | worker tests |
-| 3b | Daily read (AI) | `daily-read.yml` at 09:05 + 10:05 UTC Tue-Sat; sends once per completed US session, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = daily_read` (session sent, bars, model, effort, tokens, cost, guard removals) | the operator's Telegram; the next firing (dedupe + budget pacing) | `test_daily_read.py`, `test_ai_read_guard.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
-| 3c | AI briefing (web research) | `ai-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per reader-local day, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = ai_briefing` (the checked items with their sources, how many were removed and why, model, searches, pages opened, tokens, cost, who was reached); `briefing_subscribers` (the no-account audience from `/subscribe`: channel, topics, holdings, status, last date served) | the operator's Telegram; every account through the notification router (`ai_briefing` events); every active subscriber - their own reorder of the same items - on Telegram through the app's bot or by email (Resend); the `/briefing` page; the next firing (dedupe, resend of an undelivered briefing, budget pacing, the repeat check; a subscriber already served today is skipped) | `test_ai_briefing.py`, `test_briefing_subscribers.py`, `check:app-columns` (both manifests), the workflow's failure pager |
+| 3b | Daily read (AI) | `daily-read.yml` at 09:05 + 10:05 UTC Tue-Sat; sends once per completed US session, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = daily_read` (session sent, bars, model, effort, tokens, cost, guard removals) | the operator's Telegram; the next firing (dedupe + budget pacing) | `test_daily_read.py`, `test_ai_read_guard.py`, `test_ai_switch.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
+| 3c | AI briefing (web research) | `ai-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per reader-local day, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = ai_briefing` (the checked items with their sources, how many were removed and why, model, searches, pages opened, tokens, cost, who was reached); `briefing_subscribers` (the no-account audience from `/subscribe`: channel, topics, holdings, status, last date served) | the operator's Telegram; every account through the notification router (`ai_briefing` events); every active subscriber - their own reorder of the same items - on Telegram through the app's bot or by email (Resend); the `/briefing` page; the next firing (dedupe, resend of an undelivered briefing, budget pacing, the repeat check; a subscriber already served today is skipped) | `test_ai_briefing.py`, `test_briefing_subscribers.py`, `test_ai_switch.py`, `check:app-columns` (both manifests), the workflow's failure pager |
 | 3d | Content record + review + reader feedback | every send writes its record; `content-review.yml` at 11:40 UTC Tue-Sat reviews; a reader's tap or reply lands at once | `ai_runs` rows for every message the workers send (`agent_name` daily_read / ai_briefing / morning_guide: the text as sent, the input, `prompt_version`, mode, tokens, cost) and for every review (`agent_name` content_judge: six pillar scores, reasons, advice flag, rubric version, owned by the operator); `content_feedback` (migration 060: one row per reader per message - 👍/👎, the reason pillar, a reply as a note) | the operator, reading the record, the reviews and the feedback side by side; the next night's review (anything unreviewed inside the lookback); a prompt change shows up as a new `prompt_version` next to the scores | `test_generation_record.py`, `test_content_judge.py`, the record tests in `test_daily_read.py` and `test_ai_briefing.py`, `src/lib/feedback/__tests__`, the webhook's `feedback.test.ts`, `check:app-columns` (both manifests), the workflow's failure pager |
 | 3l | Free content review (open model, no database, OFF until `FREE_CONTENT_REVIEW_ENABLED`) | `free-content-review.yml` at 23:20 UTC Mon-Fri, after the free read publishes; or by hand with `mode: eval` | nothing stored: the run summary (six pillar scores, the advice flag, the model, seconds, tokens) and a results artifact kept 30 days (the reasons) | a person reading the summary; `eval` scores each free model against the written reference verdicts in `tests/fixtures/content-review/` (exact, within one, mean distance, advice flag, better-above-worse) before anyone trusts its scores | `test_open_content_judge.py` (the borrowed rubric, the chain, the reading, the agreement maths), the workflow's failure pager |
 | 3e | Morning guide (engine only) | `morning-guide.yml` at 21:41, 22:41 and 23:13 UTC Mon-Fri; once per Sydney morning at or after 8:30am, only for a US session no guide has covered, after the scanner has scored its closing bar (the last firing sends regardless) | `stock_scanner_runs` rows with `job_name = morning_guide` (date sent, session, holdings, quotes, how many were closing quotes, earnings dates found) and an `ai_runs` record per guide (owned by the operator) | the operator's Telegram (with the feedback buttons); the next firing (dedupe by date and by session); the nightly review | `test_morning_guide.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
@@ -36,7 +36,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 8b | AI usage (every worker call to an open model) | each call, as it happens | the run summary's "AI calls" table (component, provider, model, outcome, seconds, tokens - never text); with the Upstash pair as Actions secrets, the rollup shared with the app: `lyra:ai-usage:<Sydney day>:<component>:<provider>:<model>` (calls, ok, failed, rate_limited, timeout, latency_ms, tokens, one latency bucket a call, and the chain outcomes fell_next / fell_figures / guard_cut) plus `lyra:ai-usage:index:<day>`, both kept 30 days; and, with the Langfuse keys, one generation per call (`<component>.write`, metadata only) on one trace per workflow run, which `run_score.py` scores (zest, guard_pass) once a free writer's output is out | a person opening a run; Langfuse; `python -m workers.stock_scanner.ai_usage report` (the last 7 days); the app's owner page reads the same keys | `test_ai_usage.py`, `test_open_model.py`, `test_free_writers_trace_capture.py` |
 | 9 | Paper bot | signals + user commands | intents, orders, positions, equity snapshots | cockpit, approval gate | signed-capability approval |
 | 10 | Data economics | nightly 22:05 UTC | the gate report itself | founder (ratifies pruning) | `check:data-economics` tripwires |
-| 11 | Release | every push | `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
+| 11 | Release | every push | `release-notes/`, then `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
 
@@ -169,6 +169,9 @@ audited in [`DATA-ECONOMICS.md`](./DATA-ECONOMICS.md) section 6).
 daily-read.yml fires 09:05 and 10:05 UTC (Tue-Sat)   <- two crons because UTC ignores daylight saving
       |
       v
+switch job: ai-components.json sets daily_read to paid?  --no--> the read job is skipped (ai_switch.py logs why)
+      | yes
+      v
 daily_read.py: local time >= SUMMARY_SEND_AT (20:00 Sydney)?  --no--> exit 0
       | yes
       v
@@ -215,6 +218,9 @@ anywhere (the ledger table is globally readable; the text names the operator's h
 ```text
 ai-briefing.yml fires 09:20 and 10:20 UTC (Tue-Sat)   <- a quarter hour after the read, same DST trick
       |
+      v
+switch job: ai-components.json sets evening_briefing to paid?  --no--> the briefing job is skipped
+      | yes
       v
 ai_briefing.py: local time >= BRIEFING_SEND_AT (20:00 Sydney)?  --no--> exit 0
       | yes
@@ -319,6 +325,7 @@ first twelve generated texts - the rest had gone to Telegram and nowhere else.
    rating, then the reason chip = a review pillar; a reply = a note                         |
                                                                                            |
   content-review.yml 11:40 UTC  -> content_judge.py  <------------------------------------+
+   (only when ai-components.json sets content_review to paid; the switch job skips it otherwise)
    six pillars 0-5 with reasons, advice flag, measures (words, figures/100 words, themes,
    desks, holdings named) -> its own ai_runs row (content_judge), owned by the operator
 ```
@@ -491,6 +498,12 @@ everyone is the thing this was built to avoid), use the hosted or a caller's key
 Groq / Cloudflare keys - until then every answer is the figures-only fallback; the board's
 instruments are a fixed list (`src/lib/world/instruments.ts`); no intraday watcher, so a sell-off
 is described at the next read, not the minute it happens.
+
+**The same reads for connected accounts** (`account-reads.yml`, `src/lib/circle/account-reads.ts`; off until
+`ACCOUNT_READS_ENABLED=1` on the app). Every half hour the job rings the app, which sends to each confirmed
+Telegram account whose message time is due, once per chat, slot and date. A chat in the circle is left to the
+circle. What closes it: each send is kept in the person's message history and counted in the messaging
+ledger (`market_read`); a failed send is given back to the next ring; the off button is on every read.
 
 ### 3h. The free evening briefing - the open feeds, pages the job opened itself, no database
 
@@ -807,22 +820,24 @@ read-path audit (2026-07-18).
 ## 11. The release loop - every change announces itself
 
 ```text
-edit code -> prepend RELEASES entry                 src/lib/version.ts (single source of truth)
-  -> npm run release (syncs package.json + CHANGELOG)
+edit code -> write one release note                 release-notes/<branch>.json
   -> git push
-       |- pre-push: version-guard (bump required for src/supabase/workers/public;
-       |  monotonicity - a concurrent session shipping ahead BLOCKS you, renumber above)
+       |- pre-push: version-guard (note or bump required for src/supabase/workers/public;
+       |  a stamped version must move up)
        |- CI: version-guard, type-check, lint, vitest, build, pytest,
        |      check:chains, check:ledgers, check:onboarding(+contract),
        |      check:migrations, migrations-from-zero
-       |- Deploy Smoke: live site serves >= the pushed version, surfaces respond
-  -> npm run announce (AFTER the push, never before) -> Slack/Telegram/WhatsApp
+  -> merge; main holds the note, the version has not moved yet
+  -> npm run release:stamp  -> pull request: RELEASES, package.json, CHANGELOG (one entry per note)
+       |- Production build refuses while a note is still waiting
+       |- Deploy Smoke: live site serves >= the stamped version, surfaces respond
+  -> npm run announce -- --since <old version> -> Slack/Telegram/WhatsApp
   -> /whats-new in-app changelog renders the same RELEASES array
 ```
 
 What closes it: the version badge users see and the announce message you receive are generated
 from the same array the gate enforced - the loop cannot claim a ship that did not happen. Two
-sessions share this tree daily; the monotonicity gate has blocked its own author twice.
+sessions share this tree daily; numbers are given out once, on main, so they cannot collide.
 
 ## 12. The agent-learning loops - the harness learns too
 
@@ -919,13 +934,14 @@ means no code reads it back. A pull request opened before this check is covered 
 | `hourly-stock-scanner.yml` | 1 |  |
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
-| `ai-briefing.yml` | 3c |  |
+| `ai-briefing.yml` | 3c | runs only when src/lib/ai/ai-components.json sets evening_briefing to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `circle-reads.yml` | 3g |  |
-| `content-review.yml` | 3d |  |
-| `daily-read.yml` | 3b |  |
+| `account-reads.yml` | 3g | off until `ACCOUNT_READS_ENABLED=1` on the app |
+| `content-review.yml` | 3d | runs only when src/lib/ai/ai-components.json sets content_review to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
+| `daily-read.yml` | 3b | runs only when src/lib/ai/ai-components.json sets daily_read to paid (its `switch` job logs why it skipped otherwise; `ai_switch.py`); the workflow is also disabled in GitHub today |
 | `free-daily-read.yml` | 3f |  |
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person. Its free-evals suite scores the free chain (guard pass rate, figures right, sentences cut, zest, seconds and tokens per model, `free_evals.py`) |
-| `model-bakeoff-ts.yml` | 3f, 8 | hand-started; the chat and smart-money half of the bake-off, free Groq key only, its results file is read by a person |
+| `model-bakeoff-ts.yml` | 3f, 8 | weekly (Sunday 8:19am Sydney) and hand-started; the app half of the bake-off (chat, Smart Money, the other app prompts), free Groq key only. A second free model judges each answer a reader would see; the first run of a month also calibrates the judge against hand labels, and the second judge (which grades the first judge's own answers) against the same labels when the request cap leaves room. Its results file and run summary are read by a person; nothing changes the pool by itself |
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
@@ -933,6 +949,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
+| `vercel:/api/notifications/briefings` | 3g | Opted-in Telegram briefs at 08, 12 and 18 Sydney, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |

@@ -23,7 +23,7 @@ describe('the message centre', () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages: [message] })));
     render(<MessageCentre />);
     expect(await screen.findByText('Why: schedule - your daily summary.')).toBeTruthy();
-    expect(screen.getByText('Sent by telegram')).toBeTruthy();
+    expect(screen.getByText('Sent by Telegram')).toBeTruthy();
   });
 
   it('says data unavailable on a failed read, not that there are no messages', async () => {

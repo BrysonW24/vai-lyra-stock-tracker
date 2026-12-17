@@ -162,7 +162,7 @@ describe('calendar tags', () => {
   it.each(THEMES)('importance tags read at 4.5 to 1 or better in %s', (theme) => {
     render(<CalendarView signals={signals} events={events} source="live" todayIso={TODAY} />);
     for (const word of ['high', 'medium', 'low']) {
-      const tag = screen.getByText(word, { selector: 'div' });
+      const tag = screen.getByText(word);
       expect(worstRatio(tag, theme), `${word} in ${theme}`).toBeGreaterThanOrEqual(4.5);
       expect(dimmed(tag), `${word} is dimmed`).toBe(false);
     }

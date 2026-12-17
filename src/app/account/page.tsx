@@ -1,7 +1,8 @@
-import { AccountSettings } from '@/components/AccountSettings';
+import { AccountHub } from '@/components/account/AccountHub';
 
-export const metadata = { title: process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? 'Account' : 'Solo settings' };
+// The tab says what the page says, on Solo too.
+export const metadata = { title: 'Account' };
 
 export default function AccountPage() {
-  return <AccountSettings section="account" />;
+  return <AccountHub />;
 }

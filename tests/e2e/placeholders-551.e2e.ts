@@ -4,6 +4,7 @@ import { asReturningVisitor, expect, test } from './support';
 test('trade examples use the theme token while explicit placeholder classes keep their colour', async ({ page }) => {
   await asReturningVisitor(page);
   await page.goto('/trades');
+  await page.getByRole('button', { name: 'Log a trade' }).click();
   const symbol = page.getByPlaceholder('e.g. NVDA');
   await expect(symbol).toBeVisible();
   const search = page.getByPlaceholder('Search ticker');

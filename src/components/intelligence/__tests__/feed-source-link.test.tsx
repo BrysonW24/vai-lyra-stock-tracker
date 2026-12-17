@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Row 525: a live news row links to the article it came from; a sample row links nowhere. */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
@@ -30,4 +30,20 @@ describe('news rows carry their source', () => {
     const { container } = render(<IntelligenceFeed feed={[item({ sourceUrl: 'https://example.com' })]} hypeMap={{}} source="sample" />);
     expect(container.querySelector('[data-source-link]')).toBeNull();
   });
+});
+
+it('filters the live feed by account, opens coverage from the attention list and keeps samples impersonal', () => {
+  const feed = [item({}), item({ id: 'b', tickers: ['AMD'], headline: 'Another foundry' })];
+  const book = { mode: 'account' as const, symbols: ['AMD'] };
+  const hypeMap = { NVDA: { ticker: 'NVDA', hypeScore: 72, recentCount: 4, trend: 'steady' as const } };
+  const { rerender } = render(<IntelligenceFeed source="live" book={book} feed={feed} hypeMap={hypeMap} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Your names' }));
+  expect(screen.getByText('Another foundry')).toBeTruthy();
+  expect(screen.queryByText('Chip maker beats')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Most talked about' }));
+  fireEvent.click(screen.getByRole('button', { name: /NVDA.*4 recent/ }));
+  expect(screen.getByText('Chip maker beats')).toBeTruthy();
+  expect(screen.queryByText('Another foundry')).toBeNull();
+  rerender(<IntelligenceFeed source="sample" book={book} feed={feed} hypeMap={hypeMap} />);
+  expect(screen.queryByRole('button', { name: 'Your names' })).toBeNull();
 });

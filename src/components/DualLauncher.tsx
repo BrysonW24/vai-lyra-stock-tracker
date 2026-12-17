@@ -19,7 +19,7 @@ const SLOTS: { id: Slot; label: string; icon: typeof Sparkles; accent: string; r
  * action forward; tap the pill to open it. Owns the open state for both sheets so only one
  * floating control sits in the corner. Replaces the standalone feedback button.
  */
-export function DualLauncher() {
+export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
   const [active, setActive] = useState<Slot>('chat');
   const [chatOpen, setChatOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -36,8 +36,17 @@ export function DualLauncher() {
       if ((event as CustomEvent<LauncherSlot>).detail === 'feedback') setFeedbackOpen(true);
       else setChatOpen(true);
     };
+    // A replay can be requested from outside Home. Never leave a second sheet underneath it.
+    const onTour = () => {
+      setChatOpen(false);
+      setFeedbackOpen(false);
+    };
     window.addEventListener(OPEN_LAUNCHER_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_LAUNCHER_EVENT, onOpen);
+    window.addEventListener('lyra:tour-open:shown', onTour);
+    return () => {
+      window.removeEventListener(OPEN_LAUNCHER_EVENT, onOpen);
+      window.removeEventListener('lyra:tour-open:shown', onTour);
+    };
   }, []);
 
   const slot = SLOTS.find((s) => s.id === active)!;
@@ -45,57 +54,61 @@ export function DualLauncher() {
 
   return (
     <>
-      {/* Audit V5B-032: a clear strip at the foot of every page on a laptop, so the floating pill never
-          sits on the page's last button. The pill only shows from xl up, and so does this. */}
-      <div aria-hidden="true" data-testid="launcher-clearance" className="hidden h-20 xl:block" />
-      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 hidden flex-col items-center gap-1.5 xl:bottom-4 xl:flex">
-        {/* position dots - a cue only: 6px is no tap target, and the chevron and swipe switch */}
-        <div className="flex items-center gap-1.5" aria-hidden="true">
-          {SLOTS.map((s) => (
-            <span
-              key={s.id}
-              className={`h-1.5 rounded-full transition-all ${active === s.id ? `w-4 ${s.id === 'chat' ? 'bg-pending' : 'bg-accent'}` : 'w-1.5 bg-line-hair'}`}
-            />
-          ))}
-        </div>
+      {floating && (
+        <>
+          {/* Audit V5B-032: a clear strip at the foot of every page on a laptop, so the floating pill never
+              sits on the page's last button. The pill only shows from xl up, and so does this. */}
+          <div aria-hidden="true" data-testid="launcher-clearance" className="hidden h-20 xl:block" />
+          <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 hidden flex-col items-center gap-1.5 xl:bottom-4 xl:flex">
+            {/* position dots - a cue only: 6px is no tap target, and the chevron and swipe switch */}
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              {SLOTS.map((s) => (
+                <span
+                  key={s.id}
+                  className={`h-1.5 rounded-full transition-all ${active === s.id ? `w-4 ${s.id === 'chat' ? 'bg-pending' : 'bg-accent'}` : 'w-1.5 bg-line-hair'}`}
+                />
+              ))}
+            </div>
 
-        {/* the carousel pill */}
-        <div
-          className="overflow-hidden rounded-full"
-          onTouchStart={(e) => {
-            touchX.current = e.touches[0].clientX;
-          }}
-          onTouchEnd={(e) => {
-            if (touchX.current == null) return;
-            const dx = e.changedTouches[0].clientX - touchX.current;
-            if (Math.abs(dx) > 28) flip();
-            touchX.current = null;
-          }}
-        >
-          <div
-            key={active}
-            className="flex items-center gap-0.5 rounded-full border border-line bg-chrome/80 pl-0.5 pr-1 shadow-[0_12px_34px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl"
-            style={{ animation: 'tableRowSlide 220ms ease-out' }}
-          >
-            <button
-              type="button"
-              onClick={open}
-              aria-label={`Open ${slot.label}`}
-              className={`inline-flex items-center gap-1.5 rounded-full ${slot.bg} px-3 py-2 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-ink-title transition border border-transparent ${slot.ring}`}
+            {/* the carousel pill */}
+            <div
+              className="overflow-hidden rounded-full"
+              onTouchStart={(e) => {
+                touchX.current = e.touches[0].clientX;
+              }}
+              onTouchEnd={(e) => {
+                if (touchX.current == null) return;
+                const dx = e.changedTouches[0].clientX - touchX.current;
+                if (Math.abs(dx) > 28) flip();
+                touchX.current = null;
+              }}
             >
-              <Icon size={15} className={slot.accent} /> {slot.label}
-            </button>
-            <button
-              type="button"
-              onClick={flip}
-              aria-label="Switch action"
-              className="grid h-7 w-6 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:min-w-11 place-items-center rounded-full text-ink-dim transition hover:text-ink-title"
-            >
-              <ChevronRight size={14} />
-            </button>
+              <div
+                key={active}
+                className="flex items-center gap-0.5 rounded-full border border-line bg-chrome/80 pl-0.5 pr-1 shadow-[0_12px_34px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+                style={{ animation: 'tableRowSlide 220ms ease-out' }}
+              >
+                <button
+                  type="button"
+                  onClick={open}
+                  aria-label={`Open ${slot.label}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full ${slot.bg} px-3 py-2 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-ink-title transition border border-transparent ${slot.ring}`}
+                >
+                  <Icon size={15} className={slot.accent} /> {slot.label}
+                </button>
+                <button
+                  type="button"
+                  onClick={flip}
+                  aria-label="Switch action"
+                  className="grid h-7 w-6 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:min-w-11 place-items-center rounded-full text-ink-dim transition hover:text-ink-title"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
       <ChatWidget open={chatOpen} onClose={() => setChatOpen(false)} />
       <FeedbackWidget open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />

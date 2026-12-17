@@ -2,7 +2,8 @@
 /** Row 481 (V5B-035, 036, 040, 045): Solo screens say the true reason, one wording, what a price is as of, and where cash is set. */
 import { lastBarIsFinal } from '@/lib/live-signals';
 import { HowLyraWorks } from '@/components/HowLyraWorks';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { WatchlistSource } from '@/components/watchlist/WatchlistIntro';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
@@ -13,7 +14,7 @@ import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TradePlanCard } from '@/components/plan/TradePlanCard';
 import { TradingViewChart } from '@/components/TradingViewChart';
-import { TriggerExplanations } from '@/components/watchlist/WatchTriggers';
+import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { scoreBandsText, SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { watchRuleReason } from '@/lib/watch-rule-reason';
 import type { WatchlistRow } from '@/types/scanner';
@@ -29,8 +30,9 @@ const nvda = {
 describe('V5B-035 the unmet gate comes first', () => {
   it('names price against the buy level before the engine volume note', () => {
     expect(watchRuleReason(nvda)).toBe('Price $132.82 is $12.82 above your $120.00. Score 60 meets your 60.');
-    render(<TriggerExplanations rows={[nvda]} signals={[]} soloMode={false} />);
-    const text = document.body.textContent ?? '';
+    // The reason sits behind each row's "More" on the one list.
+    render(<WatchTriggers rows={[nvda]} signals={[]} soloMode={false} simple />);
+    const text = document.querySelector('[data-watch-list] [data-watch-reason]')?.textContent ?? '';
     expect(text.indexOf('$12.82 above your $120.00')).toBeGreaterThan(-1);
     expect(text.indexOf('$12.82 above')).toBeLessThan(text.indexOf('Volume confirmation is weak'));
   });
@@ -40,9 +42,12 @@ describe('V5B-036 one wording for the score lines', () => {
   it('uses one sentence and makes no alert claim on Solo', () => {
     expect(scoreBandsText(false)).toBe(SCORE_BANDS_SENTENCE);
     expect(scoreBandsText(false).toLowerCase()).not.toContain('alert');
-    render(<AddWatchRuleForm />);
+    // The add form's More names the bands in the one line under the list (watchlist.html, "Adding"
+    // frame). That line joins its parts with a dot, so the sentence's own full stop is left off there.
+    render(<><AddWatchRuleForm /><WatchlistSource closeDay={null} soloMode /></>);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     const text = document.body.textContent ?? '';
-    expect(text).toContain('60 or more is worth watching, 75 or more is a strong setup.');
+    expect(text).toContain('60 or more is worth watching, 75 or more is a strong setup');
     expect(text).not.toContain('strong setup (60+)');
   });
 });

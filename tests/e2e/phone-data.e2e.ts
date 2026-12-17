@@ -39,7 +39,9 @@ async function twoCurrencyPortfolio(page: Page) {
     return route.fulfill({ json: { valid: true, symbol, name: symbol, price: 150, currency, exchange: 'TEST', changePercent: 1 } });
   });
   await page.goto('/portfolio');
-  await expect(page.getByText(/A\$243,000\.00/).first()).toBeVisible();
+  // The priced value (2,400 x 150), in whole dollars as the render draws book money; the desktop table,
+  // hidden on a phone, keeps its cents. The cost, A$243,000, is on screen only until the price arrives.
+  await expect(page.getByText(/A\$360,000(?!\.\d)/).first()).toBeVisible();
 }
 
 test('phone fit: a portfolio in two currencies', async ({ page }) => {
@@ -71,6 +73,10 @@ test('phone fit: a track record with measured rows', async ({ page }) => {
     }),
   );
   await page.goto('/track-record');
-  await expect(page.getByText('Strong setup')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Strong setup', exact: true })).toBeVisible();
+  const summary = page.getByRole('group', { name: '20-day performance' });
+  await expect(summary.getByText('Strong setups above estimated costs after 20 trading days', { exact: true })).toBeVisible();
+  await expect(summary.getByText('54%', { exact: true })).toBeVisible();
+  await expect(summary.getByText('Based on 120 measured signals.', { exact: true })).toBeVisible();
   await fits(page);
 });

@@ -13,7 +13,7 @@ const lookups: Array<(body: unknown) => void> = [];
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => ({ splits: [] }) }));
 vi.mock('@/components/portfolio/AddHoldingForm', () => ({ AddHoldingForm: () => null }));
-vi.mock('@/components/portfolio/ImportHoldings', () => ({ ImportHoldings: () => null }));
+
 vi.mock('@/components/portfolio/PortfolioFrame', () => ({ PortfolioFrame: () => <p>Not counted: none</p> }));
 // The price lookup answers only when the test says so, to hold the screen in its loading state.
 vi.mock('@/lib/request-quote', () => ({
@@ -122,11 +122,44 @@ describe('"Review due" in the holdings table', () => {
 describe('a Solo book on first open', () => {
   it('is one card with one action when it is empty, not a grid of zeros', () => {
     render(<PortfolioView data={solo} />);
-    expect(screen.getByText('No holdings yet. Add one and Lyra shows what it is worth and where it stands against your plan.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Add your first holding' }).getAttribute('href')).toBe('#add-holding');
-    expect(document.getElementById('add-holding')).toBeTruthy();
+    expect(screen.getByText('No holdings yet.')).toBeTruthy();
+    expect(screen.getByText('Add one to see what it is worth.')).toBeTruthy();
+    const form = document.getElementById('add-holding')!;
+    expect(form.classList.contains('hidden')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
+    expect(form.classList.contains('hidden')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Add holding' })).toBeTruthy();
+    expect(screen.queryByText('No holdings yet.')).toBeNull();
+    expect(screen.getByText('Fees, date and a note are behind More.', { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: 'Portfolio' })).toBeTruthy();
+    expect(screen.getByText('No holdings yet.')).toBeTruthy();
     const page = document.body.textContent ?? '';
-    for (const words of ['Total value', '$0.00', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
+    // No zero total in any form: book money is drawn in whole dollars now.
+    for (const words of ['Total value', '$0', 'Strong', 'Risky', 'Scan timeframe', 'Cost basis']) expect(page).not.toContain(words);
+  });
+
+  it('brings a selected broker holding back to the empty book with its cost and real quote', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, demo: true })));
+    render(<PortfolioView data={solo} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Import from a broker' }));
+    const file = 'Symbol,Quantity,Price,Fees\nBHP.AX,10,40,5\nNVDA,1,100,0';
+    fireEvent.change(screen.getByLabelText(/choose csv file/i), {
+      target: { files: [{ name: 'lots.csv', size: file.length, text: async () => file }] },
+    });
+    fireEvent.click(await screen.findByRole('checkbox', { name: /NVDA/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 name' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'View holdings' }));
+    const total = screen.getByRole('region', { name: 'Portfolio total' });
+    expect(total.textContent).toContain('BHP.AX: A$405.00');
+    expect(screen.queryByText('No holdings yet.')).toBeNull();
+    expect(document.body.textContent).not.toContain('NVDA');
+    await act(async () => {
+      lookups.forEach((answer) => answer({ valid: true, price: 77.3, currency: 'AUD' }));
+    });
+    await waitFor(() => expect(total.textContent).toContain('A$773'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
+    expect(screen.queryByText('Saved 1 name.')).toBeNull();
   });
 
   it('says it is reading prices until the read ends, never $0.00 or "not priced"', async () => {
@@ -137,18 +170,19 @@ describe('a Solo book on first open', () => {
     expect(total.textContent).toContain('Reading prices');
     expect(total.textContent).toContain('BHP.AX: A$405.00');
     expect(total.textContent).toContain('Current value and gain are unavailable');
-    expect(total.textContent).not.toContain('A$773.00');
+    expect(total.textContent).not.toContain('A$773');
     const loading = document.body.textContent ?? '';
-    expect(loading).not.toContain('$0.00');
+    // No zero total in either form: "$0" in whole dollars or "$0.00".
+    expect(loading).not.toMatch(/\$0(?![\d,])/);
     expect(loading).not.toContain('not priced');
     expect(loading).toContain('Reading price');
     expect(loading).not.toContain('Not counted');
-    expect(loading).not.toContain('on cost');
+    expect(loading).not.toContain('since bought');
 
     await act(async () => {
       lookups.forEach((answer) => answer({ valid: true, price: 77.3, currency: 'AUD' }));
     });
-    await waitFor(() => expect(total.textContent).toContain('A$773.00'));
+    await waitFor(() => expect(total.textContent).toContain('A$773'));
     expect(document.body.textContent).not.toContain('Reading prices');
     expect(total.textContent).not.toContain('Saved cost as entered');
   });
@@ -159,11 +193,11 @@ describe('a Solo book on first open', () => {
     await act(async () => {
       lookups.forEach((answer) => answer({ valid: true, price: 77.3, currency: 'AUD' }));
     });
-    const labels = [...document.querySelectorAll('dl dt')].map((dt) => dt.textContent);
-    await waitFor(() => expect([...document.querySelectorAll('dl dd')].map((dd) => dd.textContent)).toContain('A$405.00'));
+    const labels = [...document.querySelectorAll('[data-book-stats] dt')].map((dt) => dt.textContent);
+    await waitFor(() => expect([...document.querySelectorAll('[data-book-stats] dd')].map((dd) => dd.textContent)).toContain('A$405.00'));
     expect(labels).toEqual(['Holdings', 'Cost basis', 'Last trade']);
     // On a phone the list is one column and no figure is cut short.
-    const list = document.querySelector('dl') as HTMLElement;
+    const list = document.querySelector('[data-book-stats]') as HTMLElement;
     expect(list.className.split(' ')).toContain('grid-cols-1');
     for (const dd of list.querySelectorAll('dd')) expect(dd.className.split(' ')).not.toContain('truncate');
   });

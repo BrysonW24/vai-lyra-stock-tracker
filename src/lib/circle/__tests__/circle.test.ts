@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { issueGuestTicket, validGuestTicket } from '../guest-invite';
 import { buildWorldSnapshot, type DailyBars, type InstrumentMove } from '@/lib/world/compute';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
@@ -90,6 +91,16 @@ const owner = (overrides: Partial<CircleMember> = {}) => member({ chatId: '9000'
 // --- commands ----------------------------------------------------------------------------------
 
 describe('circle commands', () => {
+  it('answers a discovery question with circle-specific help and the command list', async () => {
+    const h = harness({ appUrl: 'https://lyra.example/updates' });
+    await h.store.saveMember(member());
+    await handleCircleMessage(message('What can I do?'), h.io);
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]?.text).toContain('/topics');
+    expect(h.sent[0]?.text).not.toContain('/announce');
+    expect(h.sent[0]?.options?.replyMarkup).toEqual({ inline_keyboard: [[{ text: 'Browse commands', url: 'https://lyra.example/telegram#commands' }]] });
+  });
+
   it('reads tickers the way people type them, and sets aside what is not one', () => {
     expect(parseSymbols('nvda, $TSLA cba.ax 005930.KS NVDA <b>')).toEqual({ symbols: ['NVDA', 'TSLA', 'CBA.AX', '005930.KS'], rejected: ['<b>'] });
   });
@@ -837,5 +848,49 @@ describe('/forget when the store cannot be written', () => {
     };
     await handleCircleMessage(message('/forget'), h.io);
     expect(h.sent.map((sent) => sent.text)).toEqual(['Lyra could not reach its memory just now - try again in a minute.']);
+  });
+});
+
+describe('guided member invites', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['b', 'm', 'e'])('takes a friend from a private guide to confirmed reads (%s)', async (pick) => {
+    vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', 'synthetic-only');
+    const h = harness({ appUrl: 'https://lyra.example/updates' });
+    await h.store.saveMember(owner());
+    await handleCircleMessage(message('/invite', '9000', 'Owner'), h.io);
+    const note = h.sent.at(-1)!.text;
+    expect(note).not.toContain(CONFIG.inviteCode);
+    expect(note).not.toContain(CONFIG.ownerCode);
+    expect(note).toContain('https://lyra.example/telegram#join=');
+    const code = note.split('#join=')[1]!;
+    expect(code).toMatch(/^g1_\d{10}_[a-f0-9]{32}$/);
+    await handleCircleMessage(message('/start c' + code), h.io);
+    expect(await h.store.getMember('1001')).toMatchObject({ role: 'member' });
+    const welcome = h.sent.find((entry) => entry.chatId === '1001')!;
+    expect(welcome.options?.replyMarkup).toMatchObject({ inline_keyboard: expect.arrayContaining([[expect.objectContaining({ callback_data: 'cl:sr:' + pick })]]) });
+    await handleCircleTap({ id: 'choose', fromId: '1001', chatId: '1001', messageId: 5, data: 'cl:sr:' + pick }, h.io);
+    expect(h.sent.at(-1)!.options?.replyMarkup).toMatchObject({ inline_keyboard: expect.arrayContaining([[expect.objectContaining({ callback_data: 'cl:ok' })]]) });
+    await handleCircleTap({ id: 'confirm', fromId: '1001', chatId: '1001', messageId: 6, data: 'cl:ok' }, h.io);
+    expect(await h.store.getMember('1001')).toMatchObject({ setup: null, reads: { morning: pick !== 'e', evening: pick !== 'm' } });
+
+    await handleCircleMessage(message('/start o' + code, '1002'), h.io);
+    expect(await h.store.getMember('1002')).toBeNull();
+    await handleCircleMessage(message('/start c' + code, '1003', 'Sam', 'group'), h.io);
+    expect(await h.store.getMember('1003')).toBeNull();
+  });
+
+  it('rejects expiry, tampering and rotation and keeps private invites out of member commands', async () => {
+    const at = new Date(NOW_MS);
+    const ticket = issueGuestTicket(at, 'private-test', 'fixture');
+    expect(validGuestTicket(ticket, at, 'private-test', 'fixture')).toBe(true);
+    expect(validGuestTicket(ticket, new Date(NOW_MS + 7 * DAY * 1000), 'private-test', 'fixture')).toBe(false);
+    expect(validGuestTicket(ticket + 'a', at, 'private-test', 'fixture')).toBe(false);
+    expect(validGuestTicket(ticket, at, 'rotated', 'fixture')).toBe(false);
+    expect(validGuestTicket(ticket, at, 'private-test', 'other')).toBe(false);
+    const h = harness({ appUrl: 'https://lyra.example/updates' });
+    await h.store.saveMember(member());
+    await handleCircleMessage(message('/invite'), h.io);
+    expect(h.sent.some(({ text }) => text.includes('#join=') || text.includes('t.me/'))).toBe(false);
   });
 });

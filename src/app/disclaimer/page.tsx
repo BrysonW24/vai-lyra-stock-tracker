@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="terminal-panel-soft rounded-panel mt-4 p-4 sm:p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{title}</h2>
-      <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-2">{children}</div>
+    <section className="terminal-panel mt-3 rounded-panel p-4 sm:p-5 [overflow-wrap:anywhere]">
+      <h2 className="text-body font-semibold text-ink">{title}</h2>
+      <div className="mt-2 space-y-3 text-sub leading-relaxed text-ink-2">{children}</div>
     </section>
   );
 }
@@ -26,15 +26,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function DisclaimerPage() {
   return (
     <main className="min-h-screen bg-ground text-ink">
-      <div className="mx-auto max-w-2xl px-5 py-8">
+      <div className="mx-auto max-w-2xl px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between">
-          <BrandLogo size={26} showWordmark />
+          <BrandLogo size={32} showWordmark />
           <Link href="/welcome" className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-sm text-ink-2 transition hover:text-ink">
             <ArrowLeft size={14} /> Back
           </Link>
         </div>
 
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Disclaimer: research, not advice</h1>
+        <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight text-ink">Disclaimer: research, not advice</h1>
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
           {BRAND_NAME} is research and educational software. It is not financial, investment, trading, tax or legal advice, and nothing it
           produces tells you what to do with any security. Read this before you act on anything you see in the app.

@@ -75,13 +75,13 @@ export function LocalContextBar() {
   }, []);
 
   // Reserve height pre-mount so the row never jumps (and SSR/first paint match).
-  if (!now) return <div className="h-4" aria-hidden />;
+  if (!now) return <div className="h-11" aria-hidden />;
 
   const dateStr = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const WeatherIcon = weatherIcon(ctx.code);
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-ink-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-ink-3">
       <span className="shrink-0 text-ink-2">{dateStr}</span>
       {ctx.tempCurrent != null && (
         <span className="inline-flex shrink-0 items-center gap-1" data-weather>
@@ -90,7 +90,7 @@ export function LocalContextBar() {
           {ctx.tempCurrent}°{ctx.unit}
           {/* Row 518, D4: the weather names where it comes from. */}
           <span>from</span>
-          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="text-ink-2 underline underline-offset-2 hover:text-ink">
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-ink-2 underline underline-offset-2 hover:text-ink">
             Open-Meteo
           </a>
         </span>

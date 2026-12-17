@@ -37,6 +37,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
+import { issueGuestTicket, validGuestTicket } from './guest-invite';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, readNamesReply } from './commands';
 import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
 import { learnFrom, noticedNames, noticingOn } from './learning';
@@ -251,7 +252,8 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
   const reply = (text: string, options?: SendTelegramOptions) => io.send(message.chatId, text, `circle:start:${message.updateId}`, options);
   const { config, store } = io;
   const expected = flow === 'owner' ? config.ownerCode : config.inviteCode;
-  if (!codeMatches(code, expected)) {
+  const guest = flow === 'invite' && validGuestTicket(code, nowOf(io), config.inviteCode, process.env.TELEGRAM_WEBHOOK_SECRET);
+  if (!guest && !codeMatches(code, expected)) {
     await reply(flow === 'owner' ? 'That owner link is not one Lyra recognises.' : 'That invite link is not one Lyra recognises, or it has been changed. Ask the person who sent it for a new one.');
     return;
   }
@@ -261,7 +263,11 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
     return;
   }
   if (existing && (flow === 'invite' || existing.role === 'owner')) {
-    await reply(`You're already in, ${existing.name || 'friend'}. Ask me anything, or send /help.`);
+    if (existing.setup) {
+      await reply(welcomeText(existing, await ownerNames(store)), { replyMarkup: READS_KEYBOARD });
+    } else {
+      await reply(`You're already in, ${existing.name || 'friend'}.\nAsk me anything, or send /help.`);
+    }
     return;
   }
   if (!existing && (await store.memberCount()) >= config.maxMembers) {
@@ -286,7 +292,7 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
   if (!existing) await linkIdentity('telegram', message.chatId);
   console.info(JSON.stringify({ at: 'circle', event: 'joined', role: member.role, upgraded: Boolean(existing) }));
   await io.setMenu?.(message.chatId, member.role);
-  await reply(welcomeText(member, await ownerNames(store)), { replyMarkup: topicKeyboard(member.topics) });
+  if (!existing) await reply(welcomeText(member, await ownerNames(store)), { replyMarkup: READS_KEYBOARD });
   if (member.role === 'owner') {
     await io.send(message.chatId, OWNER_TEXT, `circle:owner:${message.updateId}`);
     // Every owner sees every note and can remove anyone, so everyone is told when one is added -
@@ -388,7 +394,9 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'help':
       // Also gives anyone who joined before the menu existed theirs.
       await io.setMenu?.(message.chatId, member.role);
-      await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT);
+      await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT, io.appUrl?.startsWith('https://') ? {
+        replyMarkup: { inline_keyboard: [[{ text: 'Browse commands', url: new URL('/telegram#commands', io.appUrl).href }]] },
+      } : undefined);
       return;
     case 'why':
       await reply(whyThisText(member));
@@ -508,14 +516,28 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await reply(feedbacksHtml(notes, ratings, total), { parseMode: 'HTML' });
       return;
     }
-    case 'invite':
+    case 'invite': {
       if (!owner) break;
-      await reply(
-        io.config.botUsername && io.config.inviteCode
-          ? `Share this link - anyone who opens it joins (up to ${io.config.maxMembers} people): https://t.me/${io.config.botUsername}?start=c${io.config.inviteCode}`
-          : 'The invite link needs TELEGRAM_BOT_USERNAME and CIRCLE_INVITE_CODE set on the app.',
-      );
+      const { botUsername, inviteCode, maxMembers } = io.config;
+      if (!botUsername || !inviteCode) {
+        await reply('Invites are unavailable right now.');
+        return;
+      }
+      // Prefer a guided invite. Preserve direct links for installations without a web front door.
+      if (io.appUrl) {
+        const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+        if (!secret || !io.appUrl.startsWith('https://')) {
+          await reply('Invites are unavailable right now.');
+          return;
+        }
+        const link = new URL('/telegram', io.appUrl);
+        link.hash = `join=${issueGuestTicket(nowOf(io), inviteCode, secret)}`;
+        await reply(`✉️ Invite a friend\n\nShare privately.\nAnyone with this link can join for the next 7 days, up to ${maxMembers} members.\n\n${link.href}`);
+      } else {
+        await reply(`Share this link - anyone who opens it joins (up to ${maxMembers} people): https://t.me/${botUsername}?start=c${inviteCode}`);
+      }
       return;
+    }
     case 'announce': {
       if (!owner) break;
       if (!command.text.trim()) {

@@ -1,11 +1,12 @@
 'use client';
 
-import { SCORE_BANDS_SENTENCE, WATCH_SCORE } from '@/lib/score-bands';
+import { WATCH_SCORE } from '@/lib/score-bands';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { Search } from 'lucide-react';
+import { Action } from '@/components/ScreenKit';
+import { TextField } from '@/components/ScreenKitForms';
 import { outsideScan, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
@@ -14,13 +15,14 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency } from '@/lib/format';
 import { currencyForSymbol } from '@/lib/symbols';
+import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 
 export function AddWatchRuleForm() {
   const router = useRouter();
   const [formData, setFormData] = useState({
     symbol: '',
     targetPrice: '',
-    // 60 = a genuine strong setup. A bare rule fires on the score, not on every scan; the
+    // 60 = worth watching. A bare rule fires on the score, not on every scan; the
     // user can raise it or add a target price below. (0 used to mean "trigger always".)
     targetSignalScore: '60',
     rsiMin: '0',
@@ -32,17 +34,29 @@ export function AddWatchRuleForm() {
   const [status, setStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message?: string }>({
     type: 'idle',
   });
+  // Edit level on an account row saves to that row; typing another ticker makes it an add again.
+  const [editing, setEditing] = useState<{ id: string; symbol: string } | null>(null);
   const [focused, setFocused] = useState(false);
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  // While More is open the line under the list names the score bands (the render's "Adding" frame).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(WATCH_FORM_MORE_EVENT, { detail: { open: more } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent(WATCH_FORM_MORE_EVENT, { detail: { open: false } }));
+    };
+  }, [more]);
   // A level that would be thrown away is refused in words beside its box, never saved as no level.
   const [errors, setErrors] = useState<{ symbol?: string; targetPrice?: string; targetSignalScore?: string }>({});
 
   useEffect(() => {
     const edit = (event: Event) => {
-      const item = (event as CustomEvent<LocalWatchItem>).detail;
+      const item = (event as CustomEvent<LocalWatchItem & { id?: string }>).detail;
       if (!item?.symbol) return;
+      setEditing(item.id ? { id: item.id, symbol: item.symbol } : null);
       setFormData((current) => ({ ...current, symbol: item.symbol, targetPrice: item.targetBuyPrice?.toString() ?? '', targetSignalScore: item.targetSignalScore?.toString() ?? '60', notes: item.notes ?? '' }));
+      // A saved score or note is behind "More": open it so an edit shows everything that is saved.
+      if (item.notes || (item.targetSignalScore != null && item.targetSignalScore !== WATCH_SCORE)) setMore(true);
       setErrors({});
       setStatus({ type: 'idle' });
       window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#watch-rule input[name="targetPrice"]')?.focus());
@@ -52,9 +66,10 @@ export function AddWatchRuleForm() {
   }, []);
 
   const query = formData.symbol.trim().toUpperCase();
-  const suggestions = useUniverseSearch(query);
+  const editingId = editing && editing.symbol === query ? editing.id : null;
+  const suggestions = useUniverseSearch(query).slice(0, 5);
   // The price the app already reads for this name, shown beside the level field (V4-108).
-  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null; readAt: Date } | null>(null);
+  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null } | null>(null);
   const shapeOk = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(query);
   useEffect(() => {
     if (!shapeOk) return;
@@ -71,20 +86,18 @@ export function AddWatchRuleForm() {
       } catch {
         /* no price: said in words below */
       }
-      if (live) setQuote({ symbol: query, price, currency, readAt: new Date() });
+      if (live) setQuote({ symbol: query, price, currency });
     }, 450);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
   }, [query, shapeOk]);
+  // The render's one line under the add row: "NVDA is $127.53 now."
   const priceNote = (() => {
     if (!shapeOk || !quote || quote.symbol !== query) return null;
-    const when = quote.readAt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
     if (quote.price === null) return `No price available for ${query} right now.`;
-    const level = Number(formData.targetPrice);
-    const now = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now (read ${when} Sydney time)`;
-    const price = Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+    const price = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now.`;
     return !isSupabaseConfigured() && outsideScan(query) ? `${price} ${SOLO_NOT_SCORED_SHORT}` : price;
   })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
@@ -96,14 +109,6 @@ export function AddWatchRuleForm() {
     setActiveIdx(-1);
   }
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value,
-    }));
-  };
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const next: typeof errors = {};
@@ -114,15 +119,16 @@ export function AddWatchRuleForm() {
     const score = formData.targetSignalScore.trim();
     if (score !== '' && !(Number.isFinite(Number(score)) && Number(score) >= 1 && Number(score) <= 100)) next.targetSignalScore = 'Score must be from 1 to 100. Leave it empty to use ' + WATCH_SCORE + '.';
     setErrors(next);
+    if (next.targetSignalScore) setMore(true);
     if (Object.keys(next).length > 0) return;
     const replaced = !isSupabaseConfigured() && loadLocalWatchlist().some((w) => w.symbol === formData.symbol.trim().toUpperCase());
     setStatus({ type: 'loading' });
 
     try {
       const response = await accountSave('/api/watchlist', {
-        method: 'POST',
+        method: editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(editingId ? { id: editingId, ...formData } : formData),
       });
 
       const result = (await response.json()) as {
@@ -181,10 +187,11 @@ export function AddWatchRuleForm() {
       } else {
         setStatus({
           type: 'success',
-          message: `Watching ${formData.symbol}`,
+          message: editingId ? `Saved ${formData.symbol}` : `Watching ${formData.symbol}`,
         });
       }
 
+      setEditing(null);
       // Reset form (back to the same stated default the form opens with)
       setFormData({
         symbol: '',
@@ -214,124 +221,99 @@ export function AddWatchRuleForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-2">
-      <label className="grid gap-1 relative">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Ticker</span>
-        <div className="relative">
-          <input
-            className="h-9 w-full rounded-cell border border-line-strong bg-panel pl-8 pr-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
-            placeholder="Start typing - e.g. AMD"
-            name="symbol"
-            autoComplete="off"
-            value={formData.symbol}
-            onChange={(e) => {
-              setFormData((prev) => ({ ...prev, symbol: e.target.value.toUpperCase() }));
-            }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => window.setTimeout(() => setFocused(false), 150)}
-            onKeyDown={(e) => {
+      {/* One line: the ticker, an optional price level and Add. The boxes name themselves; their labels
+          are kept for screen readers. The score and the note sit behind More. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2">
+        <TextField
+          label="Ticker"
+          placeholder="Ticker"
+          compact
+          hideLabel
+          value={formData.symbol}
+          error={errors.symbol}
+          onChange={(symbol) => {
+            setActiveIdx(-1);
+            setFormData((prev) => ({ ...prev, symbol: symbol.toUpperCase() }));
+          }}
+          input={{
+            name: 'symbol',
+            autoComplete: 'off',
+            required: true,
+            onFocus: () => setFocused(true),
+            onBlur: () => window.setTimeout(() => setFocused(false), 150),
+            onKeyDown: (e) => {
               if (e.key === 'ArrowDown' && showSuggestions) { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, suggestions.length - 1)); }
               else if (e.key === 'ArrowUp' && showSuggestions) { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, -1)); }
-              else if (e.key === 'Enter' && showSuggestions && activeIdx >= 0) { e.preventDefault(); pickSuggestion(suggestions[activeIdx].symbol); }
+              else if (e.key === 'Enter' && showSuggestions && suggestions[activeIdx]) { e.preventDefault(); pickSuggestion(suggestions[activeIdx].symbol); }
               else if (e.key === 'Escape') setFocused(false);
-            }}
-            aria-invalid={Boolean(errors.symbol)}
-            required
-          />
-          <div className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
-            <Search size={12} className="text-ink-dim" />
-          </div>
-        </div>
-
-        {/* Suggestion list */}
-        {showSuggestions && (
-          <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-panel border border-line-strong bg-well shadow-[0_10px_30px_rgba(0,0,0,0.8)]">
-            {suggestions.slice(0, 5).map((s, i) => (
-              <button
-                key={s.symbol}
-                type="button"
-                onMouseDown={(e) => { e.preventDefault(); pickSuggestion(s.symbol); }}
-                onMouseEnter={() => setActiveIdx(i)}
-                className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors ${i === activeIdx ? 'bg-blue-tint' : 'hover:bg-panel'}`}
-              >
-                <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[12px] font-bold text-ink">{s.symbol}</span>
-                    <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
-                    <SuggestionNote stock={s} />
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </label>
-      {errors.symbol && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.symbol}</p>}
-      
-      {/* Trigger thresholds - what turns this rule from 'watching' into 'triggered'. Both
-          optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
-      <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
-        <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ({currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})</span>
-          <input
-            className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
-            placeholder="optional"
-            name="targetPrice"
-            inputMode="decimal"
-            aria-invalid={Boolean(errors.targetPrice)}
-            value={formData.targetPrice}
-            onChange={handleChange}
-          />
-          {priceNote && <span data-price-note className="text-[11px] leading-snug text-ink-2">{priceNote}</span>}
-          {errors.targetPrice && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</span>}
-        </label>
-        <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me when the setup score reaches</span>
-          <input
-            className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
-            placeholder="60"
-            name="targetSignalScore"
-            inputMode="numeric"
-            aria-invalid={Boolean(errors.targetSignalScore)}
-            value={formData.targetSignalScore}
-            onChange={handleChange}
-          />
-          {errors.targetSignalScore && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetSignalScore}</span>}
-        </label>
+            },
+          }}
+          below={showSuggestions && (
+            <span className="absolute left-0 top-full z-30 mt-1 block w-[min(16rem,70vw)] overflow-hidden rounded-panel border border-line-strong bg-well shadow-lg">
+              {suggestions.map((s, i) => (
+                <button
+                  key={s.symbol}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickSuggestion(s.symbol)}
+                  onMouseEnter={() => setActiveIdx(i)}
+                  className={`flex min-h-11 w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors ${i === activeIdx ? 'bg-blue-tint' : 'hover:bg-panel'}`}
+                >
+                  <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
+                  <span className="font-mono text-xs font-bold text-ink">{s.symbol}</span>
+                  <span className="truncate text-xs text-ink-3">{s.name}</span>
+                  <SuggestionNote stock={s} />
+                </button>
+              ))}
+            </span>
+          )}
+        />
+        <TextField
+          label={`Price level (${currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})`}
+          placeholder="Price level"
+          compact
+          hideLabel
+          input={{ name: 'targetPrice' }}
+          inputMode="decimal"
+          error={errors.targetPrice}
+          value={formData.targetPrice}
+          onChange={(targetPrice) => setFormData((prev) => ({ ...prev, targetPrice }))}
+        />
+        <Action type="submit" disabled={status.type === 'loading'}>
+          {status.type === 'loading' ? (editingId ? 'Saving...' : 'Adding...') : editingId ? 'Save' : 'Add'}
+        </Action>
       </div>
-      <p className="text-[10px] leading-relaxed text-ink-dim">
-        {isSupabaseConfigured()
-          ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire at ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE}`
-          : `Your threshold is saved with the name. Left as-is it is ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE} This build sends no alerts.`}
-      </p>
+      {priceNote && <p data-price-note className="text-xs leading-snug text-ink-2">{priceNote}</p>}
 
+      {/* Closed, More sits under the add row; open, its fields come first and Less closes them. */}
+      <div id="watch-rule-more" className={more ? 'grid gap-2 sm:grid-cols-2' : 'hidden'}>
+        <TextField
+          label="Setup score to watch for"
+          input={{ name: 'targetSignalScore' }}
+          inputMode="numeric"
+          compact
+          placeholder="60"
+          error={errors.targetSignalScore}
+          value={formData.targetSignalScore}
+          onChange={(targetSignalScore) => setFormData((prev) => ({ ...prev, targetSignalScore }))}
+        />
+        <TextField
+          label="Note"
+          input={{ name: 'notes' }}
+          compact
+          placeholder="Optional"
+          value={formData.notes}
+          onChange={(notes) => setFormData((prev) => ({ ...prev, notes }))}
+        />
+      </div>
       <button
         type="button"
         onClick={() => setMore((v) => !v)}
         aria-expanded={more}
-        className="min-h-[44px] text-left text-sm text-blue-info sm:hidden"
+        aria-controls="watch-rule-more"
+        className="min-h-11 justify-self-start text-left text-sm text-blue-info"
       >
-        {more ? 'Hide' : 'Add'} a note (optional)
-      </button>
-      <div className={more ? 'grid gap-2' : 'hidden gap-2 sm:grid'}>
-      <label className="grid gap-1">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Note</span>
-        <input
-          className="h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
-          placeholder="Review add zone"
-          name="notes"
-          value={formData.notes}
-          onChange={handleChange}
-        />
-      </label>
-      </div>
-
-      <button
-        className="mt-1 rounded-cell border border-accent-border bg-accent-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50"
-        type="submit"
-        disabled={status.type === 'loading'}
-      >
-        {status.type === 'loading' ? 'Adding...' : 'Add watch rule'}
+        {more ? 'Less' : 'More'}
       </button>
       {status.message && (
         <p

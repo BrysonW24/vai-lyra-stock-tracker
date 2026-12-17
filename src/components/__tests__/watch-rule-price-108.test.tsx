@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Audit V4-108 (row 449): the level field says what the name costs now, when it was read, and when it is already under the level. */
+/** Audit V4-108 (row 449): the level field says what the name costs now, in the render's one line ("NVDA is $127.53 now.", watchlist.html, 15 Dec). */
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,18 +28,17 @@ const settle = async () => {
 };
 
 describe('price beside the level field', () => {
-  it('shows the price with its read time, and says already under when the level is above it', async () => {
+  it('shows the price in the render\'s one line, whatever level is typed', async () => {
     vi.useFakeTimers();
     lookup.mockResolvedValue({ json: async () => ({ valid: true, price: 132.82, currency: 'USD' }) });
     const { container } = render(<AddWatchRuleForm />);
     await type(container, 'symbol', 'NVDA');
     await settle();
     const note = () => container.querySelector('[data-price-note]')!.textContent!;
-    expect(note()).toMatch(/NVDA is \$?132\.82.* now \(read .* Sydney time\)\./);
+    expect(note()).toBe('NVDA is $132.82 now.');
+    // Where the price sits against the level is the row's to say once it is added, not this line's.
     await type(container, 'targetPrice', '150');
-    expect(note()).toMatch(/already under 150/);
-    await type(container, 'targetPrice', '100');
-    expect(note()).not.toMatch(/already under/);
+    expect(note()).toBe('NVDA is $132.82 now.');
   });
 
   it.each([

@@ -1,12 +1,17 @@
 'use client';
+import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { TAP } from '@/lib/tap';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
+import { Action, IconTile } from '@/components/ScreenKit';
+import { Sheet } from '@/components/ScreenKitForms';
 import { usePathname, useRouter } from 'next/navigation';
-import { Activity, BellRing, BrainCircuit, Compass, LogIn, LogOut, Rss, Settings, Wand2 } from 'lucide-react';
+import { Activity, BellRing, BrainCircuit, ChevronRight, Compass, LogOut, Play, Rss, Settings, Sparkles, Target, User, Wand2 } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
-import { ALERT_MODES, readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
+import { readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
+import { ALERTS_CHOICES, alertsChoice, alertsChoicePatch } from '@/lib/alerts-control';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
 import { OPEN_TOUR_EVENT, TOUR_REPLAY_KEY } from '@/components/ProductTour';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
@@ -14,15 +19,16 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version';
 
 /**
- * Header account button: the user's emoji avatar + a dropdown (alert mode, name, settings,
- * sign out). Alert mode lives here - colour-coded - so it is actually discovered, instead
- * of competing with the Live Wire bell in the top bar.
+ * Header account button: the user's emoji avatar + a dropdown (alerts, name, settings, sign out).
+ * The Alerts control lives here - colour-coded - so it is actually discovered, instead of
+ * competing with the Live Wire bell in the top bar. It is the Notifications page's control, in the
+ * same three words and state (src/lib/alerts-control.ts); the snooze stays here as well.
  */
 /**
  * `unseenRelease`: this version's notes have not been opened. A phone has no megaphone in the bar
  * (no room), so its dot sits on this button there, and on the "What's new" row at every width.
  */
-export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean } = {}) {
+export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRelease?: boolean; daily?: boolean } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -35,6 +41,8 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
   // them flicker and nobody is told "Not signed in" before it is known.
   const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
 
+  const soloMode = !isSupabaseConfigured();
+  const demoTour = !soloMode && session === 'out';
   const { prefs, update, tempMuted, muteFor } = useAlertPrefs();
 
   useEffect(() => {
@@ -74,7 +82,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || demoTour) return;
     const onClick = (event: MouseEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
     };
@@ -87,7 +95,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
       document.removeEventListener('mousedown', onClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, demoTour]);
 
   async function signOut() {
     const supabase = createSupabaseBrowserClient();
@@ -99,31 +107,50 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
     setOpen(false);
   }
 
-  const soloMode = !isSupabaseConfigured();
-  const demoTour = !soloMode && session === 'out';
-  const label = name.trim() || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
-  const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
+  function takeTour() {
+    setOpen(false);
+    if (pathname === '/') {
+      ref.current?.querySelector('button')?.focus();
+      window.dispatchEvent(new Event(OPEN_TOUR_EVENT));
+      return;
+    }
+    try {
+      window.localStorage.setItem(TOUR_REPLAY_KEY, 'true');
+    } catch {
+      // The app still takes the reader Home if this device blocks storage.
+    }
+    router.push('/');
+  }
+
+  const releaseDescription = useId();
+  const label = name.trim() || (soloMode ? 'This device' : 'Your account');
+  const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : '';
 
   return (
     <div className="relative" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-haspopup="menu"
+        aria-haspopup={demoTour ? 'dialog' : 'menu'}
         aria-expanded={open}
         aria-label="Account menu"
-        aria-description={unseenRelease ? 'New release notes are available in What’s new.' : undefined}
-        className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${TAP}`}
+        aria-describedby={unseenRelease ? releaseDescription : undefined}
+        className={`relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9 ${daily ? 'xl:h-11 xl:w-11' : ''} ${TAP}`}
       >
-        <span aria-hidden>{avatar}</span>
+        <User aria-hidden size={20} strokeWidth={1.75} className={daily ? 'text-ink-2 sm:max-xl:hidden' : 'text-ink-2 sm:hidden'} />
+        <span aria-hidden className={daily ? 'hidden sm:max-xl:inline' : 'hidden sm:inline'}>{avatar}</span>
         {unseenRelease && (
-          <span data-testid="unseen-release-dot" className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden">
-            <span className="sr-only">New release notes</span>
+          <span data-testid="unseen-release-dot" className={`absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden ${daily ? 'xl:block' : ''}`}>
+            <span id={releaseDescription} className="sr-only">New release notes are available in What’s new.</span>
           </span>
         )}
       </button>
 
-      {open && (
+      {open && demoTour && createPortal(
+        <GuestMenu daily={daily} onClose={() => setOpen(false)} onTour={takeTour} unseenRelease={unseenRelease} />,
+        document.body,
+      )}
+      {open && !demoTour && (
         <div role="menu" className="absolute right-0 top-11 z-40 max-h-[82vh] w-64 overflow-y-auto rounded-cell border border-line-strong bg-panel-deep shadow-2xl">
           <div className="flex items-center gap-2.5 border-b border-line px-3 py-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line-strong bg-panel text-lg" aria-hidden>
@@ -135,26 +162,34 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             </div>
           </div>
 
-          {/* Alert mode - colour-coded, lives here so it is actually discovered */}
-          {!soloMode && session !== 'out' && (
+          {daily && (
+            <div className="hidden border-b border-line px-3 py-2.5 xl:block">
+              <ViewModeToggle mode="simple" hint={false} />
+            </div>
+          )}
+
+          {/* The Alerts control - colour-coded, lives here so it is actually discovered */}
+          {!soloMode && (
           <div className="border-b border-line px-3 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Alert mode</p>
-            <div className="mt-1.5 grid grid-cols-2 gap-1">
-              {ALERT_MODES.map((m) => {
-                // The chosen mode, also during a snooze: the line below says the snooze is running.
-                const active = prefs.modeChosen && prefs.mode === m.value;
+            <p id="menu-alerts-label" className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Alerts</p>
+            {/* Sized to their words, so "Quiet hours" stays on one line in the 256px menu. */}
+            <div role="group" aria-labelledby="menu-alerts-label" className="mt-1.5 flex gap-1">
+              {ALERTS_CHOICES.map((c) => {
+                // What is sent, also during a snooze: the line below says the snooze is running.
+                // Nothing is chosen for an account that never chose.
+                const active = alertsChoice(prefs) === c.value;
                 return (
                   <button
-                    key={m.value}
+                    key={c.value}
                     type="button"
-                    title={m.hint}
-                    onClick={() => update({ mode: m.value })}
-                    className={`flex items-center gap-1.5 rounded border px-2 py-1.5 text-xs transition ${
-                      active ? m.tone : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair'
+                    aria-pressed={active}
+                    onClick={() => update(alertsChoicePatch(c.value, prefs))}
+                    className={`flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-1.5 text-xs transition max-sm:min-h-11 ${
+                      active ? c.tone : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair'
                     }`}
                   >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: m.dot }} />
-                    {m.label}
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: c.dot }} />
+                    {c.label}
                   </button>
                 );
               })}
@@ -162,7 +197,8 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
 
             {tempMuted && (
               <p className="mt-2 text-sm leading-snug text-ink-2">
-                Snoozed until {snoozeEndLabel(prefs.mutedUntil!)}. Choosing a mode keeps the snooze.
+                <span className="block">Snoozed until {snoozeEndLabel(prefs.mutedUntil!)}.</span>
+                <span className="block">Your choice here keeps the snooze.</span>
               </p>
             )}
 
@@ -188,28 +224,8 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
               )}
             </div>
 
-            {/* Custom reveals quiet hours - the one advanced control the dispatch router actually
-                enforces (quiet_start/quiet_end sync to the server via useAlertPrefs.update). The old
-                frequency + scope dropdowns were removed: the router has no concept of either, so
-                they were dead controls (2026-07-27 audit V6). */}
-            {prefs.mode === 'custom' && (
-              <div className="mt-2 space-y-1.5">
-                <label className="flex items-center justify-between rounded border border-line-strong bg-panel px-2 py-1 text-[11px] text-ink-2">
-                  Quiet hours
-                  <input type="checkbox" checked={prefs.quietHoursEnabled} onChange={(e) => update({ quietHoursEnabled: e.target.checked })} />
-                </label>
-                {prefs.quietHoursEnabled && (
-                  <div className="flex items-center gap-1.5 font-mono text-[11px] text-ink-title">
-                    <input type="time" value={prefs.quietStart} onChange={(e) => update({ quietStart: e.target.value })} className="flex-1 rounded border border-line-strong bg-well px-1.5 py-0.5 outline-none" />
-                    <span className="text-ink-3">to</span>
-                    <input type="time" value={prefs.quietEnd} onChange={(e) => update({ quietEnd: e.target.value })} className="flex-1 rounded border border-line-strong bg-well px-1.5 py-0.5 outline-none" />
-                  </div>
-                )}
-                <p className="text-[10px] leading-snug text-ink-dim">
-                  Quiet hours pause non-urgent alerts on your account; they release after the window.
-                </p>
-              </div>
-            )}
+            {/* Custom and its quiet-hours editor went with it: Quiet hours is a choice above, and
+                its times are set on Notifications (Lyra-comms N1). */}
           </div>
           )}
 
@@ -234,9 +250,9 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             href="/wire"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 sm:hidden"
+            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 ${daily ? 'sm:max-xl:hidden' : 'sm:hidden'}`}
           >
-            <Rss size={15} className="text-ink-3" /> Live Wire
+            <Rss size={15} className="text-ink-3" /> Latest news
           </Link>
           <Link
             href="/account/ai"
@@ -258,19 +274,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             type="button"
             role="menuitem"
             data-testid="take-the-tour"
-            onClick={() => {
-              setOpen(false);
-              if (pathname === '/') {
-                window.dispatchEvent(new Event(OPEN_TOUR_EVENT));
-                return;
-              }
-              try {
-                window.localStorage.setItem(TOUR_REPLAY_KEY, 'true');
-              } catch {
-                /* the tour then simply does not replay */
-              }
-              router.push('/');
-            }}
+            onClick={takeTour}
             className="flex min-h-11 w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
           >
             <Compass size={15} className="text-ink-3" /> Take the tour
@@ -283,7 +287,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
           >
             <Wand2 size={15} className="text-ink-3" /> Change my setup
           </Link>
-          {isSupabaseConfigured() && session !== 'out' && (
+          {!soloMode && (
             <button
               type="button"
               role="menuitem"
@@ -293,17 +297,6 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
               <LogOut size={15} /> Sign out
             </button>
           )}
-          {demoTour && (
-            <Link
-              href="/auth/signup"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-blue-info transition hover:bg-panel max-sm:min-h-11"
-            >
-              <LogIn size={15} /> Create a free account
-            </Link>
-          )}
-
           <Link
             href="/whats-new"
             role="menuitem"
@@ -321,5 +314,48 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
         </div>
       )}
     </div>
+  );
+}
+
+/** The accountless tour gets one way to replay and both account doors. Account holds the
+ * other settings. Keep Activity reachable while it has no row in the account hub. */
+function GuestMenu({ daily, onClose, onTour, unseenRelease }: {
+  daily: boolean;
+  onClose: () => void;
+  onTour: () => void;
+  unseenRelease: boolean;
+}) {
+  const row = 'flex min-h-[56px] w-full items-center gap-[12px] border-b border-line py-[6px] text-left text-body font-medium text-ink last:border-0';
+  const pages = [
+    { label: 'Change my setup', icon: Target, href: CHANGE_SETUP_HREF, group: 'research' },
+    { label: 'Account', icon: User, href: '/account', group: 'desk' },
+    { label: 'Your Activity', icon: Activity, href: '/usage', group: 'discover' },
+    { label: "What's new", icon: Sparkles, href: '/whats-new', group: 'learn' },
+  ] as const;
+  return (
+    <Sheet open title="Not signed in" onClose={onClose}>
+      {daily && <div className="hidden xl:block"><ViewModeToggle mode="simple" hint={false} /></div>}
+      <div role="menu" aria-label="Account menu">
+        <button type="button" className={row} role="menuitem" data-testid="take-the-tour" onClick={onTour}>
+          <IconTile icon={Play} group="learn" row />
+          <span className="flex-1">Take the tour</span>
+          <ChevronRight size={16} aria-hidden className="text-ink-3" />
+        </button>
+        {pages.map(({ label, icon, href, group }) => (
+          <Link href={href} key={href} role="menuitem" className={row} onClick={onClose}>
+            <IconTile icon={icon} group={group} row />
+            <span className="flex-1">{label}</span>
+            {unseenRelease && href === '/whats-new' && (
+              <span data-testid="unseen-release-row-dot" className="h-2 w-2 rounded-full bg-accent" aria-hidden />
+            )}
+            <ChevronRight size={16} aria-hidden className="text-ink-3" />
+          </Link>
+        ))}
+      </div>
+      <div className="mt-[12px] grid gap-[8px]">
+        <Action block href="/auth/signup">Create account</Action>
+        <Action block quiet href="/auth/login">Sign in</Action>
+      </div>
+    </Sheet>
   );
 }

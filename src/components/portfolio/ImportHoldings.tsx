@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Upload } from 'lucide-react';
+import { FileCheck2, Upload } from 'lucide-react';
+import { Action, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { HoldingSubmit } from '@/components/portfolio/HoldingSubmit';
+import { currencyForSymbol, normaliseSymbol } from '@/lib/symbols';
 import { accountSave } from '@/lib/account-save';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { mergeImported, parseBrokerCsv, type Broker, type ImportRow, type ParseResult } from '@/lib/portfolio-import/parse';
@@ -29,37 +32,55 @@ interface Outcome {
   failed: { symbol: string; reason: string }[];
 }
 
-export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
+export function ImportHoldings({ heldSymbols, onView, onSaving }: {
+  heldSymbols: string[];
+  onView?: () => void;
+  onSaving?: (saving: boolean) => void;
+}) {
   const router = useRouter();
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [unticked, setUnticked] = useState<string[]>([]);
-  const [replace, setReplace] = useState(false);
+  // Replacement consent belongs to the exact file and duplicate names on screen.
+  const [replaceKey, setReplaceKey] = useState('');
+  const readId = useRef(0);
+  const [reading, setReading] = useState(false);
+  const [filename, setFilename] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const reset = () => {
+    readId.current += 1;
+    setFilename('');
+    setReading(false);
     setParsed(null);
     setUnticked([]);
-    setReplace(false);
+    setReplaceKey('');
     setError(null);
     setOutcome(null);
   };
 
   const read = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || saving) return;
     reset();
+    const id = readId.current;
+    setFilename(file.name);
+    setReading(true);
     try {
       if (file.size > MAX_BYTES) {
         setError(`Could not read ${file.name}: it is over 1 MB. Export a shorter date range.`);
         return;
       }
-      const result = parseBrokerCsv(await file.text());
+      const text = await file.text();
+      if (id !== readId.current) return;
+      const result = parseBrokerCsv(text);
       if (result.ok) setParsed(result);
       else setError(`Could not read ${file.name}. ${result.error}`);
     } catch {
-      setError(`Could not read ${file.name}. Try choosing it again.`);
+      if (id === readId.current) setError(`Could not read ${file.name}. Try choosing it again.`);
+    } finally {
+      if (id === readId.current) setReading(false);
     }
   };
 
@@ -67,10 +88,18 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
   for (const row of parsed?.rows ?? []) byName.set(row.symbol, [...(byName.get(row.symbol) ?? []), row]);
   const chosen = (parsed?.rows ?? []).filter((row) => !unticked.includes(row.symbol));
   const chosenNames = [...new Set(chosen.map((row) => row.symbol))];
-  const alreadyHeld = chosenNames.filter((symbol) => heldSymbols.includes(symbol));
+  const heldNames = new Set(heldSymbols.map(normaliseSymbol));
+  const alreadyHeld = chosenNames.filter((symbol) => heldNames.has(symbol));
+  const duplicateKey = alreadyHeld.join(',');
+  const replace = !!duplicateKey && replaceKey === duplicateKey;
+  const wait = chosen.length > 0 ? undefined : parsed?.rows.length
+    ? 'Tick at least one holding above to save it.'
+    : 'Nothing in this file reads as a holding yet - fix the lines above or pick another file.';
 
   const save = async () => {
+    if (saving || reading || wait) return;
     setSaving(true);
+    onSaving?.(true);
     setError(null);
     const ifHeld = replace ? ('replace' as const) : ('skip' as const);
     try {
@@ -97,7 +126,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
         }
         held = merged.held;
         failed = [];
-      } else if (!result.ok && !result.failed) {
+      } else if (!result.ok && !result.failed?.length) {
         setError(result.error || 'Nothing was saved. Try again.');
         return;
       }
@@ -110,25 +139,23 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
       setError('Could not reach Lyra, so check your holdings before trying again.');
     } finally {
       setSaving(false);
+      onSaving?.(false);
     }
   };
 
-  const small = 'font-mono text-[11px] max-md:text-xs leading-snug';
-
+  const small = 'text-xs leading-relaxed text-ink-3';
+  const checkbox = 'h-5 w-5 shrink-0 accent-blue';
   return (
-    <div className="min-w-0 space-y-3">
-      <p className="text-xs leading-5 text-ink-2">
-        Upload a CSV export from CommSec, Stake or Interactive Brokers. You check the rows before anything is saved.
-      </p>
-      <p className={`${small} text-ink-3`} data-import-note="privacy">
-        Your file is read on this device. Only the rows you tick are sent, and only when you press Save; the file itself is never uploaded.
+    <div className="grid min-w-0 gap-3 [overflow-wrap:anywhere]">
+      <p className="text-sub text-ink-2">
+        Choose a CSV from CommSec, Stake or Interactive Brokers. Check the rows before saving.
       </p>
       <label
         data-dropzone
         data-dragging={dragging ? 'true' : 'false'}
         onDragOver={(event) => {
           event.preventDefault();
-          setDragging(true);
+          if (!saving) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={(event) => {
@@ -136,15 +163,16 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
           setDragging(false);
           void read(event.dataTransfer?.files?.[0]);
         }}
-        className="relative flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50 border-dashed data-[dragging=true]:border-accent data-[dragging=true]:bg-accent-tint"
+        className="relative flex min-h-[44px] cursor-pointer items-center justify-center gap-3 rounded-control border border-dashed border-line-strong bg-panel px-3 py-4 text-left text-sub text-blue-info transition hover:bg-well focus-within:ring-2 focus-within:ring-blue-focus data-[dragging=true]:border-blue data-[dragging=true]:bg-blue-tint"
       >
-        <Upload size={14} />
-        Choose CSV file or drop it here
+        <Upload size={22} aria-hidden className="shrink-0" />
+        <span>
+          <span className="block font-semibold">Choose CSV file or drop it here</span>
+          <span className="text-xs text-ink-3">Up to 1 MB</span>
+        </span>
         <input
-          type="file"
+          type="file" disabled={saving}
           accept=".csv,text/csv"
-          // Not a 1px sr-only box (row 597): the invisible input covers the whole 44px label, so a touch
-          // lands on a control the label's full size. A drop still reaches the label's handler.
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           onChange={(event) => {
             void read(event.target.files?.[0]);
@@ -152,66 +180,85 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
           }}
         />
       </label>
-      <p className={`${small} text-ink-3`} data-import-note="tax">
-        This records what you bought, as the file shows it. It is not tax advice: for tax, use your broker&apos;s own statements.
+      <p className={small} data-import-note="privacy">
+        Your file is read on this device. Only the rows you tick are sent when you press Save in an account. The file itself is never uploaded.
       </p>
-      <p className={`${small} text-ink-3`} data-import-note="pilot">
-        Lyra is in pilot. Check each row against your broker before you rely on it.
-      </p>
-
-      {error && (
-        <p role="alert" className={`${small} rounded-cell border border-negative/40 bg-negative/10 p-2 text-negative`}>
-          {error}
-        </p>
+      {reading && (
+        <div className="flex items-center justify-between gap-2">
+          <p role="status" className="text-sub text-ink-2">Reading {filename}…</p>
+          <TextAction label="Cancel" onClick={reset} />
+        </div>
       )}
-
+      {error && <p role="alert" className="rounded-control bg-negative-tint p-3 text-sub text-negative-soft">{error}</p>}
       {parsed && (
-        <div className="space-y-3">
-          <div className={`${small} space-y-1 text-ink-3`}>
-            <p>{BROKER_NAMES[parsed.broker]}</p>
-            {parsed.notes.map((note) => (
-              <p key={note}>{note}</p>
-            ))}
+        <form className="grid min-w-0 gap-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+          <div className="flex min-w-0 items-center gap-3">
+            <FileCheck2 size={22} className="shrink-0 text-blue-info" aria-hidden />
+            <div className="min-w-0">
+              <h2 className="text-body font-semibold text-ink">{filename}</h2>
+              <p className={small}>{BROKER_NAMES[parsed.broker]}</p>
+            </div>
           </div>
+          {!!parsed.notes.length && (
+            <div className={`${small} space-y-1`}>
+              {parsed.notes.map((note) => <p key={note}>{note}</p>)}
+            </div>
+          )}
 
           {byName.size === 0 ? (
-            <p className={`${small} text-accent`}>Nothing in this file can be saved.</p>
+            <p className="text-sub text-ink-2">Nothing in this file can be saved.</p>
           ) : (
-            <ul className="divide-y divide-line rounded-cell border border-line">
-              {[...byName].map(([symbol, lots]) => (
-                <li key={symbol}>
-                  <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 px-2.5 py-2">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
-                      checked={!unticked.includes(symbol)}
-                      onChange={() =>
-                        setUnticked((current) =>
-                          current.includes(symbol) ? current.filter((s) => s !== symbol) : [...current, symbol],
-                        )
-                      }
-                    />
-                    <span className="min-w-0 flex-1 font-mono">
-                      <span className="block text-sm font-semibold text-ink">{symbol}</span>
-                      {lots.map((lot) => (
-                        <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block break-words text-[11px] max-md:text-xs text-ink-3">
-                          {lot.quantity.toLocaleString('en-AU', { maximumFractionDigits: 4 })} at{' '}
-                          {lot.averageBuyPrice.toLocaleString('en-AU', { maximumFractionDigits: 4 })}
-                          {lot.purchaseDate ? ` on ${lot.purchaseDate}` : ''}
-                          {lot.brokerageFee ? `, brokerage ${lot.brokerageFee.toFixed(2)}` : ''}
+            <section className="terminal-panel min-w-0 rounded-panel px-3" aria-label="Review holdings">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-line">
+                <h3 className="text-sub font-semibold text-ink" aria-live="polite">{chosenNames.length} of {names(byName.size)} selected</h3>
+                <TextAction
+                  label={chosen.length ? 'Clear all' : 'Select all'} disabled={saving}
+                  onClick={() => { setUnticked(chosen.length ? [...byName.keys()] : []); setReplaceKey(''); }}
+                />
+              </div>
+              <ul className="divide-y divide-line">
+                {[...byName].map(([symbol, lots]) => (
+                  <li key={symbol}>
+                    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
+                      <input
+                        type="checkbox"
+                        className={`${checkbox} mt-0.5`}
+                        disabled={saving}
+                        checked={!unticked.includes(symbol)}
+                        onChange={() => {
+                          setReplaceKey('');
+                          setUnticked((current) => current.includes(symbol) ? current.filter((s) => s !== symbol) : [...current, symbol]);
+                        }}
+                      />
+                      <span className="grid min-w-0 flex-1 gap-2">
+                        <span className="flex flex-wrap items-center justify-between gap-x-2">
+                          <span className="text-body font-semibold text-ink">{symbol}</span>
+                          {heldNames.has(symbol) && <span className="text-xs font-medium text-ink-2">Already held</span>}
                         </span>
-                      ))}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+                        {lots.map((lot) => (
+                          <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block tabular-nums">
+                            <span className="block text-sub text-ink">
+                              {lot.quantity.toLocaleString('en-AU', { maximumFractionDigits: 10 })} at {currencyForSymbol(symbol)}{' '}
+                              {lot.averageBuyPrice.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 10 })}
+                            </span>
+                            <span className={small}>
+                              {lot.purchaseDate || 'No purchase date'}
+                              {lot.brokerageFee > 0 && ` · Brokerage ${lot.brokerageFee.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 10 })}`}
+                            </span>
+                          </span>
+                        ))}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {parsed.issues.length > 0 && (
-            <div className="rounded-cell border border-accent-border/60 bg-accent-tint/40 p-2.5">
-              <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-accent">Left out</p>
-              <ul className={`${small} mt-1 space-y-1 break-words text-ink-2`}>
+            <div className="rounded-control bg-accent-tint p-3">
+              <p className={kitLabelClass}>Left out</p>
+              <ul className="mt-1 space-y-1 text-sub text-ink-2">
                 {parsed.issues.map((issue, index) => (
                   <li key={`${issue.line}-${index}`}>
                     {issue.line ? `Line ${issue.line}: ` : ''}
@@ -221,57 +268,38 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
               </ul>
             </div>
           )}
-
           {alreadyHeld.length > 0 && (
-            <label className={`${small} flex min-h-[44px] cursor-pointer items-start gap-2.5 text-ink-2`}>
-              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-accent" checked={replace} onChange={() => setReplace(!replace)} />
-              <span className="min-w-0 break-words">
-                You already hold {alreadyHeld.join(', ')}. Replace with what this file shows. Left unticked, those stay as they are.
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control bg-accent-tint p-3 text-sub text-ink-2">
+              <input type="checkbox" className={`${checkbox} mt-0.5`} disabled={saving} checked={replace} onChange={(event) => setReplaceKey(event.target.checked ? duplicateKey : '')} />
+              <span>
+                <b className="block text-ink">Replace {alreadyHeld.join(', ')} with the file&apos;s entries</b>
+                Leave this unticked to keep your existing holdings.
               </span>
             </label>
           )}
-
-          {/* Save waits for at least one holding; it says what to do, tied to the button (row 583). */}
-          {chosen.length === 0 && (
-            <p id="import-save-why" className={`${small} text-ink-3`}>
-              {parsed.rows.length === 0 ? 'Nothing in this file reads as a holding yet - fix the lines above or pick another file.' : 'Tick at least one holding above to save it.'}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (chosen.length > 0) void save();
-              }}
-              disabled={saving}
-              aria-disabled={chosen.length === 0}
-              aria-describedby={chosen.length === 0 ? 'import-save-why' : undefined}
-              className="min-h-[44px] flex-1 rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            >
-              {saving ? 'Saving...' : `Save ${names(chosenNames.length)}`}
-            </button>
-            <button
-              type="button"
-              onClick={reset}
-              className="min-h-[44px] rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+          <HoldingSubmit busy={saving} label={`Save ${names(chosenNames.length)}`} wait={wait} />
+          <Action quiet wide disabled={saving} onClick={reset}>Cancel</Action>
+        </form>
       )}
 
       {outcome && (
-        <div role="status" className={`${small} space-y-1 break-words text-ink-2`}>
-          <p className={outcome.saved ? 'text-positive' : 'text-accent'}>Saved {names(outcome.saved)}.</p>
-          {outcome.skipped.length > 0 && <p>Left as they were, already held: {outcome.skipped.join(', ')}.</p>}
-          {outcome.failed.map((failure) => (
-            <p key={failure.symbol} className="text-negative">
-              {failure.symbol} was not saved. {failure.reason}
-            </p>
-          ))}
+        <div className="grid gap-3">
+          <div role="status" className="space-y-1 text-sub text-ink-2">
+            <p className="text-body font-semibold text-ink">Saved {names(outcome.saved)}.</p>
+            {outcome.skipped.length > 0 && <p>Left as they were, already held: {outcome.skipped.join(', ')}.</p>}
+            {outcome.failed.map((failure, index) => (
+              <p key={`${failure.symbol}-${index}`} className="text-negative-soft">
+                {failure.symbol} was not saved. {failure.reason}
+              </p>
+            ))}
+          </div>
+          {onView && <Action wide onClick={onView}>View holdings</Action>}
         </div>
       )}
+      <div className={`${small} space-y-1`}>
+        <p data-import-note="pilot">Lyra is in pilot. Check each row against your broker before you rely on it.</p>
+        <p data-import-note="tax">This is not tax advice. For tax, use your broker&apos;s own statements.</p>
+      </div>
     </div>
   );
 }

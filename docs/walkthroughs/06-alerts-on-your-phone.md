@@ -40,7 +40,7 @@ market-hours guard can skip a scan. After each scan it decides whether anything 
 | `score_jump` | The score jumps by at least `SIGNAL_CHANGE_THRESHOLD` (default 8) in one scan | 6h |
 | `watchlist_upgrade` | A ticker enters watchlist-setup territory (score >= 60) - only when `ENABLE_WATCHLIST_ALERTS=true` | 12h |
 | `portfolio_risk` | A holding you entered in the app enters `invalidated`, `elevated_risk`, or `overextended` | 6h |
-| `portfolio_price_move_*` / `watchlist_price_move_*` | A holding or watchlist item crosses a +/-5%, 10%, or 15% move from its cost basis / add-time price | once per threshold |
+| `portfolio_price_move_*` / `watchlist_price_move_*` | A holding or watchlist item crosses a +/-5%, 10%, 15%, or 20% move from its cost basis / add-time price | once per threshold |
 
 \* The hour-based cooldowns are enforced on the legacy single-operator Telegram path only
 (`recently_alerted` checks in `workers/stock_scanner/main.py`). On the recommended multi-channel
@@ -105,7 +105,7 @@ You know it worked when: `npm run doctor` prints "Web Push VAPID keys present" i
 
 ### 2b - enable push in the app
 
-1. Sign in and open **Account** (`/account`), then the **Notifications** panel.
+1. Sign in and open **Account** (`/account`), then **Notifications**.
 2. On iPhone: first add Lyra to your Home Screen (Share -> Add to Home Screen) and open it from
    there - iOS only allows web push for installed web apps, and the panel tells you so.
 3. Click **Enable push** and accept the browser's permission prompt.

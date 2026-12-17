@@ -7,7 +7,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
-from workers.stock_scanner.models import PortfolioOverlay, SignalResult, WatchlistOverlay
+from workers.stock_scanner.models import DEFAULT_MOVE_STEPS, PortfolioOverlay, SignalResult, WatchlistOverlay
 
 
 @dataclass(frozen=True)
@@ -185,7 +185,7 @@ def pct_move_from_reference(current_price: float | None, reference_price: Any) -
 
 def normalise_thresholds(thresholds: Any = None) -> list[int]:
     if not thresholds:
-        thresholds = [-15, -10, -5, 5, 10, 15]
+        thresholds = DEFAULT_MOVE_STEPS
     out: set[int] = set()
     for raw in thresholds:
         try:
@@ -265,6 +265,9 @@ def should_send_alert_to_user(
     """
     if current_time is None:
         current_time = datetime.now(timezone.utc)
+
+    if user_prefs.get("frequency") == "briefings_only":
+        return False, "Scheduled briefings only"
 
     # Check user-level alerts_enabled
     if not user_prefs.get("alerts_enabled", True):

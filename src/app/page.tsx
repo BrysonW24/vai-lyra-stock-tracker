@@ -1,7 +1,6 @@
 import { bookTotals, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -18,8 +17,8 @@ import { SignalEventsPanel } from '@/components/SignalEventsPanel';
 import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
 import type { SignalRow } from '@/types/scanner';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
-import { GettingStartedBanner } from '@/components/GettingStartedBanner';
-import { SetupChecklist } from '@/components/SetupChecklist';
+import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
+import { GettingStartedBanner, WhenNoTopRow } from '@/components/GettingStartedBanner';
 import { ProductTour } from '@/components/ProductTour';
 import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { MacroContextStrip } from '@/components/MacroContextStrip';
@@ -30,6 +29,7 @@ import { SignalTable } from '@/components/SignalTable';
 import { HomeResearchFigureSource } from '@/components/HomeResearchFigureSource';
 import { StatusBadge } from '@/components/StatusBadge';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
+import { HomeDate } from '@/components/HomeDate';
 import { LocalContextBar } from '@/components/LocalContextBar';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { computeGoalProgress } from '@/lib/goal';
@@ -50,88 +50,37 @@ import { applyAffinityTiebreak, affinityFor } from '@/lib/twin/ranking';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, trendArrow } from '@/lib/format';
 import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
-import { SimpleHome } from '@/components/simple/SimpleHome';
+import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
+import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
+import { TelegramOffer } from '@/components/simple/TelegramOffer';
+import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
-import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
-import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
-async function SimpleComingUpLoader({ data }: { data: Awaited<ReturnType<typeof getDashboardData>> }) {
-  const calendar = await getCalendarEventsLive();
-  return <SimpleComingUp data={data} events={calendar.events} source={calendar.source} />;
-}
+const NEEDS_DASHBOARD = new Set([
+  'goal-cockpit', 'runners', 'metrics', 'daily-brief', 'next-best', 'prime', 'charts', 'signals',
+  'watchlist', 'portfolio-exposure', 'compact-feed', 'strongest', 'gov-caps',
+]);
 
 /**
- * SIMPLE VIEW - the calm front door (founder brief 2026-09-09: the dense desk is a wall,
- * "I'm not drawn to use it at the moment, and I think that's due to the complexity").
- *
- * Fetches the brief front-door data and streams the calendar in a separate slot,
- * so a slow event read does not hold up the reader's names and news.
+ * HOME - one screen for everyone, made of widgets (founder, 2026-12-13: "bring it all back...
+ * give the user the power to customize with what they want"). The Simple and Full switch no
+ * longer changes Home: the calm cards and the command centre's boards are all widgets here, a
+ * few on by default, the rest one tap away in Customise. The order they are built in below is
+ * the default order; which are on before the reader has chosen lives in `HOME_WIDGETS`.
  */
-async function SimpleCommandPage() {
-  const [data, intel, awards, setupStatus] = await Promise.all([
-    getDashboardData(),
-    getIntelligenceLive().catch(() => null),
-    resolveGovAwards().catch(() => null),
-    getSetupStatus(),
-  ]);
-
-  // Small caps whose backing profile names a GOVERNMENT body - the join the founder
-  // asked for ("small caps that are taking advantage of that"). Derived from the same
-  // deterministic lifecycle engine /small-caps uses, filtered, never re-scored here.
-  const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
-  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24).filter((c) => c.backing.government);
-
-  // Themes ranked by their authored research scores, strongest first. These are analyst-set
-  // in content/themes.jsonl (NOT engine-computed) - the copy says so, per the honesty audit.
-  const allThemes = getThemes();
-  const themes = [...allThemes].sort((a, b) => b.momentum + b.capitalFlow - (a.momentum + a.capitalFlow)).slice(0, 5);
-
-  return (
-    <AppShell data={data} viewMode="simple">
-      <ProductTour />
-      <SimpleHome
-        data={data}
-        news={intel?.feed ?? []}
-        newsSource={intel?.source ?? 'sample'}
-        awards={awards?.awards ?? []}
-        awardsSource={awards?.source ?? 'none'}
-        awardsFetchedAt={awards?.fetchedAt}
-        govBackedCaps={govBackedCaps}
-        themes={themes}
-        themeCount={allThemes.length}
-        setupStatus={setupStatus}
-        economySlot={
-          <Suspense fallback={<SimpleEconomyPending />}>
-            <SimpleEconomyLoader />
-          </Suspense>
-        }
-        comingUpSlot={
-          <Suspense fallback={<p role="status" className="text-sm text-ink-2">Checking upcoming events…</p>}>
-            <SimpleComingUpLoader data={data} />
-          </Suspense>
-        }
-      />
-    </AppShell>
-  );
-}
-
 export default async function OverviewPage() {
-  // Cookie-read so the SERVER picks the shell - no flash of the dense app first.
-  const viewMode = parseViewMode((await cookies()).get(VIEW_MODE_COOKIE)?.value);
-  if (viewMode === 'simple') return <SimpleCommandPage />;
-
   const soloMode = !(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
-  // These four are independent - fetch them concurrently instead of one-after-another
+  // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, account] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -148,7 +97,18 @@ export default async function OverviewPage() {
     getSessionUser().catch(() => null),
     // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
     getFxRatesLive().catch(() => null),
+    getHomeAccount(),
   ]);
+
+  // Small caps whose backing profile names a GOVERNMENT body - the join the founder
+  // asked for ("small caps that are taking advantage of that"). Derived from the same
+  // deterministic lifecycle engine /small-caps uses, filtered, never re-scored here.
+  const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
+  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24).filter((c) => c.backing.government);
+  // Themes ranked by their authored research scores, strongest first. These are analyst-set
+  // in content/themes.jsonl (NOT engine-computed) - the copy says so, per the honesty audit.
+  const allThemes = getThemes();
+  const themes = [...allThemes].sort((a, b) => b.momentum + b.capitalFlow - (a.momentum + a.capitalFlow)).slice(0, 5);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
@@ -238,30 +198,50 @@ export default async function OverviewPage() {
     },
   ];
 
-  // Section order here is the DEFAULT layout; the user can reorder / hide via Customise. The goal
-  // cockpit leads: where you stand against your goal and what your money needs from you, first.
+  const calm = new Map(
+    homeWidgets({
+      data,
+      govBackedCaps,
+      themes,
+      themeCount: allThemes.length,
+      setupStatus,
+      economySlot: (
+        <Suspense fallback={<SimpleEconomyPending />}>
+          <SimpleEconomyLoader />
+        </Suspense>
+      ),
+      comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} />,
+    }).map((widget) => [widget.id, widget]),
+  );
+  const calmWidget = (id: string): CommandSectionNode => calm.get(id) ?? { id, node: null };
+
+  // The order here is the DEFAULT order; the reader reorders, adds and removes in Customise.
+  // First the widgets that are on before the reader has chosen, then the ones that wait there.
   const sections: CommandSectionNode[] = [
+    { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
+    calmWidget('book'),
+    calmWidget('watching'),
+    // A public scan may be available even when the reader has no account.
+    { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} /> : null },
+    calmWidget('setups'),
+    calmWidget('movers'),
+    // orientationNews is already the rule's gate (live feed, or sample on the demo tour only) -
+    // passing the raw sample feed here serialized fabricated Goldman headlines into the live
+    // page payload even though the tape never drew them.
+    { id: 'news-tape', node: <IntelligenceTicker feed={orientationNews} source={intel?.source ?? 'sample'} pageMode={data.mode} /> },
+    calmWidget('coming-up'),
+    { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
+    { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
     { id: 'ai-offer', node: <AiOfferCard /> },
-    {
-      id: 'context',
-      node: (
-        <div className="space-y-3">
-          <MarketContextStrip data={marketContext} />
-          <MacroContextStrip data={macroContext} />
-          {/* orientationNews is already the rule's gate (live feed, or sample on the demo
-              tour only) - passing the raw sample feed here serialized fabricated Goldman
-              headlines into the live page payload even though the tape never drew them. */}
-          <IntelligenceTicker feed={orientationNews} source={intel?.source ?? 'sample'} pageMode={data.mode} />
-          <Insight />
-        </div>
-      ),
-    },
+    { id: 'insight', node: <Insight /> },
+    { id: 'date-weather', node: <section className="terminal-panel rounded-panel px-4 py-1"><LocalContextBar /></section> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
+    calmWidget('economy'),
     { id: 'next-best', node: <NextBestActions signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
@@ -419,25 +399,46 @@ export default async function OverviewPage() {
     },
   ];
 
+  const setupWidget = calmWidget('setup');
+  sections.push(calmWidget('awards'), calmWidget('gov-caps'), calmWidget('themes'), {
+    ...setupWidget,
+    // The row is usually at the top of Home already: the widget then draws nothing.
+    node: <WhenNoTopRow signedIn={setupStatus.signedIn}>{setupWidget.node}</WhenNoTopRow>,
+  });
+
+  // The default cards explain failed reads inline. Keep optional boards that would mistake a
+  // failed read for an empty account out of the page until it recovers, preserving saved positions.
+  const availableSections = data.unavailable
+    ? sections.map((section) => NEEDS_DASHBOARD.has(section.id) ? { ...section, node: null } : section)
+    : sections;
+
+  const header = {
+    leading: <HomeDate />,
+    afterHeader: (
+      <>
+        <AlertsMutedNotice alerts={setupStatus.alerts} />
+        <GettingStartedBanner status={setupStatus} waitForTour />
+      </>
+    ),
+  };
+
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
-        {/* The page's one main heading (audit V4-154). Read out, not drawn. */}
-        <h1 className="sr-only">Home</h1>
+      <div className="mx-auto max-w-[1072px] space-y-3 pb-28 min-[1100px]:space-y-4 xl:pb-6">
         <ProductTour />
-
-        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner waitForTour />}
 
         {soloMode ? (
           <SoloCommandLayout
             sourceData={data}
             market={marketContext}
-            sections={sections}
-            leading={<LocalContextBar />}
+            sections={availableSections}
+            {...header}
           />
         ) : (
-          <CommandLayout sections={sections} leading={<LocalContextBar />} />
+          <CommandLayout sections={availableSections} {...header} />
         )}
+
+        <HomeFootLink data={data} />
       </div>
     </AppShell>
   );

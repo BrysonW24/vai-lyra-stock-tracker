@@ -63,6 +63,20 @@ describe('ASX market data', () => {
     expect(reserve.mock.calls.map(([args]) => args.at(-2))).toEqual([1, 1]);
   });
 
+  it.each([
+    ['2026-12-16', '2026-12-15', '2026-12-14', '07'],
+    ['2026-07-15', '2026-07-14', '2026-07-13', '08'],
+  ])('refreshes a daytime close at 6 pm Sydney on %s and reuses the evening price', async (date, prior, before, utcHour) => {
+    fetcher.mockResolvedValueOnce(respond(directory))
+      .mockResolvedValueOnce(respond([{ date: before, close: 39 }, { date: prior, close: 40 }]))
+      .mockResolvedValueOnce(respond([{ date: prior, close: 40 }, { date, close: 41 }]));
+    const six = new Date(`${date}T${utcHour}:00:00Z`);
+    expect((await readAsxQuote('BHP.AX', new Date(+six - 60000)))?.sessionDate).toBe(prior);
+    expect((await readAsxQuote('BHP.AX', six))?.sessionDate).toBe(date);
+    expect((await readAsxQuote('BHP.AX', new Date(+six + 3600000)))?.sessionDate).toBe(date);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
   it('reserves ten calls for fundamentals only when enabled and stays off-network at the cap', async () => {
     expect(await readAsxFundamentals('BHP.AX')).toBeNull();
     expect(reserve).not.toHaveBeenCalled();

@@ -201,6 +201,7 @@ const LOCAL_COPY_KEYS: Readonly<Record<string, 'all' | readonly string[]>> = {
   'lyra.notificationPrefs.v1': 'all',
   'lyra.chartIndicators.v2': 'all',
   'lyra.commandLayout.v1': 'all',
+  'lyra.commandLayout.v2': 'all',
   'lyra.insightMode.v1': 'all',
   'lyra.metricStripOrder.v1': 'all',
   'lyra.momentumSlots': 'all',

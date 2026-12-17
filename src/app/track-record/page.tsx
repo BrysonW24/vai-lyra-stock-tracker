@@ -3,7 +3,7 @@ import { TrackRecordView } from '@/components/track-record/TrackRecordView';
 import { getDashboardData } from '@/lib/data';
 
 export const metadata = {
-  title: 'Track Record',
+  title: 'How past signals did',
   description: 'How Lyra\'s signals have actually resolved - measured from real labelled outcomes, not a backtest.',
 };
 

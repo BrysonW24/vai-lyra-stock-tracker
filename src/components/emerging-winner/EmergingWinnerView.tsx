@@ -497,10 +497,10 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
   const blocked = queue.queue.filter((r) => !r.surfaced);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
+    <div className="mx-auto max-w-3xl pb-28 xl:pb-6">
       <header className="mb-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold text-ink">Emerging Winners</h1>
+          <h1 className="text-title font-bold leading-tight text-ink">Rising names</h1>
           <span
             className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] ${
               queue.demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
@@ -510,9 +510,7 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
           </span>
         </div>
         <p className="mt-1 text-sm text-ink-3">
-          Small caps that structurally resemble the companies that became outsized winners - a 10-domain
-          scorecard, a winner classifier, historical analogues and a risk-gate stack, ranked for research.
-          Tap any name to inspect exactly why it is here.
+          Small companies that resemble past winners. Open a name to see what matched and what could go wrong.
         </p>
         <Link
           href="/models"

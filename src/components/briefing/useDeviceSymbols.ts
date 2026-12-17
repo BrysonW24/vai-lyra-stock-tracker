@@ -1,5 +1,6 @@
 'use client';
 
+import type { BriefingBook } from '@/lib/updates/book';
 import { useEffect, useState } from 'react';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
@@ -31,4 +32,11 @@ export function useDeviceSymbols(enabled = true): string[] {
     };
   }, [enabled]);
   return symbols;
+}
+
+/** The symbols to order by for this reader. Empty when there is no book. */
+export function useBookSymbols(book: BriefingBook = { mode: 'none' }): string[] {
+  const device = useDeviceSymbols(book.mode === 'device');
+  if (book.mode === 'account') return book.symbols;
+  return book.mode === 'device' ? device : [];
 }

@@ -5,13 +5,15 @@ import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
-import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel';
+import { ScanDeltaPanel } from '@/components/tickers/ScanDeltaPanel';
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
-import { PriceAsOfTile } from '@/components/PriceAsOfTile';
-import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
+import { TickerActions } from '@/components/tickers/TickerActions';
+import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
+import { TickerLogo } from '@/components/TickerLogo';
+import { HeadlineFigure, Notice, Tag, kitLabelClass } from '@/components/ScreenKit';
 import { FigureSource } from '@/components/FigureSource';
 import { SourceLink } from '@/components/SourceLink';
 import { yahooQuoteUrl } from '@/lib/source-urls';
@@ -20,15 +22,28 @@ import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
+import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, priceNote, priceText, readNotice, scoreText } from '@/lib/ticker-screen';
 
+/**
+ * The ticker page, drawn to its render (mockups/ticker.html, approved 13 Dec 2026): who, the price, the two
+ * buttons, the score with the line it is judged against, the reader's book and one source line. What the
+ * render leaves off is one tap deeper, in More detail: the score in words with its band and signal state, and
+ * the old header tiles' figures with their source controls.
+ */
 interface TickerDetailProps {
   signal: SignalRow;
-  /** The price chart. Rendered after the plain read, so price, score and meaning come first. */
+  /** The month price chart. It sits below the source line until the render's own chart is built. */
   chart?: ReactNode;
   /** The reader's holding or watch rule, when there is one. */
   book?: ReactNode;
   /** Live-or-sample news + calendar context, resolved server-side by the page. */
   intel: Omit<TickerIntelProps, 'signal'>;
+  /** Whether the name is on the account's watchlist (a list kept on the device is read in the browser). */
+  watching?: boolean;
+  /** The page's own panels (company figures, filings, research), after More detail. */
+  more?: ReactNode;
+  /** The clock the notes are read against; a test passes a fixed one. */
+  now?: Date;
 }
 
 function MetricBar({ label, value }: { label: string; value: number }) {
@@ -82,56 +97,71 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) {
-  const solo = intel.pageMode === 'solo';
+export function TickerDetail({ signal, intel, chart, book, watching = false, more, now }: TickerDetailProps) {
+  const mode = intel.pageMode;
+  const solo = mode === 'solo';
   const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
+  const change = dayChangeLine(signal, mode);
+  const notice = readNotice(signal, mode, now);
+  const shown = figuresShown(signal, mode);
+  const score = scoreText(signal, mode);
+  const tag = shown ? SCORE_TAG[signal.status] : undefined;
   return (
-    <section className="space-y-3">
-      <div className="terminal-panel rounded-panel px-3 py-3">
-        <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
-              <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
-              <ShareButton
-                title={`${signal.symbol} on Lyra`}
-                text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, score ${signal.score}`}
-                url={`/tickers/${encodeURIComponent(signal.symbol)}`}
-              />
+    <section className="grid gap-[12px]">
+      {/* The render's part, ending at the source line. On a phone each column is `contents`, so the DOM order is the
+          reading order: who, the price, the two buttons, score, your book, the source line. On a laptop the left
+          column holds who and the price, and the right one the buttons, score, your book and the source line. */}
+      <div className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-[16px]">
+        <div className="contents lg:col-start-1 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-[12px]">
+          <div className="flex items-center gap-[12px]" data-testid="ticker-who">
+            <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={44} />
+            <div className="min-w-0 flex-1">
+              <h1 className="break-words text-[20px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">{signal.symbol}</h1>
+              <p className="break-words text-[14px] text-ink-3">{signal.companyName}</p>
             </div>
-            <p className="mt-1 text-sm text-ink-3">{signal.companyName}</p>
-            <p className="mt-2 max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
-              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. {signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
+          </div>
+          {notice ? <Notice kind="trouble" headline={notice.headline} facts={notice.facts} /> : null}
+          <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
+            <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change.text} tone={change.tone} note={priceNote(signal, mode, now) ?? undefined} />
+            <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
+          </section>
+        </div>
+
+        <div className="contents lg:col-start-2 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-[12px]">
+          <TickerActions symbol={signal.symbol} watching={watching} mode={mode} />
+          <section aria-label="Score" data-testid="ticker-score" className="terminal-panel rounded-panel p-[16px]">
+            <p className={kitLabelClass}>Score</p>
+            <p className="mt-[2px] flex items-baseline gap-2">
+              <span className="font-mono text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums text-ink">{score}</span>
+              {tag ? (
+                <span className="ml-auto">
+                  <Tag kind={tag.kind}>{tag.word}</Tag>
+                </span>
+              ) : null}
             </p>
+            <p className="mt-[12px] text-xs leading-relaxed text-ink-3">{STRONG_LINE}</p>
+          </section>
+          {book}
+          <div data-testid="ticker-source">
+            <PriceSourceLine readAt={signal.sample === true ? null : signal.lastUpdated} now={now} />
           </div>
-          <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
-            <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} priceDay={signal.priceDay ?? signal.scoredDay} daily={signal.scoredOn === 'daily'} final={signal.priceFinal !== false} sample={signal.sample === true} />
-            <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{hasHourlyMove ? '1H / 1D' : '1D'}</p><FigureSource id="A03" label="the price movement" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
-              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(hasHourlyMove ? signal.priceChange1h : signal.priceChange1d)}`}>{hasHourlyMove ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}{formatSignedPercent(signal.priceChange1d)}</p>
-            </div>
-            <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
-              <div className="flex flex-wrap items-center justify-end gap-1 text-sm font-semibold md:text-base">
-                <span>{signal.score}/100</span>
-                <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
-                <SignalFigureSource id="A25" signal={signal} solo={solo} />
-              </div>
-            </div>
-            <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
-          </div>
-          <SessionOpenNote open={signal.priceFinal === false} behind={signal.priceBehind === true} scoredThrough={signal.scoredThrough} />
-          {/* Row 525: the price names its source as a link to the original quote page, with when Lyra read it. */}
-          {signal.sample !== true && (
-            <SourceLink name="Yahoo Finance" href={yahooQuoteUrl(signal.symbol)} readAt={signal.lastUpdated} className="justify-self-end lg:col-span-2" />
-          )}
         </div>
       </div>
 
+      {/* Below the source line until the founder approves a drawn "More about" screen (Lyra-comms ruling,
+          15 Dec 2026): Save and Share, the chart, news and earnings, outcomes, filings and research. The setup
+          read, its lists and More detail stay with them until their own move is ruled. */}
+      <div className="flex flex-wrap items-center gap-2" data-testid="ticker-save-share">
+        <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
+        <ShareButton
+          title={`${signal.symbol} on Lyra`}
+          text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, score ${signal.score}`}
+          url={`/tickers/${encodeURIComponent(signal.symbol)}`}
+        />
+      </div>
       {chart}
-      {book}
 
-      <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
         <TickerInsightsPanel signal={signal} {...intel} />
         <SetupScorecard signal={signal} solo={solo} />
       </div>
@@ -152,7 +182,13 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3 transition-transform group-open/more:rotate-180" />
         </summary>
         <div className="mt-3 space-y-3">
-      <div className="grid gap-3 xl:grid-cols-[0.85fr_1.15fr]">
+          {/* The score in words, moved here from under the symbol: the render's score card shows the number and its tag. */}
+          <p className="max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
+            Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. {signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
+          </p>
+          {/* Row 525's link to the original quote page, moved here from the top of the page with the price tile. */}
+          {signal.sample !== true && <SourceLink name="Yahoo Finance" href={yahooQuoteUrl(signal.symbol)} readAt={signal.lastUpdated} />}
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
             <ScanDeltaPanel signal={signal} solo={solo} />
     
             <section className="terminal-panel rounded-panel p-4">
@@ -161,6 +197,20 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
                   <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
+                    {/* The price, move and score tiles left the top of the page for the render's cards. Their figures
+                        and source controls stay here, one tap deeper; a stored hourly scan keeps its hourly move. */}
+                    <span className="inline-flex items-center gap-1 text-ink-3">Price <FigureSource id="A01" label="the price" asOf={signal.lastUpdated} sample={signal.sample === true} /></span>
+                    <span className="text-right text-ink-title">{priceText(signal, mode)}</span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">{hasHourlyMove ? '1H / 1D' : '1D'} <FigureSource id="A03" label="the price movement" asOf={signal.lastUpdated} sample={signal.sample === true} /></span>
+                    <span className={`text-right ${shown ? toneClass(hasHourlyMove ? signal.priceChange1h : signal.priceChange1d) : 'text-ink-3'}`}>
+                      {shown ? `${hasHourlyMove ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}${formatSignedPercent(signal.priceChange1d)}` : '-'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">Score <FigureSource id="A04" label="the score" asOf={signal.lastUpdated} sample={signal.sample === true} /></span>
+                    <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">
+                      {score === '-' ? '-' : `${score}/100`}
+                      {score === '-' ? null : <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span>}
+                      <SignalFigureSource id="A25" signal={signal} solo={solo} />
+                    </span>
                     <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
                     <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">
                       {formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}
@@ -199,6 +249,7 @@ export function TickerDetail({ signal, intel, chart, book }: TickerDetailProps) 
           </div>
         </div>
       </details>
+      {more}
     </section>
   );
 }

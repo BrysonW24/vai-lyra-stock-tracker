@@ -1238,6 +1238,17 @@ def _write_rehearsal(message: str) -> None:
         LOGGER.warning("could not write the rehearsal to LYRA_REHEARSAL_OUT: %s", type(exc).__name__)
 
 
+def scheduled_chat(client: Any, user_id: str | None, chat_id: str) -> bool:
+    """The legacy operator read must not double up in the same confirmed private chat."""
+    if not user_id or not chat_id:
+        return False
+    rows = client.table("user_alert_preferences").select("frequency").eq("user_id", user_id).limit(1).execute().data or []
+    if not rows or rows[0].get("frequency") != "briefings_only":
+        return False
+    proofs = client.table("telegram_chat_proofs").select("chat_id").eq("user_id", user_id).execute().data or []
+    return any(str(row.get("chat_id")) == chat_id for row in proofs)
+
+
 def run(now: datetime | None = None) -> int:
     now = now or datetime.now(timezone.utc)
     settings = load_settings()
@@ -1260,6 +1271,9 @@ def run(now: datetime | None = None) -> int:
         LOGGER.info("Supabase is not configured - demo mode, no read.")
         return 0
     client = repository.client
+    if not rehearsal and scheduled_chat(client, settings.default_user_id, chat_id):
+        LOGGER.info("This chat receives scheduled briefings only.")
+        return 0
     timeframe = settings.default_timeframe
     force = rehearsal or _truthy("SUMMARY_FORCE")
     reader_zone = ZoneInfo(os.getenv("SUMMARY_TIMEZONE", "").strip() or DEFAULT_TIMEZONE)

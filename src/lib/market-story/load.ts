@@ -29,13 +29,13 @@ function nyParts(d: Date): { date: string; minutes: number; weekday: string } {
   return { date: `${get('year')}-${get('month')}-${get('day')}`, minutes: (Number(get('hour')) % 24) * 60 + Number(get('minute')), weekday: get('weekday') };
 }
 
-const isTradingDay = (date: string): boolean => {
+export const isTradingDay = (date: string): boolean => {
   const [y, m, d] = date.split('-').map(Number);
   const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   return dow !== 0 && dow !== 6 && !US_MARKET_HOLIDAYS.has(date);
 };
 
-const shiftDay = (date: string, by: number): string => {
+export const shiftDay = (date: string, by: number): string => {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10);
 };
@@ -46,7 +46,7 @@ const US_MARKET_HALF_DAYS = new Set(['2026-11-27', '2026-12-24', '2027-11-26', '
 export const US_MARKET_CALENDAR_END = '2028-12-31';
 
 /** The cash close on `date` (16:00 New York, 13:00 on a half-day), as an instant. */
-function closeOn(date: string): Date {
+export function closeOn(date: string): Date {
   const [y, m, d] = date.split('-').map(Number);
   const hour = US_MARKET_HALF_DAYS.has(date) ? 13 : 16;
   for (const hourUtc of [hour + 4, hour + 5]) {

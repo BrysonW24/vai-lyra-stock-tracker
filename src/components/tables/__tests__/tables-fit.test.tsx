@@ -316,19 +316,13 @@ describe('the holdings table', () => {
     expect(showing).toEqual(['Ticker', 'Your plan', 'Avg Price', 'Market Value', 'Unrealised P/L', 'Remove']);
   });
 
-  it('keeps the two short per-holding cards together under the table, beside the two forms', () => {
+  it('keeps the plans under the table, apart from the add form, until a holding asks for its plan', () => {
     const { container } = render(<PortfolioView data={bookData} />);
-    const card = (name: string) => classesOf(container.querySelector(`[data-card="${name}"]`) as Element);
-    const add = classesOf(document.getElementById('add-holding') as Element);
-    // Desktop: each form runs the full height of its column, and the two cards stack in the third.
-    for (const form of [add, card('import')]) expect(form).toContain('xl:row-span-2');
-    expect(card('plans')).toEqual(expect.arrayContaining(['xl:col-start-3', 'xl:row-start-1']));
-    expect(card('overlay')).toEqual(expect.arrayContaining(['xl:col-start-3', 'xl:row-start-2']));
-    // Tablet: the forms share the first row and the cards the second.
-    expect(add).toEqual(expect.arrayContaining(['md:col-start-1', 'md:row-start-1']));
-    expect(card('import')).toEqual(expect.arrayContaining(['md:col-start-2', 'md:row-start-1']));
-    expect(card('plans')).toEqual(expect.arrayContaining(['md:col-start-1', 'md:row-start-2']));
-    expect(card('overlay')).toEqual(expect.arrayContaining(['md:col-start-2', 'md:row-start-2']));
+    // HoldingPlans is mocked away here, so the plans are found by their card.
+    const plans = container.querySelector('[data-card="plans"]') as HTMLElement;
+    expect(document.getElementById('add-holding')!.contains(plans)).toBe(false);
+    expect(screen.getByRole('table').compareDocumentPosition(plans) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(plans.hidden).toBe(true);
   });
 
   it('shows every column behind "Show all columns"', () => {
@@ -340,15 +334,20 @@ describe('the holdings table', () => {
     expect(fixedRem(table, 'min-w')).toBeGreaterThanOrEqual(neededRem(table, 0) - 0.5);
   });
 
-  it('has an Add holding link in its header that goes to the form underneath', () => {
+  it('opens the dedicated Add holding view and restores the book with Back', () => {
     render(<PortfolioView data={bookData} />);
-    const link = screen.getByRole('link', { name: 'Add holding' });
-    expect(link.getAttribute('href')).toBe('#add-holding');
     const form = document.getElementById('add-holding') as HTMLElement;
-    expect(within(form).getByRole('heading', { name: 'Add holding' })).toBeTruthy();
-    // The form no longer sits beside the table: it comes after the holdings panel in the page.
+    expect(form.classList.contains('hidden')).toBe(true);
     const table = screen.getByRole('table');
     expect(table.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(form.parentElement?.contains(table)).toBe(false);
+    expect(form.contains(table)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add holding' }));
+    expect(form.classList.contains('hidden')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Add holding', level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(form.classList.contains('hidden')).toBe(true);
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Portfolio', level: 1 })).toBeTruthy();
   });
 });

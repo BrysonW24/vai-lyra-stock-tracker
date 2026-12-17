@@ -22,13 +22,13 @@ function fmtDuration(totalMs: number): string {
 
 function StatCard({ icon: Icon, label, value, sub, tone }: { icon: typeof Clock; label: string; value: string; sub?: string; tone?: string }) {
   return (
-    <div className="terminal-panel rounded-cell p-3">
+    <div className="terminal-panel rounded-panel p-4">
       <div className="flex items-center gap-1.5">
         <Icon size={13} className={tone ?? 'text-blue-info'} />
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{label}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">{label}</p>
       </div>
       <p className="mt-1.5 font-mono text-2xl font-semibold leading-none text-ink">{value}</p>
-      {sub && <p className="mt-1 text-[11px] text-ink-3">{sub}</p>}
+      {sub && <p className="mt-1 text-xs text-ink-3">{sub}</p>}
     </div>
   );
 }
@@ -53,8 +53,8 @@ function HeatTile({ surface, label, visits, intensity }: { surface: string; labe
         borderColor: strong ? 'var(--lyra-accent)' : 'var(--lyra-line)',
       }}
     >
-      <span className="text-[11px] font-semibold leading-snug text-ink max-md:text-xs">{label}</span>
-      <span className="mt-2 font-mono text-[10px] text-ink max-md:text-xs">{visits} visit{visits === 1 ? '' : 's'}</span>
+      <span className="text-xs font-semibold leading-snug text-ink max-md:text-xs">{label}</span>
+      <span className="mt-2 font-mono text-xs text-ink max-md:text-xs">{visits} visit{visits === 1 ? '' : 's'}</span>
     </Link>
   );
 }
@@ -90,15 +90,15 @@ export function UsageDashboard() {
             <span aria-hidden="true"> / </span>
             <span>Your activity</span>
           </nav>
-          <h1 className="text-lg font-semibold text-ink">Your Activity</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Your Activity</h1>
           <p className="mt-1 text-xs text-ink-3">
-            How you use Lyra - private to this device, nothing leaves your browser. Tracking since {firstSeen}.
+            Counted on this device since {firstSeen}.
           </p>
         </div>
         {!empty && (
           <button
             onClick={onClear}
-            className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 text-[11px] text-ink-3 transition hover:border-negative/40 hover:text-negative-soft"
+            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-line-strong bg-panel px-2 py-1 text-xs text-ink-3 transition hover:border-negative/40 hover:text-negative-soft"
           >
             <Trash2 size={12} /> Clear my activity
           </button>
@@ -128,10 +128,10 @@ export function UsageDashboard() {
 
           {/* Heatmap */}
           <section className="terminal-panel rounded-panel p-3">
-            <div className="mb-2 flex items-center gap-1.5">
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
               <LayoutGrid size={14} className="text-accent" />
               <h2 className="text-sm font-semibold text-ink">Pages you use</h2>
-              <span className="text-[11px] text-ink-3">brighter means you open it more</span>
+              <span className="text-xs text-ink-3">brighter means you open it more</span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {summary.surfaces.map((s) => (
@@ -146,20 +146,20 @@ export function UsageDashboard() {
             <div className="space-y-1.5">
               {summary.surfaces.slice(0, 8).map((s) => (
                 <div key={s.surface} className="flex items-center gap-2">
-                  <Link href={SECTION_HOME[s.surface] ?? s.surface} className="w-32 shrink-0 truncate max-sm:leading-8 text-[12px] text-ink-2 hover:text-ink">
+                  <Link href={SECTION_HOME[s.surface] ?? s.surface} className="inline-flex min-h-11 w-24 shrink-0 items-center break-words text-sub sm:w-32 text-ink-2 hover:text-ink">
                     {s.label}
                   </Link>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel">
                     <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${Math.max(3, s.sharePct)}%` }} />
                   </div>
-                  <span className="w-16 shrink-0 text-right font-mono text-[10px] text-ink-3">{s.visits}x · {s.sharePct}%</span>
-                  <span className="w-12 shrink-0 text-right font-mono text-[10px] text-ink-dim">{fmtDuration(s.ms)}</span>
+                  <span className="min-w-16 shrink-0 text-right font-mono text-xs text-ink-3">{s.visits}x · {s.sharePct}%</span>
+                  <span className="min-w-12 shrink-0 text-right font-mono text-xs text-ink-dim">{fmtDuration(s.ms)}</span>
                 </div>
               ))}
             </div>
           </section>
 
-          <p className="border-t border-line pt-3 text-[11px] leading-snug text-ink-dim">
+          <p className="border-t border-line pt-3 text-xs leading-snug text-ink-dim">
             Local and private: this is computed from your own browser storage and never sent anywhere. Clearing your
             browser data or using another device starts a fresh count.
           </p>

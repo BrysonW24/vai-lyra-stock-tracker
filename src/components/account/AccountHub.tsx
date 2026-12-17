@@ -1,0 +1,141 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Bell, Clock, Eye, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
+import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { WhoCard } from '@/components/ScreenKitCards';
+import { PageHeader } from '@/components/ScreenKitForms';
+import { loadProfile } from '@/lib/account';
+import { loadDeviceProfile } from '@/lib/preferences/device';
+import type { Schedule } from '@/lib/preferences/schedule';
+import { getStoredTheme } from '@/lib/theme';
+import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
+
+/**
+ * "7:00, 18:00": the morning and evening times as the render writes them. A slot with no time or no
+ * days is left out, as the times screen says nothing is scheduled for it.
+ */
+export function messageTimes({ morning, evening, morningDays, days }: Pick<Schedule, 'morning' | 'evening' | 'morningDays' | 'days'>): string {
+  const slots: Array<[string | null, number[]]> = [
+    [morning, morningDays],
+    [evening, days],
+  ];
+  return slots
+    .flatMap(([time, slotDays]) => (time && slotDays.length > 0 ? [time.replace(/^0(?=\d:)/, '')] : []))
+    .join(', ');
+}
+
+type Row = { name: string; href: string; icon: LucideIcon; value?: string };
+
+/** A card's tile colour says which of the three lists a row is in. It is never a status. */
+function Card({ label, group, rows }: { label: string; group: 'desk' | 'discover' | 'practice'; rows: Row[] }) {
+  return (
+    <ListCard label={label}>
+      {rows.map((row) => (
+        <PlainRow key={row.href} name={row.name} value={row.value} href={row.href} icon={row.icon} group={group} chevron />
+      ))}
+    </ListCard>
+  );
+}
+
+/**
+ * The one list behind the account button. Each row opens one short screen. A row carries a value only
+ * when this device already knows it: the hub asks the server for nothing but the session. So AI,
+ * Notifications and Messages show no value here; their own screens read them.
+ */
+export function AccountHub() {
+  const router = useRouter();
+  const soloMode = !isSupabaseConfigured();
+  const [profile, setProfile] = useState<{ name: string; avatar: string; currency: string }>({ name: '', avatar: '🦎', currency: '' });
+  // Values this device holds. The times are only this device's own on Solo; an account keeps its times
+  // on the server, and the list makes no request for them.
+  const [theme, setTheme] = useState('');
+  const [times, setTimes] = useState('');
+  // 'unknown' until the read lands, so nobody is told "Not signed in" before it is known.
+  const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
+
+  useEffect(() => {
+    const read = () => {
+      const saved = loadProfile();
+      setProfile({ name: saved.displayName, avatar: saved.avatarEmoji || '🦎', currency: saved.baseCurrency });
+      setTheme(getStoredTheme() === 'dark' ? 'Dark' : 'Light');
+      if (!isSupabaseConfigured()) setTimes(messageTimes(loadDeviceProfile().schedule));
+    };
+    read();
+    window.addEventListener('storage', read);
+    return () => window.removeEventListener('storage', read);
+  }, []);
+
+  useEffect(() => {
+    const supabase = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
+    if (!supabase) return;
+    let live = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => live && setSession(data.session ? 'in' : 'out'))
+      .catch(() => live && setSession('out'));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function signOut() {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    router.push('/welcome');
+    router.refresh();
+  }
+
+  const demoTour = !soloMode && session === 'out';
+  const savedName = profile.name.trim();
+  const name = savedName || (soloMode ? 'This device' : demoTour ? 'Demo tour' : 'Your account');
+  // Solo's header reads "This device": under the reader's name, or on its own when no name is saved.
+  const status = soloMode ? (savedName ? 'This device' : '') : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
+
+  return (
+    <div className="mx-auto max-w-xl space-y-3">
+      <PageHeader title="Account" />
+      <WhoCard avatar={profile.avatar} name={name} status={status} />
+      <Card
+        label="Your settings"
+        group="desk"
+        rows={[
+          { name: 'Profile', href: '/account/profile', icon: User, value: profile.currency },
+          { name: 'AI', href: '/account/ai', icon: Sparkles },
+          { name: soloMode ? 'Notification limits' : 'Notifications', href: '/account/notifications', icon: Bell },
+          { name: 'Message times', href: '/account/schedule', icon: Clock, value: times },
+        ]}
+      />
+      <Card
+        label="Your data"
+        group="discover"
+        rows={[
+          { name: 'Data and privacy', href: '/account/data', icon: ShieldCheck },
+          { name: 'What Lyra knows', href: '/account/knows', icon: Eye },
+          { name: 'Messages', href: '/account/messages', icon: Mail },
+        ]}
+      />
+      <Card
+        label="More"
+        group="practice"
+        rows={[
+          { name: 'Appearance', href: '/settings', icon: Sun, value: theme },
+          { name: 'Advanced', href: '/account/advanced', icon: SlidersHorizontal },
+        ]}
+      />
+      {!soloMode && session === 'in' ? (
+        <Action quiet wide onClick={signOut}>
+          Sign out
+        </Action>
+      ) : null}
+      {demoTour ? (
+        <Action quiet wide href="/auth/signup">
+          Create a free account
+        </Action>
+      ) : null}
+      <SourceLine />
+    </div>
+  );
+}

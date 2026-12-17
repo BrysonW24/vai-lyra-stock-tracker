@@ -36,8 +36,8 @@ const TYPE_LABEL: Record<Entity['type'], string> = {
   filing: 'Filing',
 };
 
-/** Aim a little above the 11px painted minimum: SVG layout can settle a fraction narrower. */
-const LABEL_PX = 11.25;
+/** Aim a little above the 12px painted minimum: SVG layout can settle a fraction narrower. */
+const LABEL_PX = 12.25;
 
 /** A whole name on as many short lines as it needs; a name is never cut. */
 export function wrapLabel(name: string, max = 18): string[] {
@@ -72,6 +72,7 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
     }
     return { graph: buildInvestigationGraph(), isLive: false };
   }, [findings]);
+  const [category, setCategory] = useState('all');
   const [hovered, setHovered] = useState<string | null>(null);
 
   // The drawing is fitted to its box, so it never scrolls sideways. Its type is sized in the
@@ -89,7 +90,7 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
     observer.observe(svg);
     return () => observer.disconnect();
   }, []);
-  const pxPerUnit = paintedWidth > 0 ? paintedWidth / graph.width : 1;
+  const pxPerUnit = (paintedWidth || 760) / graph.width;
   const labelSize = Math.max(LABEL_PX, Math.ceil((LABEL_PX / pxPerUnit) * 100) / 100);
 
   const stack = useMemo(() => parseStack(params.get('inv')), [params]);
@@ -146,9 +147,23 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
 
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
+      <p className={`text-sub ${isLive ? 'text-positive' : 'text-ink-3'}`}>
+        {isLive ? 'Live - built from your findings' : 'Demo map - live findings populate this as the scanner surfaces setups'}
+      </p>
+      <select
+        aria-label="Show connections by type"
+        value={category}
+        onChange={(e) => setCategory(e.target.value)}
+        className="min-h-11 w-full rounded-control border border-line-strong bg-panel px-3 text-body text-ink sm:hidden"
+      >
+        <option value="all">All connections ({listed.length})</option>
+        {[...new Set(listed.map(({ node }) => node.type))].map((type) => (
+          <option key={type} value={type}>{TYPE_LABEL[type]} ({listed.filter(({ node }) => node.type === type).length})</option>
+        ))}
+      </select>
       {/* A phone gets every node as a list: the drawing would be a sliver of itself at this width. */}
       <ul className="terminal-panel divide-y divide-line rounded-panel sm:hidden" aria-label="Everything on the investigation map">
-        {listed.map(({ node, links }) => (
+        {listed.filter(({ node }) => category === 'all' || node.type === category).map(({ node, links }) => (
           <li key={node.id}>
             <button
               type="button"
@@ -247,16 +262,13 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
 
       <div className="terminal-panel-soft flex flex-wrap items-center gap-3 rounded-panel px-3 py-2">
         {LEGEND.map((l) => (
-          <span key={l.type} className="flex items-center gap-1.5 text-[10px] text-ink-3">
+          <span key={l.type} className="flex items-center gap-1.5 text-xs text-ink-3">
             <span className="inline-block h-2 w-2 rounded-full" style={{ background: NODE_COLOR[l.type] }} />
             {l.label}
           </span>
         ))}
-        <span className="text-[10px] text-ink-3 sm:hidden">Tap a name to investigate.</span>
-        <span className="hidden text-[10px] text-ink-3 sm:inline">Tap a node to investigate - bigger = more connected.</span>
-        <span className={`text-[10px] ${isLive ? 'text-positive' : 'text-ink-3'}`}>
-          {isLive ? 'Live - built from your findings' : 'Demo map - live findings populate this as the scanner surfaces setups'}
-        </span>
+        <span className="text-xs text-ink-3 sm:hidden">Tap a name to investigate.</span>
+        <span className="hidden text-xs text-ink-3 sm:inline">Tap a node to investigate - bigger = more connected.</span>
       </div>
 
       <InvestigationDrawerStack finding={graph.merged} stack={titledStack} onPush={push} onBack={back} onClose={close} />

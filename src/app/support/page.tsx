@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { ArrowLeft, Mail } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Mail } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
 import { TAP_INLINE } from '@/lib/tap';
@@ -17,9 +17,9 @@ const SUPPORT_EMAIL = 'support@vivacityai.com.au';
 // Support wording inside is verbatim - this wrapper is presentation only.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="terminal-panel-soft rounded-panel mt-4 p-4 sm:p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{title}</h2>
-      <div className="mt-2 space-y-2 text-sm leading-relaxed text-ink-2">{children}</div>
+    <section className="terminal-panel mt-3 rounded-panel p-4 sm:p-5 [overflow-wrap:anywhere]">
+      <h2 className="text-body font-semibold text-ink">{title}</h2>
+      <div className="mt-2 space-y-3 text-sub leading-relaxed text-ink-2">{children}</div>
     </section>
   );
 }
@@ -36,38 +36,23 @@ export default function SupportPage() {
 
   return (
     <main className="min-h-screen bg-ground text-ink">
-      <div className="mx-auto max-w-2xl px-5 py-8">
+      <div className="mx-auto max-w-2xl px-4 pb-12 pt-[max(12px,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between">
-          <BrandLogo size={26} showWordmark />
+          <BrandLogo size={32} showWordmark />
           <Link href="/welcome" className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-sm text-ink-2 transition hover:text-ink">
             <ArrowLeft size={14} /> Back
           </Link>
         </div>
 
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Support</h1>
-        <p className="mt-1 text-xs text-ink-dim">Last updated {LEGAL_UPDATED}</p>
+        <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight text-ink">Support</h1>
+        <p className="mt-1 text-xs text-ink-3">Last updated {LEGAL_UPDATED}</p>
 
-        <p className="mt-4 text-sm leading-relaxed text-ink-2">
-          {BRAND_NAME} is research software for tracking stock momentum. If something is broken,
-          confusing, or wrong, we want to hear about it.
-        </p>
-
-        {/* Contact card - the one emphasised panel on the page (border-line-strong per PATTERNS.md) */}
-        <div className="terminal-panel rounded-panel mt-6 border-line-strong p-4">
-          <div className="flex items-center gap-2 text-sm font-medium text-ink">
-            <Mail size={15} /> Contact us
-          </div>
-          <p className="mt-2 text-sm text-ink-2">
-            Email{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
-              {SUPPORT_EMAIL}
-            </a>
-            . We aim to reply within two business days.
-          </p>
-        </div>
+        <p className="my-3 text-sub text-ink-2">We aim to reply within two business days.</p>
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-[image:var(--lyra-brand-gradient)] text-body font-semibold text-[color:var(--lyra-on-brand)]">
+          <Mail aria-hidden size={20} /> Email support
+        </a>
 
         <Section title="Reporting a problem">
-          <p>To help us reproduce an issue quickly, include:</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>What you were doing when it happened</li>
             <li>The ticker or screen involved, if relevant</li>
@@ -77,25 +62,40 @@ export default function SupportPage() {
         </Section>
 
         <Section title="Common questions">
-          <p>
-            <strong className="text-ink">Do I need an account?</strong> No. {BRAND_NAME} runs
+          <details className="group border-b border-line last:border-0">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Do I need an account?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
+            <p className="pb-3"> No. {BRAND_NAME} runs
             without one. Creating an account only adds syncing across devices.
           </p>
-          <p>
-            <strong className="text-ink">Where do the scores come from?</strong> A deterministic
+          </details>
+          <details className="group border-b border-line last:border-0">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">I forgot my PIN.<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
+            <p className="pb-3"> {BRAND_NAME} cannot reset a PIN by
+            email yet. Create a new account with another email to carry on, or ask the person who runs
+            this {BRAND_NAME}.
+          </p>
+          </details>
+          <details className="group border-b border-line last:border-0">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Where do the scores come from?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
+            <p className="pb-3"> A deterministic
             engine computes every number from published price and volume data using standard technical
             indicators. The optional AI layer only phrases the result in readable language; it never
             invents or adjusts a score.
           </p>
-          <p>
-            <strong className="text-ink">Is market data live?</strong> Market data may be delayed
+          </details>
+          <details className="group border-b border-line last:border-0">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Is market data live?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
+            <p className="pb-3"> Market data may be delayed
             depending on the source. {BRAND_NAME} is a research tool, not a trading terminal.
           </p>
-          <p>
-            <strong className="text-ink">Is this financial advice?</strong> No. {BRAND_NAME} is
+          </details>
+          <details className="group border-b border-line last:border-0">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-ink">Is this financial advice?<ChevronDown aria-hidden size={18} className="shrink-0 text-ink-3 group-open:rotate-180" /></summary>
+            <p className="pb-3"> No. {BRAND_NAME} is
             informational research software. It does not take your personal circumstances into account,
             does not recommend trades, does not place orders, and is not connected to any brokerage.
           </p>
+          </details>
         </Section>
 
         <Section title="Deleting your data">

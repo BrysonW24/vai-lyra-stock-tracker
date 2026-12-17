@@ -35,6 +35,8 @@ describe('what Lyra knows, in Solo', () => {
     expect(await screen.findByText('balanced')).toBeTruthy();
     expect(screen.getByText('No AI key of your own is saved.')).toBeTruthy();
     expect(screen.getByText(/Memory needs an account/)).toBeTruthy();
+    // Wiping happens on the data screen, not on the account list.
+    expect(screen.getByRole('link', { name: 'Wipe this device' }).getAttribute('href')).toBe('/account/data');
     fireEvent.click(screen.getByRole('button', { name: 'Clear my answers' }));
     expect(screen.getByText('balanced')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }));

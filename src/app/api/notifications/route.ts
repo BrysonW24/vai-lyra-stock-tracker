@@ -1,6 +1,9 @@
+import { BRIEFINGS_ONLY } from '@/lib/notifications/briefing-mode';
 import { randomUUID } from 'node:crypto';
+import { accountReadsOn, marketReadsOf } from '@/lib/preferences/market-reads';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
+import { voiceFirstName } from '@/lib/notifications/voice';
 import { chatProofAvailable, withProvenTelegram } from '@/lib/notifications/chat-proof';
 import { DEFAULT_NOTIFICATION_PREFERENCES, isVoiceId, type NotificationPreferences } from '@/lib/notifications/types';
 import { record } from '@/lib/messaging/ledger';
@@ -45,6 +48,7 @@ interface PreferenceRow {
   min_signal_score?: number | null;
   paper_bot_alerts?: boolean | null;
   order_approval_alerts?: boolean | null;
+  strong_setup_enabled?: boolean | null;
   watchlist_movement_alerts?: boolean | null;
   level_alerts?: boolean | null;
   portfolio_movement_alerts?: boolean | null;
@@ -163,6 +167,7 @@ function coercePrefs(
     minRelevanceScore: prefs.min_signal_score ?? DEFAULT_NOTIFICATION_PREFERENCES.minRelevanceScore,
     paperTradeAlerts: prefs.paper_bot_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.paperTradeAlerts,
     orderApprovalAlerts: prefs.order_approval_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.orderApprovalAlerts,
+    strongSetupAlerts: prefs.strong_setup_enabled ?? true,
     watchlistMovementAlerts: prefs.watchlist_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.watchlistMovementAlerts,
     levelAlerts: prefs.level_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.levelAlerts,
     portfolioMovementAlerts: prefs.portfolio_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.portfolioMovementAlerts,
@@ -205,11 +210,11 @@ export async function GET() {
     const user = userData.user;
     if (!user) return unauthenticated();
 
-    const [{ data: prefRow }, { data: channels }, { count: activePushCount }] = await Promise.all([
+    const [{ data: prefRow }, { data: channels }, { count: activePushCount }, { data: profile }] = await Promise.all([
       supabase.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
       supabase
         .from('notification_channels')
-        .select('id, channel_type, destination, is_active, is_verified, channel_label')
+        .select('id, channel_type, destination, is_active, is_verified, verified_at, channel_label')
         .eq('user_id', user.id)
         .eq('is_active', true),
       supabase
@@ -217,14 +222,25 @@ export async function GET() {
         .select('id', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('is_active', true),
+      supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
     ]);
 
     // The proof is server-only, so it is read with the service key.
     const server = createSupabaseServiceClient();
     const connected = await withProvenTelegram(server, user.id, channels || []);
 
+    // Only offered once the reads are being sent. A failed read hides the switch rather than guess it.
+    let marketReads: { on: boolean } | null = null;
+    if (accountReadsOn()) {
+      const { data: profileRow, error: profileError } = await supabase.from('preference_profiles').select('profile').eq('user_id', user.id).maybeSingle();
+      if (!profileError) marketReads = { on: marketReadsOf(profileRow?.profile).on };
+    }
+
     return NextResponse.json({
       ok: true,
+      marketReads,
+      ...(prefRow?.frequency === BRIEFINGS_ONLY ? { briefingsOnly: true } : {}),
+      voiceFirstName: voiceFirstName(profile),
       preferences: coercePrefs(prefRow as PreferenceRow | null, connected, activePushCount || 0),
       // Kept apart from the preferences, so a screen that saves them all back never writes it.
       snoozedUntil: runningSnooze(prefRow as PreferenceRow | null),
@@ -274,6 +290,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (hasOwn(preferences, 'paperTradeAlerts')) patch.paper_bot_alerts = Boolean(preferences.paperTradeAlerts);
     if (hasOwn(preferences, 'orderApprovalAlerts')) patch.order_approval_alerts = Boolean(preferences.orderApprovalAlerts);
+    if (typeof preferences.strongSetupAlerts === 'boolean') patch.strong_setup_enabled = preferences.strongSetupAlerts;
     if (hasOwn(preferences, 'watchlistMovementAlerts')) patch.watchlist_movement_alerts = Boolean(preferences.watchlistMovementAlerts);
     if (hasOwn(preferences, 'levelAlerts')) patch.level_alerts = Boolean(preferences.levelAlerts);
     if (hasOwn(preferences, 'portfolioMovementAlerts')) patch.portfolio_movement_alerts = Boolean(preferences.portfolioMovementAlerts);

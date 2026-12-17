@@ -87,6 +87,46 @@ export interface PlanRead {
   plans: Map<string, HoldingPlan>;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "15 Jan" for a YYYY-MM-DD day. */
+const shortDay = (iso: string) => {
+  const [, month, day] = iso.split('-');
+  return month && day ? `${Number(day)} ${MONTHS[Number(month) - 1] ?? month}` : iso;
+};
+/** A level as the row's tag shows it: whole dollars when it is whole ("$430"), cents otherwise. */
+const tagMoney = (value: number, currency = 'USD') =>
+  Number.isInteger(value) ? value.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: 0 }) : formatCurrency(value, currency);
+
+/**
+ * The plan in a few words on a holding's row (the render's "Plan: review 15 Jan"): a review that has
+ * come due first, then the level read across share splits, then the review date. The full sentence
+ * (planStatus) is in the opened row. Nothing while the plans are read, for a holding with no plan,
+ * or while the split check runs.
+ */
+export function planTag(
+  read: PlanRead,
+  symbol: string,
+  currency: string | undefined,
+  todayIso: string,
+  history?: SplitHistory,
+): { text: string; kind: 'info' | 'caution' } | null {
+  if (read.state !== 'ready') return null;
+  const plan = read.plans.get(symbol);
+  if (!plan) return null;
+  if (todayIso && plan.reviewDate && plan.reviewDate <= todayIso) return { text: 'Review due', kind: 'caution' };
+  if (plan.level !== null) {
+    const split = readLevel(symbol, plan.level, plan.levelSetAt, history, todayIso || undefined);
+    if (split.level === null) return split.state === 'loading' ? null : { text: 'Plan: level not checked', kind: 'caution' };
+    if (plan.levelTo) {
+      const end = readLevel(symbol, plan.levelTo, plan.levelSetAt, history, todayIso || undefined).level ?? plan.levelTo;
+      return { text: `Plan: ${tagMoney(Math.min(split.level, end), currency)} to ${tagMoney(Math.max(split.level, end), currency)}`, kind: 'info' };
+    }
+    return { text: `Plan: level ${tagMoney(split.level, currency)}`, kind: 'info' };
+  }
+  if (plan.reviewDate) return { text: `Plan: review ${shortDay(plan.reviewDate)}`, kind: 'info' };
+  return { text: 'Plan saved', kind: 'info' };
+}
+
 /**
  * Where a holding stands against the reader's own plan, review first. It reports the two things the
  * plan holds - a date and one price level - and never says what to do about either.

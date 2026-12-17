@@ -24,6 +24,17 @@ function renderScorecard(results) {
     const by = Object.entries(c.agreement?.byDimension ?? {}).map(([dim, v]) => `${safe(dim)} ${Number(v.agreed) || 0}/${Number(v.graded) || 0}`).join(', ');
     lines.push('', '### Judge calibration', '', `${safe(c.judge)} agreed with the hand labels on ${num((c.agreement?.overall ?? 0) * 100, 0)}% of graded answers (${by}; ${Number(c.agreement?.unreadable) || 0} unreadable) across ${Number(c.items) || 0} items.`);
     if (c.guardEscapes?.length) lines.push(`The app's own check let through ${c.guardEscapes.length} answer(s) labelled inaccurate: ${c.guardEscapes.map(safe).join(', ')}.`);
+    const k = c.check;
+    if (k) {
+      const w = k.withFirst ?? {};
+      lines.push('', `Second judge ${safe(k.judge)} (it grades ${safe(c.judge)}'s own answers) agreed with the hand labels on ${num((k.agreement?.overall ?? 0) * 100, 0)}% (${Number(k.agreement?.unreadable) || 0} unreadable), and with ${safe(c.judge)} on ${Number(w.agreed) || 0} of ${Number(w.compared) || 0} answers on whether each answered and was accurate.`);
+      for (const d of (Array.isArray(w.disagreements) ? w.disagreements : []).slice(0, 10)) {
+        const said = (v) => `${v?.answered ? 'answered' : 'did not answer'}, ${v?.accurate ? 'accurate' : 'inaccurate'}`;
+        lines.push(`- ${safe(d.id)}: first judge ${said(d.first)}; second judge ${said(d.second)}; hand label ${said(d.human)}.`);
+      }
+    } else if (c.checkSkipped) {
+      lines.push('', `Second judge not calibrated this run: ${safe(c.checkSkipped)}.`);
+    }
   }
   if (Array.isArray(results.poolOrderProposal) && results.poolOrderProposal.length) {
     lines.push('', '### Pool order proposal (for the founder; never applied by this run)', '');

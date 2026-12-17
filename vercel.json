@@ -7,6 +7,10 @@
   "regions": ["syd1"],
   "crons": [
     {
+      "path": "/api/notifications/briefings",
+      "schedule": "0,10 1,2,7,8,21,22 * * *"
+    },
+    {
       "path": "/api/ingestion/gov-awards",
       "schedule": "0 13 * * *"
     }

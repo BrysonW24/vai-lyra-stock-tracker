@@ -1,4 +1,5 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { voiceFirstName } from './voice';
 import { withProvenTelegram } from './chat-proof';
 import { cardMessageLines } from '@/lib/ai/card-lines';
 import { randomUUID } from 'node:crypto';
@@ -10,6 +11,7 @@ import { renderNotificationText, renderNotificationPushBody } from './templates'
 import { buildTelegramTextForEvent } from './telegram-templates';
 import { actionKeyboard } from './telegram-actions';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type ChannelType, type NotificationEvent, type NotificationPreferences, type NotificationType } from './types';
+import { BRIEFINGS_ONLY } from './briefing-mode';
 import { sendTelegramMessage } from './telegram';
 import { sendWhatsAppMessage } from './whatsapp';
 import { sendSlackMessage } from './slack';
@@ -25,6 +27,7 @@ type SupabaseLike = {
 };
 
 interface PreferenceRow {
+  frequency?: string | null;
   alerts_enabled?: boolean | null;
   digest_enabled?: boolean | null;
   weekly_digest_enabled?: boolean | null;
@@ -141,7 +144,7 @@ async function loadPreferences(
   ]);
 
   const prefsRow = (row || {}) as PreferenceRow;
-  const displayName = ((profileRow as { display_name?: string | null } | null)?.display_name || '').split(/\s+/)[0] || undefined;
+  const displayName = voiceFirstName(profileRow);
   const hasTelegram = channels.some((channel) => channel.channel_type === 'telegram');
   const hasWhatsApp = channels.some((channel) => channel.channel_type === 'whatsapp');
   const hasSlack = channels.some((channel) => channel.channel_type === 'slack');
@@ -156,7 +159,7 @@ async function loadPreferences(
     prefs: {
       ...DEFAULT_NOTIFICATION_PREFERENCES,
       // alert_mode 'muted' folds into muteAll - one enforcement point for both mute surfaces.
-      muteAll: Boolean(prefsRow.mute_all) || snoozed || prefsRow.alert_mode === 'muted',
+      muteAll: prefsRow.frequency === BRIEFINGS_ONLY || Boolean(prefsRow.mute_all) || snoozed || prefsRow.alert_mode === 'muted',
       // 'balanced' is the column's own default, so only these three mean the reader chose.
       perStockPings: ['live', 'quiet', 'custom'].includes(prefsRow.alert_mode ?? ''),
       alertMode:
@@ -673,7 +676,8 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
   );
   const failures = failedRows.filter(
     // A failed row whose key carries the retry suffix IS the retry - never retry a retry.
-    (row) => row.event_id && !(row.idempotency_key || '').endsWith(RETRY_SUFFIX),
+    // A private edition keeps its claim after an uncertain delivery, even if preferences change.
+    (row) => row.event_id && !row.idempotency_key?.startsWith('sydney-read/') && !(row.idempotency_key || '').endsWith(RETRY_SUFFIX),
   );
   const candidates = new Map<string, FailedRow>();
   for (const row of failures) candidates.set(`${row.event_id}:${row.channel}`, row);

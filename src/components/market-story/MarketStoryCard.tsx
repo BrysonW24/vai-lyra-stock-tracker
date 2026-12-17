@@ -1,5 +1,6 @@
 'use client';
 
+import { Action } from '@/components/ScreenKit';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
@@ -96,6 +97,7 @@ type Explained = { lines: Array<Fact & { authored: boolean }>; timeZone: string 
  * A beat with nothing behind it says so. `full` is the /story page; otherwise the Today card.
  */
 export function MarketStoryCard({ full = false }: { full?: boolean }) {
+  const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const [explained, setExplained] = useState<Explained | null>(null);
   const [explaining, setExplaining] = useState(false);
@@ -121,7 +123,7 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
 
   const story = useMemo<Story | null>(() => {
     if (loaded.state !== 'ready') return null;
@@ -150,14 +152,19 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
   };
 
   return (
-    <section aria-labelledby="market-story-title" className="rounded-cell border border-line bg-panel px-3 py-3">
-      <h2 id="market-story-title" className="text-sm font-semibold text-ink">
+    <section aria-labelledby="market-story-title" className="terminal-panel rounded-panel p-4">
+      <h2 id="market-story-title" className={full ? 'sr-only' : 'text-body font-semibold text-ink'}>
         Today in the market
       </h2>
       <p className="mt-0.5 text-xs text-ink-3">Every default line is a stored fact with its source. The optional explanation uses only checked facts.</p>
 
       {loaded.state === 'loading' && <p className="py-3 text-sm text-ink-3">Reading what Lyra has stored...</p>}
-      {loaded.state === 'error' && <p className="py-3 text-sm text-ink-3">The story could not be read just now. Nothing is shown rather than a guess.</p>}
+      {loaded.state === 'error' && (
+        <div role="status">
+          <p className="py-3 text-sm text-ink-3">The story could not be read just now. Nothing is shown rather than a guess.</p>
+          <Action quiet wide onClick={() => { setLoaded({ state: 'loading' }); setAttempt((value) => value + 1); }}>Retry market story</Action>
+        </div>
+      )}
 
       {story && (
         <div className="mt-2 space-y-2">

@@ -552,6 +552,10 @@ pre[class*='font-mono'] {
   animation: marquee 80s linear infinite;
 }
 
+.intel-marquee[data-paused] .intel-track,
+.intel-marquee[data-paused] .context-track,
+.intel-marquee[data-paused] .macro-track,
+.intel-marquee[data-paused] .insight-track,
 .intel-marquee:hover .intel-track,
 .intel-marquee:hover .context-track,
 .intel-marquee:hover .macro-track,
@@ -683,3 +687,12 @@ pre[class*='font-mono'] {
 @keyframes lyra-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .lyra-rise { animation-name: lyra-rise; animation-duration: 350ms; animation-timing-function: ease-out; animation-fill-mode: both; }
 @media (prefers-reduced-motion: reduce) { .lyra-rise { animation: none; } }
+
+/* Screen kit cards use a solid reading surface in both themes. */
+:root .terminal-panel:is(.rounded-panel, .rounded-card) {
+  background: var(--lyra-panel);
+  border-color: var(--lyra-line);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 6px 16px -10px rgba(14, 31, 52, 0.24);
+}

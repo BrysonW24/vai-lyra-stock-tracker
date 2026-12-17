@@ -1,0 +1,55 @@
+import { Bell } from 'lucide-react';
+import { SimpleSection } from '@/components/simple/SimpleSection';
+import { TickerRow } from '@/components/ScreenKit';
+import { companyLine } from '@/lib/home-words';
+import type { DashboardData } from '@/types/scanner';
+import type { HomeAccount } from '@/lib/home-account';
+
+/** The one line, as the worker would send alerts now. */
+export function alertsLine(alerts: NonNullable<HomeAccount['alerts']>): string {
+  if (alerts.state === 'off') return 'Off for every name';
+  if (alerts.state === 'muted') return 'Muted for every name';
+  return alerts.names === 0 ? 'No alerts on yet' : `On for ${alerts.names} ${alerts.names === 1 ? 'name' : 'names'}`;
+}
+
+// Use the saved alert type, never today's price or a level that the reader may since have edited.
+function alertLabel(type: string) {
+  if (type === 'reader_level_below') return 'Below level';
+  if (type === 'reader_level_above') return 'Above level';
+  const move = /^(?:watchlist|portfolio)_price_move_(up|down)_(\d+)$/.exec(type);
+  return move ? `${move[1] === 'up' ? 'Up' : 'Down'} ${move[2]}%` : null;
+}
+
+/** Only confirmed sends for the reader's own names can unfold below the summary. */
+export function SimpleAlerts({ alerts, data }: { alerts: HomeAccount['alerts']; data?: DashboardData }) {
+  if (alerts === null) return null;
+  const delivered = !data || data.mode !== 'supabase' || data.unavailable ? [] : data.alerts.flatMap((alert) => {
+    if (alert.sentStatus !== 'sent' || !alert.sentAt || !alert.symbol) return [];
+    const label = alertLabel(alert.alertType);
+    const stamp = Date.parse(alert.sentAt);
+    if (!label || !Number.isFinite(stamp)) return [];
+    const symbol = alert.symbol;
+    const company = data.tickers.find((row) => row.symbol === symbol)?.companyName ?? symbol;
+    const value = new Date(stamp).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'America/New_York' });
+    return [{ symbol, company: companyLine(data, symbol, company), label, value, stamp }];
+  }).sort((a, b) => b.stamp - a.stamp).slice(0, 3);
+  return (
+    <SimpleSection
+      title="Your alerts"
+      icon={Bell}
+      href="/account/notifications"
+      linkLabel="Open alert settings"
+      sub={alertsLine(alerts)}
+      expandable={delivered.length > 0}
+      rows
+    >
+      {delivered.length > 0 && (
+        <ul aria-label="Recent alerts sent, New York dates">
+          {delivered.map(({ symbol, company, value, label }, index) => (
+            <TickerRow key={index} symbol={symbol} company={company} value={value} sub={label} />
+          ))}
+        </ul>
+      )}
+    </SimpleSection>
+  );
+}

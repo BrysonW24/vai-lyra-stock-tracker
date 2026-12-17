@@ -66,8 +66,10 @@ export interface EconomyIndicator {
   seriesKey: string;
   /** The agency's own release page for this series. */
   sourceUrl: string;
-  /** Oldest-first recent history. Used for a trend WORD, never a chart (no charts in Simple). */
+  /** Oldest-first recent history. This window also drives the jobs verdict. */
   history: EconomyObservation[];
+  /** Longer display window from the same response. Never used to change a verdict. */
+  chartHistory?: EconomyObservation[];
   /**
    * Change over a year, computed from the ABS level series (chain volumes or an index) when
    * the registry names one. NaN when there are no levels or not enough history.
