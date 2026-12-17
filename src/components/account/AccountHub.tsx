@@ -121,7 +121,7 @@ export function AccountHub() {
         label="More"
         group="practice"
         rows={[
-          { name: 'Appearance', href: '/settings', icon: Sun, value: theme },
+          { name: 'Appearance', href: '/account/appearance', icon: Sun, value: theme },
           { name: 'Advanced', href: '/account/advanced', icon: SlidersHorizontal },
         ]}
       />

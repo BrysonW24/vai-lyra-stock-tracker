@@ -99,10 +99,11 @@ describe('the navigation a reader gets', () => {
 });
 
 describe('the Short navigation setting', () => {
-  it('starts unticked and stores the choice where the server can read it', () => {
+  // Now the Short menu switch on Account > Appearance (account-appearance.html, 17 Dec); same cookie.
+  it('starts off and stores the choice where the server can read it', () => {
     render(<ShortNavToggle on={false} />);
-    const box = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(box.checked).toBe(false);
+    const box = document.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+    expect(box.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(box);
     expect(document.cookie).toContain(`${SHORT_NAV_COOKIE}=1`);
     fireEvent.click(box);
