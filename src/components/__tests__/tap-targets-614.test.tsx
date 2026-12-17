@@ -5,7 +5,7 @@
  * paragraph, list item or table cell, where the global coarse-pointer hit area does not reach, or a
  * subscribe button whose box came to 41-43px. Each is rendered and its classes read.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthForm } from '@/components/auth/AuthForm';
 import { BriefingBody, BriefingView } from '@/components/briefing/BriefingView';
@@ -105,11 +105,16 @@ describe('links that the global hit area skips get their own (row 614)', () => {
 });
 
 describe('the subscribe form choices and button are 44px boxes (row 582)', () => {
-  it('Telegram, Email and the submit button carry min-h-11', () => {
-    render(<SubscribeForm telegram email />);
+  // Since /subscribe moved to the kit, the choices are on the third of three short screens: each is a
+  // whole 56px row (the radio's label), and the send button is the kit's 52px block button.
+  it('Telegram, Email and the submit button are at least 44px', () => {
+    render(<SubscribeForm telegram email live />);
+    fireEvent.click(screen.getByRole('button', { name: 'Get the briefing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     for (const name of [/telegram/i, /email/i]) {
-      expect(screen.getByRole('radio', { name }).className.split(/\s+/)).toContain('min-h-11');
+      expect(screen.getByRole('radio', { name }).closest('label')!.className.split(/\s+/)).toContain('min-h-[56px]');
     }
-    expect(screen.getByRole('button', { name: /continue to telegram|send me the briefing/i }).className.split(/\s+/)).toContain('min-h-11');
+    expect(screen.getByRole('button', { name: /continue to telegram|send me the briefing/i }).className.split(/\s+/)).toContain('min-h-[52px]');
   });
 });
