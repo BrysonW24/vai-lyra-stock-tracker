@@ -127,8 +127,8 @@ function DonutChart({ slices }: { slices: { label: string; pct: number; color: s
             onMouseEnter={() => setHovered(a.label)} onMouseLeave={() => setHovered(null)}>
             <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: a.color }} />
             <TickerLogo symbol={a.label} size={14} />
-            <span className={`font-mono text-[11px] font-bold transition-colors ${hovered === a.label ? 'text-ink' : 'text-ink-3'}`}>{a.label}</span>
-            <span className="ml-auto font-mono text-[10px] tabular-nums text-ink-dim">{a.pct.toFixed(1)}%</span>
+            <span className={`font-mono text-xs font-bold transition-colors ${hovered === a.label ? 'text-ink' : 'text-ink-3'}`}>{a.label}</span>
+            <span className="ml-auto font-mono text-xs tabular-nums text-ink-dim">{a.pct.toFixed(1)}%</span>
           </li>
         ))}
       </ul>
@@ -145,9 +145,9 @@ function HorizBars({ bars }: { bars: { label: string; pct: number; color: string
           <div className="flex items-center justify-between mb-1">
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: b.color }} />
-              <span className="text-[11px] font-semibold text-ink-title">{b.label}</span>
+              <span className="text-xs font-semibold text-ink-title">{b.label}</span>
             </div>
-            <span className="font-mono text-[10px] tabular-nums text-ink-dim">{b.pct.toFixed(1)}% · {b.count} pos</span>
+            <span className="font-mono text-xs tabular-nums text-ink-dim">{b.pct.toFixed(1)}% · {b.count} pos</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-panel">
             <div className="h-full rounded-full transition-all duration-700"
@@ -173,9 +173,9 @@ function PnlBars({ positions, colors }: { positions: Position[]; colors: string[
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: colors[i % colors.length] }} />
                 <TickerLogo symbol={p.symbol} size={14} />
-                <span className="font-mono text-[11px] font-bold text-ink-title">{p.symbol}</span>
+                <span className="font-mono text-xs font-bold text-ink-title">{p.symbol}</span>
               </div>
-              <span className={`font-mono text-[11px] font-semibold tabular-nums ${up ? 'text-positive' : 'text-negative'}`}>
+              <span className={`font-mono text-xs font-semibold tabular-nums ${up ? 'text-positive' : 'text-negative'}`}>
                 {up ? '+' : ''}{p.unrealisedPnlPct.toFixed(2)}% · {up ? '+' : ''}${p.unrealisedPnl.toFixed(0)}
               </span>
             </div>
@@ -186,8 +186,8 @@ function PnlBars({ positions, colors }: { positions: Position[]; colors: string[
                 style={{ width: `${Math.max(4, barPct)}%` }} />
             </div>
             <div className="flex justify-between mt-0.5 tabular-nums">
-              <span className="text-[9px] text-ink-dim/80">entry ${p.avgEntryPrice.toFixed(2)}</span>
-              <span className="text-[9px] text-ink-dim/80">now ${p.currentPrice.toFixed(2)} · {p.quantity} shares</span>
+              <span className="text-xs text-ink-dim/80">entry ${p.avgEntryPrice.toFixed(2)}</span>
+              <span className="text-xs text-ink-dim/80">now ${p.currentPrice.toFixed(2)} · {p.quantity} shares</span>
             </div>
           </li>
         );
@@ -218,7 +218,7 @@ function BenchmarkChart({
   ];
 
   if (allSeries.length === 0) {
-    return <p className="text-[10px] text-ink-dim/80 py-4 text-center">No benchmark data yet - execute a paper trade to start tracking</p>;
+    return <p className="text-xs text-ink-dim/80 py-4 text-center">No benchmark data yet - execute a paper trade to start tracking</p>;
   }
 
   const allValues = allSeries.flatMap(s => s.points);
@@ -238,8 +238,8 @@ function BenchmarkChart({
           return (
             <div key={s.label} className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
-              <span className="font-mono text-[10px] font-bold text-ink-title">{s.label}</span>
-              <span className={`font-mono text-[10px] tabular-nums ${pct >= 0 ? 'text-positive' : 'text-negative'}`}>
+              <span className="font-mono text-xs font-bold text-ink-title">{s.label}</span>
+              <span className={`font-mono text-xs tabular-nums ${pct >= 0 ? 'text-positive' : 'text-negative'}`}>
                 {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
               </span>
             </div>
@@ -319,8 +319,8 @@ function BenchmarkChart({
               return (
                 <div key={s.label} className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="font-mono text-[10px] text-ink-2">{s.label}</span>
-                  <span className={`ml-auto font-mono text-[10px] font-bold tabular-nums ${pct >= 0 ? 'text-positive' : 'text-negative'}`}>
+                  <span className="font-mono text-xs text-ink-2">{s.label}</span>
+                  <span className={`ml-auto font-mono text-xs font-bold tabular-nums ${pct >= 0 ? 'text-positive' : 'text-negative'}`}>
                     {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
                   </span>
                 </div>
@@ -341,7 +341,7 @@ function BenchmarkChart({
         <span className="font-mono text-[8px] text-ink-dim/80">Today</span>
       </div>
 
-      <p className="mt-2 text-[9px] text-ink-dim/80">
+      <p className="mt-2 text-xs text-ink-dim/80">
         All series indexed to 100 at start. NASDAQ + ASX 200 are the last 30 days of live Yahoo Finance
         data; Session is your live paper run, which spans a different (usually shorter) window - so the
         lines share an index, not a calendar. Compare the shapes, not a head-to-head % return.
@@ -410,7 +410,7 @@ export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, s
       <div className="flex border-b border-line/70">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" onClick={() => setTab(id)}
-            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 py-2.5 text-[8.5px] font-semibold uppercase tracking-[0.08em] transition-colors sm:min-h-0 ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 py-2.5 text-xs font-semibold transition-colors ${
               tab === id ? 'border-b-2 border-pending text-pending bg-panel-deep' : 'text-ink-dim hover:text-ink-3'
             }`}>
             <Icon size={11} />{label}
@@ -421,31 +421,31 @@ export function PaperAccountCharts({ positions, totalMarketValue, equityCurve, s
       <div className="p-4">
         {tab === 'allocation' && (
           <>
-            <p className="mb-3 text-[9px] uppercase tracking-[0.1em] text-ink-dim/80">Portfolio by market value</p>
+            <p className="mb-3 text-xs text-ink-dim/80">Portfolio by market value</p>
             <DonutChart slices={allocationSlices} />
           </>
         )}
         {tab === 'sector' && (
           <>
-            <p className="mb-3 text-[9px] uppercase tracking-[0.1em] text-ink-dim/80">Capital by industry sector</p>
+            <p className="mb-3 text-xs text-ink-dim/80">Capital by industry sector</p>
             {sectorBars.length === 1 && sectorBars[0].label === 'Other'
-              ? <p className="text-[10px] text-ink-dim/80">Sector data unavailable - try AAPL, NVDA, JPM…</p>
+              ? <p className="text-xs text-ink-dim/80">Sector data unavailable - try AAPL, NVDA, JPM…</p>
               : <HorizBars bars={sectorBars} />}
           </>
         )}
         {tab === 'pnl' && (
           <>
-            <p className="mb-3 text-[9px] uppercase tracking-[0.1em] text-ink-dim/80">Unrealised return per position</p>
+            <p className="mb-3 text-xs text-ink-dim/80">Unrealised return per position</p>
             <PnlBars positions={positions} colors={POSITION_COLORS} />
           </>
         )}
         {tab === 'benchmark' && (
           <>
-            <p className="mb-3 text-[9px] uppercase tracking-[0.1em] text-ink-dim/80">Your portfolio vs NASDAQ & ASX 200 - 30 days indexed</p>
+            <p className="mb-3 text-xs text-ink-dim/80">Your portfolio vs NASDAQ & ASX 200 - 30 days indexed</p>
             {benchmarkLoading
               ? <div className="flex items-center gap-2 py-6 justify-center text-ink-dim">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-pending border-t-transparent" />
-                  <span className="text-[11px]">Fetching live market data…</span>
+                  <span className="text-xs">Fetching live market data…</span>
                 </div>
               : <BenchmarkChart benchmarks={benchmarks} equityCurve={equityCurve} startingEquity={startingEquity} />
             }

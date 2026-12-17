@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+/**
+ * The Practice: Paper Bot mockup: the account figure is marked as practice, the command line is a
+ * plain row like Position alerts, and nothing on the page is under the 12px text floor or 44px taps.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a>,
+}));
+vi.mock('@/lib/account', () => ({ loadAi: () => ({ provider: 'fixture' }) }));
+vi.mock('@/lib/use-universe-search', () => ({ useUniverseSearch: () => [] }));
+
+import { PaperBotView } from '../PaperBotView';
+import type { Account } from '../paper-bot-types';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const account: Account = {
+  positions: [{ symbol: 'NVDA', quantity: 10, avgEntryPrice: 100, currentPrice: 120, marketValue: 1200, unrealisedPnl: 199, unrealisedPnlPct: 19.9 }],
+  totalInvested: 1000,
+  marketValue: 1200,
+  unrealisedPnl: 199,
+  unrealisedPnlPct: 19.9,
+  openPositions: 1,
+  fillCount: 3,
+  startingEquity: 5000,
+  equity: 5199,
+  equityCurve: [5000, 5100, 5199],
+  realisedPnl: 40,
+  closedTrades: 2,
+  winRate: 50,
+  avgWin: 60,
+  avgLoss: 20,
+  expectancy: 20,
+  dataSource: 'persisted',
+};
+
+const serve = (body: Account | null) =>
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url === '/api/trading/paper-account') return body ? Response.json(body) : new Promise<Response>(() => {});
+    if (url === '/api/trading/notifications') return Response.json({ flags: [], channels: [] });
+    return new Response(null, { status: 404 });
+  }));
+
+describe('Paper Bot uplift', () => {
+  it('marks the paper account figure as practice', async () => {
+    serve(account);
+    render(<PaperBotView />);
+    const figure = await screen.findByText('$5,199');
+    expect(figure.parentElement?.textContent).toContain('Practice');
+    // The closed-trade result says what it rests on: how many trades closed.
+    expect(screen.getByText('2 closed · 50% won')).toBeTruthy();
+  });
+
+  it('shows three dots, never a dash, while the account is read', () => {
+    serve(null);
+    render(<PaperBotView />);
+    expect(screen.getByText('...')).toBeTruthy();
+    expect(screen.getByText('Reading your practice account…')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('—');
+  });
+
+  it('draws the command line as a plain row, closed, with 44px taps inside', async () => {
+    serve(account);
+    render(<PaperBotView />);
+    await screen.findByText('$5,199');
+    const row = screen.getByText('Command line').closest('details') as HTMLDetailsElement;
+    expect(row.open).toBe(false);
+    expect(row.closest('li')?.parentElement?.contains(screen.getByText('Position alerts'))).toBe(true);
+    const inside = within(row);
+    expect(inside.getByRole('textbox', { name: 'Command' }).className).toContain('min-h-11');
+    expect(inside.getByRole('button', { name: 'Run command' }).className).toMatch(/min-h-11.*min-w-11/);
+    for (const chip of ['status', 'positions', 'flags']) expect(inside.getByRole('button', { name: chip }).className).toContain('min-h-11');
+    expect(row.textContent).not.toMatch(/\bshow\b|\bhide\b/);
+  });
+
+  it('keeps every word on the page at 12px or more, and no tap that shrinks on a wide screen', async () => {
+    serve(account);
+    const { container } = render(<PaperBotView />);
+    await screen.findByText('$5,199');
+    const tiny = [...container.querySelectorAll('[class]')].filter((el) => /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]|sm:min-h-0/.test(el.getAttribute('class') ?? ''));
+    expect(tiny.map((el) => `${el.tagName} ${el.textContent?.slice(0, 30)}`)).toEqual([]);
+  });
+});

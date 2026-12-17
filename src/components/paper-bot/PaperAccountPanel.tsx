@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { BarChart3, History } from 'lucide-react';
-import { Action, HeadlineFigure, KeyValueLine, ListCard } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, KeyValueLine, ListCard, Tag } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { PaperAccountCharts } from './PaperAccountCharts';
@@ -34,7 +34,10 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
   const pct = account && account.startingEquity > 0 ? ` (${gain > 0 ? '+' : ''}${(gain / account.startingEquity * 100).toFixed(1)}%)` : '';
   return <>
     <section className="terminal-panel space-y-3 rounded-panel p-4">
-      <HeadlineFigure label="Paper account" value={account ? cashText(account.equity) : '—'}
+      {/* Every figure here is practice money; the tag says so beside the first one. While the account
+          is read there is no figure yet: three dots, never a dash that could read as a value. */}
+      <HeadlineFigure label="Paper account" value={account ? cashText(account.equity) : '...'}
+        tags={account ? <Tag>Practice</Tag> : undefined}
         note={!account ? loading ? 'Reading your practice account…' : 'Could not read the practice account. Retrying…'
           : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Fake money to practise with.'}
         tone={gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
