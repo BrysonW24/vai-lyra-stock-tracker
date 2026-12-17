@@ -52,8 +52,6 @@ const PUBLIC: Record<string, number> = {
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
-  // The public small caps list. Setup rows live in SimpleSetups and can contain personal names.
-  'components/simple/SimpleHome.tsx': 1,
   'components/strategy/StrategyLab.tsx': 2,
 };
 
