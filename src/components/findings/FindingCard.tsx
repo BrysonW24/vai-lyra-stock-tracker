@@ -8,6 +8,13 @@ import { STATE_WORD, type Finding, type FindingState } from '@/lib/findings/type
 export { STATE_WORD };
 import { ChevronRight, FileSearch } from 'lucide-react';
 
+/** "11 Dec" from an ISO time, in the reader's Sydney day; the text as given when it is not one. */
+function day(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+}
+
 export function StateTag({ state }: { state: FindingState }) {
   return <Tag kind={state === 'Review risk' ? 'caution' : 'info'}>{STATE_WORD[state]}</Tag>;
 }
@@ -39,6 +46,11 @@ export function FindingCard({ finding, onOpen, sample = false }: { finding: Find
           <StateTag state={finding.state} />
           {sample && <DataMark kind="example" />}
         </span>
+        {!sample && finding.createdAt ? (
+          <span className="mt-1 block text-xs text-ink-3">
+            {finding.replacedOn ? `Earlier finding, from ${day(finding.createdAt)}; replaced ${day(finding.replacedOn)}` : `Found ${day(finding.createdAt)}`}
+          </span>
+        ) : null}
       </span>
       <span className="shrink-0 text-right">
         <span className="numeric block font-mono text-title font-bold tabular-nums text-ink">{rated ? finding.scores.total : 'NR'}</span>
