@@ -12,6 +12,7 @@ import type { IntelligenceItem, IntelligenceCategory, Sentiment, Relevance, Tick
 import { filterIntelligenceFeed, sortIntelligenceFeed } from '@/lib/intelligence';
 import { SourceLink } from '@/components/SourceLink';
 import { useRelativeTime } from '@/lib/use-relative-time';
+import { clockIn } from '@/lib/timezone';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 
 interface IntelligenceFeedProps {
@@ -37,7 +38,7 @@ const timeOf = (stamp: string, zone: string): string => {
   const at = new Date(stamp);
   if (!Number.isFinite(at.getTime())) return '';
   try {
-    return new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(at);
+    return clockIn(at, zone);
   } catch {
     return '';
   }

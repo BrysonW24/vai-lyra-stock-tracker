@@ -27,7 +27,10 @@ describe('/intelligence counts and times', () => {
   it('puts the time of each story on its row, in the reader\'s zone', () => {
     const { container } = render(<IntelligenceFeed source="live" zone="Australia/Sydney" feed={[item({})]} hypeMap={{}} />);
     // 22:30 UTC is 9:30 in the morning of the next day in Sydney (summer time).
-    expect(container.textContent).toMatch(/9:30\s?am · Reuters/);
+    expect(container.textContent).toContain('9:30am · Reuters');
+    // Only plain characters: no narrow no-break space (U+202F) or no-break space before am/pm.
+    const rowLine = /\d+:\d+am · Reuters/.exec(container.textContent ?? '')![0];
+    expect(rowLine).not.toMatch(/[\u00a0\u202f]/);
     fireEvent.click(screen.getByRole('button', { name: /Chip maker beats/ }));
   });
 });
