@@ -50,7 +50,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
 
   return (
     <div data-setup-form className="space-y-3">
-      <p className="text-[11px] leading-snug text-ink-2">
+      <p className="text-xs leading-snug text-ink-2">
         Add what you own - type any ticker (US or ASX) and we&apos;ll pull it live. Quantity and average price are
         required for portfolio value{isSupabaseConfigured() ? ' and performance alerts' : ' and profit or loss'}.
       </p>
@@ -71,7 +71,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
 
       {portfolio.length > 0 ? (
         <div className="space-y-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings ({portfolio.length})</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings ({portfolio.length})</p>
           <div className="grid gap-1.5">
             {portfolio.map((h, idx) => {
               const cost = h.quantity != null && h.averageBuyPrice != null && h.averageBuyPrice > 0 ? h.quantity * h.averageBuyPrice : null;
@@ -85,7 +85,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                     <TickerLogo symbol={h.symbol} size={18} />
                     <p className="truncate font-mono text-[13px] font-semibold text-ink">
                       {h.symbol}
-                      {h.name && <span className="ml-1.5 font-sans text-[11px] font-normal text-ink-3">{h.name}</span>}
+                      {h.name && <span className="ml-1.5 font-sans text-xs font-normal text-ink-3">{h.name}</span>}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -99,7 +99,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                       type="button"
                       onClick={() => remove(idx)}
                       aria-label={`Remove ${h.symbol}`}
-                      className="-m-2 p-2 text-ink-3 transition hover:text-negative"
+                      className="-m-2 grid h-11 w-11 place-items-center text-ink-3 transition hover:text-negative md:h-7 md:w-7 md:[@media(pointer:coarse)]:h-11 md:[@media(pointer:coarse)]:w-11"
                     >
                       <X size={15} />
                     </button>
@@ -116,7 +116,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                     aria-describedby={h.quantity != null && h.quantity > 0 ? undefined : `no-count-${idx}`}
                     value={h.quantity ?? ''}
                     onChange={(e) => update(idx, { quantity: num(e.target.value) })}
-                    className="h-7 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
+                    className="h-11 md:h-7 md:[@media(pointer:coarse)]:h-11 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
                   />
                   <input
                     inputMode="decimal"
@@ -124,7 +124,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                     aria-label={`Average buy price of ${h.symbol}`}
                     value={h.averageBuyPrice ?? ''}
                     onChange={(e) => update(idx, { averageBuyPrice: num(e.target.value) })}
-                    className="h-7 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
+                    className="h-11 md:h-7 md:[@media(pointer:coarse)]:h-11 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
                   />
                 </div>
                 {!isHeld(h.symbol) && !(h.quantity != null && h.quantity > 0) && (
@@ -133,7 +133,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   </p>
                 )}
                 {!isHeld(h.symbol) && (cost != null || marketValue != null) && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line pt-1.5 font-mono text-[11px] tabular-nums">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line pt-1.5 font-mono text-xs tabular-nums">
                     {cost != null && (
                       <span className="text-ink-3">Cost <span className="font-semibold text-ink-title">{formatPrice(cost, h.currency)}</span></span>
                     )}
@@ -155,7 +155,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
           </div>
         </div>
       ) : savedSymbols.length === 0 ? (
-        <p className="text-[11px] text-ink-dim">No holdings yet - add what you own, or skip and add them later.</p>
+        <p className="text-xs text-ink-dim">No holdings yet - add what you own, or skip and add them later.</p>
       ) : null}
 
       {!hideContinue && (

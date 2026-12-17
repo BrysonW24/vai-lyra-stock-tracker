@@ -85,7 +85,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
         <div className="divide-y divide-line">
           {rows.map((r) => (
             <div key={r.label} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{r.label}</span>
+              <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">{r.label}</span>
               <span className="min-w-0 text-right font-mono text-[12px] tabular-nums text-ink-title">{r.value}</span>
             </div>
           ))}
@@ -94,13 +94,13 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
 
       <div className="rounded-cell border border-accent/60 bg-accent-tint/60 p-3">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">Setup completeness</span>
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Setup completeness</span>
           <span className="font-mono text-base font-bold tabular-nums text-accent">{completeness.percentage}%</span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full border border-line-strong bg-panel">
           <div className="h-full bg-gradient-to-r from-accent/70 to-accent" style={{ width: `${completeness.percentage}%` }} />
         </div>
-        <p className="mt-2 text-[11px] leading-snug text-ink-2">
+        <p className="mt-2 text-xs leading-snug text-ink-2">
           {soloMode
             ? 'Ready. Open your dashboard next, then add holdings and trade snapshots whenever you like.'
             : 'Ready to scan. You can add holdings, trade snapshots and tune alerts anytime from the dashboard.'}

@@ -17,6 +17,8 @@ delete from public.portfolio_positions where user_id = '55555555-5555-5555-5555-
 
 insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'undo-keeps@example.test') on conflict (id) do nothing;
 insert into public.profiles (id, email, display_name) values ('55555555-5555-5555-5555-555555555555', 'undo-keeps@example.test', 'Undo Keeps') on conflict (id) do nothing;
+-- The account names its currency: since 116 there is no USD default (currency-not-guessed.sql covers none saved).
+update public.profiles set base_currency = 'USD' where id = '55555555-5555-5555-5555-555555555555';
 insert into public.operator_profiles (user_id) values ('55555555-5555-5555-5555-555555555555') on conflict (user_id) do nothing;
 update public.operator_profiles set cash_available = 10000 where user_id = '55555555-5555-5555-5555-555555555555';
 insert into public.stock_tickers (symbol, company_name) values

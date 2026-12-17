@@ -44,6 +44,9 @@ function Card({ label, group, rows }: { label: string; group: 'desk' | 'discover
  * when this device already knows it: the hub asks the server for nothing but the session. So AI,
  * Notifications and Messages show no value here; their own screens read them.
  */
+/** What the Profile row says for an account's currency, as the Profile page says it. */
+const CURRENCY_WORD = { reading: 'Reading...', none: 'Not set', unreadable: 'Could not be read' } as const;
+
 export function AccountHub() {
   const router = useRouter();
   const soloMode = !isSupabaseConfigured();
@@ -78,14 +81,18 @@ export function AccountHub() {
         if (!live) return;
         setSession(data.session ? 'in' : 'out');
         if (!data.session) return;
-        // The same place /account/knows reads: the saved profile. Shown blank until it lands, never the device default.
+        // The same place /account/knows reads: the saved profile, never the device default. Only read here:
+        // opening Account writes nothing. None saved says so, and a failed read claims no currency at all.
+        setProfile((now) => ({ ...now, currency: CURRENCY_WORD.reading }));
+        const shown = (currency: string) => live && setProfile((now) => ({ ...now, currency }));
         void fetch('/api/account', { cache: 'no-store' })
           .then((response) => (response.ok ? response.json() : null))
           .then((body: { account?: { profile?: { base_currency?: string | null } | null } } | null) => {
-            const saved = body?.account?.profile?.base_currency;
-            if (live && saved) setProfile((now) => ({ ...now, currency: saved }));
+            if (!body?.account) return shown(CURRENCY_WORD.unreadable);
+            const saved = body.account.profile?.base_currency?.trim().toUpperCase();
+            shown(saved && /^[A-Z]{3}$/.test(saved) ? saved : CURRENCY_WORD.none);
           })
-          .catch(() => {});
+          .catch(() => shown(CURRENCY_WORD.unreadable));
       })
       .catch(() => live && setSession('out'));
     return () => {

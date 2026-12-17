@@ -1,0 +1,8 @@
+{
+  "title": "Solo's read of a closed session no longer shrinks",
+  "highlights": [
+    "While the next US session's closes are still coming in, Solo's Updates, Home and Ask Lyra keep the figures first published for the session before, instead of a smaller count that drops the names already on the new day.",
+    "A new session's read is kept for days only once its names have stopped arriving, so it is never fixed with part of the market.",
+    "When neither session has enough names yet, Solo shows the last published read with its date instead of nothing."
+  ]
+}

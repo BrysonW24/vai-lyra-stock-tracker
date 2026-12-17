@@ -40,7 +40,7 @@ export function UnmuteAlertsButton() {
         type="button"
         onClick={unmute}
         disabled={state === 'saving'}
-        className="rounded-cell border border-accent-border bg-panel px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent disabled:opacity-60"
+        className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 rounded-cell border border-accent-border bg-panel px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent disabled:opacity-60"
       >
         {state === 'saving' ? 'Unmuting...' : 'Unmute alerts'}
       </button>

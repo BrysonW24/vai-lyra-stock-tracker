@@ -1,0 +1,7 @@
+{
+  "title": "Solo says it does not have the calendar yet",
+  "highlights": [
+    "On Solo, the Calendar page and Home's events card now say Solo does not have the calendar yet, instead of \"No upcoming events yet\" or \"could not be read just now\".",
+    "\"Could not be read just now\" now means only a real failed read, and Home's events card says it when the calendar read fails, instead of showing an empty week."
+  ]
+}

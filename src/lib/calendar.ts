@@ -3,6 +3,14 @@ import type { SignalRow } from '@/types/scanner';
 /** How far ahead the live calendar reads, in days (calendar-live.ts). Screens that say "nothing in the window" name this. */
 export const CALENDAR_AHEAD_DAYS = 35;
 
+/**
+ * What Solo says where the calendar would be. Solo has no calendar read at all (no database client), so its
+ * calendar is the bundled sample set, which only the demo tour may show. This is not a failed read and not an
+ * empty week: "could not be read just now" stays for a real failed read, "nothing on the calendar" for a real empty one.
+ */
+export const SOLO_NO_CALENDAR = 'Solo does not have the calendar yet.';
+export const SOLO_NO_CALENDAR_LINE = 'No sample dates are shown in its place.';
+
 export type EventType = 'earnings' | 'ipo' | 'product_launch' | 'investor_day' | 'conference' | 'macro' | 'options_expiry';
 export type EventImportance = 'high' | 'medium' | 'low';
 export type EventRisk = 'elevated' | 'moderate' | 'low';

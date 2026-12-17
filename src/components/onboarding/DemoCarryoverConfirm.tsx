@@ -128,7 +128,7 @@ export function DemoCarryoverConfirm({
             </button>
           </div>
 
-          <p className="mt-4 flex items-center gap-1.5 text-[11px] text-ink-3">
+          <p className="mt-4 flex items-center gap-1.5 text-xs text-ink-3">
             <ShieldCheck size={12} /> Saved privately to your account - visible only to you, never sold.
           </p>
         </div>

@@ -84,7 +84,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={onDone}
-            className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
+            className="mt-7 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
           >
             <SquarePlus size={16} /> Open Lyra <ArrowRight size={15} />
           </button>
@@ -118,7 +118,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={onDone}
-            className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
+            className="mt-7 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
           >
             <SquarePlus size={16} /> Open Lyra <ArrowRight size={15} />
           </button>
@@ -139,7 +139,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
           <p className="mt-2 text-[13px] leading-relaxed text-ink-2">
             One tap from your phone, full screen, no browser chrome.
           </p>
-          <p className="mt-2 inline-flex items-start gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-3 py-2 text-left text-[11px] leading-snug text-accent">
+          <p className="mt-2 inline-flex items-start gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-3 py-2 text-left text-xs leading-snug text-accent">
             <BellRing size={13} className="mt-0.5 shrink-0" />
             <span>
               {soloMode
@@ -147,7 +147,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
                 : 'On iPhone, the alerts you just set up can only reach your phone once Lyra is on your Home Screen.'}
             </span>
           </p>
-          <p className="mt-2 text-[11px] leading-snug text-ink-dim">
+          <p className="mt-2 text-xs leading-snug text-ink-dim">
             {soloMode
               ? 'Solo has no account or cloud sync. If the installed app opens with fresh storage, repeat the short setup there and add your AI key on that device.'
               : 'Heads-up: the Home Screen app runs its own fresh session. Create your account here first - then sign in from the installed app and everything you just set up carries over.'}
@@ -214,7 +214,7 @@ export function AddToHomeScreenStep({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={onDone}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-cell border border-positive/40 bg-positive-tint px-4 py-3 text-[14px] font-semibold text-positive transition hover:bg-positive/20"
           >
             <SquarePlus size={16} /> Done - open Lyra <ArrowRight size={15} />
           </button>

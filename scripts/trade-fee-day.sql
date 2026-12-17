@@ -10,6 +10,8 @@ delete from public.portfolio_positions where user_id = '44444444-4444-4444-4444-
 
 insert into auth.users (id, email) values ('44444444-4444-4444-4444-444444444444', 'fee-day@example.test') on conflict (id) do nothing;
 insert into public.profiles (id, email, display_name) values ('44444444-4444-4444-4444-444444444444', 'fee-day@example.test', 'Fee Day') on conflict (id) do nothing;
+-- The account names its currency: since 116 there is no USD default (currency-not-guessed.sql covers none saved).
+update public.profiles set base_currency = 'USD' where id = '44444444-4444-4444-4444-444444444444';
 insert into public.operator_profiles (user_id) values ('44444444-4444-4444-4444-444444444444') on conflict (user_id) do nothing;
 update public.operator_profiles set cash_available = 10000 where user_id = '44444444-4444-4444-4444-444444444444';
 insert into public.stock_tickers (symbol, company_name) values ('FEEDAY', 'Fee and day test ticker') on conflict (symbol) do nothing;
@@ -129,8 +131,9 @@ begin
   exception when raise_exception then
     if sqlerrm like 'a negative%' then raise; end if;
   end;
-  -- Callers that send neither argument still work, dated today with no fee.
-  perform public.log_buy_trade('FEEDAY', 100, 1, 100);
+  -- Callers that send neither a fee nor a day still work, dated today with no fee. (Since 116 the trade's
+  -- currency must be named: currency-not-guessed.sql covers a call without one.)
+  perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD');
   if not exists (select 1 from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active and brokerage_fee = 0 and purchase_date = current_date) then
     raise exception 'the old call shape no longer behaves as before';
   end if;
