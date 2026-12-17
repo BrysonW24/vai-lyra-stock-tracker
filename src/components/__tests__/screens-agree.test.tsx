@@ -19,7 +19,8 @@ vi.mock('@/lib/prime-setups', () => ({
   risingNote: () => null,
 }));
 
-import { MetricStrip } from '@/components/MetricStrip';
+import { SimpleScores } from '@/components/simple/SimpleScores';
+import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
 import { MacroContextStrip } from '@/components/MacroContextStrip';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
@@ -37,10 +38,11 @@ const sig = {
 
 describe('row 474', () => {
   it('V5B-023: the engine tag is "closing in", never "watch" (that word is the user\'s own list)', () => {
-    const data = { mode: 'supabase', portfolio: [], watchlist: [], signals: [{ ...sig, status: 'watchlist_setup' }], latestRun: { timeframe: '1h', finishedAt: '2026-12-07T09:00:00Z' } } as unknown as DashboardData;
-    const { container } = render(<MetricStrip data={data} />);
-    expect(container.textContent).toContain('1 closing in');
-    expect(container.textContent).not.toMatch(/\d+ watch\b/);
+    const data = { ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', portfolio: [], watchlist: [], signals: [{ ...sig, status: 'watchlist_setup' }], latestRun: { ...demoDashboardData.latestRun, timeframe: '1h', finishedAt: '2026-12-07T09:00:00Z' } } as unknown as DashboardData;
+    const { container } = render(<SimpleScores data={data} />);
+    const closing = container.querySelector('[data-closing]')?.textContent ?? '';
+    expect(closing).toContain('1 closing in');
+    expect(closing).not.toMatch(/\d+ watch\b/);
   });
 
   it('V5B-025: no Last Alert column on Solo, and the sample alert text is not shown', () => {

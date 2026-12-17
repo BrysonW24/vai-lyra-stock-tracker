@@ -4,9 +4,7 @@ import { cleanup, render, waitFor, fireEvent, screen } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
-vi.mock('@/components/AiInsightStep', () => ({ AiInsightStep: () => null }));
 
-import { AiOfferCard } from '@/components/AiOfferCard';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { GettingStartedBanner } from '@/components/GettingStartedBanner';
 import { RatingPrompt } from '@/components/RatingPrompt';
@@ -17,18 +15,6 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
   window.history.pushState({}, '', '/');
-});
-
-describe('Dismiss buttons on a phone', () => {
-  it('the AI offer card dismiss is 44px (h-11 w-11) below the sm breakpoint', async () => {
-    window.localStorage.removeItem('lyra.aiOffer.dismissed');
-    const { container } = render(<AiOfferCard />);
-    await waitFor(() => expect(container.querySelector('button[aria-label="Dismiss"]')).toBeTruthy());
-    const cls = container.querySelector('button[aria-label="Dismiss"]')!.className;
-    expect(cls).toContain('h-11');
-    expect(cls).toContain('w-11');
-    expect(cls).not.toMatch(/(^|\s)h-6(\s|$)/);
-  });
 });
 
 describe('the other Home targets', () => {

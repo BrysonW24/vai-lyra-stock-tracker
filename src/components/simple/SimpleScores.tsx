@@ -8,6 +8,7 @@ import { SimpleSection } from '@/components/simple/SimpleSection';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { isKnown } from '@/lib/score-words';
 import { scanFreshness } from '@/lib/scan-freshness';
+import { PILOT_OPENING } from '@/lib/pilot';
 import { useRelativeTime } from '@/lib/use-relative-time';
 
 /** How the names fall into bands. The edges are the engine's own thresholds, never typed here. */
@@ -89,6 +90,7 @@ export function SimpleScores({ data }: { data: DashboardData }) {
         </p>
       )}
       <p className="py-1.5 text-xs text-ink-3" data-closing>{`${bands.closingIn} closing in · ${bands.atRisk} at risk`}</p>
+      <p className="pb-1 text-xs text-ink-3" data-pilot>{PILOT_OPENING}</p>
       <p className={`pb-1 text-xs ${stale || failed ? (failed ? 'text-negative' : 'text-accent') : 'text-ink-3'}`} data-scan-health>
         {health.map((line) => <span className="block" key={line}>{line}</span>)}
       </p>
