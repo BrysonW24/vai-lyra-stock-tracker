@@ -6,6 +6,121 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.446.0] - 2026-12-17
+
+Messages: the new layout.
+
+### Changed
+
+- Messages lists what Lyra sent under each day, with the reason as a short tag; a row still opens to the message and why it came.
+- An empty list and a failed read now look like the rest of the app, with the same buttons as before.
+- A Why you get a message link opens What gets sent on How Lyra works.
+- Message times lists its choices as 9:00am and 9:00pm, the same way the rest of the page writes times.
+
+## [0.445.0] - 2026-12-17
+
+What Lyra knows, as rows.
+
+### Changed
+
+- Each thing Lyra holds about you is one card of rows, with its edit links as rows under it.
+- Clearing still asks first, and the take-it-or-delete card is rows too.
+- A failed account read shows a clear notice with Try again.
+
+## [0.444.0] - 2026-12-17
+
+Sample IPO listings are all invented, and the AI no longer reads them.
+
+### Changed
+
+- The sample IPO calendar names no real company: the 14 real private companies and the 29 real listed ones are gone, replaced by 15 invented companies marked demo, with tickers that end in a digit.
+- Chat and the AI tools no longer quote a hand-typed price as 'now' for a listing; they read no IPO sample at all until a live, dated read is added.
+
+## [0.443.2] - 2026-12-17
+
+AI models says whether the engine has run on this site.
+
+### Changed
+
+- AI models now reads the stored runs: where the engine has scored real companies it says Switched on, with the date of the latest finished run, and where it has not it says Built, not switched on.
+- The Open Bot and Start your first trade buttons on the home Paper Bot strip stay 44px tall on a wide screen too.
+
+## [0.443.1] - 2026-12-17
+
+Alert settings say when they could not be read.
+
+### Changed
+
+- When the alert settings cannot be read, Lyra now says so rather than showing the default settings as if they were yours.
+- No screen saves settings back after a failed read.
+
+## [0.443.0] - 2026-12-17
+
+Undo puts a holding back exactly as it was.
+
+### Changed
+
+- Undoing a trade logged on this device puts the holding back exactly as it was before it, as long as you have not changed the holding since: a sell that closed a holding brings the shares back at their own cost, and a buy takes back its fee and the purchase date it moved.
+- If you changed the holding's figures after the trade, undo keeps them, only takes the trade's own shares off (or adds them back for a sell), and asks you to check the average cost; a change to the notes alone counts as no change, and your notes stay.
+- An undo that cannot be done cleanly is refused with nothing changed, cash included: a sale whose holding you removed since, or a buy when you now hold fewer shares than it bought. A buy whose holding you removed is undone without bringing the holding back, and says the cash came back.
+- In chat, undoing a trade on an account now shows as undone only when it was, says why when it was refused, and shows what undo did.
+- A trade logged before Lyra kept that copy restores what it can and asks you to check the average cost and purchase day.
+- A second tap on Undo no longer replaces the first undo's message, and a refused undo no longer hides what the trade took from your cash.
+- A trade dated today is no longer described as back-dated when the latest exchange rate is the previous close.
+- Chat names the currency of the price it recorded, never treats a name with no quoted currency as US dollars, and decides this even when no price could be read.
+
+## [0.442.1] - 2026-12-17
+
+Alert badge says it is checking; findings carry their day.
+
+### Changed
+
+- The header alert badge says Checking your alert settings while the first read is still going, and keeps the failure words for a read that really failed.
+- Each finding says the day it was found.
+- When a later finding on the same name replaces an earlier one of the same kind, the earlier one says it was replaced and when; findings of different kinds on one name stay as they are.
+
+## [0.442.0] - 2026-12-17
+
+A name added while fund filings could not be read is saved as unknown.
+
+### Changed
+
+- When the fund filings cannot be read as a name is added to the watchlist, its stage and backing are saved as unknown instead of as no fund backing, so the trading twin leaves it out of the early or late lean.
+
+## [0.441.0] - 2026-12-17
+
+No made-up IPO cases, honest Solo notes, tidier dates and figures.
+
+### Changed
+
+- An IPO with no revenue, growth or profit figure (a blank-cheque company) no longer shows Bear, Base and Bull prices: it says Lyra has nothing to base them on.
+- The IPO calendar says how it is ordered (upcoming soonest first, then traded newest first) and its filters are at least 28px tall.
+- Solo's investors page says Solo does not read filings instead of three zeros, and a filing a year older than the rest is marked as old.
+- Solo's Smart Money page says there is no headlines feed instead of a Try again that cannot work.
+- Your activity no longer links Ticker detail to Today's scan; award dates write Sep like Aug and Nov; IPO net income is written as $1.0B like revenue.
+
+## [0.440.1] - 2026-12-17
+
+What-if tests: the win rate needed now matches your trade.
+
+### Changed
+
+- The win rate needed to break even is worked out from your own stop and target: $2,000 at a 6% stop and 14% target needs 30%.
+- With no stop or no target there is no figure, rather than 50%.
+- Scenario rows say 'at the target' or 'at the stop' only when the move is your trade's, otherwise 'past' or 'between them'.
+- A number you type is used straight away, so 'Results still use' no longer lingers.
+
+## [0.440.0] - 2026-12-17
+
+Fund backing only from filings Lyra has read.
+
+### Changed
+
+- Home, Small companies, the AI and the signal read say a fund backs a company only when a stored SEC filing shows it, and they name the quarter.
+- The list of fund moves typed by hand no longer feeds any score, reason or answer.
+- With no stored filing, or if the filings cannot be read, no fund backing is claimed.
+- Investors reads the newest filing of every manager, so a manager with many filings can no longer push another off the page.
+
 ## [0.439.0] - 2026-12-17
 
 Data and privacy: the new layout.
@@ -6644,7 +6759,18 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.439.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.446.0...HEAD
+[0.446.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.445.0...v0.446.0
+[0.445.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.444.0...v0.445.0
+[0.444.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.443.2...v0.444.0
+[0.443.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.443.1...v0.443.2
+[0.443.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.443.0...v0.443.1
+[0.443.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.442.1...v0.443.0
+[0.442.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.442.0...v0.442.1
+[0.442.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.441.0...v0.442.0
+[0.441.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.440.1...v0.441.0
+[0.440.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.440.0...v0.440.1
+[0.440.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.439.0...v0.440.0
 [0.439.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.438.0...v0.439.0
 [0.438.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.437.0...v0.438.0
 [0.437.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.436.0...v0.437.0
