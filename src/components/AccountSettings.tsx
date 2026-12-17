@@ -599,15 +599,15 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
             {/* The kit's switch row, with two muted lines where SwitchRow keeps one. */}
             <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-2">
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-medium text-ink">AI actions (confirm-to-act)</span>
-                <span className="block text-xs leading-snug text-ink-3">
+              <div className="min-w-0 flex-1 text-xs leading-snug text-ink-3">
+                <p className="text-body font-medium text-ink">AI actions (confirm-to-act)</p>
+                <p>
                   When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
-                </span>
-                <span className="block text-xs leading-snug text-ink-3">
-                  Lyra never changes your data on its own, never trades, and every action can be undone.
-                </span>
-              </span>
+                </p>
+                {/* Undo is refused when the holding has since changed too much to put back (#1120). */}
+                <p>Lyra never changes your data on its own, and never trades.</p>
+                <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
+              </div>
               <Toggle checked={agentActions} onChange={toggleAgentActions} label="AI actions (confirm-to-act)" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
             </li>
 

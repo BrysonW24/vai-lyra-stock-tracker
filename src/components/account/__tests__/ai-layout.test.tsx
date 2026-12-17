@@ -37,7 +37,8 @@ describe('AI layout', () => {
     const lines = [...screen.getByTestId('ai-plain-line').children].map((line) => line.textContent);
     expect(lines).toEqual(['Lyra explains in plain English.', 'A key of your own is optional.']);
     expect(within(card).getByRole('switch', { name: 'AI actions (confirm-to-act)' })).toBeTruthy();
-    expect(within(card).getByText('Lyra never changes your data on its own, never trades, and every action can be undone.')).toBeTruthy();
+    expect(within(card).getByText('Lyra never changes your data on its own, and never trades.')).toBeTruthy();
+    expect(within(card).getByText("You can undo what you confirm, unless you've since changed that holding too much to put it back.")).toBeTruthy();
     const fold = card.querySelector('details') as HTMLDetailsElement;
     expect(fold.querySelector('summary')?.textContent).toBe('AdvancedChoose a different AI or use your own key.');
     expect(within(fold).getByRole('button', { name: 'Save AI settings' })).toBeTruthy();
