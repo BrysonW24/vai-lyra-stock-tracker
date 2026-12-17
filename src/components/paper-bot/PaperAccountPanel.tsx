@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from 'react';
 import { BarChart3, History } from 'lucide-react';
-import { Action, HeadlineFigure, KeyValueLine, ListCard } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, KeyValueLine, ListCard, Tag } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
+import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
 import { PaperAccountCharts } from './PaperAccountCharts';
 import type { Account } from './paper-bot-types';
 
@@ -34,7 +35,10 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
   const pct = account && account.startingEquity > 0 ? ` (${gain > 0 ? '+' : ''}${(gain / account.startingEquity * 100).toFixed(1)}%)` : '';
   return <>
     <section className="terminal-panel space-y-3 rounded-panel p-4">
-      <HeadlineFigure label="Paper account" value={account ? cashText(account.equity) : '—'}
+      {/* Every figure here is practice money; the tag says so beside the first one. While the account
+          is read there is no figure yet: three dots, never a dash that could read as a value. */}
+      <HeadlineFigure label="Paper account" value={account ? cashText(account.equity) : '...'}
+        tags={account ? <Tag>Practice</Tag> : undefined}
         note={!account ? loading ? 'Reading your practice account…' : 'Could not read the practice account. Retrying…'
           : missing ? 'A price is missing. That position is valued at entry.' : hasTrades ? undefined : 'Fake money to practise with.'}
         tone={gain < 0 ? 'down' : gain > 0 ? 'up' : 'flat'}
@@ -74,9 +78,14 @@ export function PaperAccountPanel({ account, closing, loading, onClosePosition, 
           <KeyValueLine label="Unrealised" value={missing ? 'Price missing' : signedMoney(account.unrealisedPnl, 2)} />
           <PaperAccountCharts positions={account.positions} totalMarketValue={account.marketValue} equityCurve={account.equityCurve} startingEquity={account.startingEquity} />
         </OpeningRow>
-        <OpeningRow name="Closed trades" icon={History} second={account.closedTrades ? `${account.closedTrades} closed · ${account.winRate}% won` : 'None yet'}>
+        {/* The same minimum as the track record: a rate, averages or expectancy from a handful of
+            closed trades would read as a result (2 wins of 2 is not 100%). Realised is a sum, not a rate. */}
+        <OpeningRow name="Closed trades" icon={History} second={!account.closedTrades ? 'None yet'
+          : account.closedTrades >= MIN_SAMPLE_FOR_CONFIDENCE ? `${account.closedTrades} closed · ${account.winRate}% won` : `${account.closedTrades} closed · too few to read yet`}>
           <KeyValueLine label="Realised" value={signedMoney(account.realisedPnl, 2)} />
-          {account.closedTrades > 0 && <>
+          {account.closedTrades > 0 && account.closedTrades < MIN_SAMPLE_FOR_CONFIDENCE &&
+            <p className="text-sub text-ink-3">Lyra shows a win rate, averages and expectancy after {MIN_SAMPLE_FOR_CONFIDENCE} closed trades.</p>}
+          {account.closedTrades >= MIN_SAMPLE_FOR_CONFIDENCE && <>
             <KeyValueLine label="Average win" value={signedMoney(account.avgWin, 2)} />
             <KeyValueLine label="Average loss" value={signedMoney(account.avgLoss, 2)} />
             <KeyValueLine label="Expectancy" value={signedMoney(account.expectancy, 2)} />

@@ -16,7 +16,7 @@ export default async function BriefingPage() {
 
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
         <BriefingView briefings={dataset.briefings} source={dataset.source} book={bookFor(data)} />
       </div>
     </AppShell>

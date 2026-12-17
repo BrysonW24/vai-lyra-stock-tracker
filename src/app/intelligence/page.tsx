@@ -2,10 +2,10 @@ import { bookFor } from '@/lib/updates/book';
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { IntelligenceFeed } from '@/components/intelligence/IntelligenceFeed';
-import { Insight } from '@/components/Insight';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
+import { savedZone } from '@/lib/local-day-server';
 
 export const metadata = { title: 'News that matters' };
 
@@ -16,20 +16,19 @@ export const metadata = { title: 'News that matters' };
  * no database; a failed or empty read says so.
  */
 export default async function IntelligencePage() {
-  const [data, intel] = await Promise.all([getDashboardData(), getIntelligenceLive()]);
+  const [data, intel, zone] = await Promise.all([getDashboardData(), getIntelligenceLive(), savedZone()]);
 
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
         <div className="mb-3"><PageHeader title="News that matters" sub="News on the names Lyra scans." /></div>
         {intel.source === 'unavailable' ? (
           <DataUnavailable what="the news" />
         ) : intel.feed.length === 0 ? (
           <NothingSyncedYet what="news" />
         ) : (
-          <IntelligenceFeed book={bookFor(data)} feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} />
+          <IntelligenceFeed book={bookFor(data)} feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} zone={zone} />
         )}
-        <Insight />
       </div>
     </AppShell>
   );

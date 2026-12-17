@@ -34,7 +34,7 @@ export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => vo
     return (
       <div className="terminal-panel rounded-2xl p-6 text-center">
         <p className="text-[14px] text-ink-2">No runs yet.</p>
-        <p className="mt-1 text-[12px] text-ink-3">Runs you execute in the Run tab are saved here, on this device.</p>
+        <p className="mt-1 text-[12px] text-ink-3">Runs you start in the Model Lab are saved here, on this device.</p>
       </div>
     );
   }
@@ -49,7 +49,7 @@ export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => vo
             clearRuns();
             setRuns([]);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-ink/10 px-2.5 py-1 text-[11px] text-ink-3 transition hover:border-negative-soft/30 hover:text-negative-soft"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-ink/10 px-3 text-xs text-ink-3 transition hover:border-negative-soft/30 hover:text-negative-soft"
         >
           <Trash2 size={12} /> Clear
         </button>
@@ -72,7 +72,7 @@ export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => vo
             <button
               type="button"
               onClick={() => onReplay(r.config)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-ink/15 bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-title transition hover:bg-ink/10"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-ink/15 bg-ink/5 px-3 text-xs font-medium text-ink-title transition hover:bg-ink/10"
             >
               <RotateCcw size={12} /> Open
             </button>

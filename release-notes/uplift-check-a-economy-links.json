@@ -1,0 +1,7 @@
+{
+  "title": "Economy: source links are easier to hit",
+  "highlights": [
+    "The ABS and RBA source links in the figures list are at least 28px tall on a desktop."
+  ],
+  "bump": "patch"
+}
