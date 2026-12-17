@@ -76,7 +76,7 @@ export function LabSelect({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center gap-2 rounded-xl border border-ink/12 bg-ink/[0.04] text-left transition hover:border-ink/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
+        className={`flex min-h-11 w-full items-center gap-2 rounded-xl border border-ink/12 bg-ink/[0.04] text-left transition hover:border-ink/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
           compact ? 'px-2.5 py-1.5' : 'px-3 py-2.5'
         }`}
       >
@@ -110,7 +110,7 @@ export function LabSelect({
                       onChange(o.value);
                       setOpen(false);
                     }}
-                    className={`flex w-full items-center gap-2 px-3 py-2 text-left transition ${
+                    className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left transition ${
                       o.disabled
                         ? 'cursor-not-allowed opacity-45'
                         : active
