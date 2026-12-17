@@ -9,6 +9,7 @@ import { usePathname } from 'next/navigation';
 import { DualLauncher } from '@/components/DualLauncher';
 import { RatingPrompt } from '@/components/RatingPrompt';
 import { DemoConversionCta } from '@/components/DemoConversionCta';
+import { SetupReconfirm } from '@/components/onboarding/SetupReconfirm';
 import {
   BarChart3,
   Banknote,
@@ -764,6 +765,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
       <DualLauncher floating={!daily} />
       <RatingPrompt />
+      <SetupReconfirm />
     </div>
   );
 }
