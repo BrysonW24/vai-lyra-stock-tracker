@@ -35,7 +35,7 @@ describe('Customise Home', () => {
     expect(drawn()).toEqual(['markets-tape', 'book', 'watching']);
     fireEvent.click(screen.getByText('Customise'));
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
-    expect(dialog.getAttribute('aria-label')).toBe('Customise Home');
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Customise Home');
     expect(dialog.textContent).toContain('Saved on this device.');
     expect([...dialog.querySelectorAll('[data-on-widget]')].map((row) => row.getAttribute('data-on-widget'))).toEqual(['markets-tape', 'book', 'watching']);
     expect(dialog.querySelector('[data-widget-group="markets"] [data-off-widget="au-tape"]')?.textContent).toContain('Australia tape');
