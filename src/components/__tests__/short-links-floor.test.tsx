@@ -37,10 +37,15 @@ describe('/smart-money', () => {
     const item = { ...SMART_MONEY[0]!, url: 'https://example.com/story' };
     const { container } = render(<SmartMoneyCard items={[item]} live />);
     fireEvent.click(container.querySelector('button.w-full')!);
-    const source = screen.getByRole('link', { name: item.source });
-    expect(classes(source)).toEqual(expect.arrayContaining(TOUCH_44));
-    const open = screen.getByRole('link', { name: new RegExp(`Open ${item.ticker}`) });
-    expect(classes(open)).toEqual(expect.arrayContaining(TOUCH_44));
+    // Found without getByRole: its accessible-name walk asks jsdom for computed styles, which crash
+    // on this row (resolveLengthInPixels).
+    const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href]'));
+    const source = links.find((a) => a.getAttribute('href') === item.url);
+    expect(source?.textContent).toContain(item.source);
+    expect(classes(source!)).toEqual(expect.arrayContaining(TOUCH_44));
+    const open = links.find((a) => new RegExp(`Open ${item.ticker}`).test(a.textContent ?? ''));
+    expect(open).toBeTruthy();
+    expect(classes(open!)).toEqual(expect.arrayContaining(TOUCH_44));
   });
 });
 
