@@ -1,13 +1,14 @@
 import 'server-only';
 import { watchMoveSteps } from '@/lib/watchlist-rule';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
+import { alertFactsFromRow, alertStatus, type AlertStatusRow, type AlertStatusWord } from '@/lib/alert-status';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export interface HomeAccount {
   /** An active, verified Telegram chat is linked to this account. Null when the channel is unknown. */
   telegramConnected: boolean | null;
   /** The switches already read with alert settings. A connection alone proves no schedule. */
-  telegramSummary?: { daily: boolean; weekly: boolean; instant: boolean; muted: boolean };
+  telegramSummary?: { daily: boolean; weekly: boolean; instant: boolean; muted: boolean; alerts?: AlertStatusWord };
   /**
    * The reader's alerts as the worker would send them now: switched off, muted, or on for this many
    * distinct names. Null when signed out or when any of it could not be read: no count is guessed.
@@ -109,6 +110,8 @@ export async function getHomeAccount(): Promise<HomeAccount> {
       weekly: preferences?.weekly_digest_enabled ?? DEFAULT_NOTIFICATION_PREFERENCES.weeklyDigest,
       instant: preferences?.alerts_enabled ?? DEFAULT_NOTIFICATION_PREFERENCES.instantAlerts,
       muted: alerts.state === 'muted',
+      // The header's and Notifications' word for the same row (src/lib/alert-status.ts).
+      alerts: alertStatus(alertFactsFromRow(preferences as AlertStatusRow | null, DEFAULT_NOTIFICATION_PREFERENCES)).word,
     } : undefined;
     return { telegramConnected: channel, alerts, telegramSummary: summary };
   } catch {
