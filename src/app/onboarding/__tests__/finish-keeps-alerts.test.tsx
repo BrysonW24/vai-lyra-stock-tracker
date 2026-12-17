@@ -16,7 +16,7 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
 import OnboardingPage from '@/app/onboarding/page';
 
-let kept = false;
+let kept: string | null = null;
 let calls: { url: string; method: string; body: Record<string, unknown> }[];
 
 function memoryStorage(): Storage {
@@ -36,7 +36,7 @@ function memoryStorage(): Storage {
 beforeEach(() => {
   Object.defineProperty(window, 'localStorage', { value: memoryStorage(), configurable: true });
   configured = true;
-  kept = false;
+  kept = null;
   calls = [];
   replace.mockClear();
   window.history.replaceState(null, '', '/onboarding');
@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url !== '/api/activation' && init?.method) calls.push({ url, method: init.method, body: JSON.parse(String(init.body ?? '{}')) });
     if (!init?.method) return { ok: true, status: 200, json: async () => ({ ok: true, profile: null, capital: null, alerts: null, holdings: [] }) };
-    if (url === '/api/onboarding' && kept) return { ok: true, status: 200, json: async () => ({ ok: true, keptAlertChoice: true }) };
+    if (url === '/api/onboarding' && kept) return { ok: true, status: 200, json: async () => ({ ok: true, keptAlertChoice: true, alertStatus: kept }) };
     return { ok: true, status: 200, json: async () => ({ ok: true }) };
   });
 });
@@ -63,14 +63,18 @@ async function finishWithNamesOn() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
   fireEvent.click(await screen.findByRole('radio', { name: /My names only/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /Finish|Skip/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^(Continue|Not now)$/ }));
 }
 
 describe('finishing setup over a saved alert choice', () => {
-  it('says the alerts stayed as they were, links to Notifications, and does not save a live mode on the device', async () => {
-    kept = true;
+  it.each([
+    ['Alerts off', /Your alerts are still off, as you left them/],
+    ['Briefs only', /You are still on Briefs only, as you left them/],
+    ['Alerts on', /Your alerts stay as you set them/],
+  ])('with a saved %s it says so, links to Notifications, and saves no live mode on the device', async (word, sentence) => {
+    kept = word;
     await finishWithNamesOn();
-    expect(await screen.findByText(/Your alerts stay as you left them/)).toBeTruthy();
+    expect(await screen.findByText(sentence)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open Notifications' }).getAttribute('href')).toBe('/account/notifications');
     expect(replace).not.toHaveBeenCalled();
     expect(calls.find((call) => call.url === '/api/onboarding')?.body.firstAlerts).toBe(true);
@@ -82,7 +86,7 @@ describe('finishing setup over a saved alert choice', () => {
   it('a new account goes straight Home with no notice, and its device mode is saved as before', async () => {
     await finishWithNamesOn();
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(screen.queryByText(/Your alerts stay as you left them/)).toBeNull();
+    expect(screen.queryByText(/as you left them|as you set them/)).toBeNull();
     expect(window.localStorage.getItem('lyra.alertPrefs') ?? '').toContain('live');
   });
 });

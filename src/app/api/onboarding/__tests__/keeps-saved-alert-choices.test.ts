@@ -104,9 +104,19 @@ describe('the first alerts run', () => {
     expect(db.rows[0]).not.toHaveProperty('alert_mode');
     expect(db.rows[0]).not.toHaveProperty('mute_all');
     expect(db.rows[0]).toMatchObject({ strong_setup_enabled: true });
-    expect(res).toEqual({ ok: true, keptAlertChoice: true });
+    expect(res).toMatchObject({ ok: true, keptAlertChoice: true, alertStatus: expect.stringMatching(/^(Alerts off|Briefs only|Alerts on)$/) });
     await submit(repeatStep);
     for (const key of ['alert_mode', 'mute_all', 'frequency', 'weekly_digest_enabled']) expect(db.rows[1], key).not.toHaveProperty(key);
+  });
+
+  it.each([
+    ['muted', { alert_mode: 'muted', mute_all: true, frequency: 'hourly' }, 'Alerts off'],
+    ['briefs only', { alert_mode: 'live', mute_all: false, frequency: 'briefings_only' }, 'Briefs only'],
+    ['quiet', { alert_mode: 'quiet', mute_all: false, frequency: 'hourly' }, 'Alerts on'],
+    ['custom', { alert_mode: 'custom', mute_all: false, frequency: 'hourly' }, 'Alerts on'],
+  ])('names the saved %s status with the one shared word', async (_n, saved, word) => {
+    db.saved = saved;
+    expect(await (await submit(on)).json()).toEqual({ ok: true, keptAlertChoice: true, alertStatus: word });
   });
 
   it('an unreadable saved row is said and nothing is written', async () => {

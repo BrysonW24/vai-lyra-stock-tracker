@@ -227,7 +227,7 @@ export default function OnboardingPage() {
   const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover'>('questionnaire');
   const [isSaving, setIsSaving] = useState(false);
   // Set when the save met an alert choice the reader already made and left it alone: the finish says so before Home.
-  const [alertsKept, setAlertsKept] = useState(false);
+  const [alertsKept, setAlertsKept] = useState<string | null>(null);
   /** Read once on mount, where the effect runs a single time. */
   const goHome = useRef(() => router.replace('/'));
   const goToNotifications = useRef(() => router.replace('/account/notifications'));
@@ -754,6 +754,7 @@ export default function OnboardingPage() {
 
       // True when the account already holds a muted, quiet, custom or briefs-only choice that this save left as it was.
       let keptAlertChoice = false;
+      let keptWord = '';
       // Sync operator profile + capital + strategy + alerts so AI can ground on user constraints.
       if (isSupabaseConfigured() && !demoTour && state.profile && (profileToSave || capitalToSave || alertsToSave || strategyToSave)) {
         const completeness = calculateSetupCompleteness(state);
@@ -764,7 +765,7 @@ export default function OnboardingPage() {
           firstAlerts: state.firstQuestion !== undefined && alertsToSave ? true : undefined,
           strategy: strategyToSave,
         });
-        if (result.ok && result.keptAlertChoice) keptAlertChoice = true;
+        if (result.ok && result.keptAlertChoice) { keptAlertChoice = true; keptWord = result.alertStatus ?? ''; }
         if (!result.ok && !result.demo) {
           console.error('[onboarding] profile/capital/alerts did not save to the cloud:', result.error);
           realFailures.push('your profile and preferences');
@@ -1028,7 +1029,7 @@ export default function OnboardingPage() {
       // Home Screen is offered where push needs it - the alerts question and notification settings -
       // not as a lesson after the last question.
       if (keptAlertChoice) {
-        setAlertsKept(true);
+        setAlertsKept(keptWord);
       } else {
         router.replace('/');
       }
@@ -1211,7 +1212,7 @@ export default function OnboardingPage() {
     );
   }
 
-  if (alertsKept) return <AlertsKeptNotice onDone={() => router.replace('/')} />;
+  if (alertsKept !== null) return <AlertsKeptNotice status={alertsKept} onDone={() => router.replace('/')} />;
 
   if (!singleBeat && state.firstQuestion !== undefined && phase === 'questionnaire') {
     const device = !isSupabaseConfigured() || onDemoTour();

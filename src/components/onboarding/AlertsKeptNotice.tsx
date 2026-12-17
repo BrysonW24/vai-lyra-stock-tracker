@@ -7,12 +7,19 @@ import Link from 'next/link';
  * briefs only). Setup saved everything else and left that choice alone, so this says so before Home, with
  * the one place to change it.
  */
-export function AlertsKeptNotice({ onDone }: { onDone: () => void }) {
+/** The sentence for the saved status word (src/lib/alert-status.ts): off and briefs only are named, anything else is not called off. */
+export function keptSentence(status: string): string {
+  if (status === 'Alerts off') return 'Your alerts are still off, as you left them.';
+  if (status === 'Briefs only') return 'You are still on Briefs only, as you left them.';
+  return 'Your alerts stay as you set them.';
+}
+
+export function AlertsKeptNotice({ status, onDone }: { status: string; onDone: () => void }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-4 py-8">
       <h1 className="text-xl font-semibold text-ink-title">Your setup is saved</h1>
       <p className="text-sm leading-relaxed text-ink-2" role="status">
-        Your alerts stay as you left them, so setup did not change them. You can change them in Notifications.
+        {keptSentence(status)} Setup did not change them. You can change them in Notifications.
       </p>
       <Link
         href="/account/notifications"
