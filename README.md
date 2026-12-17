@@ -290,6 +290,17 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.446.0  2026-12-17  Messages: the new layout
+0.445.0  2026-12-17  What Lyra knows, as rows
+0.444.0  2026-12-17  Sample IPO listings are all invented, and the AI no longer reads them
+0.443.2  2026-12-17  AI models says whether the engine has run on this site
+0.443.1  2026-12-17  Alert settings say when they could not be read
+0.443.0  2026-12-17  Undo puts a holding back exactly as it was
+0.442.1  2026-12-17  Alert badge says it is checking; findings carry their day
+0.442.0  2026-12-17  A name added while fund filings could not be read is saved as unknown
+0.441.0  2026-12-17  No made-up IPO cases, honest Solo notes, tidier dates and figures
+0.440.1  2026-12-17  What-if tests: the win rate needed now matches your trade
+0.440.0  2026-12-17  Fund backing only from filings Lyra has read
 0.439.0  2026-12-17  Data and privacy: the new layout
 0.438.0  2026-12-17  Links go where the setting is
 0.437.0  2026-12-17  Withdrawn IPOs stop looking like they are coming
@@ -914,7 +925,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(623 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(634 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
