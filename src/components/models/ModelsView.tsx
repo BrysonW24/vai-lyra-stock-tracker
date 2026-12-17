@@ -7,6 +7,7 @@ import {
   MODEL_GROUPS,
   ROADMAP,
   EMERGING_WINNER_RAN_BLURB,
+  RAN_STAGE_LABEL,
   STAGE_LABEL,
   type ModelEntry,
   type ModelStage,
@@ -57,7 +58,7 @@ function ModelRow({ entry, ran }: { entry: ModelEntry; ran: boolean }) {
           <div className="flex items-center gap-2">
             <span className="truncate text-[13px] font-semibold text-ink-title">{entry.name}</span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLE[entry.stage]}`}>
-              {ran && entry.stage === 'not-on' ? 'Switched on' : STAGE_LABEL[entry.stage]}
+              {ran && entry.stage === 'not-on' ? (RAN_STAGE_LABEL[entry.key] ?? 'Switched on') : STAGE_LABEL[entry.stage]}
             </span>
           </div>
           {!open ? <p className="mt-0.5 truncate text-[11px] text-ink-3">{entry.answers}</p> : null}

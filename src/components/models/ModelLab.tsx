@@ -237,7 +237,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
     <div className="space-y-3">
       {notice}
 
-      <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} running={phase === 'running'} />
+      <ConfigurePanel config={config} data={runData} onChange={onChange} onRun={onRun} running={phase === 'running'} engineRan={engineRan} />
 
       <ListCard label="More about the models">
         <MenuRow name="Previous runs" onOpen={() => openView('previous')} />
@@ -305,7 +305,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
       ) : null}
 
       <Sheet open={whyOpen} title={`Why ${model.name}?`} onClose={() => setWhyOpen(false)}>
-        <AboutModel model={model} engineVersion={ew.engine_version} />
+        <AboutModel model={model} engineVersion={ew.engine_version} engineRan={engineRan} />
       </Sheet>
 
       <Sheet open={howOpen} title="How it works" onClose={() => setHowOpen(false)}>
