@@ -98,7 +98,7 @@ export function buildSmallCapsView(signals: SignalRow[]): SmallCapsView {
  * line under the row's name, as the names run long and a value does not wrap.
  */
 function backingLine(backing: { government: boolean; bigTech: boolean; smartMoney: boolean; sources: Array<{ name: string }> }): string {
-  const kinds = [backing.government && 'government', backing.bigTech && 'big tech', backing.smartMoney && 'smart money'].filter((kind): kind is string => Boolean(kind));
+  const kinds = [backing.government && 'government', backing.bigTech && 'big tech', backing.smartMoney && 'smart money (entered by hand, not read from a filing)'].filter((kind): kind is string => Boolean(kind));
   const names = [...new Set(backing.sources.map((source) => source.name))];
   if (!kinds.length) return names.length ? names.join(', ') : 'None on record';
   const said = kinds.join(', ');

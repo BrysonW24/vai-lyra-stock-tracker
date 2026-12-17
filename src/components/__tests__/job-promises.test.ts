@@ -16,7 +16,7 @@ describe('screens fed by a sync that may be off', () => {
 
   it('name no nightly job on live news with no hype scores', () => {
     const text = renderToStaticMarkup(createElement(IntelligenceFeed, { feed: [], hypeMap: {}, source: 'live' }));
-    expect(text).toContain('Hype scores have not been computed yet');
+    expect(text).toContain('Story counts have not been computed yet');
     expect(text).not.toMatch(/nightly/i);
   });
 });

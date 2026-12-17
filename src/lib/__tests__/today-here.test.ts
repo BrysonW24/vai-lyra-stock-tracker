@@ -24,8 +24,8 @@ describe('todayHere', () => {
 });
 
 describe('a day-based decision at Sydney 07:30', () => {
-  it('an IPO dated today is not already "recent"', () => {
-    expect(effectiveIpoStatus({ status: 'upcoming', ipoDate: '2026-12-09' }, SYDNEY_0730)).toBe('recent');
+  it('an IPO dated today is not already past', () => {
+    expect(effectiveIpoStatus({ status: 'upcoming', ipoDate: '2026-12-09' }, SYDNEY_0730)).toBe('unconfirmed');
     expect(effectiveIpoStatus({ status: 'upcoming', ipoDate: '2026-12-10' }, SYDNEY_0730)).toBe('upcoming');
   });
   it('sorts today\'s IPO as not yet past', () => {

@@ -9,7 +9,7 @@ import { DEMO_FINDINGS, getDemoFinding } from '@/lib/findings/demo-findings';
  */
 describe('findings demo data integrity', () => {
   it('lookup works for known and unknown ids', () => {
-    expect(getDemoFinding('BKSY-20260617')?.symbol).toBe('BKSY');
+    expect(getDemoFinding('XORB1-example')?.symbol).toBe('XORB1');
     expect(getDemoFinding('does-not-exist')).toBeUndefined();
   });
 
@@ -54,11 +54,11 @@ describe('findings demo data integrity', () => {
   });
 
   it('the connected-pattern works: a shared node links more than one company', () => {
-    const bksy = getDemoFinding('BKSY-20260617');
+    const bksy = getDemoFinding('XORB1-example');
     expect(bksy).toBeDefined();
     const node = bksy?.entities.find((e) => e.id === 'node:earth-observation');
     expect(node?.type).toBe('supply_chain_node');
-    // Both BKSY and the peer PL relate to the shared earth-observation node (the "other companies
+    // Both XORB1 and the made-up peer XIMG1 relate to the shared earth-observation node (the "other companies
     // exposed to this same bottleneck" pattern the investigation UI reveals).
     const companiesOnNode = new Set(
       (bksy?.relationships ?? [])

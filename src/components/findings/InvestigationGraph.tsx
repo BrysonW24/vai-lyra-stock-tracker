@@ -310,7 +310,7 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
       )}
       <SourceLine words={isLive ? 'Drawn from your findings.' : 'Drawn from example findings.'} />
 
-      <InvestigationDrawerStack finding={graph.merged} stack={titledStack} onPush={push} onBack={back} onClose={close} />
+      <InvestigationDrawerStack finding={graph.merged} stack={titledStack} onPush={push} onBack={back} onClose={close} mapLink={false} example={!isLive} />
     </div>
   );
 }

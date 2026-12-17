@@ -37,13 +37,13 @@ describe('news rows carry their source', () => {
 it('filters the live feed by account, opens coverage from the attention list and keeps samples impersonal', () => {
   const feed = [item({}), item({ id: 'b', tickers: ['AMD'], headline: 'Another foundry' })];
   const book = { mode: 'account' as const, symbols: ['AMD'] };
-  const hypeMap = { NVDA: { ticker: 'NVDA', hypeScore: 72, recentCount: 4, trend: 'steady' as const } };
+  const hypeMap = { NVDA: { ticker: 'NVDA', recentCount: 4 } };
   const { rerender } = render(<IntelligenceFeed source="live" book={book} feed={feed} hypeMap={hypeMap} />);
   fireEvent.click(screen.getByRole('button', { name: 'Your names' }));
   expect(screen.getByText('Another foundry')).toBeTruthy();
   expect(screen.queryByText('Chip maker beats')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Most talked about' }));
-  fireEvent.click(screen.getByRole('button', { name: /NVDA.*4 recent/ }));
+  fireEvent.click(screen.getByRole('button', { name: /NVDA.*4.*stories/ }));
   expect(screen.getByText('Chip maker beats')).toBeTruthy();
   expect(screen.queryByText('Another foundry')).toBeNull();
   rerender(<IntelligenceFeed source="sample" book={book} feed={feed} hypeMap={hypeMap} />);
