@@ -16,7 +16,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-import { SimpleGoal, flagsInSight } from '@/components/simple/SimpleGoal';
+import { SimpleGoal, goalFlags } from '@/components/simple/SimpleGoal';
 
 afterEach(() => {
   cleanup();
@@ -27,8 +27,8 @@ afterEach(() => {
 const goal = (targetAmount: number | null, equity = 51_610) =>
   computeGoalProgress({ equity, investedBasis: 40_000, currency: 'USD', cashAvailable: 3_400, targetAmount });
 
-const flag = (urgency: PortfolioAction['urgency'], title: string, href?: string): PortfolioAction => ({
-  id: title,
+const flag = (urgency: PortfolioAction['urgency'], title: string, href?: string, id = title): PortfolioAction => ({
+  id,
   kind: 'cut_loss',
   urgency,
   priority: 1,
@@ -100,20 +100,79 @@ describe('Your goal and cash', () => {
     expect(screen.getByRole('link', { name: 'Add holdings and cash' }).getAttribute('href')).toBe('/onboarding?replay=1');
   });
 
-  it('keeps a broken setup and a holding past its loss line in sight, and leaves the notes out', () => {
+  it('lists exit, urgent and opportunity flags in that order, and leaves the notes and the all-clear out', () => {
     const actions = [
+      // In the engine's own order (priority); the card keeps it within each group.
       flag('exit', 'NVDA: the setup has broken', '/tickers/NVDA'),
+      flag('opportunity', 'AMD has run past your gain mark', '/tickers/AMD'),
+      flag('info', 'Cash is free to use', undefined, 'deploy-cash'),
       flag('urgent', 'TSLA is -11%, past the -8% loss line'),
-      flag('opportunity', 'Cash is free to use'),
-      flag('info', 'Nothing else flagged'),
+      flag('info', 'Behind pace', undefined, 'goal-pace'),
     ];
-    expect(flagsInSight(actions).map((a) => a.urgency)).toEqual(['exit', 'urgent']);
     render(<SimpleGoal goal={goal(100_000)} actions={actions} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
     expect(screen.getByText('Flagged on your book')).toBeTruthy();
+    const rows = screen.getAllByRole('listitem').map((row) => row.querySelector('span')?.textContent);
+    expect(rows).toEqual(['NVDA: the setup has broken', 'TSLA is -11%, past the -8% loss line', 'AMD has run past your gain mark']);
     expect(screen.getByRole('link', { name: /NVDA: the setup has broken/ }).getAttribute('href')).toBe('/tickers/NVDA');
-    expect(screen.getByText('TSLA is -11%, past the -8% loss line')).toBeTruthy();
     expect(screen.queryByText('Cash is free to use')).toBeNull();
-    expect(screen.queryByText('Nothing else flagged')).toBeNull();
+    expect(screen.queryByText('Behind pace')).toBeNull();
+    expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
+  });
+
+  it('never folds an exit or urgent flag, and folds the opportunity rows past three under "N more", opened in place', () => {
+    const actions = [
+      flag('urgent', 'A past its loss line'),
+      flag('urgent', 'B past its loss line'),
+      flag('opportunity', 'C setup open'),
+      flag('opportunity', 'D past the gain mark'),
+      flag('opportunity', 'E extended'),
+      flag('exit', 'F setup broken'),
+    ];
+    expect(goalFlags(actions).shown.map((a) => a.title)).toEqual(['A past its loss line', 'B past its loss line', 'F setup broken']);
+    expect(goalFlags(actions).folded).toHaveLength(3);
+    render(<SimpleGoal goal={goal(100_000)} actions={actions.slice(0, 5)} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
+    expect(screen.getByText('C setup open')).toBeTruthy();
+    const more = screen.getByRole('button', { name: '2 more' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('E extended').closest('ul')?.hidden).toBe(true);
+    fireEvent.click(more);
+    expect(screen.getByText('E extended').closest('ul')?.hidden).toBe(false);
+    expect(screen.getByRole('button', { name: 'Show fewer' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps "Nothing flagged yet" in sight: the weights and loss lines were not checked', () => {
+    const unchecked = flag('info', 'Nothing flagged yet', '/portfolio', 'splits-unchecked');
+    render(<SimpleGoal goal={goal(100_000)} actions={[unchecked]} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
+    expect(screen.getByRole('link', { name: /Nothing flagged yet/ }).getAttribute('href')).toBe('/portfolio');
+  });
+
+  it('with nothing flagged, draws no flag list at all', () => {
+    const clear = flag('info', 'All clear', undefined, 'all-clear');
+    render(<SimpleGoal goal={goal(100_000)} actions={[clear]} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
+    expect(screen.queryByText('Flagged on your book')).toBeNull();
+    expect(screen.queryByText('All clear')).toBeNull();
+  });
+
+  it('says the return against the money put in, the no-cost words, and the pace one sentence to a line', () => {
+    const { container } = render(<SimpleGoal goal={goal(100_000)} actions={[]} currency="USD" bookValue={48_210} cash={3_400} canSetTarget />);
+    expect(screen.getByText(goal(100_000).returnLine)).toBeTruthy();
+    const lines = [...container.querySelectorAll('p')].map((p) => p.textContent ?? '');
+    expect(lines.some((line) => line.endsWith('to go.'))).toBe(true);
+    expect(lines.some((line) => line.startsWith('Set a monthly top-up'))).toBe(true);
+    cleanup();
+    const noCost = computeGoalProgress({ equity: 5_000, investedBasis: 0, uncostedValue: 5_000, noReturn: 'No cost saved', currency: 'USD', targetAmount: null });
+    render(<SimpleGoal goal={noCost} actions={[]} currency="USD" bookValue={5_000} cash={0} noTarget="solo" />);
+    expect(screen.getByText('No cost saved, so no gain to show.')).toBeTruthy();
+    expect(screen.queryByText(/to go/)).toBeNull();
+  });
+
+  it('on Solo with no goal, shows the book and its flags, and no bar or editor', () => {
+    render(<SimpleGoal goal={goal(null)} actions={[flag('urgent', 'NVDA is 35% of your book')]} currency="USD" bookValue={7_010} cash={0} noTarget="solo" />);
+    expect(screen.getByText('No goal set')).toBeTruthy();
+    expect(screen.getByText('$7,010 in your book')).toBeTruthy();
+    expect(screen.getByText('NVDA is 35% of your book')).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('names the currency of a book held in another currency than the account, and says it is not converted', () => {

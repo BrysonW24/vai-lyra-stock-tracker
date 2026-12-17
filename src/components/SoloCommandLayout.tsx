@@ -275,6 +275,7 @@ export function SoloCommandLayout({
         totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null}
         noTarget="solo"
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
+        noHoldings={holdings.length === 0}
         accountCurrency={capital?.baseCurrency ?? null}
         editing={Boolean(asked)}
       /></div>,

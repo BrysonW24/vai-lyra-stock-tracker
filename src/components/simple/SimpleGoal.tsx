@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { Flag } from 'lucide-react';
 import type { GoalProgress } from '@/lib/goal';
@@ -12,9 +13,82 @@ import { useGoalTarget } from '@/components/GoalTargetEditor';
 import { formatWholeCurrency } from '@/lib/format';
 import { currencyWord, moneyNamed } from '@/lib/money-named';
 
-/** The flags on the book that stay in sight on Home: a broken setup, and a holding past its loss line. */
-export function flagsInSight(actions: PortfolioAction[]): PortfolioAction[] {
-  return actions.filter((action) => action.urgency === 'exit' || action.urgency === 'urgent');
+const PROTECT = new Set(['exit', 'urgent']);
+
+/** A line of words, one sentence to a line on the screen. */
+function sentences(text: string): string[] {
+  return text.split(/(?<=[.!?])\s+/).filter(Boolean);
+}
+
+/** Rows in sight before the rest of the opportunity flags fold under "N more". */
+export const FLAGS_IN_SIGHT = 3;
+
+/**
+ * Which flags on the book the card lists, in order: every exit and urgent flag, then the opportunity
+ * flags, then "Nothing flagged yet" (weights and loss lines not checked - never an all-clear). The idle
+ * cash and behind-pace notes and the true all-clear are left out. `folded` are the opportunity rows past
+ * the first three rows in all; exit and urgent rows never fold.
+ */
+export function goalFlags(actions: PortfolioAction[]): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+  const protect = actions.filter((action) => PROTECT.has(action.urgency));
+  const chances = actions.filter((action) => action.urgency === 'opportunity');
+  const unchecked = actions.filter((action) => action.id === 'splits-unchecked');
+  const room = Math.max(0, FLAGS_IN_SIGHT - protect.length);
+  return { shown: [...protect, ...chances.slice(0, room), ...unchecked], folded: chances.slice(room) };
+}
+
+function FlagRow({ flag }: { flag: PortfolioAction }) {
+  const body = (
+    <>
+      <span className="block text-sub font-semibold text-ink">{flag.title}</span>
+      <span className="block text-xs text-ink-2">{flag.detail}</span>
+    </>
+  );
+  return (
+    <li className="border-b border-line py-2 last:border-b-0">
+      {flag.href ? (
+        <Link prefetch={false} href={flag.href} className="block min-h-11 hover:underline">
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
+    </li>
+  );
+}
+
+function Flags({ actions }: { actions: PortfolioAction[] }) {
+  const [open, setOpen] = useState(false);
+  const { shown, folded } = goalFlags(actions);
+  if (shown.length === 0 && folded.length === 0) return null;
+  return (
+    <div className="border-t border-line pt-2">
+      <p className={kitLabelClass}>Flagged on your book</p>
+      <ul>
+        {shown.map((flag) => (
+          <FlagRow key={flag.id} flag={flag} />
+        ))}
+      </ul>
+      {folded.length > 0 ? (
+        <>
+          <ul id="goal-more-flags" hidden={!open}>
+            {folded.map((flag) => (
+              <FlagRow key={flag.id} flag={flag} />
+            ))}
+          </ul>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="goal-more-flags"
+            onClick={() => setOpen((was) => !was)}
+            className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline"
+          >
+            {open ? 'Show fewer' : `${folded.length} more`}
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
 function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null; startOpen: boolean }) {
@@ -64,6 +138,7 @@ export function SimpleGoal({
   canSetTarget = false,
   noTarget,
   isEmptyState = false,
+  noHoldings = false,
   editing = false,
   sample = false,
 }: {
@@ -85,6 +160,8 @@ export function SimpleGoal({
   noTarget?: 'signed-out' | 'solo';
   /** Nothing saved yet: no holdings and no cash. */
   isEmptyState?: boolean;
+  /** No holdings saved: there is no return to speak of. */
+  noHoldings?: boolean;
   /** Asked for by "/?goal=1": the editor starts open. */
   editing?: boolean;
   sample?: boolean;
@@ -92,7 +169,6 @@ export function SimpleGoal({
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
   const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
   const noGoal = goal.targetIsMilestone;
-  const flags = flagsInSight(actions);
   const bookLine = cash > 0 ? `${money(bookValue)} in your book · ${money(cash)} cash free` : `${money(bookValue)} in your book`;
 
   return (
@@ -125,6 +201,14 @@ export function SimpleGoal({
           ) : (
             <p className="text-sub text-ink-2">{bookLine}</p>
           )}
+          {!isEmptyState && !noHoldings ? <p className="text-xs text-ink-2">{goal.returnLine}</p> : null}
+          {!noGoal && !isEmptyState
+            ? sentences(goal.paceLine).map((line) => (
+                <p key={line} className="text-xs text-ink-2">
+                  {line}
+                </p>
+              ))
+            : null}
           {totalsNote ? <p className="text-xs text-ink-2">{totalsNote}</p> : null}
           {otherCurrency ? (
             <div data-currency-note className="text-xs text-ink-2">
@@ -145,32 +229,7 @@ export function SimpleGoal({
             </RowActions>
           ) : null}
         </div>
-        {flags.length > 0 ? (
-          <div className="border-t border-line pt-2">
-            <p className={kitLabelClass}>Flagged on your book</p>
-            <ul>
-              {flags.map((flag) => {
-                const body = (
-                  <>
-                    <span className="block text-sub font-semibold text-ink">{flag.title}</span>
-                    <span className="block text-xs text-ink-2">{flag.detail}</span>
-                  </>
-                );
-                return (
-                  <li key={flag.id} className="border-b border-line py-2 last:border-b-0">
-                    {flag.href ? (
-                      <Link prefetch={false} href={flag.href} className="block min-h-11 hover:underline">
-                        {body}
-                      </Link>
-                    ) : (
-                      body
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ) : null}
+        <Flags actions={actions} />
       </SimpleSection>
     </div>
   );
