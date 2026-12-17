@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Action } from '@/components/ScreenKit';
 import { Segmented, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatSessionDay } from '@/lib/format';
 import { currencyWords, moneyNamed } from '@/lib/money-named';
@@ -16,13 +17,6 @@ const PLAIN_NUMBER = /^\s*(\d+(\.\d*)?|\.\d+)\s*$/;
 
 /** The line that says a buy is more than the saved cash: Log trade points to it as the reason it waits. */
 const TOO_BIG_ID = 'log-trade-cash-too-big';
-
-/**
- * The kit's wide primary Action, drawn here because a button that waits keeps its place in the tab
- * order (aria-disabled, not disabled) and names its reason, which Action cannot yet.
- */
-const LOG_BUTTON =
-  'inline-flex w-full min-h-[44px] items-center justify-center gap-[6px] rounded-control bg-[image:var(--lyra-brand-gradient)] px-[16px] py-[6px] text-center text-body font-semibold leading-tight text-[color:var(--lyra-on-brand)] transition hover:brightness-105 disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:brightness-100';
 
 /** What the preview says about the saved cash, before the reader confirms: what comes off, at which rate and day, or why nothing does. */
 function cashWords(preview: CashPreview, side: 'buy' | 'sell'): string {
@@ -205,9 +199,9 @@ export function LogTradeForm({
         </p>
       )}
       {errors.form && <p role="alert" className="text-sub text-negative-soft">{errors.form}</p>}
-      <button type="submit" disabled={busy} aria-disabled={overCash || undefined} aria-describedby={overCash ? TOO_BIG_ID : undefined} className={LOG_BUTTON}>
+      <Action wide type="submit" disabled={busy} waits={overCash ? TOO_BIG_ID : undefined}>
         {busy ? 'Logging...' : 'Log trade'}
-      </button>
+      </Action>
       {done && <p role="status" className="text-sub text-positive">{done.message}</p>}
     </form>
   );

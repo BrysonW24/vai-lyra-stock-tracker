@@ -79,7 +79,8 @@ describe('LogTradeForm', () => {
   });
 
   it('keeps the button a 44px target on a phone', () => {
+    // The kit's wide Action: min-h-11, which tailwind.config pins to 44px (not 11 x 4px of a 15px root).
     render(<LogTradeForm />);
-    expect(screen.getByText('Log trade').className).toContain('min-h-[44px]');
+    expect(screen.getByText('Log trade').className.split(/\s+/)).toContain('min-h-11');
   });
 });
