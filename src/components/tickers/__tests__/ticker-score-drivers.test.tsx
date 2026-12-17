@@ -117,7 +117,12 @@ describe('What moves the score', () => {
   it('keeps the moving averages "?" and its source mark 28px apart, so their 44px taps do not overlap', () => {
     const doc = new DOMParser().parseFromString(page(nvda), 'text/html');
     const help = doc.querySelector('[data-testid="ticker-more"] button[aria-label^="What is Moving Averages"]')!;
-    expect(help.parentElement!.className).toContain('gap-[28px]');
+    // The "?" sits inside its own help wrapper, so climb to the element that holds both marks.
+    let pair: Element | null = help.parentElement;
+    while (pair && !pair.querySelector('button[aria-label^="Where "]')) pair = pair.parentElement;
+    expect(pair).not.toBeNull();
+    expect(pair!.contains(help)).toBe(true);
+    expect(pair!.className).toContain('gap-[28px]');
   });
 
   it.each([
