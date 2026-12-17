@@ -23,15 +23,6 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.284.0',
-    date: '2026-12-13',
-    title: 'A record of how calls turn out, for the owner',
-    highlights: [
-      'Lyra now keeps each exit, trim or wait call its home screen shows the owner of this deployment, with the price at the time, and measures the price move 5, 20 and 60 trading days later.',
-      'The record is for the owner only, on the AI Ops page. Nothing changes for anyone else: no new screen, message or wording.',
-    ],
-  },
-  {
     version: '0.279.0',
     date: '2026-12-13',
     title: 'Solo\'s Ask Lyra names the same strong setups as Updates',
