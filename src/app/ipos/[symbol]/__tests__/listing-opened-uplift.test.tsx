@@ -52,7 +52,7 @@ describe('/ipos/[symbol]', () => {
     expect(document.body.textContent).toContain('Figures are examples');
   });
 
-  const live = { status: 'recent', ipoDate: '2026-07-31', valuationUsdM: Number.NaN, proceedsUsdM: Number.NaN, sharesOfferedM: Number.NaN, offerPrice: Number.NaN, offerPriceHigh: undefined, currentPrice: undefined, firstDayClosePct: undefined, revenueGrowthPct: undefined, returnSinceIpoPct: undefined, netIncomeUsdM: undefined, profitable: null, exchange: '-' };
+  const live = { status: 'recent', ipoDate: '2026-07-31', valuationUsdM: Number.NaN, proceedsUsdM: Number.NaN, sharesOfferedM: Number.NaN, offerPrice: Number.NaN, offerPriceHigh: undefined, currentPrice: undefined, firstDayClosePct: undefined, revenueGrowthPct: undefined, returnSinceIpoPct: undefined, netIncomeUsdM: undefined, profitable: null, exchange: '-', modelEstimate: undefined };
 
   it('leaves out every row it has no figure for, and leads with the listing when there is no return', async () => {
     await open({ ...live });

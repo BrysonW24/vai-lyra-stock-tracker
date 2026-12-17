@@ -22,17 +22,8 @@ import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWo
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
-import iposData from '@/lib/generated/ipos.json';
-
-/** Minimal IPO reference shape read off the compiled content layer. */
-interface IpoRef {
-  symbol: string;
-  ipoDate: string;
-  offerPrice: number;
-  currentPrice: number;
-  returnSinceIpoPct: number;
-}
-const IPO_REFS = iposData as IpoRef[];
+// Listings are not read here: the bundled IPO file is a sample, and a hand-typed price must never reach the AI as "now".
+// A follow-up can read the live ipos table (offer price and date only, no "now" without a dated quote).
 
 /**
  * Editorial thematic context for the user's OWN symbols - a static join over the already-compiled
@@ -49,8 +40,7 @@ function buildThematicContext(symbols: string[]): string {
     seen.add(symbol);
 
     const company = THEME_COMPANIES.find((c) => c.symbol === symbol);
-    const ipo = IPO_REFS.find((i) => i.symbol === symbol);
-    if (!company && !ipo) continue;
+    if (!company) continue;
 
     const parts: string[] = [];
     if (company) {
@@ -66,10 +56,6 @@ function buildThematicContext(symbols: string[]): string {
         if (theme.falsifier) parts.push(`Falsifier: ${theme.falsifier}`);
         parts.push(`exposure: ${company.exposure}.`);
       }
-    }
-    if (ipo) {
-      const sign = ipo.returnSinceIpoPct >= 0 ? '+' : '';
-      parts.push(`IPO ${ipo.ipoDate} at $${ipo.offerPrice}, now $${ipo.currentPrice} (${sign}${ipo.returnSinceIpoPct}% since IPO).`);
     }
     if (parts.length) lines.push(`- ${symbol}: ${parts.join(' ')}`);
   }
