@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SimpleScores } from '@/components/simple/SimpleScores';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
 import { SignalTable } from '@/components/SignalTable';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -21,6 +22,7 @@ describe('the screens that state coverage', () => {
     for (const screen of [
       <MarketReadView key="updates" read={null} available />,
       <SoloMarketReadView key="solo-updates" read={null} />,
+      <SimpleScores key="home-scores" data={{ ...demoDashboardData, generatedFrom: 'supabase' }} />,
       <SignalTable key="radar" signals={demoDashboardData.signals} />,
       <MarketUniverseSelector key="universe" selection={{} as never} onChange={() => {}} onNext={() => {}} />,
     ]) {
