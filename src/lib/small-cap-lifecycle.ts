@@ -21,7 +21,8 @@ import {
   getNode,
   scoreCompany,
   CAPITAL_EVENTS,
-  INVESTORS,
+  quarterEnded,
+  type StoredFundMove,
   type ThemeCompany,
   type CapitalEvent,
 } from '@/lib/world-radar';
@@ -67,6 +68,8 @@ export interface BackingProfile {
   government: boolean;
   bigTech: boolean;
   smartMoney: boolean;
+  /** The newest quarter (period end) of the stored filings behind smartMoney. Absent when there is none. */
+  smartMoneyPeriod?: string;
   /** Count of distinct backing kinds present (0-3). */
   strength: number;
   sources: BackingSource[];
@@ -147,7 +150,7 @@ const GOVERNMENT_ACTORS =
  * Capital events with a government actor connect here as GOVERNMENT backing - the single most
  * important "early + backed" signal the flagship exists to surface.
  */
-export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVENTS): BackingProfile {
+export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVENTS, fundMoves: StoredFundMove[] = []): BackingProfile {
   const sym = symbol.toUpperCase();
   const sources: BackingSource[] = [];
 
@@ -176,26 +179,31 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
     }
   }
 
-  for (const investor of INVESTORS) {
-    const move = investor.moves.find((m) => m.symbol?.toUpperCase() === sym);
-    if (move && (move.action === 'new' || move.action === 'increase' || move.action === 'hold')) {
-      sources.push({
-        kind: 'smart-money',
-        name: investor.name,
-        detail: move.note || `${investor.firm} ${move.action} (${investor.filingType})`,
-        date: investor.filingDate,
-      });
-    }
+  // Funds count only from a stored SEC filing, and the source says which quarter. None passed in, none claimed.
+  for (const move of fundMoves) {
+    if (move.symbol.toUpperCase() !== sym) continue;
+    if (move.action !== 'new' && move.action !== 'increase' && move.action !== 'hold') continue;
+    sources.push({
+      kind: 'smart-money',
+      name: move.fund,
+      detail: `${move.firm} reported ${move.action === 'new' ? 'a new position' : move.action === 'increase' ? 'a larger position' : 'an unchanged position'} in its ${move.form} for ${quarterEnded(move.periodEnd)}`,
+      date: move.filingDate,
+    });
   }
 
   const government = sources.some((s) => s.kind === 'government');
   const bigTech = sources.some((s) => s.kind === 'big-tech');
   const smartMoney = sources.some((s) => s.kind === 'smart-money');
+  const quarters = fundMoves
+    .filter((m) => m.symbol.toUpperCase() === sym && (m.action === 'new' || m.action === 'increase' || m.action === 'hold'))
+    .map((m) => m.periodEnd)
+    .sort();
 
   return {
     government,
     bigTech,
     smartMoney,
+    ...(smartMoney && quarters.length ? { smartMoneyPeriod: quarters[quarters.length - 1] } : {}),
     strength: Number(government) + Number(bigTech) + Number(smartMoney),
     // De-dupe by (kind,name) so one backer named twice is one source; cap the list.
     sources: dedupeSources(sources).slice(0, 6),
@@ -350,7 +358,7 @@ function whyNowFor(company: ThemeCompany, backing: BackingProfile, stage: Lifecy
   const backers: string[] = [];
   if (backing.government) backers.push('government');
   if (backing.bigTech) backers.push('big-tech');
-  if (backing.smartMoney) backers.push('a tracked fund');
+  if (backing.smartMoney) backers.push(`a tracked fund (${backing.smartMoneyPeriod ? quarterEnded(backing.smartMoneyPeriod) : 'its latest filing'})`);
   if (backers.length) parts.push(`backed by ${joinList(backers)}`);
   if (stage === 'concept' || stage === 'funded') parts.push('still early in its theme arc');
   if (company.evidence >= 55) parts.push('with real evidence on record');
@@ -371,11 +379,11 @@ function joinList(items: string[]): string {
  * Build the full lifecycle candidate set: every small/micro cap, staged, backing-profiled and
  * emergence-scored, ranked by emergence (highest first). `momentumBySymbol` joins the scanner.
  */
-export function buildLifecycleCandidates(momentumBySymbol: Record<string, number> = {}): LifecycleCandidate[] {
+export function buildLifecycleCandidates(momentumBySymbol: Record<string, number> = {}, fundMoves: StoredFundMove[] = []): LifecycleCandidate[] {
   return getSmallCapCompanies()
     .map((company) => {
       const momentum = momentumBySymbol[company.symbol] ?? 50;
-      const backing = backingFor(company.symbol);
+      const backing = backingFor(company.symbol, CAPITAL_EVENTS, fundMoves);
       const stage = stageFor(company, backing, momentum);
       const emergence = emergenceFor(company, backing, stage, momentum);
       const upside = computeUpside(company, backing, stage, emergence);
@@ -410,8 +418,9 @@ export function buildLifecycleCandidates(momentumBySymbol: Record<string, number
 export function buildEmergenceShortlist(
   momentumBySymbol: Record<string, number> = {},
   limit = 8,
+  fundMoves: StoredFundMove[] = [],
 ): LifecycleCandidate[] {
-  const all = buildLifecycleCandidates(momentumBySymbol);
+  const all = buildLifecycleCandidates(momentumBySymbol, fundMoves);
   const early: LifecycleStage[] = ['concept', 'funded', 'contracted', 'scaling'];
   const shortlist = all.filter((c) => early.includes(c.stage) && c.backing.strength >= 1);
   // If backing data is too sparse to fill the list, fall back to the top emergence names so the

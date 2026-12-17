@@ -15,6 +15,7 @@ import { loadTwinReflection } from '@/lib/twin/repo';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
+import { getStoredFundMoves } from '@/lib/investor-filings';
 import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
 
@@ -112,7 +113,7 @@ export async function readSignals(symbol?: string) {
 export async function readConvergence(limit = 6, minKinds = 2) {
   const data = await getDashboardData();
   const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
-  const intel = buildSignalIntelligence(momentumBySymbol);
+  const intel = buildSignalIntelligence(momentumBySymbol, undefined, await getStoredFundMoves());
   const top = topConvergence(intel, limit, minKinds);
   return {
     generatedAt: intel.generatedAt,
@@ -219,7 +220,7 @@ export async function readTradePlan(args: {
   // Enrich from the covered small-cap universe when the name is present.
   const company = getThemeCompanies().find((c) => c.symbol.toUpperCase() === symbol);
   const liquidity = company?.liquidity;
-  const lifecycleStage = company ? stageFor(company, backingFor(company.symbol), sig?.score ?? 50) : undefined;
+  const lifecycleStage = company ? stageFor(company, backingFor(company.symbol, undefined, await getStoredFundMoves()), sig?.score ?? 50) : undefined;
 
   const dist = sig ? getOutcomeDistribution('momentum_recovery_v1', String(sig.status)) : null;
   const outcome = expectancyFromOutcome(dist);

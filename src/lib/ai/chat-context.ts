@@ -18,7 +18,7 @@ import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
-import { THEME_COMPANIES, getTheme, getNodesForTheme } from '@/lib/world-radar';
+import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, type StoredFundMove } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
@@ -82,15 +82,15 @@ function buildThematicContext(symbols: string[]): string {
  * or "trace X back to raw materials" from the same deterministic engine the /small-caps page renders.
  * Compact by design: the shortlist plus each name's stage, backing kinds, and upstream raw materials.
  */
-export function buildEmergenceGrounding(momentumBySymbol: Record<string, number> = {}): string {
-  const shortlist = buildEmergenceShortlist(momentumBySymbol, 8);
+export function buildEmergenceGrounding(momentumBySymbol: Record<string, number> = {}, fundMoves: StoredFundMove[] = []): string {
+  const shortlist = buildEmergenceShortlist(momentumBySymbol, 8, fundMoves);
   if (shortlist.length === 0) return '';
   const lines: string[] = ['SMALL-CAP EMERGENCE SHORTLIST (early + backed, deterministic - research only, never advice):'];
   for (const c of shortlist) {
     const backers: string[] = [];
     if (c.backing.government) backers.push('government');
     if (c.backing.bigTech) backers.push('big-tech');
-    if (c.backing.smartMoney) backers.push('smart-money');
+    if (c.backing.smartMoney) backers.push(`a tracked fund's SEC filing (${c.backing.smartMoneyPeriod ? quarterEnded(c.backing.smartMoneyPeriod) : 'latest'})`);
     const pos = companyChainPosition(c.symbol);
     const materials = pos?.rawMaterials.slice(0, 4).map((r) => r.name).join(', ');
     lines.push(
@@ -129,8 +129,8 @@ export function convergenceLine(c: Pick<SignalConvergence, 'entity' | 'name' | '
   return `- ${who}: conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${c.kinds.join(', ')}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`;
 }
 
-export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now()): string {
-  const intel = buildSignalIntelligence(momentumBySymbol, nowMs);
+export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now(), fundMoves: StoredFundMove[] = []): string {
+  const intel = buildSignalIntelligence(momentumBySymbol, nowMs, fundMoves);
   // A sample or seed convergence is never a reading: only names with a live signal behind them are quoted.
   const top = topConvergence(intel, 6, 2).filter((c) => c.freshness === 'live');
   if (top.length === 0) return '';
@@ -332,6 +332,7 @@ export function buildGrounding(
     soloMode = false,
     timeZone,
     closeSetups = null,
+    fundMoves = [],
   }: {
     cardOwnsBook?: boolean;
     screen?: string | null;
@@ -340,6 +341,8 @@ export function buildGrounding(
     soloMode?: boolean;
     /** Solo only: the strong setups at the last close, the list Solo's Updates shows (solo-read.ts). */
     closeSetups?: CloseSetups | null;
+    /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
+    fundMoves?: StoredFundMove[];
   } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
@@ -464,9 +467,9 @@ export function buildGrounding(
   // /small-caps surface shows, grounded off the live scanner scores, plus the cross-signal
   // convergence intelligence (where multiple independent signals line up right now).
   const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
-  const emergence = buildEmergenceGrounding(momentumBySymbol);
+  const emergence = buildEmergenceGrounding(momentumBySymbol, fundMoves);
   if (emergence) lines.push(emergence);
-  const convergence = buildConvergenceGrounding(momentumBySymbol, now.getTime());
+  const convergence = buildConvergenceGrounding(momentumBySymbol, now.getTime(), fundMoves);
   if (convergence) lines.push(convergence);
 
   return lines.join('\n');

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
-import { getInvestors, type Investor, type InvestorAction, type InvestorMove, type InvestorOption } from '@/lib/world-radar';
+import { getInvestors, storedFundMoves, type StoredFundMove, type Investor, type InvestorAction, type InvestorMove, type InvestorOption } from '@/lib/world-radar';
 
 interface Position {
   cusip: string;
@@ -92,16 +92,32 @@ export async function getInvestorsRead(): Promise<{ investors: Investor[]; faile
   if (!url || !key) return { investors: mergeFilings(roster, []), failed: false };
   try {
     const supabase = createClient(url, key, { auth: { persistSession: false } });
-    const { data, error } = await supabase
-      .from('investor_filings')
-      .select('manager_id,period_end,filing_date,form,cik,accession,positions,options')
-      .order('period_end', { ascending: false })
-      .limit(100);
-    if (error || !data) return { investors: mergeFilings(roster, []), failed: true };
-    return { investors: mergeFilings(roster, data as FilingRow[]), failed: false };
+    // The newest two filings of EACH manager (the second is what the newest is compared with). One shared
+    // newest-first limit would let a manager with many filings push another off the end of the list.
+    const reads = await Promise.all(
+      roster.map((manager) =>
+        supabase
+          .from('investor_filings')
+          .select('manager_id,period_end,filing_date,form,cik,accession,positions,options')
+          .eq('manager_id', manager.id)
+          .order('period_end', { ascending: false })
+          .limit(2),
+      ),
+    );
+    if (reads.some((read) => read.error || !read.data)) return { investors: mergeFilings(roster, []), failed: true };
+    return { investors: mergeFilings(roster, reads.flatMap((read) => read.data as FilingRow[])), failed: false };
   } catch {
     return { investors: mergeFilings(roster, []), failed: true };
   }
+}
+
+/**
+ * The positions funds reported in their stored SEC filings, for anything that scores, explains or tells the AI a
+ * name is backed by a fund. Empty when nothing is stored or the read fails: then no fund claim is made anywhere.
+ */
+export async function getStoredFundMoves(): Promise<StoredFundMove[]> {
+  const { investors, failed } = await getInvestorsRead();
+  return failed ? [] : storedFundMoves(investors);
 }
 
 export async function getInvestorsLive(): Promise<Investor[]> {

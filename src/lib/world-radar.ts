@@ -219,6 +219,43 @@ export function getInvestorsForTheme(slug: string): Investor[] {
   return INVESTORS.filter((i) => i.themes.includes(slug));
 }
 
+/**
+ * One position a tracked fund reported in a stored SEC filing. The only fund evidence a score, a reason or the
+ * AI may use: the hand-typed list in content/investors is never one. It carries the quarter it is from.
+ */
+export interface StoredFundMove {
+  fund: string;
+  firm: string;
+  symbol: string;
+  action: InvestorAction;
+  /** The quarter the filing covers (YYYY-MM-DD). */
+  periodEnd: string;
+  filingDate: string;
+  form: string;
+}
+
+/** The positions of every manager whose newest filing was read from SEC. A hand-typed manager gives none. */
+export function storedFundMoves(investors: Investor[]): StoredFundMove[] {
+  const out: StoredFundMove[] = [];
+  for (const inv of investors) {
+    if (inv.source !== 'sec') continue;
+    for (const move of inv.moves) {
+      if (!move.symbol) continue;
+      out.push({ fund: inv.name, firm: inv.firm, symbol: move.symbol.toUpperCase(), action: move.action, periodEnd: inv.periodEnd, filingDate: inv.filingDate, form: inv.filingType });
+    }
+  }
+  return out;
+}
+
+const QUARTER_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "the quarter ended 30 Sep 2026", from a filing's period end. */
+export function quarterEnded(periodEnd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(periodEnd);
+  const month = m ? QUARTER_MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month ? `the quarter ended ${Number(m[3])} ${month} ${m[1]}` : 'a quarter we could not date';
+}
+
 /** Every disclosed move across tracked investors touching a symbol. */
 export function getMovesForSymbol(symbol: string): { investor: Investor; move: InvestorMove }[] {
   const out: { investor: Investor; move: InvestorMove }[] = [];

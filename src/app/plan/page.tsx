@@ -5,6 +5,7 @@ import { getDashboardData } from '@/lib/data';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getThemeCompanies } from '@/lib/world-radar';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
+import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 
@@ -26,6 +27,7 @@ export default async function PlanPage() {
   );
   const constraints = await getUserConstraints().catch(() => null);
   const companies = getThemeCompanies();
+  const fundMoves = await getStoredFundMoves();
   const groups = groupsBySymbol(data.tickers ?? []);
 
   // Real portfolio context so the plan is portfolio-aware, not just single-position: total open
@@ -46,7 +48,7 @@ export default async function PlanPage() {
     .slice(0, 80)
     .map((s) => {
       const company = companies.find((c) => c.symbol.toUpperCase() === s.symbol.toUpperCase());
-      const lifecycleStage = company ? stageFor(company, backingFor(company.symbol), s.score ?? 50) : undefined;
+      const lifecycleStage = company ? stageFor(company, backingFor(company.symbol, undefined, fundMoves), s.score ?? 50) : undefined;
       const dist = getOutcomeDistribution('momentum_recovery_v1', String(s.status));
       // Same-theme capital already deployed EXCLUDING this name (the guard adds this position on top).
       const theme = company?.theme;
