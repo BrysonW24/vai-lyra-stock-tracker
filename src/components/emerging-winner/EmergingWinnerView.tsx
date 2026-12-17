@@ -288,6 +288,18 @@ export function firstFailedGate(d: EmergingWinnerResult): EWGate | null {
   return gates.find((g) => g.verdict === 'block') ?? gates.find((g) => g.verdict !== 'pass') ?? null;
 }
 
+/** The model's own words for a name it has not typed yet; shown once for the list, never on each row. */
+function isUnclassified(archetype: string): boolean {
+  return archetype.startsWith('Unclassified');
+}
+
+/** What the ranking takes into account, in plain words. */
+const RANKED_BY_WORDS = [
+  'Ranked by priority: how close the name is to past winners, how sure the model is, the risk checks, how fresh its catalyst is and its place in your book.',
+  'Likeness to past winners is shown beside it.',
+].join(' ');
+const UNTYPED_WORDS = 'These names are not sorted into types yet, because the model that does it has not been trained.';
+
 /** One ranked name: a compact row that opens in place. A name the risk gates held back keeps a dashed edge and says the first gate it failed. */
 function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWinnerResult; name?: string; demo: boolean; open: boolean; onToggle: () => void }) {
   return (
@@ -305,7 +317,8 @@ function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWi
           <TickerLogo symbol={d.symbol} companyName={name} size={36} drawn />
           <span className="min-w-0 flex-1">
             <span className="block text-body font-semibold text-ink">{d.symbol}</span>
-            <span className="block break-words text-xs text-ink-3">{name ?? d.archetype}</span>
+            {/* An unassigned type is said once above the list, not on every row. */}
+            {name ?? (isUnclassified(d.archetype) ? null : d.archetype) ? <span className="block break-words text-xs text-ink-3">{name ?? d.archetype}</span> : null}
             {!d.surfaced && firstFailedGate(d) ? (
               <span className="block break-words text-xs text-ink-2">Failed the {firstFailedGate(d)?.label} gate</span>
             ) : null}
@@ -317,8 +330,10 @@ function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWi
             ) : null}
           </span>
           <span className="shrink-0 text-right">
-            <span className="block font-mono text-title font-bold tabular-nums text-ink">{Math.round(d.winner_similarity)}</span>
-            <span className="sr-only">likeness to past winners, out of 100</span>
+            {/* The list is in priority order, so the big number is the priority; likeness to past winners is the named second figure. */}
+            <span className="block font-mono text-title font-bold tabular-nums text-ink">{Math.round(d.priority_score)}</span>
+            <span className="block text-xs text-ink-3">priority</span>
+            <span className="block font-mono text-xs tabular-nums text-ink-3">likeness {Math.round(d.winner_similarity)}</span>
           </span>
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
@@ -455,6 +470,13 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
             note={passed === ranked.length ? 'All past the risk gates' : `${passed} past the risk gates, ${ranked.length - passed} held back`}
           />
         </section>
+      )}
+
+      {ranked.length > 0 && (
+        <div className="space-y-1 text-sub text-ink-2">
+          <p>{RANKED_BY_WORDS}</p>
+          {ranked.some((r) => isUnclassified(r.archetype)) ? <p>{UNTYPED_WORDS}</p> : null}
+        </div>
       )}
 
       {ranked.length === 0 && <p className="text-sub text-ink-2">No candidates in the current run.</p>}
