@@ -294,7 +294,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             onClick={() => setMore((open) => !open)}
             aria-expanded={more}
             aria-controls="simulation-more"
-            className="mt-1 min-h-11 text-left text-sm text-blue-info"
+            className="mt-1 min-h-11 min-w-11 text-left text-sm text-blue-info"
           >
             {more ? 'Less' : 'More'}
           </button>

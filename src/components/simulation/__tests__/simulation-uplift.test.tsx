@@ -38,6 +38,9 @@ describe('Simulation Lab uplift', () => {
     setUp();
     const more = screen.getByRole('button', { name: 'More' });
     expect(more.getAttribute('aria-expanded')).toBe('false');
+    // "More" is one short word: the box keeps a 44px tap both ways.
+    expect(more.className).toContain('min-h-11');
+    expect(more.className).toContain('min-w-11');
     const hidden = document.getElementById('simulation-more');
     expect(hidden?.className).toBe('hidden');
     for (const label of ['Available cash', 'Holding period (days)', 'Bull move (%)', 'Bear move (%)', 'Monthly target (%)', 'Number of months', 'Assumed win rate (%)']) {
