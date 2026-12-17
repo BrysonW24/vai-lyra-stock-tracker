@@ -32,10 +32,11 @@ export function TelegramOffer({ connected, preview, primary = true, summary }: {
   if (connected === null || hidden !== false) return null;
   if (connected) {
     if (!summary) return null;
+    // The alerts row says what the header and Notifications say for the same settings.
     const rows = [
-      ['Alerts on your names', summary.instant],
-      ['Daily summary', summary.daily],
-      ['Weekly review', summary.weekly],
+      ['Alerts', summary.alerts ?? (summary.instant ? 'On' : 'Off')],
+      ['Daily summary', summary.daily ? 'On' : 'Off'],
+      ['Weekly review', summary.weekly ? 'On' : 'Off'],
     ] as const;
     return (
       <section className="terminal-panel overflow-hidden rounded-panel">
@@ -47,10 +48,10 @@ export function TelegramOffer({ connected, preview, primary = true, summary }: {
           </div>
         </div>
         <dl>
-          {rows.map(([label, enabled]) => (
+          {rows.map(([label, value]) => (
             <div key={label} className="flex min-h-[52px] items-center justify-between gap-3 border-t border-line px-4">
               <dt className="text-body font-semibold text-ink">{label}</dt>
-              <dd className="text-body text-ink-2">{enabled ? 'On' : 'Off'}</dd>
+              <dd className="text-body text-ink-2">{value}</dd>
             </div>
           ))}
         </dl>

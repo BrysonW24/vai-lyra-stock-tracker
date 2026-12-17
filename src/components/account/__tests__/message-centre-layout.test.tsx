@@ -33,7 +33,7 @@ describe('Messages layout', () => {
     expect(container.querySelector('ul ul')).toBeNull();
     const tags = ['a', 'b', 'c', 'd'].map((id) => screen.getByText(`Message ${id}`).closest('summary')?.querySelector('.rounded-full')?.textContent ?? null);
     // A type centre.ts does not know reads "a Lyra alert": a real alert, so it is never called a test.
-    expect(tags).toEqual(['Scheduled', 'Rule', 'Test', null]);
+    expect(tags).toEqual(['On a schedule', 'From a rule', 'Test', null]);
     expect(screen.getByText('Why: schedule - your daily summary.')).toBeTruthy();
   });
 

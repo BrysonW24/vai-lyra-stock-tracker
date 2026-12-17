@@ -51,7 +51,9 @@ describe('/education', () => {
     const topic = EDUCATION_MODULES[3];
     await open({ module: topic.id });
     expect(rowNamed('All topics').open).toBe(true);
-    expect(screen.getByRole('heading', { level: 2, name: topic.title })).toBeTruthy();
+    // The topic opens on its short name; the long form is the label under it.
+    expect(screen.getByRole('heading', { level: 2, name: topic.title.replace(/\s*\(.*\)$/, '') })).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).toContain(topic.category);
   });
 
   it('leaves the topics row closed for a name that is not a topic', async () => {

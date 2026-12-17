@@ -81,8 +81,8 @@ describe('alert badge on a fresh load', () => {
   // This device's default is Quiet hours over Live; each row differs from it, so the badge must have read the account.
   it.each([
     ['muted', false, true, 'Alerts off', 'Alerts off - tap to turn them on'],
-    ['quiet', true, true, 'Alerts on', 'Alerts: Quiet hours, only the important ones - tap to change'],
-    ['custom', true, false, 'Alerts on', 'Alerts: On - tap to change'],
+    ['quiet', true, true, 'Alerts on', 'Alerts on, quiet 22:00 to 07:00, only the important ones - tap to change'],
+    ['custom', true, false, 'Alerts on', 'Alerts on - tap to change'],
   ])('shows the account\'s %s mode, not the device default, without the menu', async (alertMode, perStockPings, quietHoursEnabled, label, title) => {
     account = { perStockPings, alertMode, timezone: 'America/New_York', quietHoursEnabled };
     render(<AlertStatusBadge />);
@@ -135,7 +135,7 @@ describe('a neutral badge recovers and explains itself', () => {
     account = { perStockPings: true, alertMode: 'quiet', timezone: 'America/New_York' };
     render(<AlertStatusBadge />);
     const settled = () => screen.getByRole('button', { name: 'Alerts on' }).getAttribute('title');
-    await waitFor(() => expect(settled()).toBe('Alerts: Quiet hours, only the important ones - tap to change'));
+    await waitFor(() => expect(settled()).toBe('Alerts on, quiet 22:00 to 07:00, only the important ones - tap to change'));
     const fetchCount = () => (fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
     const afterFirst = fetchCount();
     // A focus straight away is throttled: no request.
@@ -149,7 +149,7 @@ describe('a neutral badge recovers and explains itself', () => {
     act(() => void window.dispatchEvent(new Event('focus')));
     await waitFor(() => expect((fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 20));
-    expect(settled()).toBe('Alerts: Quiet hours, only the important ones - tap to change');
+    expect(settled()).toBe('Alerts on, quiet 22:00 to 07:00, only the important ones - tap to change');
     expect(screen.queryByText('Alerts')).toBeNull();
   });
 

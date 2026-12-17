@@ -164,40 +164,60 @@ export async function POST(request: NextRequest) {
       if (currencyError) return NextResponse.json({ ok: false, error: 'Could not save your currency.' }, { status: 400 });
     }
 
+    // True when a first run met a saved mute, quiet, custom or briefs-only choice and left it as it was.
+    let keptAlertChoice = false;
     if (body.alerts) {
       const timezone = validTimezone(body.timezone);
       const namesOn = body.alerts.strongSetupAlerts || body.alerts.watchlistTriggerAlerts || body.alerts.portfolioRiskAlerts;
+      // What is already saved decides what a default may be written over. Sign-up creates this row itself
+      // (alert_mode 'balanced', frequency 'hourly'), so a row being there is NOT a choice: only a quiet, muted or
+      // custom mode, a mute, or briefs-only is. A row that cannot be read is said, never guessed at.
+      const savedRow = await supabase
+        .from('user_alert_preferences')
+        .select('alert_mode, mute_all, frequency')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (savedRow.error) {
+        return NextResponse.json({ ok: false, error: 'Your saved alert choices could not be read, so nothing was changed.' }, { status: 500 });
+      }
+      const saved = (savedRow.data ?? {}) as { alert_mode?: string | null; mute_all?: boolean | null; frequency?: string | null };
+      const choiceSaved = saved.mute_all === true || saved.alert_mode === 'quiet' || saved.alert_mode === 'muted' || saved.alert_mode === 'custom' || saved.frequency === 'briefings_only';
+      // Untouched: no row, or the sign-up row (frequency null or 'hourly'). A saved 'daily' or other frequency is the reader's.
+      const untouched = !choiceSaved && (!saved.frequency || saved.frequency === 'hourly');
+      keptAlertChoice = body.firstAlerts === true && choiceSaved;
+      const a = body.alerts;
       const { error: alertsError } = await supabase
         .from('user_alert_preferences')
         .upsert(
           {
             user_id: user.id,
             ...(timezone ? { timezone } : {}),
-            strong_setup_enabled: body.alerts.strongSetupAlerts,
-            portfolio_risk_enabled: body.alerts.portfolioRiskAlerts,
-            watchlist_trigger_enabled: body.alerts.watchlistTriggerAlerts,
+            strong_setup_enabled: a.strongSetupAlerts,
+            portfolio_risk_enabled: a.portfolioRiskAlerts,
+            watchlist_trigger_enabled: a.watchlistTriggerAlerts,
 
             // Left out when not sent: a second run on a browser that has not granted Push shows the
             // switch off by itself, and that must not be written over a saved "on".
-            ...(typeof body.alerts.pushEnabled === 'boolean' ? { push_enabled: body.alerts.pushEnabled } : {}),
+            ...(typeof a.pushEnabled === 'boolean' ? { push_enabled: a.pushEnabled } : {}),
             // One upsert records the mode and its switches. A network interruption must not leave
             // the dispatch router using an older mode while the screen says setup is finished.
-            ...(body.firstAlerts === true ? {
+            ...(body.firstAlerts === true ? (choiceSaved ? {} : {
               alert_mode: namesOn ? 'live' : 'muted',
               mute_all: !namesOn,
-            } : {
-              invalidation_enabled: body.alerts.signalInvalidationAlerts,
-              min_signal_score: body.alerts.minSignalScore ?? STRONG_SCORE,
-              paper_bot_alerts: body.alerts.paperBotAlerts,
-              order_approval_alerts: body.alerts.orderApprovalAlerts,
-              macro_alerts: body.alerts.macroAlerts,
-              theme_alerts: body.alerts.themeAlerts,
-              watchlist_movement_alerts: body.alerts.watchlistMovementAlerts,
-              portfolio_movement_alerts: body.alerts.portfolioMovementAlerts,
-              digest_enabled: Boolean(body.alerts.dailyDigest),
-              frequency: 'daily',
-              weekly_digest_enabled: true,
-              digest_time: body.alerts.digestTime || '08:00',
+            }) : {
+              invalidation_enabled: a.signalInvalidationAlerts,
+              paper_bot_alerts: a.paperBotAlerts,
+              order_approval_alerts: a.orderApprovalAlerts,
+              macro_alerts: a.macroAlerts,
+              theme_alerts: a.themeAlerts,
+              watchlist_movement_alerts: a.watchlistMovementAlerts,
+              portfolio_movement_alerts: a.portfolioMovementAlerts,
+              // Only what was sent is written. A default fills a key only for an untouched account (no row, or the sign-up row), and
+              // how often the reader hears from Lyra (frequency) and the weekly review are never this step's to change.
+              ...(typeof a.minSignalScore === 'number' ? { min_signal_score: a.minSignalScore } : untouched ? { min_signal_score: STRONG_SCORE } : {}),
+              ...(typeof a.dailyDigest === 'boolean' ? { digest_enabled: a.dailyDigest } : untouched ? { digest_enabled: false } : {}),
+              ...(typeof a.digestTime === 'string' && a.digestTime ? { digest_time: a.digestTime } : untouched ? { digest_time: '08:00' } : {}),
+              ...(untouched ? { frequency: 'daily', weekly_digest_enabled: true } : {}),
             }),
             updated_at: new Date().toISOString(),
           },
@@ -231,7 +251,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(keptAlertChoice ? { ok: true, keptAlertChoice: true } : { ok: true });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : 'Unknown error' },
