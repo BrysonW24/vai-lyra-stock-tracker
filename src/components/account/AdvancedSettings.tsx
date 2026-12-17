@@ -1,0 +1,181 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { BookOpen, KeyRound, ListChecks, Lock, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
+import { PageHeader, Sheet, fieldLabelClass, compactFieldClass } from '@/components/ScreenKitForms';
+import { ActRow } from '@/components/account/ActRow';
+import { TOUR_REPLAY_KEY } from '@/components/ProductTour';
+import { DEFAULT_LOCK, type LockSettings, hashPin, loadLock, saveLock } from '@/lib/account';
+import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { APP_VERSION } from '@/lib/version';
+
+const inputClass = compactFieldClass;
+
+/**
+ * Account > Advanced as account-advanced.html draws it: the rarely used things, each one row. Device
+ * lock opens a sheet with the same PIN fields, checks and words it had as a panel; the other rows go
+ * where the panel's links went, plus the tour and the release notes from the account menu.
+ */
+export function AdvancedSettings() {
+  const soloMode = !isSupabaseConfigured();
+  const [lock, setLock] = useState<LockSettings>(DEFAULT_LOCK);
+  const [open, setOpen] = useState(false);
+  const [pin, setPin] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [lockNote, setLockNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLock(loadLock());
+  }, []);
+
+  function close() {
+    setOpen(false);
+    setPin('');
+    setPinConfirm('');
+    setPinError(null);
+  }
+
+  async function enablePin() {
+    setPinError(null);
+    if (!/^\d{4,6}$/.test(pin)) {
+      setPinError('PIN must be 4-6 digits.');
+      return;
+    }
+    if (pin !== pinConfirm) {
+      setPinError('PINs do not match.');
+      return;
+    }
+    const pinHash = await hashPin(pin);
+    const next: LockSettings = { enabled: true, pinHash };
+    if (!saveLock(next)) {
+      setPinError('Could not save the PIN on this device. Check browser storage permissions.');
+      return;
+    }
+    setLock(next);
+    close();
+    setLockNote('Local lock enabled. You will be asked for this PIN when Lyra opens on this device.');
+    setTimeout(() => setLockNote(null), 4000);
+  }
+
+  function disablePin() {
+    const next: LockSettings = { enabled: false, pinHash: null };
+    if (!saveLock(next)) {
+      setPinError('Could not update the local lock. Check browser storage permissions.');
+      return;
+    }
+    setLock(next);
+    close();
+    setLockNote('Local lock removed.');
+    setTimeout(() => setLockNote(null), 3000);
+  }
+
+  /** As the account menu's Take the tour: Home opens the tour once when it next loads. The row is a link to Home. */
+  function markTour() {
+    try {
+      window.localStorage.setItem(TOUR_REPLAY_KEY, 'true');
+    } catch {
+      // The link still takes the reader Home if this device blocks storage.
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-xl space-y-2.5">
+      <PageHeader title="Advanced" sub="A lock for this browser, and the less used settings." />
+
+      <ListCard label="Advanced settings">
+        <ActRow
+          icon={Lock}
+          name="Device lock"
+          value={lock.enabled ? 'On' : 'Off'}
+          second="A light lock for this browser only."
+          expanded={open}
+          onClick={() => setOpen(true)}
+        />
+        <PlainRow name="Scan list and strategy rules" href="/settings" icon={ListChecks} chevron />
+      </ListCard>
+
+      <ListCard title="Help">
+        <PlainRow name="How Lyra works" href="/account/how-it-works" icon={BookOpen} group="learn" chevron />
+        <ActRow icon={Play} group="learn" name="Take the tour" href="/" onClick={markTour} />
+        <PlainRow name="Change my setup" href={CHANGE_SETUP_HREF} icon={RotateCcw} group="learn" chevron />
+        <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Sparkles} group="learn" chevron />
+      </ListCard>
+
+      {lockNote && (
+        <p role="status" className="terminal-panel rounded-panel border-positive/40 px-4 py-2 text-xs text-positive">
+          {lockNote}
+        </p>
+      )}
+
+      <Sheet open={open} title="Device lock" onClose={close}>
+        <div className="space-y-3">
+          <div className="text-sub text-ink-2">
+            <p>A light lock for this browser only.</p>
+            {soloMode ? <p>Not account-level security.</p> : <p>It is not how you sign in, and it is not account-level security.</p>}
+          </div>
+          {lock.enabled ? (
+            <Action quiet wide onClick={disablePin}>
+              Turn off PIN lock
+            </Action>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={fieldLabelClass} htmlFor="acct-pin">
+                    Set PIN
+                  </label>
+                  <input
+                    id="acct-pin"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    type="password"
+                    maxLength={6}
+                    className={inputClass}
+                    value={pin}
+                    placeholder="4-6 digits"
+                    onChange={(event) => setPin(event.target.value.replace(/\D/g, ''))}
+                  />
+                </div>
+                <div>
+                  <label className={fieldLabelClass} htmlFor="acct-pin-confirm">
+                    Confirm PIN
+                  </label>
+                  <input
+                    id="acct-pin-confirm"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    type="password"
+                    maxLength={6}
+                    className={inputClass}
+                    value={pinConfirm}
+                    placeholder="Repeat"
+                    onChange={(event) => setPinConfirm(event.target.value.replace(/\D/g, ''))}
+                  />
+                </div>
+              </div>
+              <Action block onClick={() => void enablePin()}>
+                <KeyRound aria-hidden size={18} /> Enable PIN lock
+              </Action>
+            </>
+          )}
+          {pinError && (
+            <p role="alert" className="text-xs text-negative">
+              {pinError}
+            </p>
+          )}
+          <details>
+            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">
+              More
+            </summary>
+            <p className="pb-1 text-xs leading-relaxed text-ink-2">
+              The PIN is stored as a one-way hash in this browser only. If you forget it, you can reset from the lock screen - that clears local data, it does not recover the PIN.
+            </p>
+          </details>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

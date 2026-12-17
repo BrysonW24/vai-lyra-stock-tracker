@@ -14,6 +14,7 @@ const LOOK = 'flex min-h-11 w-full items-center gap-3 py-2 text-left transition 
  */
 export function ActRow({
   name,
+  value,
   second,
   icon,
   group = 'desk',
@@ -25,6 +26,8 @@ export function ActRow({
   after,
 }: {
   name: string;
+  /** A short value at the end of the row ("On", "Off"), read out with the muted lines. */
+  value?: string;
   /** Muted lines under the name, one sentence to a line. */
   second?: string | string[];
   icon?: LucideIcon;
@@ -39,6 +42,7 @@ export function ActRow({
 }) {
   const nameId = useId();
   const secondId = useId();
+  const valueId = useId();
   const inside = (
     <>
       {icon ? <IconTile icon={icon} group={group} row /> : null}
@@ -57,13 +61,18 @@ export function ActRow({
           </span>
         ) : null}
       </span>
+      {value ? (
+        <span id={valueId} className="shrink-0 text-sm text-ink-3">
+          {value}
+        </span>
+      ) : null}
     </>
   );
-  const described = second ? secondId : undefined;
+  const described = [value ? valueId : null, second ? secondId : null].filter(Boolean).join(' ') || undefined;
   return (
     <li className="border-b border-line last:border-b-0">
       {href ? (
-        <a href={href} aria-labelledby={nameId} aria-describedby={described} className={LOOK}>
+        <a href={href} onClick={onClick} aria-labelledby={nameId} aria-describedby={described} className={LOOK}>
           {inside}
         </a>
       ) : (

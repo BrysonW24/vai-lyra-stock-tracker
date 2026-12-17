@@ -3,31 +3,27 @@
 import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Check, ClipboardPaste, Database, Download, Eye, KeyRound, Lock, ShieldCheck, Trash2, UserRound, UserX } from 'lucide-react';
+import { BrainCircuit, Check, ClipboardPaste, Database, Download, Eye, Trash2, UserRound, UserX } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
-  DEFAULT_LOCK,
   DEFAULT_PROFILE,
   REGIONS,
   type AiSettings,
   type AccountProfile,
-  type LockSettings,
   clearAllLocalData,
   CLEAR_LOCAL_LABEL,
-  hashPin,
   loadAi,
   loadAgent,
-  loadLock,
   loadProfile,
   saveAi,
   saveAgent,
-  saveLock,
   saveProfile,
   withoutAiKey,
 } from '@/lib/account';
 import { DELETE_ACCOUNT_PROMPT } from '@/lib/account-delete-prompt';
 import { KeepActivitySwitch } from '@/components/account/KeepActivitySwitch';
+import { AdvancedSettings } from '@/components/account/AdvancedSettings';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
@@ -113,6 +109,7 @@ const SECTION_HEADERS: Record<Exclude<SettingsSection, 'notifications'>, { title
 };
 
 export function AccountSettings({ section }: { section: SettingsSection }) {
+  if (section === 'advanced') return <AdvancedSettings />;
   if (section !== 'notifications') return <PersonalSettings section={section} />;
   const solo = !isSupabaseConfigured();
   return (
@@ -153,16 +150,12 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
           }
       : SECTION_HEADERS[section];
   const [profile, setProfile] = useState<AccountProfile>(DEFAULT_PROFILE);
-  const [lock, setLock] = useState<LockSettings>(DEFAULT_LOCK);
 
   const [profileSaved, setProfileSaved] = useState(false);
   const [aiSaved, setAiSaved] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
   const [profileProblems, setProfileProblems] = useState<{ name?: string | null; email?: string | null }>({});
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
-  const [pin, setPin] = useState('');
-  const [pinConfirm, setPinConfirm] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [botInterest, setBotInterest] = useState(false);
   const [agentActions, setAgentActions] = useState(false);
@@ -202,7 +195,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   useEffect(() => {
     setProfile(loadProfile());
     setAi(loadAi());
-    setLock(loadLock());
     setBotInterest(loadInterest().tradingBot);
     setAgentActions(loadAgent().actionsEnabled);
   }, []);
@@ -326,49 +318,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     }
   }
 
-  async function enablePin() {
-    setPinError(null);
-    if (!/^\d{4,6}$/.test(pin)) {
-      setPinError('PIN must be 4-6 digits.');
-      return;
-    }
-    if (pin !== pinConfirm) {
-      setPinError('PINs do not match.');
-      return;
-    }
-    const pinHash = await hashPin(pin);
-    const next: LockSettings = { enabled: true, pinHash };
-    if (!saveLock(next)) {
-      setPinError('Could not save the PIN on this device. Check browser storage permissions.');
-      return;
-    }
-    setLock(next);
-    setPin('');
-    setPinConfirm('');
-    setLockNote('Local lock enabled. You will be asked for this PIN when Lyra opens on this device.');
-    setTimeout(() => setLockNote(null), 4000);
-  }
-
-  function disablePin() {
-    const next: LockSettings = { enabled: false, pinHash: null };
-    if (!saveLock(next)) {
-      setPinError('Could not update the local lock. Check browser storage permissions.');
-      return;
-    }
-    setLock(next);
-    setPin('');
-    setPinConfirm('');
-    setPinError(null);
-    setLockNote('Local lock removed.');
-    setTimeout(() => setLockNote(null), 3000);
-  }
-
   function wipeEverything() {
     setClearOpen(false);
     clearAllLocalData();
     setProfile(DEFAULT_PROFILE);
     setAi(DEFAULT_AI);
-    setLock(DEFAULT_LOCK);
     setLockNote('All local data cleared.');
     setTimeout(() => setLockNote(null), 3000);
   }
@@ -497,69 +451,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         </Panel>
         )}
 
-        {section === 'advanced' && (
-        <Panel icon={Lock} title="Device lock" subtitle={
-            soloMode
-              ? 'A light lock for this browser only. Not account-level security.'
-              : 'A light lock for this browser only. It is not how you sign in, and it is not account-level security.'
-          }>
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs">
-              <ShieldCheck size={14} className={lock.enabled ? 'text-positive' : 'text-ink-3'} />
-              <span className={lock.enabled ? 'text-positive' : 'text-ink-3'}>
-                {lock.enabled ? 'PIN lock is ON for this device' : 'PIN lock is off'}
-              </span>
-            </div>
-
-            {lock.enabled ? (
-              <button type="button" onClick={disablePin} className="inline-flex items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15">
-                Turn off PIN lock
-              </button>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass} htmlFor="acct-pin">Set PIN</label>
-                    <input
-                      id="acct-pin"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      type="password"
-                      maxLength={6}
-                      className={inputClass}
-                      value={pin}
-                      placeholder="4-6 digits"
-                      onChange={(event) => setPin(event.target.value.replace(/\D/g, ''))}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass} htmlFor="acct-pin-confirm">Confirm PIN</label>
-                    <input
-                      id="acct-pin-confirm"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      type="password"
-                      maxLength={6}
-                      className={inputClass}
-                      value={pinConfirm}
-                      placeholder="Repeat"
-                      onChange={(event) => setPinConfirm(event.target.value.replace(/\D/g, ''))}
-                    />
-                  </div>
-                </div>
-                <Action block onClick={enablePin}>
-                  <KeyRound aria-hidden size={18} /> Enable PIN lock
-                </Action>
-              </>
-            )}
-
-            {pinError && <p className="text-xs text-negative">{pinError}</p>}
-            <p className="text-xs leading-relaxed text-ink-dim">
-              The PIN is stored as a one-way hash in this browser only. If you forget it, you can reset from the lock screen - that clears local data, it does not recover the PIN.
-            </p>
-          </div>
-        </Panel>
-        )}
 
         {section === 'ai' && !canChangeAiSettings && (
           <Panel icon={BrainCircuit} title="AI assistance" subtitle="">
