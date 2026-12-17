@@ -74,7 +74,7 @@ function champion(verdicts: EvidenceVerdict[]): EvidenceVerdict | undefined {
 function Chip({ colour, rgb, children }: { colour: string; rgb: string; children: React.ReactNode }) {
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-chip px-2.5 py-1 font-mono text-[11px]"
+      className="inline-flex items-center gap-1.5 rounded-chip px-2.5 py-1 font-mono text-xs"
       style={{ color: colour, border: `1px solid ${alpha(rgb, 0.32)}` }}
     >
       <span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: colour }} />
@@ -85,7 +85,7 @@ function Chip({ colour, rgb, children }: { colour: string; rgb: string; children
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-positive">{children}</p>
+    <p className="mb-1 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-positive">{children}</p>
   );
 }
 
@@ -457,7 +457,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
                 <Chip colour={C.challenger} rgb={R.challenger}>challenger {'·'} held</Chip>
                 <Chip colour={C.refuted} rgb={R.refuted}>reference {'·'} refuted</Chip>
               </div>
-              <p className="font-mono text-[11px] leading-relaxed text-ink-2">
+              <p className="font-mono text-xs leading-relaxed text-ink-2">
                 Research only {'–'} a resemblance score for a research queue. Never advice, never a price target.
                 The engine is not switched on; surfacing stays monitor + founder gated.
               </p>
@@ -480,7 +480,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
             .map((t) => (
               <div key={t.k} className="terminal-panel-soft rounded-cell p-3">
                 <div className="font-mono text-[19px] font-semibold tabular-nums text-ink">{t.v}</div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-ink-3">{t.k}</div>
+                <div className="mt-0.5 font-mono text-xs uppercase tracking-wide text-ink-3">{t.k}</div>
               </div>
             ))}
         </div>
@@ -490,14 +490,14 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
         <Eyebrow>The verdict {'–'} lift over chance, with uncertainty</Eyebrow>
         <div className="terminal-panel rounded-panel p-4">
           <VerdictChart verdicts={evidence.verdict} />
-          <div className="mt-3 flex flex-wrap gap-4 font-mono text-[11px] text-ink-2">
+          <div className="mt-3 flex flex-wrap gap-4 font-mono text-xs text-ink-2">
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.champion }} />champion</span>
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.challenger }} />challenger</span>
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.refuted }} />reference</span>
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full" style={{ background: C.nul }} />chance = 1.0{'×'}</span>
           </div>
         </div>
-        <p className="mt-2 font-mono text-[11px] leading-relaxed text-ink-2">
+        <p className="mt-2 font-mono text-xs leading-relaxed text-ink-2">
           Right of the chance line beats random selection. The champion clears 1.0 on both splits; both reference
           incumbents sit fully below it {'–'} their top picks contain fewer winners than random.
         </p>
@@ -514,7 +514,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
               <Eyebrow>Do the probabilities mean anything?</Eyebrow>
               <div className="terminal-panel rounded-panel p-4">
                 <CalibrationChart bins={calibSeries} />
-                {ch?.ece != null ? <p className="mt-2 font-mono text-[11px] text-ink-2">Reliability, holdout. ECE {ch.ece.toFixed(3)} {'–'} closer to the diagonal is better.</p> : null}
+                {ch?.ece != null ? <p className="mt-2 font-mono text-xs text-ink-2">Reliability, holdout. ECE {ch.ece.toFixed(3)} {'–'} closer to the diagonal is better.</p> : null}
               </div>
             </div>
           ) : null}
@@ -526,13 +526,13 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
           <Eyebrow>Regime honesty {'–'} precision quarter by quarter</Eyebrow>
           <div className="terminal-panel rounded-panel p-4">
             <CohortTimeline cohorts={evidence.cohorts} />
-            <div className="mt-3 flex flex-wrap gap-4 font-mono text-[11px] text-ink-2">
+            <div className="mt-3 flex flex-wrap gap-4 font-mono text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.nul, opacity: 0.55 }} />dev walk-forward</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.champion }} />one-shot holdout</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-[2px] w-3.5" style={{ background: C.refuted }} />chance at that quarter{"'"}s base rate</span>
             </div>
           </div>
-          <p className="mt-2 font-mono text-[11px] leading-relaxed text-ink-2">
+          <p className="mt-2 font-mono text-xs leading-relaxed text-ink-2">
             It beats its null in most quarters, but bear regimes stay thin {'–'} this is why surfacing is not earned yet.
           </p>
         </div>
@@ -543,15 +543,15 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
           <Eyebrow>What real data taught the model</Eyebrow>
           <div className="terminal-panel rounded-panel p-4">
             <WeightFlip weights={evidence.weights} />
-            <div className="mt-3 flex flex-wrap gap-4 font-mono text-[11px] text-ink-2">
+            <div className="mt-3 flex flex-wrap gap-4 font-mono text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.champion }} />learned {'·'} helps</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: C.refuted }} />learned {'·'} hurts</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rotate-45 border border-ink-3" />synthetic hypothesis</span>
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 border border-dashed border-ink-3" />0.00 {'·'} pipeline unbuilt</span>
             </div>
-            {evidence.weights.note ? <p className="mt-2 text-[11px] leading-relaxed text-ink-2">{evidence.weights.note}</p> : null}
+            {evidence.weights.note ? <p className="mt-2 text-xs leading-relaxed text-ink-2">{evidence.weights.note}</p> : null}
           </div>
-          <p className="mt-2 font-mono text-[11px] leading-relaxed text-ink-2">
+          <p className="mt-2 font-mono text-xs leading-relaxed text-ink-2">
             The two heaviest hand-designed bets flip negative on real 12-month doublers. Five domains sit at exactly
             zero {'–'} their pipelines are unbuilt, and the model refuses to pretend otherwise.
           </p>
@@ -563,7 +563,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
           <Eyebrow>How the number was earned</Eyebrow>
           <div className="terminal-panel rounded-panel p-4">
             <LeakageChart steps={evidence.leakage} />
-            <p className="mt-3 border-l-2 border-positive pl-3 font-mono text-[11px] leading-relaxed text-ink-2">
+            <p className="mt-3 border-l-2 border-positive pl-3 font-mono text-xs leading-relaxed text-ink-2">
               <strong className="text-ink">Standing rule:</strong> any lift above ~2{'×'} from this feature set
               triggers a mandatory leakage decomposition before the number is reported anywhere.
             </p>
@@ -581,7 +581,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
                   <span className="text-[13px] font-bold text-ink">{d.dimension}</span>
                   <span className="font-mono text-[24px] font-semibold" style={{ color: gradeColour(d.grade) }}>{d.grade}</span>
                 </div>
-                <p className="mt-2 text-[11.5px] leading-relaxed text-ink-2">{d.why}</p>
+                <p className="mt-2 text-xs leading-relaxed text-ink-2">{d.why}</p>
               </div>
             ))}
           </div>
@@ -610,7 +610,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
             ))}
           </div>
           <div className="mt-3 rounded-cell border border-positive/25 p-3" style={{ background: 'linear-gradient(135deg, rgb(var(--lyra-positive-rgb) / 0.09), rgb(var(--lyra-blue-rgb) / 0.07))' }}>
-            <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-positive">Definition of {'“'}arrived{'”'}</div>
+            <div className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-positive">Definition of {'“'}arrived{'”'}</div>
             <p className="text-[12.5px] leading-relaxed text-ink-2">
               Delisted-inclusive holdout: top-pick lift {'≥'} 3.0{'×'} (CI floor {'≥'} 2.0{'×'}) at a
               real ~3% base {'·'} worst quarter beats its null in {'≥'} 90% of quarters {'·'} ECE {'≤'} 0.03
@@ -627,13 +627,13 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
           <div className="terminal-panel rounded-panel p-4">
             {evidence.caveat ? <p className="text-[12px] leading-relaxed text-ink-2">{evidence.caveat}</p> : null}
             {evidence.deploymentRestatement ? (
-              <p className="mt-2 font-mono text-[11.5px] text-ink-2">
+              <p className="mt-2 font-mono text-xs text-ink-2">
                 Restated at a {fmtPct(evidence.deploymentRestatement.base, 0)} deployment base rate, top-pick precision
                 is {'≈'} {fmtPct(evidence.deploymentRestatement.precision)} {'–'} a research-queue edge, not a tradeable signal.
               </p>
             ) : null}
             {evidence.labelDiagnostics?.note ? (
-              <p className="mt-2 text-[11.5px] leading-relaxed text-ink-3">
+              <p className="mt-2 text-xs leading-relaxed text-ink-3">
                 {evidence.labelDiagnostics.note}
                 {evidence.labelDiagnostics.option4ExcludedStillListed != null && evidence.labelDiagnostics.option4ExcludedLiquidity != null
                   ? ` (excluded by still-listed: ${nf(evidence.labelDiagnostics.option4ExcludedStillListed)} · by liquidity: ${nf(evidence.labelDiagnostics.option4ExcludedLiquidity)})`
@@ -646,20 +646,20 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
                   type="button"
                   onClick={() => setShowPromotion((v) => !v)}
                   aria-expanded={showPromotion}
-                  className="flex w-full items-center justify-between px-3 py-2 text-left"
+                  className="flex min-h-11 w-full items-center justify-between px-3 py-2 text-left"
                 >
-                  <span className="text-[11.5px] font-medium text-ink">
+                  <span className="text-xs font-medium text-ink">
                     Promotion justification
                     {evidence.promotion.forcedOverFloor ? (
-                      <span className="ml-2 rounded-chip bg-accent-tint px-2 py-0.5 font-mono text-[9px] text-accent">forced over floor</span>
+                      <span className="ml-2 rounded-chip bg-accent-tint px-2 py-0.5 font-mono text-xs text-accent">forced over floor</span>
                     ) : null}
                   </span>
                   <ChevronDown size={13} className={`text-ink-3 transition-transform ${showPromotion ? 'rotate-180' : ''}`} />
                 </button>
                 {showPromotion ? (
                   <div className="border-t border-line px-3 py-2">
-                    <p className="text-[11.5px] leading-relaxed text-ink-2">{evidence.promotion.reason}</p>
-                    {evidence.promotion.promotedOver ? <p className="mt-1 font-mono text-[10px] text-ink-3">Promoted over: {evidence.promotion.promotedOver}</p> : null}
+                    <p className="text-xs leading-relaxed text-ink-2">{evidence.promotion.reason}</p>
+                    {evidence.promotion.promotedOver ? <p className="mt-1 font-mono text-xs text-ink-3">Promoted over: {evidence.promotion.promotedOver}</p> : null}
                   </div>
                 ) : null}
               </div>
@@ -671,7 +671,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
       {(corpus || evidence.evidenceDocs.length) ? (
         <div className="mt-4 border-t border-line pt-3">
           {corpus ? (
-            <p className="font-mono text-[10px] text-ink-3">
+            <p className="font-mono text-xs text-ink-3">
               {[
                 corpus.sha256 ? `corpus ${corpus.sha256.slice(0, 12)}` : null,
                 corpus.rows != null ? `${nf(corpus.rows)} rows` : null,
@@ -683,7 +683,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
           {evidence.evidenceDocs.length ? (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {evidence.evidenceDocs.map((d) => (
-                <code key={d} className="rounded bg-well px-1.5 py-0.5 font-mono text-[9px] text-ink-3">{d}</code>
+                <code key={d} className="rounded bg-well px-1.5 py-0.5 font-mono text-xs text-ink-3">{d}</code>
               ))}
             </div>
           ) : null}
