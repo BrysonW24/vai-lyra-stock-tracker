@@ -1235,18 +1235,17 @@
   {
    "id": "B37",
    "screen": "/paper-bot",
-   "component": "src/components/paper-bot/PaperAccountPanel.tsx:213-233 (Win Rate, Realised, Expectancy); PaperBotStrip.tsx:69",
+   "component": "src/components/paper-bot/PaperAccountPanel.tsx:213-233 (Win Rate, Realised, Expectancy); the old Home strip (PaperBotStrip.tsx) that drew it was retired and Home's Practice trading card shows no win rate",
    "loader_or_api": "paper-account-store.ts:120-131 computeTradeAnalytics over closed P/Ls; persisted: paper-account-repo.ts:321-325 one entry per paper_trades row",
    "writer": "persistCloseIfAuthed paper-account-repo.ts:249-276; in-memory closePaperPosition store.ts:86-105",
    "outside_source": "Scan close at close time",
    "unit_currency": "Percent; '$' amounts",
    "max_age_and_labelled": "n/a",
-   "missing_stale_failed_behaviour": "Panel hidden with 0 closed trades; strip shows '-'",
+   "missing_stale_failed_behaviour": "Panel hidden with 0 closed trades",
    "status": "BROKEN",
    "evidence": "(1) Persisted close ignores the exit fee (_exitFee unused, repo.ts:249,270) while the in-memory close subtracts it (store.ts:91), and the close flag message is built from the in-memory figure (paper-bot.ts:230-235). Input: 10 @ $100 fee $1, close @ $110 fee $1.10 -> message 'realised +97.9', panel Realised '+$99'. (2) Persisted win rate counts each BUY row as a trade: buys 1 @ 100, 1 @ 120, 1 @ 80, close @ 105 -> rows +5, -15, +25 -> 'Win rate 66.67%' over 3 trades; in-memory (averaged) -> 1 trade, 100%. (3) Break-even trades count as losses (p <= 0, store.ts:123).",
    "files": [
     "src/components/paper-bot/PaperAccountPanel.tsx",
-    "src/components/paper-bot/PaperBotStrip.tsx",
     "src/lib/trading/paper-account-store.ts",
     "src/lib/trading/paper-account-repo.ts"
    ]
