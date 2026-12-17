@@ -65,6 +65,7 @@ const other = demoDashboardData.signals[1] as SignalRow;
 interface Reply {
   ok: boolean;
   text?: string;
+  link?: { href: string; label: string };
   reason?: string;
   rows?: Array<{ symbol: string; score: number }>;
   figuresOnly?: boolean;
@@ -417,7 +418,7 @@ describe('POST /api/ai/chat with the free pool', () => {
     mocks.constraints = null;
     expect(reply.action).toBeUndefined();
     expect(reply.text).toContain("Your currency isn't set");
-    expect(reply.text).toContain('/onboarding?beat=capital&only=1');
+    expect(reply.link).toEqual({ href: '/onboarding?beat=capital&only=1', label: 'Set your currency' });
   });
 
   it('puts the typed share count and price on the card, whatever the quote says', async () => {

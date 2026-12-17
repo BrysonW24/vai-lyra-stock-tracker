@@ -39,13 +39,16 @@ const money = (value: number, currency: string) => (currency ? formatCurrency(va
 /** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
 export const MEASURED_WIN_RATE_PCT = 50;
 type ScenarioSortKey = 'move' | 'result' | 'money' | 'percent';
-/** A scenario's end in words, as the mockup's rows say it. */
 /** Said against THIS trade's stop and target, never the scenario's own wording: "at" only where the move is the trade's. */
-function scenarioWords(move: number, stopPct: number, targetPct: number): string {
+export function scenarioWords(move: number, stopPct: number, targetPct: number): string {
   const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   if (targetPct > 0 && move >= targetPct) return same(move, targetPct) ? 'at the target' : 'past the target';
   if (stopPct > 0 && move <= -stopPct) return same(move, -stopPct) ? 'at the stop' : 'past the stop';
-  return 'between them';
+  // Nothing to be between: no stop or target set says nothing rather than a vague "between them".
+  if (stopPct > 0 && targetPct > 0) return 'between them';
+  if (targetPct > 0) return 'short of the target';
+  if (stopPct > 0) return 'above the stop';
+  return '';
 }
 const SCENARIO_HEADING = 'px-3 py-2 [&_button]:!min-h-[44px] [&_button]:!text-[12px]';
 
@@ -407,7 +410,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
                                     : 'border-line-strong bg-panel text-ink-3',
                               ].join(' ')}
                             >
-                              {scenarioWords(s.priceMove, stopPercent, targetPercent)}
+                              {scenarioWords(s.priceMove, stopPercent, targetPercent) || '-'}
                             </span>
                           </td>
                         </tr>

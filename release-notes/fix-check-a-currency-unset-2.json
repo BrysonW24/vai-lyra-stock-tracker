@@ -1,0 +1,8 @@
+{
+  "title": "Setting your currency is one tap away",
+  "highlights": [
+    "When a trade cannot be logged because no currency is saved, the chat now says so and gives a Set your currency link.",
+    "Scenario rows say nothing instead of between them when no stop or target is set."
+  ],
+  "bump": "patch"
+}
