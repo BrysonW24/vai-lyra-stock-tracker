@@ -68,6 +68,69 @@ export interface TickerIntelProps {
   pageMode: 'demo' | 'solo' | 'supabase';
 }
 
+/** The next earnings date for a name, as the ticker page has always drawn it: live rows, chipped sample rows on the demo tour only, and a plain line for each state that is neither. */
+export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbol: string; events: CalendarEvent[]; eventsSource: TickerIntelProps['eventsSource']; pageMode: TickerIntelProps['pageMode'] }) {
+  const showSample = pageMode === 'demo';
+  const showEvents = eventsSource === 'live' || (showSample && eventsSource === 'sample');
+  const { nextEarnings, lastEarnings } = earningsFor(symbol, events);
+  return (
+    <div className="rounded-cell border border-line-strong bg-panel p-2.5">
+      <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+        <CalendarClock size={12} /> Next catalyst
+        {showEvents && eventsSource === 'sample' ? <SampleChip /> : null}
+      </p>
+      {eventsSource === 'unavailable' ? <CardLoadFailure message="Earnings calendar did not load." /> : !showEvents ? (
+        <p className="mt-1 text-[11px] leading-snug text-ink-3">
+          Live earnings calendar not connected - no date is shown rather than a sample one.
+        </p>
+      ) : nextEarnings ? (
+        <p className="mt-1 text-[11px] leading-snug text-ink-title">
+          {nextEarnings.title} - {nextEarnings.date}{' '}
+          <span className="text-ink-3">
+            ({daysFromToday(nextEarnings.date) === 0 ? 'today' : `in ${daysFromToday(nextEarnings.date)}d`})
+          </span>
+        </p>
+      ) : lastEarnings ? (
+        <p className="mt-1 text-[11px] leading-snug text-ink-2">
+          Last reported: {lastEarnings.title} - {lastEarnings.date}{' '}
+          <span className="text-ink-3">({Math.abs(daysFromToday(lastEarnings.date))}d ago)</span>
+        </p>
+      ) : (
+        // Name the window and where the dates come from: a bare "no scheduled earnings" read as wrong
+        // for a name that reports on a known cycle (row 426, V4-032).
+        <p className="mt-1 text-[11px] leading-snug text-ink-3">
+          No earnings date for {symbol} in the next {CALENDAR_AHEAD_DAYS} days of the calendar.{' '}
+          <Link prefetch={false} href="/calendar" className={`text-accent underline underline-offset-2 ${TAP_INLINE}`}>
+            Open the calendar
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The next and the last reported earnings for a name from the calendar's events. */
+export function earningsFor(symbol: string, events: CalendarEvent[]): { nextEarnings: CalendarEvent | null; lastEarnings: CalendarEvent | null } {
+  const earnings = events.filter((e) => e.type === 'earnings' && e.ticker === symbol);
+  const upcoming = earnings.filter((e) => daysFromToday(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date));
+  const past = earnings.filter((e) => daysFromToday(e.date) < 0).sort((a, b) => b.date.localeCompare(a.date));
+  return { nextEarnings: upcoming[0] ?? null, lastEarnings: past[0] ?? null };
+}
+
+/** The one line under "Next earnings" on the More about screen. */
+export function earningsLine(symbol: string, events: CalendarEvent[], eventsSource: TickerIntelProps['eventsSource'], pageMode: TickerIntelProps['pageMode']): string {
+  if (eventsSource === 'unavailable') return 'Did not load';
+  const showEvents = eventsSource === 'live' || (pageMode === 'demo' && eventsSource === 'sample');
+  if (!showEvents) return 'Calendar not connected';
+  const { nextEarnings, lastEarnings } = earningsFor(symbol, events);
+  if (nextEarnings) {
+    const days = daysFromToday(nextEarnings.date);
+    return `${nextEarnings.date} (${days === 0 ? 'today' : `in ${days}d`})`;
+  }
+  if (lastEarnings) return `Last reported ${lastEarnings.date} (${Math.abs(daysFromToday(lastEarnings.date))}d ago)`;
+  return `No earnings date in the next ${CALENDAR_AHEAD_DAYS} days`;
+}
+
 /**
  * Ticker insights - the per-name catalyst + intelligence layer. The momentum read is always
  * real (computed from the signal the scanner produced). News and earnings follow the honesty
@@ -79,18 +142,11 @@ export interface TickerIntelProps {
 export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSource, pageMode }: TickerIntelProps) {
   const showSample = pageMode === 'demo';
   const showNews = newsSource === 'live' || (showSample && newsSource === 'sample');
-  const showEvents = eventsSource === 'live' || (showSample && eventsSource === 'sample');
 
   const tickerNews = news
     .filter((item) => item.tickers.includes(signal.symbol))
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, 3);
-
-  const earnings = events.filter((e) => e.type === 'earnings' && e.ticker === signal.symbol);
-  const upcoming = earnings.filter((e) => daysFromToday(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date));
-  const past = earnings.filter((e) => daysFromToday(e.date) < 0).sort((a, b) => b.date.localeCompare(a.date));
-  const nextEarnings = upcoming[0] ?? null;
-  const lastEarnings = past[0] ?? null;
 
   return (
     <section className="terminal-panel flex flex-col gap-3 rounded-panel p-3">
@@ -107,39 +163,7 @@ export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSo
         <p className="mt-1 text-[11px] leading-snug text-ink-title">{momentumRead(signal)}</p>
       </div>
 
-      {/* Earnings / catalyst - live rows or (demo tour only) chipped sample rows */}
-      <div className="rounded-cell border border-line-strong bg-panel p-2.5">
-        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
-          <CalendarClock size={12} /> Next catalyst
-          {showEvents && eventsSource === 'sample' ? <SampleChip /> : null}
-        </p>
-        {eventsSource === 'unavailable' ? <CardLoadFailure message="Earnings calendar did not load." /> : !showEvents ? (
-          <p className="mt-1 text-[11px] leading-snug text-ink-3">
-            Live earnings calendar not connected - no date is shown rather than a sample one.
-          </p>
-        ) : nextEarnings ? (
-          <p className="mt-1 text-[11px] leading-snug text-ink-title">
-            {nextEarnings.title} - {nextEarnings.date}{' '}
-            <span className="text-ink-3">
-              ({daysFromToday(nextEarnings.date) === 0 ? 'today' : `in ${daysFromToday(nextEarnings.date)}d`})
-            </span>
-          </p>
-        ) : lastEarnings ? (
-          <p className="mt-1 text-[11px] leading-snug text-ink-2">
-            Last reported: {lastEarnings.title} - {lastEarnings.date}{' '}
-            <span className="text-ink-3">({Math.abs(daysFromToday(lastEarnings.date))}d ago)</span>
-          </p>
-        ) : (
-          // Name the window and where the dates come from: a bare "no scheduled earnings" read as wrong
-          // for a name that reports on a known cycle (row 426, V4-032).
-          <p className="mt-1 text-[11px] leading-snug text-ink-3">
-            No earnings date for {signal.symbol} in the next {CALENDAR_AHEAD_DAYS} days of the calendar.{' '}
-            <Link prefetch={false} href="/calendar" className={`text-accent underline underline-offset-2 ${TAP_INLINE}`}>
-              Open the calendar
-            </Link>
-          </p>
-        )}
-      </div>
+      <NextCatalyst symbol={signal.symbol} events={events} eventsSource={eventsSource} pageMode={pageMode} />
 
       {/* News & intelligence - live rows or (demo tour only) chipped sample rows */}
       <div className="flex-1">

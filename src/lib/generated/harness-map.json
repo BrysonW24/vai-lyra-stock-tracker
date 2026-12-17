@@ -836,7 +836,8 @@
         "src/lib/sentences.ts",
         "src/lib/group-names.ts",
         "src/lib/how-it-works-links.ts",
-        "src/lib/ticker-screen.ts"
+        "src/lib/ticker-screen.ts",
+        "src/lib/ticker-more.ts"
       ],
       "chains": [
         "ux-surface"
