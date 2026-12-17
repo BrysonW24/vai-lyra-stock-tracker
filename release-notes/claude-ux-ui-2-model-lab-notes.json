@@ -1,9 +1,0 @@
-{
-  "title": "Model Lab: Back returns to the question",
-  "highlights": [
-    "Previous runs and Models and methods now open as their own steps, so the phone's back gesture returns to the question instead of leaving the page.",
-    "Both pages show the Built, not switched on notice.",
-    "The illustrative and scope chips on a run are now 12px, and the question sits in the middle of a wide screen."
-  ],
-  "bump": "patch"
-}
