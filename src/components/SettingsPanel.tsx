@@ -6,7 +6,6 @@ import { KeyRound, SlidersHorizontal } from 'lucide-react';
 import { pageTitleClass } from '@/lib/ui';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
-import { scanTimeframe } from '@/lib/format';
 import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
 
 interface SettingsPanelProps {
@@ -27,17 +26,6 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   // The scan reads names that are both active and switched on for it - the count the worker reports.
   const unscanned = data.tickers.filter((ticker) => ticker.isActive && ticker.scanEnabled === false).length;
   const enabled = data.tickers.length - paused - unscanned;
-  const rules = [
-    ['Strong setup threshold', data.thresholds.alert],
-    ['Watchlist threshold', data.thresholds.watchlist],
-    ['Signal change threshold', data.thresholds.signalChange],
-    ['Default timeframe', scanTimeframe(data)],
-    ['RSI period', 14],
-    ['MACD', '12 / 26 / 9'],
-    ['SMA stack', '20 / 50 / 200'],
-    ['Volume minimum', '0.8x'],
-  ];
-
   return (
     <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="terminal-panel overflow-hidden">
@@ -99,20 +87,6 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
             </Link>
             .
           </p>
-        </div>
-
-        <div className="terminal-panel overflow-hidden">
-          <div className="border-b border-line px-3 py-2">
-            <h2 className="text-body font-semibold text-ink">Strategy rules</h2>
-          </div>
-          <div className="divide-y divide-line">
-            {rules.map(([label, value]) => (
-              <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs" key={label}>
-                <span className="text-ink-3">{label}</span>
-                <span className="font-mono text-ink">{value}</span>
-              </div>
-            ))}
-          </div>
         </div>
       </aside>
     </section>
