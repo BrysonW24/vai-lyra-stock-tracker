@@ -1,5 +1,7 @@
 'use client';
 
+import { WhyItScored, type StatusRecord } from '@/components/radar/WhyItScored';
+import type { TrackRecordGroup } from '@/lib/track-record';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Action, GroupLabel, HeadlineFigure, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
@@ -149,6 +151,19 @@ export function RadarList({
   const [sort, setSort] = useState<Sort>('score');
   const [all, setAll] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // How names with the same status did before: read once, when the first name is opened, never on load.
+  const [record, setRecord] = useState<StatusRecord | null>(null);
+  const readRecord = () => {
+    if (record) return;
+    setRecord({ kind: 'loading' });
+    fetch('/api/track-record')
+      .then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error(`track record ${reply.status}`))))
+      .then((json: { demo?: boolean; provenance?: string; groups?: TrackRecordGroup[]; window?: { to: string } | null }) => {
+        if (!json || !Array.isArray(json.groups)) throw new Error('track record unreadable');
+        setRecord({ kind: 'ready', measured: json.provenance === 'measured' && !json.demo, groups: json.groups, to: json.window?.to ?? null });
+      })
+      .catch(() => setRecord({ kind: 'error' }));
+  };
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
   // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.
   const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
@@ -232,25 +247,30 @@ export function RadarList({
             </>
           ) : (
             <>
-              <ListCard>
-                {visible.map((signal) => (
-                  <TickerRow
-                    key={signal.symbol}
-                    symbol={signal.symbol}
-                    company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
-                    score={signal.score}
-                    href={`/tickers/${signal.symbol}`}
-                    // Not prefetched: a name from the reader's own lists stays off the network until they open it.
-                    prefetch={false}
-                    note={
-                      <>
-                        {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
-                        {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) ? <span className="text-xs font-medium text-ink-2">Under US$5</span> : null}
-                      </>
-                    }
-                  />
-                ))}
-              </ListCard>
+              {/* A tap on a row's opener asks for the track record once; nothing is read before. */}
+              <div onClickCapture={(event) => (event.target as HTMLElement).closest('button[aria-expanded]') && readRecord()}>
+                <ListCard>
+                  {visible.map((signal) => (
+                    <TickerRow
+                      key={signal.symbol}
+                      symbol={signal.symbol}
+                      company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
+                      score={signal.score}
+                      href={`/tickers/${signal.symbol}`}
+                      // Not prefetched: a name from the reader's own lists stays off the network until they open it.
+                      prefetch={false}
+                      opened={<WhyItScored signal={signal} record={record} />}
+                      openLabel={`Why ${signal.symbol} scored ${signal.score}`}
+                      note={
+                        <>
+                          {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
+                          {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) ? <span className="text-xs font-medium text-ink-2">Under US$5</span> : null}
+                        </>
+                      }
+                    />
+                  ))}
+                </ListCard>
+              </div>
               <div className="space-y-2">
                 <Action quiet wide onClick={() => setSheetOpen(true)}>
                   Filter and sort
