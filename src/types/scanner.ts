@@ -263,7 +263,8 @@ export interface DashboardData {
   generatedFrom: 'supabase' | 'demo';
   /** The day's exchange rate, the account currency and cash behind the book total - the same on every surface (row 297). */
   fx?: import('@/lib/portfolio-totals').FxRates | null;
-  baseCurrency?: string;
+  /** The currency the reader saved; null when signed in with none saved (never assumed to be US dollars). */
+  baseCurrency?: string | null;
   cashAvailable?: number;
   /**
    * Explicit render mode so surfaces stop re-deriving Solo from isSupabaseConfigured() alone

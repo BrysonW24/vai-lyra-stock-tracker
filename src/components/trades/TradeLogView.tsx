@@ -1,6 +1,6 @@
 'use client';
 
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { dayLabel } from '@/lib/local-day';
 import { BookOpen } from 'lucide-react';
 import { Action, IconTile, Tag, TextAction } from '@/components/ScreenKit';
@@ -36,7 +36,7 @@ interface TradeLog {
   traded_on?: string;
   /** A brokerage fee the reader typed; already inside cash_delta. */
   fee?: number;
-  /** What the trade was priced in. Null on rows from before migration 027, which were USD. */
+  /** What the trade was priced in. Null on rows from before migration 027: the live database holds no account trade logs, so none is read as dollars. */
   currency?: string | null;
   /** Device trades: what the trade moved the saved cash by, in the cash's currency, and the rate used. Null = left alone. */
   cash_moved?: number | null;
@@ -53,9 +53,9 @@ function cashLine(log: TradeLog, currency: string): string | null {
   return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
 }
 
-/** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
+/** A trade with no saved currency takes its listing's (.AX is AUD, a plain US symbol USD); any other name is 'unknown' and its amounts show as plain numbers. */
 function currencyOfTrade(log: TradeLog): string {
-  return log.currency ?? (log.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? currencyForSymbol(log.symbol) : 'USD');
+  return tradeCurrency(log.symbol, log.currency);
 }
 
 function tradeAmount(amount: number, code: string): string {
