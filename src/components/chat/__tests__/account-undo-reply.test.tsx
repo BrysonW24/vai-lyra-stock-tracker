@@ -25,7 +25,11 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === '/api/ai/status') return reply({ hostedOpenAi: false, hostedOpenAiModel: '', sharedGoogle: false });
     if (url === '/api/ai/chat') return reply({ ok: true, text: 'I can log that.', action: { type: 'log_trade', symbol: 'NVDA', side: 'buy', notional: 5000 } });
-    if (url === '/api/trades' && init?.method === 'DELETE') return reply(undoReply.body, undoReply.status);
+    if (url === '/api/trades' && init?.method === 'DELETE') {
+      if (undoReply.body === 'no reply') throw new TypeError('Failed to fetch');
+      if (undoReply.body === 'unreadable') return { ok: false, status: undoReply.status, json: async () => { throw new SyntaxError('Unexpected token <'); } };
+      return reply(undoReply.body, undoReply.status);
+    }
     return reply({ ok: true, data: { id: 't1' } });
   });
 });
@@ -69,4 +73,15 @@ it('marks it undone with no note when the reply has none', async () => {
   await logThenUndo();
   const undone = await screen.findByText(/^Undone\. The NVDA trade is reversed\./);
   expect(undone.textContent).toBe('Undone. The NVDA trade is reversed.');
+});
+
+it.each([
+  ['an unreadable reply', 'unreadable'],
+  ['no reply at all', 'no reply'],
+])('with %s, says Lyra could not confirm the undo, never that nothing was changed', async (_case, body) => {
+  undoReply = { body, status: 502 };
+  await logThenUndo();
+  expect(await screen.findByText(/Lyra couldn't confirm the undo\. Check your trade log\./)).toBeTruthy();
+  expect(screen.queryByText(/[Nn]othing was (changed|undone)/)).toBeNull();
+  expect(screen.queryByText(/^Undone\./)).toBeNull();
 });

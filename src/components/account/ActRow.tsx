@@ -1,8 +1,8 @@
 'use client';
 
 import { useId, type ReactNode, type Ref } from 'react';
-import type { LucideIcon } from 'lucide-react';
-import { IconTile, type TileGroup } from '@/components/ScreenKit';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ICON, IconTile, type TileGroup } from '@/components/ScreenKit';
 
 const LOOK = 'flex min-h-11 w-full items-center gap-3 py-2 text-left transition hover:bg-panel disabled:opacity-40';
 
@@ -14,6 +14,7 @@ const LOOK = 'flex min-h-11 w-full items-center gap-3 py-2 text-left transition 
  */
 export function ActRow({
   name,
+  value,
   second,
   icon,
   group = 'desk',
@@ -22,9 +23,12 @@ export function ActRow({
   buttonRef,
   expanded,
   disabled,
+  chevron,
   after,
 }: {
   name: string;
+  /** A short value at the end of the row ("On", "Off"), read out with the muted lines. */
+  value?: string;
   /** Muted lines under the name, one sentence to a line. */
   second?: string | string[];
   icon?: LucideIcon;
@@ -35,10 +39,13 @@ export function ActRow({
   buttonRef?: Ref<HTMLButtonElement>;
   expanded?: boolean;
   disabled?: boolean;
+  /** The menu rows' chevron, for a row that opens a sheet or another screen. */
+  chevron?: boolean;
   after?: ReactNode;
 }) {
   const nameId = useId();
   const secondId = useId();
+  const valueId = useId();
   const inside = (
     <>
       {icon ? <IconTile icon={icon} group={group} row /> : null}
@@ -57,13 +64,19 @@ export function ActRow({
           </span>
         ) : null}
       </span>
+      {value ? (
+        <span id={valueId} className="shrink-0 text-sm text-ink-3">
+          {value}
+        </span>
+      ) : null}
+      {chevron ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
     </>
   );
-  const described = second ? secondId : undefined;
+  const described = [value ? valueId : null, second ? secondId : null].filter(Boolean).join(' ') || undefined;
   return (
     <li className="border-b border-line last:border-b-0">
       {href ? (
-        <a href={href} aria-labelledby={nameId} aria-describedby={described} className={LOOK}>
+        <a href={href} onClick={onClick} aria-labelledby={nameId} aria-describedby={described} className={LOOK}>
           {inside}
         </a>
       ) : (

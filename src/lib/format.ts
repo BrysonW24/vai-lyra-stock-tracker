@@ -47,6 +47,8 @@ export function formatCurrency(value: number, currency = 'USD'): string {
     return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
   }
 
+  // No currency (the reader has saved none, or a book is empty): a plain number, never a guessed sign.
+  if (!currency) return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
   return value.toLocaleString('en-US', {
     style: 'currency',
     currency,

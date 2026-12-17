@@ -2,12 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
 
+const saved = vi.hoisted(() => ({ currency: 'USD' as string | null }));
 const rpc = vi.hoisted(() => vi.fn(async (_name: string, _args: Record<string, unknown>) => ({ data: { id: 'log-1' }, error: null })));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { symbol: 'NVDA' } }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { symbol: 'NVDA', base_currency: saved.currency } }) }) }) }),
     rpc,
   }),
   createSupabaseServiceClient: () => null,
@@ -24,7 +25,19 @@ const post = async (body: Record<string, unknown>) =>
   (await (await POST({ json: async () => ({ side: 'buy', symbol: 'NVDA', ...body }) } as unknown as NextRequest)).json()) as { ok: boolean };
 
 describe('POST /api/trades', () => {
-  beforeEach(() => rpc.mockClear());
+  beforeEach(() => {
+    rpc.mockClear();
+    saved.currency = 'USD';
+  });
+
+  it('declines a trade, and links to setting it, when the reader has saved no currency', async () => {
+    saved.currency = null;
+    const res = (await post({ notional: 500 })) as { ok: boolean; error?: string; code?: string };
+    expect(res.ok).toBe(false);
+    expect(res.code).toBe('currency_not_set');
+    expect(res.error).toContain('/onboarding?beat=capital&only=1');
+    expect(rpc).not.toHaveBeenCalled();
+  });
 
   it('logs the typed count and price, and their product as the amount', async () => {
     expect((await post({ notional: 1, shares: 10, price: 180 })).ok).toBe(true);

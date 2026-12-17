@@ -18,7 +18,7 @@ describe('/intelligence counts and times', () => {
   it('says what the story figure counts and what each name\'s count is', () => {
     const feed = [item({}), item({ id: 'b', headline: 'Another', tickers: [] })];
     render(<IntelligenceFeed source="live" feed={feed} hypeMap={{ NVDA: { ticker: 'NVDA', recentCount: 531, computedAt: '2026-12-16T10:00:00Z' } }} />);
-    expect(screen.getByText(/The newest 2, 1 tagged to the names in them/)).toBeTruthy();
+    expect(screen.getByText(/The newest 2, from .*; 1 tagged to the names in them; Not the per-name counts, which cover 7 days/)).toBeTruthy();
     expect(screen.getByText('531')).toBeTruthy();
     expect(screen.getByText(/Relevant stories in the last news read \(.*16 Dec\), covering 7 days/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/rising|cooling|hype/i);

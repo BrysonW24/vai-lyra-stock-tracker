@@ -77,7 +77,10 @@ def standing(repo: Any, timeframe: str, user_id: str, now: datetime) -> str | No
     if not target or target <= 0:
         return None
     account = _rows(client.table("profiles").select("base_currency").eq("id", user_id).limit(1))
-    base = str((account[0].get("base_currency") if account else None) or "USD").upper()
+    base = str((account[0].get("base_currency") if account else None) or "").upper()
+    if not base:
+        # No saved currency: the goal figure is given as written, never as US dollars, and nothing is compared with it.
+        return f"Your goal: {target:,.0f} (your currency is not set, so no total is compared with it)."
     goal = _amount(target, base)
 
     held = _holdings_value(repo, timeframe, user_id, base, now)

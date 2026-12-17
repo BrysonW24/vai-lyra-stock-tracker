@@ -15,13 +15,15 @@ import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from
 import { loadOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { bookTotals } from '@/lib/portfolio-totals';
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { buildTodayLines, reportPortfolioActions } from '@/lib/today';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { DashboardData } from '@/types/scanner';
 
 export interface TodayProfile {
-  baseCurrency: string;
+  /** Null when the reader has saved no currency: none is assumed. */
+  baseCurrency: string | null;
   cash: number;
   monthlyContribution: number | null;
   targetAmount: number | null;
@@ -81,8 +83,8 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
   const capital = local?.summary?.capital;
   const own: TodayProfile = solo
     ? {
-        baseCurrency: capital?.baseCurrency ?? 'USD',
-        cash: typeof capital?.cashAvailable === 'number' ? capital.cashAvailable : 0,
+        baseCurrency: capital?.baseCurrency ?? null,
+        cash: capital?.baseCurrency && typeof capital.cashAvailable === 'number' ? capital.cashAvailable : 0,
         monthlyContribution: capital?.monthlyContribution ?? null,
         targetAmount: null,
         primaryGoal: capital?.primaryOutcome ?? null,
@@ -116,6 +118,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
   const goal = computeGoalProgress({
     equity,
     investedBasis: book.cost,
+    currency: book.currency,
     cashAvailable: own.cash,
     monthlyContribution: inBase ? own.monthlyContribution : null,
     targetAmount: inBase ? own.targetAmount : null,
@@ -172,6 +175,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
           ))}
         </ul>
       </StateFrame>
+      {(solo || signedIn) && own.baseCurrency === null && <CurrencyNotSet />}
       <EvidenceDrawer
         source={data.mode === 'demo' ? 'Example market data and sample book' : solo ? 'Your device book and Lyra market snapshots' : 'Your saved book and Lyra market snapshots'}
         readAt={readAt}
