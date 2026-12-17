@@ -42,7 +42,8 @@ export function ActRow({
     <>
       {icon ? <IconTile icon={icon} group={group} row /> : null}
       <span className="flex min-w-0 flex-1 flex-col justify-center">
-        <span id={nameId} className="text-body font-medium text-ink">
+        {/* With a tile it matches PlainRow's menu rows (16px semibold); without, SwitchRow's names. */}
+        <span id={nameId} className={icon ? 'text-[16px] font-semibold leading-6 text-ink' : 'text-body font-medium text-ink'}>
           {name}
         </span>
         {second ? (

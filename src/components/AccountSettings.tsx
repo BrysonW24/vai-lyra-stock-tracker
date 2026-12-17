@@ -398,7 +398,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   }
 
   return (
-    <div className="space-y-2.5">
+    // Data and privacy is a list screen, so it takes the Account hub's centred column.
+    <div className={section === 'data' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
       <PageHeader title={sectionHeader.title}
         sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
