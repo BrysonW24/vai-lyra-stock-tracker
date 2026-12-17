@@ -3,8 +3,9 @@
  * UI uplift, Discover routes: Live Wire and Emerging Winners open on a short list with a way to
  * the rest, and the wire groups by day in the reader's own zone.
  */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
 import { LiveWire } from '@/components/LiveWire';
 import { DEMO_QUEUE } from '@/lib/emerging-winner/demo';
@@ -29,11 +30,6 @@ const wireItems = (count: number, start = '2026-12-17T03:00:00Z', hoursApart = 1
   }));
 
 describe('Live Wire', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ now: new Date('2026-12-17T04:00:00Z'), toFake: ['Date'] });
-    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Australia/Sydney' } as Intl.ResolvedDateTimeFormatOptions);
-  });
-
   it('shows 30 rows, then older ones on request', () => {
     render(<LiveWire items={wireItems(70)} />);
     expect(screen.getAllByText(/^Headline \d+$/)).toHaveLength(30);
@@ -48,13 +44,17 @@ describe('Live Wire', () => {
     expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
   });
 
-  it('groups by the reader\'s day: Today, Yesterday, then the date', async () => {
-    await act(async () => {
-      render(<LiveWire items={wireItems(30, '2026-12-17T03:00:00Z', 2)} />);
-    });
-    expect(screen.getByText('Today, 17 Dec')).toBeTruthy();
-    expect(screen.getByText('Yesterday, 16 Dec')).toBeTruthy();
-    expect(screen.getByText('Tue 15 Dec')).toBeTruthy();
+  it('groups by the reader\'s day from the first paint: Today, Yesterday, then the date', () => {
+    // No effect and no second render: the zone and today come in as props, so the server and the browser print the same headings.
+    const html = renderToString(<LiveWire items={wireItems(30, '2026-12-17T03:00:00Z', 2)} zone="Australia/Sydney" todayIso="2026-12-17" />);
+    expect(html).toContain('Today, 17 Dec');
+    expect(html).toContain('Yesterday, 16 Dec');
+    expect(html).toContain('Tue 15 Dec');
+  });
+
+  it('draws no headings when it is not given a zone', () => {
+    const html = renderToString(<LiveWire items={wireItems(5)} />);
+    expect(html).not.toContain('Today,');
   });
 });
 
@@ -62,15 +62,15 @@ describe('Emerging Winners', () => {
   const result = (symbol: string, surfaced: boolean): EmergingWinnerResult => ({ ...DEMO_QUEUE.queue[0]!, symbol, surfaced });
   const none = (queue: EmergingWinnerQueue['queue']): EmergingWinnerQueue => ({ queue, generated_at: '2026-12-02T00:00:00Z', engine_version: 'test', demo: false, note: '' });
 
-  it('opens on the first six names and shows the rest, and the gated names, on request', () => {
-    const queue = [...Array.from({ length: 10 }, (_, i) => result(`AAA${i}`, true)), result('BLOCKED', false)];
+  it('opens on the first six ranked names, holds the gated group back, and counts all of it once shown', () => {
+    const queue = [...Array.from({ length: 10 }, (_, i) => result(`AAA${i}`, true)), result('BLOCK1', false), result('BLOCK2', false), result('BLOCK3', false)];
     const { container } = render(<EmergingWinnerView queue={none(queue)} />);
-    expect(screen.getByRole('button', { name: 'Show all 11' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show all 13' })).toBeTruthy();
     expect(container.textContent).toContain('AAA5');
     expect(container.textContent).not.toContain('AAA6');
     expect(container.textContent).not.toContain('Filtered out by the risk gates');
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 11' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 13' }));
     expect(container.textContent).toContain('AAA9');
-    expect(container.textContent).toContain('Filtered out by the risk gates (1)');
+    expect(container.textContent).toContain('Filtered out by the risk gates (3)');
   });
 });

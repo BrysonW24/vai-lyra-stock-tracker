@@ -499,7 +499,10 @@ const TOP = 6;
 export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
   const ranked = [...queue.queue.filter((r) => r.surfaced), ...queue.queue.filter((r) => !r.surfaced)];
   const [all, setAll] = useState(false);
-  const shown = all ? ranked : ranked.slice(0, TOP);
+  // The names the risk gates held back come after every ranked name, so they show only when the whole list does:
+  // the heading then counts all of them, never just the few that fit.
+  const fits = all || ranked.length <= TOP;
+  const shown = fits ? ranked : ranked.filter((r) => r.surfaced).slice(0, TOP);
   const surfaced = shown.filter((r) => r.surfaced);
   const blocked = shown.filter((r) => !r.surfaced);
 
@@ -552,7 +555,7 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
         </>
       )}
 
-      {!all && ranked.length > shown.length && (
+      {!fits && (
         <div className="mt-3">
           <Action quiet wide onClick={() => setAll(true)}>
             Show all {ranked.length}

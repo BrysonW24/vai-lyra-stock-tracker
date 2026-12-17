@@ -372,12 +372,19 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                 </div>
                 <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
               </div>
-              {/* A row that has no figure at all says nothing: three dashes under every listing was the wall (uplift). */}
-              {(Number.isFinite(ipo.valuationUsdM) || Number.isFinite(ipo.proceedsUsdM) || ipo.returnSinceIpoPct !== undefined) && (
-                <p className="mt-2 font-mono text-xs text-ink-2">
-                  Val {billions(ipo.valuationUsdM)} · Raised {billions(ipo.proceedsUsdM)} · <span className={toneClass(ipo.returnSinceIpoPct ?? 0)}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</span>
-                </p>
-              )}
+              {/* Only the figures Lyra has: a missing one is left out of the line, not printed as a dash (uplift). */}
+              {(() => {
+                const parts: React.ReactNode[] = [];
+                if (Number.isFinite(ipo.valuationUsdM)) parts.push(`Val ${billions(ipo.valuationUsdM)}`);
+                if (Number.isFinite(ipo.proceedsUsdM)) parts.push(`Raised ${billions(ipo.proceedsUsdM)}`);
+                if (ipo.returnSinceIpoPct !== undefined) parts.push(<span key="r" className={toneClass(ipo.returnSinceIpoPct)}>{formatSignedPercent(ipo.returnSinceIpoPct)}</span>);
+                if (parts.length === 0) return null;
+                return (
+                  <p className="mt-2 font-mono text-xs text-ink-2">
+                    {parts.flatMap((part, n) => (n === 0 ? [part] : [' · ', part]))}
+                  </p>
+                );
+              })()}
             </button>
           ))}
         </div>
