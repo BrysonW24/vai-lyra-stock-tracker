@@ -289,7 +289,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
                     <button
                       type="button"
                       onClick={() => setOpenDate(open ? null : briefing.date)}
-                      className="flex w-full items-center justify-between text-left text-sm text-ink"
+                      className="flex min-h-11 w-full items-center justify-between text-left text-sm text-ink"
                       aria-expanded={open}
                     >
                       <span>
