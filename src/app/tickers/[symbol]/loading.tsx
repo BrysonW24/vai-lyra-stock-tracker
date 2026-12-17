@@ -1,7 +1,9 @@
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { LoadingWatchdog } from '@/components/LoadingWatchdog';
 import { SKELETON } from '@/components/phone/Figure';
+import { parseShortNav, parseViewMode, SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 
 /**
  * The ticker page while it loads, as ticker.html draws it: the cards hold their sizes with grey bars, so nothing
@@ -22,11 +24,21 @@ function Card({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export default function TickerLoading() {
+/** The shell draws its 72px left rail from 1280 up everywhere but the daily view (simple, not short): AppShell's rule. */
+async function hasRail(): Promise<boolean> {
+  const jar = await cookies();
+  const simple = parseViewMode(jar.get(VIEW_MODE_COOKIE)?.value) === 'simple';
+  const short = simple && parseShortNav(jar.get(SHORT_NAV_COOKIE)?.value);
+  return !(simple && !short);
+}
+
+export default async function TickerLoading() {
+  // Where the page will have the rail, the cards start 72px in already, so they do not jump sideways on arrival.
+  const rail = await hasRail();
   return (
-    <div className="min-h-screen bg-ground text-ink">
+    <div data-testid="ticker-loading" className={`min-h-screen bg-ground text-ink ${rail ? 'xl:pl-[72px]' : ''}`}>
       <div className="glass-chrome sticky top-0 z-20 border-b border-line" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:px-3 md:px-5">
+        <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:px-3 md:px-5 ${rail ? '' : 'xl:h-[64px] xl:px-[16px]'}`}>
           <BrandLogo size={32} />
           <Bar className="h-11 flex-1 rounded-control" />
         </div>
