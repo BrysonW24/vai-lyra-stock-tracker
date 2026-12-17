@@ -55,6 +55,10 @@ export interface AlertPrefs {
    * pings, so the badge must not say "Live" from the device default. Set from the account read.
    */
   modeChosen: boolean;
+  /** The account's delivery is briefings only: no stock alerts, only the scheduled briefs. From the account read. */
+  briefsOnly?: boolean;
+  /** The account's alerts switch is off. From the account read. */
+  stockAlertsOff?: boolean;
 }
 
 export const ALERT_DEFAULTS: AlertPrefs = {
@@ -194,7 +198,9 @@ export async function readAccountSnooze(): Promise<boolean> {
   try {
     const state = (await (await fetch('/api/notifications', { cache: 'no-store' })).json()) as {
       snoozedUntil?: string | null;
+      briefingsOnly?: boolean;
       preferences?: {
+        instantAlerts?: boolean;
         perStockPings?: boolean;
         alertMode?: string;
         muteAll?: boolean;
@@ -231,6 +237,11 @@ export async function readAccountSnooze(): Promise<boolean> {
         };
         if (sameQuietHours(here, quietBefore) && !sameQuietHours(here, theirs)) saveAlertPrefsOnDevice(theirs);
       }
+      // Briefings only and the alerts switch decide the header's word (src/lib/alert-status.ts), so it
+      // says what Home and Notifications say. Only the account sets them; this device never does.
+      const delivery = { briefsOnly: state.briefingsOnly === true, stockAlertsOff: account.instantAlerts === false };
+      const held = loadAlertPrefs();
+      if (Boolean(held.briefsOnly) !== delivery.briefsOnly || Boolean(held.stockAlertsOff) !== delivery.stockAlertsOff) saveAlertPrefsOnDevice(delivery);
       // Quiet hours run on the stored zone, which only a save used to write.
       const zone = deviceTimezone();
       if (zone && account.timezone !== zone) await syncTimezone(zone);

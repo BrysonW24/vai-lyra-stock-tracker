@@ -4,6 +4,7 @@ import { Toggle } from '@/components/Toggle';
 import { snoozeEndLabel } from '@/lib/alert-prefs';
 import { ALERTS_CHOICES, ONLY_IMPORTANT, type AlertsChoice } from '@/lib/alerts-control';
 
+import type { AlertStatus } from '@/lib/alert-status';
 import { kitLabelClass } from '@/components/ScreenKit';
 
 /** One control, using the account menu's labels and preserving a timed snooze. */
@@ -12,8 +13,16 @@ export function AlertModeChoice({
   snoozedUntil,
   busy,
   onChoose,
+  status,
 }: {
   choice: AlertsChoice | null;
+  /**
+   * The shared word (src/lib/alert-status.ts). An account whose alerts switch is off sends no stock
+   * alert whatever the choice, so no choice shows as pressed and the line names the switch that does.
+   * Under briefs only the choice still applies to the briefs (send-edition reads the mute and quiet
+   * hours), so it stays pressed and the line says it never starts stock alerts.
+   */
+  status?: AlertStatus;
   /** When a running snooze ends. A choice leaves it running. */
   snoozedUntil?: string | null;
   busy: boolean;
@@ -21,14 +30,25 @@ export function AlertModeChoice({
 }) {
   const snoozeEnds = snoozedUntil ? snoozeEndLabel(snoozedUntil) : null;
   const muted = choice === 'muted';
+  const briefsOnly = status?.briefsOnly === true;
+  const held = !briefsOnly && status?.word === 'Alerts off' && !muted && !snoozeEnds;
+  const pressed = held ? null : choice;
   // One sentence a line.
-  const lines = snoozeEnds
-    ? [`Snoozed until ${snoozeEnds}.`, 'Your choice here keeps the snooze.']
-    : muted
-      ? ['Your alerts are muted.', 'Tap On or Quiet hours to turn them back on.']
-      : choice === null
-        ? ['Alerts about a single stock are off until you choose On or Quiet hours.', 'Levels you set yourself still arrive.']
-        : [];
+  const lines = briefsOnly && muted
+    ? ['Your alerts are muted, and your scheduled briefs are stopped too.', 'Tap On or Quiet hours to get your briefs again.']
+    : briefsOnly && snoozeEnds
+      ? [`Snoozed until ${snoozeEnds}.`, 'Your scheduled briefs are not sent until then.', 'Your choice here keeps the snooze.']
+      : briefsOnly
+        ? ['Briefs only.', 'Your scheduled briefs arrive, with no alerts about a single stock.', 'On and Quiet hours apply to your briefs, and neither starts stock alerts.']
+        : held
+          ? ['Alerts off.', 'Alerts about a single stock are switched off for your account.', 'Turn on Instant alerts under More alerts to get them again.']
+          : snoozeEnds
+            ? [`Snoozed until ${snoozeEnds}.`, 'Your choice here keeps the snooze.']
+            : muted
+              ? ['Your alerts are muted.', 'Tap On or Quiet hours to turn them back on.']
+              : choice === null
+                ? ['Alerts about a single stock are off until you choose On or Quiet hours.', 'Levels you set yourself still arrive.']
+                : [];
   return (
     <section className="terminal-panel space-y-2 rounded-panel px-4 py-3" aria-labelledby="alert-mode-heading">
       <h2 id="alert-mode-heading" className={kitLabelClass}>
@@ -39,11 +59,11 @@ export function AlertModeChoice({
           <button
             key={entry.value}
             type="button"
-            aria-pressed={choice === entry.value}
+            aria-pressed={pressed === entry.value}
             disabled={busy}
             onClick={() => onChoose(entry.value)}
             className={`min-h-11 rounded-full border px-4 py-2 text-sub max-[375px]:px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-focus disabled:opacity-40 ${
-              choice === entry.value ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong text-ink-2 hover:bg-well'
+              pressed === entry.value ? 'border-transparent bg-blue-tint font-semibold text-blue-info' : 'border-line-strong text-ink-2 hover:bg-well'
             }`}
           >
             {entry.label}

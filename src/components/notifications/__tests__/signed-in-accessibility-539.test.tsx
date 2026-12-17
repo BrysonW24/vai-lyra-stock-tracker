@@ -21,7 +21,7 @@ describe('signed-in notification controls', () => {
   it('keeps every preference switch and compact action at least 44px with visible keyboard focus', async () => {
     vi.stubGlobal('fetch', async () => account());
     const { container } = render(<PushNotificationSetup />);
-    const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
+    const settings = (await screen.findByRole('group', { name: 'Notification settings' })) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
 
     fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
@@ -49,7 +49,7 @@ describe('signed-in notification controls', () => {
       return init?.method === 'PATCH' ? new Response(JSON.stringify({ ok: true })) : account();
     });
     render(<PushNotificationSetup />);
-    const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
+    const settings = (await screen.findByRole('group', { name: 'Notification settings' })) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'More alerts' }));
     const instant = screen.getByRole('switch', { name: 'Instant alerts' });

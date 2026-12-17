@@ -76,20 +76,19 @@ describe('notification settings, signed out, what the notice says', () => {
 });
 
 describe('notification settings, before the first load has answered', () => {
-  it('keeps every control off and shows no pills, then switches them on when the settings arrive', async () => {
+  it('shows loading rows and no guessed controls, then the settings when they arrive', async () => {
     let answer: (response: Response) => void = () => {};
     vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
     const { container } = render(<PushNotificationSetup />);
 
-    const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
-    expect(settings.disabled).toBe(true);
-    expect(controlsIn(settings).filter((control) => !control.matches(':disabled'))).toEqual([]);
+    // Walk 0.446.0: a switch drawn off, or Telegram drawn as Connect, before the account answers is a guess.
+    expect(container.querySelector('[aria-busy="true"][aria-label="Loading your notification settings"]')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Notification settings' })).toBeNull();
+    expect(screen.queryAllByRole('switch')).toEqual([]);
     expect(container.querySelector('[data-pills]')).toBeNull();
-    expect(within(settings).getAllByRole('switch').every((control) => control.getAttribute('aria-checked') === 'false')).toBe(true);
-    // Loading is not dimmed: only a screen that cannot be used is.
-    expect(settings.className).not.toContain('opacity-60');
 
     answer(new Response(JSON.stringify({ ok: true, preferences: DEFAULT_NOTIFICATION_PREFERENCES, channels: [] })));
+    const settings = (await screen.findByRole('group', { name: 'Notification settings' })) as HTMLFieldSetElement;
     await waitFor(() => expect(settings.disabled).toBe(false));
     expect(screen.getByRole('button', { name: 'Connect Telegram' })).toBeTruthy();
     fireEvent.click(within(settings).getByRole('button', { name: 'More alerts' }));
