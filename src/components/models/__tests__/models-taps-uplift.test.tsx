@@ -4,6 +4,9 @@
  * configure panel - "Why this model?", the three pickers, the ten theme chips and the Refine row - plus
  * the "clear" words and the picker options that show once something is chosen or opened. Each is now
  * at least 44px tall. jsdom has no layout, so the 44px is read from the classes that give it.
+ * Since learn-model-lab.html the pickers are rows (52px) that open sheets, the chips and Clear sit
+ * in the Theme sheet, Refine's controls in the Universe sheet, and "Why this model?" is a row on the
+ * page (ModelLab.test.tsx); each still has a 44px target.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,40 +26,50 @@ const data = { signals: [], tickers: [], ew: DEMO_QUEUE, watchlist: [], portfoli
   typeof ConfigurePanel
 >[0]['data'];
 
-const tall = (el: Element) => expect(Array.from(el.classList), el.textContent ?? '').toContain('min-h-11');
+/** 44px or more: the kit's min-h-11, or a 52px row. */
+const tall = (el: Element) =>
+  expect(Array.from(el.classList).some((c) => c === 'min-h-11' || c === 'min-h-[52px]'), el.textContent ?? '').toBe(true);
+const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
 
 function Panel() {
   return <ConfigurePanel config={RECOMMENDED_CONFIG} data={data} onChange={() => {}} onRun={() => {}} />;
 }
 
 describe('/models configure panel', () => {
-  it('gives "Why this model?", the pickers and the Refine row a 44px target', () => {
+  it('gives the five question rows and Run a 44px target', () => {
     render(<Panel />);
-    tall(screen.getByRole('button', { name: 'Why this model?' }));
-    for (const name of ['Model', 'Outcome', 'Universe']) tall(screen.getByRole('button', { name }));
-    tall(screen.getByRole('button', { name: /Refine/ }));
+    for (const name of ['Model', 'Outcome', 'Theme', 'Universe', 'Data sources']) tall(row(name));
+    tall(screen.getByRole('button', { name: /Run Emerging Winner/ }));
   });
 
   it('gives every theme chip a 44px target', () => {
     render(<Panel />);
-    const chips = screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
+    fireEvent.click(row('Theme'));
+    const chips = within(screen.getByRole('dialog')).getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
     expect(chips.length).toBeGreaterThan(0);
     chips.forEach(tall);
   });
 
-  it('gives each option in an open picker a 44px target', () => {
+  it('gives each option in the Model sheet, and the Universe controls, a 44px target', () => {
     render(<Panel />);
-    fireEvent.click(screen.getByRole('button', { name: 'Model' }));
-    const list = screen.getByRole('listbox');
-    const options = within(list).getAllByRole('option');
+    fireEvent.click(row('Model'));
+    const options = within(screen.getByRole('listbox', { name: 'Model' })).getAllByRole('option');
     expect(options.length).toBeGreaterThan(0);
     options.forEach(tall);
+    // Choosing closes the sheet.
+    fireEvent.click(options[0]);
+    fireEvent.click(row('Universe'));
+    within(screen.getByRole('listbox', { name: 'Universe' })).getAllByRole('option').forEach(tall);
+    tall(screen.getByRole('button', { name: 'Market' }));
+    within(screen.getByRole('group', { name: 'Market-cap band' })).getAllByRole('button').forEach(tall);
+    within(screen.getByRole('group', { name: 'Focus domains' })).getAllByRole('button').forEach(tall);
   });
 
-  it('gives "clear" a 44px target once a theme is chosen', () => {
+  it('gives Clear a 44px target once a theme is chosen', () => {
     const chosen = { ...RECOMMENDED_CONFIG, verticals: ['Quantum'] };
     render(<ConfigurePanel config={chosen} data={data} onChange={() => {}} onRun={() => {}} />);
-    const clear = screen.getAllByRole('button', { name: 'clear' })[0];
+    fireEvent.click(row('Theme'));
+    const clear = screen.getByRole('button', { name: 'Clear' });
     expect(Array.from(clear.classList)).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11']));
   });
 });
