@@ -373,22 +373,39 @@ export function OpeningRow({
 }
 
 /** A panel over the page: from the bottom on a phone, in the middle on a wide screen. Escape closes it. */
-export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ open, title, onClose, children, wide }: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /**
+   * 'side': from 768px up, a 420px panel down the right edge with the page left in view beside it, for
+   * a sheet whose changes show on the page as they are made (Customise Home). The same bottom sheet
+   * below 768px. Without it every Sheet is unchanged.
+   */
+  wide?: 'side';
+}) {
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
   useModalDialog({ open, container, onEscape: onClose });
   if (!open) return null;
+  const side = wide === 'side';
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/40" />
+    <div className={side ? 'fixed inset-0 z-50 flex items-end justify-center md:items-stretch md:justify-end' : 'fixed inset-0 z-50 flex items-end justify-center sm:items-center'}>
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={side ? 'absolute inset-0 bg-black/40 md:bg-transparent' : 'absolute inset-0 bg-black/40'} />
       <div
         ref={container}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel"
+        data-sheet={side ? 'side' : undefined}
+        className={
+          side
+            ? 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-h-none md:w-[420px] md:rounded-none md:border-y-0 md:border-r-0 md:pt-[max(1rem,env(safe-area-inset-top))] md:shadow-2xl'
+            : 'relative max-h-[85dvh] w-full overflow-y-auto rounded-t-panel border border-line bg-panel p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-panel'
+        }
       >
-        <span aria-hidden className="mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden" />
+        <span aria-hidden className={side ? 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong md:hidden' : 'mx-auto -mt-1 mb-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden'} />
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id={id} className="text-title font-bold tracking-[-0.01em] text-ink">
             {title}

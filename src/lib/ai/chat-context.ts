@@ -10,13 +10,12 @@ import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
+import { SAMPLE_MACRO_LINE, catalystListLines, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { dataSourceWords } from '@/lib/data-source-words';
 import { strongSetups } from '@/lib/strong-setups';
 import type { CloseSetups } from '@/lib/updates/solo-read';
 import { sessionLabel } from '@/lib/updates/view';
 import { derivePrimeSetups } from '@/lib/prime-setups';
-import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
@@ -470,11 +469,8 @@ export function buildGrounding(
     for (const p of prime) lines.push(`- ${p.signal.symbol}: ${p.confirming}/4 confirming - ${p.reasons.join(', ') || 'structure forming'}`);
   }
 
-  const catalysts = deriveCatalystRadar(now).slice(0, 5);
-  if (catalysts.length > 0) {
-    lines.push('UPCOMING CATALYSTS:');
-    for (const c of catalysts) lines.push(`- ${c.title} (${c.tier}, heat ${c.heat}, ${c.daysUntil >= 0 ? `in ${c.daysUntil}d` : 'live/just passed'}) - ${c.why}`);
-  }
+  // The catalyst list is kept by hand: its date and age go with it, and an empty list never reads as "nothing is coming".
+  lines.push(...catalystListLines(now));
 
   // Deterministic-first grounding upgrade: join the curated editorial content layer onto the
   // user's own symbols so the AI sees thesis / bottleneck / falsifier / IPO context, not just price.
