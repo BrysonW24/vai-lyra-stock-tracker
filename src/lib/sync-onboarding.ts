@@ -8,6 +8,8 @@ export interface OnboardingSyncResult {
   ok: boolean;
   demo?: boolean;
   error?: string;
+  /** A first run met a saved mute, quiet, custom or briefs-only choice and left it as it was. */
+  keptAlertChoice?: boolean;
 }
 
 /**
@@ -37,7 +39,7 @@ export async function syncOperatorProfile(
       return { ok: false, error };
     }
 
-    return { ok: true };
+    return data.keptAlertChoice === true ? { ok: true, keptAlertChoice: true } : { ok: true };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     console.warn('[onboarding sync] network error:', error);
