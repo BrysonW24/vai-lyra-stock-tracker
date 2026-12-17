@@ -63,6 +63,10 @@ describe('an answer calling Lyra figures placeholder or made up becomes the plai
     'The prices shown are sample data.',
     "NVDA's score is a sample, not a reading.",
     "The numbers aren't real.",
+    "It's just a placeholder.",
+    'These are made-up numbers.',
+    "Lyra's figures are fictional.",
+    "The data doesn't reflect the actual market.",
   ])('catches: %s', (sentence) => {
     expect(sampleClaimSentences(sentence, context)).toEqual([sentence]);
   });
@@ -76,6 +80,18 @@ describe('an answer calling Lyra figures placeholder or made up becomes the plai
     'The track record rests on a small sample of 40 signals.',
     'This is a sample of the names on the scan.',
     'NVDA scores 70 and sits in the reset band.',
+    // Ordinary sentences about companies and news use the same words: they are never a claim about Lyra's figures.
+    'Chip names made up most of the rises.',
+    'Data centre sales made up 88% of revenue.',
+    'Smartphones made up a third of Apple sales last year.',
+    'Earnings were made up mostly of one-off gains.',
+    'Revenue is made up of cloud and licences.',
+    'The studio said its new series is fictional.',
+    'The company was accused of using fabricated invoices.',
+    'The lawsuit alleges fabricated data in the trial results it filed.',
+    'The chart is an illustration of how the RSI band works.',
+    "The forecast doesn't represent the actual outcome, which is still unknown.",
+    'The news story is an illustration of how rates move chip names.',
   ])('leaves a true sentence alone: %s', (sentence) => {
     expect(sampleClaimSentences(sentence, context)).toEqual([]);
   });

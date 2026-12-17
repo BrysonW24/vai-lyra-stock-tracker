@@ -116,24 +116,30 @@ export function removeRealTimeClaims(text: string, truth: string): { text: strin
 }
 
 /**
- * Words that say Lyra's figures are not real. "not real-time" is a different claim (the one above),
- * and "sample" counts only as a label on data ("sample data", "is a sample"), never a sample of names.
- * Curly and straight apostrophes both count: the free models write either.
+ * A claim that figures are not real, said outright: "the scores are made up", "it's just a placeholder",
+ * "these are sample figures", "the numbers aren't real". The words alone are not enough, because they
+ * describe companies and news too: "chip names made up most of the rises", "sales made up 88% of
+ * revenue", "the series is fictional". "not real-time" is a different claim (the one above), and
+ * "made up of" / "a sample of" are never one. Curly and straight apostrophes both count.
  */
-const NOT_REAL = new RegExp(
-  [
-    String.raw`\bplaceholders?\b`,
-    String.raw`\billustrat(?:ion|ions|ive|ively)\b`,
-    String.raw`\bmade[- ]up\b`,
-    String.raw`\b(?:dummy|fictional|fabricated)\b`,
-    String.raw`\bsample (?:data|figures?|numbers?|scores?|prices?|values?|only)\b`,
-    String.raw`\b(?:is|are)(?: just| only)?(?: an?)? samples?\b(?! of\b)`,
-    String.raw`\bnot real\b(?![- ]?time)`,
-    String.raw`\b(?:is|are)n['\u2019]t real\b(?![- ]?time)`,
-    String.raw`\b(?:does|do)n['\u2019]t (?:reflect|represent) (?:today['\u2019]s |the )?(?:actual|real)\b`,
-  ].join('|'),
-  'i',
-);
+const UNREAL = String.raw`(?:placeholders?|illustrations?|illustrative(?:ly)?|dummy|fictional|fabricated|made[- ]up|samples?)\b(?!\s+of\b)`;
+const COPULA = String.raw`(?:\b(?:is|are|was|were)|['\u2019](?:s|re))`;
+const HEDGE = String.raw`(?:\s+(?:just|only|merely|all|simply|purely|largely|an?))*`;
+/** "are made up", "'s just a placeholder", "is a sample", "aren't real", "is not real". */
+const SAID_UNREAL = new RegExp(String.raw`${COPULA}${HEDGE}\s+${UNREAL}|${COPULA}(?:n['\u2019]t|\s+not)\s+real\b(?![- ]?time)|\b(?:is|are|was|were)n['\u2019]t\s+real\b(?![- ]?time)`, 'i');
+const FIGURES = String.raw`(?:figures?|numbers?|data|scores?|prices?|values?|readings?|results?)`;
+/** "made-up numbers", "sample data", "placeholder figures": the label is on the figures themselves. Not "fabricated data", which is news. */
+const UNREAL_FIGURES = new RegExp(String.raw`\b(?:placeholder|illustrative|dummy|made[- ]up|sample)\s+${FIGURES}\b`, 'i');
+/** "doesn't reflect the actual market", said of the figures. */
+const NOT_ACTUAL = new RegExp(String.raw`\b(?:${FIGURES}|it|this|these|they)\s+(?:does|do)n['\u2019]t\s+(?:reflect|represent)\s+(?:today['\u2019]s\s+|the\s+)?(?:actual|real)\b`, 'i');
+/** Who the claim is about: Lyra's figures, or "it" / "this" / "these" / "they" right before the verb. */
+const ABOUT_FIGURES = new RegExp(String.raw`\b${FIGURES}\b|\blyra['\u2019]s\b|\b(?:it|this|these|that|those|they)(?:\s+(?:is|are|was|were)\b|['\u2019](?:s|re)\b)`, 'i');
+
+/** Does the sentence say Lyra's figures are not real? */
+function saysNotReal(sentence: string): boolean {
+  if (UNREAL_FIGURES.test(sentence) || NOT_ACTUAL.test(sentence)) return true;
+  return SAID_UNREAL.test(sentence) && ABOUT_FIGURES.test(sentence);
+}
 
 /** Labels that are true wherever they appear: demo, a tour and practice trades are marked as such on screen. */
 const MARKED_ELSEWHERE = /\b(?:demo|tour|practice|paper[- ]trad\w*)\b/i;
@@ -156,7 +162,7 @@ export function sampleClaimSentences(text: string, context: string): string[] {
   // A dataset that is all sample says so in its own words: there, calling it sample is the truth.
   if (/Every signal and price here is an illustrative SAMPLE/.test(context)) return [];
   const subjects = sampleSubjects(context);
-  return splitSentences(text).filter((sentence) => NOT_REAL.test(sentence) && !subjects.some((subject) => subject.test(sentence)));
+  return splitSentences(text).filter((sentence) => saysNotReal(sentence) && !subjects.some((subject) => subject.test(sentence)));
 }
 
 /**
