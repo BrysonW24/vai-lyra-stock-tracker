@@ -1,11 +1,10 @@
 -- currency-not-guessed.sql - run by migrate-from-zero.sh after the migrations (116).
--- No currency is guessed as US dollars: profiles.base_currency has no default, so a new account (made by the
--- sign-up trigger) starts with none. log_buy_trade refuses a trade whose own currency is not given. With no
--- saved currency it logs the trade, leaves the cash exactly as it is (cash_delta 0, so undo gives back
--- nothing it did not take) and returns cashKept with a reason. With a saved currency it still takes the cash,
--- refuses a cross-currency trade and refuses a buy over the cash. A trade that leaves the cash alone needs no
--- cash set, and undoing it neither writes a cash nor says one came back. Both replaced functions keep 115's
--- settings, with one signature each. Runs as `authenticated` with a JWT sub.
+-- No currency is guessed as US dollars. profiles.base_currency has no default and allows null, so a sign-up
+-- through the real trigger has no currency. log_buy_trade refuses a trade when the account has no currency
+-- saved, as /api/trades does, and writes nothing: the lot, the cash and the log stay as they were. It refuses
+-- a trade whose own currency is not given. With a saved currency it is 115's: the cash is taken, a
+-- cross-currency trade and a buy over the cash are refused, and undo gives the cash back. Both trade
+-- functions keep one signature and 115's settings. Runs as `authenticated` with a JWT sub.
 
 set client_min_messages = warning;
 
@@ -28,7 +27,7 @@ do $$ declare v_id uuid := gen_random_uuid(); p public.profiles; begin
   if not exists (select 1 from public.operator_profiles where user_id = v_id) then raise exception 'sign-up made no operator profile'; end if;
 end $$;
 
--- 2. Each replaced function has one signature and keeps 115's settings: security invoker, search_path public.
+-- 2. Each trade function has one signature and keeps 115's settings: security invoker, search_path public.
 do $$ declare fn record; begin
   for fn in select proname, count(*) as n, bool_or(prosecdef) as definer,
                    bool_and(coalesce(array_to_string(proconfig, ','), '') like '%search_path=public%') as path
@@ -44,119 +43,98 @@ do $$ declare fn record; begin
   end if;
 end $$;
 
-delete from public.user_trade_logs where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777', '88888888-8888-8888-8888-888888888888');
-delete from public.portfolio_positions where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777', '88888888-8888-8888-8888-888888888888');
+delete from public.user_trade_logs where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777');
+delete from public.portfolio_positions where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777');
+
+-- An account with no currency saved, cash set and a lot already held.
 insert into auth.users (id, email) values ('66666666-6666-6666-6666-666666666666', 'no-currency@example.test') on conflict (id) do nothing;
--- The trigger made the profile when it exists (017/018); a shim without it gets the same insert by hand.
 insert into public.profiles (id, email, display_name) values ('66666666-6666-6666-6666-666666666666', 'no-currency@example.test', 'No Currency') on conflict (id) do nothing;
+update public.profiles set base_currency = null where id = '66666666-6666-6666-6666-666666666666';
 insert into public.operator_profiles (user_id) values ('66666666-6666-6666-6666-666666666666') on conflict (user_id) do nothing;
 update public.operator_profiles set cash_available = 1000 where user_id = '66666666-6666-6666-6666-666666666666';
 
+-- An account with AUD saved.
 insert into auth.users (id, email) values ('77777777-7777-7777-7777-777777777777', 'aud@example.test') on conflict (id) do nothing;
 insert into public.profiles (id, email, display_name) values ('77777777-7777-7777-7777-777777777777', 'aud@example.test', 'Saved AUD') on conflict (id) do nothing;
 update public.profiles set base_currency = 'AUD' where id = '77777777-7777-7777-7777-777777777777';
 insert into public.operator_profiles (user_id) values ('77777777-7777-7777-7777-777777777777') on conflict (user_id) do nothing;
 update public.operator_profiles set cash_available = 1000 where user_id = '77777777-7777-7777-7777-777777777777';
 
--- No currency and no cash set: the trade still logs, and the cash stays empty.
-insert into auth.users (id, email) values ('88888888-8888-8888-8888-888888888888', 'no-cash@example.test') on conflict (id) do nothing;
-insert into public.profiles (id, email, display_name) values ('88888888-8888-8888-8888-888888888888', 'no-cash@example.test', 'No Cash') on conflict (id) do nothing;
-insert into public.operator_profiles (user_id) values ('88888888-8888-8888-8888-888888888888') on conflict (user_id) do nothing;
-update public.operator_profiles set cash_available = null where user_id = '88888888-8888-8888-8888-888888888888';
-
-do $$ begin
-  if (select base_currency from public.profiles where id = '66666666-6666-6666-6666-666666666666') is not null then
-    raise exception 'a new account was given a currency nobody chose';
-  end if;
-end $$;
-
-insert into public.stock_tickers (symbol, company_name) values ('NCNONE', 'No saved currency'), ('NCAUD.AX', 'Saved AUD'), ('NCUSD', 'A US name'),
-  ('NCGONE', 'Removed after a trade that kept the cash'), ('NCNOCASH', 'No cash set')
+insert into public.stock_tickers (symbol, company_name) values ('NCHELD', 'Held, no saved currency'), ('NCNEW', 'Not held, no saved currency'),
+  ('NCAUD.AX', 'Saved AUD'), ('NCUSD', 'A US name')
   on conflict (symbol) do nothing;
+insert into public.portfolio_positions (user_id, symbol, quantity, average_buy_price, brokerage_fee, currency, is_active)
+  values ('66666666-6666-6666-6666-666666666666', 'NCHELD', 4, 50, 2, 'USD', true);
 
 grant select, insert, update on public.portfolio_positions, public.user_trade_logs, public.operator_profiles to authenticated;
 grant select on public.profiles, public.stock_tickers to authenticated;
 
 set role authenticated;
 
--- 3. No saved currency: the trade is logged, the cash is left alone, and undo gives back nothing.
+-- 3. No currency saved: refused in the route's words, into a held lot and into a new one, and nothing is
+-- written - the lot, the cash and the log are as they were.
 select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
-do $$ declare r jsonb; cash numeric; log public.user_trade_logs; begin
-  r := public.log_buy_trade('NCNONE', 200, 2, 100, 'chat', null, 'USD', 1, null);
-  if (r->>'cashKept')::boolean is distinct from true or r->>'reason' is null then
-    raise exception 'no saved currency: expected cashKept and a reason, got %', r;
+do $$ declare pos public.portfolio_positions; cash numeric; sym text; begin
+  foreach sym in array array['NCHELD', 'NCNEW'] loop
+    begin
+      perform public.log_buy_trade(sym, 200, 2, 100, 'chat', null, 'USD', 1, null);
+      raise exception 'no saved currency: a % trade was logged', sym;
+    exception when raise_exception then
+      if sqlerrm like 'no saved currency:%' then raise; end if;
+      if sqlerrm is distinct from 'Your currency isn''t set, so this trade was not logged. Set it in Your money.' then
+        raise exception 'no saved currency: wrong refusal %', sqlerrm;
+      end if;
+    end;
+  end loop;
+  select * into pos from public.portfolio_positions where user_id = auth.uid() and symbol = 'NCHELD';
+  if pos.quantity <> 4 or pos.average_buy_price <> 50 or pos.brokerage_fee <> 2 or pos.currency <> 'USD' or not pos.is_active then
+    raise exception 'no saved currency: the held lot changed: qty %, avg %, fee %, currency %', pos.quantity, pos.average_buy_price, pos.brokerage_fee, pos.currency;
+  end if;
+  if exists (select 1 from public.portfolio_positions where user_id = auth.uid() and symbol = 'NCNEW') then
+    raise exception 'no saved currency: a lot was opened';
   end if;
   select cash_available into cash from public.operator_profiles where user_id = auth.uid();
   if cash <> 1000 then raise exception 'no saved currency: the cash moved to %', cash; end if;
-  if (r->>'cashAvailable')::numeric <> 1000 then raise exception 'no saved currency: reported cash %', r->>'cashAvailable'; end if;
-  select * into log from public.user_trade_logs where id = (r->>'id')::uuid;
-  if log.cash_delta <> 0 then raise exception 'no saved currency: cash_delta %', log.cash_delta; end if;
-  if not exists (select 1 from public.portfolio_positions where user_id = auth.uid() and symbol = 'NCNONE' and is_active and quantity = 2) then
-    raise exception 'no saved currency: the trade was not logged';
+  if exists (select 1 from public.user_trade_logs where user_id = auth.uid()) then
+    raise exception 'no saved currency: a log row was written';
   end if;
-  -- More than the cash is still logged: the cash is not in any named currency to compare with.
-  r := public.log_buy_trade('NCNONE', 5000, 50, 100, 'chat', null, 'USD', 0, null);
-  if (r->>'cashKept')::boolean is distinct from true then raise exception 'no saved currency: a buy over the cash was refused'; end if;
-  perform public.undo_trade_log((r->>'id')::uuid);
-  select cash_available into cash from public.operator_profiles where user_id = auth.uid();
-  if cash <> 1000 then raise exception 'no saved currency: undo changed the cash to %', cash; end if;
 end $$;
 
--- 4. A lot removed after a trade that kept the cash: undo does not bring it back, does not say cash came
--- back, and leaves the cash as it is.
-do $$ declare r jsonb; note text; cash numeric; begin
-  r := public.log_buy_trade('NCGONE', 300, 3, 100, 'chat', null, 'USD', 0, null);
-  update public.portfolio_positions set is_active = false where user_id = auth.uid() and symbol = 'NCGONE';
-  note := public.undo_trade_log((r->>'id')::uuid)->>'note';
-  if note is distinct from 'You removed NCGONE after this trade, so Lyra did not bring it back.' then
-    raise exception 'removed lot, cash kept: wrong note %', note;
-  end if;
-  select cash_available into cash from public.operator_profiles where user_id = auth.uid();
-  if cash <> 1000 then raise exception 'removed lot, cash kept: undo changed the cash to %', cash; end if;
-end $$;
-
--- 5. No cash set and no currency saved: logged, the cash stays empty, and undo does not write a 0 into it.
-select set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false);
-do $$ declare r jsonb; cash numeric; begin
-  r := public.log_buy_trade('NCNOCASH', 100, 1, 100, 'chat', null, 'USD', 0, null);
-  if (r->>'cashKept')::boolean is distinct from true then raise exception 'no cash set: expected cashKept, got %', r; end if;
-  perform public.undo_trade_log((r->>'id')::uuid);
-  select cash_available into cash from public.operator_profiles where user_id = auth.uid();
-  if cash is not null then raise exception 'no cash set: undo wrote a cash of %', cash; end if;
-end $$;
-select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
-
--- 6. The trade's own currency must be named: none, or blank, is refused, changing nothing.
-do $$ begin
+-- 4. The trade's own currency must be named: none, or blank, is refused with a currency saved, changing nothing.
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+do $$ declare cash numeric; begin
   begin
-    perform public.log_buy_trade('NCNONE', 100, 1, 100);
+    perform public.log_buy_trade('NCAUD.AX', 100, 1, 100);
     raise exception 'a trade with no currency was logged';
   exception when raise_exception then
     if sqlerrm like 'a trade with no currency%' then raise; end if;
-    if sqlerrm not like 'Lyra does not know which currency NCNONE trades in%' then raise exception 'wrong refusal: %', sqlerrm; end if;
+    if sqlerrm not like 'Lyra could not tell which currency NCAUD.AX trades in%' then raise exception 'wrong refusal: %', sqlerrm; end if;
   end;
   begin
-    perform public.log_buy_trade('NCNONE', 100, 1, 100, 'chat', null, '  ');
+    perform public.log_buy_trade('NCAUD.AX', 100, 1, 100, 'chat', null, '  ');
     raise exception 'a trade with a blank currency was logged';
   exception when raise_exception then
     if sqlerrm like 'a trade with a blank%' then raise; end if;
   end;
+  select cash_available into cash from public.operator_profiles where user_id = auth.uid();
+  if cash <> 1000 or exists (select 1 from public.user_trade_logs where user_id = auth.uid())
+     or exists (select 1 from public.portfolio_positions where user_id = auth.uid()) then
+    raise exception 'a refused trade with no currency changed something';
+  end if;
 end $$;
 
--- 7. Saved AUD: the cash is taken, a USD trade is refused as cross-currency, and a buy over the cash is refused.
-select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+-- 5. Saved AUD, as 115: the cash is taken, a USD trade is refused as cross-currency, a buy over the cash is
+-- refused, and undo gives the cash back.
 do $$ declare r jsonb; cash numeric; begin
   r := public.log_buy_trade('NCAUD.AX', 200, 2, 100, 'chat', null, 'aud', 1, null);
-  if (r->>'cashKept')::boolean is distinct from false or r->>'reason' is not null then
-    raise exception 'saved AUD: expected the cash taken with no reason, got %', r;
-  end if;
   select cash_available into cash from public.operator_profiles where user_id = auth.uid();
   if cash <> 799 then raise exception 'saved AUD: cash %, expected 799', cash; end if;
+  if r->>'currency' is distinct from 'AUD' then raise exception 'saved AUD: logged in %', r->>'currency'; end if;
   begin
     perform public.log_buy_trade('NCUSD', 100, 1, 100, 'chat', null, 'USD', 0, null);
     raise exception 'a USD trade was logged against AUD cash';
   exception when raise_exception then
-    if sqlerrm not like 'Cross-currency trade not supported yet%' then raise; end if;
+    if sqlerrm not like 'Cross-currency trade not supported yet: NCUSD trades in USD, but your account is in AUD.%' then raise; end if;
   end;
   begin
     perform public.log_buy_trade('NCAUD.AX', 5000, 50, 100, 'chat', null, 'AUD', 0, null);
@@ -169,16 +147,6 @@ do $$ declare r jsonb; cash numeric; begin
   if cash <> 1000 then raise exception 'saved AUD: undo left cash %', cash; end if;
 end $$;
 
--- 8. With a saved currency, the removed-lot undo still says the cash came back, and gives it back.
-do $$ declare r jsonb; note text; cash numeric; begin
-  r := public.log_buy_trade('NCAUD.AX', 100, 1, 100, 'chat', null, 'AUD', 0, null);
-  update public.portfolio_positions set is_active = false where user_id = auth.uid() and symbol = 'NCAUD.AX';
-  note := public.undo_trade_log((r->>'id')::uuid)->>'note';
-  if note not like '%The cash it took is back in your available cash.' then raise exception 'saved AUD removed lot: wrong note %', note; end if;
-  select cash_available into cash from public.operator_profiles where user_id = auth.uid();
-  if cash <> 1000 then raise exception 'saved AUD removed lot: cash %, expected 1000', cash; end if;
-end $$;
-
 reset role;
-delete from public.user_trade_logs where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777', '88888888-8888-8888-8888-888888888888');
-delete from public.portfolio_positions where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777', '88888888-8888-8888-8888-888888888888');
+delete from public.user_trade_logs where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777');
+delete from public.portfolio_positions where user_id in ('66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777');

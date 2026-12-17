@@ -549,9 +549,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       if (data.ok) {
         const { quantity, fillPrice } = data.data ?? {};
         const recordedIn = (data.data as { currency?: string } | undefined)?.currency ?? tradeCurrency(symbol);
-        // Migration 116: with no currency saved the trade is logged and the cash left alone, and it says why.
-        const reason = (data.data as { reason?: unknown } | undefined)?.reason;
-        outcome = { actionStatus: 'done', undoId: data.data?.id, recorded: quantity && fillPrice ? { shares: Number(quantity), price: Number(fillPrice), currency: recordedIn } : undefined, ...(typeof reason === 'string' && reason ? { actionNote: reason } : {}) };
+        outcome = { actionStatus: 'done', undoId: data.data?.id, recorded: quantity && fillPrice ? { shares: Number(quantity), price: Number(fillPrice), currency: recordedIn } : undefined };
       } else if (data.demo) {
         // Solo/demo deployment - there is no server store AT ALL, so "sign in to save" would
         // point at accounts that do not exist. Save to the browser-local twins instead; the
@@ -819,10 +817,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                 ? m.undoId?.startsWith(LOCAL_TRADE_ID_PREFIX)
                   ? // Only what happened: the holdings moved; the cash sentence, if any, is the note (taken at a rate, or left alone).
                     `${symbol} trade logged on this device. Holdings updated.`
-                  : m.actionNote
-                    ? // The server's reason (no currency saved) says what moved and that the cash was left alone.
-                      `${symbol} trade logged.`
-                    : `${symbol} trade logged. Cash and holdings updated.`
+                  : `${symbol} trade logged. Cash and holdings updated.`
                 : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at ${priceIn(m.recorded.price, m.recorded.currency)}.` : ''}
               {m.actionNote ? ` ${m.actionNote}` : ''}
