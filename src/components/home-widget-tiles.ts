@@ -16,6 +16,7 @@ import {
   PieChart,
   Sparkles,
   Sprout,
+  Sunrise,
   Table2,
   Target,
   TrendingUp,
@@ -35,6 +36,8 @@ export const HOME_WIDGET_TILES: Record<string, [LucideIcon, TileGroup]> = {
   countdown: [Clock, 'discover'],
   awards: [Landmark, 'discover'],
   'gov-caps': [Sprout, 'discover'],
+  // The icon the Home card carries (SimpleEveningBriefing), so the row reads as the card, not as an add button.
+  'evening-briefing': [Sunrise, 'research'],
   themes: [Layers, 'discover'],
   book: [Briefcase, 'desk'],
   watching: [Eye, 'desk'],

@@ -214,7 +214,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
           const value = profile[q.key] as string | undefined;
           return (
             <div key={q.key}>
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">{q.prompt}</p>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">{q.prompt}</p>
               <div className="flex flex-wrap gap-1.5">
                 {q.options.map((o) => {
                   const selected = value === o.value;
@@ -226,7 +226,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
                       aria-pressed={selected}
                       // One chosen look for every question: a solid fill, white text and a tick
                       // (audit V4-088). It was a different pale colour on a pale tint per question.
-                      className={`inline-flex items-center gap-1.5 rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-lg:min-h-[44px] ${
+                      className={`inline-flex items-center gap-1.5 rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition min-h-7 max-lg:min-h-11 [@media(pointer:coarse)]:min-h-11 ${
                         selected
                           ? 'border-blue-deep bg-blue-deep font-semibold text-white'
                           : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'
