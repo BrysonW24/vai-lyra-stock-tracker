@@ -7,6 +7,7 @@ import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { AiOfferCard } from '@/components/AiOfferCard';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
+import { HomeEveningBriefing } from '@/components/simple/SimpleEveningBriefing';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { CatalystRadar } from '@/components/CatalystRadar';
 import { SignalEventsPanel } from '@/components/SignalEventsPanel';
@@ -201,6 +202,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
+    { id: 'evening-briefing', node: <HomeEveningBriefing /> },
     { id: 'holdings', node: <SimpleHoldings holdings={data.portfolio} bookCurrency={book.currency} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} sample={data.mode === 'demo'} /> },
     { id: 'signals', node: <SignalEventsPanel signals={data.signals} /> },
     { id: 'catalysts', node: <CatalystRadar /> },
