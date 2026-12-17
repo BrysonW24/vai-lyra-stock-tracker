@@ -15,6 +15,9 @@ const manager = (id: string, moves: Investor['moves']): Investor => ({
   moves,
 });
 
+/** A manager whose 13F was read, for the quarter to 30 Sep 2026. */
+const read = (id: string, moves: Investor['moves'], periodEnd = '2026-09-30'): Investor => ({ ...manager(id, moves), source: 'sec', periodEnd });
+
 const tile = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
 
 describe('InvestorRadar', () => {
@@ -26,11 +29,11 @@ describe('InvestorRadar', () => {
 
   it('counts new positions and small caps from the moves, and names shared symbols', () => {
     const investors = [
-      manager('a', [
+      read('a', [
         { symbol: 'AAA', name: 'Triple A', action: 'new' },
         { symbol: 'BBB', name: 'Triple B', action: 'hold' },
       ]),
-      manager('b', [{ symbol: 'AAA', name: 'Triple A', action: 'exit' }]),
+      read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'exit' }]),
     ];
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={['BBB']} />);
     expect(tile('Managers tracked')).toBe('2');
@@ -42,7 +45,7 @@ describe('InvestorRadar', () => {
   });
 
   it('says there is no overlap rather than leaving the section empty', () => {
-    render(<InvestorRadar investors={[manager('a', [])]} themesBySlug={{}} smallCapSymbols={[]} />);
+    render(<InvestorRadar investors={[read('a', [{ symbol: 'AAA', name: 'A', action: 'new' }]), read('b', [{ symbol: 'BBB', name: 'B', action: 'new' }])]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.getByText('No overlap this quarter')).toBeTruthy();
   });
 });
@@ -132,5 +135,41 @@ describe('InvestorRadar - page length', () => {
   it('keeps the whole delay and not-shown caveat on the page', () => {
     render(<InvestorRadar investors={[manager('a', [])]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.getByText(/Research context, never copy-trading/)).toBeTruthy();
+  });
+});
+
+describe('InvestorRadar - Held by several counts only filings read for the same quarter', () => {
+  const shared = (id: string, periodEnd?: string) => read(id, [{ symbol: 'NVDA', name: 'Nvidia', action: 'increase' }], periodEnd);
+  const rows = (investors: Investor[]) => render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
+
+  it('counts N and M from filings read, names the quarter, and says how many filings were read', () => {
+    const typed = manager('typed', [{ symbol: 'NVDA', name: 'Nvidia', action: 'hold' }]);
+    rows([shared('a'), shared('b'), shared('c', '2026-06-30'), { ...typed, source: 'hand-typed', periodEnd: '2026-03-31' }]);
+    expect(screen.getByText('Quarter to 30 Sep 2026')).toBeTruthy();
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+    expect(screen.getByText('2 of 4 filings read.')).toBeTruthy();
+    expect(screen.getByText('1 manager is on an older quarter and left out.')).toBeTruthy();
+  });
+
+  it('labels a hand-typed manager with when it was entered', () => {
+    rows([{ ...manager('typed', []), source: 'hand-typed', periodEnd: '2026-03-31' }]);
+    expect(screen.getByText(/Entered by hand, March 2026/)).toBeTruthy();
+  });
+
+  it('says no filing has been read when every manager is hand-typed', () => {
+    rows([{ ...manager('typed', []), source: 'hand-typed' }]);
+    expect(screen.getByText('No filings read yet')).toBeTruthy();
+    expect(screen.queryByText('No overlap this quarter')).toBeNull();
+  });
+
+  it('is not "no overlap" when a filing listed no positions', () => {
+    rows([shared('a'), read('b', [])]);
+    expect(screen.getByText('Not enough positions read')).toBeTruthy();
+    expect(screen.queryByText('No overlap this quarter')).toBeNull();
+  });
+
+  it('says it cannot compare when only one filing was read for the quarter', () => {
+    rows([shared('a'), shared('b', '2026-06-30')]);
+    expect(screen.getByText('Not enough filings to compare')).toBeTruthy();
   });
 });

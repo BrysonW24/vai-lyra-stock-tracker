@@ -43,6 +43,18 @@ const NOT_SHOWN: string[] = [
   'Timing - filings land up to 45 days after quarter end, and positions may have changed since.',
 ];
 
+/** "30 Sep 2026" and "March 2026": a day or a month written out, never 2026-09-30. Anything that is not a plain date stays as written. */
+function dayWritten(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const month = m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
+}
+function monthYear(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(iso);
+  const month = m ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m[2]) - 1] : undefined;
+  return m && month ? `${month} ${m[1]}` : iso;
+}
+
 /** Managers shown before "Show all". */
 const MANAGERS_TOP = 5;
 
@@ -68,8 +80,18 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
     0,
   );
 
+  // Filings are compared only within one quarter: the newest quarter most managers' read filings share.
+  // Hand-typed managers and filings for another quarter never count towards "N of M".
+  const read = investors.filter((inv) => inv.source === 'sec');
+  const quarterCounts = new Map<string, number>();
+  for (const inv of read) quarterCounts.set(inv.periodEnd, (quarterCounts.get(inv.periodEnd) ?? 0) + 1);
+  const quarter = [...quarterCounts.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? null;
+  const sameQuarter = read.filter((inv) => inv.periodEnd === quarter);
+  const olderCount = read.length - sameQuarter.length;
+  const withPositions = sameQuarter.filter((inv) => inv.moves.some((m) => m.symbol)).length;
+
   const holdersBySymbol = new Map<string, Set<string>>();
-  for (const inv of investors) {
+  for (const inv of sameQuarter) {
     for (const move of inv.moves) {
       if (!move.symbol) continue;
       const holders = holdersBySymbol.get(move.symbol) ?? new Set<string>();
@@ -79,7 +101,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
   }
   const convergence = [...holdersBySymbol.entries()]
     .filter(([, holders]) => holders.size >= 2)
-    .map(([symbol, holders]) => ({ symbol, count: holders.size, name: investors.flatMap((inv) => inv.moves).find((m) => m.symbol === symbol)?.name ?? '' }))
+    .map(([symbol, holders]) => ({ symbol, count: holders.size, name: sameQuarter.flatMap((inv) => inv.moves).find((m) => m.symbol === symbol)?.name ?? '' }))
     .sort((a, b) => b.count - a.count || a.symbol.localeCompare(b.symbol));
 
   return (
@@ -122,7 +144,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-semibold text-ink">{inv.name}</span>
                 <span className="block text-sub text-ink-3">{inv.firm}</span>
-                <span className="block text-xs text-ink-3">{inv.filingType} · {inv.periodEnd} · {inv.source === 'sec' ? 'SEC' : 'Entered by hand'}</span>
+                <span className="block text-xs text-ink-3">{inv.filingType} · {inv.periodEnd} · {inv.source === 'sec' ? 'SEC' : `Entered by hand, ${monthYear(inv.periodEnd)}`}</span>
               </span>
               <ChevronDown size={18} aria-hidden className="shrink-0 text-ink-3 group-open:rotate-180" />
             </summary>
@@ -230,14 +252,25 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
       </div>
 
       <div hidden={view !== 'shared'} className="space-y-3">
-        {convergence.length > 0 ? (
+        {quarter ? <p className="text-sub font-semibold text-ink">Quarter to {dayWritten(quarter)}</p> : null}
+        {read.length === 0 ? (
+          <Notice headline="No filings read yet" lines={['Every manager here is entered by hand, so there is nothing to compare.']} />
+        ) : sameQuarter.length < 2 ? (
+          <Notice headline="Not enough filings to compare" lines={[`Only ${sameQuarter.length} filing for the quarter to ${dayWritten(quarter as string)} has been read.`]} />
+        ) : convergence.length > 0 ? (
           <ListCard title="Held by several" label="Held by several managers">
             {convergence.map(({ symbol, count, name }) => (
-              <PlainRow key={symbol} name={symbol} second={name || undefined} value={`${count} of ${investors.length}`} />
+              <PlainRow key={symbol} name={symbol} second={name || undefined} value={`${count} of ${sameQuarter.length}`} />
             ))}
           </ListCard>
+        ) : withPositions < 2 ? (
+          <Notice headline="Not enough positions read" lines={['Fewer than two of these filings listed any positions.']} />
         ) : (
           <Notice headline="No overlap this quarter" lines={['No name is held by more than one tracked manager.']} />
+        )}
+        <p className="text-xs text-ink-3">{sameQuarter.length} of {investors.length} filings read.</p>
+        {olderCount > 0 && (
+          <p className="text-xs text-ink-3">{olderCount} {olderCount === 1 ? 'manager is' : 'managers are'} on an older quarter and left out.</p>
         )}
         <p className="text-xs text-ink-3">A report can include a sale.</p>
       </div>
