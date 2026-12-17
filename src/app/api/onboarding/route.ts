@@ -164,37 +164,52 @@ export async function POST(request: NextRequest) {
     if (body.alerts) {
       const timezone = validTimezone(body.timezone);
       const namesOn = body.alerts.strongSetupAlerts || body.alerts.watchlistTriggerAlerts || body.alerts.portfolioRiskAlerts;
+      // What is already saved decides what a default may be written over: a default goes in only for an account
+      // with no preferences row yet. A failed read counts as "there is something saved", so nothing is overwritten.
+      const savedRow = await supabase
+        .from('user_alert_preferences')
+        .select('alert_mode, mute_all, frequency')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      const isNew = !savedRow.error && !savedRow.data;
+      const readFailed = Boolean(savedRow.error);
+      const saved = (savedRow.data ?? {}) as { alert_mode?: string | null; mute_all?: boolean | null; frequency?: string | null };
+      // A first run writes the mode and its switches together, but never over a choice the reader already made
+      // (muted, quiet, custom or briefs only): a repeat first run would otherwise turn their alerts back on.
+      const choiceSaved = readFailed || saved.mute_all === true || (saved.alert_mode !== undefined && saved.alert_mode !== null && saved.alert_mode !== 'live') || saved.frequency === 'briefings_only';
+      const a = body.alerts;
       const { error: alertsError } = await supabase
         .from('user_alert_preferences')
         .upsert(
           {
             user_id: user.id,
             ...(timezone ? { timezone } : {}),
-            strong_setup_enabled: body.alerts.strongSetupAlerts,
-            portfolio_risk_enabled: body.alerts.portfolioRiskAlerts,
-            watchlist_trigger_enabled: body.alerts.watchlistTriggerAlerts,
+            strong_setup_enabled: a.strongSetupAlerts,
+            portfolio_risk_enabled: a.portfolioRiskAlerts,
+            watchlist_trigger_enabled: a.watchlistTriggerAlerts,
 
             // Left out when not sent: a second run on a browser that has not granted Push shows the
             // switch off by itself, and that must not be written over a saved "on".
-            ...(typeof body.alerts.pushEnabled === 'boolean' ? { push_enabled: body.alerts.pushEnabled } : {}),
+            ...(typeof a.pushEnabled === 'boolean' ? { push_enabled: a.pushEnabled } : {}),
             // One upsert records the mode and its switches. A network interruption must not leave
             // the dispatch router using an older mode while the screen says setup is finished.
-            ...(body.firstAlerts === true ? {
+            ...(body.firstAlerts === true ? (choiceSaved ? {} : {
               alert_mode: namesOn ? 'live' : 'muted',
               mute_all: !namesOn,
-            } : {
-              invalidation_enabled: body.alerts.signalInvalidationAlerts,
-              min_signal_score: body.alerts.minSignalScore ?? STRONG_SCORE,
-              paper_bot_alerts: body.alerts.paperBotAlerts,
-              order_approval_alerts: body.alerts.orderApprovalAlerts,
-              macro_alerts: body.alerts.macroAlerts,
-              theme_alerts: body.alerts.themeAlerts,
-              watchlist_movement_alerts: body.alerts.watchlistMovementAlerts,
-              portfolio_movement_alerts: body.alerts.portfolioMovementAlerts,
-              digest_enabled: Boolean(body.alerts.dailyDigest),
-              frequency: 'daily',
-              weekly_digest_enabled: true,
-              digest_time: body.alerts.digestTime || '08:00',
+            }) : {
+              invalidation_enabled: a.signalInvalidationAlerts,
+              paper_bot_alerts: a.paperBotAlerts,
+              order_approval_alerts: a.orderApprovalAlerts,
+              macro_alerts: a.macroAlerts,
+              theme_alerts: a.themeAlerts,
+              watchlist_movement_alerts: a.watchlistMovementAlerts,
+              portfolio_movement_alerts: a.portfolioMovementAlerts,
+              // Only what was sent is written. A default fills a key only for an account with no row yet, and
+              // how often the reader hears from Lyra (frequency) and the weekly review are never this step's to change.
+              ...(typeof a.minSignalScore === 'number' ? { min_signal_score: a.minSignalScore } : isNew ? { min_signal_score: STRONG_SCORE } : {}),
+              ...(typeof a.dailyDigest === 'boolean' ? { digest_enabled: a.dailyDigest } : isNew ? { digest_enabled: false } : {}),
+              ...(typeof a.digestTime === 'string' && a.digestTime ? { digest_time: a.digestTime } : isNew ? { digest_time: '08:00' } : {}),
+              ...(isNew ? { frequency: 'daily', weekly_digest_enabled: true } : {}),
             }),
             updated_at: new Date().toISOString(),
           },

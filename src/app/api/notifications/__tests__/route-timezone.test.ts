@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
     from: (table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       upsert: async (row: Record<string, unknown>) => {
         upserts.push({ table, row });
         return { error: table === failing ? { message: 'column missing' } : null };
