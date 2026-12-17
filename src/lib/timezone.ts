@@ -20,8 +20,15 @@ export function deviceTimezone(): string | undefined {
  * allowances reset then. With no zone, the device's own clock.
  */
 export function nextUtcMidnightClock(now: Date, timeZone?: string): string {
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-  const parts = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone }).formatToParts(next);
+  return clockIn(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)), timeZone);
+}
+
+/**
+ * An instant as a clock in the given zone shows it: "9:30am", "11am". Built from the parts, never from the
+ * formatted string, because Node and Safari put different spaces before am/pm and that breaks hydration.
+ */
+export function clockIn(at: Date, timeZone?: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone }).formatToParts(at);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
   const minute = part('minute');
   return `${part('hour')}${minute && minute !== '00' ? `:${minute}` : ''}${part('dayPeriod').toLowerCase()}`;

@@ -4,24 +4,37 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Trash2 } from 'lucide-react';
 import { CLEAR_LOCAL_REMOVES, LOCAL_COPY_LEAVES_OUT, downloadLocalCopy } from '@/lib/account';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
+import { ActRow } from '@/components/account/ActRow';
 
 /** The words on the copy button, the same beside the clear button and inside the sheet. */
 export const DOWNLOAD_COPY_LABEL = 'Download a copy';
 
 /** Saves the copy and says, in a line under the button, whether a file was handed over. */
-export function DownloadCopyButton({ className = '' }: { className?: string }) {
+export function DownloadCopyButton({ className = '', row = false }: { className?: string; row?: boolean }) {
   const [note, setNote] = useState<string | null>(null);
+  const save = () =>
+    setNote(
+      downloadLocalCopy()
+        ? 'Copy saved to your downloads as one JSON file.'
+        : 'This browser would not save the file. Try again, or use another browser.',
+    );
+  // As a row in the Data and privacy list: a tile, the name, and the note under it.
+  if (row) {
+    return (
+      <ActRow
+        icon={Download}
+        group="discover"
+        name={DOWNLOAD_COPY_LABEL}
+        onClick={save}
+        after={note ? <p role="status" className="pb-2 text-xs leading-snug text-ink-2">{note}</p> : null}
+      />
+    );
+  }
   return (
     <span className="inline-flex flex-col gap-1">
       <button
         type="button"
-        onClick={() =>
-          setNote(
-            downloadLocalCopy()
-              ? 'Copy saved to your downloads as one JSON file.'
-              : 'This browser would not save the file. Try again, or use another browser.',
-          )
-        }
+        onClick={save}
         className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint ${className}`}
       >
         <Download size={13} aria-hidden /> {DOWNLOAD_COPY_LABEL}

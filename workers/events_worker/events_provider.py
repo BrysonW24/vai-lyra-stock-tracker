@@ -37,7 +37,7 @@ class IpoCompany:
     ipo_date: str  # ISO date string (YYYY-MM-DD)
     exchange: str
     category: str
-    status: str  # 'upcoming', 'priced', 'recent'
+    status: str  # 'upcoming', 'priced', 'recent', 'unconfirmed', 'withdrawn' (what Lyra shows)
     offer_price: float
     shares_offered_m: float  # millions
     proceeds_usd_m: float  # capital raised, $M
@@ -54,6 +54,18 @@ class IpoCompany:
     key_people: list[dict[str, str]] | None = None
     description: str = ""
     domain: str = ""
+    # The provider's own word, as sent: Finnhub's OpenAPI spec lists expected, priced, withdrawn, filed.
+    provider_status: str | None = None
+
+
+def ipo_status(provider_status: str | None, date: str, today: str) -> str:
+    """What Lyra shows for a listing. Only the provider's own "priced" proves a listing happened; a date
+    passing proves nothing, so a past listing it never called priced stays "unconfirmed", never "recent"."""
+    if provider_status == "withdrawn":
+        return "withdrawn"
+    if date >= today:
+        return "priced" if provider_status == "priced" else "upcoming"
+    return "recent" if provider_status == "priced" else "unconfirmed"
 
 
 class EventsProvider(Protocol):
@@ -126,17 +138,22 @@ class FinnhubEventsProvider:
         ) or {}
 
         ipos: dict[str, IpoCompany] = {}
-        for item in data.get("ipoCalendar") or []:
-            symbol, date = item.get("symbol"), item.get("date")
-            if not symbol or not date or item.get("status") == "withdrawn":
+        rows = data.get("ipoCalendar")
+        dropped = 0
+        for item in rows if isinstance(rows, list) else []:
+            symbol, date = item.get("symbol") if isinstance(item, dict) else None, item.get("date") if isinstance(item, dict) else None
+            if not symbol or not date:
+                dropped += 1
                 continue
+            provider_status = str(item.get("status") or "").lower() or None
             ipos[symbol] = IpoCompany(
                 symbol=symbol,
                 company_name=item.get("name") or symbol,
                 ipo_date=date,
                 exchange=item.get("exchange") or "unknown",
                 category="pending",  # Finnhub doesn't categorize
-                status="upcoming" if date >= today else "recent",
+                status=ipo_status(provider_status, date, today),
+                provider_status=provider_status,
                 offer_price=_low_price(item.get("price")),
                 offer_price_high=_high_price(item.get("price")),
                 shares_offered_m=float(item.get("numberOfShares") or 0) / 1_000_000,
@@ -145,6 +162,14 @@ class FinnhubEventsProvider:
                 description=item.get("name") or "",
                 domain="",
             )
+        # A read that can be trusted to say "this listing is gone": the call worked and named at least one
+        # listing. A failed, empty or malformed read must never mark anything missing.
+        self.last_ipo_read = {
+            "complete": bool(ipos) and dropped == 0 and isinstance(rows, list),
+            "named": len(ipos),
+            "from": (now - timedelta(days=30)).strftime("%Y-%m-%d"),
+            "to": (now + timedelta(days=90)).strftime("%Y-%m-%d"),
+        }
         return list(ipos.values())
 
 

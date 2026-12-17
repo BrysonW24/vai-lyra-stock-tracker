@@ -12,12 +12,6 @@ const SENTIMENT_DOT: Record<Sentiment, string> = {
   negative: 'bg-negative-soft',
 };
 
-const HYPE_TONE: Record<'rising' | 'steady' | 'cooling', { label: string; cls: string }> = {
-  rising: { label: 'Hype rising', cls: 'border-positive/40 bg-positive-tint text-positive' },
-  steady: { label: 'Hype steady', cls: 'border-line-strong bg-panel text-ink-2' },
-  cooling: { label: 'Hype cooling', cls: 'border-negative/50 bg-negative/10 text-negative-soft' },
-};
-
 export interface HoldingIntel {
   feed: IntelligenceItem[];
   hypeMap: Record<string, TickerHype>;
@@ -67,8 +61,8 @@ export function HoldingIntelSlide({
           ) : null}
         </p>
         {hype ? (
-          <span className={`rounded border px-2 py-0.5 font-mono text-[10px] ${HYPE_TONE[hype.trend].cls}`}>
-            {HYPE_TONE[hype.trend].label} · {hype.hypeScore}
+          <span className="rounded border border-line-strong bg-panel px-2 py-0.5 font-mono text-[10px] text-ink-2">
+            {hype.recentCount} relevant {hype.recentCount === 1 ? 'story' : 'stories'}
           </span>
         ) : null}
       </div>

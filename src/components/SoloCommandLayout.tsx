@@ -6,6 +6,7 @@ import { ArrowUpRight, Star } from 'lucide-react';
 import {
   CommandLayout,
   type CommandSectionNode,
+  type AskedWidget,
 } from '@/components/CommandLayout';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
@@ -59,6 +60,8 @@ interface Props {
   sections: CommandSectionNode[];
   leading?: ReactNode;
   afterHeader?: ReactNode;
+  /** A widget a link asked for: see CommandLayout. */
+  asked?: AskedWidget;
 }
 
 function buildStripPanels(
@@ -242,6 +245,7 @@ export function SoloCommandLayout({
   sections,
   leading,
   afterHeader,
+  asked,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   // The book lives in this browser: until it has been read, and its first prices have been read,
@@ -318,7 +322,8 @@ export function SoloCommandLayout({
     equity,
     riskComfort: summary?.riskComfort ?? null,
     maxPositionPct: capital?.maxPositionSizePct ?? null,
-    goalBehind: goal.pace === 'behind',
+    // Solo keeps no goal, so the goal panel has nothing to change: no goal-pace action here.
+    goalBehind: false,
   });
   // Honesty rule (2026-08-11 audit): Solo holdings are the user's REAL positions, and
   // Solo has no live news feed - so the orientation gets an empty news flow (and the
@@ -352,6 +357,7 @@ export function SoloCommandLayout({
         totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null}
         currentTarget={null}
         canSetTarget={false}
+        noTarget="solo"
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
         noHoldings={holdings.length === 0}
         accountCurrency={capital?.baseCurrency ?? null}
@@ -418,6 +424,6 @@ export function SoloCommandLayout({
   }));
 
   return (
-    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} />
+    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} asked={asked} />
   );
 }

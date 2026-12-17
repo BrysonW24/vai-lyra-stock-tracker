@@ -136,6 +136,9 @@ describe('/ipos/[symbol]', () => {
 
   it('shows the status the calendar gives, not the stored one', async () => {
     await open({ ...live, status: 'upcoming', ipoDate: '2020-01-02' });
-    expect(screen.getAllByText('recent').length).toBeGreaterThan(0);
+    // A past date alone is not a listing: it reads "Not confirmed", never "recent" or "Listed".
+    expect(screen.getAllByText('Not confirmed').length).toBeGreaterThan(0);
+    expect(screen.queryByText('recent')).toBeNull();
+    expect(screen.queryByText('upcoming')).toBeNull();
   });
 });
