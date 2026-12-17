@@ -111,7 +111,7 @@
   "src/components/landing/ModelsShowcase.tsx": 3,
   "src/components/landing/StackSection.tsx": 8,
   "src/components/landing/UltimateGoals.tsx": 5,
-  "src/components/market-story/MarketStoryCard.tsx": 6,
+  "src/components/market-story/MarketStoryCard.tsx": 4,
   "src/components/models/ModelLab.tsx": 1,
   "src/components/models/ModelVerdict.tsx": 8,
   "src/components/models/ModelsView.tsx": 5,

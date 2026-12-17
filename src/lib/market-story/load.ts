@@ -77,6 +77,25 @@ export function previousUsClose(now: Date): string {
   return closeOn(before).toISOString();
 }
 
+/** The session the story describes (see previousUsClose), and whether its cash close has passed. */
+export function storySession(now: Date): { date: string; closed: boolean } {
+  const p = nyParts(now);
+  let session = p.date;
+  if (!isTradingDay(session) || p.minutes < 9 * 60 + 30) {
+    session = shiftDay(session, -1);
+    while (!isTradingDay(session)) session = shiftDay(session, -1);
+  }
+  return { date: session, closed: now.getTime() >= closeOn(session).getTime() };
+}
+
+/** The session the story tells, by its New York date: "Wed 16 Dec, at the US close", or "..., US session open" while it runs. */
+export function sessionLine(now: Date): string {
+  const { date, closed } = storySession(now);
+  const [y, m, d] = date.split('-').map(Number);
+  const day = new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d))).replace(',', '');
+  return `${day}, ${closed ? 'at the US close' : 'US session open'}`;
+}
+
 /** Where the news query starts: the cutoff, less a margin for a clock that is a little off. Not a fixed number of hours. */
 export function newsSince(now: Date, marginHours = 2): string {
   return new Date(new Date(previousUsClose(now)).getTime() - marginHours * 3_600_000).toISOString();
