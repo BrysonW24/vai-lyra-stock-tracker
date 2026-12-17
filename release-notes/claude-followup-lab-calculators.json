@@ -1,0 +1,11 @@
+{
+  "title": "Calculators say it once; Home's practice strip marked as practice",
+  "highlights": [
+    "Calculators: inside a calculator, the line under the answer says it is an estimate and not advice, and only How it works follows it.",
+    "The Trade Plan link on Position size ends in the app's chevron instead of a typed arrow.",
+    "Home's paper strip marks its equity as Practice, so it cannot be read as a real portfolio figure.",
+    "Every label on Home's paper strip is at least 12px.",
+    "Back from a rule set in Test a rule goes back one step, so the phone's own Back no longer returns to the rule set you just left. A rule set opened from a link goes back to the list.",
+    "With no scan yet, an opened rule set says nothing was checked, and the source line names the day of the scan its matches come from."
+  ]
+}
