@@ -22,6 +22,9 @@ describe('SmartMoneyCard', () => {
 
   it('puts an Example mark on every sample row and shows no age beside an invented catalyst', () => {
     const { container } = render(<SmartMoneyCard />);
+    // Ten rows show first, and every one is marked; Show older brings the rest, and they are all marked too.
+    expect(container.querySelectorAll('[data-example-mark]').length).toBe(Math.min(10, SMART_MONEY.length));
+    if (SMART_MONEY.length > 10) fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
     expect(container.querySelectorAll('[data-example-mark]').length).toBe(SMART_MONEY.length);
     expect(screen.queryByText(/ago$/)).toBeNull();
   });
@@ -74,4 +77,22 @@ it('offers personal matches on sourced rows only', () => {
   expect(screen.getByRole('status').textContent).toMatch(/No backing events/);
   fireEvent.click(screen.getByRole('button', { name: 'All' }));
   expect(screen.queryByText(/No backing events/)).toBeNull();
+});
+
+describe('SmartMoneyCard - page length and the empty read', () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({ ...SMART_MONEY[0], ticker: `T${i}`, company: `Co ${i}`, catalyst: `Deal ${i}` }));
+
+  it('opens on ten events and Show older brings the rest', () => {
+    render(<SmartMoneyCard items={many} live />);
+    expect(screen.getByText('Deal 9')).toBeTruthy();
+    expect(screen.queryByText('Deal 10')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
+    expect(screen.getByText('Deal 11')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
+  });
+
+  it('says nothing was found when the read had no events', () => {
+    render(<SmartMoneyCard items={[]} live />);
+    expect(screen.getByText('Nothing found')).toBeTruthy();
+  });
 });
