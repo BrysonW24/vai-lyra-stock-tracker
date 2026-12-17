@@ -72,3 +72,30 @@ describe('getIposLive', () => {
     expect(lookup?.source).not.toBe('live');
   });
 });
+
+describe('the model scenario and an unmeasured profit', () => {
+  it('gives unknown profit no adjustment and no sentence, unlike a measured loss', async () => {
+    const { getIpos } = await import('@/lib/ipos');
+    const { mapIpoRow } = await import('@/lib/ipos-live');
+    const row = { symbol: 'ZZZ', company_name: 'Zed', ipo_date: '2026-06-01', status: 'recent', offer_price: 10, revenue_growth_pct: 0 } as Parameters<typeof mapIpoRow>[0];
+    const unknown = mapIpoRow({ ...row, profitable: false, net_income_usd_m: null })?.modelEstimate;
+    const loss = mapIpoRow({ ...row, profitable: false, net_income_usd_m: -5 })?.modelEstimate;
+    const gain = mapIpoRow({ ...row, profitable: true })?.modelEstimate;
+    expect(unknown && loss && gain).toBeTruthy();
+    expect(unknown!.rationale.join(' ')).not.toMatch(/profitable/i);
+    expect(unknown!.bearPrice).toBeGreaterThan(loss!.bearPrice);
+    expect(unknown!.bearPrice).toBeLessThan(gain!.bearPrice);
+    expect(loss!.rationale.join(' ')).toContain('Not yet profitable');
+    expect(getIpos().length).toBeGreaterThan(0);
+  });
+});
+
+describe('mapIpoRow - a status Lyra does not know', () => {
+  it('leaves out a withdrawn or postponed row instead of calling it upcoming', async () => {
+    const { mapIpoRow } = await import('@/lib/ipos-live');
+    const base = { symbol: 'ZZZ', company_name: 'Zed', ipo_date: '2026-12-30' } as Parameters<typeof mapIpoRow>[0];
+    expect(mapIpoRow({ ...base, status: 'withdrawn' })).toBeNull();
+    expect(mapIpoRow({ ...base, status: 'postponed' })).toBeNull();
+    expect(mapIpoRow({ ...base, status: 'upcoming' })?.status).toBe('upcoming');
+  });
+});

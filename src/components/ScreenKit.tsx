@@ -724,7 +724,7 @@ export function Notice({
 export function AppHeader({ onSearch, accountHref = '/account', showName = false }: { onSearch: () => void; accountHref?: string; showName?: boolean }) {
   return (
     <header className="flex items-center gap-3 border-b border-line bg-panel/80 px-4 py-2.5">
-      <Link href="/" aria-label="Lyra home" className="inline-flex min-h-11 shrink-0 items-center">
+      <Link href="/" aria-label="Lyra home" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">
         <BrandLogo size={32} showWordmark={showName} />
       </Link>
       <button

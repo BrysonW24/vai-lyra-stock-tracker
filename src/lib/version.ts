@@ -23,6 +23,187 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.425.0',
+    date: '2026-12-17',
+    title: 'An opened IPO listing reads at a glance',
+    highlights: [
+      'An opened listing leads with its return since listing, then The listing rows, and one button to open the ticker.',
+      'Small text on the listing drawer is now 12px or more.',
+    ],
+  },
+  {
+    version: '0.424.0',
+    date: '2026-12-17',
+    title: 'Investor Radar opens short',
+    highlights: [
+      'Filings run up to 45 days late is now one short notice at the top.',
+      'Managers and Held by several are two tabs, and Managers opens on five with Show all.',
+      'Held by several lists each name with how many of the tracked managers hold it.',
+      'The longer note on what a 13F leaves out moves to the bottom of the page.',
+    ],
+  },
+  {
+    version: '0.423.0',
+    date: '2026-12-17',
+    title: 'Appearance has its own page',
+    highlights: [
+      'Account > Appearance holds the three look choices: Theme (Light or Dark), View (Simple or Full) and a Short menu switch.',
+      'Your saved theme, view and menu choice carry over, and Light is still the default.',
+      'Settings keeps the scan list, where your data lives and the strategy rules, and its first row opens Appearance.',
+    ],
+  },
+  {
+    version: '0.422.0',
+    date: '2026-12-17',
+    title: 'Calendar: pick an event type from a sheet',
+    highlights: [
+      'On the Calendar, More opens a Show sheet listing every event type, and the chosen type shows on the chip.',
+    ],
+  },
+  {
+    version: '0.421.0',
+    date: '2026-12-17',
+    title: 'Smart Money: Show older and clearer empty states',
+    highlights: [
+      'Smart Money opens on ten backing events, with Show older for the rest.',
+      'A read with no events says Nothing found.',
+      'A failed read says Data unavailable and that nothing is shown in its place.',
+    ],
+  },
+  {
+    version: '0.420.0',
+    date: '2026-12-17',
+    title: 'New listings: Recent and Upcoming tabs on a phone',
+    highlights: [
+      'On a phone, New listings has Recent and Upcoming tabs, a count for the tab and a Sort sheet.',
+      'Each tab opens on five listings, with Show all for the rest.',
+      'An empty Upcoming tab says nothing is on the calendar.',
+    ],
+  },
+  {
+    version: '0.419.0',
+    date: '2026-12-17',
+    title: 'Small taps made whole',
+    highlights: [
+      'The chart tool toggles (BB, RSI, MACD) are full-size taps, and their labels are easier to read.',
+      'The More detail row on a ticker is easier to click with a mouse.',
+      'The Lyra mark on the page-not-found screen is a full-size tap.',
+      'The filter chips on Government contracts scroll sideways without a scroll bar under them.',
+      'Government contract titles keep a person\'s initial and the big contractors\' names (Boeing, Raytheon, Northrop Grumman and others) in their own capitals.',
+    ],
+  },
+  {
+    version: '0.418.0',
+    date: '2026-12-17',
+    title: 'Test a rule: the seven rule sets as a list, one opens at a time',
+    highlights: [
+      'Test a rule lists the seven rule sets, each with how many names match now.',
+      'On a phone a rule set opens on its own, with its rules, its matches and how it has done.',
+      'The RSI range for Oversold Recovery is adjusted in a sheet that counts the names before you apply it.',
+      'The six illustrative backtest tiles are gone: one row says the outcomes are not measured yet.',
+      'On a wide screen the matches table drops the Action column, which only repeated Status, so it fits with no sideways scroll.',
+    ],
+  },
+  {
+    version: '0.417.0',
+    date: '2026-12-17',
+    title: 'Calculators say it once; Home\'s practice strip marked as practice',
+    highlights: [
+      'Calculators: inside a calculator, the line under the answer says it is an estimate and not advice, and only How it works follows it.',
+      'The Trade Plan link on Position size ends in the app\'s chevron instead of a typed arrow.',
+      'Home\'s paper strip marks its equity as Practice, so it cannot be read as a real portfolio figure.',
+      'Every label on Home\'s paper strip is at least 12px.',
+      'Back from a rule set in Test a rule goes back one step, so the phone\'s own Back no longer returns to the rule set you just left. A rule set opened from a link goes back to the list.',
+      'With no scan yet, an opened rule set says nothing was checked, and the source line names the day of the scan its matches come from.',
+    ],
+  },
+  {
+    version: '0.416.0',
+    date: '2026-12-17',
+    title: 'Message times, a card for each time',
+    highlights: [
+      'Message times has a card for the morning and one for the evening, each with its time and its seven days.',
+      'Quiet hours is one switch, with From and Until under it while it is on.',
+      'A save that does not go through says Not saved in a red notice, and the button becomes Try again.',
+    ],
+  },
+  {
+    version: '0.415.0',
+    date: '2026-12-17',
+    title: 'Plan a trade says what to change when nothing fits',
+    highlights: [
+      'When no whole share fits your limits, Plan a trade now says one share is past them, then: raise a limit, or allow part shares.',
+      'The More row counts its warnings right: 1 more warning, 2 more warnings.',
+      'How you trade reads Learned from what you watch and practise, before it has a profile too.',
+      'On What-if tests, "Larger than your cash" now has a Change Available cash button that opens the box under More.',
+    ],
+  },
+  {
+    version: '0.414.0',
+    date: '2026-12-17',
+    title: 'Your activity, on one card at a time',
+    highlights: [
+      'Your activity leads with your time on Lyra, then four counts and one list of the pages you use most, each with a bar.',
+      'The full list opens with See all, and every page is still one tap away.',
+      'Clear my activity now asks first, and says your holdings and watchlist are not touched.',
+    ],
+  },
+  {
+    version: '0.413.0',
+    date: '2026-12-17',
+    title: 'A failed read looks the same everywhere',
+    highlights: [
+      'When a page cannot load its data, it now says so in a red notice with a full-width Try again button.',
+      'The words are the same as before, and nothing out of date or made up is shown in its place.',
+    ],
+  },
+  {
+    version: '0.412.1',
+    date: '2026-12-17',
+    title: 'Model Lab: Back returns to the question',
+    highlights: [
+      'Previous runs and Models and methods now open as their own steps, so the phone\'s back gesture returns to the question instead of leaving the page.',
+      'Both pages show the Built, not switched on notice.',
+      'The illustrative and scope chips on a run are now 12px, and the question sits in the middle of a wide screen.',
+    ],
+  },
+  {
+    version: '0.412.0',
+    date: '2026-12-17',
+    title: 'Gov Awards, closer to its design',
+    highlights: [
+      'Each award now names the ticker, the company and its industry, from the scan list.',
+      'An opened award is titled with its own first sentence, and who it names sits under the title.',
+      'Try again now runs across the width when the read failed.',
+    ],
+  },
+  {
+    version: '0.411.1',
+    date: '2026-12-17',
+    title: 'The version link on Welcome is easier to tap',
+    highlights: [
+      'The version pill at the foot of the Welcome page is now a full-size tap to What\'s New, and it looks the same.',
+    ],
+  },
+  {
+    version: '0.411.0',
+    date: '2026-12-17',
+    title: 'What\'s New is a plain list of releases',
+    highlights: [
+      'What\'s New opens on its title and three chips: Updates, Ideas and Scout.',
+      'Each release is a row with its title, version and date; its notes are folded under Details.',
+      'The tagline and the second version badge in the header are gone, and the newest release is marked Current.',
+    ],
+  },
+  {
+    version: '0.410.0',
+    date: '2026-12-17',
+    title: 'How you trade: the attention shares say what they rest on',
+    highlights: [
+      'Where your attention goes now says how many things you watched or practised the shares come from, with recent ones counting more.',
+    ],
+  },
+  {
     version: '0.409.0',
     date: '2026-12-17',
     title: 'Saved: scores dated, each name one tap away',

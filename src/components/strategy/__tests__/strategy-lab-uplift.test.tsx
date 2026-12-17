@@ -1,0 +1,175 @@
+// @vitest-environment jsdom
+/**
+ * The Practice: Strategy Lab mockup: the seven rule sets as a list with how many names match now; one
+ * rule set opens to its rules, its matches and "How it has done"; the RSI range is edited in a sheet.
+ */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { AnchorHTMLAttributes } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, prefetch: _prefetch, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a>,
+}));
+const address = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/strategy-lab', useSearchParams: () => address.params }));
+
+import { StrategyLab } from '@/components/strategy/StrategyLab';
+import { demoDashboardData } from '@/lib/demo-data';
+import { getStrategyList, matchStrategy, PRESET_STRATEGIES } from '@/lib/strategy';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  address.params = new URLSearchParams();
+  window.history.replaceState(null, '', '/');
+});
+const signals = demoDashboardData.signals;
+
+describe('Strategy Lab uplift', () => {
+  it('lists all seven rule sets, each with how many names match now', () => {
+    render(<StrategyLab signals={signals} />);
+    const list = screen.getByRole('list', { name: 'Rule sets' });
+    const rows = within(list).getAllByRole('button');
+    expect(rows).toHaveLength(getStrategyList().length);
+    PRESET_STRATEGIES.forEach((strategy, index) => {
+      expect(rows[index].textContent).toContain(strategy.name);
+      expect(rows[index].textContent).toContain(`${matchStrategy(strategy, signals).length} now`);
+      expect(rows[index].textContent).toContain(strategy.description);
+    });
+  });
+
+  it('opens a rule set to its own address and shows its rules and its matches', () => {
+    const pushState = vi.spyOn(window.history, 'pushState');
+    render(<StrategyLab signals={signals} />);
+    const bounce = PRESET_STRATEGIES.find((strategy) => strategy.id === 'oversold-bounce')!;
+    fireEvent.click(within(screen.getByRole('list', { name: 'Rule sets' })).getByRole('button', { name: new RegExp(bounce.name) }));
+    expect(pushState).toHaveBeenLastCalledWith(expect.objectContaining({ labStrategy: 'oversold-bounce' }), '', '?strategy=oversold-bounce');
+    const rules = screen.getByRole('region', { name: `${bounce.name} rules` });
+    expect(rules.textContent).toContain(bounce.description);
+    expect(within(rules).getAllByRole('listitem')).toHaveLength(bounce.rules.length);
+    // Only Oversold Recovery's RSI range can be adjusted.
+    expect(screen.queryByRole('button', { name: 'Adjust RSI range' })).toBeNull();
+    expect(screen.getByText(`Matches now (${matchStrategy(bounce, signals).length})`)).toBeTruthy();
+    pushState.mockRestore();
+  });
+
+  it('labels a sample match "Sample" in the phone row and the table, as Radar does, and a read one not', () => {
+    const matched = matchStrategy(PRESET_STRATEGIES[0], signals);
+    expect(matched.length).toBeGreaterThan(1);
+    const [sampled, read] = matched;
+    const mixed = signals.map((signal) => (signal.symbol === sampled.symbol ? { ...signal, sample: true } : { ...signal, sample: false }));
+    const { container } = render(<StrategyLab signals={mixed} />);
+    const row = (symbol: string) => [...container.querySelectorAll('ul.md\\:hidden > li')].find((li) => li.querySelector(`a[href="/tickers/${symbol}"]`))!;
+    const cell = (symbol: string) => container.querySelector(`tbody a[href="/tickers/${symbol}"]`)!.closest('td')!;
+    for (const place of [row(sampled.symbol), cell(sampled.symbol)]) {
+      expect(place.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
+    }
+    for (const place of [row(read.symbol), cell(read.symbol)]) {
+      expect(place.querySelector('[data-mark="sample"]')).toBeNull();
+    }
+  });
+
+  it('says "Not measured yet" and draws no illustrative figure', () => {
+    const { container } = render(<StrategyLab signals={signals} />);
+    expect(screen.getByText('Not measured yet')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/illustrative|pending/i);
+  });
+
+  it('adjusts the RSI range in a sheet: it counts the names first, Show matches applies, Reset returns', () => {
+    const recovery = PRESET_STRATEGIES[0];
+    render(<StrategyLab signals={signals} />);
+    const before = matchStrategy(recovery, signals).length;
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust RSI range' }));
+    const sheet = screen.getByRole('dialog', { name: 'RSI range' });
+    expect(within(sheet).getByRole('status').textContent).toBe(`${before} ${before === 1 ? 'name matches' : 'names match'} at 30 to 50.`);
+    const wide = { ...recovery, rules: recovery.rules.map((rule) => (rule.field === 'rsi' ? { ...rule, value: [0, 50] } : rule)) };
+    const after = matchStrategy(wide, signals).length;
+    const low = within(sheet).getByLabelText('RSI low');
+    fireEvent.change(low, { target: { value: '0' } });
+    fireEvent.blur(low);
+    expect(within(sheet).getByRole('status').textContent).toBe(`${after} ${after === 1 ? 'name matches' : 'names match'} at 0 to 50.`);
+    // Not applied until Show matches.
+    expect(screen.getByText(`Matches now (${before})`)).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Show matches' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(`Matches now (${after})`)).toBeTruthy();
+    expect(screen.getByText('RSI between 0 and 50')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust RSI range' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }));
+    expect(screen.getByText(`Matches now (${before})`)).toBeTruthy();
+    expect(screen.getByText('RSI between 30 and 50')).toBeTruthy();
+  });
+
+  describe('Back from an open rule set', () => {
+    const bounce = () => PRESET_STRATEGIES.find((strategy) => strategy.id === 'oversold-bounce')!;
+    const openBounce = () => fireEvent.click(within(screen.getByRole('list', { name: 'Rule sets' })).getByRole('button', { name: new RegExp(bounce().name) }));
+
+    it('goes back one entry when this page opened the rule set, so the phone\'s Back does not return to it', () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      const pushState = vi.spyOn(window.history, 'pushState');
+      render(<StrategyLab signals={signals} />);
+      openBounce();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(back).toHaveBeenCalledTimes(1);
+      // No second entry is pushed for the list.
+      expect(pushState).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns a ?strategy link opened directly into the list in place, and stays on the page', () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+      window.history.replaceState(null, '', '/strategy-lab?strategy=oversold-bounce');
+      address.params = new URLSearchParams('strategy=oversold-bounce');
+      const { container } = render(<StrategyLab signals={signals} />);
+      expect(container.querySelector('aside')!.className).toContain('max-lg:hidden');
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(back).not.toHaveBeenCalled();
+      expect(replaceState).toHaveBeenLastCalledWith(expect.anything(), '', '/strategy-lab');
+      expect(container.querySelector('aside')!.className).not.toContain('max-lg:hidden');
+    });
+
+    it('after a reload of a rule set it opened, still goes back to the list entry behind it', () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      window.history.replaceState({ labStrategy: 'oversold-bounce' }, '', '/strategy-lab?strategy=oversold-bounce');
+      address.params = new URLSearchParams('strategy=oversold-bounce');
+      render(<StrategyLab signals={signals} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('a page restored from the back/forward cache shows what its address names', () => {
+      address.params = new URLSearchParams('strategy=oversold-bounce');
+      const { container } = render(<StrategyLab signals={signals} />);
+      expect(container.querySelector('aside')!.className).toContain('max-lg:hidden');
+      window.history.replaceState(null, '', '/strategy-lab');
+      const shown = new Event('pageshow');
+      Object.defineProperty(shown, 'persisted', { value: true });
+      act(() => { window.dispatchEvent(shown); });
+      expect(container.querySelector('aside')!.className).not.toContain('max-lg:hidden');
+    });
+  });
+
+  describe('with no scan', () => {
+    it('an opened rule set says nothing was checked, not that no names match', () => {
+      render(<StrategyLab signals={[]} />);
+      fireEvent.click(within(screen.getByRole('list', { name: 'Rule sets' })).getAllByRole('button')[0]);
+      expect(screen.getAllByText('No scan yet, so nothing was checked.').length).toBeGreaterThan(0);
+      expect(screen.getByText('Matches show here after the first scan.')).toBeTruthy();
+      expect(screen.queryByText('No names match now.')).toBeNull();
+      expect(screen.queryByText(/checks again at the next scan/)).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Matches now' })).toBeTruthy();
+    });
+  });
+
+  it('names the scan day in the source line when every match shares one close', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T02:00:00Z'));
+    try {
+      const dated = signals.map((signal) => ({ ...signal, priceDay: '2026-12-11', priceFinal: true }));
+      const { container } = render(<StrategyLab signals={dated} />);
+      expect(container.textContent).toMatch(/rule sets\. Matches from the last scan, Fri 11 Dec\./);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

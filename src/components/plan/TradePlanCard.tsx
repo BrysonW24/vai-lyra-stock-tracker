@@ -426,7 +426,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
           ) : !fits ? (
             <div role="note" className="rounded-panel bg-accent-tint p-[16px] text-sub">
               <p className="text-body font-semibold">{wholeShares ? 'No whole share fits.' : 'No share fits.'}</p>
-              <p>At {cur(planNumber(entryPrice))} a share, this is past your limits.{wholeShares && ' Your limits also include a whole shares setting.'}</p>
+              <p>At {cur(planNumber(entryPrice))} a share, {wholeShares ? 'one share' : 'this'} is past your limits.</p>
+              <p>{wholeShares ? 'Raise a limit, or allow part shares.' : 'Raise a limit.'}</p>
             </div>
           ) : (
             <>
@@ -463,7 +464,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
                     <Row label="Move to break even" value={`${plan.cost.breakEvenMovePct}%`} />
                   </details>
                 </li>
-                <OpeningRow name="More" second={`${rest.length ? `${rest.length} more warnings · ` : ''}Across your book · average result`}>
+                <OpeningRow name="More" second={`${rest.length ? `${rest.length} more warning${rest.length === 1 ? '' : 's'} · ` : ''}Across your book · average result`}>
                   <div className="divide-y divide-line">
                     {rest.map((flag) => <p key={flag} className="py-2 font-medium text-accent">{warning(flag)}</p>)}
                     <Row label="Size" value={`${shareCount} = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}% of account)`} />

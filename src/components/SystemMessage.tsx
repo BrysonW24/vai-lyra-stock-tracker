@@ -20,7 +20,7 @@ export type SystemAction = { label: string; icon: LucideIcon } & ({ href: string
 export function SystemBar({ search }: { search?: ReactNode }) {
   return (
     <header className="flex h-14 items-center gap-3 border-b border-line bg-panel/80 px-4">
-      <Link href="/" aria-label="Lyra home" className="inline-flex min-h-11 shrink-0 items-center">
+      <Link href="/" aria-label="Lyra home" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">
         <BrandLogo size={32} />
       </Link>
       {search ?? <span className="text-body font-semibold text-ink">Lyra</span>}
