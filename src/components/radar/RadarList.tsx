@@ -12,6 +12,10 @@ import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { panelClass } from '@/lib/ui';
+import { bySizeChoice } from '@/lib/company-size';
+import { loadDeviceProfile } from '@/lib/preferences/device';
+import { isPennyPrice } from '@/lib/preferences/penny';
+import type { CapTier } from '@/lib/preferences/profile';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
 import type { SignalRow } from '@/types/scanner';
 
@@ -24,7 +28,7 @@ import type { SignalRow } from '@/types/scanner';
 
 type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
 type Only = 'any' | 'eased' | 'turning' | 'near_low' | 'above_200' | 'score_up' | 'weakening';
-type Sort = 'score' | 'change' | 'ticker' | 'size' | 'low' | 'volume';
+type Sort = 'score' | 'change' | 'ticker' | 'size' | 'low' | 'volume' | 'mine';
 
 const SHOW: Array<{ value: Show; label: string }> = [
   { value: 'all', label: 'All' },
@@ -52,6 +56,9 @@ const SORT: Array<{ value: Sort; label: string }> = [
   { value: 'low', label: 'Closest to its low' },
   { value: 'volume', label: 'Volume against usual' },
 ];
+
+/** Offered only to a reader who ticked sizes at setup. */
+const SORT_MINE: { value: Sort; label: string } = { value: 'mine', label: 'My sizes first' };
 
 /**
  * The engine's own bands: an RSI inside the 35-50 reset band (both ends count, as signal_engine.py
@@ -143,8 +150,15 @@ export function RadarList({
   const [all, setAll] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const { held, saved } = useOwnNames(solo, portfolioSymbols, watchlistSymbols);
-  // Sizes come from the weekly reference list, asked for only when the reader sorts by size.
-  const tiers = useCompanyTiers(sort === 'size' ? signals.map((signal) => signal.symbol) : []);
+  // The sizes ticked at setup, kept on this device. Someone who ticked penny sees shares under US$5 first.
+  const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
+  useEffect(() => {
+    const chosen = loadDeviceProfile().capTiers;
+    setChosenSizes(chosen);
+    if (chosen.includes('penny')) setSort('mine');
+  }, []);
+  // Sizes come from the weekly reference list, asked for only when the reader sorts by them.
+  const { tiers, usdPer } = useCompanyTiers(sort === 'size' || sort === 'mine' ? signals.map((signal) => signal.symbol) : []);
   // The time is Sydney's on the first paint (server and browser agree), then the reader's own.
   const [zone, setZone] = useState('Australia/Sydney');
   useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Australia/Sydney'), []);
@@ -157,7 +171,7 @@ export function RadarList({
       if (show === 'portfolio' && !held.has(signal.symbol)) return false;
       return KEEPS[only](signal);
     });
-    return shown.sort((a, b) => {
+    const sorted = shown.sort((a, b) => {
       if (sort === 'change') return b.scoreDelta - a.scoreDelta;
       if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);
       if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
@@ -165,7 +179,8 @@ export function RadarList({
       if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || b.score - a.score;
       return b.score - a.score;
     });
-  }, [held, only, saved, show, signals, sort, tiers]);
+    return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
+  }, [chosenSizes, held, only, saved, show, signals, sort, tiers, usdPer]);
 
   const header = <PageHeader title="Today's scan" sub="Every scanned name, by score" backHref="/" />;
 
@@ -227,7 +242,12 @@ export function RadarList({
                     href={`/tickers/${signal.symbol}`}
                     // Not prefetched: a name from the reader's own lists stays off the network until they open it.
                     prefetch={false}
-                    note={!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : undefined}
+                    note={
+                      <>
+                        {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}
+                        {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) ? <span className="text-xs font-medium text-ink-2">Under US$5</span> : null}
+                      </>
+                    }
                   />
                 ))}
               </ListCard>
@@ -253,7 +273,7 @@ export function RadarList({
           <GroupLabel>Show only</GroupLabel>
           <Chips label="Show only" value={only} onChange={setOnly} options={ONLY} />
           <GroupLabel>Sort by</GroupLabel>
-          <Chips label="Sort by" value={sort} onChange={setSort} options={SORT} />
+          <Chips label="Sort by" value={sort} onChange={setSort} options={chosenSizes.length ? [...SORT, SORT_MINE] : SORT} />
           <Action wide onClick={() => setSheetOpen(false)}>
             Show {formatNumber(rows.length, 0)} {rows.length === 1 ? 'name' : 'names'}
           </Action>

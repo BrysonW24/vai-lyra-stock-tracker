@@ -137,6 +137,7 @@
         "src/lib/day-change.ts",
         "src/lib/twin/",
         "src/lib/request-signal.ts",
+        "src/lib/calls/",
         "src/lib/company-size.ts",
         "src/lib/use-company-tiers.ts"
       ],
@@ -324,7 +325,8 @@
       "paths": [
         "src/app/api/ai/",
         "src/app/api/memory/",
-        "src/app/ai-ops/"
+        "src/app/ai-ops/",
+        "src/lib/pilot-gates/"
       ],
       "chains": [
         "ai-quality"
@@ -505,7 +507,9 @@
         "src/lib/request-quote.ts",
         "src/app/api/holdings",
         "src/lib/fundamentals-live.ts",
-        "src/lib/source-urls.ts"
+        "src/lib/source-urls.ts",
+        "src/lib/recent-tickers.ts",
+        "src/lib/ticker-words.ts"
       ],
       "chains": [
         "data-integrity"

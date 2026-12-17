@@ -31,7 +31,7 @@ import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notifications/telegram';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
 import { forgetChatPerson, linkIdentity } from '@/lib/people/link';
-import { CAP_TIERS } from '@/lib/preferences/profile';
+import { SIZE_TICKS } from '@/lib/preferences/profile';
 import { forgetEndedSignups } from '@/lib/subscribe-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
@@ -43,7 +43,7 @@ import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './c
 import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
-import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
+import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, savedSizesNote, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
@@ -367,7 +367,7 @@ async function saveCoverageRequest(asked: TickerRequest, member: CircleMember, m
     ...asked.tiers.map((tier) => ({ ...base, kind: 'coverage_tier' as const, symbols: [], tier })),
   ];
   await io.store.addRequests(member.chatId, requests);
-  const what = [...symbols, ...asked.tiers.map((tier) => CAP_TIERS.find((entry) => entry.id === tier)?.label ?? tier)].join(', ');
+  const what = [...symbols, ...asked.tiers.map((tier) => SIZE_TICKS.find((entry) => entry.id === tier)?.label ?? tier)].join(', ');
   return `${what}: ${REQUEST_LOGGED}`;
 }
 
@@ -811,7 +811,7 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         });
         return true;
       case 'size': {
-        const tier = CAP_TIERS.find((entry) => entry.id === parsed.tier)?.id;
+        const tier = SIZE_TICKS.find((entry) => entry.id === parsed.tier)?.id;
         if (!tier) break;
         const chosen = member.capTiers ?? [];
         const capTiers = chosen.includes(tier) ? chosen.filter((id) => id !== tier) : [...chosen, tier];
@@ -825,12 +825,12 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
         if (member.setup) {
           await io.store.saveMember({ ...member, setup: { awaitingNames: true, at } });
-          await io.send(member.chatId, `Saved: ${sizesLine(member.capTiers ?? [])}. Reads are not sorted by size yet.\n\n${namesQuestion(member.holdings)}`, `circle:sizes-done:${tap.id}`, { replyMarkup: skipNamesKeyboard(member.holdings) });
+          await io.send(member.chatId, `Saved: ${sizesLine(member.capTiers ?? [])}. ${savedSizesNote(member.capTiers ?? [])}\n\n${namesQuestion(member.holdings)}`, `circle:sizes-done:${tap.id}`, { replyMarkup: skipNamesKeyboard(member.holdings) });
           return true;
         }
         await io.send(
           member.chatId,
-          `Saved: ${sizesLine(member.capTiers ?? [])}. Reads are not sorted by size yet. ${member.holdings.length ? '' : 'Add what you hold with /hold NVDA CBA.AX so your names come first. '}Ask me anything, any time.`,
+          `Saved: ${sizesLine(member.capTiers ?? [])}. ${savedSizesNote(member.capTiers ?? [])} ${member.holdings.length ? '' : 'Add what you hold with /hold NVDA CBA.AX so your names come first. '}Ask me anything, any time.`,
           `circle:sizes-done:${tap.id}`,
         );
         return true;

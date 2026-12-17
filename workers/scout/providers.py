@@ -8,10 +8,6 @@ changed API shape, or a missing key degrades to an empty list with a log line. D
 Adapters:
   - fetch_finnhub_general: Finnhub /news?category=general - the broad market firehose.
   - fetch_rss: stdlib RSS 2.0 / Atom parsing (no new dependency) for open feeds.
-  - fetch_firecrawl: Firecrawl hosted API (env:FIRECRAWL_API_KEY) for registered crawl
-    targets - the sanctioned crawler per the Vivacity open-source registry (self-hosting
-    a crawler daemon would break Lyra's no-daemon infra doctrine).
-  - X sources are access-gated (gated:x-api) and skipped until credentials exist.
 """
 
 from __future__ import annotations
@@ -146,46 +142,13 @@ def fetch_rss(source: ScoutSource) -> list[ScoutItem]:
         return []
 
 
-def fetch_firecrawl(source: ScoutSource) -> list[ScoutItem]:
-    """Scrape one registered crawl target through Firecrawl's hosted API.
-
-    The whole page becomes ONE item (title + markdown excerpt) - enough for the attach +
-    cluster engines to read the signal without building a bespoke parser per site.
-    """
-    api_key = os.environ.get("FIRECRAWL_API_KEY")
-    if not api_key:
-        return []
-    try:
-        import requests
-
-        resp = requests.post(
-            "https://api.firecrawl.dev/v1/scrape",
-            json={"url": source.target, "formats": ["markdown"], "onlyMainContent": True},
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": USER_AGENT},
-            timeout=60,
-        )
-        resp.raise_for_status()
-        data = resp.json().get("data", {})
-        markdown = data.get("markdown", "")
-        title = (data.get("metadata") or {}).get("title") or source.name
-        if not markdown:
-            return []
-        item = _mk(source, title, markdown[:2000], source.target, datetime.now(tz=timezone.utc))
-        return [item] if item else []
-    except Exception as exc:  # noqa: BLE001
-        logger.error("firecrawl %s failed: %s", source.id, exc)
-        return []
-
-
 def fetch_source(source: ScoutSource) -> list[ScoutItem]:
     """Route a source to its adapter. Unknown/gated kinds return []."""
     if source.kind == "api":
         return fetch_finnhub_general(source)
     if source.kind == "rss":
         return fetch_rss(source)
-    if source.kind == "crawl":
-        return fetch_firecrawl(source)
-    return []  # x sources are gated until credentials exist
+    return []
 
 
 def demo_items(source_id: str = "demo") -> list[ScoutItem]:

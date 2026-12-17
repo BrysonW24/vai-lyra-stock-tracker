@@ -67,6 +67,25 @@ const draw = (props: Partial<Parameters<typeof RadarList>[0]> = {}) =>
 const tickers = (container: HTMLElement) => [...container.querySelectorAll('a[href^="/tickers/"]')].map((link) => link.getAttribute('href'));
 const gradients = () => document.querySelectorAll('[class*="lyra-brand-gradient"]').length;
 
+describe('the sizes ticked at setup', () => {
+  const cheap = SIGNALS.map((signal) => ({ ...signal, close: signal.symbol === 'BBB' ? 4.99 : 50 }));
+
+  it('lists shares under US$5 first and marks them, for someone who ticked penny', () => {
+    window.localStorage.setItem('lyra.preferences.v1', JSON.stringify({ capTiers: ['penny'] }));
+    const { container } = draw({ signals: cheap });
+    expect(tickers(container).slice(0, 2)).toEqual(['/tickers/BBB', '/tickers/HHH']);
+    expect(screen.getAllByText('Under US$5')).toHaveLength(1);
+  });
+
+  it('stays in score order, unmarked and with no size choice, for everyone else', () => {
+    const { container } = draw({ signals: cheap });
+    expect(tickers(container)[0]).toBe('/tickers/HHH');
+    expect(screen.queryByText('Under US$5')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    expect(screen.queryByText('My sizes first')).toBeNull();
+  });
+});
+
 describe("Today's scan, drawn to its render", () => {
   it('opens on the six best scores, each row going to its ticker page, and Show all lists the rest', () => {
     const { container } = draw();

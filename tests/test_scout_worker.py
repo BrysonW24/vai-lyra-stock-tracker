@@ -37,7 +37,7 @@ def item(title: str, summary: str = "", source_id: str = "s1") -> ScoutItem:
 class TestSources:
     def test_registry_loads_and_every_row_is_valid(self):
         sources = load_sources()
-        assert len(sources) >= 50  # the curated registry is substantial
+        assert len(sources) >= 30  # the curated free registry is substantial
         for s in sources:
             assert s.kind in {"api", "rss", "x", "crawl"}
             assert s.id.startswith(f"{s.kind}-")
@@ -501,3 +501,11 @@ class TestFusionVerticalAttach:
     def test_unrelated_headline_still_unmapped(self):
         a = attach("Local bakery wins pie contest", "The crust was praised by judges.")
         assert a.unmapped
+
+
+def test_the_registry_lists_only_sources_that_cost_nothing_to_read(monkeypatch) -> None:
+    """Row 635: a source needing a paid Firecrawl key or X access is not listed, so none is counted."""
+    registry = load_sources()
+    assert {s.access for s in registry} == {"open", "env:FINNHUB_API_KEY"}
+    monkeypatch.setenv("FINNHUB_API_KEY", "set")
+    assert len(active_sources(registry)) == len(registry)

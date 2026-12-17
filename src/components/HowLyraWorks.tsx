@@ -1,3 +1,4 @@
+import scoutSources from '@/lib/generated/scout-sources.json';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { HOW_IT_WORKS_ANCHOR } from '@/lib/how-it-works-links';
 import { SCORE_BANDS_SENTENCE, STRONG_SCORE } from '@/lib/score-bands';
@@ -10,6 +11,8 @@ import { Briefcase, ChevronDown, Cpu, Gauge, Layers, ListChecks, Radar, ShieldCh
  * exactly where AI is (and is not) in the loop. The numbers here mirror the code and the full
  * root doc HOW-LYRA-WORKS.md; when a weight changes, change both. No AI, no live data - static.
  */
+
+const SCOUT_FEEDS = scoutSources.filter((source) => source.kind === 'rss').length;
 
 const REPO_DOC = 'https://github.com/BrysonW24/vai-lyra-stock-tracker/blob/main/HOW-LYRA-WORKS.md';
 
@@ -124,16 +127,16 @@ export function HowLyraWorks() {
         </p>
         <p>
           The track record shows the measured win rate or says &quot;not yet measured&quot; - it
-          never shows a decorative number. A ledger compares which score components went with good
-          outcomes, and the weights are only changed by a person, against that evidence. You are
+          never shows a decorative number. The weights are only changed by a person, against those
+          measured outcomes. You are
           never asked to trust the weights - you are shown whether they predicted reality.
         </p>
       </Section>
 
       <Section icon={Radar} title="News, contracts and partnerships">
         <p>
-          The scout reads ~100 sources and attaches each item to a theme by plain keyword
-          matching. Something is promoted to an idea only when it recurs in{' '}
+          The scout asks {SCOUT_FEEDS} free news feeds, plus Finnhub where its free key is set,
+          and attaches each item to a theme by plain keyword matching. Something is promoted to an idea only when it recurs in{' '}
           <strong className="text-ink">3+ items from 2+ independent sources</strong> inside a
           14-day window - one outlet repeating a story is marketing; several independently is
           signal. Confidence is pure breadth math, never a model&apos;s opinion. An optional AI

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import contract from '../../contracts/market-events.json';
 import { env } from '@/lib/env';
 
 /** One stored table shown on the Stored data page: what it holds, who wrote it, and its newest rows. */
@@ -11,7 +12,7 @@ export interface StoredTableSpec {
   readAt: string;
   rowProvenance?: boolean;
   sourceLabel?: string;
-  columns: { key: string; label: string }[];
+  columns: { key: string; label: string; /** Plain words for a stored code; an unknown code shows as it is. */ words?: Record<string, string> }[];
 }
 
 export const STORED_TABLES: StoredTableSpec[] = [
@@ -19,14 +20,22 @@ export const STORED_TABLES: StoredTableSpec[] = [
     table: 'market_events',
     rowProvenance: true,
     title: 'Market events',
-    about: 'Index and theme moves worth a look, from stored world-session prices. Each row keeps the figures it used.',
-    source: "Lyra's market-events job, from the stored prices of each exchange session",
+    about: 'Big one-day moves of indexes, themes and names, names that closed well under their recent high, and dates coming up. Measured says which each row is.',
+    source: "Lyra's market-events job, from stored prices and the events calendar",
     readAt: 'detected_at',
     columns: [
       { key: 'session_date', label: 'Session' },
       { key: 'subject', label: 'What moved' },
       { key: 'region', label: 'Region' },
       { key: 'direction', label: 'Direction' },
+      // A drawdown's figure is the fall from a high, not the day's move, so every row says which it is.
+      { key: 'kind', label: 'Measured', words: {
+        index_move: 'One day',
+        theme_move: 'One day',
+        name_move: 'One day',
+        drawdown: `Below ${contract.names.drawdown_window_sessions}-session high`,
+        scheduled: 'Coming date',
+      } },
       { key: 'move_pct', label: 'Move %' },
     ],
   },

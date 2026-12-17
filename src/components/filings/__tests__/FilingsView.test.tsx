@@ -57,3 +57,26 @@ it('switches between results, annual filings and names in the account, clearing 
   expect(screen.queryByRole('button', { name: 'Your names' })).toBeNull();
   expect(screen.getByText('Annual report')).toBeTruthy();
 });
+
+const filing = (i: number) => ({
+  symbol: 'AMD', name: 'AMD', form: '8-K', filed: '2026-12-11', covers: `Report ${i}`,
+  url: `https://www.sec.gov/Archives/edgar/data/2488/many-${i}.htm`, readAt: '2026-12-12T01:00:00Z',
+});
+
+it('says how many companies are read so far while the read is unfinished, and a plain count when it is done', () => {
+  const rows = [filing(1)];
+  const { unmount } = render(<FilingsView live={{ rows, read: 63, pending: 36, unavailable: false }} />);
+  expect(screen.getByText(/63 of 99 companies checked so far/)).toBeTruthy();
+  unmount();
+  render(<FilingsView live={{ rows, read: 99, pending: 0, unavailable: false }} />);
+  expect(screen.getByText(/99 companies checked/)).toBeTruthy();
+  expect(screen.queryByText(/so far/)).toBeNull();
+});
+
+it('headlines the real number of filings, not the shortened list, and says how many are shown', () => {
+  const rows = [filing(1), filing(2)];
+  render(<FilingsView live={{ rows, total: 87, read: 99, pending: 0, unavailable: false }} />);
+  const figure = screen.getByRole('status');
+  expect(figure.textContent).toContain('87');
+  expect(figure.textContent).toContain('Newest 2 shown');
+});

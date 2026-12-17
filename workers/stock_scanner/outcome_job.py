@@ -19,6 +19,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from workers.stock_scanner.call_outcomes import label_calls
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
@@ -251,16 +252,12 @@ def main() -> None:
         distributions = aggregate_outcomes(outcomes)
         followups_sent = send_followups(repo, settings, followup_candidates, distributions)
 
-        # The learning ledger rides the labeling job (no new scheduler - built AND wired):
-        # rebuild component_efficacy from tonight's full outcome x component join, so
-        # /signal-quality always retunes from current evidence.
-        from workers.stock_scanner.efficacy_job import rebuild_component_efficacy
-
-        efficacy_rows = rebuild_component_efficacy(repo)
+        # The owner's recorded calls are measured on the same run (rows 287, 288).
+        label_calls(getattr(repo, "client", None))
 
         LOGGER.info(
-            "Outcome job finished: labeled=%s saved=%s cohorts=%s followups_sent=%s efficacy_rows=%s",
-            len(outcomes), saved, len(distributions), followups_sent, efficacy_rows,
+            "Outcome job finished: labeled=%s saved=%s cohorts=%s followups_sent=%s",
+            len(outcomes), saved, len(distributions), followups_sent,
         )
         repo.finish_run(
             run_id,

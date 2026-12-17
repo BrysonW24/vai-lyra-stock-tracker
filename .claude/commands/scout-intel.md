@@ -19,11 +19,10 @@ Confidence is breadth math (items x sources), never a model opinion.
 
 ## What already exists (build WITH it)
 
-- **Registry** - `content/scout-sources.jsonl`: ~100 curated + adversarially verified
-  sources. Kinds: `api` (Finnhub general news, env-gated), `rss` (open feeds, fetch with
-  stdlib XML parsing - no feedparser dependency), `crawl` (Firecrawl hosted API,
-  `env:FIRECRAWL_API_KEY`), `x` (registered voices, `gated:x-api` until credentials
-  exist). Access gating lives in `workers/scout/sources.py::active_sources`.
+- **Registry** - `content/scout-sources.jsonl`: 37 free sources. Kinds: `api` (Finnhub general
+  news, free key) and `rss` (open feeds, fetch with stdlib XML parsing - no feedparser
+  dependency). Nothing that needs a paid key or X access is listed (row 635).
+  Access gating lives in `workers/scout/sources.py::active_sources`.
 - **Pipeline** - `workers/scout/main.py`: fetch -> dedupe -> deterministic attach
   (`attach.py`, keyword index built from `src/lib/generated/*.json`; bare 2-3 letter
   tickers NEVER match - $SYM or 4-5 letter words only) -> persist `scout_items` ->
@@ -58,13 +57,6 @@ Confidence is breadth math (items x sources), never a model opinion.
   General") mean the junk-word list or the multi-word rule regressed - fix in
   `cluster.py` and add the offending phrase to the tests.
 - Every card must have >= MIN_ITEMS evidence links that actually support the title.
-
-## Stage 4 - Access expansion
-
-- When `FIRECRAWL_API_KEY` lands: the crawl sources activate automatically; verify the
-  DoD contracts page yields items and stays within Firecrawl's plan limits.
-- When X API access lands: implement an `x` adapter in `providers.py` (fetch_source
-  currently returns [] for kind='x'), then flip those rows' access from `gated:x-api`.
 
 ## Done means
 

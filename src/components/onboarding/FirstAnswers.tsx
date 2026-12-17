@@ -11,7 +11,7 @@ import {
 import { Action, IconTile } from '@/components/ScreenKit';
 import { StepHeader } from '@/components/ScreenKitForms';
 import { OnboardingChannels } from '@/components/notifications/OnboardingChannels';
-import { CAP_TIERS } from '@/lib/preferences/profile';
+import { SIZE_TICKS } from '@/lib/preferences/profile';
 import { DEFAULT_WATCHLIST_ALERT_PCTS, type OnboardingState as Setup, type OperatorProfile } from '@/lib/onboarding';
 import type { Beat } from '@/lib/onboarding-beat';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
@@ -65,7 +65,7 @@ function RadioAnswers({ choices, picked, answer }: { choices: Answer[]; picked?:
 function Sizes({ state, update }: { state: Setup; update: (state: Setup) => void }) {
   const sizes = state.capTiers ?? [];
   return <div className={list}>
-    {CAP_TIERS.map(({ id, label, plain }, i) => {
+    {SIZE_TICKS.map(({ id, label, plain }, i) => {
       const chosen = sizes.includes(id);
       return (
         <button type="button" role="checkbox" aria-checked={chosen} key={id} className={`${row} ${chosen ? 'bg-blue-tint' : ''}`}
@@ -73,8 +73,8 @@ function Sizes({ state, update }: { state: Setup; update: (state: Setup) => void
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-cell bg-blue-tint text-blue-info">
             <span className="rounded-full border border-current" style={{ width: 5 + i * 3.5, height: 5 + i * 3.5 }} />
           </span>
-          <span className="min-w-0 flex-1">{id === 'micro' ? 'Penny and micro' : id === 'mega' ? 'Mega' : label}
-            <span className="block text-xs font-normal text-ink-3">{plain.replace('worth ', '').replace(/^under/, 'Under').replace(/^over/, 'Over')}</span>
+          <span className="min-w-0 flex-1">{id === 'penny' ? 'Penny' : id === 'mega' ? 'Mega' : label}
+            <span className="block text-xs font-normal text-ink-3">{plain.replace('worth ', '').replace(/^under/, 'Under').replace(/^over/, 'Over').replace(/^the/, 'The')}</span>
           </span>
           <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-[6px] border ${chosen ? 'bg-blue text-white border-blue' : 'border-line-strong'}`}>
             {chosen && <Check size={16} />}
@@ -240,7 +240,7 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
       strongSetupAlerts: value === 'strong', portfolioRiskAlerts: names, watchlistTriggerAlerts: names,
       signalInvalidationAlerts: false, pushEnabled: false, watchlistMovementAlerts: false,
       portfolioMovementAlerts: false, paperBotAlerts: false, orderApprovalAlerts: false, macroAlerts: false,
-      themeAlerts: false, dailyDigest: false, hourlyDigest: false,
+      themeAlerts: false, dailyDigest: false,
     } }, 'alerts', 8, false);
     if (names) move(next, 9);
     else finish(next);

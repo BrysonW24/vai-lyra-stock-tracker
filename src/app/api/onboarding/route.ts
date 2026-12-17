@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { validTimezone } from '@/lib/timezone';
-import { DEFAULT_ALERTS } from '@/lib/onboarding';
+import { DEFAULT_ALERTS, matchesOldDefaults } from '@/lib/onboarding';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from '@/lib/onboarding';
 import { STRONG_SCORE } from '@/lib/score-bands';
 
@@ -143,6 +143,11 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
+      // All five chosen today that happen to equal the old pre-selected set are a real choice: never
+      // ask about them (row 299). Its own write, so a missing column cannot fail the save above.
+      if (matchesOldDefaults(profile)) {
+        await supabase.from('operator_profiles').update({ defaults_asked_at: new Date().toISOString() }).eq('user_id', user.id);
+      }
     }
 
     // Base currency lives in profiles (the table the cross-currency trade guard reads). Capturing it
@@ -186,9 +191,8 @@ export async function POST(request: NextRequest) {
               theme_alerts: body.alerts.themeAlerts,
               watchlist_movement_alerts: body.alerts.watchlistMovementAlerts,
               portfolio_movement_alerts: body.alerts.portfolioMovementAlerts,
-              digest_enabled: Boolean(body.alerts.dailyDigest || body.alerts.hourlyDigest),
-              frequency: body.alerts.hourlyDigest ? 'hourly' : 'daily',
-              hourly_digest_enabled: body.alerts.hourlyDigest,
+              digest_enabled: Boolean(body.alerts.dailyDigest),
+              frequency: 'daily',
               weekly_digest_enabled: true,
               digest_time: body.alerts.digestTime || '08:00',
             }),
@@ -299,10 +303,7 @@ async function readSavedAlerts(supabase: ServerClient, userId: string): Promise<
     orderApprovalAlerts: on(row.order_approval_alerts, DEFAULT_ALERTS.orderApprovalAlerts),
     macroAlerts: on(row.macro_alerts, DEFAULT_ALERTS.macroAlerts),
     themeAlerts: on(row.theme_alerts, DEFAULT_ALERTS.themeAlerts),
-    // Saved as one "digest on" flag plus the hourly flag; read back the same way, so saving what was
-    // read changes nothing.
     dailyDigest: on(row.digest_enabled, DEFAULT_ALERTS.dailyDigest),
-    hourlyDigest: on(row.hourly_digest_enabled, false),
     minSignalScore: toNumber(row.min_signal_score) ?? DEFAULT_ALERTS.minSignalScore,
     digestTime: typeof row.digest_time === 'string' && row.digest_time ? row.digest_time.slice(0, 5) : DEFAULT_ALERTS.digestTime,
   };

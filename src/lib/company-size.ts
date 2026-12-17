@@ -1,4 +1,4 @@
-import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
+import { CAP_TIERS, SIZE_TICKS, type CapTier } from '@/lib/preferences/profile';
 
 /**
  * Company size, one rule for every read (board row 330). The bands are the ones a reader ticks at
@@ -35,16 +35,24 @@ export function sizeOf(marketCapM: number | null | undefined, currency: string |
   return tier ? { tier, marketCapUsdM: usdM } : null;
 }
 
-export const TIER_LABEL: Record<CapTier, string> = Object.fromEntries(CAP_TIERS.map((tier) => [tier.id, tier.label])) as Record<CapTier, string>;
+export const TIER_LABEL: Record<CapTier, string> = Object.fromEntries(SIZE_TICKS.map((tier) => [tier.id, tier.label])) as Record<CapTier, string>;
 
 /**
  * Order for a reader who chose sizes: names in a chosen size first, then the rest, each group in the
  * order it came in (the caller's own ranking). Names with no known size come last. With no sizes
  * chosen, nothing moves.
  */
-export function bySizeChoice<T>(items: T[], symbolOf: (item: T) => string, sizes: Map<string, CompanySize>, chosen: readonly CapTier[]): T[] {
+export function bySizeChoice<T>(
+  items: T[],
+  symbolOf: (item: T) => string,
+  sizes: Map<string, CompanySize>,
+  chosen: readonly CapTier[],
+  /** Whether a name's share price is under US$5; used only when 'penny' was chosen. */
+  isPenny: (item: T) => boolean = () => false,
+): T[] {
   if (chosen.length === 0) return items;
   const rank = (item: T): number => {
+    if (chosen.includes('penny') && isPenny(item)) return 0;
     const size = sizes.get(symbolOf(item));
     return !size ? 2 : chosen.includes(size.tier) ? 0 : 1;
   };

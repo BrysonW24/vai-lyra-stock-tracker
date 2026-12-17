@@ -31,6 +31,7 @@ import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showF
 import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 import { bySizeChoice, TIER_LABEL } from '@/lib/company-size';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
+import { isPennyPrice } from '@/lib/preferences/penny';
 import { RsiFigureSource } from '@/components/RsiFigureSource';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { CapTier } from '@/lib/preferences/profile';
@@ -206,10 +207,13 @@ export function SignalTable({
   const [sort, setSort] = useState<SortMode>('score');
   // The sizes this reader ticked at setup (kept on the device), and each name's band from the reference list.
   const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
-  const tiers = useCompanyTiers(signals.map((signal) => signal.symbol));
+  const { tiers, usdPer } = useCompanyTiers(signals.map((signal) => signal.symbol));
   useEffect(() => {
-    setChosenSizes(loadDeviceProfile().capTiers);
-  }, []);
+    const chosen = loadDeviceProfile().capTiers;
+    setChosenSizes(chosen);
+    // Someone who ticked penny stocks sees the shares under US$5 first on the full radar.
+    if (!compact && chosen.includes('penny')) setSort('mine');
+  }, [compact]);
   const tiersKnown = tiers.size > 0;
   const [dense, setDense] = useState(true);
   const [allColumns, setAllColumns] = useAllColumns('radar');
@@ -325,8 +329,8 @@ export function SignalTable({
         if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || b.score - a.score;
         return b.score - a.score;
       });
-    return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes) : sorted;
-  }, [chosenSizes, filter, portfolioSet, search, signals, sort, tiers, watchlistSet]);
+    return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
+  }, [chosenSizes, filter, portfolioSet, search, signals, sort, tiers, usdPer, watchlistSet]);
 
   const rowPadding = dense ? 'px-3 py-2' : 'px-3 py-3';
 
@@ -369,7 +373,7 @@ export function SignalTable({
                 <option value="low">Near Low</option>
                 <option value="volume">Volume</option>
                 {tiersKnown && <option value="size">Company size, largest first</option>}
-                {tiersKnown && chosenSizes.length > 0 && <option value="mine">My company sizes first</option>}
+                {(tiersKnown || chosenSizes.includes('penny')) && chosenSizes.length > 0 && <option value="mine">My company sizes first</option>}
               </select>
             </label>
             {startShort && <button
@@ -514,6 +518,7 @@ export function SignalTable({
                 <td className={`${rowPadding} ${cell('company')} truncate text-ink-2`}>
                   {signal.companyName}
                   {tiers.get(signal.symbol) && <span className="ml-1.5 text-[9px] text-ink-dim">{TIER_LABEL[tiers.get(signal.symbol)!.tier]}</span>}
+                  {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) && <span className="ml-1.5 text-[9px] font-medium text-ink-2">Under US$5</span>}
                 </td>
                 <td className={rowPadding}>{formatCurrency(signal.close)}<PriceAsOf stamp={signal.lastUpdated} symbol={signal.symbol} priceDay={signal.priceDay} priceFinal={signal.priceFinal} className="block" /></td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
@@ -585,6 +590,7 @@ export function SignalTable({
                 <span className="font-mono text-base font-semibold text-ink">{signal.symbol}</span>
                 <StatusBadge status={signal.status} signal={signal} />
                 {isStoredRead(signal, soloPersonalize || !isSupabaseConfigured()) && <HourlyBarsMark />}
+                {chosenSizes.includes('penny') && isPennyPrice(signal.symbol, signal.close, usdPer) && <span className="text-xs font-medium text-ink-2">Under US$5</span>}
               </span>
               {/* The price sits beside the name and is never cut; only the name gives way. */}
               <span className="flex min-w-0 items-baseline gap-2 text-xs">
