@@ -83,7 +83,7 @@ export function slotNote(form: ScheduleForm, slot: Slot): string | null {
   const time = form[slot];
   if (!time) return null;
   const schedule = withQuietHours(DEFAULT_SCHEDULE, form);
-  return inQuietHours(schedule, minutesOf(time)) ? `This is inside your quiet hours, so it waits until ${form.quietEnd}.` : null;
+  return inQuietHours(schedule, minutesOf(time)) ? `This is inside your quiet hours, so it waits until ${wallClock(form.quietEnd)}.` : null;
 }
 
 export type Home = 'account' | 'device';

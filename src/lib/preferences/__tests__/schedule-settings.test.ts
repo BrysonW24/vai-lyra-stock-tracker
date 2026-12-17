@@ -45,7 +45,7 @@ describe('schedule screen logic', () => {
   });
 
   it('says when a slot has to wait for quiet hours to end, and not when they are off', () => {
-    expect(slotNote(FORM, 'evening')).toContain('07:00');
+    expect(slotNote(FORM, 'evening')).toContain('7:00am');
     expect(slotNote(FORM, 'morning')).toBeNull();
     expect(slotNote({ ...FORM, quietHoursEnabled: false }, 'evening')).toBeNull();
     expect(slotNote({ ...FORM, evening: null }, 'evening')).toBeNull();

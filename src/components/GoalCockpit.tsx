@@ -66,6 +66,11 @@ interface Props {
   currentTarget?: number | null;
   /** Whether the signed-in user can set/persist a target (hides the editor in demo). */
   canSetTarget?: boolean;
+  /**
+   * Why a target cannot be set here, said in the panel so a goal link never lands on a dead end:
+   * signed out, a goal needs an account; on Solo, nothing keeps one.
+   */
+  noTarget?: 'signed-out' | 'solo';
   /** True when there is no capital/holdings yet - shows a start-here nudge instead of empty stats. */
   isEmptyState?: boolean;
   /** No positions at all (cash may be entered): nothing to grade, so no pace verdict is drawn. */
@@ -85,7 +90,7 @@ export function namedMoney(value: number, currency: string): string {
   return currency === 'USD' ? text.replace('$', 'US$') : text;
 }
 
-export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, noHoldings = false, report = false, accountCurrency = null }: Props) {
+export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, noTarget, isEmptyState, noHoldings = false, report = false, accountCurrency = null }: Props) {
   const otherCurrency = accountCurrency !== null && accountCurrency !== baseCurrency;
   const cur = (n: number) => (otherCurrency ? namedMoney(n, baseCurrency) : formatCurrency(n, baseCurrency));
   const pace = PACE_META[goal.pace];
@@ -163,6 +168,19 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
             </span>
             <GoalTargetEditor currentTarget={currentTarget} />
           </div>
+        )}
+        {!canSetTarget && noTarget === 'signed-out' && (
+          <div data-no-target className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-ink-2">
+            <p>A goal needs an account.</p>
+            <Link href="/auth/login" className={`font-semibold text-blue-info ${TAP_INLINE}`}>
+              Sign in
+            </Link>
+          </div>
+        )}
+        {!canSetTarget && noTarget === 'solo' && (
+          <p data-no-target className="mt-2 text-xs text-ink-2">
+            Solo keeps no goal.
+          </p>
         )}
       </div>
 

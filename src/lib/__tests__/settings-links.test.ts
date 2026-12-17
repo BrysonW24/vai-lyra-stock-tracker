@@ -1,7 +1,8 @@
 /**
  * Links that sent people to /settings for things that are not there (Lyra-comms, 17 Dec). /settings is
  * the scan list and strategy rules; the money goal is set in the goal panel on Home, message times on
- * /account/schedule, and Telegram and the morning and evening read on /account/notifications.
+ * /account/schedule, the morning and evening read on /account/notifications, and a name is muted with
+ * the alerts bell beside it on the watchlist.
  * No message is sent: every reply here is built against a fake database.
  */
 import { describe, expect, it } from 'vitest';
@@ -39,8 +40,12 @@ describe('links that used to say /settings', () => {
     expect(reply).not.toContain('/settings');
   });
 
-  it('the Telegram buttons point to Notifications, where Telegram and the reads are', async () => {
-    expect((await press({ what: 'x', symbol: 'NVDA' }, () => ({ data: [] }))).text).toContain(`${BASE}/account/notifications`);
+  it('muting a name without an account points to the alerts bell on the watchlist', async () => {
+    const reply = (await press({ what: 'x', symbol: 'NVDA' }, () => ({ data: [] }))).text;
+    expect(reply).toBe(`Muting a name needs a connected Lyra account.\nEach name on your watchlist has an alerts bell: ${BASE}/watchlist`);
+  });
+
+  it('turning the reads off points to Notifications, where the reads switch is', async () => {
     const off = (await press({ what: 'noreads' }, paired)).text;
     expect(off).toBe(`The morning and evening reads are off.\nTurn them back on here: ${BASE}/account/notifications`);
   });

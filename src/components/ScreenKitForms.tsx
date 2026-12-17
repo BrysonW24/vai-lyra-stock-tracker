@@ -286,7 +286,8 @@ export function Chips<T extends string>({
   options,
 }: {
   label: string;
-  value: T;
+  /** null presses none, for a choice not read yet (a saved theme before mount). */
+  value: T | null;
   onChange: (value: T) => void;
   options: Option<T>[];
 }) {

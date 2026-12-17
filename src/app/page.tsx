@@ -76,7 +76,7 @@ const NEEDS_DASHBOARD = new Set([
 export default async function OverviewPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   // "/?goal=1" (the goal-pace action and the /goal reply on Telegram) asks for the goal panel, which
   // is off by default: it is drawn first for this visit, and the reader's own layout is left alone.
-  const asked = (await searchParams)?.goal === '1' ? 'goal-cockpit' : undefined;
+  const asked = (await searchParams)?.goal === '1' ? { id: 'goal-cockpit', missing: 'Your goal could not load' } : undefined;
   const soloMode = !(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -140,7 +140,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     equity,
     riskComfort: constraints?.riskComfort ?? null,
     maxPositionPct: constraints?.maxPositionSizePct ?? null,
-    goalBehind: goal.pace === 'behind',
+    // Only a reader who can set a target is sent to the goal panel about it.
+    goalBehind: goal.pace === 'behind' && setupStatus.signedIn,
     direct,
   });
   // The owner's own direct calls are kept so how they turned out can be measured (rows 287, 288).
@@ -235,7 +236,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
+    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },

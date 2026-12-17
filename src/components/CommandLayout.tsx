@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
 import { DetailDrawer } from '@/components/DetailDrawer';
-import { Action, ICON, IconTile } from '@/components/ScreenKit';
+import { Action, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
 import {
   HOME_WIDGETS,
@@ -43,7 +43,13 @@ interface CommandLayoutProps {
    * A widget a link asked for ("/?goal=1" asks for the goal panel). Drawn first when the reader's
    * layout has it off, for this visit only: their layout is never changed or saved by it.
    */
-  asked?: string;
+  asked?: AskedWidget;
+}
+
+/** A widget a link asked for, and what Home says when that widget has nothing to draw. */
+export interface AskedWidget {
+  id: string;
+  missing: string;
 }
 
 // Home revision 3 groups the default cards into independent stacks on a laptop. A saved
@@ -104,7 +110,9 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
   const hiddenSet = new Set(state.hidden);
   const shown = state.order.filter((id) => !hiddenSet.has(id) && byId.has(id));
   const off = knownIds.filter((id) => hiddenSet.has(id));
-  const askedHere = asked && byId.get(asked) && !shown.includes(asked) ? asked : null;
+  const askedHere = asked && byId.get(asked.id) && !shown.includes(asked.id) ? asked.id : null;
+  // Asked for but unable to draw (its read failed): say so, never show nothing where the link pointed.
+  const askedMissing = asked && byId.has(asked.id) && !byId.get(asked.id) ? asked.missing : null;
   const defaultShown = knownIds.filter((id) => HOME_WIDGETS[id]?.on === true);
   const useStacks = laptop && shown.includes('book') && shown.includes('watching')
     && shown.filter((id) => id !== 'au-tape').join(',') === defaultShown.join(',')
@@ -142,6 +150,11 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
       </div>
       {afterHeader}
 
+      {askedMissing ? (
+        <div data-asked-missing className="min-w-0">
+          <Notice kind="trouble" headline={askedMissing} lines={['Nothing has been lost or changed.']} />
+        </div>
+      ) : null}
       {askedHere ? (
         <div data-widget={askedHere} data-asked className="min-w-0">
           <CardErrorBoundary>{byId.get(askedHere)}</CardErrorBoundary>

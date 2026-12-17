@@ -52,7 +52,8 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
   if (!ctx.client || !userId) {
     if (action.what === 'why') return { text: 'This chat asked for these messages from Lyra. Reply STOP to end them.' };
     if (action.what === 'less') return { text: 'Reply STOP to end these messages, or /feedback with what to change.' };
-    return { text: `Muting a name needs a connected Lyra account: ${ctx.base}/account/notifications` };
+    // A name is muted with the alerts bell beside it on the watchlist (BookAlerts), which needs an account.
+    return { text: `Muting a name needs a connected Lyra account.\nEach name on your watchlist has an alerts bell: ${ctx.base}/watchlist` };
   }
   const client = ctx.client;
   switch (action.what) {
