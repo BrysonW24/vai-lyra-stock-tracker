@@ -1,9 +1,0 @@
-{
-  "title": "Withdrawn IPOs stop looking like they are coming",
-  "highlights": [
-    "A withdrawn listing is stored as withdrawn and sends no 'IPO in N days' notice.",
-    "A listing the provider stops naming is no longer shown as upcoming; a failed or empty read never changes anything.",
-    "A past date alone no longer says 'Listed': only the provider saying it priced does."
-  ],
-  "bump": "minor"
-}
