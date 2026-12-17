@@ -1,0 +1,6 @@
+{
+  "title": "A ticker page loads in its own shape",
+  "highlights": [
+    "While a ticker page loads, its cards appear as grey bars in the places the figures will fill, so nothing jumps when they arrive."
+  ]
+}
