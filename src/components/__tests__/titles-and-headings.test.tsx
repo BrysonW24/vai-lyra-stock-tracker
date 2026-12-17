@@ -91,6 +91,7 @@ describe('one main heading a screen', () => {
   });
 
   it.each([
+    ['/account/appearance', () => import('@/app/account/appearance/page')],
     ['/account/how-it-works', () => import('@/app/account/how-it-works/page')],
     ['/awards', () => import('@/app/awards/page')],
     ['/calendar', () => import('@/app/calendar/page')],

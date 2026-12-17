@@ -11,7 +11,7 @@ vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
 vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/components/investors/InvestorRadar', () => ({ InvestorRadar: () => null }));
-vi.mock('@/lib/investor-filings', () => ({ getInvestorsLive: async () => [] }));
+vi.mock('@/lib/investor-filings', () => ({ getInvestorsLive: async () => [], getInvestorsRead: async () => ({ investors: [], failed: false }) }));
 vi.mock('@/lib/data', async () => {
   const { demoDashboardData } = await import('@/lib/demo-data');
   return { getDashboardData: async () => demoDashboardData };
