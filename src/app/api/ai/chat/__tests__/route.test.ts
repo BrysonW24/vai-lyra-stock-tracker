@@ -196,6 +196,26 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(none.goStep).toBeUndefined();
   });
 
+  it('gives a figures-only answer the same Do and Go steps when no model can answer', async () => {
+    const live = { ...demoDashboardData.signals[0]!, symbol: 'AMD', companyName: 'Advanced Micro Devices', sample: false, score: 78 };
+    mocks.data = { ...demoDashboardData, mode: 'solo', signals: [live], watchlist: [] };
+    mocks.poolAvailable = false;
+    try {
+      const on = await ask('How does the scan read AMD?', { agentActions: true });
+      expect(on).toMatchObject({ ok: true, figuresOnly: true });
+      expect(on.rows?.map(({ symbol }) => symbol)).toEqual(['AMD']);
+      expect(on.doStep).toEqual({ type: 'add_watchlist', symbol: 'AMD', label: 'Add AMD to my watchlist' });
+      expect(on.goStep).toEqual({ label: 'Open AMD', href: '/tickers/AMD' });
+
+      const off = await ask('How does the scan read AMD?');
+      expect(off.doStep).toBeUndefined();
+      expect(off.goStep?.href).toBe('/tickers/AMD');
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+    } finally {
+      mocks.poolAvailable = true;
+    }
+  });
+
   it('answers an anonymous reader from the pool and says who answered', async () => {
     const reply = await ask('What does the scan look like?');
     expect(reply).toMatchObject({ ok: true, text: 'The scan is mixed today.', answeredBy: 'free_pool' });

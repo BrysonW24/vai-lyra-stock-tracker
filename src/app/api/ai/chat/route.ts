@@ -262,11 +262,15 @@ export async function POST(request: NextRequest) {
         ownSymbols,
         usedUp ? 'used_up' : creds.source === 'none' ? 'not_configured' : 'unavailable',
       );
+      const named = answerRows(text, data);
+      const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
       return NextResponse.json({
         ok: true,
         text,
-        ...answerRows(text, data),
+        ...named,
         ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false })),
+        // The same Do and Go as a model's reply: a figures-only answer names stocks too.
+        ...codeSteps(named.rows, watching, Boolean(agentActions)),
         figuresOnly: true,
       });
     };
