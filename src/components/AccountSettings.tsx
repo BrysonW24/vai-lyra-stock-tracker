@@ -429,7 +429,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     setProfile({ ...profile, baseCurrency: event.target.value });
                   }}
                 >
-                  {CURRENCIES.map((code) => (
+                  {[...(CURRENCIES as readonly string[]), ...(/^[A-Z]{3}$/.test(savedCurrency) && !(CURRENCIES as readonly string[]).includes(savedCurrency) ? [savedCurrency] : [])].map((code) => (
                     <option key={code} value={code} className="bg-panel">{code}</option>
                   ))}
                 </select>

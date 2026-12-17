@@ -17,6 +17,8 @@ export function normaliseSymbol(raw: string): string {
 /** The currency a holding is priced in: the quote's word first, else the listing suffix. */
 export function currencyForSymbol(symbol: string, quoted?: string | null): string {
   if (quoted && /^[A-Z]{3}$/.test(quoted)) return quoted;
+  // A quote that names a unit that is not a code (Yahoo's "GBp", pence) is not dollars, and not converted to pounds: unknown.
+  if (quoted) return 'unknown';
   return symbol.toUpperCase().endsWith('.AX') ? 'AUD' : 'USD';
 }
 

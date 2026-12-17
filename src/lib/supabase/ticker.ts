@@ -1,6 +1,6 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote } from '@/lib/market/quote';
-import { normaliseSymbol } from '@/lib/symbols';
+import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 
 /**
  * Ensures a stock ticker exists in the `stock_tickers` table, using the service client to bypass RLS.
@@ -54,7 +54,8 @@ export async function ensureTickerExists(
       provider_symbol: quote.symbol,
       company_name: quote.name || resolvedSymbol,
       exchange: quote.exchange || 'Unknown',
-      currency: quote.currency || 'USD',
+      // The quote's own code, else its listing; a name Lyra cannot place is saved with no currency rather than as dollars.
+      currency: tradeCurrency(resolvedSymbol, quote.currency) === 'unknown' ? null : tradeCurrency(resolvedSymbol, quote.currency),
       country: resolvedSymbol.endsWith('.AX') ? 'AU' : 'US',
       category: 'user_logged',
       is_active: true,

@@ -20,3 +20,18 @@ export function currencyWords(currency: string | null | undefined): string | nul
   if (currency === 'AUD') return 'Australian dollars (A$)';
   return currency && /^[A-Z]{3}$/.test(currency) ? currency : null;
 }
+
+const REAL_CODE = /^[A-Z]{3}$/;
+
+/**
+ * A currency in a sentence. A real code stays a code; anything else (Lyra's 'unknown', or pence) is
+ * "a currency Lyra can't name", never the word "unknown".
+ */
+export function currencyWord(currency: string | null | undefined): string {
+  return currency && REAL_CODE.test(currency) ? currency : "a currency Lyra can't name";
+}
+
+/** A currency in a label or chip: the code, or nothing when Lyra cannot name it. */
+export function currencyLabel(currency: string | null | undefined): string {
+  return currency && REAL_CODE.test(currency) ? currency : '';
+}

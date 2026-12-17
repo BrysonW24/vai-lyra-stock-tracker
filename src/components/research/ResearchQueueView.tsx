@@ -6,7 +6,7 @@ import { loadQueue, QUEUE_EVENT, removeSaved, updateNote, type SavedItem } from 
 import { Action, HeadlineFigure, IconTile, ListCard, RowActions, SourceLine, Tag, TextAction, TickerRow } from '@/components/ScreenKit';
 import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { companyLine } from '@/lib/group-names';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { priceSinceSaved } from '@/lib/saved-price-since';
 import { sharedCloseDay } from '@/lib/price-as-of';
 import type { Split } from '@/lib/holding-splits';
@@ -186,7 +186,7 @@ function shortDay(stamp: string) {
 function Snapshot({ label, symbol, score, price }: { label: string; symbol: string; score?: number; price?: number }) {
   const figures = [
     Number.isFinite(score) ? `score ${score}` : null,
-    price && price > 0 ? formatCurrency(price, currencyForSymbol(symbol)) : null,
+    price && price > 0 ? formatCurrency(price, tradeCurrency(symbol)) : null,
   ].filter(Boolean);
   return (
     <p className="flex flex-wrap items-baseline justify-between gap-x-3">

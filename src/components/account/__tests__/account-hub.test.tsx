@@ -46,6 +46,14 @@ describe('the Account list', () => {
     expect(signOut).toHaveBeenCalledOnce();
   });
 
+  it('shows an account the currency saved on the server, not this device\'s default', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, account: { profile: { base_currency: 'USD' } } })));
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'AUD' }));
+    const { container } = render(<AccountHub />);
+    await vi.waitFor(() => expect(container.querySelector('a[href="/account/profile"]')?.textContent).toContain('USD'));
+    expect(container.querySelector('a[href="/account/profile"]')?.textContent).not.toContain('AUD');
+  });
+
   it('offers a visitor with no session an account, not sign out', async () => {
     session = null;
     render(<AccountHub />);

@@ -156,9 +156,12 @@ export async function POST(request: NextRequest) {
     // here means a new AU user's AUD trades work without first visiting Account settings. On failure the setup stays open for a retry:
     // the profiles row exists from the signup trigger, so this only updates the one column.
     if (body.capital?.baseCurrency) {
+      // Saved in capitals, and only a real three-letter code: "gbp" is GBP, "pence" is refused.
+      const baseCurrency = String(body.capital.baseCurrency).trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(baseCurrency)) return NextResponse.json({ ok: false, error: 'That is not a currency code, so use three letters like AUD.' }, { status: 400 });
       const { error: currencyError } = await supabase
         .from('profiles')
-        .update({ base_currency: body.capital.baseCurrency, updated_at: new Date().toISOString() })
+        .update({ base_currency: baseCurrency, updated_at: new Date().toISOString() })
         .eq('id', user.id);
       if (currencyError) return NextResponse.json({ ok: false, error: 'Could not save your currency.' }, { status: 400 });
     }

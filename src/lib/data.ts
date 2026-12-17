@@ -10,7 +10,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { RISK_READ } from '@/lib/portfolio-actions';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { splitHistories, withSplits } from '@/lib/holding-splits-server';
 import { dayChangeOf } from '@/lib/day-change';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
@@ -460,7 +460,7 @@ function mapPortfolio(
         riskState,
         suggestedAction: scanned ? suggestion : 'Price only',
         scanned,
-        currency: currencyForSymbol(position.symbol, quote?.currency),
+        currency: tradeCurrency(position.symbol, quote?.currency),
         priceAsOf: overlay?.current_price != null ? overlay.candle_time : signal?.lastUpdated ?? null,
         ...(overlay?.current_price == null && signal?.priceDay ? { priceBarDay: signal.priceDay, priceFinal: signal.priceFinal } : {}),
         ...(!scanned && quote?.sessionDate ? { priceSessionDate: quote.sessionDate, priceSource: quote.source } : {}),

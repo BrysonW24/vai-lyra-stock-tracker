@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, useMemo, type ReactNode } from 'react';
+import { tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding, SignalRow } from '@/types/scanner';
 import {
   calculateScenarioOutcomes,
@@ -179,7 +180,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false, baseCurren
       : undefined;
     if (first) {
       setTicker(first.symbol);
-      const quoteCurrency = first.symbol.endsWith('.AX') ? 'AUD' : 'USD';
+      const quoteCurrency = tradeCurrency(first.symbol);
       setEntryPrice(
         // With no saved currency the price cannot be matched to one: left blank, not assumed to fit.
         accountCurrency !== '' && quoteCurrency === accountCurrency

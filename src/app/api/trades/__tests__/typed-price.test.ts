@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
 
 const saved = vi.hoisted(() => ({ currency: 'USD' as string | null }));
+const quoted = vi.hoisted(() => ({ symbol: 'NVDA', currency: 'USD' as string | undefined }));
 const rpc = vi.hoisted(() => vi.fn(async (_name: string, _args: Record<string, unknown>) => ({ data: { id: 'log-1' }, error: null })));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -14,7 +15,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServiceClient: () => null,
 }));
 vi.mock('@/lib/market/quote', () => {
-  const quote = async () => ({ valid: true, symbol: 'NVDA', price: 200, currency: 'USD' });
+  const quote = async () => ({ valid: true, symbol: quoted.symbol, price: 200, currency: quoted.currency });
   return { lookupMarketQuote: quote, lookupMarketQuoteUncached: quote };
 });
 vi.mock('@/lib/messaging/next-step', () => ({ countTradeAfterMessage: async () => {} }));
@@ -28,6 +29,26 @@ describe('POST /api/trades', () => {
   beforeEach(() => {
     rpc.mockClear();
     saved.currency = 'USD';
+    quoted.symbol = 'NVDA';
+    quoted.currency = 'USD';
+  });
+
+  it('declines, saving nothing, a name whose currency cannot be told (VOD.L quoted in pence)', async () => {
+    quoted.symbol = 'VOD.L';
+    quoted.currency = 'GBp';
+    const res = (await post({ symbol: 'VOD.L', notional: 500 })) as { ok: boolean; error?: string; code?: string };
+    expect(res.ok).toBe(false);
+    expect(res.code).toBe('currency_unknown');
+    expect(res.error).toContain('could not tell which currency VOD.L trades in');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('reads a quote with no currency by its listing, and sends that, never a blanket USD', async () => {
+    quoted.symbol = 'BHP.AX';
+    quoted.currency = undefined;
+    saved.currency = 'AUD';
+    expect((await post({ symbol: 'BHP.AX', notional: 500, shares: 10, price: 50 })).ok).toBe(true);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_currency: 'AUD' });
   });
 
   it('declines a trade, and links to setting it, when the reader has saved no currency', async () => {

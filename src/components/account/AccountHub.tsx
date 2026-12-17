@@ -58,7 +58,8 @@ export function AccountHub() {
   useEffect(() => {
     const read = () => {
       const saved = loadProfile();
-      setProfile({ name: saved.displayName, avatar: saved.avatarEmoji || '🦎', currency: saved.baseCurrency });
+      // An account's currency is the one saved on the server (read below); this device's copy is only a default there.
+      setProfile((now) => ({ name: saved.displayName, avatar: saved.avatarEmoji || '🦎', currency: isSupabaseConfigured() ? now.currency : saved.baseCurrency }));
       setTheme(getStoredTheme() === 'dark' ? 'Dark' : 'Light');
       if (!isSupabaseConfigured()) setTimes(messageTimes(loadDeviceProfile().schedule));
     };
@@ -73,7 +74,19 @@ export function AccountHub() {
     let live = true;
     supabase.auth
       .getSession()
-      .then(({ data }) => live && setSession(data.session ? 'in' : 'out'))
+      .then(({ data }) => {
+        if (!live) return;
+        setSession(data.session ? 'in' : 'out');
+        if (!data.session) return;
+        // The same place /account/knows reads: the saved profile. Shown blank until it lands, never the device default.
+        void fetch('/api/account', { cache: 'no-store' })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((body: { account?: { profile?: { base_currency?: string | null } | null } } | null) => {
+            const saved = body?.account?.profile?.base_currency;
+            if (live && saved) setProfile((now) => ({ ...now, currency: saved }));
+          })
+          .catch(() => {});
+      })
       .catch(() => live && setSession('out'));
     return () => {
       live = false;

@@ -1,7 +1,7 @@
 import { latestDayAnywhere } from '@/lib/latest-day-anywhere';
 import { localDayIso } from '@/lib/local-day';
 import { validTimezone } from '@/lib/timezone';
-import { normaliseSymbol } from '@/lib/symbols';
+import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
@@ -45,7 +45,7 @@ const demoResponse = () =>
 
 const unauthenticated = () => NextResponse.json({ ok: false, error: 'Sign in to log trades.' }, { status: 401 });
 
-async function ensureTicker(symbol: string, quote: Awaited<ReturnType<typeof lookupMarketQuote>>, supabase: SupabaseServerClient) {
+async function ensureTicker(symbol: string, quote: Awaited<ReturnType<typeof lookupMarketQuote>>, currency: string, supabase: SupabaseServerClient) {
   const { data: existing } = await supabase.from('stock_tickers').select('symbol').eq('symbol', symbol).maybeSingle();
   if (existing?.symbol) return { ok: true };
 
@@ -58,7 +58,7 @@ async function ensureTicker(symbol: string, quote: Awaited<ReturnType<typeof loo
       provider_symbol: quote.symbol,
       company_name: quote.name,
       exchange: quote.exchange,
-      currency: quote.currency ?? 'USD',
+      currency,
       country: symbol.endsWith('.AX') ? 'AU' : 'US',
       category: 'user_logged',
       is_active: true,
@@ -147,10 +147,15 @@ export async function POST(request: NextRequest) {
     if (!quote.valid || !quote.symbol || !quote.price || quote.price <= 0) {
       return NextResponse.json({ ok: false, error: quote.error || `No market price found for ${rawSymbol}.` }, { status: 400 });
     }
+    // The quote's own code, else .AX is AUD and a plain US symbol USD; any other name is not guessed as dollars.
+    const currency = tradeCurrency(quote.symbol, quote.currency);
+    if (currency === 'unknown') {
+      return NextResponse.json({ ok: false, code: 'currency_unknown', error: `Lyra could not tell which currency ${quote.symbol} trades in, so this trade was not logged.` }, { status: 400 });
+    }
     if (quote.sessionDate && !typed) return NextResponse.json({ ok: false, error: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.' }, { status: 400 });
     const symbol = quote.symbol.toUpperCase();
 
-    const ticker = await ensureTicker(symbol, quote, supabase);
+    const ticker = await ensureTicker(symbol, quote, currency, supabase);
     if (!ticker.ok) return NextResponse.json({ ok: false, error: ticker.error }, { status: 400 });
 
     // A typed count and price are what the reader paid; the quote still has to know the name.
@@ -165,7 +170,7 @@ export async function POST(request: NextRequest) {
       p_source: body.source || 'chat',
       p_raw_text: body.rawText || null,
       // The RPC rejects a cross-currency trade (cash is held in the account base currency).
-      p_currency: quote.currency || 'USD',
+      p_currency: currency,
       // Only sent when there is one, so a deploy whose database is not on migration 093 yet still logs plain buys.
       ...(fee > 0 ? { p_fee: round4(fee) } : {}),
       ...(tradedOn ? { p_traded_on: tradedOn } : {}),
