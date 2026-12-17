@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The Academy opens at the right place, and claims a live example only when the scan holds one. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EducationHub } from '@/components/education/EducationHub';
@@ -52,10 +52,24 @@ describe('LearningPath', () => {
 });
 
 describe('EducationHub', () => {
+  it('lists eight topics first, Show all brings the rest, and a row opens one topic as one screen', () => {
+    render(<EducationHub signals={[]} />);
+    const rows = () => within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('button');
+    expect(rows().length).toBe(8);
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${EDUCATION_MODULES.length}` }));
+    expect(rows().length).toBe(EDUCATION_MODULES.length);
+    fireEvent.click(screen.getByRole('button', { name: /^RSI/ }));
+    const sheet = screen.getByRole('dialog');
+    expect(sheet.textContent).toContain('Relative Strength Index');
+    expect(sheet.textContent).toContain('Why it matters');
+    expect(sheet.textContent).toContain('How Lyra uses it');
+  });
+
   it('opens the module named in the link', () => {
     query = 'module=free-cash-flow';
     render(<EducationHub signals={[]} />);
-    expect(title()).toBe(getModule('free-cash-flow')?.title);
+    expect(title()).toBe(getModule('free-cash-flow')?.title.replace(/\s*\(.*\)$/, ''));
+    expect(screen.getByRole('dialog').textContent).toContain('Free Cash Flow');
   });
 
   it('says when a search matches nothing', () => {
