@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
-import { DetailDrawer } from '@/components/DetailDrawer';
+import { Sheet } from '@/components/ScreenKitForms';
 import { Action, EmptyState, ICON, IconTile, Notice } from '@/components/ScreenKit';
 import { HOME_WIDGET_TILES } from '@/components/home-widget-tiles';
 import {
@@ -56,8 +56,11 @@ export interface AskedWidget {
 // order always takes precedence, so a move in Customise has the same effect at every width.
 const LAPTOP_STACKS = [['book', 'setups', 'coming-up', 'alerts'], ['watching', 'telegram', 'movers']];
 
+// Remove and add carry the box, so they read as the action; up and down are quiet (home-customise.html).
 const ICON_BUTTON =
   'grid h-11 w-11 shrink-0 place-items-center rounded-control border border-line-strong bg-panel text-ink-2 transition enabled:hover:text-ink disabled:opacity-30';
+const QUIET_ICON_BUTTON =
+  'grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-2 transition enabled:hover:bg-panel enabled:hover:text-ink disabled:opacity-30';
 
 /**
  * Home's widget frame. The server page builds every widget; this draws the ones that are on, in
@@ -72,6 +75,7 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
 
   const [state, setState] = useState<CommandLayoutState>(() => defaultLayout(knownIds));
   const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
   const [laptop, setLaptop] = useState(false);
@@ -102,6 +106,16 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
     setState(next);
     saveCommandLayout(next);
   };
+
+  // A button that is pressed can move (a row going up) or leave (a row removed or added). Without
+  // this, focus falls to the page and a keyboard reader starts again from the top of the sheet.
+  const [focusAfter, setFocusAfter] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusAfter) return;
+    const selector = focusAfter === 'done' ? '[data-customise-actions] > :last-child' : `[data-customise="${focusAfter}"]`;
+    document.querySelector<HTMLElement>(`[role="dialog"] ${selector}`)?.focus();
+    setFocusAfter(null);
+  }, [focusAfter, state]);
   const reset = () => {
     clearCommandLayout();
     setState(defaultLayout(knownIds, isAustralianReader()));
@@ -110,6 +124,30 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
   const hiddenSet = new Set(state.hidden);
   const shown = state.order.filter((id) => !hiddenSet.has(id) && byId.has(id));
   const off = knownIds.filter((id) => hiddenSet.has(id));
+  const offByGroup = HOME_WIDGET_GROUPS.map((group) => ({ group, ids: off.filter((id) => (HOME_WIDGETS[id]?.group ?? 'setups') === group.id) }));
+  // The add list as the sheet draws it, group by group.
+  const offInOrder = offByGroup.flatMap(({ ids }) => ids);
+
+  const move = (id: string, by: -1 | 1) => {
+    const at = shown.indexOf(id) + by;
+    persist(moveShown(state, id, by));
+    // Stay on the same button, or on the other one when this row reached the end it was moving to.
+    const end = by < 0 ? at === 0 : at === shown.length - 1;
+    setFocusAfter(`${(by < 0) !== end ? 'up' : 'down'}:${id}`);
+  };
+  const remove = (id: string) => {
+    const at = shown.indexOf(id);
+    persist(removeWidget(state, id));
+    const next = shown[at + 1] ?? shown[at - 1];
+    // The next row's remove, or this widget's add when it was the last one on Home.
+    setFocusAfter(next ? `remove:${next}` : `add:${id}`);
+  };
+  const add = (id: string) => {
+    const at = offInOrder.indexOf(id);
+    persist(addWidget(state, id));
+    const next = offInOrder[at + 1] ?? offInOrder[at - 1];
+    setFocusAfter(next ? `add:${next}` : 'done');
+  };
   const askedHere = asked && byId.get(asked.id) && !shown.includes(asked.id) ? asked.id : null;
   // Asked for but unable to draw (its read failed): say so, never show nothing where the link pointed.
   const askedMissing = asked && byId.has(asked.id) && !byId.get(asked.id) ? asked.missing : null;
@@ -192,64 +230,67 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
         </div>
       ) : null}
 
-      <DetailDrawer open={open} onClose={() => setOpen(false)} title="Customise Home" subtitle="Saved on this device.">
-        <section aria-labelledby="home-widgets-on">
-          <h2 id="home-widgets-on" className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">On Home</h2>
-          <ul className="mt-1 divide-y divide-line">
-            {shown.map((id, i) => (
-              <li key={id} data-on-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
-                <Tile id={id} />
-                <span className="min-w-0 flex-1 text-base font-semibold text-ink">{widgetLabel(id)}</span>
-                <button type="button" onClick={() => persist(moveShown(state, id, -1))} disabled={i === 0} aria-label={`Move ${widgetLabel(id)} up`} className={ICON_BUTTON}>
-                  <ArrowUp size={16} aria-hidden />
-                </button>
-                <button type="button" onClick={() => persist(moveShown(state, id, 1))} disabled={i === shown.length - 1} aria-label={`Move ${widgetLabel(id)} down`} className={ICON_BUTTON}>
-                  <ArrowDown size={16} aria-hidden />
-                </button>
-                <button type="button" onClick={() => persist(removeWidget(state, id))} aria-label={`Remove ${widgetLabel(id)}`} className={ICON_BUTTON}>
-                  <Minus size={16} aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {shown.length === 0 && <p className="py-2 text-sm text-ink-2">Nothing is on Home.</p>}
-        </section>
+      {/* The kit sheet: from the bottom on a phone; from 768px a panel on the right, Home in view beside it. */}
+      <Sheet open={open} onClose={close} title="Customise Home" wide="side">
+        <div className="space-y-4">
+          <p className="-mt-2 text-xs text-ink-3">Saved on this device.</p>
+          <section aria-labelledby="home-widgets-on">
+            <h2 id="home-widgets-on" className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">On Home</h2>
+            <ul className="mt-1 divide-y divide-line">
+              {shown.map((id, i) => (
+                <li key={id} data-on-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
+                  <Tile id={id} />
+                  <span className="min-w-0 flex-1 text-base font-semibold text-ink">{widgetLabel(id)}</span>
+                  <button type="button" data-customise={`up:${id}`} onClick={() => move(id, -1)} disabled={i === 0} aria-label={`Move ${widgetLabel(id)} up`} className={QUIET_ICON_BUTTON}>
+                    <ArrowUp size={16} aria-hidden />
+                  </button>
+                  <button type="button" data-customise={`down:${id}`} onClick={() => move(id, 1)} disabled={i === shown.length - 1} aria-label={`Move ${widgetLabel(id)} down`} className={QUIET_ICON_BUTTON}>
+                    <ArrowDown size={16} aria-hidden />
+                  </button>
+                  <button type="button" data-customise={`remove:${id}`} onClick={() => remove(id)} aria-label={`Remove ${widgetLabel(id)}`} className={ICON_BUTTON}>
+                    <Minus size={16} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {shown.length === 0 && <p className="py-2 text-sm text-ink-2">Nothing is on Home.</p>}
+          </section>
 
-        <section aria-labelledby="home-widgets-add">
-          <h2 id="home-widgets-add" className="text-base font-semibold text-ink">Add a widget</h2>
-          {off.length === 0 && <p className="py-2 text-sm text-ink-2">Everything is on Home.</p>}
-          {HOME_WIDGET_GROUPS.map((group) => {
-            const ids = off.filter((id) => (HOME_WIDGETS[id]?.group ?? 'setups') === group.id);
-            if (ids.length === 0) return null;
-            return (
-              <div key={group.id} data-widget-group={group.id}>
-                <h3 className="mt-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{group.title}</h3>
-                <ul className="mt-1 divide-y divide-line">
-                  {ids.map((id) => (
-                    <li key={id} data-off-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
-                      <Tile id={id} />
-                      <span className="min-w-0 flex-1 text-base font-semibold text-ink">
-                        {widgetLabel(id)}
-                        {HOME_WIDGETS[id]?.hint && <span className="block text-xs font-normal text-ink-3">{HOME_WIDGETS[id].hint}</span>}
-                      </span>
-                      <button type="button" onClick={() => persist(addWidget(state, id))} aria-label={`Add ${widgetLabel(id)}`} className={ICON_BUTTON}>
-                        <Plus size={16} aria-hidden />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </section>
+          <section aria-labelledby="home-widgets-add">
+            <h2 id="home-widgets-add" className="text-base font-semibold text-ink">Add a widget</h2>
+            {off.length === 0 && <p className="py-2 text-sm text-ink-2">Everything is on Home.</p>}
+            {offByGroup.map(({ group, ids }) => {
+              if (ids.length === 0) return null;
+              return (
+                <div key={group.id} data-widget-group={group.id}>
+                  <h3 className="mt-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">{group.title}</h3>
+                  <ul className="mt-1 divide-y divide-line">
+                    {ids.map((id) => (
+                      <li key={id} data-off-widget={id} className="flex min-h-[52px] items-center gap-2 py-1">
+                        <Tile id={id} />
+                        <span className="min-w-0 flex-1 text-base font-semibold text-ink">
+                          {widgetLabel(id)}
+                          {HOME_WIDGETS[id]?.hint && <span className="block text-xs font-normal text-ink-3">{HOME_WIDGETS[id].hint}</span>}
+                        </span>
+                        <button type="button" data-customise={`add:${id}`} onClick={() => add(id)} aria-label={`Add ${widgetLabel(id)}`} className={ICON_BUTTON}>
+                          <Plus size={16} aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </section>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Action quiet onClick={reset}>
-            <RotateCcw size={14} aria-hidden /> Reset
-          </Action>
-          <Action onClick={() => setOpen(false)}>Done</Action>
+          <div data-customise-actions className="grid grid-cols-2 gap-2">
+            <Action quiet onClick={reset}>
+              <RotateCcw size={14} aria-hidden /> Reset
+            </Action>
+            <Action onClick={close}>Done</Action>
+          </div>
         </div>
-      </DetailDrawer>
+      </Sheet>
     </>
   );
 }

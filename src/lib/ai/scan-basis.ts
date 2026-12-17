@@ -7,6 +7,8 @@ import { pageGuide } from './prompts/page-guide';
  */
 
 import { validTimezone } from '@/lib/timezone';
+import { calendarNothingComing } from '@/lib/ai/calendar-facts';
+import { CATALYSTS, CATALYSTS_CURATED_AS_OF, daysUntil, deriveCatalystRadar, type Catalyst } from '@/lib/catalysts';
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
@@ -205,4 +207,91 @@ export function screenLine(path: string | null, soloMode = false): string {
   return label
     ? `SCREEN: the reader opened Ask Lyra from ${label}. "This screen" and "this page" mean that page - answer about what it shows, not about the market backdrop, unless they ask for the market.${facts} If the reader is new, first explain this page in plain words and what they can do here. Explain any term you use, including regime, VIX or RSI, in a few plain words. Avoid those market terms when the question is only about this page. Keep to short paragraphs.`
     : '';
+}
+
+/** "13 June 2026" for a YYYY-MM-DD day, read as that calendar day wherever the server runs. */
+function dayWords(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+/**
+ * The catalyst block of the chat's grounding. The list is kept by hand (catalysts.ts), so the model is
+ * told its date and age, and every item carries its own date. When nothing on it is ahead, it says the
+ * list has nothing dated ahead - the list was not updated - never that nothing is coming.
+ */
+export function catalystListLines(now: Date, catalysts: Catalyst[] = CATALYSTS, curatedAsOf: string = CATALYSTS_CURATED_AS_OF): string[] {
+  const updated = dayWords(curatedAsOf);
+  const daysAgo = Math.max(0, -daysUntil(curatedAsOf, now));
+  const age = daysAgo === 0 ? 'today' : `${daysAgo} day${daysAgo === 1 ? '' : 's'} ago`;
+  const notNothing = 'That means the list has not been updated since, not that nothing is coming: never say nothing is coming.';
+  const items = deriveCatalystRadar(now, catalysts).slice(0, 5);
+  if (items.length === 0) {
+    return [
+      `UPCOMING CATALYSTS: Lyra's hand-kept catalyst list (last updated ${updated}, ${age}) has nothing dated ahead.`,
+      notNothing,
+      'If asked what is coming up, say the list has nothing dated ahead and when it was last updated.',
+    ];
+  }
+  const when = (days: number) => (days > 0 ? `in ${days} day${days === 1 ? '' : 's'}` : days === 0 ? 'today' : `passed ${-days} day${days === -1 ? '' : 's'} ago`);
+  const ahead = items.some((item) => item.daysUntil >= 0);
+  return [
+    `UPCOMING CATALYSTS (Lyra's hand-kept catalyst list, last updated ${updated}, ${age} - not a live calendar, so it can miss or mis-date events; when you use it, say it is a hand-kept list last updated ${updated}):`,
+    ...items.map((c) => `- ${c.title} on ${dayWords(c.date)} (${c.dateConfidence}, ${when(c.daysUntil)}; ${c.tier}, heat ${c.heat}) - ${c.why}`),
+    ...(ahead ? [] : ['Nothing on the list is dated ahead.', notNothing]),
+  ];
+}
+
+/** "there are no upcoming events", "nothing is coming up": what a hand-kept list can never show. */
+const NOTHING_COMING = /\b(?:nothing(?:\s+(?:big|major|notable|significant|else))?\s+(?:is\s+)?(?:coming|ahead|scheduled|on the horizon|upcoming)|no\s+(?:upcoming|scheduled|known)\s+(?:catalysts?|events?)|(?:are|is)\s+no\s+(?:catalysts?|events?)\s+(?:coming|ahead|scheduled|upcoming))\b/i;
+
+/** The words that tie an answer to one item on the list: its leading name, and what kind of moment it is. */
+const MOMENT: Record<Catalyst['category'], RegExp> = {
+  ipo: /\b(?:ipo|listing|listed|lists|float)\b/i,
+  earnings: /\b(?:earnings|results|reports?|quarter)\b/i,
+  launch: /\b(?:launch|launches|event)\b/i,
+  product: /\b(?:launch|launches|event|integration)\b/i,
+  regulatory: /\b(?:ruling|decision|approval|regulat\w*)\b/i,
+  macro: /\b(?:rate|rates|decision|meeting)\b/i,
+  funding: /\b(?:funding|round|raise|raising)\b/i,
+};
+
+function usesItem(answer: string, item: Catalyst): boolean {
+  const name = item.title.split(/[\s/(]/)[0]!;
+  if (!new RegExp(String.raw`\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\b`, 'i').test(answer)) return false;
+  return name.toUpperCase() === name || MOMENT[item.category].test(answer);
+}
+
+/**
+ * The answer check for the hand-kept catalyst list. An answer that uses an item from it, without the
+ * list's date, gets one line saying where it came from. A sentence saying nothing is coming is put
+ * right: the list has nothing dated ahead, which only means it was not updated.
+ */
+export function datedCatalystAnswer(text: string, context: string, catalysts: Catalyst[] = CATALYSTS): { text: string; noted: boolean; corrected: boolean } {
+  const updated = /hand-kept catalyst list[^\n]*?last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(context)?.[1];
+  const listTruth = updated ? `Lyra's catalyst list is kept by hand and was last updated ${updated}, so it cannot show that nothing is coming.` : null;
+  // The stored calendar, when the model was given it, decides first: a sentence it makes true is left alone.
+  const fixes = splitSentences(text)
+    .filter((sentence) => NOTHING_COMING.test(sentence))
+    .flatMap((sentence) => {
+      const byCalendar = calendarNothingComing(sentence, context);
+      const truth = byCalendar === undefined ? listTruth : byCalendar;
+      return truth ? [{ sentence: sentence.trim(), truth }] : [];
+    });
+  const corrected = fixes.length > 0;
+  // Put right in place, so the answer keeps its lines; each true sentence is said once.
+  const said = new Set<string>();
+  let out = fixes
+    .reduce((rest, { sentence, truth }) => {
+      const first = !said.has(truth);
+      said.add(truth);
+      return rest.replace(sentence, first ? truth : '');
+    }, text)
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  if (!updated) return { text: out, noted: false, corrected };
+  const listed = catalysts.filter((item) => context.includes(`- ${item.title} on `));
+  const datedAlready = out.includes(updated) || /\bhand[- ]kept\b/i.test(out);
+  const noted = !datedAlready && listed.some((item) => usesItem(out, item));
+  if (noted) out = `${out}\n\nThose events come from a list Lyra keeps by hand, last updated ${updated}.`;
+  return { text: out, noted, corrected };
 }

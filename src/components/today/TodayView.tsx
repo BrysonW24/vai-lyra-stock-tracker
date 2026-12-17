@@ -19,6 +19,7 @@ import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { buildTodayLines, reportPortfolioActions } from '@/lib/today';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
+import { soloCurrency } from '@/lib/solo-currency';
 import type { DashboardData } from '@/types/scanner';
 
 export interface TodayProfile {
@@ -83,7 +84,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
   const capital = local?.summary?.capital;
   const own: TodayProfile = solo
     ? {
-        baseCurrency: capital?.baseCurrency ?? null,
+        baseCurrency: soloCurrency(local?.summary ?? null),
         cash: capital?.baseCurrency && typeof capital.cashAvailable === 'number' ? capital.cashAvailable : 0,
         monthlyContribution: capital?.monthlyContribution ?? null,
         targetAmount: null,

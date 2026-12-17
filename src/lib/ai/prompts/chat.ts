@@ -4,7 +4,7 @@ import { guardProse } from '@/lib/ai/guardrails/prose';
 import { maskPaymentCards } from '@/lib/ai/guardrails/privacy';
 import { guardWatchlistClaims, plainChips } from '@/lib/ai/watchlist-claims';
 import { guardStrongSetupClaims } from '@/lib/ai/strong-setup-claims';
-import { removeSampleClaims } from '@/lib/ai/scan-basis';
+import { datedCatalystAnswer, removeSampleClaims } from '@/lib/ai/scan-basis';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
 
@@ -224,6 +224,8 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     // Lyra's figures called placeholder, illustrative or made up, when nothing the model was given is
     // a sample: the whole answer becomes the plain fallback (the walk of 17 Dec, Solo's market question).
     const honest = removeSampleClaims(plain.text, rendered.system);
+    // The catalyst list is kept by hand: an answer that uses it says so, and never says nothing is coming.
+    const dated = datedCatalystAnswer(honest.text, rendered.system);
     if (!guarded.ok) {
       return {
         status: 'refused',
@@ -235,14 +237,16 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     }
     return {
       status: 'ok',
-      value: { text: honest.text, suggestions: plainChips(suggestions), action },
-      audited: honest.text,
+      value: { text: dated.text, suggestions: plainChips(suggestions), action },
+      audited: dated.text,
       flags: [
         ...guarded.verdict.warnings,
         ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
         ...(strong?.corrected ? ['strong_setup_count'] : []),
         ...(plain.changed ? ['beginner_page_hype'] : []),
         ...(honest.removed ? ['stripped:sample_claim'] : []),
+        ...(dated.noted ? ['catalyst_list_dated'] : []),
+        ...(dated.corrected ? ['catalyst_nothing_coming'] : []),
         ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],

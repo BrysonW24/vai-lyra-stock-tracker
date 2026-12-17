@@ -28,7 +28,8 @@ describe('row 499 tablet onboarding', () => {
     const strategyAnswers = strategy.container.querySelectorAll('button[aria-pressed]');
     expect(strategyAnswers.length).toBeGreaterThan(10);
     for (const button of strategyAnswers) {
-      expect(button.className, button.textContent ?? '').toContain('max-lg:min-h-[44px]');
+      // 44px at every width since the onboarding floor pass (it was 44px below 1024px only).
+      expect(button.className.split(' '), button.textContent ?? '').toContain('min-h-11');
     }
   });
 

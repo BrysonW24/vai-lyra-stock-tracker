@@ -32,6 +32,7 @@ import { useSplitHistory } from '@/lib/use-split-history';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { SKELETON } from '@/components/phone/Figure';
 import { bookTotals, isPriced } from '@/lib/portfolio-totals';
+import { soloCurrency } from '@/lib/solo-currency';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -123,7 +124,7 @@ export function SoloCommandLayout({
     typeof capital?.cashAvailable === 'number' && capital.baseCurrency ? capital.cashAvailable : 0;
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
   // No saved currency means none: the notice says so and the cash is left out (never counted as US dollars).
-  const baseCurrency = capital?.baseCurrency ?? null;
+  const baseCurrency = bookRead ? soloCurrency(summary) : (capital?.baseCurrency ?? null);
   const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -172,7 +173,7 @@ export function SoloCommandLayout({
         noTarget="solo"
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
         noHoldings={holdings.length === 0}
-        accountCurrency={capital?.baseCurrency ?? null}
+        accountCurrency={baseCurrency}
         editing={Boolean(asked)}
       /></div>,
     ],

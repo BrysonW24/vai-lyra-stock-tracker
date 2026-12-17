@@ -83,8 +83,8 @@ export function Insight() {
           <div className="insight-track flex w-max items-center">
             {[...TAPE_FACTS, ...TAPE_FACTS].map((f, i) => (
               <span key={`${f.id}-${i}`} className="inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap border-r border-line px-4">
-                <span className="font-mono text-[11px] font-semibold text-ink">{f.term}</span>
-                <span className="text-[11px] text-ink-2">{f.body}</span>
+                <span className="font-mono text-xs font-semibold text-ink">{f.term}</span>
+                <span className="text-xs text-ink-2">{f.body}</span>
               </span>
             ))}
           </div>
@@ -106,11 +106,11 @@ export function Insight() {
         <button type="button" onClick={toggle} title="Switch to slider" className="inline-flex min-h-[44px] items-center text-xs font-semibold uppercase tracking-[0.16em] text-ink-3 transition hover:text-ink">
           Insight
         </button>
-        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-blue-info">
+        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-blue-info">
           {CATEGORY_LABEL[fact.category]}
         </span>
         {fact.level && (
-          <span className={`rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] ${
+          <span className={`rounded border px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] ${
             fact.level === 'beginner' ? 'border-positive/30 bg-positive/10 text-positive' :
             fact.level === 'intermediate' ? 'border-blue-info/30 bg-blue-info/10 text-blue-info' :
             fact.level === 'advanced' ? 'border-accent/30 bg-accent/10 text-accent' :
@@ -135,7 +135,7 @@ export function Insight() {
       </div>
       <button type="button" onClick={() => order.length && setPos((p) => p + 1)} className="mt-2 block w-full text-left">
         <p className="text-[12px] font-semibold text-ink">{fact.term}</p>
-        <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{fact.body}</p>
+        <p className="mt-0.5 text-xs leading-snug text-ink-2">{fact.body}</p>
       </button>
     </section>
   );

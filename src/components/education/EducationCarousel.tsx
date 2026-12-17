@@ -127,7 +127,7 @@ function LessonSlide({ lesson, index }: { lesson: Lesson; index: number }) {
         </span>
         <h2 className="text-base font-semibold text-[#eef3f8] md:text-lg">{lesson.title}</h2>
         {lesson.tag && (
-          <span className="ml-auto rounded-full border border-[#7f1d1d] bg-[#2b1214] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#ff6b6b]">
+          <span className="ml-auto rounded-full border border-[#7f1d1d] bg-[#2b1214] px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] text-[#ff6b6b]">
             {lesson.tag}
           </span>
         )}
@@ -171,27 +171,29 @@ export function EducationCarousel() {
       </div>
 
       {/* Controls */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => setI((v) => Math.max(0, v - 1))}
           disabled={atStart}
-          className={`inline-flex items-center gap-1 rounded-md border px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition ${
+          className={`inline-flex min-h-11 items-center gap-1 rounded-md border px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition ${
             atStart ? 'cursor-not-allowed border-[#1b2530] text-[#3a4754]' : 'border-[#263241] bg-[#0d141c] text-[#a8b5c2] hover:text-[#eef3f8]'
           }`}
         >
           <ChevronLeft size={14} /> Back
         </button>
 
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-center max-sm:order-last max-sm:w-full">
           {Array.from({ length: TOTAL }).map((_, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => setI(idx)}
               aria-label={`Go to slide ${idx + 1}`}
-              className={`h-1.5 rounded-full transition-all ${idx === i ? 'w-6 bg-[#f3a33a]' : 'w-1.5 bg-[#263241] hover:bg-[#3a4754]'}`}
-            />
+              className="group grid h-11 w-8 place-items-center"
+            >
+              <span className={`h-1.5 rounded-full transition-all ${idx === i ? 'w-6 bg-[#f3a33a]' : 'w-1.5 bg-[#263241] group-hover:bg-[#3a4754]'}`} />
+            </button>
           ))}
         </div>
 
@@ -203,14 +205,14 @@ export function EducationCarousel() {
           <button
             type="button"
             onClick={() => setI((v) => Math.min(TOTAL - 1, v + 1))}
-            className="inline-flex items-center gap-1 rounded-md border border-[#f3a33a] bg-[#23180b] px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#f3a33a] transition hover:bg-[#2a1f0f]"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border border-[#f3a33a] bg-[#23180b] px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#f3a33a] transition hover:bg-[#2a1f0f]"
           >
             Next <ChevronRight size={14} />
           </button>
         )}
       </div>
 
-      <p className="text-center text-[10px] leading-4 text-[#8190a0]">
+      <p className="text-center text-xs leading-4 text-[#8190a0]">
         General education, not financial advice.{' '}
         <Link href="/onboarding?replay=1" className="font-semibold text-[#f3a33a] hover:underline">
           Set up Lyra →

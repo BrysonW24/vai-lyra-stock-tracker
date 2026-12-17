@@ -2,7 +2,7 @@
 /**
  * Base currency says "Not set" until the reader picks one - signed in and on Solo - and saving a name never
  * writes the device's old AUD default as if it were a choice. A currency already stored on a device is left
- * alone: there AUD may be a choice or the old default, and nothing can tell which.
+ * alone, and an AUD with no pick behind it shows as Not set so that picking AUD is a real pick.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,13 +103,37 @@ describe('Solo', () => {
     expect(device()).not.toBeNull();
   });
 
-  it('keeps a currency already stored on the device, through a name-only save', async () => {
+  it('shows an unmarked stored AUD as Not set, and a name-only save leaves the value and the marker as they are', async () => {
+    configured = false;
     window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: '', baseCurrency: 'AUD' }));
     const select = await open();
-    await waitFor(() => expect(select.value).toBe('AUD'));
+    expect(select.selectedOptions[0]?.textContent).toBe('Not set');
     saveName();
     await waitFor(() => expect(device()?.displayName).toBe('Sam'));
     expect(device()?.baseCurrency).toBe('AUD');
+    expect(device()).not.toHaveProperty('baseCurrencyChosen');
+  });
+
+  it('keeps a currency other than AUD already stored on the device, through a name-only save', async () => {
+    configured = false;
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: '', baseCurrency: 'NZD' }));
+    const select = await open();
+    await waitFor(() => expect(select.value).toBe('NZD'));
+    saveName();
+    await waitFor(() => expect(device()?.displayName).toBe('Sam'));
+    expect(device()?.baseCurrency).toBe('NZD');
+  });
+
+  it('makes picking AUD a real pick: it is marked, and Home\'s reader then uses it', async () => {
+    configured = false;
+    window.localStorage.setItem('lyra.account.profile', JSON.stringify({ displayName: '', baseCurrency: 'AUD' }));
+    const { soloCurrency } = await import('@/lib/solo-currency');
+    expect(soloCurrency()).toBeNull();
+    const select = await open();
+    fireEvent.change(select, { target: { value: 'AUD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => expect(device()).toMatchObject({ baseCurrency: 'AUD', baseCurrencyChosen: true }));
+    expect(soloCurrency()).toBe('AUD');
   });
 
   it('writes the currency the reader picks', async () => {

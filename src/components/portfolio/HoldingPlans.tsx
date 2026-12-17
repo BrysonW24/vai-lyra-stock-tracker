@@ -23,7 +23,7 @@ interface Draft {
 }
 
 // 16px on a phone so iOS does not zoom the page when a box takes focus.
-const field = 'mt-1 w-full rounded-cell border border-line bg-chrome px-2 py-2 text-base text-ink md:py-1.5 md:text-xs';
+const field = 'mt-1 min-h-11 w-full rounded-cell border border-line bg-chrome px-2 py-2 text-base text-ink md:min-h-7 md:py-1.5 md:text-xs md:[@media(pointer:coarse)]:min-h-11';
 const fieldError = 'mt-1 text-xs text-negative';
 
 type FieldErrors = Partial<Record<'reason' | 'level' | 'levelTo' | 'reviewDate', string>>;
@@ -225,7 +225,7 @@ export function HoldingPlans({
                         if (node) openers.current.set(symbol, node);
                         else openers.current.delete(symbol);
                       }}
-                      className="min-h-11 min-w-11 rounded-cell px-2 text-sm font-semibold text-accent underline-offset-2 hover:underline md:min-h-8 md:text-xs"
+                      className="min-h-11 min-w-11 rounded-cell px-2 text-sm font-semibold text-accent underline-offset-2 hover:underline md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 md:text-xs"
                       aria-label={`${plan ? 'Edit' : 'Add'} plan for ${symbol}`}
                       onClick={() => open(symbol)}
                     >
@@ -383,10 +383,10 @@ export function HoldingPlans({
                       </p>
                     )}
                     <div className="flex items-center gap-2">
-                      <button type="submit" disabled={saving} className="min-h-11 rounded-cell border border-line-strong bg-panel px-4 text-sm font-semibold text-ink-title transition hover:border-accent hover:text-accent disabled:opacity-40 md:min-h-8 md:text-xs">
+                      <button type="submit" disabled={saving} className="min-h-11 rounded-cell border border-line-strong bg-panel px-4 text-sm font-semibold text-ink-title transition hover:border-accent hover:text-accent disabled:opacity-40 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 md:text-xs">
                         Save plan
                       </button>
-                      <button type="button" className="min-h-11 rounded-cell px-3 text-sm text-ink-2 underline-offset-2 hover:underline md:min-h-8 md:text-xs" onClick={() => close(symbol)}>
+                      <button type="button" className="min-h-11 rounded-cell px-3 text-sm text-ink-2 underline-offset-2 hover:underline md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 md:text-xs" onClick={() => close(symbol)}>
                         Cancel
                       </button>
                     </div>

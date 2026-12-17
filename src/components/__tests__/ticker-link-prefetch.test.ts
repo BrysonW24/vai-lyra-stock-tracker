@@ -37,6 +37,7 @@ const OWN: Record<string, number> = {
   'components/simple/SimpleHoldings.tsx': 1,
   'components/simple/SimpleNearLevels.tsx': 1,
   'components/simple/SimpleSetups.tsx': 1,
+  'components/simple/SimpleSignals.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,
 };

@@ -151,12 +151,12 @@ export function ResultsView({
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-title">
           Ranked names
           {run ? (
-            <span className="rounded-full bg-pending/[0.07] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-pending ring-1 ring-pending/30">
+            <span className="rounded-full bg-pending/[0.07] px-2 py-0.5 text-xs font-semibold tabular-nums text-pending ring-1 ring-pending/30">
               {nf(results.length)}
             </span>
           ) : null}
         </h2>
-        <p className="mt-1 text-[11px] text-ink-3">{run ? subtitle : 'Results land here when a run completes.'}</p>
+        <p className="mt-1 text-xs text-ink-3">{run ? subtitle : 'Results land here when a run completes.'}</p>
       </div>
 
       {run ? (
@@ -180,7 +180,7 @@ export function ResultsView({
           {run.summary.notes?.length ? (
             <ul className="mt-2 space-y-1 rounded-xl border border-accent/15 bg-accent/[0.05] px-3 py-2">
               {run.summary.notes.map((n, i) => (
-                <li key={i} className="flex items-start gap-1.5 text-[11px] leading-relaxed text-accent">
+                <li key={i} className="flex items-start gap-1.5 text-xs leading-relaxed text-accent">
                   <Info size={12} className="mt-0.5 shrink-0" /> {n}
                 </li>
               ))}
@@ -191,7 +191,7 @@ export function ResultsView({
             <>
               {/* Sort */}
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-ink-3">Sort by</span>
+                <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-ink-3">Sort by</span>
                 <div className="w-52 max-w-full">
                   <LabSelect compact value={sort} options={sortOptions} onChange={(v) => setSort(v as SortKey)} ariaLabel="Sort candidates" />
                 </div>
@@ -215,7 +215,7 @@ export function ResultsView({
               </ul>
 
               {hasEw ? (
-                <p className="mt-2 text-[10px] leading-relaxed text-ink-dim">
+                <p className="mt-2 text-xs leading-relaxed text-ink-dim">
                   Winner probability is the real-v1 classifier&apos;s logged output; resemblance is the logged 0-100 score.
                   Research only - not advice.
                 </p>
@@ -225,7 +225,7 @@ export function ResultsView({
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
-                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-ink/12 bg-ink/[0.03] px-3 py-2 text-[12px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                  className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-ink/12 bg-ink/[0.03] px-3 py-2 text-[12px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
                   {showAll ? 'Show top 3' : `View all ranked names (${nf(sorted.length)})`}
                   <ChevronDown size={13} className={`transition-transform ${showAll ? 'rotate-180' : ''}`} />
@@ -235,7 +235,7 @@ export function ResultsView({
           ) : (
             <div className="mt-4 rounded-xl border border-ink/10 bg-ink/[0.02] p-5 text-center">
               <p className="text-[13px] text-ink-2">No candidates matched this run.</p>
-              <p className="mt-1 text-[11px] text-ink-3">
+              <p className="mt-1 text-xs text-ink-3">
                 Widen the market or cap band, clear the verticals or focus, or remove the ticker list and run again.
               </p>
             </div>
@@ -244,7 +244,7 @@ export function ResultsView({
       ) : (
         <div className="mt-4 rounded-xl border border-dashed border-ink/10 bg-ink/[0.02] p-6 text-center">
           <p className="text-[13px] text-ink-2">{pending ? 'Run in progress.' : 'No candidates yet.'}</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-ink-3">
+          <p className="mt-1 text-xs leading-relaxed text-ink-3">
             {pending
               ? 'Candidates appear here the moment the pipeline completes.'
               : 'Configure a run on the left and press Run - ranked names appear here with the full why behind each one.'}
@@ -271,7 +271,7 @@ function RankChip({ n, size = 'md' }: { n: number; size?: 'sm' | 'md' }) {
   return (
     <span
       className={`flex shrink-0 items-center justify-center rounded-lg bg-pending/15 font-mono font-semibold text-pending ring-1 ring-pending/25 [[data-theme=light]_&]:ring-pending/10 ${
-        size === 'md' ? 'h-7 w-7 text-[12px]' : 'h-6 w-6 text-[11px]'
+        size === 'md' ? 'h-7 w-7 text-[12px]' : 'h-6 w-6 text-xs'
       }`}
     >
       {n}
@@ -283,7 +283,7 @@ function Monogram({ symbol, size = 'md' }: { symbol: string; size?: 'sm' | 'md' 
   return (
     <span
       className={`flex shrink-0 items-center justify-center rounded-lg bg-ink/[0.07] font-semibold text-ink-2 ring-1 ring-ink/10 ${
-        size === 'md' ? 'h-9 w-9 text-[12px]' : 'h-7 w-7 text-[10px]'
+        size === 'md' ? 'h-9 w-9 text-[12px]' : 'h-7 w-7 text-xs'
       }`}
       aria-hidden
     >
@@ -294,7 +294,7 @@ function Monogram({ symbol, size = 'md' }: { symbol: string; size?: 'sm' | 'md' 
 
 function TagPill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-full border border-ink/10 bg-ink/[0.04] px-2 py-0.5 text-[10px] text-ink-2">{children}</span>
+    <span className="rounded-full border border-ink/10 bg-ink/[0.04] px-2 py-0.5 text-xs text-ink-2">{children}</span>
   );
 }
 
@@ -325,7 +325,7 @@ function SaveGhost({ result }: { result: LabResult }) {
       }
       aria-pressed={saved}
       title={saved ? 'Saved to your research queue' : 'Save to your research queue'}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
+      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
         saved
           ? 'border-accent/40 bg-accent-tint text-accent'
           : 'border-ink/12 bg-ink/[0.03] text-ink-2 hover:border-ink/25 hover:text-ink-title'
@@ -340,7 +340,7 @@ function GhostLink({ href, icon, label }: { href: string; icon: React.ReactNode;
   return (
     <Link
       href={href}
-      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-ink/12 bg-ink/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-ink/12 bg-ink/[0.03] px-2.5 py-1.5 text-xs font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
     >
       {icon} {label}
     </Link>
@@ -353,7 +353,7 @@ function GhostDisabled({ icon, label, title }: { icon: React.ReactNode; label: s
       type="button"
       disabled
       title={title}
-      className="inline-flex cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5 text-[11px] font-medium text-ink-dim"
+      className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5 text-xs font-medium text-ink-dim"
     >
       {icon} {label}
     </button>
@@ -380,14 +380,14 @@ function CollapsedRow({ result, rank, sample, onSelect }: { result: LabResult; r
     <button
       type="button"
       onClick={onSelect}
-      className="flex w-full items-center gap-2.5 rounded-xl border border-ink/8 bg-ink/[0.03] p-2.5 text-left transition-all duration-200 hover:border-ink/20 hover:bg-ink/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+      className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-ink/8 bg-ink/[0.03] p-2.5 text-left transition-all duration-200 hover:border-ink/20 hover:bg-ink/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
     >
       <RankChip n={rank} size="sm" />
       <Monogram symbol={r.symbol} size="sm" />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
           <span className="text-[13px] font-semibold text-ink-title">{r.symbol}</span>
-          {r.companyName !== r.symbol ? <span className="truncate text-[11px] text-ink-3">{r.companyName}</span> : null}
+          {r.companyName !== r.symbol ? <span className="truncate text-xs text-ink-3">{r.companyName}</span> : null}
         </span>
         <span className="mt-0.5 flex flex-wrap gap-1">
           {sample ? <TagPill>Sample</TagPill> : null}
@@ -400,12 +400,12 @@ function CollapsedRow({ result, rank, sample, onSelect }: { result: LabResult; r
         {r.ew ? (
           <>
             <span className="block text-[14px] font-bold tabular-nums text-ink-title">{pctOf(r.ew.probability)}</span>
-            <span className="block text-[9px] uppercase tracking-wide text-ink-dim">Winner probability</span>
+            <span className="block text-xs uppercase tracking-wide text-ink-dim">Winner probability</span>
           </>
         ) : (
           <>
             <span className={`block text-[14px] font-bold tabular-nums ${toneClass(r.tone)}`}>{r.headlineValue}</span>
-            <span className="block text-[9px] uppercase tracking-wide text-ink-dim">{r.headlineLabel}</span>
+            <span className="block text-xs uppercase tracking-wide text-ink-dim">{r.headlineLabel}</span>
           </>
         )}
       </span>
@@ -432,12 +432,12 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="text-[16px] font-bold text-ink-title">{r.symbol}</span>
-            {r.companyName !== r.symbol ? <span className="truncate text-[11px] text-ink-3">{r.companyName}</span> : null}
+            {r.companyName !== r.symbol ? <span className="truncate text-xs text-ink-3">{r.companyName}</span> : null}
           </div>
-          <p className="truncate text-[11px] text-ink-3">{r.subtitle}</p>
+          <p className="truncate text-xs text-ink-3">{r.subtitle}</p>
         </div>
         {r.tone === 'strong' ? (
-          <span className="shrink-0 rounded-full border border-positive/40 bg-positive-tint px-2 py-0.5 text-[10px] font-medium text-positive">
+          <span className="shrink-0 rounded-full border border-positive/40 bg-positive-tint px-2 py-0.5 text-xs font-medium text-positive">
             Strong candidate
           </span>
         ) : null}
@@ -455,7 +455,7 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
 
       {/* Distinguishing trait (real: the engine's present_traits) */}
       {trait ? (
-        <p className="mt-2 w-full rounded-lg border border-positive/20 bg-positive-tint px-2.5 py-1.5 text-[11px] text-positive">
+        <p className="mt-2 w-full rounded-lg border border-positive/20 bg-positive-tint px-2.5 py-1.5 text-xs text-positive">
           {trait}
         </p>
       ) : null}
@@ -481,7 +481,7 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
       {/* Strongest domains */}
       {strongest.length ? (
         <div className="mt-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">
             {ew ? 'Strongest domains' : 'Strongest drivers'}
           </p>
           <div className="mt-1 flex flex-wrap gap-1">
@@ -490,7 +490,7 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
               return (
                 <span
                   key={d}
-                  className="inline-flex items-center gap-1 rounded-md bg-positive-tint px-1.5 py-0.5 text-[10px] text-positive"
+                  className="inline-flex items-center gap-1 rounded-md bg-positive-tint px-1.5 py-0.5 text-xs text-positive"
                 >
                   <IconCmp size={10} /> {d}
                 </span>
@@ -502,16 +502,16 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
 
       {/* Primary risk */}
       <div className="mt-2.5 flex items-start justify-between gap-2 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5">
-        <span className="flex min-w-0 items-start gap-1.5 text-[11px] text-ink-2">
+        <span className="flex min-w-0 items-start gap-1.5 text-xs text-ink-2">
           <AlertTriangle size={12} className="mt-0.5 shrink-0 text-accent" />
           <span className="min-w-0">
-            <span className="mr-1 text-[9px] font-semibold uppercase tracking-wide text-ink-3">Primary risk</span>
+            <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ink-3">Primary risk</span>
             {r.primaryRisk}
           </span>
         </span>
         {riskVerdict ? (
           <span
-            className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide ${
+            className={`shrink-0 text-xs font-semibold uppercase tracking-wide ${
               riskVerdict === 'block' ? 'text-negative-soft' : riskVerdict === 'review' ? 'text-accent' : 'text-positive'
             }`}
           >
@@ -526,7 +526,7 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
           type="button"
           onClick={() => setDetailOpen((v) => !v)}
           aria-expanded={detailOpen}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-pending px-2.5 py-1.5 text-[11px] font-semibold text-panel shadow-lg shadow-pending/25 transition hover:bg-pending/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-pending px-2.5 py-1.5 text-xs font-semibold text-panel shadow-lg shadow-pending/25 transition hover:bg-pending/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus"
         >
           {detailOpen ? 'Close finding' : 'Open finding'}
         </button>
@@ -556,7 +556,7 @@ function StatCell({ value, label, big, className = '' }: { value: string; label:
   return (
     <div className={`glass-well rounded-lg px-2 py-1.5 text-center ${className}`}>
       <div className={`font-bold tabular-nums text-ink-title ${big ? 'text-[17px]' : 'text-[14px]'}`}>{value}</div>
-      <div className="mt-0.5 text-[11px] uppercase tracking-wide text-ink-3">{label}</div>
+      <div className="mt-0.5 text-xs uppercase tracking-wide text-ink-3">{label}</div>
     </div>
   );
 }
@@ -564,7 +564,7 @@ function StatCell({ value, label, big, className = '' }: { value: string; label:
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mt-3 border-t border-ink/5 pt-3 first:mt-0 first:border-t-0 first:pt-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">{title}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">{title}</p>
       <div className="mt-1.5">{children}</div>
     </div>
   );
@@ -593,7 +593,7 @@ export function RadarDetail({ s }: { s: SignalRow }) {
     <>
       <div className="mt-2 flex items-baseline gap-2">
         <span className="text-2xl font-bold text-ink-title">{isKnown(s.score) ? s.score : 'No score yet'}</span>
-        {isKnown(s.score) && <span className="text-[11px] text-ink-3">recovery score</span>}
+        {isKnown(s.score) && <span className="text-xs text-ink-3">recovery score</span>}
       </div>
 
       <Section title="What drove the score">
@@ -607,7 +607,7 @@ export function RadarDetail({ s }: { s: SignalRow }) {
       </Section>
 
       <Section title="Evidence">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-2">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
           {isStoredRead(s, !isSupabaseConfigured()) && <HourlyBarsMark />}
           <span>RSI {s.rsi.toFixed(1)}</span>
           <span>{s.distanceFromLow.toFixed(1)}% off 60-low</span>
@@ -622,7 +622,7 @@ export function RadarDetail({ s }: { s: SignalRow }) {
 
       {s.explanation.triggeredBecause.length ? (
         <Section title="Why it surfaced">
-          <ul className="space-y-1 text-[11px] text-ink-2">
+          <ul className="space-y-1 text-xs text-ink-2">
             {s.explanation.triggeredBecause.map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -632,7 +632,7 @@ export function RadarDetail({ s }: { s: SignalRow }) {
 
       {s.explanation.missingConfirmation.length ? (
         <Section title="Missing confirmation">
-          <ul className="space-y-1 text-[11px] text-accent">
+          <ul className="space-y-1 text-xs text-accent">
             {s.explanation.missingConfirmation.map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -642,7 +642,7 @@ export function RadarDetail({ s }: { s: SignalRow }) {
 
       {s.explanation.riskNotes.length ? (
         <Section title="Risks">
-          <ul className="space-y-1 text-[11px] text-negative-soft">
+          <ul className="space-y-1 text-xs text-negative-soft">
             {s.explanation.riskNotes.map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -651,8 +651,8 @@ export function RadarDetail({ s }: { s: SignalRow }) {
       ) : null}
 
       <Section title="Provenance">
-        <p className="text-[11px] text-ink-3">Deterministic score (TS + Python golden-vector parity). Last updated {s.lastUpdated}.</p>
-        <Link href={`/tickers/${s.symbol}`} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
+        <p className="text-xs text-ink-3">Deterministic score (TS + Python golden-vector parity). Last updated {s.lastUpdated}.</p>
+        <Link href={`/tickers/${s.symbol}`} className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-xs text-blue-info hover:underline">
           Open full ticker view <ArrowRight size={12} />
         </Link>
       </Section>
@@ -695,9 +695,9 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
     <>
       <div className="mt-2 flex items-baseline gap-2">
         <span className="text-2xl font-bold text-ink-title">{Math.round(r.winner_similarity)}</span>
-        <span className="text-[11px] text-ink-3">winner resemblance (0-100, not a probability)</span>
+        <span className="text-xs text-ink-3">winner resemblance (0-100, not a probability)</span>
       </div>
-      <p className="mt-1 text-[11px] text-ink-3">
+      <p className="mt-1 text-xs text-ink-3">
         {r.stage_label} · {r.confidence} confidence · {Math.round(r.completeness * 100)}% data complete
       </p>
 
@@ -751,11 +751,11 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
             {funds.map((f, i) => f.text ? (
               <p key={i} className="text-[12px] text-ink-2">{f.text}</p>
             ) : (
-              <div key={i} className="flex items-baseline justify-between gap-2 text-[11px]">
+              <div key={i} className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="truncate text-ink-2">{f.label}</span>
                 <span className="flex shrink-0 items-baseline gap-2">
                   <span className="font-mono text-ink-2">{f.value}</span>
-                  {f.score != null ? <span className="w-8 text-right font-mono text-[10px] text-ink-dim">{Math.round(f.score)}</span> : null}
+                  {f.score != null ? <span className="w-8 text-right font-mono text-xs text-ink-dim">{Math.round(f.score)}</span> : null}
                 </span>
               </div>
             ))}
@@ -764,7 +764,7 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       ) : null}
 
       <Section title="Modelled outlook (real-v1 derived, research only)">
-        <div className="grid grid-cols-2 gap-2 text-[11px]">
+        <div className="grid grid-cols-2 gap-2 text-xs">
           <Stat k="Double / 12m" v={pct(r.outcome_distribution.p_2x_12m)} />
           <Stat k="Double / 24m" v={pct(r.outcome_distribution.p_2x_24m)} />
           <Stat k="5x / 36m" v={pct(r.outcome_distribution.p_5x_36m)} />
@@ -775,7 +775,7 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       </Section>
 
       <Section title="What it resembles">
-        <div className="space-y-1 text-[11px]">
+        <div className="space-y-1 text-xs">
           {r.analogues.nearest_winners.slice(0, 2).map((a, i) => (
             <p key={`w${i}`} className="text-positive">
               ↑ {a.name} · {a.archetype} · {Math.round(a.similarity)}
@@ -794,7 +794,7 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
 
       {r.risks.length ? (
         <Section title="Risks / what's missing">
-          <ul className="space-y-1 text-[11px] text-negative-soft">
+          <ul className="space-y-1 text-xs text-negative-soft">
             {r.risks.slice(0, 4).map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -803,11 +803,11 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       ) : null}
 
       <Section title="Provenance">
-        <p className="text-[11px] leading-relaxed text-ink-3">{r.analogues.provenance}</p>
-        <p className="mt-1 text-[10px] text-ink-dim">
+        <p className="text-xs leading-relaxed text-ink-3">{r.analogues.provenance}</p>
+        <p className="mt-1 text-xs text-ink-dim">
           {r.engine_version} · {sydneyDayTime(r.generated_at)}
         </p>
-        <Link href="/emerging-winners" className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
+        <Link href="/emerging-winners" className="mt-1.5 inline-flex min-h-11 items-center gap-1 text-xs text-blue-info hover:underline">
           Open the full card in Emerging Winners <ArrowRight size={12} />
         </Link>
       </Section>
@@ -819,7 +819,7 @@ function Stat({ k, v, danger }: { k: string; v: string; danger?: boolean }) {
   return (
     <div className="rounded-lg border border-ink/5 bg-ink/[0.03] px-2 py-1.5">
       <div className={`text-[15px] font-bold ${danger ? 'text-negative-soft' : 'text-ink-title'}`}>{v}</div>
-      <div className="text-[10px] text-ink-3">{k}</div>
+      <div className="text-xs text-ink-3">{k}</div>
     </div>
   );
 }
