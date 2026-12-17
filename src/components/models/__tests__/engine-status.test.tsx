@@ -4,14 +4,14 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ModelsView } from '@/components/models/ModelsView';
 import { AVAILABILITY_BLURB, AVAILABILITY_LABEL, LAB_MODELS } from '@/lib/models/lab';
-import { EMERGING_WINNER_HAS_RUN, MODEL_GROUPS, ROADMAP, STAGE_LABEL } from '@/lib/models/registry';
+import { MODEL_GROUPS, ROADMAP, STAGE_LABEL } from '@/lib/models/registry';
 
 afterEach(cleanup);
 
 const RUNNING = /shadow-live|\bbeta\b|run end to end|logging to|runs for real/i;
 const engine = MODEL_GROUPS.find((group) => group.key === 'emerging-winner')!;
 
-describe.skipIf(EMERGING_WINNER_HAS_RUN)('an engine that has never run', () => {
+describe('an engine with no stored run', () => {
   it('is staged as not switched on, part by part, each saying what kind of thing it is', () => {
     for (const entry of engine.entries) {
       expect(STAGE_LABEL[entry.stage]).toBe('Built, not switched on');
@@ -37,5 +37,19 @@ describe.skipIf(EMERGING_WINNER_HAS_RUN)('an engine that has never run', () => {
       expect(AVAILABILITY_LABEL[model.availability]).toBe('Not switched on');
       expect(JSON.stringify([model, AVAILABILITY_BLURB[model.availability]])).not.toMatch(RUNNING);
     }
+  });
+});
+
+describe('an engine with a stored run', () => {
+  it('is called switched on, in its parts and its blurb, and the intro names the second step', () => {
+    const { container, getAllByRole } = render(<ModelsView engineRan />);
+    for (const entry of engine.entries) {
+      const row = getAllByRole('button').find((button) => button.textContent?.includes(entry.name))!;
+      expect(row.textContent).toContain('Switched on');
+      expect(row.textContent).not.toContain('Built, not switched on');
+    }
+    expect(container.textContent).toContain('Switched on here');
+    expect(container.textContent).toContain('second step on this site');
+    expect(container.textContent).not.toContain('is at the first step');
   });
 });

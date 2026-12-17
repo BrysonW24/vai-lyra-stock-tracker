@@ -13,11 +13,12 @@
 export type ModelStage = 'live' | 'not-on' | 'built' | 'designed';
 
 /**
- * False until the nightly job has scored a real company and written it to the ledger. It needs the
- * repository variable EW_REAL_UNIVERSE=1; without it the engine scores an invented set and stores
- * nothing. Checked 2026-12-07: not set, and the production ledger holds no runs.
+ * Whether the engine has run is not written here: it differs between sites (the nightly job needs the
+ * repository variable EW_REAL_UNIVERSE=1 and each site has its own ledger), so the page reads it from the
+ * stored runs and passes it down. These words are what the catalogue says when it has not.
  */
-export const EMERGING_WINNER_HAS_RUN: boolean = false;
+export const EMERGING_WINNER_RAN_BLURB =
+  'Switched on here: the nightly job has scored real companies and logged them to the ledger, and the engine has not earned Live yet.';
 
 export interface ModelEntry {
   key: string;
