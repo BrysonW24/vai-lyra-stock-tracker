@@ -1,8 +1,0 @@
-{
-  "title": "Home: World markets shows the recorded closes when no fresh board is stored",
-  "highlights": [
-    "The World markets card no longer says no closes were read when the stored board has simply expired.",
-    "It shows each region's last recorded close instead, each on its own day, and says they are recorded closes.",
-    "It still never reads the market itself, and says it could not read only when a read really failed."
-  ]
-}
