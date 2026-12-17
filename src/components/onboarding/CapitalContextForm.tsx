@@ -165,7 +165,7 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
           onChange={(v) => handleChange(key, v)} onValidityChange={onValidityChange(key)} />
       </label>
     );
-    const title = limits ? 'The most in one share?' : 'How much to invest?';
+    const title = limits ? 'The most in one holding?' : 'How much to invest?';
     const invalid = limits ? invalidFields.defaultTradeAmount && capital.simulationEnabled : invalidFields.cashAvailable || invalidFields.monthlyContribution;
     return (
       <SetupAnswerFrame label="Your money" title={title} step={limits ? 2 : 1} total={2}
