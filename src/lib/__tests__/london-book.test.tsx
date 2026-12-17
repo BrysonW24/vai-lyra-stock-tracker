@@ -50,3 +50,15 @@ describe('a book with a London holding (VOD.L, pence)', () => {
     expect(text).not.toContain('£');
   });
 });
+
+describe('London names in the places that build a currency label', () => {
+  it('never draws the word unknown or a dollar for a suffixed name', async () => {
+    const { tradeCurrency } = await import('@/lib/symbols');
+    expect(tradeCurrency('VOD.L')).toBe('unknown');
+    expect(tradeCurrency('SHOP.TO')).toBe('unknown');
+    expect(currencyLabel(tradeCurrency('VOD.L'))).toBe('');
+    expect(currencyWord(tradeCurrency('VOD.L'))).toBe("a currency Lyra can't name");
+    expect(currencyLabel(tradeCurrency('BHP.AX'))).toBe('AUD');
+    expect(currencyLabel(tradeCurrency('NVDA'))).toBe('USD');
+  });
+});

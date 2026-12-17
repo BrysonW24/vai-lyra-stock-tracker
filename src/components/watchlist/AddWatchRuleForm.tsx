@@ -1,6 +1,7 @@
 'use client';
 
 import { WATCH_SCORE } from '@/lib/score-bands';
+import { currencyLabel } from '@/lib/money-named';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
@@ -14,7 +15,7 @@ import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type Local
 import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency, formatNumber } from '@/lib/format';
-import { currencyForSymbol, tradeCurrency } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 
 /** "NVDA is $127.53 now.": in the quote's own code, else the listing's; a name Lyra cannot place shows a plain number, never dollars. */
@@ -76,6 +77,8 @@ export function AddWatchRuleForm() {
   const suggestions = useUniverseSearch(query).slice(0, 5);
   // The price the app already reads for this name, shown beside the level field (V4-108).
   const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null } | null>(null);
+  // With no ticker typed yet the label keeps its US default; a typed name Lyra cannot place gets no code in it.
+  const priceCode = query ? currencyLabel(tradeCurrency(query, quote?.symbol === query ? quote.currency : null)) : 'USD';
   const shapeOk = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(query);
   useEffect(() => {
     if (!shapeOk) return;
@@ -275,7 +278,7 @@ export function AddWatchRuleForm() {
           )}
         />
         <TextField
-          label={`Price level (${currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})`}
+          label={`Price level${priceCode ? ` (${priceCode})` : ''}`}
           placeholder="Price level"
           compact
           hideLabel

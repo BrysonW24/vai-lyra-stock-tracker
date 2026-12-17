@@ -1,5 +1,5 @@
 import { formatCurrency } from '@/lib/format';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import type { WatchlistRow } from '@/types/scanner';
 import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
@@ -10,7 +10,7 @@ import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
  */
 export function watchRuleReason(item: WatchlistRow): string | null {
   if (item.levelUnchecked) return null;
-  const currency = currencyForSymbol(item.symbol);
+  const currency = tradeCurrency(item.symbol);
   const parts: string[] = [];
   if (item.targetBuyZone !== null && item.currentPrice > 0) {
     const gap = item.currentPrice - item.targetBuyZone;
