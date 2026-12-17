@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getIpos } from '@/lib/ipos';
+import { localDayIso } from '@/lib/local-day';
 
 const lookup = vi.fn();
 vi.mock('@/lib/ipos-live', () => ({ getIpoBySymbolLive: () => lookup() }));
@@ -80,9 +81,18 @@ describe('/ipos/[symbol]', () => {
     expect(document.body.textContent).not.toContain('2026-07-31');
   });
 
-  // The most recent weekday before today, so the stored close is never stale whenever this runs.
-  const lastWeekday = (() => { const d = new Date(); do { d.setUTCDate(d.getUTCDate() - 1); } while ([0, 6].includes(d.getUTCDay())); return d.toISOString().slice(0, 10); })();
-  const close = (patch: Partial<Held> = {}): Held => ({ symbol: 'ZZZ', companyName: 'Zed Corp', close: 12.5, lastUpdated: `${lastWeekday}T21:00:00Z`, priceDay: lastWeekday, priceFinal: true, ...patch });
+  // The most recent weekday before today in the exchange's own zone, so the stored close is never stale whenever
+  // this runs. Counted in UTC it was two sessions old for an .AX name between midnight and 11am in Sydney.
+  const lastWeekday = (symbol: string) => {
+    const day = new Date(`${localDayIso(new Date(), symbol.endsWith('.AX') ? 'Australia/Sydney' : 'America/New_York')}T12:00:00Z`);
+    do { day.setUTCDate(day.getUTCDate() - 1); } while ([0, 6].includes(day.getUTCDay()));
+    return day.toISOString().slice(0, 10);
+  };
+  const close = (patch: Partial<Held> = {}): Held => {
+    const symbol = patch.symbol ?? 'ZZZ';
+    const day = lastWeekday(symbol);
+    return { symbol, companyName: 'Zed Corp', close: 12.5, lastUpdated: `${day}T21:00:00Z`, priceDay: day, priceFinal: true, ...patch };
+  };
   const reset = () => { signals.length = 0; tickers.length = 0; };
 
   it('shows the stored close with its own day and currency, and no invented return', async () => {
