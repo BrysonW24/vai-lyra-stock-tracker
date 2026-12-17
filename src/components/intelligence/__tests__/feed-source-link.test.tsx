@@ -43,7 +43,7 @@ it('filters the live feed by account, opens coverage from the attention list and
   expect(screen.getByText('Another foundry')).toBeTruthy();
   expect(screen.queryByText('Chip maker beats')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Most talked about' }));
-  fireEvent.click(screen.getByRole('button', { name: /NVDA.*4 recent/ }));
+  fireEvent.click(screen.getByRole('button', { name: /NVDA.*4 strong stories in 7 days/ }));
   expect(screen.getByText('Chip maker beats')).toBeTruthy();
   expect(screen.queryByText('Another foundry')).toBeNull();
   rerender(<IntelligenceFeed source="sample" book={book} feed={feed} hypeMap={hypeMap} />);

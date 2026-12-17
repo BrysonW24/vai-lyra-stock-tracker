@@ -32,6 +32,16 @@ const STALE_AFTER_MS = 24 * 3_600_000;
 /** A day is a calendar day in the reader's zone; its name is read at noon UTC so no zone moves it. */
 const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayName = (key: string) => DAY.format(new Date(`${key}T12:00:00Z`));
+/** When a story came out, in the reader's own zone: "9:30 am". Empty when the time cannot be read. */
+const timeOf = (stamp: string, zone: string): string => {
+  const at = new Date(stamp);
+  if (!Number.isFinite(at.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: zone }).format(at);
+  } catch {
+    return '';
+  }
+};
 
 type FilterKey = 'ticker' | 'category' | 'sentiment' | 'relevance';
 
@@ -124,12 +134,13 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
               <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{ticker.ticker}</span>
               <span className="shrink-0 text-right">
                 <span className="block font-mono text-body font-semibold text-ink">{ticker.hypeScore}</span>
-                <span className="block text-xs text-ink-3">{ticker.recentCount} recent</span>
+                <span className="block text-xs text-ink-3">{ticker.recentCount} strong stories in 7 days</span>
               </span>
             </button>
           </li>
         ))}
       </ListCard>
+      <p className="text-xs text-ink-3">Counted over the last 7 days across every story Lyra holds, so a name can have more than the newest stories listed below.</p>
     </>
   );
 
@@ -143,7 +154,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
 
       <section className="terminal-panel rounded-panel p-4" aria-label="Stories in this read">
         <HeadlineFigure label="Stories in this read" value={String(feed.length)}
-          note={`${feed.filter((item) => item.tickers.length).length} tagged to the names in them`} />
+          note={`The newest ${feed.length}, ${feed.filter((item) => item.tickers.length).length} tagged to the names in them`} />
       </section>
       <Chips label="Stories" value={scope} options={[
         {value: 'all', label: 'All'},
@@ -211,7 +222,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{item.headline}</span>
                             <span className="block truncate text-xs text-ink-3">
-                              {item.sourceName}{names.length ? ` · ${names.length} ${names.length === 1 ? 'name' : 'names'}` : ''}
+                              {[timeOf(item.publishedAt, zone), item.sourceName].filter(Boolean).join(' · ')}{names.length ? ` · ${names.length} ${names.length === 1 ? 'name' : 'names'}` : ''}
                             </span>
                           </span>
                           {open ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
