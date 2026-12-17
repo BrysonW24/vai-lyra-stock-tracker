@@ -23,7 +23,7 @@ export function EconomyCharts({ indicators }: { indicators: EconomyIndicator[] }
   return (
     <div className="space-y-3" data-testid="economy-charts">
       <section className="terminal-panel space-y-2 rounded-panel p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Growth over the year</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Growth over the year</p>
         <p className="text-2xl font-semibold tabular-nums text-ink-title">{amount(lead)}</p>
         <p className="text-sub text-ink-3">{when(lead)}</p>
         <IndicatorChart indicator={lead} />
@@ -31,7 +31,7 @@ export function EconomyCharts({ indicators }: { indicators: EconomyIndicator[] }
 
       {rows.length > 0 && (
         <section className="terminal-panel rounded-panel p-3">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">More economy charts</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">More economy charts</p>
           <ul className="divide-y divide-line">
             {rows.map((i) => (
               <li key={i.id}>
