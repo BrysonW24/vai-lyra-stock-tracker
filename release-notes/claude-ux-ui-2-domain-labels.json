@@ -1,0 +1,8 @@
+{
+  "title": "Model Lab domain names show in full",
+  "highlights": [
+    "In a run's Average domain profile, Domain scorecard and contribution bars, each name now sits on its own line above its bar, so a long one like Technical structure wraps instead of being cut.",
+    "Their numbers and coverage words are now at least 12px."
+  ],
+  "bump": "patch"
+}

@@ -552,12 +552,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Bar({ label, value, cap, tone = 'sky' }: { label: string; value: number; cap: number; tone?: 'sky' | 'emerald' }) {
   const pct = Math.max(0, Math.min(100, (value / cap) * 100));
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-24 shrink-0 truncate text-[11px] text-ink-3">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
+    // The name sits on its own line so a long one wraps instead of being cut.
+    <div>
+      <div className="flex items-baseline justify-between gap-2 text-small">
+        <span className="min-w-0 break-words text-ink-3">{label}</span>
+        <span className="shrink-0 font-mono text-ink-3">{Math.round(value)}</span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/10">
         <div className={`h-full rounded-full ${tone === 'emerald' ? 'bg-positive/70' : 'bg-blue-info/70'}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-9 shrink-0 text-right font-mono text-[10px] text-ink-3">{Math.round(value)}</span>
     </div>
   );
 }
@@ -702,19 +705,19 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       </Section>
 
       <Section title="Domain scorecard">
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {r.domains.map((d) => (
-            <div key={d.key} className="flex items-center gap-2">
-              <span className={`w-24 shrink-0 truncate text-[11px] ${focus.includes(d.key) ? 'font-semibold text-blue-info' : 'text-ink-3'}`}>
-                {d.label}
-              </span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
+            <div key={d.key}>
+              <div className="flex items-baseline justify-between gap-2 text-small">
+                <span className={`min-w-0 break-words ${focus.includes(d.key) ? 'font-semibold text-blue-info' : 'text-ink-3'}`}>{d.label}</span>
+                <span className="shrink-0 text-ink-dim">{d.coverage}</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/10">
                 <div
                   className={`h-full rounded-full ${d.coverage === 'unavailable' ? 'bg-ink/15' : 'bg-blue-info/70'}`}
                   style={{ width: `${d.coverage === 'unavailable' ? 0 : Math.round(d.score ?? 0)}%` }}
                 />
               </div>
-              <span className="w-16 shrink-0 text-right text-[9px] uppercase tracking-wide text-ink-dim">{d.coverage}</span>
             </div>
           ))}
         </div>
