@@ -105,14 +105,6 @@ function RiskList({ risks }: { risks: string[] }) {
  * and risks. Research surface only - every number is a deterministic ranking.
  */
 /** "Q4 2025" for a period ending 2025-12-31. */
-/** The quarter before a period end: "Q3 2025" for a filing for the quarter ending 2025-12-31. */
-function quarterBefore(periodEnd: string | undefined): string | null {
-  const m = /^(\d{4})-(\d{2})/.exec(periodEnd ?? '');
-  if (!m) return null;
-  const q = Math.ceil(Number(m[2]) / 3) - 1;
-  return q >= 1 ? `Q${q} ${m[1]}` : `Q4 ${Number(m[1]) - 1}`;
-}
-
 function quarterOf(periodEnd: string | undefined): string | null {
   const m = /^(\d{4})-(\d{2})/.exec(periodEnd ?? '');
   return m ? `Q${Math.ceil(Number(m[2]) / 3)} ${m[1]}` : null;
@@ -388,9 +380,13 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
                       <p className="ml-auto shrink-0 font-mono text-xs uppercase tracking-[0.08em] text-ink-3">
                         {investor.filingType} · {quarterOf(investor.periodEnd) ?? investor.filingDate}
                       </p>
-                      <p className="basis-full text-xs text-ink-3">
-                        New and added are against {quarterOf(investor.comparedWithPeriod) ?? quarterBefore(investor.periodEnd) ?? 'the filing before'}.
-                      </p>
+                      {moves.some((m) => m.action === 'new' || m.action === 'increase') && (
+                        <p className="basis-full text-xs text-ink-3">
+                          {investor.comparedWithPeriod
+                            ? `New and added are against ${quarterOf(investor.comparedWithPeriod) ?? 'its previous filing'}.`
+                            : 'New and added are against its previous filing.'}
+                        </p>
+                      )}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {moves.map((move) => (

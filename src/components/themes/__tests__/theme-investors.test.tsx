@@ -31,10 +31,17 @@ describe('theme investor activity', () => {
     expect(screen.getByText('Filings are not connected on this site.')).toBeTruthy();
   });
 
-  it('names the quarter the changes are against, and says the list is the 15 largest', () => {
-    dossier([{ ...typed[0], source: 'sec' as const, periodEnd: '2025-12-31', filingType: '13F' }]);
-    expect(screen.getByText(/New and added are against Q3 2025/)).toBeTruthy();
+  it('names the quarter only from a stored earlier filing, else says its previous filing', () => {
+    const withMove = (action: 'new' | 'hold') => ({ ...typed[0], source: 'sec' as const, periodEnd: '2025-12-31', filingType: '13F', moves: typed[0].moves.map((m) => ({ ...m, action })) });
+    const first = dossier([{ ...withMove('new'), comparedWithPeriod: '2025-03-31' }]);
+    expect(screen.getByText(/New and added are against Q1 2025\./)).toBeTruthy();
+    first.unmount();
+    const second = dossier([withMove('new')]);
+    expect(screen.getByText('New and added are against its previous filing.')).toBeTruthy();
     expect(screen.getByText(/15 largest positions/)).toBeTruthy();
+    second.unmount();
+    dossier([withMove('hold')]);
+    expect(screen.queryByText(/New and added are against/)).toBeNull();
   });
 
   it('says the filings did not load, and shows no typed moves, on a failed read', () => {
