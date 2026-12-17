@@ -4,9 +4,9 @@ import { AppShell } from '@/components/AppShell';
 import { ThemeDossier } from '@/components/themes/ThemeDossier';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
+import { getInvestorsRead } from '@/lib/investor-filings';
 import {
   getCapitalEvents,
-  getInvestorsForTheme,
   getNodesForTheme,
   getTheme,
   getThemes,
@@ -37,15 +37,15 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
   const companies = scoreThemeCompanies(slug, momentumBySymbol);
   const events = getCapitalEvents(slug);
   const themeSymbols = new Set(companies.map((c) => c.symbol));
-  const investors = getInvestorsForTheme(slug).filter((investor) =>
-    investor.moves.some((move) => themeSymbols.has(move.symbol)),
-  );
+  // The stored filings, not the hand-typed list. A failed read says so; it never falls back to typed moves.
+  const read = await getInvestorsRead();
+  const investors = read.investors.filter((investor) => investor.themes.includes(slug) && investor.moves.some((move) => themeSymbols.has(move.symbol)));
 
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="theme_open" entityType="theme" entityId={slug} />
-        <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} investors={investors} />
+        <ThemeDossier theme={theme} nodes={nodes} companies={companies} events={events} investors={investors} investorsFailed={read.failed} />
 
         <SourceLine source="Lyra research" />
       </div>
