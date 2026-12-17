@@ -116,6 +116,15 @@ function backingWords(backing: { government: boolean; bigTech: boolean; smartMon
   return names.length ? `${words}: ${names.join(', ')}` : words;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "3 Sep 2026" for a backing date, in UTC so the day does not move with the reader's zone. */
+function backingDate(iso: string | undefined): string | undefined {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return undefined;
+  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+}
+
 /**
  * The opened name. `scanFailed` is a failed read of today's scan: the price momentum part then says
  * so, rather than "Not measured", which is for a name the scan does not cover.
@@ -139,6 +148,12 @@ export function buildSmallCapDetail(symbol: string, signals: SignalRow[], scanFa
   const evidence: SmallCapLine[] = [];
   if (life) {
     evidence.push({ name: 'Disclosed backing', second: backingLine(life.backing, fundStatus) });
+    // Each government backer in full: who, what the money is for, and when. Home shows only the first
+    // sentence of the note, so this is where the whole of it is read.
+    for (const source of life.backing.sources) {
+      if (source.kind !== 'government' || !source.detail.trim()) continue;
+      evidence.push({ name: source.name, second: source.detail.trim(), value: backingDate(source.date) });
+    }
     evidence.push({ name: 'Stage', value: LIFECYCLE_LABEL[life.stage] });
   }
   if (position && step >= 0) {

@@ -30,7 +30,7 @@ export function SmallCapName({ detail }: { detail: SmallCapDetail }) {
           <GroupLabel>Evidence</GroupLabel>
           <ListCard label="Evidence">
             {detail.evidence.map((line) => (
-              <PlainRow key={line.name} name={line.name} second={line.second} value={line.value} />
+              <PlainRow key={`${line.name}|${line.second ?? ''}`} name={line.name} second={line.second} value={line.value} />
             ))}
           </ListCard>
         </>
