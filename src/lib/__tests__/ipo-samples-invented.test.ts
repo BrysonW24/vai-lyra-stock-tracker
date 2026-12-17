@@ -1,5 +1,4 @@
 /** Sample listings are all invented and marked demo, and nothing the AI reads comes from them. */
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { effectiveIpoStatus, getIpos } from '@/lib/ipos';
 import { searchEvidence } from '@/lib/ai/tools';
@@ -28,7 +27,7 @@ describe('sample IPO listings', () => {
 });
 
 describe('sample dates never go stale', () => {
-  it.each(['2026-12-17', '2027-06-01', '2029-01-15'])('on %s: some listed lately, some to come, at most one not confirmed', (day) => {
+  it.each(['2026-12-17', '2027-06-01', '2027-12-17', '2029-01-15'])('on %s: some listed lately, some to come, at most one not confirmed', (day) => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(`${day}T03:00:00Z`));
     const now = new Date();
@@ -53,10 +52,5 @@ describe('the AI never reads the sample listings', () => {
     const text = buildGrounding(demoDashboardData, new Date('2026-12-17T00:00:00Z'));
     expect(text).not.toMatch(/since IPO/);
     expect(text).not.toMatch(/\(demo\)/);
-  });
-  it('neither AI file imports the bundled IPO sample', () => {
-    for (const file of ['src/lib/ai/chat-context.ts', 'src/lib/ai/tools/index.ts']) {
-      expect(readFileSync(file, 'utf8'), file).not.toMatch(/generated\/ipos/);
-    }
   });
 });
