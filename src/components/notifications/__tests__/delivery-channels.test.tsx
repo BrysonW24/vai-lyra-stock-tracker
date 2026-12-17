@@ -88,8 +88,13 @@ describe('connecting a delivery channel', () => {
     expect(window.open).toHaveBeenCalledOnce();
     expect(writes).toEqual([{ path: '/api/notifications/telegram/pair', method: 'POST' }]);
     linked = true;
-    fireEvent.focus(window);
-    await screen.findByText('Telegram connected.');
+    // The screen listens for the reader coming back to the window once its link is on show, and attaches that
+    // listener in an effect just after the link renders. One focus fired in the same tick can land before it,
+    // leaving only the 3-second poll, which is longer than this wait. So return to the window until it is heard.
+    await waitFor(() => {
+      fireEvent.focus(window);
+      expect(screen.getByText('Telegram connected.')).toBeTruthy();
+    });
     expect(holdings.getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByRole('link', { name: /Open Telegram/ })).toBeNull();
     fireEvent.click(button('Save preferences'));
