@@ -121,14 +121,14 @@ export function TickerQuickSearch({ daily = false }: { daily?: boolean } = {}) {
                 go(s.symbol);
               }}
               onMouseEnter={() => setActiveIdx(i)}
-              className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors ${
+              className={`flex min-h-[44px] w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors ${
                 i === activeIdx ? 'bg-blue-tint' : 'hover:bg-panel'
               }`}
             >
               <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className="font-mono text-[12px] font-bold text-ink">{s.symbol}</span>
-                <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                <span className="truncate text-xs text-ink-3">{s.name}</span>
                 <SuggestionNote stock={s} />
               </div>
             </button>

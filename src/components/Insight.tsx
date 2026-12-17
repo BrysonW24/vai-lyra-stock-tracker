@@ -72,10 +72,10 @@ export function Insight() {
       <div className="intel-marquee terminal-panel relative flex items-center overflow-hidden rounded-panel">
         <div className="z-20 flex shrink-0 items-center gap-1.5 border-r border-line bg-chrome px-3 py-1.5">
           <Lightbulb size={11} className="text-accent" />
-          <button type="button" onClick={toggle} title="Switch to panel" className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-pending transition hover:text-ink">
+          <button type="button" onClick={toggle} title="Switch to panel" className="inline-flex min-h-[44px] items-center font-mono text-xs font-semibold uppercase tracking-[0.16em] text-pending transition hover:text-ink">
             Insight
           </button>
-          <button type="button" onClick={toggle} aria-label="Switch insight view" className={`inline-flex items-center justify-center text-ink-dim transition hover:text-ink-2 max-sm:min-w-[28px] ${TAP}`}>
+          <button type="button" onClick={toggle} aria-label="Switch insight view" className={`inline-flex h-11 w-11 items-center justify-center text-ink-dim transition hover:text-ink-2 max-sm:min-w-[28px] ${TAP}`}>
             <Settings2 size={11} />
           </button>
         </div>
@@ -103,7 +103,7 @@ export function Insight() {
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-accent">
           <Lightbulb size={13} />
         </span>
-        <button type="button" onClick={toggle} title="Switch to slider" className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3 transition hover:text-ink">
+        <button type="button" onClick={toggle} title="Switch to slider" className="inline-flex min-h-[44px] items-center text-xs font-semibold uppercase tracking-[0.16em] text-ink-3 transition hover:text-ink">
           Insight
         </button>
         <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-blue-info">
@@ -122,14 +122,14 @@ export function Insight() {
         {fact.educationId ? (
           <Link
             href={`/education?module=${fact.educationId}`}
-            className="ml-auto inline-flex items-center gap-0.5 font-mono text-[9px] text-accent hover:underline"
+            className="ml-auto inline-flex min-h-[44px] items-center gap-0.5 font-mono text-xs text-accent hover:underline"
           >
             Learn more →
           </Link>
         ) : (
-          <span className="ml-auto font-mono text-[9px] text-ink-dim">tap for another</span>
+          <span className="ml-auto font-mono text-xs text-ink-3">tap for another</span>
         )}
-        <button type="button" onClick={toggle} aria-label="Switch insight view" title="Switch view" className={`inline-flex items-center justify-center text-ink-dim transition hover:text-ink-2 ml-2 max-sm:min-w-[28px] ${TAP}`}>
+        <button type="button" onClick={toggle} aria-label="Switch insight view" title="Switch view" className={`inline-flex h-11 w-11 items-center justify-center text-ink-dim transition hover:text-ink-2 ml-2 max-sm:min-w-[28px] ${TAP}`}>
           <Settings2 size={12} />
         </button>
       </div>

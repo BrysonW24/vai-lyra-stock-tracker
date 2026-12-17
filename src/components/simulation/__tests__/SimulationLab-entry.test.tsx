@@ -32,6 +32,6 @@ describe('SimulationLab position weight', () => {
     // default cash 5,000 and trade 2,000: 40.0%
     fireEvent.change(screen.getByLabelText('Trade amount (USD)'), { target: { value: '6000' } });
     fireEvent.blur(screen.getByLabelText('Trade amount (USD)'));
-    expect(screen.getByRole('alert').textContent).toContain('larger than your cash');
+    expect(screen.getByRole('alert').textContent).toMatch(/Larger than your\scash/);
   });
 });

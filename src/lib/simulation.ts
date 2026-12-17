@@ -237,14 +237,15 @@ export function calculateCompoundingProjection(
 
   for (let month = 0; month <= numberOfMonths; month++) {
     const startBalance = currentBalance;
-    const monthlyReturnDollar = startBalance * (monthlyReturnPercent / 100);
+    // Month 0 is the start, so N months of growth end at month N (it used to grow in month 0 too).
+    const monthlyReturnDollar = month === 0 ? 0 : startBalance * (monthlyReturnPercent / 100);
     const endBalance = startBalance + monthlyReturnDollar;
     const totalReturn = ((endBalance - startingCapital) / startingCapital) * 100;
 
     projection.push({
       month,
       startBalance,
-      monthlyReturn: monthlyReturnPercent,
+      monthlyReturn: month === 0 ? 0 : monthlyReturnPercent,
       endBalance,
       totalReturn,
     });

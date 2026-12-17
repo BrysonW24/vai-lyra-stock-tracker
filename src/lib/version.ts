@@ -23,6 +23,161 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.388.0',
+    date: '2026-12-17',
+    title: 'What-if tests lead with what a trade makes or loses',
+    highlights: [
+      'What-if tests shows five boxes first and keeps the other seven behind More.',
+      'What a trade makes at its target and loses at its stop now come first, as the largest figures on the page.',
+      'Position size, win rate needed and compounding are each one row that opens in place.',
+      'Each outcome now says in words whether it ends at the target, at the stop or neither.',
+      'The compounding figure no longer adds an extra month of growth: 12 months at 3% now ends at 1.03 to the 12th.',
+      'An entry price shows as you would type it (432.2), not with stray digits.',
+    ],
+  },
+  {
+    version: '0.387.0',
+    date: '2026-12-17',
+    title: 'Guides opens on your lesson',
+    highlights: [
+      'Guides now opens on today\'s lesson, with the glossary and all topics as rows that open in place.',
+      'A Learn more link from a tip still opens straight to its topic.',
+      'Topic filters, the search clear button and the links under a topic are now easier to tap.',
+    ],
+  },
+  {
+    version: '0.386.0',
+    date: '2026-12-17',
+    title: 'The Insight strip is easier to tap',
+    highlights: [
+      'Insight, Learn more and the view switch are full-size taps in both views, with their words at the 12px floor.',
+    ],
+  },
+  {
+    version: '0.385.1',
+    date: '2026-12-17',
+    title: 'The privacy policy, easier to read',
+    highlights: [
+      'The privacy policy has an On this page list, larger text and links to the other legal pages, with the wording unchanged.',
+    ],
+  },
+  {
+    version: '0.385.0',
+    date: '2026-12-17',
+    title: 'Portfolio keeps one list on a wide screen',
+    highlights: [
+      'In Simple view, Portfolio now shows the same list of holdings on a laptop as on a phone, as Watchlist does. The full table is still there in Full view.',
+      'A holding whose share count is unclear after a split no longer shows an empty dash where its weight would be.',
+    ],
+  },
+  {
+    version: '0.384.0',
+    date: '2026-12-17',
+    title: 'The market read reaches Updates in the morning',
+    highlights: [
+      'The free market read now has two more weekday morning tries, at 9:35 and 10:35 Sydney time in summer.',
+      'The last session\'s read should reach Updates by mid-morning instead of waiting until about 8pm.',
+    ],
+  },
+  {
+    version: '0.383.0',
+    date: '2026-12-17',
+    title: 'Bigger taps on a ticker page',
+    highlights: [
+      'Save for research, Share, Drawing tools, the chart intervals, See the measured results and the small source marks are all easy to tap on a phone now.',
+      'The scan coverage line moved from above the company name to the foot of the page.',
+    ],
+  },
+  {
+    version: '0.382.2',
+    date: '2026-12-17',
+    title: 'Intelligence: a shorter page and bigger filters',
+    highlights: [
+      'The story list opens on the newest 20, with Show more for the rest, so the page is no longer a very long scroll.',
+      'The ticker, category, sentiment and relevance filters are easier to tap on a phone.',
+    ],
+  },
+  {
+    version: '0.382.1',
+    date: '2026-12-17',
+    title: 'Briefing: easier to tap earlier editions',
+    highlights: [
+      'The rows for earlier briefings are taller, so they are easy to tap on a phone.',
+    ],
+  },
+  {
+    version: '0.382.0',
+    date: '2026-12-17',
+    title: 'Today in the market, as one short page',
+    highlights: [
+      'The full story shows the session it tells, one card per part and one row per fact, with its source and read time on a quiet second line.',
+      'Explain these facts sits after the facts, and a thin day says so first.',
+    ],
+  },
+  {
+    version: '0.381.0',
+    date: '2026-12-17',
+    title: 'Updates names the day it is waiting for',
+    highlights: [
+      'When the newest read is not out yet, Updates says which session it is waiting for and which day it shows, in amber rather than red.',
+    ],
+  },
+  {
+    version: '0.380.0',
+    date: '2026-12-17',
+    title: 'The AI system card, Support and the legal pages, easier to read',
+    highlights: [
+      'How Lyra\'s AI works opens on its checks, with Passing or Failing beside each, and a notice at the top when one fails.',
+      'What the AI may and may never do now sit in plain view, with what each helper can use below.',
+      'Terms and Disclaimer have an On this page list, larger text and links to the other legal pages, with the wording unchanged.',
+      'Support lists what to tell us as rows, opens one common question at a time, and links Privacy, Terms and Disclaimer together.',
+    ],
+  },
+  {
+    version: '0.379.0',
+    date: '2026-12-17',
+    title: 'Notices can carry a small icon',
+    highlights: [
+      'A notice can show a small icon beside its words, such as a clock on dated research or a flask on examples.',
+    ],
+  },
+  {
+    version: '0.378.0',
+    date: '2026-12-17',
+    title: 'Plain words when something goes wrong',
+    highlights: [
+      'A page that does not exist, a page that hit a problem and Lyra failing to start each say what happened in one line, with one button that helps.',
+      'Offline and slow loads say so in two short lines, with Try again or Reload.',
+    ],
+  },
+  {
+    version: '0.377.3',
+    date: '2026-12-17',
+    title: 'Filings: the real count, and how far the read has got',
+    highlights: [
+      'The Filings headline now counts every filing from the last 30 days, and says how many of the newest are listed.',
+      'While the read of SEC is unfinished it says how many companies are checked so far, such as 63 of 99.',
+      'The form types (10-K, 10-Q, 6-K, 8-K) are drawn as chips.',
+    ],
+  },
+  {
+    version: '0.377.2',
+    date: '2026-12-17',
+    title: 'Charts: a made-up book says so',
+    highlights: [
+      'When Charts shows the demo book, an Example label sits at the top of the panel, above the first figure.',
+    ],
+  },
+  {
+    version: '0.377.1',
+    date: '2026-12-17',
+    title: 'Connections map: filter chips on a phone',
+    highlights: [
+      'The phone list on the Connections map is filtered by chips (All, Companies, Themes, Bottlenecks, Agencies) as drawn in the mockup, in place of a drop-down.',
+      'Nothing removed: every name, link and drawer works as before.',
+    ],
+  },
+  {
     version: '0.377.0',
     date: '2026-12-17',
     title: 'Reliable touch targets for switches',
