@@ -1,0 +1,7 @@
+{
+  "title": "Stored data: subjects in plain words",
+  "highlights": [
+    "On Stored data, a subject such as theme:semiconductors:us now reads Semiconductors (theme, US)."
+  ],
+  "bump": "patch"
+}

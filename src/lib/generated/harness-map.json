@@ -777,7 +777,8 @@
         "src/app/visual-library/",
         "src/app/disclaimer/",
         "src/app/data/",
-        "src/lib/stored-tables.ts"
+        "src/lib/stored-tables.ts",
+        "src/lib/stored-subject.ts"
       ],
       "chains": [
         "ux-surface"
