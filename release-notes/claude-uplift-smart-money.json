@@ -1,8 +1,0 @@
-{
-  "title": "Smart Money: Show older and clearer empty states",
-  "highlights": [
-    "Smart Money opens on ten backing events, with Show older for the rest.",
-    "A read with no events says Nothing found.",
-    "A failed read says Data unavailable and that nothing is shown in its place."
-  ]
-}
