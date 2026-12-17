@@ -1,0 +1,9 @@
+{
+  "title": "Charts: the new layout",
+  "highlights": [
+    "Charts tabs are chips: Economy, Your book, Markets, Commodities.",
+    "A failed read says so in one red notice with a Try again button.",
+    "Tabs with no live charts end on a line saying nothing is drawn until it is real data."
+  ],
+  "bump": "minor"
+}

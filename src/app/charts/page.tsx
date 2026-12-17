@@ -10,7 +10,7 @@ export default async function ChartsPage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Charts" sub="Compare your book, markets and the economy." /></div>
+      <div className="mb-3"><PageHeader title="Charts" sub="Any series Lyra holds, drawn" /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         <ChartsView data={data} />
       </div>
