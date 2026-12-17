@@ -1,9 +1,0 @@
-{
-  "title": "Base currency says Not set until you pick one",
-  "highlights": [
-    "Account and Profile no longer show AUD as if you had chosen it. Until you pick a currency they say Not set, signed in and on this device.",
-    "Saving a name no longer writes AUD behind your back. A currency already saved on this device, or on your account, stays exactly as it is.",
-    "The news card only tells you to open a row when it has rows."
-  ],
-  "bump": "patch"
-}

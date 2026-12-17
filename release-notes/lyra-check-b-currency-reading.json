@@ -1,8 +1,0 @@
-{
-  "title": "Base currency says Reading... while your account is checked",
-  "highlights": [
-    "While Lyra is still reading your saved currency, the box says Reading... instead of Not set.",
-    "It says Not set only once your account has answered that none is saved."
-  ],
-  "bump": "patch"
-}

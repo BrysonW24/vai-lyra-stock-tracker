@@ -290,6 +290,31 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.491.0  2026-12-18  Home: World markets, a card you can add
+0.490.0  2026-12-18  Home: Your goal and cash as one calm card, with the goal set inside it
+0.489.1  2026-12-18  The price chart no longer shows another company's chart
+0.489.0  2026-12-18  Ask Lyra tells the truth about its own figures
+0.488.0  2026-12-18  Full setup chips are easy to tap
+0.487.0  2026-12-18  Portfolio: one primary button
+0.486.1  2026-12-18  Base currency says Reading... while your account is checked
+0.486.0  2026-12-18  One waiting button for the whole app
+0.485.1  2026-12-18  The news source badge no longer breaks the ticker page when it loads
+0.485.0  2026-12-18  Home: one Scores card instead of three boards
+0.484.1  2026-12-18  Base currency says Not set until you pick one
+0.484.0  2026-12-18  Home: the daily brief and the countdown as short cards
+0.483.0  2026-12-18  Scan list: the count first, then a search and rows
+0.482.0  2026-12-18  Home: backed small caps and themes as short cards; each backer in full on the company page
+0.481.0  2026-12-18  Strategy rules on their own screen
+0.480.0  2026-12-18  Home: one holdings card, and level distances that never round onto the level
+0.479.0  2026-12-18  Home: Today's market story as a short card
+0.478.1  2026-12-18  The scanner holds back a symbol whose price no longer follows on
+0.478.0  2026-12-18  Scout ideas you decided stay decided
+0.477.0  2026-12-18  The evening briefing sign-up is three short screens in the app's own look
+0.476.0  2026-12-18  Opening rows turn their own arrow, and a topic shows a live example only where it has a rule
+0.475.3  2026-12-18  Model Lab counts agree: ranked names, and surfaced means not blocked
+0.475.2  2026-12-18  The account list shows the currency you saved
+0.475.1  2026-12-18  Goal progress no longer counts London and Toronto names as dollars
+0.475.0  2026-12-18  Charts opens on a real economy chart
 0.474.0  2026-12-18  Setup: how you pick a name asks one question at a time, all four
 0.473.0  2026-12-18  Company figures say where and when they were read once
 0.472.0  2026-12-18  Setup says when your saved alert choice stays
@@ -959,7 +984,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(668 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(693 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
