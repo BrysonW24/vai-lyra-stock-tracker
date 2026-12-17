@@ -1,9 +1,0 @@
-{
-  "title": "The news source badge no longer breaks the ticker page when it loads",
-  "highlights": [
-    "The small source badge beside each news item on a ticker page was a block inside a paragraph, which a browser rebuilds differently from what the page sent.",
-    "That made the page throw a hydration error on load. The badge is now an inline element and looks the same.",
-    "A new test checks the ticker page markup the way a browser would parse it, so this cannot come back unnoticed."
-  ],
-  "bump": "patch"
-}

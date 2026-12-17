@@ -256,3 +256,38 @@ export function briefingAgeLabel(date: string, nowMs: number): string | null {
 export function briefingHasStopped(date: string, nowMs: number): boolean {
   return briefingDays(date, nowMs) > 4;
 }
+
+/** One headline on Home's Evening briefing card. */
+export interface BriefingCardItem {
+  headline: string;
+  /** '' for an item about no listed company. */
+  ticker: string;
+  /** The item's theme in words ("Chips"). */
+  label: string;
+  /** The first source's name, '' when it has none. */
+  source: string;
+}
+
+/** What Home's Evening briefing card shows: the stored briefing cut down, nothing about any reader. */
+export interface BriefingCard {
+  date: string;
+  generatedAt: string | null;
+  /** Items in the whole briefing, not only those on the card. */
+  count: number;
+  items: BriefingCardItem[];
+}
+
+/** The briefing's first items in their stored order (the full page orders them by the reader's book). */
+export function briefingCard(briefing: Briefing, limit = 3): BriefingCard {
+  return {
+    date: briefing.date,
+    generatedAt: briefing.generatedAt,
+    count: briefing.items.length,
+    items: briefing.items.slice(0, limit).map((item) => ({
+      headline: item.headline,
+      ticker: item.ticker,
+      label: BRIEFING_THEME_STYLE[item.theme]?.label ?? '',
+      source: item.sources[0]?.label ?? '',
+    })),
+  };
+}
