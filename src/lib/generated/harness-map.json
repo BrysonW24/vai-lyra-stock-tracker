@@ -131,7 +131,6 @@
         "src/lib/signal-intelligence.ts",
         "src/lib/simulation.ts",
         "src/lib/strategy.ts",
-        "src/lib/trade-snapshots.ts",
         "src/lib/universe.ts",
         "src/lib/watchlist-rule.ts",
         "src/lib/day-change.ts",

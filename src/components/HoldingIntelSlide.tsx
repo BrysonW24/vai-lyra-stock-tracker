@@ -54,25 +54,25 @@ export function HoldingIntelSlide({
   return (
     <div className="flex h-full flex-col gap-2 rounded-cell border border-line bg-panel-deep p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
+        <p className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-3">
           Intelligence · {symbol}
           {isSample ? (
             <DataMark kind="sample" />
           ) : null}
         </p>
         {hype ? (
-          <span className="rounded border border-line-strong bg-panel px-2 py-0.5 font-mono text-[10px] text-ink-2">
+          <span className="rounded border border-line-strong bg-panel px-2 py-0.5 font-mono text-xs text-ink-2">
             {hype.recentCount} relevant {hype.recentCount === 1 ? 'story' : 'stories'}
           </span>
         ) : null}
       </div>
 
       {!show ? (
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-[11px] leading-snug text-ink-dim">
+        <p className="flex flex-1 items-center justify-center px-2 text-center text-xs leading-snug text-ink-dim">
           Live news feed not connected - nothing is shown here rather than sample headlines.
         </p>
       ) : items.length === 0 ? (
-        <p className="flex flex-1 items-center justify-center text-center text-[11px] text-ink-dim">
+        <p className="flex flex-1 items-center justify-center text-center text-xs text-ink-dim">
           No tagged intelligence yet for {symbol}.
         </p>
       ) : (
@@ -81,13 +81,13 @@ export function HoldingIntelSlide({
             <li key={item.id} className="border-b border-line/70 pb-2 last:border-0 last:pb-0">
               <div className="flex items-center gap-1.5">
                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${SENTIMENT_DOT[item.sentiment]}`} />
-                <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-ink-3">
+                <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs uppercase tracking-wide text-ink-3">
                   {item.category}
                 </span>
-                <span className="ml-auto font-mono text-[9px] text-ink-dim">{ago(item.publishedAt)}</span>
+                <span className="ml-auto font-mono text-xs text-ink-dim">{ago(item.publishedAt)}</span>
               </div>
-              <p className="mt-1 text-[11px] font-medium leading-snug text-ink-title">{item.headline}</p>
-              <p className="mt-0.5 flex items-center gap-1 text-[10px] text-ink-3">
+              <p className="mt-1 text-xs font-medium leading-snug text-ink-title">{item.headline}</p>
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-3">
                 <SourceFavicon domain={item.sourceDomain} sourceName={item.sourceName} />
                 {item.sourceName}
               </p>

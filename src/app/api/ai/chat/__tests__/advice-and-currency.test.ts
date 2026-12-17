@@ -120,6 +120,18 @@ describe('logging an ASX buy with cash held in US dollars', () => {
     expect(reply.text).toContain('Lyra could not tell which currency VOD.L trades in');
   });
 
+  it('names no currency for the reader\'s cash when none could be read: it is not called US dollars', async () => {
+    mocks.account = true;
+    mocks.quote = { valid: true, symbol: 'VOD.L', price: 70 };
+    const reply = await ask('I bought 10 shares of VOD.L at 70', { soloContext: { holdings: [], watchlist: [], capital: { cashAvailable: 1000 } } });
+    expect(reply.action).toBeUndefined();
+    expect(reply.text).toContain('Lyra could not tell which currency VOD.L trades in, so it cannot log it against your cash.');
+    expect(reply.text).not.toMatch(/USD|US\$/);
+    // With a currency saved, the sentence still names it.
+    const named = await ask('I bought 10 shares of VOD.L at 70', cash);
+    expect(named.text).toContain('against your USD cash');
+  });
+
   it('decides the currency with no price: a failed quote for a London name is still declined, never carded in dollars', async () => {
     mocks.account = true;
     mocks.quote = null;

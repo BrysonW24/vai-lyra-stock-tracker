@@ -78,10 +78,10 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
     <div className="flex h-full flex-col gap-2.5 rounded-cell border border-line bg-panel-deep p-3">
       {/* Action + score header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${TONE_CLASS[action.tone]}`}>
+        <span className={`rounded border px-2 py-0.5 font-mono text-xs font-semibold ${TONE_CLASS[action.tone]}`}>
           {label}
         </span>
-        <span className="font-mono text-[11px] text-ink-3">
+        <span className="font-mono text-xs text-ink-3">
           {isKnown(signal.score) ? (
             <>
               Setup <span className="text-sm font-semibold text-ink">{signal.score}</span>/100{' '}
@@ -104,7 +104,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
       )}
 
       {ticker ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-dim">
+        <p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">
           {ticker.sector} · {ticker.industry} · {signal.lifecycleState.replaceAll('_', ' ')}
         </p>
       ) : null}
@@ -113,8 +113,8 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
       <div className="grid grid-cols-3 gap-1.5 font-mono sm:grid-cols-5">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-cell border border-line bg-panel px-1.5 py-1">
-            <p className="text-[9px] uppercase tracking-wide text-ink-dim">{metric.label}</p>
-            <p className="mt-0.5 text-[11px] text-ink-title">{metric.value}</p>
+            <p className="text-xs uppercase tracking-wide text-ink-dim">{metric.label}</p>
+            <p className="mt-0.5 text-xs text-ink-title">{metric.value}</p>
           </div>
         ))}
       </div>
@@ -127,11 +127,11 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
           const pct = isKnown(value) ? Math.min(100, (Math.max(0, value) / entry.max) * 100) : 0;
           return (
             <div key={entry.key} className="flex items-center gap-2">
-              <span className="w-12 shrink-0 font-mono text-[10px] text-ink-3">{entry.label}</span>
+              <span className="w-12 shrink-0 font-mono text-xs text-ink-3">{entry.label}</span>
               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line/70">
                 <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
               </span>
-              <span className="w-10 shrink-0 text-right font-mono text-[10px] text-ink-2">
+              <span className="w-11 shrink-0 text-right font-mono text-xs text-ink-2">
                 {isKnown(value) ? Math.round(value) : '-'}/{entry.max}
               </span>
             </div>
@@ -142,10 +142,10 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
       {/* Why this setup */}
       {triggered.length > 0 ? (
         <div>
-          <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-positive">Why this setup</p>
+          <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-positive">Why this setup</p>
           <ul className="space-y-0.5">
             {triggered.map((reason) => (
-              <li key={reason} className="flex gap-1.5 text-[11px] leading-snug text-ink-title">
+              <li key={reason} className="flex gap-1.5 text-xs leading-snug text-ink-title">
                 <span className="text-positive">▸</span>
                 <span>{reason}</span>
               </li>
@@ -157,10 +157,10 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
       {/* Still needs / risks */}
       {watchItems.length > 0 ? (
         <div>
-          <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.12em] text-accent">Watch / risks</p>
+          <p className="mb-1 font-mono text-xs uppercase tracking-[0.12em] text-accent">Watch / risks</p>
           <ul className="space-y-0.5">
             {watchItems.map((note) => (
-              <li key={note} className="flex gap-1.5 text-[11px] leading-snug text-ink-2">
+              <li key={note} className="flex gap-1.5 text-xs leading-snug text-ink-2">
                 <span className="text-accent">!</span>
                 <span>{note}</span>
               </li>

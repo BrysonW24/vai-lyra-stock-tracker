@@ -367,7 +367,8 @@ export async function POST(request: NextRequest) {
       if (crossCurrency && !onDevice && !currencyKnown) {
         return NextResponse.json({
           ok: true,
-          text: `Lyra could not tell which currency ${explicitTrade.symbol} trades in, so it cannot log it against your ${baseCurrency} cash. For now, add this holding manually in Portfolio.`,
+          // Names the reader's currency only when one is saved: with none, 'USD' above is a stand-in for the comparison, never said.
+          text: `Lyra could not tell which currency ${explicitTrade.symbol} trades in, so it cannot log it against your ${savedCurrency ? `${baseCurrency} cash` : 'cash'}. For now, add this holding manually in Portfolio.`,
           suggestions: [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio'],
         });
       }

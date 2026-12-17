@@ -199,7 +199,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'evening-briefing', node: <HomeEveningBriefing /> },
     { id: 'holdings', node: <SimpleHoldings holdings={data.portfolio} bookCurrency={book.currency} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} sample={data.mode === 'demo'} /> },
     { id: 'signals', node: <SimpleSignals data={data} /> },
-    { id: 'catalysts', node: <SimpleEvents data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} /> },
+    { id: 'catalysts', node: <SimpleEvents data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} unavailable={!calendar || Boolean(calendar.unavailable)} /> },
     { id: 'watchlist', node: <SimpleNearLevels rows={data.watchlist} sample={data.mode === 'demo'} /> },
   ];
 

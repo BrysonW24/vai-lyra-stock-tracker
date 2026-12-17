@@ -36,6 +36,11 @@ export type SoloRead = PublishedRead & { closeSetups?: CloseSetups; view?: Sessi
 const TTL = 4 * 86_400;
 /** After a failed attempt, how long before the price source is asked about every name again. */
 const RETRY_AFTER = 300;
+/**
+ * How long after a session's close a read may wait for the last names' closes before it is pinned anyway, so a
+ * halted or delisted name never keeps it retrying. Yahoo's closes landed by about 1h30 after the close on 18 Dec.
+ */
+const SETTLE_LIMIT_MS = 4 * 3_600_000;
 const NAMES_SHOWN = 12;
 
 const change = (row: SessionRow) => (row.stock_candles[0]!.close / row.stock_candles[1]!.close - 1) * 100;
@@ -107,14 +112,37 @@ export function composeSoloRead(facts: SessionFacts): SoloRead {
 
 let working: Promise<SoloRead | null> | null = null;
 
+const keyFor = (session: string) => `solo-read:v3:${session}`;
+/** The newest read pinned, whatever its session: shown, dated, when no session can be read yet. */
+const LAST_KEY = 'solo-read:v3:last';
+
+/** What a key holds: a pinned read, or this code's own short retry entry (`behind`), or a failed attempt. */
+type Kept = SoloRead | { failed: true } | { behind: SoloRead };
+
+/** A pinned read for `session` (any session when null), never a retry entry or a failed attempt. */
+function pinned(kept: Kept | null, session: string | null): SoloRead | null {
+  if (!kept || !('kind' in kept)) return null;
+  return (session === null || kept.session === session) && kept.view ? kept : null;
+}
+
+/** The read kept for `session` while it was the newest one, if there is one. */
+async function keptFor(session: string): Promise<SoloRead | null> {
+  return pinned(await cacheGet<Kept>(keyFor(session)), session);
+}
+
+/** The newest close among a read's names: the session's close. */
+function closeOf(facts: SessionFacts): number {
+  return Math.max(...facts.rows.map((row) => Date.parse(row.stock_candles[0]!.candle_time)).filter(Number.isFinite));
+}
+
 async function work(): Promise<SoloRead | null> {
   const session = await currentSession();
   if (!session) return null;
   // v2: the figures' wording changed (a flat band, the word "flat"). A read kept under v1 carries
   // the old count and would otherwise be shown until its session is replaced.
   // v3: the read carries its close setups for Ask Lyra (row 560); a v2 read has none.
-  const key = `solo-read:v3:${session}`;
-  const kept = await cacheGet<SoloRead | { failed: true } | { behind: SoloRead }>(key);
+  const key = keyFor(session);
+  const kept = await cacheGet<Kept>(key);
   // A kept read is only good if it is for the session it is kept under. One that is not (kept by an
   // older build, or written while prices were behind) is worked out again, not shown for days.
   // A `behind` wrapper is this code's own short retry entry (below), good only for its few minutes.
@@ -127,8 +155,21 @@ async function work(): Promise<SoloRead | null> {
   // because Yahoo had briefly served old bars for most names. A read the names did not agree on the
   // newest session for is shown (its date is on it) but asked again in minutes, never pinned.
   const current = read !== null && read.session === session;
-  await cacheSet(key, read === null ? { failed: true } : current ? read : { behind: read }, current ? TTL : RETRY_AFTER);
-  return read;
+  // A closed session's figures never change. While the newest session's closes are still coming in, a
+  // read worked out again for the session before counts only the names not yet on the newer one: on 18 Dec
+  // Wed 16 Dec read 62 names and 4 strong setups at 03:08, then 51 names and 3 at 09:28, SWKS gone, as
+  // Thursday's closes landed name by name. The read kept for that session when it was the newest is shown.
+  // Between the two, neither session may reach the coverage a read needs: the newest one pinned is shown, dated.
+  const last = read === null ? pinned(await cacheGet<Kept>(LAST_KEY), null) : null;
+  const shown = read !== null && !current ? ((await keptFor(read.session)) ?? read) : (read ?? (last && last.session < session ? last : null));
+  // A read of the newest session is pinned only once its names have stopped arriving: while any name with a
+  // price is still on the session before, it is asked again in minutes (a count that grows, never one pinned
+  // short), until a few hours after the close, when a name that never arrives (halted, delisted) stops holding it.
+  const settling = current && result.ok && (result.waiting?.length ?? 0) > 0 && Date.now() < closeOf(result.facts) + SETTLE_LIMIT_MS;
+  const pin = current && !settling;
+  await cacheSet(key, shown === null ? { failed: true } : pin ? shown : { behind: shown }, pin ? TTL : RETRY_AFTER);
+  if (pin) await cacheSet(LAST_KEY, shown, TTL);
+  return shown;
 }
 
 /** The read of the newest completed US session, or null when its prices cannot be read. */

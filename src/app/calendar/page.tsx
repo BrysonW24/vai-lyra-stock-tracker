@@ -1,7 +1,9 @@
 import { AppShell } from '@/components/AppShell';
+import { Notice } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
+import { SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE } from '@/lib/calendar';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
@@ -24,8 +26,13 @@ export default async function CalendarPage() {
         {calendar.unavailable ? (
           // The shared stand-in carries its own full-width Try again, so the page adds none.
           <DataUnavailable what="the calendar" />
+        ) : calendar.source === 'sample' && data.mode === 'solo' ? (
+          // Solo cannot read the calendar at all: not "nothing synced", not a failed read. The sample set is the demo tour's only.
+          <section aria-label="Calendar" className="mx-auto w-full max-w-xl" data-solo-calendar>
+            <Notice headline={SOLO_NO_CALENDAR} lines={[SOLO_NO_CALENDAR_LINE]} />
+          </section>
         ) : (calendar.source === 'live' && calendar.events.length === 0) || (calendar.source === 'sample' && data.mode !== 'demo') ? (
-          // Solo has no synced calendar: the sample set (made-up dates) is shown on the demo tour only.
+          // A read with no rows; the sample set (made-up dates) is shown on the demo tour only.
           <NothingSyncedYet what="upcoming events" />
         ) : (
           <CalendarView
