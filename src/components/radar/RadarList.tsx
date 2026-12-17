@@ -153,8 +153,9 @@ export function RadarList({
   const [sheetOpen, setSheetOpen] = useState(false);
   // How names with the same status did before: read once, when the first name is opened, never on load.
   const [record, setRecord] = useState<StatusRecord | null>(null);
-  const readRecord = () => {
-    if (record) return;
+  const readRecord = (again = false) => {
+    // Solo keeps no outcomes, so there is nothing to read; a retry reads again after a failed read.
+    if (solo || (record && !(again && record.kind === 'error'))) return;
     setRecord({ kind: 'loading' });
     fetch('/api/track-record')
       .then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error(`track record ${reply.status}`))))
@@ -255,12 +256,12 @@ export function RadarList({
                       key={signal.symbol}
                       symbol={signal.symbol}
                       company={groups[signal.symbol] ? `${signal.companyName} · ${groups[signal.symbol]}` : signal.companyName}
-                      score={signal.score}
+                      score={signal.scoreUnknown ? null : signal.score}
                       href={`/tickers/${signal.symbol}`}
                       // Not prefetched: a name from the reader's own lists stays off the network until they open it.
                       prefetch={false}
-                      opened={<WhyItScored signal={signal} record={record} />}
-                      openLabel={`Why ${signal.symbol} scored ${signal.score}`}
+                      opened={<WhyItScored signal={signal} record={record} solo={solo} example={examples || signal.sample === true} onRetry={() => readRecord(true)} />}
+                      openLabel={signal.scoreUnknown ? `Why ${signal.symbol} has no score yet` : `Why ${signal.symbol} scored ${signal.score}`}
                       note={
                         <>
                           {!examples && signal.sample ? <DataMark kind="sample" /> : isStoredRead(signal, solo) ? <HourlyBarsMark /> : null}

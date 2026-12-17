@@ -121,3 +121,92 @@ describe('a name opened on the radar', () => {
     expect(small.map((el) => el.textContent)).toEqual([]);
   });
 });
+
+describe('guards on the opened name (#1107)', () => {
+  const lis = (container: HTMLElement) => container.querySelectorAll('li').length;
+
+  it('shows "No score yet" with no bars for a missing score, never a 0', () => {
+    const { container } = render(<WhyItScored signal={{ ...signal, score: 0, scoreUnknown: true }} record={null} />);
+    expect(screen.getByText('No score yet')).toBeTruthy();
+    expect(screen.queryByText('What it scored on')).toBeNull();
+    expect(lis(container)).toBe(0);
+    expect(container.textContent).not.toMatch(/\b0 of 25|since the last scan/);
+  });
+
+  it('names a missing score on the row, not "scored 0"', () => {
+    render(<RadarList signals={[{ ...signal, score: 0, scoreUnknown: true }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
+    expect(screen.getByRole('button', { name: 'Why NVDA has no score yet' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /scored 0/ })).toBeNull();
+  });
+
+  it('shows the parts only when they add up to the score', () => {
+    const off = render(<WhyItScored signal={{ ...signal, score: 70 }} record={null} />);
+    expect(screen.getByText('The breakdown of this score is not available.')).toBeTruthy();
+    expect(lis(off.container)).toBe(0);
+    off.unmount();
+    const missing = render(<WhyItScored signal={{ ...signal, breakdownUnknown: true }} record={null} />);
+    expect(screen.getByText('The breakdown of this score is not available.')).toBeTruthy();
+    expect(lis(missing.container)).toBe(0);
+    missing.unmount();
+    // Parts of 110 capped at 100 are the engine's own sum.
+    const capped = render(<WhyItScored signal={{ ...signal, score: 100, scoreBreakdown: { rsiScore: 25, macdScore: 30, priceLocationScore: 15, trendScore: 15, volumeScore: 25 } }} record={null} />);
+    expect(lis(capped.container)).toBe(5);
+    expect(screen.queryByText('The breakdown of this score is not available.')).toBeNull();
+  });
+
+  it('says first scan when there is no previous score, never "no change"', () => {
+    const first = render(<WhyItScored signal={{ ...signal, scoreDelta: 0, previousScoreUnknown: true }} record={null} />);
+    expect(screen.getByText('Strong · first scan')).toBeTruthy();
+    expect(screen.queryByText(/no change/)).toBeNull();
+    first.unmount();
+    render(<WhyItScored signal={{ ...signal, scoreDelta: 0 }} record={null} />);
+    expect(screen.getByText('Strong · no change since the last scan')).toBeTruthy();
+  });
+
+  it('marks an example row and shows no real past-results rate beside its made-up score', () => {
+    const { container } = render(<WhyItScored signal={signal} record={ready([group(100, 61)])} example />);
+    expect(container.querySelector('[data-label="example"]')?.textContent).toContain("Made-up figures, not today's scan.");
+    expect(container.querySelector('[data-mark="example"]')?.textContent).toBe('Example');
+    expect(screen.queryByText(/61%/)).toBeNull();
+    expect(screen.getByText('Past results are not shown beside example scores.')).toBeTruthy();
+  });
+
+  it('marks a sample row on the radar when it is opened', () => {
+    const { container } = render(<RadarList signals={[{ ...signal, sample: true }, { ...signal, symbol: 'AMD' }]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
+    fireEvent.click(screen.getByRole('button', { name: 'Why NVDA scored 88' }));
+    const nvda = container.querySelector('li')!;
+    expect(nvda.querySelector('[data-label="example"]')).toBeTruthy();
+  });
+
+  it('says Solo keeps no results, and reads nothing', () => {
+    render(<RadarList signals={[signal]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo readAt="2026-12-13T22:05:00Z" readToday />);
+    fireEvent.click(screen.getByRole('button', { name: 'Why NVDA scored 88' }));
+    expect(screen.getByText('Solo keeps no results.')).toBeTruthy();
+    expect(calls).toEqual([]);
+  });
+
+  it('says the results are past setups, not a forecast for the name', () => {
+    const many = render(<WhyItScored signal={signal} record={ready([group(100, 61)])} />);
+    expect(screen.getByText('Past results for setups like this, not a forecast for NVDA.')).toBeTruthy();
+    many.unmount();
+    render(<WhyItScored signal={signal} record={ready([group(12, 75)])} />);
+    expect(screen.getByText('Past results for setups like this, not a forecast for NVDA.')).toBeTruthy();
+  });
+
+  it('lets the reader try again after a failed read', async () => {
+    let fail = true;
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      if (fail) return new Response('down', { status: 503 });
+      return new Response(JSON.stringify({ ok: true, provenance: 'measured', groups: [group(100, 61)], window: { from: '2026-01-02', to: '2026-12-10' } }));
+    });
+    render(<RadarList signals={[signal]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt="2026-12-13T22:05:00Z" readToday />);
+    fireEvent.click(screen.getByRole('button', { name: 'Why NVDA scored 88' }));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText('Lyra could not read the track record.')).toBeTruthy();
+    fail = false;
+    fireEvent.click(again);
+    await screen.findByText('61% of 100 strong setups rose more than 0.3% within 20 trading days.');
+    expect(calls).toEqual(['/api/track-record', '/api/track-record']);
+  });
+});
