@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** The two Home cards that replaced the Signals and Catalyst radar boards. */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SimpleEvents } from '@/components/simple/SimpleEvents';
 import { SimpleSignals } from '@/components/simple/SimpleSignals';
-import { CATALYSTS_CURATED_AS_OF } from '@/lib/catalysts';
+import type { CalendarEvent } from '@/lib/calendar';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
 
@@ -12,21 +12,47 @@ vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 afterEach(cleanup);
 
 describe('Events that could move a name', () => {
-  it('says the hand-kept list is old, with its date and age, when nothing is in the week', () => {
-    const now = new Date(Date.parse(`${CATALYSTS_CURATED_AS_OF}T12:00:00Z`) + 183 * 86_400_000);
-    const { container } = render(<SimpleEvents now={now} />);
-    expect(screen.getByText('None this week')).toBeTruthy();
-    expect(container.textContent).toMatch(/183\s+days\s+ago/);
-    expect(container.textContent).toMatch(/13\s+Jun\s+2026/);
-    expect(container.querySelector('[data-events]')).toBeNull();
+  const today = new Date();
+  const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+  const event = (id: string, ticker: string, offset: number): CalendarEvent => ({ id, date: day(offset), type: 'earnings', ticker, title: `${ticker} results`, importance: 'medium' });
+  const live = (extra: Partial<DashboardData> = {}): DashboardData => ({ ...demoDashboardData, mode: 'supabase', portfolio: [], watchlist: [{ symbol: 'NVDA' }] as DashboardData['watchlist'], ...extra }) as DashboardData;
+  const scanned = demoDashboardData.signals[0]!.symbol;
+
+  it('lists the reader\'s names first, then other scanned names, three at most', async () => {
+    const events = [event('a', scanned, 2), event('b', 'NVDA', 3), event('c', scanned, 4), event('d', scanned, 5)];
+    const { container } = render(<SimpleEvents data={live()} events={events} source="live" />);
+    await waitFor(() => expect(container.querySelectorAll('[data-events] > li').length).toBe(3));
+    expect(container.querySelector('[data-events] > li')?.textContent).toContain('NVDA');
+    expect(container.querySelector('[data-mark]')).toBeNull();
   });
 
-  it('lists what falls in the week, three at most, with the day', () => {
-    const { container } = render(<SimpleEvents now={new Date(`${CATALYSTS_CURATED_AS_OF}T00:00:00Z`)} />);
-    const rows = container.querySelectorAll('[data-events] > li');
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.length).toBeLessThanOrEqual(3);
-    expect(screen.getByText('This week')).toBeTruthy();
+  it('says the calendar was read and the week is empty', async () => {
+    render(<SimpleEvents data={live()} events={[]} source="live" />);
+    expect(await screen.findByText('Nothing on the calendar this week')).toBeTruthy();
+    expect(screen.queryByText('None this week')).toBeNull();
+  });
+
+  it('says so when the calendar could not be read, never an empty week', () => {
+    render(<SimpleEvents data={live()} events={[]} source="sample" />);
+    expect(screen.getByText('The calendar could not be read just now.')).toBeTruthy();
+    expect(screen.queryByText('Nothing on the calendar this week')).toBeNull();
+  });
+
+  it('shows sample dates on the demo tour only, marked', async () => {
+    const { container } = render(<SimpleEvents data={live({ mode: 'demo' })} events={[event('a', scanned, 2)]} source="sample" />);
+    await waitFor(() => expect(container.querySelectorAll('[data-events] > li').length).toBe(1));
+    expect(screen.getByText('Sample')).toBeTruthy();
+  });
+
+  it('shows no list age when no hand-kept row is on screen', async () => {
+    const { container } = render(<SimpleEvents data={live()} events={[event('a', scanned, 2)]} source="live" />);
+    await waitFor(() => expect(container.querySelectorAll('[data-events] > li').length).toBe(1));
+    expect(container.querySelector('[data-list-age]')).toBeNull();
+  });
+
+  it('says so when the read failed', () => {
+    render(<SimpleEvents data={live({ unavailable: true })} events={[]} source="live" />);
+    expect(screen.getByText('Events are unavailable just now.')).toBeTruthy();
   });
 });
 
