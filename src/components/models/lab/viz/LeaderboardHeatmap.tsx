@@ -5,7 +5,7 @@ import type { EWDomain } from '@/lib/emerging-winner/types';
 import { shortDomain, scoreColor } from './scale';
 
 /**
- * LeaderboardHeatmap - the whole run in one grid. Rows = surfaced names (ranked), columns = the 10
+ * LeaderboardHeatmap - the whole run in one grid. Rows = ranked names, columns = the 10
  * domains, cell colour = that domain's real 0-100 score. `unavailable` cells are drawn as an explicit
  * hollow slash, never a colour, so a data gap is visible as a gap. Scan 20 names and the pattern of
  * strength/weakness across domains pops out. Click a row to inspect it; focus columns are tinted.
@@ -99,7 +99,7 @@ export function LeaderboardHeatmap({
       </div>
       {results.filter((r) => r.ew).length > MAX_ROWS ? (
         <p className="mt-1.5 text-[10px] text-ink-dim">
-          Showing the top {MAX_ROWS} of {results.filter((r) => r.ew).length} surfaced names.
+          Showing the top {MAX_ROWS} of {results.filter((r) => r.ew).length} ranked names.
         </p>
       ) : null}
     </div>

@@ -91,6 +91,7 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   await page.goto('/onboarding?beat=strategy&only=1');
   for (const [title, answer] of [
     [/How often will you trade/, 'Weekly'],
+    [/Your risk appetite/, 'Balanced'],
     [/What’s your approach/, 'Ride momentum'],
     [/How much volatility/, 'Some'],
   ] as const) {

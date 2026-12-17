@@ -341,18 +341,19 @@ export function OpeningRow({
   chevron?: 'down' | 'right';
 }) {
   const Mark = chevron === 'right' ? ChevronRight : ChevronDown;
-  const turn = chevron === 'right' ? 'group-open:rotate-90' : 'group-open:rotate-180';
+  const turn = chevron === 'right' ? 'group-open/open:rotate-90' : 'group-open/open:rotate-180';
   const title = second ? (
     <span className="min-w-0 py-2">
       <span className="block">{name}</span>
-      <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open:hidden">{second}</span>
+      <span className="line-clamp-2 text-xs font-normal text-ink-3 group-open/open:hidden">{second}</span>
     </span>
   ) : (
     <span className="min-w-0">{name}</span>
   );
   return (
     <li className="border-b border-line last:border-b-0">
-      <details open={open} className="group peer">
+      {/* A named group: a row inside an open row turns only by its own state, not its parent's. */}
+      <details open={open} className="group/open peer">
         <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-ink [&::-webkit-details-marker]:hidden">
           {icon ? (
             <span className="flex min-w-0 items-center gap-[12px]">

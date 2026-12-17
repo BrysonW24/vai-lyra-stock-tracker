@@ -129,8 +129,29 @@ describe('the Watchlist and Portfolio pieces (K7, K8)', () => {
     const { container } = render(<ul><OpeningRow name="Dividends" icon={Briefcase} group="discover" chevron="right">Example</OpeningRow></ul>);
     const summary = container.querySelector('summary') as HTMLElement;
     expect(summary.querySelector('[aria-hidden].bg-positive-tint')).not.toBeNull();
-    expect(summary.querySelector('svg.lucide-chevron-right')?.getAttribute('class')).toContain('group-open:rotate-90');
+    expect(summary.querySelector('svg.lucide-chevron-right')?.getAttribute('class')).toContain('group-open/open:rotate-90');
     expect(summary.className).toContain('text-body');
+  });
+
+  it('turns a closed row by its own state, never by the open row around it', () => {
+    const { container } = render(
+      <ul>
+        <OpeningRow name="Outer" open>
+          <ul>
+            <OpeningRow name="Inner" second="a line">x</OpeningRow>
+          </ul>
+        </OpeningRow>
+      </ul>,
+    );
+    const [outer, inner] = Array.from(container.querySelectorAll('details')) as HTMLDetailsElement[];
+    expect(outer!.open).toBe(true);
+    expect(inner!.open).toBe(false);
+    // Each row is its own named group, and its mark and second line answer to that name only.
+    for (const row of [outer!, inner!]) expect(row.className).toContain('group/open');
+    const mark = inner!.querySelector('summary svg')!.getAttribute('class') ?? '';
+    expect(mark).toContain('group-open/open:rotate-180');
+    expect(mark).not.toMatch(/(^|\s)group-open:/);
+    expect(inner!.querySelector('summary span.line-clamp-2')!.className).toContain('group-open/open:hidden');
   });
 
   it('keeps the down mark by default', () => {

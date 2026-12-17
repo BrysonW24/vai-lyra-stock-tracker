@@ -28,6 +28,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { bookOf } from '@/lib/portfolio-totals';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import type { EconomyIndicator } from '@/lib/economy/types';
 import { changeText, FIRST_SCAN, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
 
 /**
@@ -88,7 +89,7 @@ export function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean 
  * the Economy / Markets / Commodities tabs give the macro backdrop. This component builds
  * the Portfolio tab from real data and hands the rest to ChartsTabs. Research only.
  */
-export function ChartsView({ data }: { data: DashboardData }) {
+export function ChartsView({ data, economy }: { data: DashboardData; economy?: EconomyIndicator[] }) {
   const soloMode = !isSupabaseConfigured();
   const [personalData, setPersonalData] = useState(data);
   const [localWatchlist, setLocalWatchlist] = useState<LocalWatchItem[]>([]);
@@ -250,5 +251,5 @@ export function ChartsView({ data }: { data: DashboardData }) {
 
   // An empty book should open on public context. The demo has a clearly marked
   // sample Markets board; live and Solo have live ABS/RBA figures via Economy.
-  return <ChartsTabs portfolio={portfolio} signals={data.unavailable ? [] : data.signals} pageMode={data.mode} defaultTab={noBook ? (data.mode === 'demo' ? 'Markets' : 'Economy') : 'Portfolio'} />;
+  return <ChartsTabs portfolio={portfolio} signals={data.unavailable ? [] : data.signals} pageMode={data.mode} economy={economy} defaultTab={noBook ? (data.mode === 'demo' ? 'Markets' : 'Economy') : 'Portfolio'} />;
 }

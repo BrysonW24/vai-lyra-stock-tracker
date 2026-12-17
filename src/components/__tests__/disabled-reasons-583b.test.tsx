@@ -81,7 +81,8 @@ describe('subscribe button when subscriptions are off (row 583)', () => {
       return new Response('{}');
     });
     render(<SubscribeForm telegram={false} email={false} />);
-    const send = screen.getByRole('button', { name: /Send me the briefing|Continue to Telegram/ });
+    // The sign-up opens on its first screen, so the button that waits is the one that starts it.
+    const send = screen.getByRole('button', { name: /Get the briefing|Send me the briefing|Continue to Telegram/ });
     expectWaiting(send, 'Subscriptions are not switched on in this environment yet.');
     fireEvent.click(send);
     expect(calls).toEqual([]);

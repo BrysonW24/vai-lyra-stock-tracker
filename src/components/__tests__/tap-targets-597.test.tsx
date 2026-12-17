@@ -127,9 +127,11 @@ describe('links inside a sentence reach 44px on touch without moving the line', 
   });
 
   it('See the app on /subscribe', async () => {
+    // Since /subscribe moved to the kit, See the app is a full-width button on each link result, not a
+    // link inside a sentence: the kit's block button is 52px tall at every pointer.
     const page = (await import('@/app/subscribe/page')) as unknown as { default: (props: object) => ReactNode | Promise<ReactNode> };
-    render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
-    hasAll(link('See the app'), TAP_INLINE);
+    render(<>{await page.default({ searchParams: Promise.resolve({ confirmed: '1' }) })}</>);
+    hasAll(link('See the app'), 'flex w-full min-h-[52px]');
   });
 
   it('Open Community on /welcome', async () => {

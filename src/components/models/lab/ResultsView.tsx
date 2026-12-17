@@ -1,5 +1,6 @@
 'use client';
 
+import { Tag } from '@/components/ScreenKit';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -38,7 +39,7 @@ import { sydneyDayTime } from '@/lib/models/lab-time';
 import { isKnown } from '@/lib/score-words';
 
 /**
- * Right panel - Surfaced candidates. The run's ranked names: rank 1 expanded with its stats, tags,
+ * Right panel - Ranked names. The run's ranked names: rank 1 expanded with its stats, tags,
  * strongest domains, primary risk and actions; the rest collapsed rows that expand on tap. Every
  * field is real - winner probability is the classifier's logged probability field (never rescaled),
  * resemblance is the logged 0-100 score, and nothing invents a percentile or a baseline. "Open
@@ -148,7 +149,7 @@ export function ResultsView({
       {/* Header */}
       <div>
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-title">
-          Surfaced candidates
+          Ranked names
           {run ? (
             <span className="rounded-full bg-pending/[0.07] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-pending ring-1 ring-pending/30">
               {nf(results.length)}
@@ -226,7 +227,7 @@ export function ResultsView({
                   onClick={() => setShowAll((v) => !v)}
                   className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-ink/12 bg-ink/[0.03] px-3 py-2 text-[12px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
-                  {showAll ? 'Show top 3' : `View all surfaced candidates (${nf(sorted.length)})`}
+                  {showAll ? 'Show top 3' : `View all ranked names (${nf(sorted.length)})`}
                   <ChevronDown size={13} className={`transition-transform ${showAll ? 'rotate-180' : ''}`} />
                 </button>
               ) : null}
@@ -246,7 +247,7 @@ export function ResultsView({
           <p className="mt-1 text-[11px] leading-relaxed text-ink-3">
             {pending
               ? 'Candidates appear here the moment the pipeline completes.'
-              : 'Configure a run on the left and press Run - surfaced names appear here with the full why behind each one.'}
+              : 'Configure a run on the left and press Run - ranked names appear here with the full why behind each one.'}
           </p>
         </div>
       )}
@@ -359,6 +360,20 @@ function GhostDisabled({ icon, label, title }: { icon: React.ReactNode; label: s
   );
 }
 
+/** The gates that stopped a name, or null when it was not blocked. A blocked name with no gate marked block says only "Blocked". */
+function blockedBy(r: LabResult): string[] | null {
+  if (!r.ew?.risk.blocked) return null;
+  return r.ew.risk.gates.filter((g) => g.verdict === 'block').map((g) => g.label);
+}
+
+function BlockedPill({ result }: { result: LabResult }) {
+  const gates = blockedBy(result);
+  if (!gates) return null;
+  return (
+    <Tag kind="caution">{gates.length ? `Blocked by ${gates.join(', ')}` : 'Blocked'}</Tag>
+  );
+}
+
 function CollapsedRow({ result, rank, sample, onSelect }: { result: LabResult; rank: number; sample: boolean; onSelect: () => void }) {
   const r = result;
   return (
@@ -376,6 +391,7 @@ function CollapsedRow({ result, rank, sample, onSelect }: { result: LabResult; r
         </span>
         <span className="mt-0.5 flex flex-wrap gap-1">
           {sample ? <TagPill>Sample</TagPill> : null}
+          <BlockedPill result={r} />
           <TagPill>{r.group}</TagPill>
           {capTier(r.marketCap) ? <TagPill>{capTier(r.marketCap)}</TagPill> : null}
         </span>
@@ -430,6 +446,7 @@ function CandidateCard({ result, rank, focus, sample }: { result: LabResult; ran
       {/* Tags */}
       <div className="mt-2 flex flex-wrap gap-1">
         {sample ? <TagPill>Sample</TagPill> : null}
+        <BlockedPill result={r} />
         <TagPill>{r.group}</TagPill>
         {tier ? <TagPill>{tier}</TagPill> : null}
         {r.marketCap != null ? <TagPill>{fmtCap(r.marketCap)}</TagPill> : null}

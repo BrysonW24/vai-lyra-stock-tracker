@@ -277,7 +277,9 @@ def _source_names() -> dict[str, str]:
 
 def _file_ideas(repo: SupabaseRepository, candidates: list[IdeaCandidate]) -> int:
     """Upsert scout ideas by dedupe_key - a recurring cluster refreshes its card
-    (evidence + confidence) instead of stacking duplicates. Human rows are untouched.
+    (title, description, evidence, confidence) instead of stacking duplicates. The payload carries
+    no status: a new card starts open by the column default, and a card the operator already
+    moved (planned, shipped, declined) keeps where they put it when the cluster comes round again.
     Evidence is enriched with the source's display name at filing time (the card must be
     self-verifying: '2 independent sources' means naming them, not trusting registry ids)."""
     names = _source_names()
@@ -297,7 +299,6 @@ def _file_ideas(repo: SupabaseRepository, candidates: list[IdeaCandidate]) -> in
                     "kind": "vertical",
                     "evidence": evidence,
                     "confidence": c.confidence,
-                    "status": "open",
                 },
                 on_conflict="dedupe_key",
             ).execute()

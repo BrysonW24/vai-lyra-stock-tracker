@@ -11,6 +11,8 @@ import { LocalTime } from '@/components/LocalTime';
 import { SourceLine } from '@/components/ScreenKit';
 import { Chips } from '@/components/ScreenKitForms';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
+import type { EconomyIndicator } from '@/lib/economy/types';
+import { EconomyCharts, hasEconomyCharts } from '@/components/charts/EconomyCharts';
 import { formatSignedPercent, statusLabel, toneClass } from '@/lib/format';
 
 function ScanBreakdown({ signals }: { signals: SignalRow[] }) {
@@ -151,7 +153,7 @@ function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities'
  * server) plus macro tabs: Economy (growth/inflation/labour), Markets (curves, credit,
  * volatility, indices, policy rates), and Commodities. Mobile-first: swipe the tab row.
  */
-export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', defaultTab = 'Portfolio' }: { portfolio: ReactNode; signals?: SignalRow[]; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab }) {
+export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', defaultTab = 'Portfolio', economy }: { portfolio: ReactNode; signals?: SignalRow[]; pageMode?: 'demo' | 'solo' | 'supabase'; defaultTab?: Tab; economy?: EconomyIndicator[] }) {
   const [tab, setTab] = useState<Tab>(defaultTab);
   const [chosenTab, setChosenTab] = useState(false);
   // Solo's device book arrives after the first render. Follow its real empty/full
@@ -170,7 +172,7 @@ export function ChartsTabs({ portfolio, signals = [], pageMode = 'demo', default
 
       {tab === 'Portfolio' && portfolio}
 
-      {tab === 'Economy' && !showSampleBoards && <FeedsNotConnected tab="Economy" />}
+      {tab === 'Economy' && !showSampleBoards && (hasEconomyCharts(economy) ? <EconomyCharts indicators={economy} /> : <FeedsNotConnected tab="Economy" />)}
       {tab === 'Economy' && showSampleBoards && (
         <section className="terminal-panel space-y-2 rounded-panel p-3">
           <Heading>Growth, inflation & labour</Heading>

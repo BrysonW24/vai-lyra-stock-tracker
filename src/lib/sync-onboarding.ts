@@ -8,6 +8,10 @@ export interface OnboardingSyncResult {
   ok: boolean;
   demo?: boolean;
   error?: string;
+  /** A first run met a saved mute, quiet, custom or briefs-only choice and left it as it was. */
+  keptAlertChoice?: boolean;
+  /** The saved status word that was kept: 'Alerts off', 'Briefs only' or 'Alerts on'. */
+  alertStatus?: string;
 }
 
 /**
@@ -37,7 +41,7 @@ export async function syncOperatorProfile(
       return { ok: false, error };
     }
 
-    return { ok: true };
+    return data.keptAlertChoice === true ? { ok: true, keptAlertChoice: true, alertStatus: typeof data.alertStatus === 'string' ? data.alertStatus : undefined } : { ok: true };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     console.warn('[onboarding sync] network error:', error);

@@ -23,6 +23,199 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.474.0',
+    date: '2026-12-18',
+    title: 'Setup: how you pick a name asks one question at a time, all four',
+    highlights: [
+      'The strategy step in Change my setup now asks all four questions, one at a time, and counts 1 of 4.',
+      'Your risk answer from first setup shows as picked, and is saved only if you tap it.',
+      'Nothing is saved until you tap Use this; Back and Close leave your saved choice as it was.',
+    ],
+  },
+  {
+    version: '0.473.0',
+    date: '2026-12-18',
+    title: 'Company figures say where and when they were read once',
+    highlights: [
+      'The Company figures page says when it read SEC once at the top, instead of under every company.',
+      'A company still shows its own read time if it was read on another day, and every company keeps its link to its SEC filings.',
+      'A source line on a phone no longer starts a new line with a dash.',
+    ],
+  },
+  {
+    version: '0.472.0',
+    date: '2026-12-18',
+    title: 'Setup says when your saved alert choice stays',
+    highlights: [
+      'If you finish setup with alerts already muted, quiet or on briefs only, setup now tells you they stay as you left them, instead of going straight Home.',
+      'The notice uses the same word as Home and Notifications and links to Notifications to change it.',
+      'This device no longer saves a live mode over a choice the account kept.',
+    ],
+  },
+  {
+    version: '0.471.0',
+    date: '2026-12-18',
+    title: 'With no currency set, the notice says only what is left out',
+    highlights: [
+      'Today and Home now say your cash is left out until you set a currency, and no longer say the book total is left out, because the total is still shown.',
+      'A book held in more than one currency adds one line: each currency keeps its own total and none is added to another.',
+      'On a phone, the names Lyra is scanning on a not-scanned ticker page are tall enough to tap.',
+    ],
+  },
+  {
+    version: '0.470.0',
+    date: '2026-12-18',
+    title: 'Log trade waits when a buy is more than your saved cash',
+    highlights: [
+      'When the trade form already says a buy is more than the cash you have saved in Lyra, Log trade now waits and points to that line as the reason.',
+      'It stays in reach of the keyboard and screen readers, and tapping it logs nothing.',
+      'No saved cash, or no exchange rate to read, still lets a trade be logged as before.',
+    ],
+  },
+  {
+    version: '0.469.0',
+    date: '2026-12-18',
+    title: 'Setup and settings no longer write over what you chose',
+    highlights: [
+      'Going through the setup alerts step a second time no longer turns a briefs-only account back to stock alerts, switches the weekly review back on, or resets the digest time. A default is written only for a new account.',
+      'A first run of alerts setup never overwrites a muted, quiet or briefs-only choice you already saved.',
+      'A settings save that sends a blank or unrecognised alert mode, voice, quiet time or cap now leaves the saved value alone, so a muted account stays muted.',
+      'Reconnecting a chat channel or re-subscribing to push keeps the saved label and device name.',
+    ],
+  },
+  {
+    version: '0.468.0',
+    date: '2026-12-18',
+    title: 'Home: names near your levels and what to check next, redrawn',
+    highlights: [
+      'Names near your price levels now lists up to three names within 5% of the level you set, closest first, with how far each is and the level itself.',
+      'What to check next now lists up to three names and what happened to each, such as a holding down against cost or a name near your level, and each row opens that name.',
+      'Both say so in one line when there is nothing to show.',
+    ],
+  },
+  {
+    version: '0.467.1',
+    date: '2026-12-18',
+    title: 'Saving your profile no longer changes other saved settings',
+    highlights: [
+      'Saving your name no longer rewrites your saved currency, timezone, theme or timeframe.',
+      'The profile screen shows the currency saved on your account and sends one only when you change it.',
+      'A blank or invalid currency or timezone saves nothing.',
+    ],
+  },
+  {
+    version: '0.467.0',
+    date: '2026-12-18',
+    title: 'The AI can read the stored IPO listings again, never the samples',
+    highlights: [
+      'Chat and the search tool read listings from the same stored table /ipos uses: each fact carries its source and the day it was read, and holds only the offer price and date (no current price or return).',
+      'A listing whose date has passed is said to be not confirmed; withdrawn ones are left out; a failed read says listings couldn\'t be read, never that there are none.',
+      'On Solo, where there is no stored table, the AI is told nothing about listings.',
+    ],
+  },
+  {
+    version: '0.466.0',
+    date: '2026-12-18',
+    title: 'Guides: topics are a short list, and one topic opens as one screen',
+    highlights: [
+      'The topics list shows eight at first with Show all, short names, and category chips; searching still works.',
+      'A topic opens in a sheet with its idea as the headline and Definition, Why it matters, How Lyra uses it and Finding live examples as rows that open in place.',
+    ],
+  },
+  {
+    version: '0.465.0',
+    date: '2026-12-18',
+    title: 'Alerts say the same thing everywhere',
+    highlights: [
+      'The header, Home and Notifications now use one shared word for your alerts: Alerts on, Alerts off, Not set, or Briefs only when only the scheduled briefs arrive. A mute or a running snooze reads Alerts off even on briefs only, because it stops the briefs too.',
+      'The header\'s tooltip gives your saved quiet times, such as Alerts on, quiet 23:00 to 06:00, instead of a bare Quiet hours.',
+      'Finish setting up counts only its steps, under a Steps label, so the count matches the rows.',
+      'Notifications, Messages and What Lyra knows show loading rows until your settings arrive, never a guessed state.',
+      'Messages tags now read On a schedule and From a rule, and say that the morning guide and the evening briefing are not listed there.',
+      'A research finding nobody has reviewed now reads Not reviewed instead of Watching.',
+      'The setup questions dialog says when your traded-before answer is your own saved answer.',
+    ],
+  },
+  {
+    version: '0.464.0',
+    date: '2026-12-18',
+    title: 'An opened holding on Portfolio shows its money moves and its own trades',
+    highlights: [
+      'Opening a holding shows what it made today and since you bought in dollars, then your shares, average price and what you paid, in the holding\'s own currency.',
+      'A figure Lyra cannot work out says so in words, never $0, and a name held in more than one lot says what its average price covers.',
+      'A Trades row lists the trades you logged in that holding, with undone ones marked, and links to the trade log.',
+      'Open SYM takes you to the name\'s page.',
+      'On Solo, Log a trade opens the trade sheet with the ticker already filled in.',
+    ],
+  },
+  {
+    version: '0.463.1',
+    date: '2026-12-18',
+    title: 'The model run steps read in plain words',
+    highlights: [
+      'The six run steps are numbered and named in plain words, without the M1 to M6 codes.',
+      'A run on the bundled example set is headed Run, sample set, and each name it lists is tagged Sample.',
+    ],
+  },
+  {
+    version: '0.463.0',
+    date: '2026-12-18',
+    title: 'Trade log: undo says what it will really do',
+    highlights: [
+      'Before you undo a trade on this device, the sheet says whether your holding goes back as it was or, if you changed it since, only the trade\'s shares come off.',
+      'An undo Lyra can\'t do now gives both numbers, such as You hold 7 NVDA and this trade bought 10, before you confirm.',
+      'After an undo that only took the trade\'s shares off, the message no longer says your holdings were restored.',
+    ],
+  },
+  {
+    version: '0.462.0',
+    date: '2026-12-18',
+    title: 'Ask Lyra: the confirm card names the company, and next steps can open a page or a card',
+    highlights: [
+      'The card that asks you to confirm a change now shows the company and its scan score beside the ticker, or no score yet when the scan has not scored it.',
+      'Under an answer about one name, the next steps can now open that name\'s page, or add it to your watchlist through the same confirm card.',
+      'The same steps show when no model can answer and Lyra replies with figures from the scan.',
+      'Nothing changes until you press Confirm, and Lyra never offers a buy, a sell or an amount.',
+    ],
+  },
+  {
+    version: '0.461.1',
+    date: '2026-12-18',
+    title: 'The Run Emerging Winner screen says what it is',
+    highlights: [
+      'The run screen now calls the bundled example set an example run, and no longer says every number is from this run.',
+      'The number of companies shows at once instead of counting up from 0.',
+      'A note says surfaced means no risk gate blocked a name, and how many of the listed names rate weak.',
+      'Dates on the models screen use Sydney time, which fixes a page error when the server and browser were on different days.',
+    ],
+  },
+  {
+    version: '0.461.0',
+    date: '2026-12-18',
+    title: 'Latest news: every row is one tap, and a signal change opens its own view',
+    highlights: [
+      'A headline or event opens the page it was read from as the whole row; no link sits inside another.',
+      'A signal change opens a view with the direction and score move the engine recorded, that day\'s headlines for the name, and a way to its page.',
+    ],
+  },
+  {
+    version: '0.460.0',
+    date: '2026-12-18',
+    title: 'Well-known investors: a manager opens in a sheet, and the stat tiles are a plain line',
+    highlights: [
+      'Each manager is one row with its move count; opening it shows its filing dates, the moves as a list and the option lines apart, in a sheet instead of the old table.',
+      'The three stat tiles are now one line: filings read, new positions and small caps held.',
+    ],
+  },
+  {
+    version: '0.459.0',
+    date: '2026-12-18',
+    title: 'Smart Money: the headlines-only state reads like the rest of Lyra',
+    highlights: [
+      'When Lyra could read headlines but not pick out backing events, the page says so in a notice and lists the headlines, each linking out to its story, instead of the old card.',
+    ],
+  },
+  {
     version: '0.458.0',
     date: '2026-12-17',
     title: 'Home says when nothing is on it',

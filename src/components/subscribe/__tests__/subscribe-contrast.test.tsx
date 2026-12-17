@@ -1,80 +1,89 @@
 // @vitest-environment jsdom
 /**
  * /subscribe (row 512, V5-058): "(optional)", the Themes and Desks labels and the note under the
- * button were #9AA6B6 on the page's off-white, 2.4 to 1. This reads the colour every piece of text
- * on the form is drawn in and checks it against the page behind it.
+ * button were #9AA6B6 on the page's off-white, 2.4 to 1. Rewritten for the kit page: the page no
+ * longer has a palette of its own. Every piece of text, every placeholder and every fill on every
+ * screen takes the app's theme tokens, whose contrast the kit checks, so no page literal can fall
+ * under 4.5 to 1 again. Small text stays at the 12px floor.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
 
 afterEach(cleanup);
 
-/** The page behind the form (src/app/subscribe/page.tsx); the form's own cards are white over it, which is lighter. */
-const PAGE = '#F7F6F2';
-const channel = (hex: string, at: number) => {
-  const value = parseInt(hex.slice(at, at + 2), 16) / 255;
-  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-};
-const luminance = (hex: string) => 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
-const contrast = (a: string, b: string) => {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
-};
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
-/** The hex colour an element's text is drawn in, from the nearest `text-[#...]` class; null on a filled chip. */
-function inkOf(el: Element): string | null {
-  for (let at: Element | null = el; at; at = at.parentElement) {
-    const classes = classesOf(at);
-    if (classes.includes('text-white')) return null;
-    const ink = classes.map((cls) => cls.match(/^text-\[(#[0-9A-Fa-f]{6})\]$/)).find(Boolean);
-    if (ink) return ink[1];
-  }
-  return null;
+/**
+ * A colour of the page's own rather than a theme token: a hex value, a grey scale, or white or black
+ * at part strength, as the old cream palette was written. The kit's white tick on its blue fill is a
+ * token pairing, not one of these.
+ */
+const LITERAL = /^(?:[a-z-]+:)*(?:text|bg|border|placeholder|from|via|to)-(?:\[#[0-9a-f]{3,8}\]|(?:gray|slate|zinc|neutral|stone)-\d+|(?:white|black)\/\d+)/i;
+const literals = (root: Element) => [...root.querySelectorAll('*')].flatMap((node) => classesOf(node).filter((cls) => LITERAL.test(cls)));
+
+/** Every screen of the form, in the order a reader meets them. */
+function everyScreen(): HTMLElement[] {
+  const seen: HTMLElement[] = [];
+  const { container } = render(<SubscribeForm telegram email live={false} />);
+  const snap = () => seen.push(container.cloneNode(true) as HTMLElement);
+  snap();
+  fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+  snap();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose topics and delivery' }));
+  snap();
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: /more$/ }));
+  snap();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Email' }));
+  snap();
+  cleanup();
+  const launch = render(<SubscribeForm telegram email live={false} />).container;
+  fireEvent.click(screen.getByRole('button', { name: 'Tell me when it starts' }));
+  seen.push(launch.cloneNode(true) as HTMLElement);
+  return seen;
 }
-/** Every piece of text on the form under 4.5 to 1 against the page, as "words (colour, ratio)". */
-function faintText(root: Element): string[] {
-  const faint: string[] = [];
-  for (const el of root.querySelectorAll('*')) {
-    const words = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent?.trim() ?? '').join(' ').trim();
-    const ink = words ? inkOf(el) : null;
-    if (ink && contrast(ink, PAGE) < 4.5) faint.push(`${words.slice(0, 40)} (${ink}, ${contrast(ink, PAGE).toFixed(2)})`);
+
+/** The page itself, on the sign-up and on each result a link from an email lands on. */
+async function everyPage(): Promise<HTMLElement[]> {
+  const page = (await import('@/app/subscribe/page')) as unknown as { default: (props: object) => ReactNode | Promise<ReactNode> };
+  const seen: HTMLElement[] = [];
+  for (const params of [{}, { confirmed: '1' }, { confirmed: '0' }, { unsubscribed: '1' }, { unsubscribed: '0' }]) {
+    seen.push(render(<>{await page.default({ searchParams: Promise.resolve(params) })}</>).container.cloneNode(true) as HTMLElement);
+    cleanup();
   }
-  return faint;
+  return seen;
 }
 
 describe('/subscribe helper text', () => {
-  it('draws "(optional)", the group labels and the note at 4.5 to 1 or better', () => {
-    const { container } = render(<SubscribeForm telegram email />);
-    expect(screen.getByText('(optional)')).toBeTruthy();
-    expect(screen.getByText('Themes')).toBeTruthy();
-    expect(container.querySelector('#subscribe-note')?.textContent?.length).toBeGreaterThan(20);
-    expect(faintText(container)).toEqual([]);
-    // The old colour would fail this check, so the check is not empty.
-    expect(contrast('#9AA6B6', PAGE)).toBeLessThan(3);
+  it('draws the helper lines, the group labels and the note in theme tokens, never a colour of its own', async () => {
+    const screens = everyScreen();
+    const text = screens.map((el) => el.textContent).join(' ').replace(/\u00a0/g, ' ');
+    expect(text).toContain('Optional. News on these comes first.');
+    expect(text).toContain('Themes');
+    expect(screens.at(-1)?.querySelector('#subscribe-note')?.textContent?.length).toBeGreaterThan(20);
+    // What is drawn, on every screen of the form and every state of the page.
+    expect([...screens, ...(await everyPage())].flatMap(literals)).toEqual([]);
+    // The check is not empty: the grey that failed, and the old page's ground, would be caught.
+    const old = document.createElement('p');
+    old.className = 'text-[#9AA6B6] bg-white/70';
+    expect(literals(document.createElement('div').appendChild(old).parentElement!)).toEqual(['text-[#9AA6B6]', 'bg-white/70']);
   });
 
-  it('draws every placeholder at 4.5 to 1 or better, on the page and on the white box', () => {
-    const { container } = render(<SubscribeForm telegram email />);
-    const fields = [...container.querySelectorAll('input[placeholder], textarea[placeholder]')];
+  it('draws every placeholder with the kit field, not a colour of its own', () => {
+    const fields = everyScreen().flatMap((el) => [...el.querySelectorAll('input[placeholder], textarea[placeholder]')]);
     expect(fields.length).toBeGreaterThan(0);
-    const faint = fields.flatMap((field) => {
-      const ink = classesOf(field).map((cls) => cls.match(/^placeholder:text-\[(#[0-9A-Fa-f]{6})\]$/)).find(Boolean)?.[1];
-      // The page's own palette sets its placeholder colour; the global rule does not reach it.
-      if (!ink) return [`${field.getAttribute('placeholder')} (no placeholder colour)`];
-      return [PAGE, '#FFFFFF']
-        .filter((behind) => contrast(ink, behind) < 4.5)
-        .map((behind) => `${field.getAttribute('placeholder')} (${ink} on ${behind}, ${contrast(ink, behind).toFixed(2)})`);
-    });
-    expect(faint).toEqual([]);
+    for (const field of fields) {
+      expect(classesOf(field).filter((cls) => cls.startsWith('placeholder:text-['))).toEqual([]);
+      expect(classesOf(field)).toContain('bg-panel');
+    }
   });
 
   it('has no text under 12px on a phone', () => {
-    const { container } = render(<SubscribeForm telegram email />);
-    const small = [...container.querySelectorAll('*')].filter((el) => {
-      const classes = classesOf(el);
-      return classes.some((cls) => /^text-\[(\d+(?:\.\d+)?)px\]$/.test(cls) && Number(cls.slice(6, -3)) < 12) && !classes.includes('max-md:text-xs');
-    });
+    const small = everyScreen().flatMap((el) =>
+      [...el.querySelectorAll('*')].filter((node) => classesOf(node).some((cls) => /^text-\[(\d+(?:\.\d+)?)px\]$/.test(cls) && Number(cls.slice(6, -3)) < 12)),
+    );
     expect(small.map((el) => el.textContent)).toEqual([]);
   });
 });

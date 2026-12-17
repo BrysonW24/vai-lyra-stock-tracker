@@ -52,6 +52,7 @@ def _repo(user_ids=(), positions=()):
     repo.create_run.return_value = "run-1"
     repo.load_active_tickers.return_value = [Ticker(symbol=s, provider_symbol=s) for s in SYMBOLS]
     repo.get_previous_signal.return_value = None
+    repo.latest_stored_candle.return_value = None
     repo.save_candles.return_value = 1
     repo.save_indicator.return_value = 1
     repo.save_signal.return_value = "signal-1"
@@ -295,7 +296,7 @@ def test_neither_the_log_nor_the_run_record_names_an_account_or_a_holding(monkey
     user_lines = [r.getMessage() for r in caplog.records if "user" in r.getMessage().lower()]
     assert user_lines  # the gate did log something
     assert not any(FRIEND in line or "CCC" in line for line in user_lines)
-    assert set(_finished(repo)["payload"]) == {"symbols_scanned", "symbols_failed", "symbols_not_scored", "scan_coverage"}
+    assert set(_finished(repo)["payload"]) == {"symbols_scanned", "symbols_failed", "symbols_not_scored", "not_scored_reasons", "scan_coverage"}
 
 
 def test_database_errors_are_stripped_of_ids_and_row_values() -> None:

@@ -100,6 +100,48 @@ export function firstSentence(text: string): string {
   return chosen.replace(/[.!?]$/, '');
 }
 
+/** Words that end in a full stop without ending a sentence ("Inc.", "No. 2", "approx."). */
+const NOT_AN_END = new Set([
+  'inc', 'corp', 'co', 'ltd', 'llc', 'plc', 'bros', 'jr', 'sr', 'dr', 'mr', 'mrs', 'ms', 'prof', 'gen', 'col', 'lt', 'adm', 'sen', 'rep', 'gov', 'govt',
+  'dept', 'st', 'no', 'nos', 'vs', 'approx', 'est', 'fig', 'etc', 'al', 'ave', 'mt', 'ft', 'vol',
+  'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
+]);
+
+/**
+ * Words in the rest of a text that change what its first sentence means: a cap, a condition, a step
+ * not yet taken, a reversal, or another figure (a follow-on or a revised total). Cutting before one of
+ * them could turn "up to" into a sure thing, or show a total the rest corrects.
+ */
+const QUALIFIES =
+  /\b(up to|ceiling|proposed?|propos(al|ing)|not|no longer|yet|pending|subject to|conditional|conditions?|contingent|options?|preliminary|letter of intent|non-?binding|tentative|draft|expected|expects?|planned|plans?|awaiting|await|unless|if|could|may|might|would|potential(ly)?|estimated|anticipated|final(ised|ized|ise|ize)?|approv(al|ed|e)|protest(ed)?|cancel(led|ed)?|terminat(ed|ion)|withdr(awn|ew|aw)|rescind(ed)?|revoked|paused|halted|suspended|delayed|reduced|cut|only (a|an|one|part|half|some|partly|partially|\d)|gating|depend(s|ing|ent)?|hinges?|risks?|uncertain|unbuilt|unproven|cost-?shared|milestones?|follow-on|additional|total(led|s)?|brought|comprises?|plus|including|instead|rather than)\b|\$\s?\d|\b\d[\d,.]*\s*(million|billion|thousand|[mbk]\b)/i;
+
+/**
+ * The first sentence of a backing note, for a row that has room for one line of it. It returns the
+ * whole text instead when a cut would not be safe: no clear sentence end (an initialism such as
+ * "U.S.", a name such as "Inc.", or a figure such as "$1.5B" never counts as one), a first sentence
+ * too short to say anything, or a rest that qualifies it (see QUALIFIES). The full text always has a
+ * home on the company's own page.
+ */
+export function leadSentence(text: string): string {
+  const whole = text.trim();
+  const words = whole.split(/(\s+)/);
+  for (let i = 0; i < words.length; i += 2) {
+    const word = words[i];
+    const next = words[i + 2];
+    if (!next || !/[.!?]["')]?$/.test(word)) continue;
+    const bare = word.replace(/^[^A-Za-z0-9]+/, '').replace(/[.!?]["')]?$/, '').toLowerCase();
+    const initialism = isDotted(word) || /^\(?[A-Z]\.$/.test(word) || /^([a-z]\.)+[a-z]$/i.test(bare);
+    if (initialism || NOT_AN_END.has(bare)) continue;
+    // A sentence starts with a capital, a figure or an opening quote or bracket.
+    if (!/^["'(]?[A-Z0-9$]/.test(next)) continue;
+    const first = words.slice(0, i + 1).join('');
+    const rest = words.slice(i + 2).join('');
+    if (first.length < 12 || QUALIFIES.test(rest)) return whole;
+    return first;
+  }
+  return whole;
+}
+
 /** "UNUSUAL MACHINES INC" reads as a name: "Unusual Machines Inc". Mixed case is left alone. */
 export function nameCase(text: string): string {
   if (!isShouting(text)) return text;

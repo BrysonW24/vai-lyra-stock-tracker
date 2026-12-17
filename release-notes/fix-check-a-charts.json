@@ -1,0 +1,8 @@
+{
+  "title": "Charts opens on a real economy chart",
+  "highlights": [
+    "The Economy tab on Charts now draws growth over the year from the stored ABS figures, with a range switch.",
+    "Rows under it open the other economy charts: output per person, jobs, inflation and the cash rate, each only when its figures are stored."
+  ],
+  "bump": "minor"
+}

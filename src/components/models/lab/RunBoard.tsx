@@ -11,7 +11,7 @@ import { RiskGateSummary } from '@/components/models/lab/viz/RiskGateSummary';
  * Run visuals - the full-width board under the three-panel workbench once an Emerging Winner run
  * lands: conviction funnel, opportunity map, 10-domain heatmap, average profile and risk gates.
  * Every chart reads straight from this run's logged results; selecting a name here highlights it
- * in the Surfaced candidates panel. Radar-family runs have no EW payload, so the board stays off
+ * in the Ranked names panel. Radar-family runs have no EW payload, so the board stays off
  * rather than plotting fields that do not exist for them.
  */
 
