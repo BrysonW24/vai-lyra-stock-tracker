@@ -44,14 +44,13 @@ const smallTargets = (root: Element) =>
   [...root.querySelectorAll('button, a[href], summary')].filter((el) => !classesOf(el).some((cls) => TARGET.includes(cls))).map(words);
 
 describe('tile labels on a phone', () => {
-  it('Strategy Lab: no label is cut, and "pending" can drop under a long one', () => {
+  it('Strategy Lab: no label or figure is cut, and How it has done shows no figure before one is measured', () => {
     const { container } = render(<StrategyLab signals={demoDashboardData.signals} />);
     expect(cutShort(container)).toEqual([]);
-    for (const label of ['Avg Return', 'Median Return', 'Max Drawdown', 'Best Sector', 'Sample Size']) {
-      const tile = screen.getByText(label, { selector: 'p' });
-      expect(classesOf(tile)).toEqual(expect.arrayContaining(['md:truncate', 'max-md:text-xs']));
-      expect(classesOf(tile.parentElement as Element)).toContain('max-md:flex-wrap');
-    }
+    // The illustrative tiles are gone: one row says the outcomes are not measured yet, with no number.
+    const row = screen.getByText('How it has done').closest('li') as Element;
+    expect(row.textContent).toContain('Not measured yet');
+    expect(row.textContent).not.toMatch(/\d/);
   });
 
   it('Simulation Lab: no label or figure is cut, and sizing is two across under 400px', () => {
