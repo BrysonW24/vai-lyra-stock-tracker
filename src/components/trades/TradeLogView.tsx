@@ -15,10 +15,32 @@ import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables
 import {
   loadLocalTradeLogs,
   undoLocalTradeLog,
+  undoReach,
+  undoRefusal,
   rateWords,
   LOCAL_TRADE_ID_PREFIX,
   TRADES_CHANGED_EVENT,
 } from '@/lib/local-trades';
+
+/**
+ * What the undo sheet says will happen, before anything changes. A holding still exactly as the trade
+ * left it goes back whole. Once the reader has changed it, only the trade's own shares move, and the
+ * sheet says so. An account's book (or a log Lyra cannot read back) is not checked here, so the sheet
+ * says both cases.
+ */
+function undoLines(log: { id: string; symbol: string; side: string; quantity_delta: number }): string[] {
+  const local = log.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? loadLocalTradeLogs().find(({ id }) => id === log.id) : undefined;
+  // An undo this device would refuse says why here, before the reader confirms.
+  const refused = local ? undoRefusal(local) : null;
+  if (refused) return refused;
+  const reach = local ? undoReach(local) : 'unknown';
+  const shares = formatShares(Math.abs(log.quantity_delta));
+  const moves = log.side === 'buy' ? `only its ${shares} shares come off` : `only its ${shares} shares go back on`;
+  const kept = 'The trade stays in the log, marked Undone.';
+  if (reach === 'whole') return ['Your holding and any saved cash balance go back to what they were.', kept];
+  if (reach === 'shares') return [`You changed ${log.symbol} since this trade, so ${moves}.`, 'Any saved cash it moved goes back.', kept];
+  return [`If you changed ${log.symbol} since this trade, ${moves}.`, 'Otherwise your holding goes back to what it was.', 'Any saved cash it moved goes back.', kept];
+}
 
 interface TradeLog {
   id: string;
@@ -204,11 +226,9 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
       {reversed && (
         <p key={reversed.id} role="status" className="text-sub text-positive">
           <span className="block">Trade undone for {reversed.symbol}.</span>
+          {/* A note says what the undo really did (only the trade's shares, a lot kept): no "restored" above it. */}
           {reversed.note ? (
-            <>
-              <span className="block">Your holdings are restored.</span>
-              <span className="block">{reversed.note}</span>
-            </>
+            <span className="block">{reversed.note}</span>
           ) : (
             <span className="block">Your holdings and any saved cash balance have been restored.</span>
           )}
@@ -338,7 +358,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
           open
           title="Undo this trade?"
           loss={`${pending.side === 'buy' ? 'Bought' : 'Sold'} ${formatShares(Math.abs(pending.quantity_delta))} ${pending.symbol} at ${tradeAmount(pending.fill_price, currencyOfTrade(pending))} on ${tradeDate(pending)}.`}
-          lines={['Your holding and any saved cash balance go back to what they were.', 'The trade stays in the log, marked Undone.']}
+          lines={undoLines(pending)}
           confirmLabel="Undo trade"
           onConfirm={() => { setUndoId(null); void undo(pending); }}
           onClose={() => setUndoId(null)}

@@ -199,7 +199,7 @@ describe('an undo that cannot be done cleanly is refused, with nothing changed',
     const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150 });
     const cashAfterBuy = cash();
     addLocalHolding({ ...held()!, quantity: 3 });
-    expect(undoLocalTradeLog(buy!.id)).toEqual({ ok: false, error: "You now hold fewer NVDA shares than this trade bought, so Lyra can't undo it. Nothing was changed." });
+    expect(undoLocalTradeLog(buy!.id)).toEqual({ ok: false, error: "You hold 3 NVDA and this trade bought 5. Lyra can't undo it. Nothing was changed." });
     expect(held()).toMatchObject({ quantity: 3 });
     expect(cash()).toBe(cashAfterBuy);
     expect(status(buy!.id)).toBe('applied');
@@ -210,7 +210,7 @@ describe('an undo that cannot be done cleanly is refused, with nothing changed',
     const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150 });
     setLog(buy!.id, { holding_before: undefined, holding_after: undefined });
     addLocalHolding({ ...held()!, quantity: 2 });
-    expect(undoLocalTradeLog(buy!.id).error).toBe("You now hold fewer NVDA shares than this trade bought, so Lyra can't undo it. Nothing was changed.");
+    expect(undoLocalTradeLog(buy!.id).error).toBe("You hold 2 NVDA and this trade bought 5. Lyra can't undo it. Nothing was changed.");
     expect(held()).toMatchObject({ quantity: 2 });
   });
 

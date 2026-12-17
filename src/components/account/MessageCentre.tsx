@@ -8,6 +8,7 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { howItWorks } from '@/lib/how-it-works-links';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { Action, EmptyState, ICON, ListCard, Notice, PlainRow, Tag } from '@/components/ScreenKit';
+import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 
 type Loaded = { status: 'ready'; signedIn: boolean; messages: SentMessage[] } | { status: 'unavailable' } | null;
@@ -54,8 +55,9 @@ function outcomeLine(message: SentMessage): string {
 /** The row's tag: the first word of the recorded reason, a rule, a schedule, or a test you asked for. */
 /** The reason's first words as a tag. Anything else (centre.ts falls back to "a Lyra alert") gets none. */
 function reasonTag(why: string): string | null {
-  if (why.startsWith('schedule')) return 'Scheduled';
-  if (why.startsWith('rule')) return 'Rule';
+  // Why it was sent, not how it went: "Scheduled" beside "Sent by Telegram" read as a status.
+  if (why.startsWith('schedule')) return 'On a schedule';
+  if (why.startsWith('rule')) return 'From a rule';
   if (why.startsWith('you asked')) return 'Test';
   return null;
 }
@@ -107,7 +109,7 @@ export function MessageCentre() {
     <div className="mx-auto max-w-xl space-y-3">
       <PageHeader title="Messages" />
 
-      {loaded === null && <p className="text-sm text-ink-2">Loading...</p>}
+      {loaded === null && <SettingsLoading rows={3} label="Loading your messages" />}
 
       {loaded?.status === 'unavailable' && (
         <div className="space-y-2">
@@ -150,6 +152,7 @@ export function MessageCentre() {
           <div className="px-1 text-xs text-ink-3">
             <p>Last 100 account messages.</p>
             <p>Direct Telegram deliveries stay in your chat.</p>
+            <p>The morning guide and the evening briefing go straight to Telegram and are not listed here.</p>
           </div>
         </>
       )}

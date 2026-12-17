@@ -157,6 +157,11 @@ describe('buildRun - EW family (Emerging Winner)', () => {
     expect(buildRun(cfg, strong).summary.notes?.join(' ') ?? '').not.toContain('rate weak');
   });
 
+  it('names the six steps in plain words, with no model codes', () => {
+    const run = buildRun(cfg, data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler')]) }));
+    expect(run.stages.map((s) => s.label)).toEqual(['Domain scores', 'Winner classifier', 'Past look-alikes', 'Type and ranking', 'Risk gates', 'Timing and network']);
+  });
+
   it('states the real-v1 training truth in the M2 stage, with the survivor-biased caveat', () => {
     const d = data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler')]) });
     const run = buildRun(cfg, d);

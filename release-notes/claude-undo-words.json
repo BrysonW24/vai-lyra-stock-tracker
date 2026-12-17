@@ -1,0 +1,8 @@
+{
+  "title": "Trade log: undo says what it will really do",
+  "highlights": [
+    "Before you undo a trade on this device, the sheet says whether your holding goes back as it was or, if you changed it since, only the trade's shares come off.",
+    "An undo Lyra can't do now gives both numbers, such as You hold 7 NVDA and this trade bought 10, before you confirm.",
+    "After an undo that only took the trade's shares off, the message no longer says your holdings were restored."
+  ]
+}
