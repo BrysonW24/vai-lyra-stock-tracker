@@ -272,6 +272,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   const deviceOnly = !isSupabaseConfigured() || signedIn === false;
   const shownCurrency = deviceOnly || touched.current.has('baseCurrency') || /^[A-Z]{3}$/.test(savedCurrency) ? profile.baseCurrency : '';
 
+  // Until the account has answered, "Not set" would be a claim nobody has checked.
+  const currencyWord = savedCurrency === 'unreadable' ? 'Could not be read' : (isSupabaseConfigured() && signedIn === null) || savedCurrency === 'reading' ? 'Reading...' : 'Not set';
+
   function commitProfile() {
     setProfileSaveError(null);
     // Nothing is saved, and no tick shows, while a box holds something that cannot be right.
@@ -435,7 +438,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     setProfile({ ...profile, baseCurrency: event.target.value });
                   }}
                 >
-                  {shownCurrency === '' ? <option value="" disabled className="bg-panel">{savedCurrency === 'unreadable' ? 'Could not be read' : 'Not set'}</option> : null}
+                  {shownCurrency === '' ? <option value="" disabled className="bg-panel">{currencyWord}</option> : null}
                   {[...(CURRENCIES as readonly string[]), ...(/^[A-Z]{3}$/.test(savedCurrency) && !(CURRENCIES as readonly string[]).includes(savedCurrency) ? [savedCurrency] : [])].map((code) => (
                     <option key={code} value={code} className="bg-panel">{code}</option>
                   ))}
