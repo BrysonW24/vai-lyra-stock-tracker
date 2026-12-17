@@ -265,7 +265,7 @@ def test_sample_data_never_reaches_a_live_table(module, runner, factory, monkeyp
     assert repo.written == {}
 
 
-def test_a_one_row_reply_against_ten_stored_listings_marks_nothing() -> None:
+def _run_mark(stored_symbols, named_symbols):
     from workers.events_worker.main import _mark_missing_ipos
 
     calls = []
@@ -285,15 +285,30 @@ def test_a_one_row_reply_against_ten_stored_listings_marks_nothing() -> None:
 
     class Client:
         def table(self, *_a):
-            return Q([{"symbol": f"S{n}", "ipo_date": "2026-08-01", "status": "upcoming"} for n in range(10)])
+            return Q([{"symbol": s, "ipo_date": "2026-08-01", "status": "upcoming"} for s in stored_symbols])
 
     class Repo:
         client = Client()
 
-    one = [events_provider.IpoCompany("S0", "S0", "2026-08-01", "x", "pending", "upcoming", 1.0, 1.0, 0.0, 0.0)]
-    read = {"complete": True, "named": 1, "from": "2026-07-01", "to": "2026-10-15"}
-    assert _mark_missing_ipos(Repo, one, read) == 0
-    assert calls == []
+    read_ipos = [events_provider.IpoCompany(s, s, "2026-08-01", "x", "pending", "upcoming", 1.0, 1.0, 0.0, 0.0) for s in named_symbols]
+    read = {"complete": True, "named": len(read_ipos), "from": "2026-07-01", "to": "2026-10-15"}
+    return _mark_missing_ipos(Repo, read_ipos, read), calls
+
+
+def test_a_one_row_reply_marks_nothing_at_any_stored_size() -> None:
+    for stored in (2, 3, 10):
+        marked, calls = _run_mark([f"S{n}" for n in range(stored)], ["S0"])
+        assert (marked, calls) == (0, []), stored
+
+
+def test_ten_new_names_that_confirm_none_of_ours_marks_nothing() -> None:
+    marked, calls = _run_mark(["A", "B", "C"], [f"N{n}" for n in range(10)])
+    assert (marked, calls) == (0, [])
+
+
+def test_a_read_that_confirms_most_of_ours_marks_the_one_it_dropped() -> None:
+    marked, calls = _run_mark(["A", "B", "C", "D"], ["A", "B", "C"])
+    assert marked == 1 and len(calls) == 1
 
 
 def test_a_row_dropped_as_malformed_makes_the_read_incomplete(monkeypatch) -> None:

@@ -23,9 +23,15 @@ describe('an unconfirmed listing', () => {
     expect(screen.queryByText('Listed in the last 90 days')).toBeNull();
   });
 
+  it('reads "Not confirmed" on the badge, never "unconfirmed"', () => {
+    const { container } = render(<IpoExplorer ipos={[ghost]} source="live" updatedAt={null} />);
+    expect(container.textContent).toContain('Not confirmed');
+    expect(container.textContent?.toLowerCase()).not.toContain('unconfirmed');
+  });
+
   it('is still shown, under Not confirmed, with "Expected 2026-07-31, not confirmed"', () => {
     render(<IpoExplorer ipos={[ghost]} source="live" updatedAt={null} />);
-    expect(screen.getByText('Not confirmed')).toBeTruthy();
-    expect(screen.getByText(/Expected 2026-07-31, not confirmed/)).toBeTruthy();
+    expect(screen.getAllByText('Not confirmed').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Expected 2026-07-31, not confirmed/).length).toBeGreaterThan(0);
   });
 });

@@ -154,6 +154,11 @@ export function effectiveIpoStatus(ipo: Pick<IpoCompany, 'status' | 'ipoDate'>, 
   return ipo.status;
 }
 
+/** The word a reader sees for a status. 'unconfirmed' is stored as such and shown as "Not confirmed". */
+export function ipoStatusLabel(status: IpoStatus): string {
+  return status === 'unconfirmed' ? 'Not confirmed' : status;
+}
+
 /** Apply effectiveIpoStatus across a set so tiles, filters and rows all agree. */
 export function withEffectiveStatus(ipos: IpoCompany[], now: Date): IpoCompany[] {
   return ipos.map((i) => {

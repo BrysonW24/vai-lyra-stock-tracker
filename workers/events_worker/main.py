@@ -302,10 +302,12 @@ def _mark_missing_ipos(repo: SupabaseRepository, ipos: list, read: dict | None) 
         .data
         or []
     )
-    # A reply far smaller than what is stored is a truncated read, not a calendar that lost listings:
-    # mark nothing unless the read names at least half of the stored listings in its window.
-    if len(stored) >= 4 and read.get("named", 0) * 2 < len(stored):
-        logger.warning(f"IPO read named {read.get('named')} of {len(stored)} stored listings; marking nothing")
+    # Overlap, at any size: how many STORED listings in the window this read also names. With none, or half or fewer
+    # of them, the read is not the same calendar (truncated, or another feed's names): mark nothing.
+    named = {i.symbol for i in ipos}
+    overlap = sum(1 for row in stored if row.get("symbol") in named)
+    if stored and (overlap * 2 <= len(stored)):
+        logger.warning(f"IPO read confirms {overlap} of {len(stored)} stored listings; marking nothing")
         return 0
     gone = missing_ipo_symbols(stored, {i.symbol for i in ipos}, read["from"], read["to"])
     if gone:
