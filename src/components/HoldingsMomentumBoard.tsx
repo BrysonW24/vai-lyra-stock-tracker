@@ -71,12 +71,8 @@ export function boardSubtitle(heldSymbols: string[], scored: { has(symbol: strin
 export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null, pageMode = 'demo' }: HoldingsMomentumBoardProps) {
   const signalBySymbol = useMemo(() => new Map(signals.map((s) => [s.symbol, s])), [signals]);
   const holdingBySymbol = useMemo(() => new Map(holdings.map((h) => [h.symbol, h])), [holdings]);
-  // Symbol -> TradingView exchange prefix, mirroring the ticker-detail page so
-  // the live candle embed resolves the right venue (NYSE vs NASDAQ).
-  const exchangeBySymbol = useMemo(
-    () => new Map(tickers.map((t) => [t.symbol, t.exchange === 'NYSE' ? 'NYSE' : 'NASDAQ'])),
-    [tickers],
-  );
+  // Symbol -> the exchange Lyra holds, as stored; the chart resolves its own TradingView symbol from it.
+  const exchangeBySymbol = useMemo(() => new Map(tickers.map((t) => [t.symbol, t.exchange])), [tickers]);
   const tickerBySymbol = useMemo(() => new Map(tickers.map((t) => [t.symbol, t])), [tickers]);
 
   // Each study (Bollinger / RSI / MACD) toggles independently and persists.
@@ -358,7 +354,8 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
                       node: (
                         <TradingViewChart
                           symbol={signal.symbol}
-                          exchange={exchangeBySymbol.get(signal.symbol) ?? 'NASDAQ'}
+                          exchange={exchangeBySymbol.get(signal.symbol) ?? null}
+                          active={tickerBySymbol.get(signal.symbol)?.isActive}
                           companyName={signal.companyName}
                           height={300}
                           compact

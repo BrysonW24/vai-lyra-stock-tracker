@@ -24,14 +24,13 @@ import { SimpleEvents } from '@/components/simple/SimpleEvents';
 import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
-import { GoalCockpit } from '@/components/GoalCockpit';
+import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { after } from 'next/server';
 import { callsFrom, recordCalls } from '@/lib/calls/record';
 import { createSupabaseServiceClient, getSessionUser } from '@/lib/supabase/server';
-import { computeOrientation } from '@/lib/orientation';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
@@ -46,6 +45,7 @@ import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
+import { HomeWorld } from '@/components/simple/SimpleWorld';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
@@ -143,17 +143,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     const made = callsFrom(portfolioActions, data.portfolio);
     after(() => recordCalls(createSupabaseServiceClient(), user.id, made).then(() => {}));
   }
-  // Two-sided orientation: the news flow (good and bad) across the names you hold AND watch.
-  // Honesty rule (2026-08-11 audit): LIVE news orients; the bundled sample feed may only
-  // orient the demo tour's sample book - fabricated headlines never touch a real holding.
+  // Honesty rule (2026-08-11 audit): LIVE news reaches the news tape; the bundled sample feed only
+  // on the demo tour - fabricated headlines never touch a real holding.
   const intelIsLive = intel?.source === 'live';
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
-  const orientation = computeOrientation({
-    news: orientationNews,
-    heldSymbols: data.portfolio.map((h) => h.symbol),
-    watchedSymbols: data.watchlist.map((w) => w.symbol),
-  });
-  const orientationSample = !intelIsLive && orientationNews.length > 0;
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
   const calm = new Map(
     homeWidgets({
@@ -189,7 +182,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /></> },
+    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
     { id: 'ai-offer', node: <SimpleAsk /> },
@@ -197,6 +190,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'date-weather', node: <SimpleDateWeather /> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
+    { id: 'world', node: <HomeWorld /> },
     calmWidget('economy'),
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },

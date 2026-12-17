@@ -17,11 +17,13 @@ const STORE_KEY = 'lyra.chartIndicators.v2';
 export function TickerChartView({
   symbol,
   exchange,
+  active,
   companyName,
   fullSetup,
 }: {
   symbol: string;
-  exchange: string;
+  exchange?: string | null;
+  active?: boolean;
   companyName: string;
   fullSetup: boolean;
 }) {
@@ -127,7 +129,7 @@ export function TickerChartView({
       >
         Skip chart
       </a>
-      <TradingViewChart symbol={symbol} exchange={exchange} companyName={companyName} indicators={indicators} />
+      <TradingViewChart symbol={symbol} exchange={exchange} active={active} companyName={companyName} indicators={indicators} />
       <div id="after-chart" tabIndex={-1} className="outline-none" />
     </div>
   );

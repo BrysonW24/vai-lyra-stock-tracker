@@ -1,0 +1,10 @@
+{
+  "title": "The price chart no longer shows another company's chart",
+  "highlights": [
+    "The chart now works out the right TradingView symbol from the name and its exchange, so an ASX name such as BHP is ASX:BHP instead of NASDAQ:BHP.AX.",
+    "A US share class such as BRK-B is drawn as BRK.B.",
+    "A name Lyra cannot place, or no longer follows, draws no chart and says so.",
+    "Both chart headings now say delayed market data."
+  ],
+  "bump": "patch"
+}
