@@ -24,14 +24,14 @@ const OWNER_TONE: Record<string, string> = {
 export function HowItWorksPanel({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <div className="terminal-panel rounded-panel p-3">
-      <button type="button" onClick={onToggle} className="flex min-h-[44px] w-full items-center gap-2 text-left sm:min-h-0">
+      <button type="button" onClick={onToggle} className="flex min-h-[44px] w-full items-center gap-2 text-left">
         <Sparkles size={13} className="text-pending" />
-        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-title">What is this, and why?</span>
-        <span className="ml-auto text-[10px] text-ink-dim">{open ? 'hide' : 'show'}</span>
+        <span className="text-xs font-semibold text-ink-title">What is this, and why?</span>
+        <span className="ml-auto text-xs text-ink-dim">{open ? 'hide' : 'show'}</span>
       </button>
       {open && (
         <>
-          <p className="mt-2 text-[11px] leading-relaxed text-ink-2">
+          <p className="mt-2 text-xs leading-relaxed text-ink-2">
             Paper trading runs the <span className="text-ink-title">exact AI-explained, risk-gated pipeline</span> a real bot would - but fills are <span className="text-positive">simulated</span>, with fake money and real prices. The point: build an honest track record and trust the system <span className="text-ink-title">before any real money is ever involved</span>. Below, propose a trade and watch each step; filled trades become positions with live P/L in your paper account.
           </p>
           <ol className="mt-3 space-y-1.5">
@@ -44,10 +44,10 @@ export function HowItWorksPanel({ open, onToggle }: { open: boolean; onToggle: (
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-ink-title">{i + 1}. {step.title}</span>
-                      <span className={`rounded-sm border px-1 py-px text-[8px] font-semibold uppercase tracking-[0.08em] ${OWNER_TONE[step.owner]}`}>{step.owner}</span>
+                      <span className="text-xs font-semibold text-ink-title">{i + 1}. {step.title}</span>
+                      <span className={`rounded-sm border px-1 py-px text-[8px] font-semibold ${OWNER_TONE[step.owner]}`}>{step.owner}</span>
                     </div>
-                    <p className="text-[10px] leading-snug text-ink-3">{step.detail}</p>
+                    <p className="text-xs leading-snug text-ink-3">{step.detail}</p>
                   </div>
                 </li>
               );
