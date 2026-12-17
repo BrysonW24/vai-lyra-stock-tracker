@@ -23,6 +23,18 @@ describe('Charts first tab', () => {
     expect(screen.getByRole('link', { name: 'Add your first holding' })).toBeTruthy();
   });
 
+  it('marks a demo book Example above its first figure, and marks no real book', () => {
+    const { unmount } = render(<ChartsView data={{ ...demoDashboardData, mode: 'demo' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Portfolio' }));
+    const mark = document.querySelector('[data-mark="example"]');
+    const figure = screen.getByText(/Book/);
+    expect(mark).toBeTruthy();
+    expect(mark!.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase' }} />);
+    expect(document.querySelector('[data-mark="example"]')).toBeNull();
+  });
+
   it('opens Portfolio when there are holdings', () => {
     render(<ChartsView data={{ ...demoDashboardData, mode: 'supabase' }} />);
     expect(screen.getByRole('button', { name: 'Portfolio' }).getAttribute('aria-pressed')).toBe('true');
