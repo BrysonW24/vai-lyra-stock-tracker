@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { sharedCloseDay } from '@/lib/price-as-of';
 import { useSearchParams } from 'next/navigation';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
@@ -37,6 +38,15 @@ const MATCH_HEADING = 'px-3 py-2 [&_button]:!min-h-[44px] [&_button]:!text-[12px
 /** The one rule set whose RSI range can be adjusted, and that range as the rule set writes it. */
 const ADJUSTABLE = 'momentum-recovery';
 
+/** The history-state key marking an entry this page pushed when a rule set was opened. */
+const OPENED_HERE = 'labStrategy';
+
+/** True when the current history entry is one this page pushed (not a ?strategy link opened directly). */
+function openedHere(): boolean {
+  const state = window.history.state as Record<string, unknown> | null;
+  return typeof state?.[OPENED_HERE] === 'string';
+}
+
 /** A rule set id from the address, if it names one. */
 function known(id: string | null): string | null {
   return id && getStrategyById(id) ? id : null;
@@ -56,6 +66,14 @@ export function StrategyLab({ signals }: StrategyLabProps) {
   const asked = useSearchParams()?.get('strategy') ?? null;
   const [chosen, setChosen] = useState<string | null>(known(asked));
   useEffect(() => setChosen(known(asked)), [asked]);
+  useEffect(() => {
+    // A page restored from the back/forward cache shows the rule set its address names.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setChosen(known(new URLSearchParams(window.location.search).get('strategy')));
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
   const selectedStrategyId = chosen ?? PRESET_STRATEGIES[0].id;
   const [thresholds, setThresholds] = useState<ThresholdOverride>({});
   // The sheet edits a draft; Show matches applies it, Reset returns to the rule set's own range.
@@ -102,12 +120,22 @@ export function StrategyLab({ signals }: StrategyLabProps) {
     setChosen(id);
     setThresholds({});
     setDraft({});
-    window.history.pushState(null, '', `?strategy=${encodeURIComponent(id)}`);
+    const state = window.history.state as Record<string, unknown> | null;
+    window.history.pushState({ ...(state ?? {}), [OPENED_HERE]: id }, '', `?strategy=${encodeURIComponent(id)}`);
   };
+  // Back from a rule set this page opened goes back one entry, so the phone's own Back does not
+  // return to it. A ?strategy link opened directly has nothing of ours behind it: that entry becomes
+  // the list instead, so the reader is not taken off the page.
   const backToList = () => {
+    if (openedHere()) {
+      window.history.back();
+      return;
+    }
+    const { [OPENED_HERE]: _none, ...rest } = (window.history.state as Record<string, unknown> | null) ?? {};
+    window.history.replaceState(rest, '', window.location.pathname);
     setChosen(null);
-    window.history.pushState(null, '', window.location.pathname);
   };
+  const closeDay = signals.length ? sharedCloseDay(signals.map((signal) => ({ symbol: signal.symbol, stamp: signal.lastUpdated, priceDay: signal.priceDay, priceFinal: signal.priceFinal }))) : null;
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
@@ -174,7 +202,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
 
           {/* Matches now: one row a name on a phone; the sortable table on a wide screen. */}
           <section className="terminal-panel overflow-hidden rounded-panel">
-            <h2 className="border-b border-line px-3 py-3 text-body font-semibold text-ink">Matches now ({matches.length})</h2>
+            <h2 className="border-b border-line px-3 py-3 text-body font-semibold text-ink">{signals.length ? `Matches now (${matches.length})` : 'Matches now'}</h2>
 
             <div className="hidden overflow-x-auto md:block">
               {/* Six columns fit the box at 768 and 1280. The Action column only repeated Status in lower
@@ -214,7 +242,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                   ) : (
                     <tr className="font-mono text-ink-3">
                       <td colSpan={6} className="px-3 py-4 text-center text-sm">
-                        No names match now.
+                        {signals.length ? 'No names match now.' : 'No scan yet, so nothing was checked.'}
                       </td>
                     </tr>
                   )}
@@ -243,8 +271,17 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                 ))
               ) : (
                 <li className="py-3 text-sub text-ink-2">
-                  <p>No names match now.</p>
-                  <p className="text-xs text-ink-3">Lyra checks again at the next scan.</p>
+                  {signals.length ? (
+                    <>
+                      <p>No names match now.</p>
+                      <p className="text-xs text-ink-3">Lyra checks again at the next scan.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p>No scan yet, so nothing was checked.</p>
+                      <p className="text-xs text-ink-3">Matches show here after the first scan.</p>
+                    </>
+                  )}
                 </li>
               )}
             </ul>
@@ -261,7 +298,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
         </div>
       </div>
 
-      <SourceLine words={signals.length ? `${strategies.length} rule sets. Matches from the latest scan.` : `${strategies.length} rule sets. No scan yet.`} />
+      <SourceLine words={signals.length ? `${strategies.length} rule sets. Matches from the ${closeDay ? `last scan, ${closeDay}` : 'latest scan'}.` : `${strategies.length} rule sets. No scan yet.`} />
 
       <Sheet open={sheetOpen} title="RSI range" onClose={() => setSheetOpen(false)}>
         <p className="text-sub text-ink-2">{selectedStrategy.name}</p>

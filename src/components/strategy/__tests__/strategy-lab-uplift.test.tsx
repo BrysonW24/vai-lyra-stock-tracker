@@ -3,20 +3,26 @@
  * The Practice: Strategy Lab mockup: the seven rule sets as a list with how many names match now; one
  * rule set opens to its rules, its matches and "How it has done"; the RSI range is edited in a sheet.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { AnchorHTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/link', () => ({
   default: ({ href, children, prefetch: _prefetch, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a>,
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/strategy-lab', useSearchParams: () => new URLSearchParams() }));
+const address = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/strategy-lab', useSearchParams: () => address.params }));
 
 import { StrategyLab } from '@/components/strategy/StrategyLab';
 import { demoDashboardData } from '@/lib/demo-data';
 import { getStrategyList, matchStrategy, PRESET_STRATEGIES } from '@/lib/strategy';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  address.params = new URLSearchParams();
+  window.history.replaceState(null, '', '/');
+});
 const signals = demoDashboardData.signals;
 
 describe('Strategy Lab uplift', () => {
@@ -37,7 +43,7 @@ describe('Strategy Lab uplift', () => {
     render(<StrategyLab signals={signals} />);
     const bounce = PRESET_STRATEGIES.find((strategy) => strategy.id === 'oversold-bounce')!;
     fireEvent.click(within(screen.getByRole('list', { name: 'Rule sets' })).getByRole('button', { name: new RegExp(bounce.name) }));
-    expect(pushState).toHaveBeenLastCalledWith(null, '', '?strategy=oversold-bounce');
+    expect(pushState).toHaveBeenLastCalledWith(expect.objectContaining({ labStrategy: 'oversold-bounce' }), '', '?strategy=oversold-bounce');
     const rules = screen.getByRole('region', { name: `${bounce.name} rules` });
     expect(rules.textContent).toContain(bounce.description);
     expect(within(rules).getAllByRole('listitem')).toHaveLength(bounce.rules.length);
@@ -92,5 +98,78 @@ describe('Strategy Lab uplift', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset' }));
     expect(screen.getByText(`Matches now (${before})`)).toBeTruthy();
     expect(screen.getByText('RSI between 30 and 50')).toBeTruthy();
+  });
+
+  describe('Back from an open rule set', () => {
+    const bounce = () => PRESET_STRATEGIES.find((strategy) => strategy.id === 'oversold-bounce')!;
+    const openBounce = () => fireEvent.click(within(screen.getByRole('list', { name: 'Rule sets' })).getByRole('button', { name: new RegExp(bounce().name) }));
+
+    it('goes back one entry when this page opened the rule set, so the phone\'s Back does not return to it', () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      const pushState = vi.spyOn(window.history, 'pushState');
+      render(<StrategyLab signals={signals} />);
+      openBounce();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(back).toHaveBeenCalledTimes(1);
+      // No second entry is pushed for the list.
+      expect(pushState).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns a ?strategy link opened directly into the list in place, and stays on the page', () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+      window.history.replaceState(null, '', '/strategy-lab?strategy=oversold-bounce');
+      address.params = new URLSearchParams('strategy=oversold-bounce');
+      const { container } = render(<StrategyLab signals={signals} />);
+      expect(container.querySelector('aside')!.className).toContain('max-lg:hidden');
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(back).not.toHaveBeenCalled();
+      expect(replaceState).toHaveBeenLastCalledWith(expect.anything(), '', '/strategy-lab');
+      expect(container.querySelector('aside')!.className).not.toContain('max-lg:hidden');
+    });
+
+    it('after a reload of a rule set it opened, still goes back to the list entry behind it', () => {
+      const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+      window.history.replaceState({ labStrategy: 'oversold-bounce' }, '', '/strategy-lab?strategy=oversold-bounce');
+      address.params = new URLSearchParams('strategy=oversold-bounce');
+      render(<StrategyLab signals={signals} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('a page restored from the back/forward cache shows what its address names', () => {
+      address.params = new URLSearchParams('strategy=oversold-bounce');
+      const { container } = render(<StrategyLab signals={signals} />);
+      expect(container.querySelector('aside')!.className).toContain('max-lg:hidden');
+      window.history.replaceState(null, '', '/strategy-lab');
+      const shown = new Event('pageshow');
+      Object.defineProperty(shown, 'persisted', { value: true });
+      act(() => { window.dispatchEvent(shown); });
+      expect(container.querySelector('aside')!.className).not.toContain('max-lg:hidden');
+    });
+  });
+
+  describe('with no scan', () => {
+    it('an opened rule set says nothing was checked, not that no names match', () => {
+      render(<StrategyLab signals={[]} />);
+      fireEvent.click(within(screen.getByRole('list', { name: 'Rule sets' })).getAllByRole('button')[0]);
+      expect(screen.getAllByText('No scan yet, so nothing was checked.').length).toBeGreaterThan(0);
+      expect(screen.getByText('Matches show here after the first scan.')).toBeTruthy();
+      expect(screen.queryByText('No names match now.')).toBeNull();
+      expect(screen.queryByText(/checks again at the next scan/)).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Matches now' })).toBeTruthy();
+    });
+  });
+
+  it('names the scan day in the source line when every match shares one close', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T02:00:00Z'));
+    try {
+      const dated = signals.map((signal) => ({ ...signal, priceDay: '2026-12-11', priceFinal: true }));
+      const { container } = render(<StrategyLab signals={dated} />);
+      expect(container.textContent).toMatch(/rule sets\. Matches from the last scan, Fri 11 Dec\./);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
