@@ -4,6 +4,7 @@ import { TickerRow } from '@/components/ScreenKit';
 import { DataMark } from '@/components/phone/DataLabel';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { formatCurrency } from '@/lib/format';
+import { tradeCurrency } from '@/lib/symbols';
 import { APPROACHING_WITHIN_PCT } from '@/lib/watchlist-rule';
 
 /** Home shows this many; the Watchlist page has the rest. */
@@ -20,6 +21,12 @@ export function nearLevelRows(rows: WatchlistRow[]): WatchlistRow[] {
     .filter((row) => row.targetBuyZone !== null && !row.levelUnchecked && row.scanned !== false && Number.isFinite(row.distanceToTarget))
     .filter((row) => Math.abs(row.distanceToTarget) <= APPROACHING_WITHIN_PCT)
     .sort((a, b) => Math.abs(a.distanceToTarget) - Math.abs(b.distanceToTarget));
+}
+
+/** The level in its listing's currency: BHP.AX in A$, a US name in $, any other a plain number. */
+function levelMoney(value: number, symbol: string): string {
+  const currency = tradeCurrency(symbol);
+  return formatCurrency(value, currency === 'unknown' ? '' : currency);
 }
 
 /** "1% below", "3% above", "At your level": the distance is ink, never green or red. */
@@ -58,7 +65,7 @@ export function SimpleNearLevels({ rows, sample = false }: { rows: WatchlistRow[
           symbol={row.symbol}
           company={row.companyName}
           value={distanceWords(row.distanceToTarget)}
-          sub={formatCurrency(row.targetBuyZone as number)}
+          sub={levelMoney(row.targetBuyZone as number, row.symbol)}
           href={`/tickers/${row.symbol}`}
           prefetch={false}
         />

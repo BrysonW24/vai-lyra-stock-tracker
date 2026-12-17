@@ -11,6 +11,7 @@ vi.mock('next/link', () => ({
 
 import { SimpleNearLevels, nearLevelRows } from '@/components/simple/SimpleNearLevels';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
+import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
 
 const base = demoDashboardData.watchlist[0];
 const row = (symbol: string, over: Partial<WatchlistRow>): WatchlistRow => ({ ...base, symbol, companyName: symbol, ...over });
@@ -51,6 +52,33 @@ describe('Names near your price levels', () => {
     const html = renderToStaticMarkup(<SimpleNearLevels rows={[row('AAA', { targetBuyZone: 100, distanceToTarget: 1 })]} sample />);
     expect(html).toContain('Sample');
     expect(html).toContain('href="/tickers/AAA" data-prefetch="false"');
+  });
+});
+
+describe('a level in its listing currency', () => {
+  it('shows an ASX level in A$, a US level in $, and a London level as a plain number', () => {
+    const rows = [
+      row('BHP.AX', { targetBuyZone: 45, distanceToTarget: 1 }),
+      row('VOD.L', { targetBuyZone: 72.5, distanceToTarget: 2 }),
+      row('NVDA', { targetBuyZone: 170, distanceToTarget: 3 }),
+    ];
+    const html = renderToStaticMarkup(<SimpleNearLevels rows={rows} />);
+    expect(html).toContain('A$45.00');
+    expect(html).toContain('>72.5<');
+    expect(html).not.toContain('$72.5');
+    expect(html).toContain('$170.00');
+  });
+
+  it('the old board on /today names the level the same way', () => {
+    const html = renderToStaticMarkup(
+      <WatchlistTriggerBoard rows={[
+        row('BHP.AX', { targetBuyZone: 45, distanceToTarget: 1, triggerState: 'approaching' }),
+        row('VOD.L', { targetBuyZone: 72.5, distanceToTarget: 2, triggerState: 'approaching' }),
+      ]} />,
+    );
+    expect(html).toContain('your A$45.00 buy zone');
+    expect(html).toContain('your 72.5 buy zone');
+    expect(html).not.toContain('$72.5');
   });
 });
 

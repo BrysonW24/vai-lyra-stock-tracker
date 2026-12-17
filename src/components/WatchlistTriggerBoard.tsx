@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { WatchlistRow } from '@/types/scanner';
 import { formatCurrency, formatSignedNumber, formatVolumeRatio } from '@/lib/format';
+import { tradeCurrency } from '@/lib/symbols';
 
 /**
  * Watchlist trigger board - the meaningful version. A watchlist name only "triggers"
@@ -18,6 +19,12 @@ const STATE_CHIP: Record<WatchlistRow['triggerState'], string> = {
   missed: 'border-line-hair bg-panel text-ink-3',
   invalidated: 'border-negative/50 bg-negative/10 text-negative',
 };
+
+/** A level in its listing's currency: BHP.AX in A$, a US name in $, any other a plain number. */
+function levelMoney(value: number, symbol: string): string {
+  const currency = tradeCurrency(symbol);
+  return formatCurrency(value, currency === 'unknown' ? '' : currency);
+}
 
 function read(item: WatchlistRow): string {
   // A level that cannot be read across a share split makes no claim about price.
@@ -46,7 +53,7 @@ function reading(item: WatchlistRow): string {
         return `On the bench - watching on signal only; still soft at ${item.signalScore} of a ${item.targetSignalScore} target. Add a buy price to also gate on price.`;
     }
   }
-  const zone = formatCurrency(item.targetBuyZone);
+  const zone = levelMoney(item.targetBuyZone, item.symbol);
   switch (item.triggerState) {
     case 'triggered':
       return `Both gates met - price is in your ${zone} buy zone and the signal has confirmed at ${item.signalScore}. Your move.`;
@@ -117,7 +124,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                   <Gate
                     label="Price into zone"
                     current={formatCurrency(item.currentPrice)}
-                    target={item.levelUnchecked ? 'not checked' : item.targetBuyZone === null ? 'any' : formatCurrency(item.targetBuyZone)}
+                    target={item.levelUnchecked ? 'not checked' : item.targetBuyZone === null ? 'any' : levelMoney(item.targetBuyZone, item.symbol)}
                     pct={item.targetBuyZone === null ? 100 : priceProgress}
                     tone="bg-blue-info"
                   />
