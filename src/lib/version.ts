@@ -23,6 +23,121 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.446.0',
+    date: '2026-12-17',
+    title: 'Messages: the new layout',
+    highlights: [
+      'Messages lists what Lyra sent under each day, with the reason as a short tag; a row still opens to the message and why it came.',
+      'An empty list and a failed read now look like the rest of the app, with the same buttons as before.',
+      'A Why you get a message link opens What gets sent on How Lyra works.',
+      'Message times lists its choices as 9:00am and 9:00pm, the same way the rest of the page writes times.',
+    ],
+  },
+  {
+    version: '0.445.0',
+    date: '2026-12-17',
+    title: 'What Lyra knows, as rows',
+    highlights: [
+      'Each thing Lyra holds about you is one card of rows, with its edit links as rows under it.',
+      'Clearing still asks first, and the take-it-or-delete card is rows too.',
+      'A failed account read shows a clear notice with Try again.',
+    ],
+  },
+  {
+    version: '0.444.0',
+    date: '2026-12-17',
+    title: 'Sample IPO listings are all invented, and the AI no longer reads them',
+    highlights: [
+      'The sample IPO calendar names no real company: the 14 real private companies and the 29 real listed ones are gone, replaced by 15 invented companies marked demo, with tickers that end in a digit.',
+      'Chat and the AI tools no longer quote a hand-typed price as \'now\' for a listing; they read no IPO sample at all until a live, dated read is added.',
+    ],
+  },
+  {
+    version: '0.443.2',
+    date: '2026-12-17',
+    title: 'AI models says whether the engine has run on this site',
+    highlights: [
+      'AI models now reads the stored runs: where the engine has scored real companies it says Switched on, with the date of the latest finished run, and where it has not it says Built, not switched on.',
+      'The Open Bot and Start your first trade buttons on the home Paper Bot strip stay 44px tall on a wide screen too.',
+    ],
+  },
+  {
+    version: '0.443.1',
+    date: '2026-12-17',
+    title: 'Alert settings say when they could not be read',
+    highlights: [
+      'When the alert settings cannot be read, Lyra now says so rather than showing the default settings as if they were yours.',
+      'No screen saves settings back after a failed read.',
+    ],
+  },
+  {
+    version: '0.443.0',
+    date: '2026-12-17',
+    title: 'Undo puts a holding back exactly as it was',
+    highlights: [
+      'Undoing a trade logged on this device puts the holding back exactly as it was before it, as long as you have not changed the holding since: a sell that closed a holding brings the shares back at their own cost, and a buy takes back its fee and the purchase date it moved.',
+      'If you changed the holding\'s figures after the trade, undo keeps them, only takes the trade\'s own shares off (or adds them back for a sell), and asks you to check the average cost; a change to the notes alone counts as no change, and your notes stay.',
+      'An undo that cannot be done cleanly is refused with nothing changed, cash included: a sale whose holding you removed since, or a buy when you now hold fewer shares than it bought. A buy whose holding you removed is undone without bringing the holding back, and says the cash came back.',
+      'In chat, undoing a trade on an account now shows as undone only when it was, says why when it was refused, and shows what undo did.',
+      'A trade logged before Lyra kept that copy restores what it can and asks you to check the average cost and purchase day.',
+      'A second tap on Undo no longer replaces the first undo\'s message, and a refused undo no longer hides what the trade took from your cash.',
+      'A trade dated today is no longer described as back-dated when the latest exchange rate is the previous close.',
+      'Chat names the currency of the price it recorded, never treats a name with no quoted currency as US dollars, and decides this even when no price could be read.',
+    ],
+  },
+  {
+    version: '0.442.1',
+    date: '2026-12-17',
+    title: 'Alert badge says it is checking; findings carry their day',
+    highlights: [
+      'The header alert badge says Checking your alert settings while the first read is still going, and keeps the failure words for a read that really failed.',
+      'Each finding says the day it was found.',
+      'When a later finding on the same name replaces an earlier one of the same kind, the earlier one says it was replaced and when; findings of different kinds on one name stay as they are.',
+    ],
+  },
+  {
+    version: '0.442.0',
+    date: '2026-12-17',
+    title: 'A name added while fund filings could not be read is saved as unknown',
+    highlights: [
+      'When the fund filings cannot be read as a name is added to the watchlist, its stage and backing are saved as unknown instead of as no fund backing, so the trading twin leaves it out of the early or late lean.',
+    ],
+  },
+  {
+    version: '0.441.0',
+    date: '2026-12-17',
+    title: 'No made-up IPO cases, honest Solo notes, tidier dates and figures',
+    highlights: [
+      'An IPO with no revenue, growth or profit figure (a blank-cheque company) no longer shows Bear, Base and Bull prices: it says Lyra has nothing to base them on.',
+      'The IPO calendar says how it is ordered (upcoming soonest first, then traded newest first) and its filters are at least 28px tall.',
+      'Solo\'s investors page says Solo does not read filings instead of three zeros, and a filing a year older than the rest is marked as old.',
+      'Solo\'s Smart Money page says there is no headlines feed instead of a Try again that cannot work.',
+      'Your activity no longer links Ticker detail to Today\'s scan; award dates write Sep like Aug and Nov; IPO net income is written as $1.0B like revenue.',
+    ],
+  },
+  {
+    version: '0.440.1',
+    date: '2026-12-17',
+    title: 'What-if tests: the win rate needed now matches your trade',
+    highlights: [
+      'The win rate needed to break even is worked out from your own stop and target: $2,000 at a 6% stop and 14% target needs 30%.',
+      'With no stop or no target there is no figure, rather than 50%.',
+      'Scenario rows say \'at the target\' or \'at the stop\' only when the move is your trade\'s, otherwise \'past\' or \'between them\'.',
+      'A number you type is used straight away, so \'Results still use\' no longer lingers.',
+    ],
+  },
+  {
+    version: '0.440.0',
+    date: '2026-12-17',
+    title: 'Fund backing only from filings Lyra has read',
+    highlights: [
+      'Home, Small companies, the AI and the signal read say a fund backs a company only when a stored SEC filing shows it, and they name the quarter.',
+      'The list of fund moves typed by hand no longer feeds any score, reason or answer.',
+      'With no stored filing, or if the filings cannot be read, no fund backing is claimed.',
+      'Investors reads the newest filing of every manager, so a manager with many filings can no longer push another off the page.',
+    ],
+  },
+  {
     version: '0.439.0',
     date: '2026-12-17',
     title: 'Data and privacy: the new layout',
