@@ -158,7 +158,7 @@ describe('ModelLab', () => {
     renderLab();
     // Default model is Emerging Winner (recommended first run).
     fireEvent.click(screen.getByRole('button', { name: /Run Emerging Winner/ }));
-    expect(screen.getByText(/Emerging Winner running/i)).toBeTruthy();
+    expect(screen.getByText(/Emerging Winner example run - stepping through stages/i)).toBeTruthy();
     expect(
       screen.getByText(/real-v1, trained on real historical outcomes over a survivor-biased backtest corpus/i),
     ).toBeTruthy();

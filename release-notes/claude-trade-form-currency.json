@@ -1,9 +1,0 @@
-{
-  "title": "The trade form names the currency and says what comes off your saved cash before you log",
-  "highlights": [
-    "On the Trade log's form, the price says which currency the name trades in, such as US dollars (US$) for AMD.",
-    "The preview shows the trade in its own currency and, before you confirm, what will come off your saved cash once converted, with the rate and its day.",
-    "If nothing will come off, the form says why first: no cash saved, or no rate. A buy bigger than your saved cash is said before you tap Log trade.",
-    "The logged line names the currency, such as bought 10 AMD at US$100.00, and a trade that left your cash alone says why in the log."
-  ]
-}
