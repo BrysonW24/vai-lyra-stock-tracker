@@ -5,7 +5,7 @@ import { Action, GroupLabel, HeadlineFigure, ListCard, Tag } from '@/components/
 import { OpeningRow, PageHeader, Sheet, TextField } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { companyLine } from '@/lib/group-names';
-import { currencyForSymbol, normaliseSymbol } from '@/lib/symbols';
+import { normaliseSymbol, tradeCurrency } from '@/lib/symbols';
 import { priceAsOf } from '@/lib/price-as-of';
 
 import Link from 'next/link';
@@ -134,7 +134,8 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   const [copied, setCopied] = useState(false);
   const [savedCurrency, setSavedCurrency] = useState(baseCurrency);
   // With none saved, money is in the currency the chosen company is priced in; with no company chosen yet, it has none.
-  const activeCurrency = savedCurrency ?? (symbol ? currencyForSymbol(symbol) : '');
+  const listedIn = symbol ? tradeCurrency(symbol) : '';
+  const activeCurrency = savedCurrency ?? (listedIn === 'unknown' ? '' : listedIn);
   const [audRate, setAudRate] = useState<{ rate: number; session: string } | null>(null);
   useEffect(() => {
     if (activeCurrency.toUpperCase() !== 'AUD') return;
@@ -153,7 +154,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
   }, [activeCurrency]);
   // An edited entry is never replaced by a late rate. A close in a different currency never
   // becomes the account price unless this reader has the corresponding dated conversion.
-  const localCurrency = currencyForSymbol(symbol);
+  const localCurrency = tradeCurrency(symbol);
   const sameCurrency = localCurrency === activeCurrency.toUpperCase();
   const converts = localCurrency === 'USD' && !symbol.includes('.') && activeCurrency.toUpperCase() === 'AUD';
   const initialPrice = !ctx ? '' : sameCurrency ? asMoney(ctx.close) : converts && audRate ? asMoney(ctx.close * audRate.rate) : '';
@@ -403,7 +404,7 @@ export function TradePlanCard({ symbols, emptyWhy, onlySamples, defaultAccountSi
             </span>
             {ctx && (
               <span className="max-w-[45%] break-words text-right">
-                <b className="block font-mono text-sub tabular-nums">{formatCurrency(ctx.close, localCurrency)}</b>
+                <b className="block font-mono text-sub tabular-nums">{localCurrency === 'unknown' ? formatNumber(ctx.close, 2) : formatCurrency(ctx.close, localCurrency)}</b>
                 <span className={`block text-xs ${mark?.stale ? 'text-accent' : 'text-ink-3'}`}>{mark?.label ?? 'scan price'}{mark?.stale ? ' - stale' : ''}</span>
               </span>
             )}
