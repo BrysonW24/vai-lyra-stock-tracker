@@ -199,9 +199,11 @@ export const PRESET_STRATEGIES: Strategy[] = [
   },
 
   {
+    // The id stays as saved; the name says what the rules check. Lyra has no earnings dates for these
+    // names, so a name that said earnings were near was a claim no row could back.
     id: 'earnings-caution',
-    name: 'Earnings Caution',
-    description: 'High score but elevated risk state; avoid until post-earnings clarity.',
+    name: 'High score, flat momentum',
+    description: 'Score 70 or more on a watchlist setup, with RSI moving less than 5 points either way.',
     rules: [
       { field: 'score', operator: 'gte', value: 70 },
       { field: 'status', operator: 'eq', value: 'watchlist_setup' },
