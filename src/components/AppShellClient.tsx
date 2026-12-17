@@ -609,7 +609,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         <div id={VIEW_HINT_SLOT_ID} className={`hidden px-3 sm:block md:px-5 ${daily ? 'xl:hidden' : ''}`} />
 
         {data.generatedFrom === 'demo' && (
-          <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-[11px] text-accent md:px-5">
+          <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-xs text-accent md:px-5">
             <span className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
             <span className="sm:hidden">
               {dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).bannerShort}
