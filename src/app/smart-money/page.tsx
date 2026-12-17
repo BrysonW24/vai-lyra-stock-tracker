@@ -26,7 +26,7 @@ export default async function SmartMoneyPage() {
         {read.status === 'headlines' && (
           <>
             {/* The summary step did not run, so this is not "nothing found": the headlines are shown as they are. */}
-            <Notice headline="Backing events could not be worked out" lines={['Lyra read the latest headlines but could not pick out backing events from them.', 'The headlines are below as they came.']} />
+            <Notice headline="Backing events could not be worked out" lines={['Lyra read the latest headlines but could not pick out backing events from them.', ...(read.headlines.length > 0 ? ['The headlines are below as they came.'] : [])]} />
             {read.headlines.length > 0 ? (
               <>
                 <GroupLabel>Latest headlines</GroupLabel>

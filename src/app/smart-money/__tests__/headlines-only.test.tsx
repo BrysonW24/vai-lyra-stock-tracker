@@ -25,11 +25,13 @@ describe('/smart-money, headlines only', () => {
     const link = screen.getByRole('link', { name: /Rocket Lab wins NASA award/ });
     expect(link.getAttribute('href')).toBe('https://example.com/a');
     expect(link.getAttribute('target')).toBe('_blank');
+    expect(document.body.textContent).toMatch(/headlines are below as they came/);
     expect(document.body.textContent).not.toMatch(/Nothing found|Latest source headlines|summary is unavailable/);
   });
   it('says so when there are no linked headlines either', async () => {
     read.value = { status: 'headlines', readAt: '2026-12-17T10:00:00Z', headlines: [] };
     render(await Page());
     expect(screen.getByText('No headlines to show')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/headlines are below as they came/);
   });
 });
