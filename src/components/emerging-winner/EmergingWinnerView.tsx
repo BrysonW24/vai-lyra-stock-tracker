@@ -212,10 +212,10 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
       )}
 
       <div>
-        <span className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <GroupLabel>Looks like</GroupLabel>
           {references ? <Tag kind="caution">Reference profiles</Tag> : null}
-        </span>
+        </div>
         <dl className="mt-1 space-y-1 text-sub">
           {d.analogues.nearest_winners.length > 0 && (
             <div><dt className="inline font-semibold text-ink">Closest winners: </dt><dd className="inline text-ink-2">{closest(d.analogues.nearest_winners)}</dd></div>
