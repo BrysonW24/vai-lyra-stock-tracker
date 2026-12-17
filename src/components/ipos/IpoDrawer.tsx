@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { writtenDay } from '@/lib/local-day';
-import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel, type IpoCompany } from '@/lib/ipos';
+import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, ipoStatusLabel, offerPriceLabel, type IpoCompany } from '@/lib/ipos';
 import type { IpoSource } from '@/lib/ipos-live';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
@@ -50,9 +50,9 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
       )}
       <div className="flex flex-wrap items-center gap-2">
         <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
-        <span className={`rounded-full border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(status)}`}>{status}</span>
+        <span className={`rounded-full border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(status)}`}>{ipoStatusLabel(status)}</span>
         <span className="rounded-full border border-line-strong bg-panel px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
-        <span className="rounded-full border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">{status === 'recent' ? 'Listed' : 'Expected'} {writtenDay(ipo.ipoDate)}</span>
+        <span className="rounded-full border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">{status === 'unconfirmed' ? `Expected ${writtenDay(ipo.ipoDate)}, not confirmed` : `${status === 'recent' ? 'Listed' : 'Expected'} ${writtenDay(ipo.ipoDate)}`}</span>
       </div>
 
       <p className="text-xs leading-5 text-ink-2">{ipo.description}</p>

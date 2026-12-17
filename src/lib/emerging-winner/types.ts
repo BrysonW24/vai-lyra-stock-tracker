@@ -135,5 +135,15 @@ export interface EmergingWinnerQueue {
   demo: boolean;
   /** Live mode only: the ledger read failed, so `queue` is empty. */
   unavailable?: boolean;
+  /**
+   * Live mode only: there is no run to show, and `queue` is empty. `no_run` = the model has never logged
+   * a run; `unfinished` = none of the recent runs has a complete result (the newest started at `runAt`).
+   * A run with no rows is never read as "ranked nobody": it looks the same as one just started or one
+   * that died, so it counts as unfinished. /emerging-winners says which; the Model Lab reads the
+   * illustrative set on its own.
+   */
+  empty?: { reason: 'no_run' } | { reason: 'unfinished'; runAt: string };
+  /** Live mode only: a newer run (started `runAt`) had no complete result, so this queue is the finished run before it. */
+  passedOver?: { runAt: string };
   note: string;
 }

@@ -654,7 +654,7 @@ class SupabaseRepository:
             return []
         result = (
             self.client.table("ipos")
-            .select("symbol, company_name, ipo_date, exchange, status, valuation_usd_m")
+            .select("symbol, company_name, ipo_date, exchange, status, provider_status, valuation_usd_m")
             .gte("ipo_date", start.isoformat())
             .lte("ipo_date", end.isoformat())
             .limit(100)
