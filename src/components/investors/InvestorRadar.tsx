@@ -71,11 +71,13 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
   // Hand-typed managers keep the "entered by hand" warning; a manager read from the SEC filing does not need it.
   const handTyped = investors.some((inv) => inv.source !== 'sec');
 
-  const newPositions = investors.reduce(
+  // The tiles count official filings only: a position typed by hand is not a filing.
+  const official = investors.filter((inv) => inv.source === 'sec');
+  const newPositions = official.reduce(
     (acc, inv) => acc + inv.moves.filter((m) => m.action === 'new').length,
     0,
   );
-  const smallCapMoves = investors.reduce(
+  const smallCapMoves = official.reduce(
     (acc, inv) => acc + inv.moves.filter((m) => smallCapSet.has(m.symbol)).length,
     0,
   );
@@ -118,7 +120,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
 
       <div className="grid grid-cols-3 gap-1.5">
         {([
-          ['Managers tracked', investors.length, 'text-ink'],
+          ['Filings read', official.length, 'text-ink'],
           ['New positions', newPositions, 'text-positive'],
           ['Small caps held', smallCapMoves, 'text-pending'],
         ] as const).map(([label, count, tone]) => (
@@ -129,9 +131,9 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         ))}
       </div>
 
-      {smallCapMoves === 0 && (
+      {official.length > 0 && smallCapMoves === 0 && (
         <p className="text-xs leading-snug text-ink-2">
-          None of these managers disclosed a small cap in their latest filing, so there is no overlap to show yet. The count is zero, not missing.
+          None of the filings read disclosed a small cap, so there is no overlap to show yet. The count is zero, not missing.
         </p>
       )}
 
@@ -260,7 +262,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         ) : convergence.length > 0 ? (
           <ListCard title="Held by several" label="Held by several managers">
             {convergence.map(({ symbol, count, name }) => (
-              <PlainRow key={symbol} name={symbol} second={name || undefined} value={`${count} of ${sameQuarter.length}`} />
+              <PlainRow key={symbol} name={symbol} second={name || undefined} value={`${count} of ${withPositions}`} />
             ))}
           </ListCard>
         ) : withPositions < 2 ? (
@@ -270,7 +272,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         )}
         <p className="text-xs text-ink-3">{sameQuarter.length} of {investors.length} filings read.</p>
         {olderCount > 0 && (
-          <p className="text-xs text-ink-3">{olderCount} {olderCount === 1 ? 'manager is' : 'managers are'} on an older quarter and left out.</p>
+          <p className="text-xs text-ink-3">{olderCount} {olderCount === 1 ? 'manager is' : 'managers are'} on a different quarter and left out.</p>
         )}
         <p className="text-xs text-ink-3">A report can include a sale.</p>
       </div>

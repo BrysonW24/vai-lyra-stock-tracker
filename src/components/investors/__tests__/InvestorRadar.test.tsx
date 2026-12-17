@@ -36,7 +36,7 @@ describe('InvestorRadar', () => {
       read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'exit' }]),
     ];
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={['BBB']} />);
-    expect(tile('Managers tracked')).toBe('2');
+    expect(tile('Filings read')).toBe('2');
     expect(tile('New positions')).toBe('1');
     expect(tile('Small caps held')).toBe('1');
     expect(screen.getByText('2 of 2')).toBeTruthy();
@@ -148,7 +148,7 @@ describe('InvestorRadar - Held by several counts only filings read for the same 
     expect(screen.getByText('Quarter to 30 Sep 2026')).toBeTruthy();
     expect(screen.getByText('2 of 2')).toBeTruthy();
     expect(screen.getByText('2 of 4 filings read.')).toBeTruthy();
-    expect(screen.getByText('1 manager is on an older quarter and left out.')).toBeTruthy();
+    expect(screen.getByText('1 manager is on a different quarter and left out.')).toBeTruthy();
   });
 
   it('labels a hand-typed manager with when it was entered', () => {
@@ -171,5 +171,17 @@ describe('InvestorRadar - Held by several counts only filings read for the same 
   it('says it cannot compare when only one filing was read for the quarter', () => {
     rows([shared('a'), shared('b', '2026-06-30')]);
     expect(screen.getByText('Not enough filings to compare')).toBeTruthy();
+  });
+
+  it('counts a row\'s M from filings that listed positions, not every filing read', () => {
+    rows([shared('a'), shared('b'), read('c', [])]);
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+  });
+
+  it('counts the tiles from official filings only, never from hand-typed entries', () => {
+    const typed = { ...manager('typed', [{ symbol: 'ZZZ', name: 'Z', action: 'new' }]), source: 'hand-typed' as const };
+    rows([read('a', [{ symbol: 'AAA', name: 'A', action: 'new' }]), typed]);
+    expect(tile('Filings read')).toBe('1');
+    expect(tile('New positions')).toBe('1');
   });
 });
