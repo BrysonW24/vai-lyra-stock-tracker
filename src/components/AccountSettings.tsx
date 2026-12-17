@@ -33,7 +33,7 @@ import { NotificationsSetup } from '@/components/NotificationsSetup';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
-import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
+import { OWN_KEY_ID, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
 import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { NAME_MAX, emailProblem, nameProblem } from '@/components/forms/checks';
@@ -122,6 +122,14 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   // first for the provider they have selected.
   const freeAnswers = !ai.apiKey?.trim() && whoAnswers(aiStatus, ai.provider) === 'free';
   const effectiveHosted = hostedAvailable ?? !soloMode;
+  // Home's Ask card links here with #own-key: open the Advanced fold so the key box is on screen.
+  useEffect(() => {
+    if (window.location.hash !== `#${OWN_KEY_ID}`) return;
+    const fold = document.getElementById(OWN_KEY_ID);
+    if (!(fold instanceof HTMLDetailsElement)) return;
+    fold.open = true;
+    fold.scrollIntoView?.({ block: 'start' });
+  }, [section, hostedAvailable]);
   const aiHosting = aiHostingCopy(effectiveHosted, freeAnswers);
   const sectionHeader =
     section === 'ai'
@@ -519,7 +527,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             </li>
 
             <li>
-              <details className="group" open={!effectiveHosted || undefined}>
+              <details id={OWN_KEY_ID} className="group" open={!effectiveHosted || undefined}>
                 <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
                   <IconTile icon={KeyRound} group="desk" row />
                   <span className="min-w-0 flex-1">

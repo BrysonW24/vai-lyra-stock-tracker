@@ -52,4 +52,13 @@ describe('AI layout', () => {
     expect(window.localStorage.getItem('lyra.interest.v1')).toBeNull();
     expect(screen.getByRole('link', { name: /Practice account/ }).getAttribute('href')).toBe('/paper-bot');
   });
+
+  it('opens the Advanced fold when the page is reached by Home\'s #own-key link, hosted model or not', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, hostedAvailable: true, freeAvailable: false, authenticated: true, answersFrom: 'hosted' })));
+    window.location.hash = '#own-key';
+    await page();
+    const fold = document.getElementById('own-key') as HTMLDetailsElement;
+    expect(fold.open).toBe(true);
+    window.location.hash = '';
+  });
 });

@@ -43,15 +43,38 @@ describe('Ask Lyra', () => {
     expect(askCostLines({ free: false, hosted: false }).join(' ')).toContain('your own key');
   });
 
-  it('opens Ask from its one button', () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => null })));
+  it('opens Ask from its button', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ ok: true, hostedAvailable: true, freeAvailable: false, authenticated: true, answersFrom: 'hosted' }) })));
     const heard = vi.fn();
     window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
     render(<SimpleAsk />);
+    await act(async () => {});
     fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra' }));
     window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
     expect(heard).toHaveBeenCalledTimes(1);
     expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toBe('chat');
+  });
+});
+
+describe('Ask Lyra - the way to a key', () => {
+  const status = (facts: object) => vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => facts })));
+
+  it('offers a quiet link to the own-key fold beside the Ask button when an answer is on offer', async () => {
+    status({ ok: true, hostedAvailable: true, freeAvailable: false, authenticated: true, answersFrom: 'hosted' });
+    render(<SimpleAsk />);
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Ask Lyra' })).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Use your own key' });
+    expect(link.getAttribute('href')).toBe('/account/ai#own-key');
+    expect(link.className).toContain('min-h-11');
+  });
+
+  it('makes the key link the card button when neither the free nor the hosted model is there', async () => {
+    status({ ok: true, hostedAvailable: false, freeAvailable: false, authenticated: false, answersFrom: 'none' });
+    render(<SimpleAsk />);
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: 'Ask Lyra' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Add your own key' }).getAttribute('href')).toBe('/account/ai#own-key');
   });
 });
 

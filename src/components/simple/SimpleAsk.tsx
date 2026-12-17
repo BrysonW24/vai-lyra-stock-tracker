@@ -5,7 +5,7 @@ import { Sparkles } from 'lucide-react';
 import { Action } from '@/components/ScreenKit';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { loadAi } from '@/lib/account';
-import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
+import { OWN_KEY_HREF, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
 import { openLauncher } from '@/lib/launcher-events';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -35,14 +35,23 @@ export function SimpleAsk() {
       alive = false;
     };
   }, []);
-  const lines = askCostLines({ free, hosted: hosted ?? isSupabaseConfigured() });
+  const canAnswer = free || (hosted ?? isSupabaseConfigured());
+  const lines = askCostLines({ free, hosted: canAnswer });
   return (
     <SimpleSection title="Ask Lyra" icon={Sparkles} group="research" sub="About any name or your book">
       <p className="text-sm leading-snug text-ink-3" data-ask-cost>
         {lines.map((line) => <span className="block" key={line}>{line}</span>)}
       </p>
-      <div className="mt-2 pb-1">
-        <Action quiet onClick={() => openLauncher('chat')}>Ask Lyra</Action>
+      <div className="mt-2 flex flex-wrap items-center gap-2 pb-1">
+        {canAnswer ? (
+          <>
+            <Action quiet onClick={() => openLauncher('chat')}>Ask Lyra</Action>
+            <Action quiet href={OWN_KEY_HREF} className="border-transparent bg-transparent">Use your own key</Action>
+          </>
+        ) : (
+          // Ask cannot answer without a key, so the way to add one is the card's button.
+          <Action href={OWN_KEY_HREF}>Add your own key</Action>
+        )}
       </div>
     </SimpleSection>
   );
