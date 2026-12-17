@@ -6,12 +6,15 @@ const db = vi.hoisted(() => ({
   user: 'test-owner' as string | null,
   rows: [] as Record<string, unknown>[],
   failing: false,
+  /** The account's saved alert preferences, or null for an account with none yet. */
+  saved: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null } }) },
     from: (table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.saved, error: null }) }) }),
       upsert: async (row: Record<string, unknown>) => {
         if (table === 'user_alert_preferences') db.rows.push(row);
         return { error: table === 'user_alert_preferences' && db.failing ? { message: 'write refused' } : null };
@@ -28,7 +31,7 @@ const namesOnly = { firstAlerts: true, alerts: {
   strongSetupAlerts: false, portfolioRiskAlerts: true, watchlistTriggerAlerts: true,
 } };
 
-beforeEach(() => { db.rows.length = 0; db.user = 'test-owner'; db.failing = false; });
+beforeEach(() => { db.rows.length = 0; db.user = 'test-owner'; db.failing = false; db.saved = null; });
 
 describe('short setup answers', () => {
   it('saves a name-only choice in one write under the signed-in user, preserving unasked settings', async () => {

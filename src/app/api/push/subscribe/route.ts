@@ -52,7 +52,8 @@ export async function POST(request: NextRequest) {
           p256dh,
           auth,
           user_agent: request.headers.get('user-agent'),
-          platform: body.platform ?? null,
+          // Kept as saved when the request names none.
+          ...(typeof body.platform === 'string' && body.platform ? { platform: body.platform } : {}),
           is_active: true,
           failure_count: 0,
           disabled_at: null,
