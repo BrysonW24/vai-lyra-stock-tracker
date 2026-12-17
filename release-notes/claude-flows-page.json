@@ -1,0 +1,9 @@
+{
+  "title": "Insiders and expansion, redrawn",
+  "highlights": [
+    "Insider trades are grouped into this week and earlier.",
+    "Each trade says whether an insider bought or sold, and names the company and its industry where the scan knows them.",
+    "The count sits in a card, and the source line names SEC Form 4 and when Lyra scanned it.",
+    "When the records do not load, the page says so in red, with a full-width Try again button."
+  ]
+}
