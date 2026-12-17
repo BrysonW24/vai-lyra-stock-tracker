@@ -97,9 +97,11 @@ function round2(n: number): number {
 /** A figure in US$ millions written the way the revenue line is: $3.3B from a thousand up, $850M below, a minus sign for a loss. */
 export function usdMillionsWords(usdM: number): string {
   if (!Number.isFinite(usdM)) return '-';
-  const sign = usdM < 0 ? '-' : '';
   const n = Math.abs(usdM);
-  return n >= 1000 ? `${sign}$${(n / 1000).toFixed(1)}B` : `${sign}$${Math.round(n)}M`;
+  const whole = Math.round(n);
+  // Round first, then pick the unit: 999.6 is $1.0B, not "$1000M"; and -0.4 is $0M, not "-$0M".
+  if (whole >= 1000) return `${usdM < 0 ? '-' : ''}$${(n / 1000).toFixed(1)}B`;
+  return `${usdM < 0 && whole > 0 ? '-' : ''}$${whole}M`;
 }
 
 /** True when at least one real figure (revenue, its growth, or whether it is profitable) is known to base a scenario on. */

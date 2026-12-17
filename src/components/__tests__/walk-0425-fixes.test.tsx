@@ -69,3 +69,12 @@ describe('the band says what it is', () => {
     expect(SCENARIO_BAND_WORDS).toBe('A fixed band around the offer price, moved a little by growth and profit. Not a forecast.');
   });
 });
+
+describe('usdMillionsWords rounds before it picks a unit', () => {
+  it('999.6 is $1.0B and -0.4 has no minus', () => {
+    expect(usdMillionsWords(999.6)).toBe('$1.0B');
+    expect(usdMillionsWords(-0.4)).toBe('$0M');
+    expect(usdMillionsWords(-999.6)).toBe('-$1.0B');
+    expect(usdMillionsWords(0)).toBe('$0M');
+  });
+});
