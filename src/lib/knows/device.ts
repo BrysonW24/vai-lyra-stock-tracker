@@ -1,5 +1,5 @@
 /** The same sections, built from what this browser holds - and the erasing of them. */
-import { loadAi, loadProfile, DEFAULT_PROFILE } from '@/lib/account';
+import { loadAi, loadProfile } from '@/lib/account';
 import { loadAlertPrefs } from '@/lib/alert-prefs';
 import { loadDevicePlans } from '@/lib/holding-plans';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
@@ -34,7 +34,7 @@ export function deviceSections(): KnowsSection[] {
     setupSection(
       {
         displayName: account?.displayName,
-        baseCurrency: summary?.capital?.baseCurrency ?? (account && account.baseCurrency !== DEFAULT_PROFILE.baseCurrency ? account.baseCurrency : null),
+        baseCurrency: summary?.capital?.baseCurrency ?? (account && account.baseCurrency && account.baseCurrency !== 'AUD' ? account.baseCurrency : null),
         tradedBefore: summary?.tradedBefore,
         experienceLevel: summary?.experienceLevel,
         riskComfort: summary?.riskComfort,

@@ -1,8 +1,5 @@
 import { bookTotals } from '@/lib/portfolio-totals';
-import { AsOfMark } from '@/components/tickers/AsOfMark';
-import Link from 'next/link';
 import { Suspense } from 'react';
-import { ArrowUpRight } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
@@ -22,10 +19,7 @@ import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { MacroContextStrip } from '@/components/MacroContextStrip';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
 import { Insight } from '@/components/Insight';
-import { MetricStrip } from '@/components/MetricStrip';
-import { SignalTable } from '@/components/SignalTable';
-import { HomeResearchFigureSource } from '@/components/HomeResearchFigureSource';
-import { StatusBadge } from '@/components/StatusBadge';
+import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
 import { LocalContextBar } from '@/components/LocalContextBar';
@@ -42,10 +36,7 @@ import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
-import { loadTwinAffinity } from '@/lib/twin/repo';
-import { applyAffinityTiebreak, affinityFor } from '@/lib/twin/ranking';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
-import { formatNumber, formatPercent, toneClass, trendArrow } from '@/lib/format';
 import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
@@ -57,13 +48,13 @@ import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/S
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
-import { byScoreDesc, changeText, knownScores, scoreText } from '@/lib/score-words';
+import { knownScores } from '@/lib/score-words';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
 const NEEDS_DASHBOARD = new Set([
-  'goal-cockpit', 'metrics', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals',
-  'watchlist', 'compact-feed', 'strongest', 'gov-caps',
+  'goal-cockpit', 'scores', 'daily-brief', 'next-best', 'prime', 'holdings', 'signals',
+  'watchlist', 'gov-caps',
 ]);
 
 /**
@@ -84,13 +75,12 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   );
   // These reads are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx, account] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, constraints, calendar, intel, user, fx, account] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
     getSetupStatus(),
     getPaperAccountSummaryAuthAware(),
-    loadTwinAffinity().catch(() => null),
     getUserConstraints().catch(() => null),
     // Live calendar feeds the countdown hero (RBA/FOMC/IPO/earnings). Degrades to the
     // sample set inside getCalendarEventsLive; a hard failure just means no live moments.
@@ -157,17 +147,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const intelIsLive = intel?.source === 'live';
   const orientationNews = intelIsLive || data.mode === 'demo' ? (intel?.feed ?? []) : [];
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
-  // Strongest setups: real strong_setup rows when they exist; otherwise fall back to
-  // the top-scored names so the table is never blank (labelled honestly below).
-  const trueStrong = data.signals.filter((signal) => signal.status === 'strong_setup');
-  const hasStrong = trueStrong.length > 0;
-  const strongBase = hasStrong ? trueStrong.slice(0, 5) : [...data.signals].sort(byScoreDesc).slice(0, 5);
-  // Twin-affinity tiebreak: reorders ONLY equal-score names toward the user's interests. The score
-  // still gates - a lower-scored name can never jump a higher one - and nothing is hidden (anti-bubble).
-  const strongSignals = twinAffinity
-    ? applyAffinityTiebreak(strongBase, (s) => s.score ?? Number.NEGATIVE_INFINITY, (s) => affinityFor(s.symbol, twinAffinity))
-    : strongBase;
-
   const calm = new Map(
     homeWidgets({
       data,
@@ -203,7 +182,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} /></> },
-    { id: 'metrics', node: <MetricStrip data={data} /> },
+    { id: 'scores', node: <SimpleScores data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
     { id: 'ai-offer', node: <AiOfferCard /> },
     { id: 'insight', node: <Insight /> },
@@ -218,103 +197,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'signals', node: <SignalEventsPanel signals={data.signals} /> },
     { id: 'catalysts', node: <CatalystRadar /> },
     { id: 'watchlist', node: <SimpleNearLevels rows={data.watchlist} sample={data.mode === 'demo'} /> },
-    {
-      id: 'compact-feed',
-      node: (
-        <Suspense fallback={<div className="terminal-panel rounded-panel p-4 text-sm text-ink-3">Loading compact ticker feed...</div>}>
-          <SignalTable
-            signals={data.signals.slice(0, 5)}
-            compact
-            portfolioSymbols={data.portfolio.map((holding) => holding.symbol)}
-            watchlistSymbols={data.watchlist.map((item) => item.symbol)}
-            title="Compact ticker feed"
-            pilotLine={false}
-          />
-        </Suspense>
-      ),
-    },
-    {
-      id: 'strongest',
-      node: (
-        <section className="terminal-panel overflow-hidden rounded-panel">
-          <div className="flex items-center justify-between border-b border-line px-3 py-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{hasStrong ? 'Strongest setups' : 'Highest scores'}</p>
-              <p className="mt-0.5 font-mono text-[10px] text-ink-2">
-                {hasStrong ? 'Ranked backend signal outputs' : 'No strong setups right now. These are the highest-scored radar names, not strong setups'}
-              </p>
-            </div>
-            <Link href="/radar" className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink">
-              Radar <ArrowUpRight size={12} />
-            </Link>
-          </div>
-          {/* Mobile cards - this was the one table in the app with no card fallback,
-              forcing sideways scrolling at 375px. Mirrors the SignalTable card shape. */}
-          <div className="divide-y divide-line md:hidden">
-            {strongSignals.map((signal) => (
-              <div className="flex items-center gap-1 px-3 py-2.5" key={signal.symbol}>
-              <Link href={`/tickers/${signal.symbol}`} className="block min-w-0 flex-1" prefetch={false}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-sm font-semibold text-ink">{signal.symbol}</span>
-                      <StatusBadge status={signal.status} signal={signal} />
-                    </div>
-                    <p className="mt-0.5 truncate font-mono text-[10px] text-ink-2">
-                      RSI {formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)} | Hist {formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)} | Vol {formatNumber(signal.volumeRatio, 2)}x | Low {formatPercent(signal.distanceFromLow)}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right font-mono">
-                    <p className="text-base font-semibold leading-none text-ink">{scoreText(signal.score)}</p>
-                    <p className={`text-[11px] ${toneClass(signal.scoreDelta)}`}>{changeText(signal.scoreDelta, signal.score)}</p>
-                    <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block" />
-                  </div>
-                </div>
-              </Link>
-              <HomeResearchFigureSource signal={signal} solo={soloMode} large />
-              </div>
-            ))}
-          </div>
-          <div className="no-scrollbar hidden overflow-x-auto md:block">
-            <table className="min-w-[640px] text-left text-xs md:min-w-full">
-              <thead className="bg-chrome font-mono uppercase text-ink-3">
-                <tr>
-                  <th className="px-3 py-2">Ticker</th>
-                  <th className="px-3 py-2">Score</th>
-                  <th className="px-3 py-2">Delta</th>
-                  <th className="px-3 py-2">RSI</th>
-                  <th className="px-3 py-2">Hist</th>
-                  <th className="px-3 py-2">Vol</th>
-                  <th className="px-3 py-2">Low</th>
-                  <th className="px-3 py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {strongSignals.map((signal) => (
-                  <tr className="font-mono text-ink-title hover:bg-line/30" key={signal.symbol}>
-                    <td className="px-3 py-2 font-semibold text-ink">
-                      <Link href={`/tickers/${signal.symbol}`} className="inline-flex items-center gap-1">
-                        {signal.symbol} <ArrowUpRight size={11} />
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-base font-semibold">
-                      {scoreText(signal.score)}
-                      <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" />
-                    </td>
-                    <td className={`px-3 py-2 ${toneClass(signal.scoreDelta)}`}><span className="inline-flex items-center gap-1">{changeText(signal.scoreDelta, signal.score)} <HomeResearchFigureSource signal={signal} solo={soloMode} /></span></td>
-                    <td className="px-3 py-2">{formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)}</td>
-                    <td className="px-3 py-2">{formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)}</td>
-                    <td className="px-3 py-2">{formatNumber(signal.volumeRatio, 2)}x</td>
-                    <td className="px-3 py-2">{formatPercent(signal.distanceFromLow)}</td>
-                    <td className="px-3 py-2"><StatusBadge status={signal.status} signal={signal} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ),
-    },
   ];
 
   const setupWidget = calmWidget('setup');
