@@ -57,7 +57,9 @@ function Section({
   detail?: ReactNode;
 }) {
   return (
-    <details name={GROUP_NAME} className="group border-b border-line last:border-b-0">
+    // A browser may open the row a link points at before React loads, so `open` can differ from the
+    // server's HTML; that is expected, not a fault.
+    <details name={GROUP_NAME} className="group border-b border-line last:border-b-0" suppressHydrationWarning>
       <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-1.5 [&::-webkit-details-marker]:hidden">
         <IconTile icon={icon} group={group} row />
         <span className="flex min-w-0 flex-1 flex-col justify-center">
