@@ -860,6 +860,11 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
   if (capExcluded > 0) {
     notes.push(`${band.label} band (${band.hint}): ${nf(capExcluded)} name${capExcluded === 1 ? '' : 's'} excluded (out of band or market cap not sourced).`);
   }
+  // "Surfaced" is the engine's own rule: not stopped by a risk gate. It is not a quality bar, so the weak ones are named.
+  const weakListed = results.filter((r) => r.tone === 'weak').length;
+  if (weakListed > 0) {
+    notes.push(`Surfaced means no risk gate blocked a name, not that its result is strong: ${nf(weakListed)} of the ${nf(results.length)} listed rate weak, under 40 of 100.`);
+  }
   if (focusLabels.length) {
     notes.push(`Ranked by your focus domains: ${focusLabels.join(', ')} - names strongest in these rise, others sink.`);
   }
@@ -870,7 +875,7 @@ function buildEwRun(config: LabConfig, data: RunData): RunResult {
     summary: {
       reviewed: considered.length,
       passed: nonBlocked,
-      surfaced: results.length,
+      surfaced: results.filter((r) => !r.ew?.risk.blocked).length,
       universeLabel: model.universeNote,
       illustrative: true,
       version: data.ew.engine_version || model.version,
