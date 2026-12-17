@@ -50,9 +50,6 @@ const SCREEN_HEADING = 'text-figure font-bold leading-[1.1] tracking-[-0.02em] t
 const CHIP = 'inline-flex min-h-11 items-center rounded-full border px-4 text-sm';
 const CHIP_ON = `${CHIP} border-transparent bg-blue-tint font-semibold text-blue-info`;
 const CHIP_OFF = `${CHIP} border-line-strong bg-panel text-ink-2`;
-/** The kit's primary block Action, drawn here because a button that waits needs aria-disabled and its reason. */
-const PRIMARY_BLOCK =
-  'flex min-h-[52px] w-full items-center justify-center gap-[6px] rounded-control bg-[image:var(--lyra-brand-gradient)] px-[16px] py-[6px] text-center text-body font-semibold leading-tight text-[color:var(--lyra-on-brand)] transition hover:brightness-105 disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
 const GROUP_LABEL = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3';
 
 /**
@@ -245,15 +242,9 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
     </p>
   ) : null;
   const submitButton = (words: string) => (
-    <button
-      type="submit"
-      className={PRIMARY_BLOCK}
-      disabled={busy}
-      aria-disabled={!available}
-      aria-describedby={!available ? 'subscribe-off-why' : undefined}
-    >
+    <Action block type="submit" disabled={busy} waits={!available ? 'subscribe-off-why' : undefined}>
       {busy ? 'One moment...' : words} <ArrowRight aria-hidden size={16} />
-    </button>
+    </Action>
   );
 
   if (screen === 'opening') {
@@ -280,9 +271,9 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         <div className="mt-auto flex flex-col gap-2">
           {!available ? (
             <>
-              <button type="button" aria-disabled="true" aria-describedby="subscribe-off-why" className={PRIMARY_BLOCK}>
+              <Action block waits="subscribe-off-why">
                 Get the briefing
-              </button>
+              </Action>
               {offWhy}
             </>
           ) : !live && email ? (
