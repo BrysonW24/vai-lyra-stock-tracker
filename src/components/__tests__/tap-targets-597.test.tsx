@@ -98,7 +98,7 @@ describe('the header at 768 reaches 44px on touch', () => {
     render(<ViewModeToggle mode="simple" />);
     const pair = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'));
     expect(pair.map((button) => button.textContent?.trim())).toEqual(['Simple', 'Full']);
-    for (const button of pair) expect(Array.from(button.classList)).toContain('max-sm:min-h-11');
+    for (const button of pair) expect(Array.from(button.classList)).toContain('min-h-11');
   });
 
   it('the account button', () => {

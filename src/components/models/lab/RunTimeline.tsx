@@ -202,20 +202,20 @@ export function RunTimeline({
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-ink-title">{run.summary.illustrative ? 'Run · sample set' : 'Model execution'}</h2>
           {idle ? (
-            <span className="rounded-full bg-ink/10 px-2 py-0.5 text-[10px] font-medium text-ink-3">Idle</span>
+            <span className="rounded-full bg-ink/10 px-2 py-0.5 text-xs font-medium text-ink-3">Idle</span>
           ) : finished ? (
-            <span className="rounded-full bg-positive-tint px-2 py-0.5 text-[10px] font-medium text-positive ring-1 ring-positive/30">
+            <span className="rounded-full bg-positive-tint px-2 py-0.5 text-xs font-medium text-positive ring-1 ring-positive/30">
               Complete
             </span>
           ) : (
-            <span className="flex items-center gap-1 rounded-full bg-positive-tint px-2 py-0.5 text-[10px] font-medium text-positive ring-1 ring-positive/30">
+            <span className="flex items-center gap-1 rounded-full bg-positive-tint px-2 py-0.5 text-xs font-medium text-positive ring-1 ring-positive/30">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-positive" /> Replaying
             </span>
           )}
-          {active ? <span className="font-mono text-[11px] tabular-nums text-ink-3">replay {(elapsed / 1000).toFixed(1)}s</span> : null}
+          {active ? <span className="font-mono text-xs tabular-nums text-ink-3">replay {(elapsed / 1000).toFixed(1)}s</span> : null}
         </div>
         <div className="glass-well rounded-xl px-3 py-1.5 text-right">
-          <div className="text-[9px] uppercase tracking-wide text-ink-3">Universe</div>
+          <div className="text-xs uppercase tracking-wide text-ink-3">Universe</div>
           <div className="text-[13px] font-semibold tabular-nums text-ink-title">
             {reviewed == null ? '-' : `${nf(reviewed)} ${reviewed === 1 ? 'company' : 'companies'}`}
           </div>
@@ -223,7 +223,7 @@ export function RunTimeline({
       </div>
 
       <p className="mt-1.5 text-[12px] text-ink-2">{subtitle}</p>
-      <p className="mt-1 text-[11px] leading-relaxed text-ink-3">{caption}</p>
+      <p className="mt-1 text-xs leading-relaxed text-ink-3">{caption}</p>
 
       {/* Stage stepper */}
       <ol className="mt-4 space-y-1">
@@ -250,17 +250,17 @@ export function RunTimeline({
 
       {/* Footer */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/5 pt-2.5">
-        <p className="min-w-0 break-words text-[11px] text-ink-3">
+        <p className="min-w-0 break-words text-xs text-ink-3">
           {idle || !runId || !startedAt ? (
             'No run yet.'
           ) : (
             <>
               Started {timeAgo(startedAt, now)} · Run ID:{' '}
-              <span className="font-mono text-[10px] text-ink-3" title={runId}>
+              <span className="font-mono text-xs text-ink-3" title={runId}>
                 {runId.slice(0, 8)}
               </span>
               {' · '}
-              <span className="font-mono text-[10px] text-ink-dim">{run.summary.version}</span>
+              <span className="font-mono text-xs text-ink-dim">{run.summary.version}</span>
             </>
           )}
         </p>
@@ -268,7 +268,7 @@ export function RunTimeline({
           <button
             type="button"
             onClick={() => setAllLogsOpen((v) => !v)}
-            className="shrink-0 text-[11px] font-medium text-blue-info transition hover:text-blue-info"
+            className="inline-flex min-h-11 shrink-0 items-center text-xs font-medium text-blue-info transition hover:text-blue-info"
           >
             {allLogsOpen ? 'Hide run log' : 'View run log'}
           </button>
@@ -284,7 +284,7 @@ function StatCell({ label, value, tone }: { label: string; value: number | null;
       <div className={`text-lg font-bold tabular-nums ${value == null ? 'text-ink-dim' : tone === 'emerald' ? 'text-positive' : 'text-ink-title'}`}>
         {value == null ? '-' : nf(value)}
       </div>
-      <div className="break-words text-[9px] uppercase tracking-wide text-ink-3">{label}</div>
+      <div className="break-words text-xs uppercase tracking-wide text-ink-3">{label}</div>
     </div>
   );
 }
@@ -333,7 +333,7 @@ function StageRow({
         onClick={() => { if (revealed) onToggle(); }}
         aria-disabled={!revealed}
         aria-describedby={!revealed ? statusId : undefined}
-        className="flex w-full items-center gap-3 px-3 py-2 text-left aria-disabled:cursor-default"
+        className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left aria-disabled:cursor-default"
       >
         <span className="flex h-5 w-5 shrink-0 items-center justify-center">
           <StageDot state={state} />
@@ -342,14 +342,14 @@ function StageRow({
           <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{n} {stage.label}</span>
           <span
             id={statusId}
-            className={`block text-[10px] ${
+            className={`block text-xs ${
               state === 'running' ? 'text-blue-info' : state === 'warning' ? 'text-accent' : state === 'complete' ? 'text-positive' : 'text-ink-dim'
             }`}
           >
             {statusLine}
           </span>
         </span>
-        <span className="hidden max-w-[45%] shrink-0 break-words text-right text-[11px] tabular-nums text-ink-3 sm:block">
+        <span className="hidden max-w-[45%] shrink-0 break-words text-right text-xs tabular-nums text-ink-3 sm:block">
           {revealed ? stage.output : '-'}
         </span>
         {revealed ? (
@@ -358,13 +358,13 @@ function StageRow({
       </button>
       {open && revealed ? (
         <div className="border-t border-ink/5 px-3 py-2 pl-11">
-          <p className="text-[11px] text-ink-2 sm:hidden">{stage.output}</p>
+          <p className="text-xs text-ink-2 sm:hidden">{stage.output}</p>
           {stage.logs && stage.logs.length ? (
             <>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-ink-dim">What this step did</p>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-ink-dim">What this step did</p>
               <ul className="mt-1 space-y-0.5">
                 {stage.logs.map((l, i) => (
-                  <li key={i} className="flex gap-1.5 text-[11px] leading-relaxed text-ink-2">
+                  <li key={i} className="flex gap-1.5 text-xs leading-relaxed text-ink-2">
                     <span className="text-ink-dim">·</span>
                     <span>{l}</span>
                   </li>
@@ -372,10 +372,10 @@ function StageRow({
               </ul>
             </>
           ) : null}
-          <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-ink-dim">Sources used</p>
+          <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-ink-dim">Sources used</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {stage.sources.map((src) => (
-              <span key={src} className="rounded-md bg-ink/[0.04] px-1.5 py-0.5 text-[11px] text-ink-2">
+              <span key={src} className="rounded-md bg-ink/[0.04] px-1.5 py-0.5 text-xs text-ink-2">
                 {src}
               </span>
             ))}

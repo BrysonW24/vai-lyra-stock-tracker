@@ -47,13 +47,13 @@ export function FigureSource({ id, asOf, sample = false, label, sourceText, fixe
       <span className={`${fixed ? 'z-[55]' : 'z-40'} fixed inset-0`} onClick={() => setOpen(false)} aria-hidden />
       <span role="note" className={`${fixed ? 'fixed left-1/2 top-1/2 z-[60] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2' : 'absolute right-0 top-5 z-50'} block w-64 rounded-cell border border-line-strong bg-chrome p-2.5 text-left font-sans normal-case tracking-normal shadow-2xl`}>
         {sample ? (
-          <span className="block text-[11px] leading-snug text-ink-2">Sample figure: not read from a market source.</span>
+          <span className="block text-xs leading-snug text-ink-2">Sample figure: not read from a market source.</span>
         ) : (
           <>
-            <span className="block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Source.</span> {text.source}</span>
-            <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">How.</span> {text.how}</span>
-            <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Age.</span> {text.age}</span>
-            {asOf ? <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Data time.</span> {relativeTime(asOf)}</span> : null}
+            <span className="block text-xs leading-snug text-ink-2"><span className="font-semibold text-ink">Source.</span> {text.source}</span>
+            <span className="mt-1 block text-xs leading-snug text-ink-2"><span className="font-semibold text-ink">How.</span> {text.how}</span>
+            <span className="mt-1 block text-xs leading-snug text-ink-2"><span className="font-semibold text-ink">Age.</span> {text.age}</span>
+            {asOf ? <span className="mt-1 block text-xs leading-snug text-ink-2"><span className="font-semibold text-ink">Data time.</span> {relativeTime(asOf)}</span> : null}
           </>
         )}
       </span>
