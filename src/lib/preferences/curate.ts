@@ -3,7 +3,7 @@
  * first, then their chosen subjects and sizes, then what code noticed, then the rest; the original
  * order holds inside each group. A chosen size with nothing in it is said, never filled.
  */
-import { CAP_TIERS, hasPicks, type CapTier, type PreferenceProfile } from './profile';
+import { SIZE_TICKS, hasPicks, type CapTier, type PreferenceProfile } from './profile';
 
 export interface CurableItem {
   id: string;
@@ -33,7 +33,7 @@ export interface Curated<T extends CurableItem> {
 
 const RANK: Record<Match, number> = { holding: 3, subject: 2, size: 2, noticed: 1 };
 const rank = (matches: Match[]): number => matches.reduce((best, match) => Math.max(best, RANK[match]), 0);
-const sizeWords = (tier: CapTier) => `${CAP_TIERS.find((entry) => entry.id === tier)!.label.toLowerCase()} companies`;
+const sizeWords = (tier: CapTier) => `${SIZE_TICKS.find((entry) => entry.id === tier)!.label.toLowerCase()} companies`;
 
 export function curate<T extends CurableItem>(items: T[], profile: PreferenceProfile, sizeOf: SizeOf): Curated<T> {
   const holdings = new Set(profile.holdings);
@@ -63,7 +63,7 @@ export function curate<T extends CurableItem>(items: T[], profile: PreferencePro
   const kept = profile.detail === 'short' && hasPicks(profile) ? (matched.length > 0 ? matched : ordered.slice(0, 1)) : ordered;
   const shown = kept.map((entry) => entry.item);
   const picked = shown.filter((item) => (matches.get(item.id) ?? []).some((match) => match !== 'noticed')).length;
-  const emptyTiers = profile.capTiers.filter((tier) => !seenTiers.has(tier));
+  const emptyTiers = profile.capTiers.filter((tier) => tier !== 'penny' && !seenTiers.has(tier));
   const leftOut = items.length - shown.length;
 
   const parts: string[] = [];

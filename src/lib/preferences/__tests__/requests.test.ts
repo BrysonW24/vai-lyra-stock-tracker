@@ -5,7 +5,7 @@ describe('/tickers', () => {
   it('takes tickers with exchange suffixes and company sizes in words', () => {
     expect(parseTickerRequest('BHP.AX, $sofi BRK.B and more penny stocks, small caps')).toEqual({
       symbols: ['BHP.AX', 'SOFI', 'BRK.B'],
-      tiers: ['micro', 'small'],
+      tiers: ['penny', 'small'],
       rejected: [],
     });
   });

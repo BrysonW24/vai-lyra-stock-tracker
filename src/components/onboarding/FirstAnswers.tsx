@@ -11,7 +11,7 @@ import {
 import { Action, IconTile } from '@/components/ScreenKit';
 import { StepHeader } from '@/components/ScreenKitForms';
 import { OnboardingChannels } from '@/components/notifications/OnboardingChannels';
-import { CAP_TIERS } from '@/lib/preferences/profile';
+import { SIZE_TICKS } from '@/lib/preferences/profile';
 import { DEFAULT_WATCHLIST_ALERT_PCTS, type OnboardingState as Setup, type OperatorProfile } from '@/lib/onboarding';
 import type { Beat } from '@/lib/onboarding-beat';
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
@@ -65,7 +65,7 @@ function RadioAnswers({ choices, picked, answer }: { choices: Answer[]; picked?:
 function Sizes({ state, update }: { state: Setup; update: (state: Setup) => void }) {
   const sizes = state.capTiers ?? [];
   return <div className={list}>
-    {CAP_TIERS.map(({ id, label, plain }, i) => {
+    {SIZE_TICKS.map(({ id, label, plain }, i) => {
       const chosen = sizes.includes(id);
       return (
         <button type="button" role="checkbox" aria-checked={chosen} key={id} className={`${row} ${chosen ? 'bg-blue-tint' : ''}`}

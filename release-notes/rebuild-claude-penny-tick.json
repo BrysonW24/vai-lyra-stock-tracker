@@ -1,0 +1,8 @@
+{
+  "title": "Penny stocks have their own tick: shares under US$5",
+  "highlights": [
+    "Where you choose company sizes, in setup and when joining the Telegram circle, there is now a separate \"Penny (under US$5 a share)\" tick. It reads the share price, not the company value. \"Micro\" is now its own tick for companies worth under US$300 million. If you ticked the old \"Penny / micro\", you now have Micro only.",
+    "If you tick it, the radar opens with the shares under US$5 first and marks them, and your circle reads list the scanned names under US$5. When none are, the read says so.",
+    "The screen covers the names Lyra scans, and ASX prices are turned into US dollars at the day's rate. The briefing page is not ordered by it yet."
+  ]
+}
