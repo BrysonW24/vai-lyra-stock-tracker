@@ -68,7 +68,8 @@ export interface IpoCompany {
   revenueGrowthPct?: number;
   grossMarginPct?: number;
   netIncomeUsdM?: number;
-  profitable: boolean;
+  /** null when nobody has measured it: not the same as "not profitable". */
+  profitable: boolean | null;
   employees?: number;
   products: string[];
   notableProjects: string[];

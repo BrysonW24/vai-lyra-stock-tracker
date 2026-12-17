@@ -6,7 +6,7 @@ import { SourceFavicon } from '@/components/SourceFavicon';
 import { Action, HeadlineFigure, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
-import { ipoCategoryLabel, ipoStatusClass, offerPriceLabel } from '@/lib/ipos';
+import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, offerPriceLabel } from '@/lib/ipos';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
 export const revalidate = 3600;
@@ -14,6 +14,14 @@ export const revalidate = 3600;
 function billions(usdM: number): string {
   if (!Number.isFinite(usdM)) return '-';
   return `$${(usdM / 1000).toFixed(1)}B`;
+}
+
+/** "31 Jul 2026": the day written out, never 2026-07-31. Anything that is not a plain date is left as written. */
+function dayWritten(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
+  return month ? `${Number(m[3])} ${month} ${m[1]}` : iso;
 }
 
 /** The tab is named for the listing: "HELX IPO · Lyra". */
@@ -32,7 +40,23 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
   const { ipo, source } = lookup;
   const data = await getDashboardData();
   const est = ipo.modelEstimate;
-  const ref = ipo.currentPrice ?? ipo.offerPrice;
+  // Listed means trading: a priced or upcoming deal has an expected day, not a listing day.
+  const listed = effectiveIpoStatus(ipo, new Date()) === 'recent';
+  // The close Lyra already holds for a company in its scan set, with that close's date. Shown as stored, never turned into a return here.
+  const held = data.signals.find((signal) => signal.symbol === ipo.symbol);
+  const profitKnown = ipo.profitable === true || Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN);
+  const known = (n: number | undefined) => n !== undefined && Number.isFinite(n);
+  const rows: [string, string][] = [];
+  if (known(ipo.proceedsUsdM)) rows.push(['Raised', billions(ipo.proceedsUsdM)]);
+  if (known(ipo.valuationUsdM)) rows.push([listed ? 'Value at listing' : 'Expected value', billions(ipo.valuationUsdM)]);
+  if (known(ipo.offerPrice)) rows.push(['Offer price', offerPriceLabel(ipo, formatCurrency)]);
+  if (known(ipo.currentPrice)) rows.push(['Current price', formatCurrency(ipo.currentPrice as number)]);
+  else if (held && Number.isFinite(held.close)) rows.push([`Last close, ${dayWritten(held.lastUpdated.slice(0, 10))}`, formatCurrency(held.close)]);
+  if (known(ipo.sharesOfferedM) && ipo.sharesOfferedM > 0) rows.push(['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`]);
+  if (known(ipo.firstDayClosePct)) rows.push(['First-day close', formatSignedPercent(ipo.firstDayClosePct as number)]);
+  if (known(ipo.revenueGrowthPct)) rows.push(['Revenue growth', `${formatPercent(ipo.revenueGrowthPct as number)} a year`]);
+  if (profitKnown) rows.push(['Profit', ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'Profitable' : 'Not yet']);
+  if (ipo.exchange && ipo.exchange !== '-') rows.push(['Exchange', ipo.exchange]);
 
   return (
     <AppShell data={data}>
@@ -53,7 +77,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
             <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
             <div className="min-w-0">
               <h1 className="text-2xl font-bold tracking-tight text-ink">{ipo.companyName}</h1>
-              <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.exchange} · IPO {ipo.ipoDate}</p>
+              <p className="font-mono text-xs text-ink-3">{[ipo.symbol, ipo.exchange !== '-' ? ipo.exchange : '', `${listed ? 'Listed' : 'Expected'} ${dayWritten(ipo.ipoDate)}`].filter(Boolean).join(' · ')}</p>
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
               <span className={`rounded border px-2 py-1 font-mono text-xs uppercase tracking-[0.12em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
@@ -63,33 +87,24 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           <p className="mt-3 max-w-3xl text-sm leading-6 text-ink-2">{ipo.description}</p>
         </section>
 
-        {/* The mockup's opened listing (explore-ipos.html): the return since listing, then the listing's own rows, then one way on. */}
-        <section className="terminal-panel rounded-panel p-4" aria-label="Since listing">
-          {ipo.returnSinceIpoPct !== undefined ? (
+        {/* The mockup's opened listing (explore-ipos.html). With no return to lead with, the listing's own facts lead instead. */}
+        {ipo.returnSinceIpoPct !== undefined && Number.isFinite(ipo.returnSinceIpoPct) ? (
+          <section className="terminal-panel rounded-panel p-4" aria-label="Since listing">
             <HeadlineFigure
               label="Since listing"
               value={formatSignedPercent(ipo.returnSinceIpoPct)}
               tone={ipo.returnSinceIpoPct > 0 ? 'up' : ipo.returnSinceIpoPct < 0 ? 'down' : 'flat'}
               change={ipo.currentPrice ? `${formatCurrency(ipo.currentPrice)} now` : undefined}
-              note={`Listed ${ipo.ipoDate}${Number.isFinite(ipo.offerPrice) ? ` at ${offerPriceLabel(ipo, formatCurrency)}` : ''}`}
+              note={`Listed ${dayWritten(ipo.ipoDate)}${Number.isFinite(ipo.offerPrice) ? ` at ${offerPriceLabel(ipo, formatCurrency)}` : ''}`}
             />
-          ) : (
-            <HeadlineFigure label="Since listing" value="Not tracked yet" note={`Listed ${ipo.ipoDate}`} />
-          )}
-        </section>
+          </section>
+        ) : null}
 
-        <ListCard title="The listing">
-          <PlainRow name="Raised" value={billions(ipo.proceedsUsdM)} />
-          <PlainRow name="Value at listing" value={billions(ipo.valuationUsdM)} />
-          <PlainRow name="Offer price" value={offerPriceLabel(ipo, formatCurrency)} />
-          <PlainRow name={ipo.currentPrice ? 'Current price' : 'Est. reference'} value={formatCurrency(ref)} />
-          <PlainRow name="Shares offered" value={`${formatNumber(ipo.sharesOfferedM, 1)}M`} />
-          {/* "not tracked" beats a bare dash: live-synced rows don't carry this column yet, and an unexplained '-' reads as "flat" rather than "missing". */}
-          <PlainRow name="First-day close" value={ipo.firstDayClosePct !== undefined ? formatSignedPercent(ipo.firstDayClosePct) : 'not tracked'} />
-          <PlainRow name="Revenue growth" value={ipo.revenueGrowthPct !== undefined ? `${formatPercent(ipo.revenueGrowthPct)} a year` : 'not tracked'} />
-          <PlainRow name="Profit" value={ipo.profitable ? 'Profitable' : 'Not yet'} />
-          <PlainRow name="Exchange" value={ipo.exchange} />
-        </ListCard>
+        {rows.length > 0 ? (
+          <ListCard title="The listing">
+            {rows.map(([name, value]) => <PlainRow key={name} name={name} value={value} />)}
+          </ListCard>
+        ) : null}
 
         <Action wide href={`/tickers/${encodeURIComponent(ipo.symbol)}`}>
           Open {ipo.symbol}
@@ -110,7 +125,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
               <span className="text-ink-3">Net income</span>
               <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? `${formatCurrency(ipo.netIncomeUsdM)}M` : 'n/a'}</span>
               <span className="text-ink-3">Profitable</span>
-              <span className={`text-right ${ipo.profitable ? 'text-positive' : 'text-accent'}`}>{ipo.profitable ? 'Yes' : 'Not yet'}</span>
+              <span className={`text-right ${!profitKnown ? 'text-ink-title' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'text-positive' : 'text-accent'}`}>{!profitKnown ? 'not tracked' : ipo.profitable || (ipo.netIncomeUsdM ?? 0) > 0 ? 'Yes' : 'Not yet'}</span>
               <span className="text-ink-3">Employees</span>
               <span className="text-right text-ink-title">{ipo.employees ? formatNumber(ipo.employees, 0) : 'n/a'}</span>
               {ipo.returnSinceIpoPct !== undefined && (<>
