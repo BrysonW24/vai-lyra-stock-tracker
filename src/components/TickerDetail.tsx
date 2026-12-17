@@ -194,7 +194,7 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
       <OutcomeHistoryPanel signalType={signal.signalType} signalStatus={signal.status} />
 
       <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
-        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-0 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-[28px] [&::-webkit-details-marker]:hidden">
           <span>More detail: RSI, MACD, moving averages and the change since yesterday</span>
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3 transition-transform group-open/more:rotate-180" />
         </summary>
