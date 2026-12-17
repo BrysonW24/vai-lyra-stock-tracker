@@ -25,12 +25,12 @@ const paired = (call: Call): Answer =>
 describe('links that used to say /settings', () => {
   it('the "Behind pace on your goal" action opens the goal panel on Home', () => {
     const actions = computePortfolioActions({ holdings: [], cashAvailable: 0, equity: 0, riskComfort: null, maxPositionPct: 100, goalBehind: true });
-    expect(actions.find((action) => action.kind === 'goal_behind')?.href).toBe('/#goal');
+    expect(actions.find((action) => action.kind === 'goal_behind')?.href).toBe('/?goal=1#goal');
   });
 
   it('/goal on Telegram points to the goal panel, set or not', async () => {
-    expect(await ask('goal', () => ({ data: { goal_target_amount: 50000 } }))).toContain(`${BASE}/#goal`);
-    expect(await ask('goal', () => ({ data: null }))).toContain(`${BASE}/#goal`);
+    expect(await ask('goal', () => ({ data: { goal_target_amount: 50000 } }))).toContain(`${BASE}/?goal=1#goal`);
+    expect(await ask('goal', () => ({ data: null }))).toContain(`${BASE}/?goal=1#goal`);
   });
 
   it('/why on Telegram points to the message times', async () => {

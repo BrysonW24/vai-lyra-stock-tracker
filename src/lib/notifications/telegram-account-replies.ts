@@ -105,7 +105,7 @@ async function goal(ctx: AccountContext): Promise<string> {
   const { data, error } = await ctx.client.from('operator_profiles').select('goal_target_amount').eq('user_id', ctx.userId).maybeSingle();
   if (error) return UNREAD_ACCOUNT;
   const target = number((data as { goal_target_amount?: unknown } | null)?.goal_target_amount);
-  return target ? `The goal you set is ${money(target)}. Change it in Lyra: ${ctx.base}/#goal` : `You have not set a money goal. You can add one in Lyra: ${ctx.base}/#goal`;
+  return target ? `The goal you set is ${money(target)}. Change it in Lyra: ${ctx.base}/?goal=1#goal` : `You have not set a money goal. You can add one in Lyra: ${ctx.base}/?goal=1#goal`;
 }
 
 async function week(ctx: AccountContext): Promise<string> {

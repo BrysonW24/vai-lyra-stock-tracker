@@ -39,6 +39,11 @@ interface CommandLayoutProps {
   /** Rendered on the left of the top row (e.g. the local context bar). */
   leading?: ReactNode;
   afterHeader?: ReactNode;
+  /**
+   * A widget a link asked for ("/?goal=1" asks for the goal panel). Drawn first when the reader's
+   * layout has it off, for this visit only: their layout is never changed or saved by it.
+   */
+  asked?: string;
 }
 
 // Home revision 3 groups the default cards into independent stacks on a laptop. A saved
@@ -54,7 +59,7 @@ const ICON_BUTTON =
  * on this device. The first paint is the plain default (the same on the server); the reader's own
  * choices, and the Australia tape for a reader in Australia, apply after mount.
  */
-export function CommandLayout({ sections, leading, afterHeader }: CommandLayoutProps) {
+export function CommandLayout({ sections, leading, afterHeader, asked }: CommandLayoutProps) {
   const knownIds = useMemo(() => sections.map((s) => s.id), [sections]);
   const byId = useMemo(() => new Map(sections.map((s) => [s.id, s.node])), [sections]);
   const knownKey = knownIds.join(',');
@@ -99,6 +104,7 @@ export function CommandLayout({ sections, leading, afterHeader }: CommandLayoutP
   const hiddenSet = new Set(state.hidden);
   const shown = state.order.filter((id) => !hiddenSet.has(id) && byId.has(id));
   const off = knownIds.filter((id) => hiddenSet.has(id));
+  const askedHere = asked && byId.get(asked) && !shown.includes(asked) ? asked : null;
   const defaultShown = knownIds.filter((id) => HOME_WIDGETS[id]?.on === true);
   const useStacks = laptop && shown.includes('book') && shown.includes('watching')
     && shown.filter((id) => id !== 'au-tape').join(',') === defaultShown.join(',')
@@ -135,6 +141,12 @@ export function CommandLayout({ sections, leading, afterHeader }: CommandLayoutP
         </Action>
       </div>
       {afterHeader}
+
+      {askedHere ? (
+        <div data-widget={askedHere} data-asked className="min-w-0">
+          <CardErrorBoundary>{byId.get(askedHere)}</CardErrorBoundary>
+        </div>
+      ) : null}
 
       {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. */}
       <div data-home-widgets className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-4">

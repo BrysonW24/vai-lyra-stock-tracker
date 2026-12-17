@@ -73,7 +73,10 @@ const NEEDS_DASHBOARD = new Set([
  * few on by default, the rest one tap away in Customise. The order they are built in below is
  * the default order; which are on before the reader has chosen lives in `HOME_WIDGETS`.
  */
-export default async function OverviewPage() {
+export default async function OverviewPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+  // "/?goal=1" (the goal-pace action and the /goal reply on Telegram) asks for the goal panel, which
+  // is off by default: it is drawn first for this visit, and the reader's own layout is left alone.
+  const asked = (await searchParams)?.goal === '1' ? 'goal-cockpit' : undefined;
   const soloMode = !(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -432,10 +435,11 @@ export default async function OverviewPage() {
             sourceData={data}
             market={marketContext}
             sections={availableSections}
+            asked={asked}
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} {...header} />
         )}
 
         <HomeFootLink data={data} />

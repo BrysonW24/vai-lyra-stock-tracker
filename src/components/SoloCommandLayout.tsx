@@ -59,6 +59,8 @@ interface Props {
   sections: CommandSectionNode[];
   leading?: ReactNode;
   afterHeader?: ReactNode;
+  /** A widget a link asked for: see CommandLayout. */
+  asked?: string;
 }
 
 function buildStripPanels(
@@ -242,6 +244,7 @@ export function SoloCommandLayout({
   sections,
   leading,
   afterHeader,
+  asked,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
   // The book lives in this browser: until it has been read, and its first prices have been read,
@@ -418,6 +421,6 @@ export function SoloCommandLayout({
   }));
 
   return (
-    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} />
+    <CommandLayout sections={personalisedSections} leading={leading} afterHeader={afterHeader} asked={asked} />
   );
 }
