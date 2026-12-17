@@ -5,6 +5,7 @@
     "A first scan says \"first scan\" instead of \"+0\" or \"flat\", and a real no-change says \"no change\".",
     "Sorting by score change puts first scans after every real rise and fall, and names with no score go last when sorting by score.",
     "What the AI copilot is told about your holdings, watchlist and the top names uses the same words, so it no longer reads a first scan as \"+0\".",
-    "The strategy once called Earnings Caution is now called High score, flat momentum, which is what it checks: Lyra has no earnings dates for these names."
+    "The strategy once called Earnings Caution is now called High score, flat momentum, which is what it checks: Lyra has no earnings dates for these names.",
+    "On Solo, a name opened on Today's scan says its score changed since the previous trading day, since Solo reads daily prices and keeps no scan. A sample name gives no change at all."
   ]
 }

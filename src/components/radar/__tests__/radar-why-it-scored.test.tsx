@@ -195,6 +195,18 @@ describe('guards on the opened name (#1107)', () => {
     expect(nvda.querySelector('[data-label="example"]')).toBeTruthy();
   });
 
+  it('on Solo says the change is since the previous trading day, since Solo reads daily prices and keeps no scan', () => {
+    render(<WhyItScored signal={{ ...signal, scoreDelta: 37 }} record={null} solo />);
+    expect(screen.getByText('Strong · up 37 since the previous trading day')).toBeTruthy();
+    expect(screen.queryByText(/since the last scan/)).toBeNull();
+  });
+
+  it('says no change for a sample row, whose figures compare nothing', () => {
+    render(<WhyItScored signal={{ ...signal, sample: true }} record={null} example />);
+    expect(screen.getByText('Strong')).toBeTruthy();
+    expect(screen.queryByText(/up 6/)).toBeNull();
+  });
+
   it('says Solo keeps no results, and reads nothing', () => {
     render(<RadarList signals={[signal]} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo readAt="2026-12-13T22:05:00Z" readToday />);
     fireEvent.click(screen.getByRole('button', { name: 'Why NVDA scored 88' }));
