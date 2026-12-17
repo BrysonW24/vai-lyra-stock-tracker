@@ -101,7 +101,7 @@ export function TickerNotScanned({
                 <Link
                   key={t.symbol}
                   href={`/tickers/${t.symbol}`}
-                  className="flex items-center gap-2 rounded-cell border border-line bg-panel px-2.5 py-1.5 transition-colors hover:border-line-strong hover:bg-line/30"
+                  className="flex min-h-11 items-center gap-2 rounded-cell border border-line bg-panel px-2.5 py-1.5 transition-colors sm:min-h-0 hover:border-line-strong hover:bg-line/30"
                 >
                   <TickerLogo symbol={t.symbol} companyName={t.companyName} size={18} />
                   <span className="truncate font-mono text-[12px] font-semibold text-ink-title">
