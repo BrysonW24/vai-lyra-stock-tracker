@@ -6,14 +6,14 @@ import { ArrowUpRight } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
-import { NextBestActions } from '@/components/NextBestActions';
+import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { AiOfferCard } from '@/components/AiOfferCard';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { CatalystRadar } from '@/components/CatalystRadar';
 import { SignalEventsPanel } from '@/components/SignalEventsPanel';
-import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
+import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { GettingStartedBanner, WhenNoTopRow } from '@/components/GettingStartedBanner';
@@ -58,7 +58,7 @@ import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/S
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
-import { byChangeDesc, byScoreDesc, changeText, knownScores, scoreText } from '@/lib/score-words';
+import { byScoreDesc, changeText, knownScores, scoreText } from '@/lib/score-words';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
@@ -175,7 +175,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const strongSignals = twinAffinity
     ? applyAffinityTiebreak(strongBase, (s) => s.score ?? Number.NEGATIVE_INFINITY, (s) => affinityFor(s.symbol, twinAffinity))
     : strongBase;
-  const watchlistNearTrigger = [...data.watchlist].sort(byChangeDesc).slice(0, 5);
 
   const calm = new Map(
     homeWidgets({
@@ -211,7 +210,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet />}<GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /></> },
+    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /></> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
     { id: 'ai-offer', node: <AiOfferCard /> },
@@ -220,13 +219,13 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
     calmWidget('economy'),
-    { id: 'next-best', node: <NextBestActions signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
+    { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'holdings', node: <SimpleHoldings holdings={data.portfolio} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} sample={data.mode === 'demo'} /> },
     { id: 'signals', node: <SignalEventsPanel signals={data.signals} /> },
     { id: 'catalysts', node: <CatalystRadar /> },
-    { id: 'watchlist', node: <WatchlistTriggerBoard rows={watchlistNearTrigger} /> },
+    { id: 'watchlist', node: <SimpleNearLevels rows={data.watchlist} sample={data.mode === 'demo'} /> },
     {
       id: 'compact-feed',
       node: (

@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import Link from 'next/link';
-import { ArrowUpRight, Star } from 'lucide-react';
 import {
   CommandLayout,
   type CommandSectionNode,
@@ -14,9 +12,9 @@ import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { MetricStrip } from '@/components/MetricStrip';
-import { NextBestActions } from '@/components/NextBestActions';
+import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { SignalTable } from '@/components/SignalTable';
-import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
+import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import {
   loadLocalHoldings,
   PORTFOLIO_CHANGED_EVENT,
@@ -57,80 +55,6 @@ interface Props {
   afterHeader?: ReactNode;
   /** A widget a link asked for: see CommandLayout. */
   asked?: AskedWidget;
-}
-
-function SoloWatchlistSection({
-  rows,
-  items,
-}: {
-  rows: DashboardData['watchlist'];
-  items: LocalWatchItem[];
-}) {
-  const targetless = items.filter(
-    (item) =>
-      typeof item.targetBuyPrice !== 'number' || item.targetBuyPrice <= 0,
-  );
-
-  return (
-    <div className="space-y-2">
-      {rows.length > 0 && <WatchlistTriggerBoard rows={rows} />}
-      {targetless.length > 0 && (
-        <section className="terminal-panel overflow-hidden rounded-panel">
-          <div className="flex items-center justify-between border-b border-line px-3 py-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">
-                Your watchlist
-              </p>
-              <p className="mt-0.5 text-[10px] text-ink-2">
-                Tracked on this device. Add a target price to enable proximity
-                triggers.
-              </p>
-            </div>
-            <Link
-              href="/watchlist"
-              className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink"
-            >
-              Edit <ArrowUpRight size={12} />
-            </Link>
-          </div>
-          <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-4">
-            {targetless.map((item) => (
-              <Link
-                prefetch={false}
-                key={item.symbol}
-                href={`/tickers/${item.symbol}`}
-                className="flex items-center gap-2 bg-panel-deep px-3 py-2.5 transition hover:bg-line/30"
-              >
-                <Star size={13} className="text-accent" />
-                <span className="font-mono text-sm font-semibold text-ink">
-                  {item.symbol}
-                </span>
-                <span className="ml-auto text-[10px] text-ink-3">
-                  No target
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-      {items.length === 0 && (
-        <section className="terminal-panel rounded-panel p-4 text-center">
-          <p className="text-sm font-semibold text-ink-title">
-            Your watchlist is empty
-          </p>
-          <p className="mt-1 text-xs text-ink-3">
-            Add a ticker to track it on this device.
-          </p>
-          <Link
-            href="/watchlist"
-            className="mt-3 inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-3 py-1.5 text-xs text-ink-2"
-          >
-            Open watchlist <ArrowUpRight size={12} />
-          </Link>
-        </section>
-      )}
-    </div>
-  );
 }
 
 /**
@@ -248,7 +172,7 @@ export function SoloCommandLayout({
           <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
           <span className="sr-only">Reading your book</span>
         </section>
-      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet />}<GoalCockpit
+      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet holdings={holdings} />}<GoalCockpit
         goal={goal}
         actions={portfolioActions}
         orientation={orientation}
@@ -273,7 +197,7 @@ export function SoloCommandLayout({
     ['market-story', <MarketStoryCard key="solo-story" />],
     [
       'next-best',
-      <NextBestActions
+      <SimpleCheckNext
         key="solo-next"
         signals={sourceData.signals}
         portfolio={holdings}
@@ -293,11 +217,7 @@ export function SoloCommandLayout({
     ],
     [
       'watchlist',
-      <SoloWatchlistSection
-        key="solo-watchlist"
-        rows={watchRows}
-        items={localWatchlist}
-      />,
+      <SimpleNearLevels key="solo-watchlist" rows={watchRows} />,
     ],
     [
       'compact-feed',

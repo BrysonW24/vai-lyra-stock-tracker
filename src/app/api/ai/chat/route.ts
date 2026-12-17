@@ -7,6 +7,7 @@ import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/s
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
 import { finishChatReply } from '@/lib/ai/chat-reply';
+import { readIposForAi } from '@/lib/ai/ipo-read';
 import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
@@ -451,6 +452,8 @@ export async function POST(request: NextRequest) {
     const closeSetups = soloMode ? await soloCloseSetups() : null;
     // Fund backing the AI may mention comes only from stored SEC filings; if they cannot be read it says nothing about funds.
     const { moves: fundMoves, status: fundStatus } = await getFundMovesRead(CHAT_READ_MS);
+    // Listings the AI may mention come only from the stored table (never the sample file); a failed read is said, not read as "none".
+    const ipoRead = await readIposForAi();
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -458,7 +461,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus, ipoRead }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,

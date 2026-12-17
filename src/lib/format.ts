@@ -1,5 +1,6 @@
 import { formatDistanceToNowStrict } from 'date-fns';
 import type { SignalStatus } from '@/types/scanner';
+import { tradeCurrency } from '@/lib/symbols';
 
 export function formatNumber(value: number, digits = 1): string {
   // Non-finite input reads as MISSING, never as a plausible zero - '0.0' masked upstream
@@ -70,12 +71,19 @@ export function formatWholeCurrency(value: number, currency = 'USD'): string {
  * Compact currency for tight chips: $13,137.60 -> $13.1K, $1,234,567 -> $1.2M.
  * Small values keep full precision so prices still read normally.
  */
-export function formatCompactCurrency(value: number): string {
+export function formatCompactCurrency(value: number, currency = 'USD'): string {
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(1)}K`;
-  return formatCurrency(value);
+  // The currency's own sign ("$", "A$", "£"); a code Lyra could not tell gets none, as formatCurrency does.
+  const mark = /^[A-Z]{3}$/.test(currency) ? formatCurrency(0, currency).replace(/[\d.,\s]/g, '') : '';
+  if (abs >= 1_000_000) return `${sign}${mark}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}${mark}${(abs / 1_000).toFixed(1)}K`;
+  return formatCurrency(value, currency);
+}
+
+/** A price or level in its listing's currency: BHP.AX in A$, a US name in $, any other a plain number. */
+export function formatListingPrice(value: number, symbol: string): string {
+  return formatCurrency(value, tradeCurrency(symbol));
 }
 
 /**

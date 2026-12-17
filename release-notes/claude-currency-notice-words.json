@@ -1,0 +1,8 @@
+{
+  "title": "With no currency set, the notice says only what is left out",
+  "highlights": [
+    "Today and Home now say your cash is left out until you set a currency, and no longer say the book total is left out, because the total is still shown.",
+    "A book held in more than one currency adds one line: each currency keeps its own total and none is added to another.",
+    "On a phone, the names Lyra is scanning on a not-scanned ticker page are tall enough to tap."
+  ]
+}

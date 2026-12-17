@@ -1,6 +1,6 @@
 'use client';
 
-import { NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { NO_COST, currencyOf, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
@@ -315,13 +315,13 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
               <div className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[10px]">
                 {owned && holding ? (
                   <>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-title" title={formatCurrency(holding.marketValue)}>
-                      {formatCompactCurrency(holding.marketValue)}
+                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-title" title={formatCurrency(holding.marketValue, currencyOf(holding))}>
+                      {formatCompactCurrency(holding.marketValue, currencyOf(holding))}
                     </span>
                     {hasCost(holding) ? (
                       <>
-                        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-3" title={`Spent ${formatCurrency(amountSpent(holding))}`}>
-                          Spent {formatCompactCurrency(amountSpent(holding))}
+                        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-3" title={`Spent ${formatCurrency(amountSpent(holding), currencyOf(holding))}`}>
+                          Spent {formatCompactCurrency(amountSpent(holding), currencyOf(holding))}
                         </span>
                         <span className={`rounded border border-line-strong bg-panel px-1.5 py-0.5 ${gainTone(holding)}`}>
                           {formatSignedPercent(holding.unrealisedPnlPercent)}{splitCaveat(holding)}
