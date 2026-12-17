@@ -97,6 +97,8 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
           {items.map((item) => quote(item))}
           {items.map((item) => quote(item, true))}
         </div>
+        {/* Both edges fade, so a figure slides under the Markets label instead of being cut through (Lyra-walk, 17 Dec). */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-panel to-transparent" />
         <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-panel to-transparent" />
       </div>
       <TapePause name="Markets" paused={paused} onToggle={toggle} />
