@@ -42,7 +42,7 @@ export async function asReturningVisitor(page: Page) {
 }
 
 export async function expectNoCrash(page: Page) {
-  await expect(page.getByText(/Something broke (on this page|at the root)/)).toHaveCount(0);
+  await expect(page.getByText(/This page hit a problem|Lyra could not start/)).toHaveCount(0);
 }
 
 /** Ticker lookups go to Yahoo from the server; answer them here so journeys are repeatable. */

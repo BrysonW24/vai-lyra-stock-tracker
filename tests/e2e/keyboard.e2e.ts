@@ -103,6 +103,8 @@ test('the Quick tour: Tab stays inside the card and Escape skips it', async ({ p
 for (const width of [375, 1280]) {
   test(`saving an edited holding plan returns focus to its opener at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });
+    // The wide table, and its plan cell, is Full view's: Simple view keeps the list at every width.
+    if (width >= 768) await page.context().addCookies([{ name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' }]);
     await page.addInitScript(() => {
       window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]));
       window.localStorage.setItem('lyra.holding.plans', JSON.stringify([{ symbol: 'BHP.AX', reason: 'iron ore', level: 40, reviewDate: null }]));

@@ -1,0 +1,9 @@
+{
+  "title": "Filings: the real count, and how far the read has got",
+  "highlights": [
+    "The Filings headline now counts every filing from the last 30 days, and says how many of the newest are listed.",
+    "While the read of SEC is unfinished it says how many companies are checked so far, such as 63 of 99.",
+    "The form types (10-K, 10-Q, 6-K, 8-K) are drawn as chips."
+  ],
+  "bump": "patch"
+}

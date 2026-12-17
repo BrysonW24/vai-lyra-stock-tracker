@@ -1,7 +1,9 @@
 import { AppShell } from '@/components/AppShell';
+import { Tag } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { getDashboardData } from '@/lib/data';
+import { sessionLine } from '@/lib/market-story/load';
 
 export const metadata = {
   title: 'Today in the market',
@@ -14,7 +16,10 @@ export default async function StoryPage() {
   const data = await getDashboardData();
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Today in the market" /></div>
+      {/* As market-story.html: back to Home, the title, the session it tells, and the Sample mark on sample data. */}
+      <div className="mb-3">
+        <PageHeader title="Today in the market" sub={sessionLine(new Date())} backHref="/" mark={data.mode === 'demo' ? <Tag kind="caution">Sample</Tag> : undefined} />
+      </div>
       <MarketStoryCard full />
     </AppShell>
   );

@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demoDashboardData } from '@/lib/demo-data';
 
 let portfolio: unknown[] = [];
+// The page reads the Simple or Full view cookie; outside a request there is none (Simple).
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock('@/components/portfolio/PortfolioView', () => ({ PortfolioView: () => null }));
 vi.mock('@/lib/data', () => ({ getDashboardData: async () => ({ ...demoDashboardData, portfolio, unavailable: false }) }));

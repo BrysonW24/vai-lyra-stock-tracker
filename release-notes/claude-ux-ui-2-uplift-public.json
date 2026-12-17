@@ -1,0 +1,10 @@
+{
+  "title": "The AI system card, Support and the legal pages, easier to read",
+  "highlights": [
+    "How Lyra's AI works opens on its checks, with Passing or Failing beside each, and a notice at the top when one fails.",
+    "What the AI may and may never do now sit in plain view, with what each helper can use below.",
+    "Terms and Disclaimer have an On this page list, larger text and links to the other legal pages, with the wording unchanged.",
+    "Support lists what to tell us as rows, opens one common question at a time, and links Privacy, Terms and Disclaimer together."
+  ],
+  "bump": "minor"
+}

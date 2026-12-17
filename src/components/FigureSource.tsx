@@ -67,9 +67,19 @@ export function FigureSource({ id, asOf, sample = false, label, sourceText, fixe
         onClick={() => setOpen((value) => !value)}
         aria-label={`Where ${label} comes from`}
         aria-expanded={open}
-        className={`grid shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink ${large ? 'h-11 w-11' : 'h-4 w-4'}`}
+        // The small mark stays a 16px circle; the button around it is a 44px box, as MetricHelp's "?" is.
+        // The negative margin, (44 - 16) / 2, gives the space back so the label beside it does not move.
+        className={large
+          ? 'grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink'
+          : 'group -m-[14px] grid h-11 w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink'}
       >
-        <Info size={large ? 16 : 10} />
+        {large ? (
+          <Info size={16} />
+        ) : (
+          <span className="grid h-4 w-4 place-items-center rounded-full border border-line-strong group-hover:border-line-hair">
+            <Info size={10} />
+          </span>
+        )}
       </button>
       {open && (fixed ? createPortal(disclosure, document.body) : disclosure)}
     </span>

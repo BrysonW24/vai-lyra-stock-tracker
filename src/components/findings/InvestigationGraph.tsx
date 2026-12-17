@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { buildInvestigationGraph, NODE_COLOR, type GraphNode } from '@/lib/findings/graph';
 import type { DrawerStackItem, DrawerType, Entity, Finding } from '@/lib/findings/types';
 import { encodeStack, parseStack } from '@/lib/findings/stack';
+import { Chips } from '@/components/ScreenKitForms';
 import { InvestigationDrawerStack } from './InvestigationDrawerStack';
 
 /**
@@ -49,6 +50,16 @@ export function wrapLabel(name: string, max = 18): string[] {
   }
   return lines.length ? lines : [name];
 }
+
+/** The same kinds, in the plural, for the filter chips. */
+const TYPE_PLURAL: Partial<Record<Entity['type'], string>> = {
+  company: 'Companies',
+  theme: 'Themes',
+  supply_chain_node: 'Bottlenecks',
+  government_agency: 'Agencies',
+  investor: 'Investors',
+  commodity: 'Commodities',
+};
 
 const LEGEND: { type: Entity['type']; label: string }[] = [
   { type: 'company', label: 'Company' },
@@ -150,17 +161,20 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
       <p className={`text-sub ${isLive ? 'text-positive' : 'text-ink-3'}`}>
         {isLive ? 'Live - built from your findings' : 'Demo map - live findings populate this as the scanner surfaces setups'}
       </p>
-      <select
-        aria-label="Show connections by type"
-        value={category}
-        onChange={(e) => setCategory(e.target.value)}
-        className="min-h-11 w-full rounded-control border border-line-strong bg-panel px-3 text-body text-ink sm:hidden"
-      >
-        <option value="all">All connections ({listed.length})</option>
-        {[...new Set(listed.map(({ node }) => node.type))].map((type) => (
-          <option key={type} value={type}>{TYPE_LABEL[type]} ({listed.filter(({ node }) => node.type === type).length})</option>
-        ))}
-      </select>
+      <div className="sm:hidden">
+        <Chips
+          label="Show connections by type"
+          value={category}
+          onChange={setCategory}
+          options={[
+            { value: 'all', label: `All ${listed.length}` },
+            ...[...new Set(listed.map(({ node }) => node.type))].map((type) => ({
+              value: type,
+              label: `${TYPE_PLURAL[type] ?? TYPE_LABEL[type]} ${listed.filter(({ node }) => node.type === type).length}`,
+            })),
+          ]}
+        />
+      </div>
       {/* A phone gets every node as a list: the drawing would be a sliver of itself at this width. */}
       <ul className="terminal-panel divide-y divide-line rounded-panel sm:hidden" aria-label="Everything on the investigation map">
         {listed.filter(({ node }) => category === 'all' || node.type === category).map(({ node, links }) => (

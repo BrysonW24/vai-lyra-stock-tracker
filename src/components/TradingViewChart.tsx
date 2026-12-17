@@ -171,7 +171,7 @@ export function TradingViewChart({
           type="button"
           onClick={() => setInterval(iv.code)}
           className={[
-            'rounded-cell border font-mono transition',
+            'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-cell border font-mono transition',
             compact ? 'px-1.5 py-0.5 text-[10px] max-md:text-xs' : 'px-2.5 py-1 text-[11px] max-md:text-xs',
             interval === iv.code
               ? 'border-accent bg-accent-tint/80 text-accent'
@@ -217,7 +217,7 @@ export function TradingViewChart({
             aria-pressed={drawing}
             onClick={() => setDrawing((on) => !on)}
             className={[
-              'rounded-cell border px-2.5 py-1 font-mono text-[11px] max-md:text-xs transition',
+              'inline-flex min-h-[44px] items-center rounded-cell border px-2.5 py-1 font-mono text-[11px] max-md:text-xs transition',
               drawing ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
             ].join(' ')}
           >

@@ -1,0 +1,7 @@
+{
+  "title": "Plain words when something goes wrong",
+  "highlights": [
+    "A page that does not exist, a page that hit a problem and Lyra failing to start each say what happened in one line, with one button that helps.",
+    "Offline and slow loads say so in two short lines, with Try again or Reload."
+  ]
+}
