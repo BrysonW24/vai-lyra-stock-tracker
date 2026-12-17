@@ -124,7 +124,7 @@ describe('an opened holding on an account', () => {
 });
 
 describe('an opened holding on Solo', () => {
-  it('says the average covers every buy when more than one is still standing', async () => {
+  it('says the average covers every share when more than one buy is still standing', async () => {
     addLocalHolding({ symbol: 'NVDA', quantity: 15, averageBuyPrice: 100 });
     window.localStorage.setItem('lyra.trades.logs', JSON.stringify([
       { ...trade('local-1', 'NVDA'), created_at: '2026-12-10T01:00:00Z' },
@@ -132,7 +132,7 @@ describe('an opened holding on Solo', () => {
       { ...trade('local-3', 'NVDA', { status: 'undone' }), created_at: '2026-12-12T01:00:00Z' },
     ]));
     const { container } = render(<PortfolioView data={solo} />);
-    await waitFor(() => expect(container.querySelector('[data-lot-words]')?.textContent).toBe('The average covers all 2 buys.'));
+    await waitFor(() => expect(container.querySelector('[data-lot-words]')?.textContent).toBe('The average covers all 15 shares, from more than one buy.'));
   });
 
   it('logs a trade in that holding from a sheet with the ticker filled in', async () => {

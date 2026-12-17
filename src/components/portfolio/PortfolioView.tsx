@@ -428,7 +428,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     }
     if (tradeRead.state !== 'ready') return null;
     const buys = tradeRead.logs.filter((log) => log.symbol === holding.symbol && log.status === 'applied' && log.quantity_delta > 0).length;
-    return buys > 1 ? `The average covers all ${buys} buys.` : null;
+    // Every share counts in the average, including any added before the first logged trade, so
+    // the line names the shares, not the buys.
+    return buys > 1 ? `The average covers all ${formatQuantity(holding.quantity)} shares, from more than one buy.` : null;
   }
   const headline: FigureLine[] = [];
   const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
