@@ -41,7 +41,7 @@ describe('Track record uplift', () => {
     const headline = await screen.findByRole('group', { name: '20-day performance' });
     expect(headline.textContent).toContain('60%');
     expect(headline.textContent).toContain('Based on 30 measured signals.');
-    expect(screen.getByText(`55 measured signals, 2026-06-03 to ${today}.`)).toBeTruthy();
+    expect(screen.getByText(`55 signals recorded, 2026-06-03 to ${today}.`)).toBeTruthy();
     const strong = screen.getByRole('list', { name: 'Strong setup by how long you wait' });
     const periods = within(strong).getAllByRole('listitem');
     expect(periods.map((li) => li.querySelector('span span')?.textContent)).toEqual(['1 day', '5 days', '20 days', '60 days']);
@@ -70,9 +70,29 @@ describe('Track record uplift', () => {
     const rows = Array.from({ length: 25 }, () => row('strong_setup', 3));
     reply({ demo: true, ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
     render(<TrackRecordView />);
-    const basis = await screen.findByText(`25 measured signals, 2026-06-03 to ${today}.`);
+    const basis = await screen.findByText(`25 signals recorded, 2026-06-03 to ${today}.`);
     expect(basis.parentElement?.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
     // The headline figure is never drawn from a demo reply.
+    expect(screen.queryByRole('group', { name: '20-day performance' })).toBeNull();
+  });
+
+  it('gives a thin holding period inside a large group its count and no rate, average or middle', async () => {
+    // 40 Strong signals, but only 2 followed for 20 days, both up: that must never read as 100%.
+    const rows = [
+      ...Array.from({ length: 2 }, () => row('strong_setup', 4)),
+      ...Array.from({ length: 38 }, () => row('strong_setup', null)),
+    ];
+    reply({ ...aggregateTrackRecord(rows), window: { from: '2026-06-03', to: today } });
+    render(<TrackRecordView />);
+    const strong = await screen.findByRole('list', { name: 'Strong setup by how long you wait' });
+    const periods = within(strong).getAllByRole('listitem');
+    expect(periods[2].textContent).toContain('after 20 trading days, 2 setups');
+    expect(periods[2].textContent).toContain('Too few to read yet.');
+    expect(periods[2].textContent).not.toMatch(/%|avg|med/);
+    // The well-measured rows of the same group keep their rate.
+    expect(periods[0].textContent).toContain('100%');
+    expect(periods[0].textContent).toContain('after 1 trading day, 40 setups');
+    // And the headline, which rests on the 20-day row, is not drawn from 2 results.
     expect(screen.queryByRole('group', { name: '20-day performance' })).toBeNull();
   });
 

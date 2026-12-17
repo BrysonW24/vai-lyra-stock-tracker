@@ -38,7 +38,8 @@ export function tierComparisonNote(groups: Array<{ signalStatus: string; horizon
   const avg = (status: string) => groups.find((g) => g.signalStatus === status)?.horizons.find((h) => h.horizon === '20d');
   const strong = avg('strong_setup');
   const watch = avg('watchlist_setup');
-  if (!strong || !watch || strong.n === 0 || watch.n === 0 || strong.avgReturnPct === null || watch.avgReturnPct === null) return null;
+  // Two averages are compared only when each rests on enough results to read.
+  if (!strong || !watch || strong.n < MIN_SAMPLE_FOR_CONFIDENCE || watch.n < MIN_SAMPLE_FOR_CONFIDENCE || strong.avgReturnPct === null || watch.avgReturnPct === null) return null;
   if (strong.avgReturnPct > watch.avgReturnPct) return null;
   return `So far the Strong tier has not done better than the Watchlist tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}). Strong means a higher score, not a measured edge.`;
 }
@@ -57,12 +58,14 @@ function returnColour(value: number | null): string {
 
 /**
  * One holding period as a row: how long, its win rate, and what the rate rests on (the days followed
- * and the setup count) with the average and middle return. No rate where no setup has got that far.
+ * and the setup count) with the average and middle return. No rate where no setup has got that far,
+ * and none under the same minimum the group needs: two results must never read as 100%.
  */
 function HorizonRow({ stat }: { stat: HorizonStat }) {
   const days = stat.horizon.replace('d', '');
   const plural = stat.horizon === '1d' ? '' : 's';
   const measured = stat.n > 0;
+  const readable = stat.n >= MIN_SAMPLE_FOR_CONFIDENCE;
   return (
     <li className="flex min-h-11 flex-col justify-center border-b border-line py-1.5 last:border-b-0">
       <span className="flex items-baseline justify-between gap-3">
@@ -71,8 +74,8 @@ function HorizonRow({ stat }: { stat: HorizonStat }) {
         </span>
         {/* The win rate stays neutral: tinting it by the sign of the average once painted a sub-50%
             rate green (2026-08-11 audit). The sign colour belongs on the average it measures. */}
-        <span className={`shrink-0 font-mono text-sm tabular-nums ${measured ? 'text-ink' : 'text-ink-3'}`}>
-          {!measured ? 'Not measured yet' : stat.winRatePct === null ? 'n/a' : `${stat.winRatePct.toFixed(0)}%`}
+        <span className={`shrink-0 font-mono text-sm tabular-nums ${readable ? 'text-ink' : 'text-ink-3'}`}>
+          {!measured ? 'Not measured yet' : !readable ? 'Too few to read yet.' : stat.winRatePct === null ? 'n/a' : `${stat.winRatePct.toFixed(0)}%`}
         </span>
       </span>
       {measured ? (
@@ -80,7 +83,11 @@ function HorizonRow({ stat }: { stat: HorizonStat }) {
           <span data-testid="horizon-basis">
             after {days} trading day{plural}, {stat.n} setup{stat.n === 1 ? '' : 's'}
           </span>
-          {' · '}avg <span className={returnColour(stat.avgReturnPct)}>{formatPct(stat.avgReturnPct)}</span> · med {formatPct(stat.medianReturnPct)}
+          {readable ? (
+            <>
+              {' · '}avg <span className={returnColour(stat.avgReturnPct)}>{formatPct(stat.avgReturnPct)}</span> · med {formatPct(stat.medianReturnPct)}
+            </>
+          ) : null}
         </span>
       ) : (
         <span className="mt-0.5 block text-xs text-ink-3">No setup has been followed for {days} trading day{plural} yet.</span>
@@ -124,7 +131,7 @@ export function TrackRecordView() {
         <p>In each row, avg is the mean return and med the middle one.</p>
         <p>One stock can write several signals as its score is re-read, so the counts overlap and are not that many separate trades.</p>
         {data && data.signalTypes.length > 0 ? <p>Signal types counted: {data.signalTypes.map((t) => t.replace(/_/g, ' ')).join(', ')}.</p> : null}
-        <p>A group under {MIN_SAMPLE_FOR_CONFIDENCE} measured signals shows no rate.</p>
+        <p>A group or a holding period with under {MIN_SAMPLE_FOR_CONFIDENCE} results shows its count and no rate.</p>
       </OpeningRow>
     </ul>
   );
@@ -182,11 +189,12 @@ export function TrackRecordView() {
             </div>
           )}
 
-          {/* What every figure on the page rests on: how many signals, and the dates they span. */}
+          {/* How many signals the record holds and the dates they span. totalOutcomes counts every stored
+              row, measured or not, so it is "recorded"; each figure states its own count. */}
           <p className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
             {data.demo ? <DataMark kind="sample" /> : null}
             <span>
-              {withCommas(data.totalOutcomes)} measured signals{data.window ? `, ${data.window.from} to ${data.window.to}` : ''}.
+              {withCommas(data.totalOutcomes)} signals recorded{data.window ? `, ${data.window.from} to ${data.window.to}` : ''}.
             </span>
           </p>
 

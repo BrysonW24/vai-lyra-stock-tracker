@@ -14,6 +14,9 @@ import { cacheGet, cacheSet } from '@/lib/cache';
  *
  * Demo-safe: when Supabase is not configured, or no outcomes exist yet, provenance is
  * 'empty' and the UI says "not yet measured" - never a decorative win rate.
+ *
+ * A read that throws or comes back incomplete answers 500, never ok + empty: on this page an empty
+ * record reads as "Not measured yet", which is a claim about the record, not about the database.
  */
 
 export const dynamic = 'force-dynamic';
@@ -71,7 +74,7 @@ export async function GET(request: NextRequest) {
     );
 
     // Part of the history is not the history: never publish a partial aggregate as the record.
-    if (!complete) return NextResponse.json({ ok: true, demo: true, ...empty });
+    if (!complete) return NextResponse.json({ ok: false, error: 'The track record could not be read in full.' }, { status: 500 });
     const record = aggregateTrackRecord(rows);
 
     // Honest window: the first/last labelled signal this aggregate covers.
@@ -84,6 +87,6 @@ export async function GET(request: NextRequest) {
     if (record.provenance === 'measured') await cacheSet(CACHE_KEY, { ...record, window }, CACHE_TTL_SECONDS);
     return NextResponse.json({ ok: true, ...record, window });
   } catch {
-    return NextResponse.json({ ok: true, demo: true, ...empty });
+    return NextResponse.json({ ok: false, error: 'The track record could not be read.' }, { status: 500 });
   }
 }
