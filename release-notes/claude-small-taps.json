@@ -4,6 +4,7 @@
     "The chart tool toggles (BB, RSI, MACD) are full-size taps, and their labels are easier to read.",
     "The More detail row on a ticker is easier to click with a mouse.",
     "The Lyra mark on the page-not-found screen is a full-size tap.",
-    "The filter chips on Government contracts scroll sideways without a scroll bar under them."
+    "The filter chips on Government contracts scroll sideways without a scroll bar under them.",
+    "Government contract titles keep a person's initial and the big contractors' names (Boeing, Raytheon, Northrop Grumman and others) in their own capitals."
   ]
 }
