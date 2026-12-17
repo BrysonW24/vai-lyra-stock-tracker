@@ -1,7 +1,8 @@
 /**
  * The Ask faults from the walk of 17 Dec on Solo (v0.474.0), end to end with the model stubbed out:
  * "What does the market look like today?" was answered "a placeholder illustration", "Which names
- * are strongest today?" named four over three rows, and its first next step asked it again.
+ * are strongest today?" named four over three rows, and its first next step asked it again. And the
+ * walk of 18 Dec (v0.491.0): rows in the text's order, an unclear note, a next step for what was listed.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
@@ -50,6 +51,8 @@ const answers = (text: string) => mocks.answerWith.mockResolvedValue({ ok: true,
 const shown = (): string => (mocks.answerWith.mock.calls.at(-1)?.[2] as { system: string }).system;
 
 const STRONG = [{ symbol: 'SWKS', score: 95 }, { symbol: 'TSM', score: 80 }, { symbol: 'ENTG', score: 75 }, { symbol: 'VRT', score: 75 }];
+// Solo's Radar on 18 Dec: the names scored today, a handful, not every name in the read.
+const RADAR = demoDashboardData.signals.filter((s) => ['AMD', 'MSFT', 'NVDA'].includes(s.symbol)).map((s) => ({ ...s, sample: false }));
 const FIGURES = [{ title: 'The session', lines: ['Prices for 58 of the 62 names Lyra lists.', '21 closed higher, 33 lower, 4 flat.', 'Middle move -0.6%.'] }];
 
 describe('Ask on Solo tells the truth about its figures, rows and next steps', () => {
@@ -78,9 +81,30 @@ describe('Ask on Solo tells the truth about its figures, rows and next steps', (
     answers('The strongest setups today are:\n- SWKS with a score of 95\n- TSM with a score of 80\n- ENTG with a score of 75\n- VRT with a score of 75');
     const reply = await ask('Which names are strongest today?');
     expect(reply.rows?.map(({ symbol }) => symbol)).toEqual(['SWKS', 'TSM', 'ENTG']);
-    expect(reply.text?.endsWith('\n\nThe name rows show the first 3 names, so VRT has none.')).toBe(true);
+    expect(reply.text?.endsWith('\n\nScores are shown for the first 3. VRT is also a strong setup.')).toBe(true);
     expect(reply.suggestions).not.toContain('Which names are strong setups right now?');
     expect(reply.suggestions?.length).toBeGreaterThan(0);
+  });
+
+  it('the walk of 18 Dec: strong setups first by score, one plain line for the rest, and no step asking for what was listed', async () => {
+    mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: RADAR } as DashboardData;
+    mocks.closeSetups = { session: '2026-12-16', strong: STRONG, covered: [...STRONG.map((row) => row.symbol), 'AMD', 'CRWV', 'MSFT', 'NVDA'], figures: FIGURES };
+    answers('Strong setups at the close were ENTG, SWKS, TSM and VRT, all new this session.\nWatch setups included AMD, MSFT and NVDA, and CRWV led the rises.');
+    const reply = await ask('What does the market look like today?');
+    // Updates' order: SWKS 95, TSM 80, ENTG 75, VRT 75 - not the order the text happens to name them in.
+    expect(reply.rows?.map(({ symbol, score }) => `${symbol} ${score}`)).toEqual(['SWKS 95', 'TSM 80', 'ENTG 75']);
+    // CRWV is in the read but not on Solo's Radar (the names scored today), so the line never sends it there.
+    expect(reply.text?.endsWith('\n\nScores are shown for the first 3. VRT is also a strong setup; the others have no row here.')).toBe(true);
+    expect(reply.suggestions).not.toContain('Which names are strong setups right now?');
+    expect(reply.suggestions?.length).toBeGreaterThan(0);
+  });
+
+  it('sends the other names to Radar only when they are on it', async () => {
+    mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: RADAR } as DashboardData;
+    answers('Strong setups at the close were ENTG, SWKS, TSM and VRT.\nAMD, MSFT and NVDA are forming.');
+    const reply = await ask('Which names are strongest today?');
+    expect(reply.rows?.map(({ symbol }) => symbol)).toEqual(['SWKS', 'TSM', 'ENTG']);
+    expect(reply.text?.endsWith('\n\nScores are shown for the first 3. VRT is also a strong setup; the rest are on Radar.')).toBe(true);
   });
 
   it('adds nothing when every name the text gives has its row', async () => {
