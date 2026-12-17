@@ -313,7 +313,8 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
           detail: 'At your current top-up the target is a long way off. Increasing the monthly contribution moves the goal closer far more reliably than reaching for risk.',
         },
       ),
-      href: '/settings',
+      // The money goal is set in the goal panel on Home (GoalCockpit), not on /settings.
+      href: '/#goal',
     });
   }
 

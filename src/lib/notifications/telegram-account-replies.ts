@@ -42,7 +42,7 @@ async function why(ctx: AccountContext): Promise<string> {
       : mode === 'muted'
         ? 'Your alerts are muted.'
         : 'You have not chosen an alert mode, so single stocks reach you only when they cross a level you set.';
-  return `This chat is connected to your Lyra account. ${pings} Scheduled summaries follow your settings: ${ctx.base}/settings`;
+  return `This chat is connected to your Lyra account. ${pings} Scheduled summaries follow your message times: ${ctx.base}/account/schedule`;
 }
 
 const SYMBOL_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
@@ -105,7 +105,7 @@ async function goal(ctx: AccountContext): Promise<string> {
   const { data, error } = await ctx.client.from('operator_profiles').select('goal_target_amount').eq('user_id', ctx.userId).maybeSingle();
   if (error) return UNREAD_ACCOUNT;
   const target = number((data as { goal_target_amount?: unknown } | null)?.goal_target_amount);
-  return target ? `The goal you set is ${money(target)}. Change it in Lyra: ${ctx.base}/settings` : `You have not set a money goal. You can add one in Lyra: ${ctx.base}/settings`;
+  return target ? `The goal you set is ${money(target)}. Change it in Lyra: ${ctx.base}/#goal` : `You have not set a money goal. You can add one in Lyra: ${ctx.base}/#goal`;
 }
 
 async function week(ctx: AccountContext): Promise<string> {
