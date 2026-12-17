@@ -23,7 +23,7 @@ import { STORED_HOURLY_RSI_SOURCE } from '@/lib/figures/sources';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
-import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, priceNote, priceText, readNotice, scoreDrivers, scoreRead, scoreText } from '@/lib/ticker-screen';
+import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, macdWord, priceNote, priceText, readNotice, scoreDrivers, scoreRead, scoreText } from '@/lib/ticker-screen';
 
 /**
  * The ticker page, drawn to its render (mockups/ticker.html, approved 13 Dec 2026): who, the price, the two
@@ -252,7 +252,8 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
                     <span className="inline-flex items-center gap-1 text-ink-3">{isStoredRead(signal, solo) ? '60-bar low distance' : '60D low distance'} <MetricHelp moduleId="distance-from-low" /></span>
                     <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">{formatPercent(signal.distanceFromLow)} <SignalFigureSource id="A11" signal={signal} solo={solo} /></span>
                     <span className="inline-flex items-center gap-1 text-ink-3">MACD state <MetricHelp moduleId="macd" /></span>
-                    <span className="text-right text-ink-title">{signal.macdState}</span>
+                    {/* The same word as the score card; "Tracked" or "Not scanned" (no state) shows as a dash. */}
+                    <span className="text-right text-ink-title">{macdWord(signal.macdState)}</span>
                   </div>
                 </div>
                 <div>

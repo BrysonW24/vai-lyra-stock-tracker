@@ -119,4 +119,16 @@ describe('What moves the score', () => {
     const help = doc.querySelector('[data-testid="ticker-more"] button[aria-label^="What is Moving Averages"]')!;
     expect(help.parentElement!.className).toContain('gap-[28px]');
   });
+
+  it.each([
+    ['Not scanned', '-'],
+    ['Tracked', '-'],
+    ['bearish_but_improving', 'Improving'],
+  ])('shows the More detail MACD state %s as %s, the same word as the score card', (state, shown) => {
+    const doc = new DOMParser().parseFromString(page({ ...nvda, macdState: state }), 'text/html');
+    const grid = doc.querySelector('[data-testid="ticker-more"] [class*="text-right]:justify-end"]')!;
+    const cells = [...grid.children];
+    const label = cells.findIndex((cell) => cell.textContent?.trim().startsWith('MACD state'));
+    expect(cells[label + 1]!.textContent?.trim()).toBe(shown);
+  });
 });
