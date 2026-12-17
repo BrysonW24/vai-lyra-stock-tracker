@@ -195,15 +195,16 @@ describe('InvestorRadar - Held by several counts only filings read for the same 
 
 describe('InvestorRadar - an opened manager', () => {
   it('is a row that opens a sheet of moves, with no stat tiles on the page', () => {
-    render(<InvestorRadar investors={[read('a', [{ symbol: 'AAA', name: 'Triple A', action: 'new', weightPct: 2.1 }])]} themesBySlug={{}} smallCapSymbols={[]} />);
+    render(<InvestorRadar investors={[read('a', [{ symbol: 'AAA', name: 'Triple A', action: 'new', weightPct: 2.1 }, { symbol: 'BBB', name: 'Triple B', action: 'hold', weightPct: 1.5 }])]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText('Filings read')).toBeNull();
-    expect(screen.getByRole('button', { name: /Manager a/ }).textContent).toContain('1 move');
+    expect(screen.getByRole('button', { name: /Manager a/ }).textContent).toContain('2 positions listed');
     open('Manager a');
     const sheet = within(screen.getByRole('dialog'));
-    expect(sheet.getByText('Moves')).toBeTruthy();
+    expect(sheet.getByText('Positions listed')).toBeTruthy();
     expect(sheet.getByText('AAA')).toBeTruthy();
     expect(sheet.getByText('2.1% of shares reported')).toBeTruthy();
     expect(sheet.getByText('NEW')).toBeTruthy();
+    expect(sheet.getByText('HELD')).toBeTruthy();
   });
 });

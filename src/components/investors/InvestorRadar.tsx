@@ -57,7 +57,7 @@ function monthYear(iso: string): string {
   return m && month ? `${month} ${m[1]}` : iso;
 }
 
-/** One move: the issuer, what the filing says happened, and the weight - one row, the way the kit draws a list. */
+/** One listed position (the filing's largest, held ones included): the issuer, what the filing says happened, and the weight - one row, the way the kit draws a list. */
 function MoveRow({ move, inv, smallCap }: { move: Investor['moves'][number]; inv: Investor; smallCap: boolean }) {
   return (
     <li className="border-b border-line py-[8px] last:border-b-0">
@@ -138,7 +138,7 @@ function ManagerOpened({ inv, themesBySlug, smallCapSet }: { inv: Investor; them
         </div>
       )}
       {inv.moves.length > 0 ? (
-        <ListCard title="Moves" label={`${inv.name} moves`}>
+        <ListCard title="Positions listed" label={`${inv.name} positions listed`}>
           {inv.moves.map((move, i) => <MoveRow key={`${move.symbol}-${move.action}-${i}`} move={move} inv={inv} smallCap={smallCapSet.has(move.symbol)} />)}
         </ListCard>
       ) : (
@@ -256,7 +256,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filing
                     <span data-testid="old-filing" className="block text-xs font-semibold text-accent">Old filing: the others are for {dayWritten(quarter)}, this one is for {dayWritten(inv.periodEnd)}</span>
                   ) : null}
                 </span>
-                <span className="shrink-0 text-right font-mono text-sub tabular-nums text-ink-2">{inv.moves.length} {inv.moves.length === 1 ? 'move' : 'moves'}</span>
+                <span className="shrink-0 text-right font-mono text-sub tabular-nums text-ink-2">{inv.moves.length} {inv.moves.length === 1 ? 'position' : 'positions'} listed</span>
                 <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-3" />
               </button>
             </li>
