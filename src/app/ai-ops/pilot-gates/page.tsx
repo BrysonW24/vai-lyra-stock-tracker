@@ -1,4 +1,5 @@
 import { getSessionUser } from '@/lib/supabase/server';
+import { Sentences } from '@/components/Sentences';
 import { isFounder } from '@/lib/auth/founder';
 import { loadPilotGates } from '@/lib/pilot-gates/report';
 
@@ -12,7 +13,7 @@ export default async function PilotGatesPage() {
       <main className="mx-auto max-w-md p-8 text-center">
         <h1 className="text-lg font-semibold text-ink">Pilot gates</h1>
         <p className="mt-2 text-sm text-ink-3">
-          {user ? 'This page is restricted to the operator of this deployment.' : 'Sign in with the operator account to view the pilot gates.'}
+          {user ? 'Only the owner can open this page.' : 'Sign in with the owner account to see the pilot gates.'}
         </p>
       </main>
     );
@@ -23,7 +24,9 @@ export default async function PilotGatesPage() {
     <main className="mx-auto max-w-2xl space-y-4 p-4">
       <header>
         <h1 className="text-lg font-semibold text-ink">Pilot gates</h1>
-        <p className="text-sm text-ink-3">Where each number stands now. No pass or fail is judged here.</p>
+        <p className="text-sm text-ink-3">
+          <Sentences plain headline="Where each number stands now." lines={['No pass or fail is judged here.']} />
+        </p>
       </header>
       {gates.map((gate) => (
         <section key={gate.gate} className="rounded-panel border border-line p-3">
@@ -35,7 +38,11 @@ export default async function PilotGatesPage() {
               <div key={line.label} className="rounded-cell border border-line bg-well p-2.5">
                 <dt className="text-xs text-ink-3">{line.label}</dt>
                 <dd className="text-base font-semibold tabular-nums text-ink">{line.value ?? 'not enough data yet'}</dd>
-                {line.note && <dd className="text-xs text-ink-3">{line.note}</dd>}
+                {line.note && (
+                  <dd className="text-xs text-ink-3">
+                    <Sentences plain headline={line.note} />
+                  </dd>
+                )}
               </div>
             ))}
           </dl>

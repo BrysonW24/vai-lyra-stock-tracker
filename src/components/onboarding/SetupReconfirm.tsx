@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { Sentences } from '@/components/Sentences';
+import { useModalDialog } from '@/components/useModalDialog';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import type { OperatorProfile } from '@/lib/onboarding';
 
@@ -14,6 +16,7 @@ export function SetupReconfirm() {
   const [profile, setProfile] = useState<OperatorProfile | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -31,14 +34,15 @@ export function SetupReconfirm() {
     };
   }, []);
 
-  // Setup has its own copy of these questions, so this stays out of its way.
-  if (!profile || pathname.startsWith('/onboarding')) return null;
-
   const done = async () => {
     // Closed either way: if the mark does not save, it asks again on a later visit.
     await fetch('/api/onboarding/reconfirm', { method: 'POST' }).catch(() => null);
     setProfile(null);
   };
+
+  // Setup has its own copy of these questions, so this stays out of its way.
+  const open = profile !== null && !pathname.startsWith('/onboarding');
+  useModalDialog({ open, container: panel, onEscape: () => void done() });
 
   const save = async () => {
     if (saving) return;
@@ -51,21 +55,25 @@ export function SetupReconfirm() {
     setSaving(false);
   };
 
+  if (!open || !profile) return null;
   return (
-    <div role="dialog" aria-modal="true" aria-label="Check your setup answers" className="fixed inset-0 z-[60] overflow-y-auto bg-panel-deep p-4">
+    <div ref={panel} role="dialog" aria-modal="true" aria-label="Check your setup answers" className="fixed inset-0 z-[60] overflow-y-auto bg-panel-deep p-4">
       <div className="mx-auto w-full max-w-xl space-y-3 pb-10">
         <p className="text-sm text-ink-2">
-          Setup used to arrive with these answers already picked, so Lyra cannot tell whether yours were your own choice. Please answer once more. You will not be asked
-          again for this.
+          <Sentences
+            plain
+            headline="Setup used to arrive with these answers already picked, so Lyra cannot tell whether yours were your own choice."
+            lines={['Please answer once more.', 'You will not be asked again for this.']}
+          />
         </p>
         <OperatorProfileForm profile={profile} onChange={setProfile} onNext={() => void save()} nextLabel={saving ? 'Saving...' : 'Save answers'} />
         {failed && (
           <p role="alert" className="text-sm text-negative-soft">
-            Your answers did not save. Check your connection and try again.
+            <Sentences plain headline="Your answers did not save." lines={['Check your connection and try again.']} />
           </p>
         )}
         <button type="button" onClick={() => void done()} disabled={saving} className="min-h-11 w-full text-sm text-ink-2 underline underline-offset-2">
-          Skip for now
+          Skip
         </button>
       </div>
     </div>

@@ -45,7 +45,7 @@ export function StoredTables({ tables }: { tables: StoredTableData[] }) {
                       {spec.columns.map((c) => (
                         <td key={c.key} className="px-2 py-1.5 tabular-nums text-ink-2 max-md:grid max-md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] max-md:gap-2 max-md:px-0">
                           <span className="text-xs font-medium text-ink-3 md:hidden" aria-hidden>{c.label}</span>
-                          <span className="max-md:text-right max-md:[overflow-wrap:anywhere]">{Array.isArray(row[c.key]) ? (row[c.key] as string[]).join(', ') : row[c.key] ?? '-'}</span>
+                          <span className="max-md:text-right max-md:[overflow-wrap:anywhere]">{Array.isArray(row[c.key]) ? (row[c.key] as string[]).join(', ') : c.words?.[String(row[c.key])] ?? row[c.key] ?? '-'}</span>
                         </td>
                       ))}
                       {spec.rowProvenance && (

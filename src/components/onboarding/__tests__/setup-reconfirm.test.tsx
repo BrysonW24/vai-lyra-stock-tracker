@@ -106,7 +106,7 @@ describe('the dialog', () => {
     render(<SetupReconfirm />);
     await screen.findByRole('dialog');
     expect(document.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1); // the saved "yes" alone
-    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.filter((call) => call.method === 'POST').map((call) => call.url)).toEqual(['/api/onboarding/reconfirm']);
   });

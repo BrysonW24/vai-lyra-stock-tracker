@@ -1023,7 +1023,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `valuation_metrics` | 7 | shown on /data (row 543) |
 | `chat_turns` | 8 |  |
 | `person_facts` | 8 | written and shown to the reader; no answer reads it yet |
-| `interaction_events` | 8, 5 | read by the twin reflection |
+| `interaction_events` | 8, 5 | read by the twin reflection; recently opened and searched tickers via `recentTickers` (no screen or answer calls it yet), pruned to 100 and 90 days by migration 111 |
 | `paper_accounts` | 9 |  |
 | `paper_equity_snapshots` | 9 |  |
 | `paper_orders` | 9 | written, never read |

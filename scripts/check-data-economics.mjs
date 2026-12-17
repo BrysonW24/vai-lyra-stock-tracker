@@ -104,9 +104,9 @@ const MONITORED = [
   // Audited: no code reader today (worker computes hype from fresh provider fetches). Budget
   // guard only; ~25 tiny rows/night once migration 049 is applied.
   { table: 'news_items', ageColumn: 'created_at', horizonDays: null, budgetMb: 20, prunedBy: 'none', feeds: 'no reader today (audited) - future ticker news surfaces' },
-  // KEEP: cross-session chat memory reads newest-8 per user with NO age bound - a returning
-  // user must not be a cold start. Gap-miner needs only 30d.
-  { table: 'chat_turns', ageColumn: 'created_at', horizonDays: null, budgetMb: 10, prunedBy: 'keep', feeds: 'copilot cross-session memory (age-unbounded) + gap-miner 30d (consent-gated)' },
+  // Capped by migration 112's trigger. The newest 8 are kept whatever their age (a returning user must
+  // not be a cold start), so no age horizon is counted here. Gap-miner needs only 30d.
+  { table: 'chat_turns', ageColumn: 'created_at', horizonDays: null, budgetMb: 10, prunedBy: 'trigger (migration 112)', feeds: 'copilot cross-session memory + gap-miner 30d; 200 turns and 90 days per reader, newest 8 kept (consent-gated)' },
   // KEEP: [AI-SEC-05] durable audit trail, and since v0.137.0 the content record - the text of every
   // message the workers send and its nightly review (content_judge.py reads it back). ~1 MB/month at
   // three messages and three reviews a weekday; re-ratify before pruning.

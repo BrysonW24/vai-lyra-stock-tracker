@@ -79,7 +79,7 @@ describe('gate 1', () => {
 describe('gate 2', () => {
   it('counts members in the database and members joined to an account', async () => {
     expect((await line(sources(), 2, /Redis/)).value).toBe('3');
-    expect((await line(sources(), 2, /also in the database/)).value).toBe('1 of 3');
+    expect((await line(sources(), 2, /also has on file/)).value).toBe('1 of 3');
     expect((await line(sources(), 2, /joined to an app account/)).value).toBe('1 of 3');
   });
 });

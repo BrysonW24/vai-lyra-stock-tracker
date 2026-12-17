@@ -132,9 +132,9 @@ async function gateTwo(sources: PilotSources, members: string[] | null, people: 
     title: 'One person',
     lines: [
       { label: 'Circle members (Redis)', value: none ? null : String(members.length), note },
-      { label: 'Circle members also in the database', value: none || !stored ? null : `${members.filter((id) => inDatabase.has(id)).length} of ${members.length}`, note: stored ? undefined : 'The database could not be read.' },
+      { label: 'Circle members Lyra also has on file', value: none || !stored ? null : `${members.filter((id) => inDatabase.has(id)).length} of ${members.length}`, note: stored ? undefined : 'Those records could not be read.' },
       { label: 'Circle members joined to an app account', value: none || !people || !chats ? null : `${members.filter((id) => withAccount.has(personOfChat.get(id))).length} of ${members.length}` },
-      { label: 'Export and forget cover every database table', value: 'checked by tests', note: 'The person-data tests run on every change.' },
+      { label: 'Export and forget cover every kind of record', value: 'checked by tests', note: 'The person-data tests run on every change.' },
       { label: 'Holding and topic added in Telegram show in the app', value: BY_HAND, note: 'With a test member.' },
     ],
   };
@@ -190,7 +190,7 @@ async function gateThree(sources: PilotSources, members: string[] | null, people
     lines: [
       { label: 'Readers with a real holding', ...share(holders.size, PILOT_SETTINGS.holdingShare) },
       { label: 'Readers with at least one rule', ...share(ruled.size, PILOT_SETTINGS.ruleShare) },
-      { label: 'Readers counted', value: `${accounts.size} accounts, ${circleOnly} circle only`, note: 'People marked as test are left out. Circle members have no quantities or rules.' },
+      { label: 'Readers counted', value: `${accounts.size} accounts, ${circleOnly} circle only`, note: 'People marked as test are left out; circle members have no quantities or rules.' },
       { label: 'Readers acting in line with their own rule', value: null, note: 'Waits on the call track record (table call_records, board rows 287 and 288).' },
       { label: 'Import, /level, /why, rule alerts in the reader’s words', value: BY_HAND, note: 'With a test account.' },
     ],
@@ -238,7 +238,7 @@ async function gateFour(sources: PilotSources, people: Row[] | null): Promise<Ga
       {
         label: `Weekly review ratings, last ${weeks} weeks`,
         value: weekly.length ? tally(weekly) : null,
-        note: unread ?? (weekly.length ? `Proposed: more up than down, from at least ${PILOT_SETTINGS.minRaters} readers.` : 'No rating of a weekly review is on record. It is sent without rating buttons.'),
+        note: unread ?? (weekly.length ? `Proposed: more up than down, from at least ${PILOT_SETTINGS.minRaters} readers.` : 'No rating of a weekly review is on record, because it is sent without rating buttons.'),
       },
       { label: `Ratings of other messages, last ${weeks} weeks`, value: other.length ? tally(other) : null, note: unread ?? 'Context only: not the gate’s measure.' },
       { label: 'Goal standing, quiet-day line, message centre, what Lyra knows', value: BY_HAND, note: 'Each seen on screen.' },
@@ -274,7 +274,7 @@ async function gateFive(sources: PilotSources, people: Row[] | null): Promise<Ga
       {
         label: 'Readers with a trade who opened a reflection',
         value: null,
-        note: `Nothing records that a reflection was opened. Proposed threshold: more than ${Math.round(PILOT_SETTINGS.reflectionShare * 100)}%.`,
+        note: `Nothing records that a reflection was opened; proposed threshold: more than ${Math.round(PILOT_SETTINGS.reflectionShare * 100)}%.`,
       },
       { label: 'A send forced to retry arrives once', value: BY_HAND, note: 'With a test reader.' },
       { label: 'Broker link, decision journal, semantic recall', value: BY_HAND, note: 'Each walked once.' },
