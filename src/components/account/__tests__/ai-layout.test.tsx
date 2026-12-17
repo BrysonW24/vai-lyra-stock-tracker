@@ -55,10 +55,21 @@ describe('AI layout', () => {
 
   it('opens the Advanced fold when the page is reached by Home\'s #own-key link, hosted model or not', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, hostedAvailable: true, freeAvailable: false, authenticated: true, answersFrom: 'hosted' })));
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
     window.location.hash = '#own-key';
     await page();
     const fold = document.getElementById('own-key') as HTMLDetailsElement;
     expect(fold.open).toBe(true);
+    // Let the one scroll frame run before the test ends.
+    await act(async () => { await new Promise((resolve) => requestAnimationFrame(() => resolve(null))); });
+    expect(scroll).toHaveBeenCalledTimes(1);
+    // The reader closes the fold: nothing opens it or scrolls again.
+    fold.open = false;
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(fold.open).toBe(false);
+    expect(scroll).toHaveBeenCalledTimes(1);
     window.location.hash = '';
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 });
