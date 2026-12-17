@@ -290,6 +290,23 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.388.0  2026-12-17  What-if tests lead with what a trade makes or loses
+0.387.0  2026-12-17  Guides opens on your lesson
+0.386.0  2026-12-17  The Insight strip is easier to tap
+0.385.1  2026-12-17  The privacy policy, easier to read
+0.385.0  2026-12-17  Portfolio keeps one list on a wide screen
+0.384.0  2026-12-17  The market read reaches Updates in the morning
+0.383.0  2026-12-17  Bigger taps on a ticker page
+0.382.2  2026-12-17  Intelligence: a shorter page and bigger filters
+0.382.1  2026-12-17  Briefing: easier to tap earlier editions
+0.382.0  2026-12-17  Today in the market, as one short page
+0.381.0  2026-12-17  Updates names the day it is waiting for
+0.380.0  2026-12-17  The AI system card, Support and the legal pages, easier to read
+0.379.0  2026-12-17  Notices can carry a small icon
+0.378.0  2026-12-17  Plain words when something goes wrong
+0.377.3  2026-12-17  Filings: the real count, and how far the read has got
+0.377.2  2026-12-17  Charts: a made-up book says so
+0.377.1  2026-12-17  Connections map: filter chips on a phone
 0.377.0  2026-12-17  Reliable touch targets for switches
 0.376.0  2026-12-17  The scout lists only its free sources, and memory limits hold everywhere
 0.375.0  2026-12-17  Setup answers we cannot be sure of, asked once
@@ -838,7 +855,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(547 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(564 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
