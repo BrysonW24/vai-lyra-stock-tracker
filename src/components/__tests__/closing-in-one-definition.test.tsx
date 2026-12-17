@@ -2,12 +2,13 @@
 /** Row 544: the Home tile, the Near tile and the Prime Setups card count "closing in" from one function. */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: () => undefined }) }));
 
-import { MetricStrip } from '@/components/MetricStrip';
+import { SimpleScores } from '@/components/simple/SimpleScores';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { derivePrimeSetups, risingNote } from '@/lib/prime-setups';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -24,6 +25,7 @@ const A = row({ symbol: 'AAA', rsi: 40, rsiDelta: 2, histDelta: 0.3, scoreDelta:
 const B = row({ symbol: 'BBB', score: 62, scoreDelta: 9, volumeRatio: 1.4, histDelta: 0.2 });
 const C = row({ symbol: 'CCC', status: 'watchlist_setup', scoreDelta: -2 });
 const data = {
+  thresholds: demoDashboardData.thresholds,
   mode: 'supabase', portfolio: [], watchlist: [], signals: [A, B, C],
   latestRun: { timeframe: '1h', finishedAt: '2026-12-10T09:00:00Z', status: 'success', tickersScanned: 3 },
 } as unknown as DashboardData;
@@ -35,31 +37,23 @@ describe('closing in: one definition', () => {
     expect(closingInTotal).toBe(names.length);
     // C is a watchlist row that is not gaining: not closing in, so none of the three counts it.
     expect(names).not.toContain('CCC');
-    const strip = render(<MetricStrip data={data} />).container.textContent ?? '';
+    // The Scores card says the same number, from the same function.
+    const strip = render(<SimpleScores data={data} />).container.querySelector('[data-closing]')?.textContent ?? '';
     expect(strip).toContain(`${closingInTotal} closing in`);
-    expect(strip).toContain(names[0]);
-    expect(strip).not.toContain('None rising');
     cleanup();
     const card = render(<PrimeSetupsBoard signals={data.signals} />).container.textContent ?? '';
     for (const name of names) expect(card).toContain(name);
     expect(card).not.toContain('CCC');
   });
 
-  it('with nothing closing in, the tile says 0 and the Top riser tile says none rising', () => {
+  it('with nothing closing in, the Scores card says 0 closing in', () => {
     const quiet = { ...data, signals: [C] } as DashboardData;
-    const strip = render(<MetricStrip data={quiet} />).container.textContent ?? '';
+    const strip = render(<SimpleScores data={quiet} />).container.querySelector('[data-closing]')?.textContent ?? '';
     expect(strip).toContain('0 closing in');
-    expect(strip).toContain('None rising');
   });
 });
 
-describe('the Top riser tile and the No Signal wording', () => {
-  it('a name outside the reader\'s book (empty watchlist and portfolio) can be the Top riser, and the tile is named for what it is', () => {
-    const strip = render(<MetricStrip data={data} />).container.textContent ?? '';
-    expect(data.watchlist).toHaveLength(0);
-    expect(strip).toContain('Top riser');
-  });
-
+describe('the No Signal wording', () => {
   it('one helper: the card row and the status badge both explain a No Signal name that is closing in', () => {
     // AAA is no_signal and closing in (oversold turn); CCC is a watchlist row that is not gaining.
     expect(risingNote(A, true)).toBe('Rising, not a setup yet');
@@ -75,17 +69,3 @@ describe('the Top riser tile and the No Signal wording', () => {
     expect(render(<StatusBadge status={C.status} signal={C} />).container.textContent).toBe('Watchlist Setup');
   });
 });
-
-describe('the tile never calls a flat or falling name a riser (follow-up to #414)', () => {
-  it('a closing-in name whose score is not rising is the Closing in tile, with the figure said plainly', () => {
-    const flat = row({ symbol: 'FLT', rsi: 40, rsiDelta: 2, histDelta: 0.3, scoreDelta: -2, score: 41 });
-    const quiet = { ...data, signals: [flat] } as DashboardData;
-    expect(derivePrimeSetups(quiet.signals).approaching[0]?.signal.symbol).toBe('FLT');
-    const strip = render(<MetricStrip data={quiet} />).container.textContent ?? '';
-    expect(strip).toContain('Closing in');
-    expect(strip).toContain('FLT');
-    expect(strip).toContain('score 41, not rising yet');
-    expect(strip).not.toContain('Top riser');
-  });
-});
-

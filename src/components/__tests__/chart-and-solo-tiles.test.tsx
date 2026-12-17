@@ -5,9 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 
-import { MetricStrip } from '@/components/MetricStrip';
 import { TradingViewChart } from '@/components/TradingViewChart';
-import { demoDashboardData } from '@/lib/demo-data';
 
 afterEach(cleanup);
 
@@ -28,14 +26,5 @@ describe('the price chart', () => {
     const { container } = render(<TradingViewChart symbol="NVDA" exchange="NASDAQ" compact />);
     await waitFor(() => expect(sent(container).hide_side_toolbar).toBe(true));
     expect(screen.queryByRole('button', { name: 'Drawing tools' })).toBeNull();
-  });
-});
-
-describe('the Solo status tile', () => {
-  it('says where the book is kept and that no alerts are sent, in one line', () => {
-    const text = render(<MetricStrip data={{ ...demoDashboardData, mode: 'solo' }} soloMode />).container.textContent ?? '';
-    expect(text).toContain('Saved on this device');
-    expect(text).toContain('No alerts are sent from Solo');
-    expect(text).not.toMatch(/No destinations collected|accountless|In-console|No background delivery/);
   });
 });

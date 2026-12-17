@@ -222,6 +222,17 @@ describe('nothing is stated before it is known (V4-127)', () => {
     // One total: the holdings themselves are on Portfolio.
     expect(container.querySelector('li')).toBeNull();
   });
+
+  it('Solo: a price whose share splits are still being read keeps the skeleton, with no total, no gain and no loss', () => {
+    store([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]);
+    // The price is in; the split history is not (no splitsRead yet), so the share count may be wrong.
+    quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD' } };
+    const { container } = render(<SimpleBook data={solo} />);
+    expect(container.querySelector('[data-skeleton]')).toBeTruthy();
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
+    expect(container.textContent).not.toContain('A$773');
+    expect(container.textContent).not.toMatch(/-\d+\.\d%|\$0\.00|not priced/i);
+  });
 });
 
 describe('a dated prior Solo quote during refresh (V5-064)', () => {
