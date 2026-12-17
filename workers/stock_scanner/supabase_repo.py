@@ -803,6 +803,26 @@ class SupabaseRepository:
         value = rows[0].get("close") if rows else None
         return float(value) if value is not None else None
 
+    def latest_stored_candle(self, symbol: str, timeframe: str) -> tuple[datetime, float] | None:
+        """(time, close) of the newest stored candle with a usable close, or None when none is stored. One
+        row: the scan compares the provider's price with it before storing anything (ticker_health)."""
+        if not self.client:
+            return None
+        result = (
+            self.client.table("stock_candles")
+            .select("candle_time, close")
+            .eq("symbol", symbol)
+            .eq("timeframe", timeframe)
+            .gt("close", 0)
+            .order("candle_time", desc=True)
+            .limit(1)
+            .execute()
+        )
+        rows = result.data or []
+        if not rows or rows[0].get("close") is None:
+            return None
+        return datetime.fromisoformat(str(rows[0]["candle_time"]).replace("Z", "+00:00")), float(rows[0]["close"])
+
     def latest_close(self, symbol: str, timeframe: str) -> float | None:
         """Close of the most recent stored candle for the symbol. None when never scanned."""
         if not self.client:
