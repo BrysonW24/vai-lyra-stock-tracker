@@ -20,7 +20,7 @@ export default async function IntelligencePage() {
 
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
         <div className="mb-3"><PageHeader title="News that matters" sub="News on the names Lyra scans." /></div>
         {intel.source === 'unavailable' ? (
           <DataUnavailable what="the news" />
