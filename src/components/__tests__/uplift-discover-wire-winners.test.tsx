@@ -78,7 +78,8 @@ describe('Emerging Winners', () => {
     const queue = Array.from({ length: 8 }, (_, i) => result(`HELD${i}`, false));
     const { container } = render(<EmergingWinnerView queue={none(queue)} />);
     expect(container.textContent).not.toContain('No candidates in the current run');
-    expect(container.textContent).toContain('No name passed the risk gates in this run. The 8 names held back are below.');
+    expect(container.textContent).toContain('No name passed the risk gates in this run.');
+    expect(container.textContent).toContain('The 8 names held back are below.');
     expect(container.textContent).toContain('Filtered out by the risk gates (8)');
     expect(container.textContent).toContain('HELD7');
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();

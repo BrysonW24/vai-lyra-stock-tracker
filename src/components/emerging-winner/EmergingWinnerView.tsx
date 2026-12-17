@@ -536,7 +536,10 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
 
       {ranked.length === 0 && <p className="text-sm text-ink-3">No candidates in the current run.</p>}
       {ranked.length > 0 && passed === 0 && (
-        <p className="mb-3 text-sm text-ink-3">No name passed the risk gates in this run. The {ranked.length === 1 ? 'name' : `${ranked.length} names`} held back {ranked.length === 1 ? 'is' : 'are'} below.</p>
+        <div className="mb-3 text-sm text-ink-3">
+          <p>No name passed the risk gates in this run.</p>
+          <p>The {ranked.length === 1 ? 'name' : `${ranked.length} names`} held back {ranked.length === 1 ? 'is' : 'are'} below.</p>
+        </div>
       )}
 
       <div className="space-y-3">
