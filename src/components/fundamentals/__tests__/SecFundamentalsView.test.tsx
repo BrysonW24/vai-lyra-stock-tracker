@@ -39,15 +39,25 @@ describe('SecFundamentalsView', () => {
   });
 });
 
-describe('row 579 - the stored source and read time are on the row', () => {
-  it('both the table and the phone list carry a Source link to SEC with the read day', () => {
+describe('row 579 - the stored source is on the row; the read time is said once for the page', () => {
+  it('both the table and the phone list carry a Source link to SEC, without repeating the page read time', () => {
     const { container } = render(<SecFundamentalsView rows={ROWS} />);
     const links = [...container.querySelectorAll('a[data-source-link="link"]')];
     expect(links.length).toBe(2);
     for (const a of links) {
       expect(a.getAttribute('href')).toContain('CIK=NVDA');
-      expect(a.textContent).toContain('read');
+      expect(a.textContent).toContain('Source: SEC EDGAR');
+      expect(a.textContent).not.toContain('read');
     }
+    expect(container.textContent).toContain('Read from SEC 7 Dec 2026');
+  });
+
+  it('a company read on another day says its own read time', () => {
+    const later = ROWS.map((row) => (row.state === 'ok' ? { ...row, symbol: 'AMD', readAt: '2026-12-09T00:00:00Z' } : row));
+    const { container } = render(<SecFundamentalsView rows={[...ROWS, ...later.filter((row) => row.state === 'ok')]} />);
+    const amd = [...container.querySelectorAll('a[data-source-link="link"]')].filter((a) => a.getAttribute('href')?.includes('CIK=AMD'));
+    expect(amd.length).toBe(2);
+    for (const a of amd) expect(a.textContent).toContain('read');
   });
 
   it('keeps the company cell at least 11rem so rows do not wrap tall at 768 (row 644)', () => {
