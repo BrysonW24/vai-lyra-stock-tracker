@@ -1,0 +1,7 @@
+{
+  "title": "Filings: a centred reading column",
+  "highlights": [
+    "On a wide screen the filings list sits in a centred column, like Story, so lines stay short."
+  ],
+  "bump": "patch"
+}
