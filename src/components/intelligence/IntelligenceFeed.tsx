@@ -26,6 +26,8 @@ interface IntelligenceFeedProps {
   updatedAt?: string | null;
 }
 
+const STORIES_PER_PAGE = 20;
+
 type FilterKey = 'ticker' | 'category' | 'sentiment' | 'relevance';
 
 /**
@@ -38,6 +40,8 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   const canPersonalise = source === 'live' && symbols.length > 0;
   const scope = tab === 'mine' && !canPersonalise ? 'all' : tab;
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // A long read opens on the newest stories; the rest is one tap away, so the page is not a mile long.
+  const [shown, setShown] = useState(STORIES_PER_PAGE);
   // Mobile: the four filter groups folded a full screen of chips above the feed -
   // collapsed by default behind a "Filters (n)" toggle; sm+ always shows them.
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -74,6 +78,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   );
 
   const toggleFilter = (key: FilterKey, value: string | undefined) => {
+    setShown(STORIES_PER_PAGE);
     setFilters((prev) => ({
       ...prev,
       [key]: prev[key as keyof typeof prev] === value ? undefined : (value as never),
@@ -81,6 +86,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   };
 
   const clearFilters = () => {
+    setShown(STORIES_PER_PAGE);
     setFilters({});
   };
 
@@ -112,7 +118,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
         {value: 'all', label: 'All'},
         ...(canPersonalise ? [{value:'mine', label:'Your names'}] : []),
         {value:'talked', label:'Most talked about'},
-      ]} onChange={(value) => { setTab(value); clearFilters(); setExpandedId(null); }} />
+      ]} onChange={(value) => { setTab(value); clearFilters(); setShown(STORIES_PER_PAGE); setExpandedId(null); }} />
       {(scope === 'talked' || (scope === 'all' && !topHypeTickers.length)) && (
         <section className="terminal-panel rounded-panel p-4">
           <div className="flex items-center gap-2">
@@ -182,7 +188,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                     <button
                       key={ticker}
                       onClick={() => toggleFilter('ticker', ticker)}
-                      className={`rounded-full border px-2 py-1 font-mono text-xs transition ${
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 font-mono text-xs transition ${
                         filters.ticker === ticker
                           ? 'border-accent-border bg-accent-tint text-accent'
                           : 'border-line bg-panel text-ink-2 hover:border-accent-border'
@@ -202,7 +208,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                     <button
                       key={category}
                       onClick={() => toggleFilter('category', category)}
-                      className={`rounded-full border px-2 py-1 text-xs transition ${
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs transition ${
                         filters.category === category
                           ? 'border-accent-border bg-accent-tint text-accent'
                           : 'border-line bg-panel text-ink-2 hover:border-accent-border'
@@ -222,7 +228,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                     <button
                       key={sentiment}
                       onClick={() => toggleFilter('sentiment', sentiment)}
-                      className={`rounded-full border px-2 py-1 text-xs capitalize transition ${
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs capitalize transition ${
                         filters.sentiment === sentiment
                           ? sentimentColour[sentiment]
                           : 'border-line bg-panel text-ink-2 hover:border-line-strong'
@@ -242,7 +248,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                     <button
                       key={relevance}
                       onClick={() => toggleFilter('relevance', relevance)}
-                      className={`rounded-full border px-2 py-1 text-xs capitalize transition ${
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-xs capitalize transition ${
                         filters.relevance === relevance
                           ? relevanceColour[relevance]
                           : 'border-line bg-panel text-ink-2 hover:border-line-strong'
@@ -271,7 +277,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                   <p className="text-sm text-ink-3">No items match your filters.</p>
                 </div>
               ) : (
-                filtered.map((item) => {
+                filtered.slice(0, shown).map((item) => {
                   const isExpanded = expandedId === item.id;
                   return (
                     <div key={item.id}>
@@ -402,6 +408,15 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                 })
               )}
             </div>
+            {filtered.length > shown && (
+              <div className="border-t border-line p-3">
+                <button type="button" onClick={() => setShown((n) => n + STORIES_PER_PAGE)}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-control border border-line-strong bg-panel text-sm font-semibold text-ink-2">
+                  Show {Math.min(STORIES_PER_PAGE, filtered.length - shown)} more
+                  <span className="ml-1 font-normal text-ink-3">· {filtered.length - shown} not shown</span>
+                </button>
+              </div>
+            )}
           </section>
         </>
       )}
