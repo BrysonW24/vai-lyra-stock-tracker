@@ -54,7 +54,7 @@ describe('storedFundMoves', () => {
   });
   it('with one stored filing per manager, as live, a real buy still counts and a reduce or exit claims nothing', () => {
     const at = new Date('2026-12-17T00:00:00Z');
-    const manager = (id: string, moves: Investor['moves']): Investor => ({ ...inv('sec'), id, name: id, firm: id, moves }); // no previousPeriodEnd: nothing earlier is stored
+    const manager = (id: string, moves: Investor['moves']): Investor => ({ ...inv('sec'), id, name: id, firm: id, moves, previousPeriodEnd: undefined }); // no previousPeriodEnd: nothing earlier is stored
     const moves = storedFundMoves([
       manager('ark-invest', [{ symbol: 'NVDA', name: 'Nvidia', action: 'increase' }, { symbol: 'PLTR', name: 'Palantir', action: 'reduce' }]),
       manager('coatue-management', [{ symbol: 'AVGO', name: 'Broadcom', action: 'increase' }, { symbol: 'TSM', name: 'TSMC', action: 'increase' }]),
