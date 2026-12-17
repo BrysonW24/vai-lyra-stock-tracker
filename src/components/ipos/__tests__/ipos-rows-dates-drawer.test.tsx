@@ -47,4 +47,20 @@ describe('/ipos rows and drawer', () => {
     expect(dialog.textContent).not.toMatch(/Not yet/);
     expect(dialog.textContent).toContain('n/a');
   });
+
+  it('groups before it sorts: one Earlier heading with nothing recent under it, even sorted by value or with a recent SPAC', () => {
+    const old = (s: string, v: number) => make({ ipoDate: daysAgo(200), valuationUsdM: v }, s);
+    const fresh = (s: string, v: number, extra: Record<string, unknown> = {}) => make({ ipoDate: daysAgo(3), valuationUsdM: v, ...extra }, s);
+    // The old company has the biggest value, so a sort by value puts it first; a recent blank-check shell comes after real companies.
+    const ipos = [old('OLDBIG', 9000), fresh('NEW1', 100), fresh('NEW2', 50), fresh('SPAC1', 10, { companyName: 'Acme Acquisition Corp', category: 'uncategorised', isSpac: true }), old('OLD2', 80), fresh('NEW3', 70), fresh('NEW4', 60), fresh('NEW5', 40)];
+    const { container } = view(ipos);
+    fireEvent.change(screen.getByDisplayValue('Sort: Date'), { target: { value: 'valuationUsdM' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Show all/ }));
+    const list = container.querySelector('.md\\:hidden.divide-y')!;
+    const order = [...list.children].map((el) => (el.tagName === 'P' ? 'EARLIER' : el.textContent ?? ''));
+    expect(order.filter((x) => x === 'EARLIER')).toHaveLength(1);
+    const at = order.indexOf('EARLIER');
+    expect(order.slice(0, at).some((x) => /OLD/.test(x))).toBe(false);
+    expect(order.slice(at + 1).every((x) => /OLD/.test(x))).toBe(true);
+  });
 });

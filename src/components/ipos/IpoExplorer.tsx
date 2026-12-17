@@ -129,9 +129,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   }, [rows, headingSort]);
 
   // Listed means trading. A priced deal has its terms set and has not traded, so it waits with Upcoming.
-  const phoneRows = useMemo(() => sortedAll.filter((i) => (tab === 'upcoming' ? i.status !== 'recent' : i.status === 'recent')), [sortedAll, tab]);
-  // Recent is the last 90 days; older listings sit behind Show all, each with its date on the row.
+  // Recent is the last 90 days; older listings sit behind Show all. They are grouped first (last 90 days, then Earlier),
+  // and the chosen sort and blank-check shells last keep their order inside each group, so Earlier is one block with nothing recent under it.
   const windowStart = useMemo(() => new Date(Date.parse(`${todayHere(new Date(), zone)}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10), [zone]);
+  const phoneRows = useMemo(() => {
+    if (tab === 'upcoming') return sortedAll.filter((i) => i.status !== 'recent');
+    const traded = sortedAll.filter((i) => i.status === 'recent');
+    return [...traded.filter((i) => i.ipoDate >= windowStart), ...traded.filter((i) => i.ipoDate < windowStart)];
+  }, [sortedAll, tab, windowStart]);
   const phoneHead = tab === 'recent' ? phoneRows.filter((i) => i.ipoDate >= windowStart) : phoneRows;
   const phoneShown = phoneAll ? phoneRows : phoneHead.slice(0, PHONE_TOP);
 
