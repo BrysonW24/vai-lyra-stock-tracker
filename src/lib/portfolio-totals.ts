@@ -94,6 +94,17 @@ export function totalsByCurrency(holdings: PortfolioHolding[]): CurrencyTotal[] 
   });
 }
 
+/**
+ * What a reader with no saved currency is told is left out. Their cash always is. The book total is
+ * not: it is drawn in the currency their holdings are in. Only a book in more than one currency
+ * needs a second line, because then each currency keeps its own total and none is added to another.
+ */
+export function currencyNotSetLines(holdings: PortfolioHolding[]): string[] {
+  const lines = ['Your cash is left out until then.'];
+  if (totalsByCurrency(holdings).length > 1) lines.push('Each currency in your book keeps its own total, and none is added to another.');
+  return lines;
+}
+
 /** The one sentence every screen says about a holding whose share count cannot be told across a split, or null. */
 export function splitUnclearNote(holdings: PortfolioHolding[]): string | null {
   const names = holdings.filter((holding) => holding.splitUnclear).map((holding) => holding.symbol);
