@@ -1,6 +1,6 @@
 'use client';
 
-import { HeadlineFigure } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, Notice, SourceLine } from '@/components/ScreenKit';
 import { Chips } from '@/components/ScreenKitForms';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
@@ -10,7 +10,10 @@ import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { LiveFilingsBoard } from '@/lib/sec/filings-live';
 
-const filedDay = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** A filing day is a calendar day with no time, so it is read at noon UTC and no zone can move it. */
+const filedDay = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const FIRST = 15;
+const STEP = 15;
 
 /**
  * What the scanned companies filed with SEC in the last 30 days (row 524): the form, the day and what
@@ -20,6 +23,7 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
   const symbols = useBookSymbols(book);
   const [selected, setSelected] = useState('');
   const [form, setForm] = useState('');
+  const [shown, setShown] = useState(FIRST);
   const forms = [...new Set(board.rows.map((row) => row.form))].sort();
   const options = [
     {value: '', label: 'All'},
@@ -37,7 +41,7 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
     return true;
   });
   const days = new Map<string, typeof visible>();
-  for (const row of visible) {
+  for (const row of visible.slice(0, shown)) {
     const list = days.get(row.filed) ?? [];
     list.push(row);
     days.set(row.filed, list);
@@ -59,13 +63,13 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
       {!board.unavailable && board.rows.length > 0 && (
         <>
           <Chips label="Show filings" options={options} value={filter ? 'form' : view}
-            onChange={(value) => { setSelected(value); setForm(''); }} />
+            onChange={(value) => { setSelected(value); setForm(''); setShown(FIRST); }} />
           {forms.length > 1 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filing type">
               {forms.map((type) => (
                 <button type="button" key={type} aria-pressed={filter === type}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-line-strong bg-panel px-3 text-xs font-semibold text-ink-2 aria-pressed:border-transparent aria-pressed:bg-blue-tint aria-pressed:text-blue-info"
-                  onClick={() => { setSelected(''); setForm(filter === type ? '' : type); }}>
+                  onClick={() => { setSelected(''); setForm(filter === type ? '' : type); setShown(FIRST); }}>
                   {type}
                 </button>
               ))}
@@ -74,14 +78,17 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
         </>
       )}
       {board.unavailable ? (
-        <p className="px-3 py-3 text-xs text-ink-2">SEC EDGAR could not be read just now, so no filings are shown.<span className="block">Reload in a minute.</span></p>
+        <>
+          <Notice kind="trouble" headline="SEC EDGAR could not be read just now." lines={['No filings are shown rather than something out of date.']} />
+          <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>
+        </>
       ) : board.rows.length === 0 ? (
         <p className="px-3 py-3 text-xs text-ink-2">None of the {board.read} companies read so far filed one of these forms in the last 30 days.</p>
       ) : visible.length === 0 ? (
         <p className="text-sub text-ink-2">No matching filings in this read.</p>
       ) : Array.from(days, ([day, rows]) => (
         <div key={day}>
-          <h2 className="mb-2 text-sub font-semibold text-ink-2">{filedDay.format(new Date(`${day}T00:00:00Z`))}</h2>
+          <div className="mb-2"><GroupLabel>{filedDay.format(new Date(`${day}T12:00:00Z`))}</GroupLabel></div>
           <ul className="terminal-panel divide-y divide-line rounded-panel px-4">
             {rows.map((filing) => (
               <li key={filing.url}>
@@ -102,6 +109,8 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
           </ul>
         </div>
       ))}
+      {visible.length > shown && <Action quiet wide onClick={() => setShown((n) => n + STEP)}>Show older</Action>}
+      {!board.unavailable && board.rows.length > 0 && <SourceLine source="Filings: SEC EDGAR" />}
       {board.pending > 0 && !board.unavailable && (
         <p className="border-t border-line px-3 py-1.5 text-xs text-ink-3">{board.pending} more {board.pending === 1 ? 'company is' : 'companies are'} still being read from SEC.<span className="block">Reload in a minute to see them.</span></p>
       )}
