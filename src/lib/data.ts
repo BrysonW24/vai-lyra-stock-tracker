@@ -206,9 +206,23 @@ function explanationFromPayload(payload: Record<string, unknown> | null, action:
   };
 }
 
+/**
+ * What the ticker list says about a name's listing: the exchange as stored and whether it is active.
+ * The one place a signal row gets them, for every builder that holds the list, so the chart can place the name.
+ * A name not in the list gets neither (the chart then says it has no chart for it, never a guessed venue).
+ */
+export function listingOf(symbol: string, tickers: readonly TickerSetting[]): Pick<SignalRow, 'exchange' | 'tickerActive'> {
+  const ticker = tickers.find((t) => t.symbol.toUpperCase() === symbol.toUpperCase());
+  return ticker ? { exchange: ticker.exchange, tickerActive: ticker.isActive } : {};
+}
+
+/** The rows with their listing filled in from the list. */
+export function withListings(rows: SignalRow[], tickers: readonly TickerSetting[]): SignalRow[] {
+  return rows.map((row) => ({ ...row, ...listingOf(row.symbol, tickers) }));
+}
+
 export function latestSignals(records: SignalRecord[], tickers: TickerSetting[]): SignalRow[] {
   const companies = new Map(tickers.map((ticker) => [ticker.symbol, ticker.companyName]));
-  const listings = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
   const seen = new Set<string>();
   const rows: SignalRow[] = [];
 
@@ -237,9 +251,7 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
     rows.push({
       symbol: record.symbol,
       companyName: companies.get(record.symbol) ?? record.symbol,
-      ...(listings.has(record.symbol)
-        ? { exchange: listings.get(record.symbol)!.exchange, tickerActive: listings.get(record.symbol)!.isActive }
-        : {}),
+      ...listingOf(record.symbol, tickers),
       score: scored ? Math.round(rawScore as number) : null,
       scoreDelta: scored ? knownDelta : null,
       status: record.signal_status,
@@ -763,7 +775,7 @@ export async function getDashboardData(history?: DashboardPriceHistory): Promise
     const listed = asked ? demoDashboardData.tickers.find((t) => t.symbol.toUpperCase() === asked && t.isActive !== false) : undefined;
     const carried = demoDashboardData.signals.some((row) => row.symbol.toUpperCase() === asked);
     const shell = listed && !carried ? [soloShellRow(listed.symbol, listed.companyName)] : [];
-    const read = await applyLiveSignals([...demoDashboardData.signals, ...shell], 'demo', history);
+    const read = await applyLiveSignals(withListings([...demoDashboardData.signals, ...shell], demoDashboardData.tickers), 'demo', history);
     const signals = read.filter((row) => !(shell.length > 0 && row.symbol === shell[0]!.symbol && row.sample));
     // The day's rate, so a book in two currencies has one total on every screen, not just /portfolio.
     return { ...buildSoloMarketDashboard(demoDashboardData, signals), fx: await soloFxRates() };
