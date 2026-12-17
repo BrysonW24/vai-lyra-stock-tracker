@@ -743,6 +743,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
         {section === 'data' && (
         <>
+        <p className="px-1 text-sub text-ink-2">
+          {soloMode ? 'Your Solo book lives only in this browser.' : signedIn ? 'Your account syncs across devices.' : 'Your preferences are on this device.'}
+        </p>
         <ListCard title="Your data">
           <PlainRow name="What Lyra knows" href="/account/knows" icon={Eye} group="discover" chevron />
           <PlainRow name="Stored data" href="/data" icon={Database} group="discover" chevron />
@@ -759,9 +762,9 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             name={CLEAR_LOCAL_LABEL}
             second={
               soloMode
-                ? 'Download a copy first if you may want it back.'
+                ? ['This browser is the only place your Solo book lives.', 'Download a copy first if you may want it back.']
                 : signedIn
-                  ? 'Your account is not touched.'
+                  ? ['Clears what this browser keeps.', 'Your account is not touched.']
                   : 'Only what this browser keeps is removed.'
             }
             onClick={() => setClearOpen(true)}
@@ -832,7 +835,6 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
         </ListCard>
         {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
         <div className="px-1">
-          <p className="text-xs text-ink-3">Private to you and never sold.</p>
           <details className="group">
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">
               How Lyra handles your data

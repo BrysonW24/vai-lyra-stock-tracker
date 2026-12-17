@@ -50,6 +50,9 @@ describe('Data and privacy layout', () => {
     const clear = within(screen.getByRole('region', { name: 'Remove' })).getByRole('button', { name: 'Clear this device' });
     expect(clear.getAttribute('aria-describedby')).toBeTruthy();
     expect(clear.className).toContain('min-h-11');
+    expect(clear.textContent).toContain('This browser is the only place your Solo book lives.');
+    // Where the data lives shows without opening anything.
+    expect(screen.getByText('Your Solo book lives only in this browser.')).toBeTruthy();
   });
 
   it('keeps the full privacy words whole, behind one link at the foot', async () => {
@@ -59,7 +62,9 @@ describe('Data and privacy layout', () => {
     const words = screen.getByText('How Lyra handles your data').closest('details') as HTMLElement;
     expect(words.textContent).toContain('Solo keeps your profile, preferences, board layout, watchlist, portfolio, trade log and any AI key in this browser.');
     expect(words.textContent).toContain('and it is never stored.');
-    expect(screen.getByText('Private to you and never sold.')).toBeTruthy();
+    // No new promise at the foot: the link heads the old paragraph.
+    expect(screen.queryByText(/never sold\.$/)).toBeNull();
+    expect(words.querySelector('summary')?.textContent?.trim()).toBe('How Lyra handles your data');
   });
 
   it('keeps the activity switch and its two-tap delete', async () => {
@@ -67,6 +72,8 @@ describe('Data and privacy layout', () => {
     await page();
     const suggestions = screen.getByRole('region', { name: 'Suggestions' });
     expect(within(suggestions).getByRole('switch', { name: 'Keep the tickers I open and search' })).toBeTruthy();
+    expect(suggestions.textContent).toContain('Kept in this browser, to make suggestions.');
+    expect(suggestions.textContent).toContain('Switching it off stops new keeping at once.');
     const erase = within(suggestions).getByRole('button', { name: 'Delete what was kept' });
     fireEvent.click(erase);
     expect(within(suggestions).getByRole('button', { name: 'Tap again to delete it' })).toBeTruthy();
@@ -79,6 +86,7 @@ describe('Data and privacy layout', () => {
     expect(cards()).toEqual(['Your data', 'Remove']);
     const remove = screen.getByRole('region', { name: 'Remove' });
     expect(remove.textContent).toContain('Only what this browser keeps is removed.');
+    expect(screen.getByText('Your preferences are on this device.')).toBeTruthy();
     expect(within(remove).queryByRole('button', { name: 'Review account deletion' })).toBeNull();
   });
 
@@ -88,7 +96,9 @@ describe('Data and privacy layout', () => {
     await page();
     const remove = await screen.findByRole('region', { name: 'Remove' });
     expect(await within(remove).findByRole('button', { name: 'Review account deletion' })).toBeTruthy();
-    expect(remove.textContent).toContain('Your account is not touched.');
+    const clear = within(remove).getByRole('button', { name: 'Clear this device' });
+    expect([...clear.querySelectorAll('.block')].map((line) => line.textContent)).toEqual(['Clears what this browser keeps.', 'Your account is not touched.']);
+    expect(screen.getByText('Your account syncs across devices.')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Your data' })).getByRole('link', { name: 'Export my data' }).getAttribute('href')).toBe('/api/account/export');
   });
 });

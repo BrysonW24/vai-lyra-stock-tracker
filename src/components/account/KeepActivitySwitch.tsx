@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Sentences } from '@/components/Sentences';
 import { ListCard } from '@/components/ScreenKit';
-import { SwitchRow } from '@/components/ScreenKitForms';
+import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { clearLocalRecent, localRecentOn, setLocalRecentOn } from '@/lib/recent-tickers';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -64,15 +64,18 @@ export function KeepActivitySwitch() {
     setNote(response?.ok ? ['Deleted.'] : ['That did not delete.', 'Try again.']);
   }
 
+  const name = solo ? 'Keep the tickers I open and search' : 'Keep what I open, search and ask';
   return (
     <ListCard title="Suggestions">
-      <SwitchRow
-        name={solo ? 'Keep the tickers I open and search' : 'Keep what I open, search and ask'}
-        second={solo ? 'Kept in this browser for suggestions' : 'Kept in Lyra for suggestions'}
-        checked={on === true}
-        disabled={on === null}
-        onChange={(next) => void choose(next)}
-      />
+      {/* The kit's switch row, with two muted lines where SwitchRow keeps one. */}
+      <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-1.5">
+        <span className="min-w-0 flex-1">
+          <span className="block text-body font-medium text-ink">{name}</span>
+          <span className="block text-xs text-ink-3">{solo ? 'Kept in this browser, to make suggestions.' : 'Kept in Lyra, to make suggestions.'}</span>
+          <span className="block text-xs text-ink-3">Switching it off stops new keeping at once.</span>
+        </span>
+        <Toggle checked={on === true} onChange={(next) => void choose(next)} label={name} disabled={on === null} largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+      </li>
       <ActRow
         name={confirming ? 'Tap again to delete it' : 'Delete what was kept'}
         second="What is already kept stays until you delete it."

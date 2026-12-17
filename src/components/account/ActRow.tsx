@@ -25,7 +25,8 @@ export function ActRow({
   after,
 }: {
   name: string;
-  second?: string;
+  /** Muted lines under the name, one sentence to a line. */
+  second?: string | string[];
   icon?: LucideIcon;
   group?: TileGroup;
   /** A server route that answers with a file: a plain link, not client navigation. */
@@ -48,7 +49,11 @@ export function ActRow({
         </span>
         {second ? (
           <span id={secondId} className="text-xs text-ink-3">
-            {second}
+            {(Array.isArray(second) ? second : [second]).map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
           </span>
         ) : null}
       </span>
