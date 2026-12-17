@@ -7,7 +7,7 @@
  * Drift between the three is a shippable-blocking bug: run `node lyra-ux/check-tokens.mjs`.
  *
  * THEMING: light is the app's default - the server renders data-theme="light" on <html> and the
- * no-FOUC script in layout.tsx removes it for someone who chose dark (Settings > Appearance;
+ * no-FOUC script in layout.tsx removes it for someone who chose dark (Account > Appearance;
  * persisted). Dark values are the :root block. Every token carries TWO forms:
  *   --lyra-x       the hex value, for direct var() consumers (glass panels, keyframes, inline SVG)
  *   --lyra-x-rgb   the "R G B" channel triplet, so Tailwind's `rgb(var(--x-rgb) / <alpha-value>)`
@@ -17,7 +17,7 @@
  * hex in components - add a token here + TOKENS.md + tailwind.config.ts in one change with a bump.
  */
 
-/* ============================ DARK (the :root values; chosen in Settings) ============================ */
+/* ============================ DARK (the :root values; chosen in Account > Appearance) ============================ */
 :root {
   color-scheme: dark;
 

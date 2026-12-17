@@ -34,6 +34,7 @@ import {
   Megaphone,
   Microscope,
   Network,
+  Palette,
   Newspaper,
   Radio,
   PieChart,
@@ -141,7 +142,8 @@ const navItems: NavItem[] = [
   // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
   { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn', menu: false },
   { href: '/education', label: 'Guides', was: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
-  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'Your view, navigation and the names Lyra scans', menu: false },
+  { href: '/settings', label: 'Settings', short: 'Settings', icon: SlidersHorizontal, bucket: 'learn', gloss: 'The names Lyra scans and the strategy rules', menu: false },
+  { href: '/account/appearance', label: 'Appearance', short: 'Appearance', icon: Palette, bucket: 'learn', gloss: 'Theme, Simple or Full view, and the short menu', menu: false },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn', menu: false },
   { href: '/models', label: 'AI models', was: 'Model Lab', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
