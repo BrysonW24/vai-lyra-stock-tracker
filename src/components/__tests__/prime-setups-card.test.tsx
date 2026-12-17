@@ -48,7 +48,7 @@ describe('Prime setups card', () => {
     const { container } = render(<PrimeSetupsBoard signals={[PRIME_A]} run={run} />);
     const text = container.textContent ?? '';
     expect(text).toContain('4 of 4 confirming');
-    expect(text).toContain('RSI 44 rising · MACD turning up · Vol 1.6x');
+    expect(text).toContain('RSI 44 rising · MACD turning up · Vol 1.60x');
     expect(text).toContain('+9 points');
   });
 
@@ -62,8 +62,10 @@ describe('Prime setups card', () => {
 
   it('with nothing prime or close, says the radar is quiet and offers no See all', () => {
     const { container } = render(<PrimeSetupsBoard signals={QUIET} run={run} />);
-    expect(container.textContent).toContain('Nothing is prime right now');
-    expect(container.textContent).toContain('The radar is quiet.');
+    // The kit's Notice keeps the last words of a sentence together with a no-break space.
+    const said = (container.textContent ?? '').replace(/\u00a0/g, ' ');
+    expect(said).toContain('Nothing is prime right now');
+    expect(said).toContain('The radar is quiet.');
     expect(container.querySelector('[data-see-all]')).toBeNull();
   });
 

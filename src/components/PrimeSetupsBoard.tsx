@@ -85,7 +85,7 @@ export function PrimeSetupsBoard({
   const shownClosing = shown.filter((item) => item.tier !== 'prime');
 
   const frame = (sub: string | undefined, children: React.ReactNode, label?: React.ReactNode) => (
-    <SimpleSection title="Prime setups" icon={Crosshair} group="research" href={total > 0 ? SETUPS_HREF : '/radar'} linkLabel="See all on the radar" sub={sub} label={label} rows={shown.length > 0}>
+    <SimpleSection title="Prime setups" icon={Crosshair} group="research" href={total > 0 ? SETUPS_HREF : '/radar'} linkLabel={total > 0 ? 'See all on the radar' : 'Open radar'} sub={sub} label={label} rows={shown.length > 0}>
       {children}
     </SimpleSection>
   );

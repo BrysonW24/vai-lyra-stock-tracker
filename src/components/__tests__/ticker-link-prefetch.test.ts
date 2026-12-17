@@ -22,6 +22,8 @@ const OWN: Record<string, number> = {
   'components/GoalCockpit.tsx': 2,
   'components/HoldingsMomentumBoard.tsx': 1,
   'components/NextBestActions.tsx': 1,
+  // The scan list is the reader's to choose (Settings), so the names it ranks can be their own.
+  'components/PrimeSetupsBoard.tsx': 1,
   'components/SignalDrawer.tsx': 2,
   // Has Portfolio and Watchlist filters, so the same link also lists the reader's own names.
   'components/SignalTable.tsx': 1,
