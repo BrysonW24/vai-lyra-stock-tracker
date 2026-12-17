@@ -1,20 +1,23 @@
 import Link from 'next/link';
-import { CloudOff, Inbox } from 'lucide-react';
+import { Inbox } from 'lucide-react';
+import { Notice } from '@/components/ScreenKit';
+import { TryAgain } from '@/components/TryAgain';
 import { relativeTime } from '@/lib/format';
 
 /**
  * The honest stand-in when a live read failed. It exists so a failure is never drawn as an empty
- * book ("you hold nothing") or filled with sample rows.
+ * book ("you hold nothing") or filled with sample rows. Drawn as the kit's red notice with a
+ * full-width Try again, the same as /filings' failed read (#1073).
  */
 export function DataUnavailable({ what = 'your data' }: { what?: string }) {
   return (
-    <section role="alert" className="terminal-panel mx-auto max-w-xl rounded-panel p-5 text-center">
-      <CloudOff size={22} className="mx-auto text-negative" />
-      <h2 className="mt-2 text-sm font-semibold text-ink">Data unavailable</h2>
-      <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
-        Lyra could not load {what} just now. Nothing has been lost or changed, and nothing here is a
-        sample. Reload in a minute.
-      </p>
+    <section aria-label="Data unavailable" className="mx-auto max-w-xl space-y-[12px]">
+      <Notice
+        kind="trouble"
+        headline="Data unavailable"
+        lines={[`Lyra could not load ${what} just now.`, 'Nothing has been lost or changed, and nothing here is a sample.']}
+      />
+      <TryAgain />
     </section>
   );
 }
