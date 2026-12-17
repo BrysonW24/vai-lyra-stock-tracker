@@ -9,7 +9,7 @@ import { Action, HeadlineFigure, IconTile, ListCard } from '@/components/ScreenK
 import { Chips } from '@/components/ScreenKitForms';
 import { safeSourceUrl } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
-import { awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
+import { awardDate, firstSentence, nameCase, sentenceCase } from '@/components/simple/award-text';
 import type { GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 
@@ -40,11 +40,20 @@ function started(award: GovAward) {
   return award.date === '1970-01-01' ? null : awardDate(award.date);
 }
 
-/** The award's own words as a title: its first sentence, in sentence case (explore-awards.html "An award opened"). */
-function awardTitle(award: GovAward): string {
-  const words = sentenceCase(award.summary).trim();
-  const first = words.split(/(?<=[.!?])\s+/)[0] ?? words;
-  return first.replace(/[.!?]$/, '') || nameCase(award.recipient);
+/** Words from the company names Lyra knows for this award, so the agency's capitals never lower them. */
+function namesFor(award: GovAward, companies: Record<string, string>): string[] {
+  return [award.recipient, ...award.tickers.map((t) => companies[t]).filter(Boolean)];
+}
+
+/** The award's own words in sentence case; the company's name where the record gave none. */
+function readable(award: GovAward, companies: Record<string, string>): string {
+  const name = (award.tickers[0] && companies[award.tickers[0]]) || nameCase(award.recipient);
+  return award.summary.trim() ? sentenceCase(award.summary, namesFor(award, companies)) : name;
+}
+
+/** The award's own words as a title: its first sentence (explore-awards.html "An award opened"). */
+function awardTitle(award: GovAward, companies: Record<string, string>): string {
+  return award.summary.trim() ? firstSentence(readable(award, companies)) : readable(award, companies);
 }
 
 /** Ticker, company and industry, as the render's row and opened award read: "AMSC · American Superconductor · Power". */
@@ -54,17 +63,17 @@ function whoLine(award: GovAward, companies: Record<string, string>, industries:
   return [symbol || award.agency, name, (symbol && industries[symbol]) || theme].filter(Boolean).join(' · ');
 }
 
-function AwardDetail({ award, theme, who, readAt, close }: { award: GovAward; theme: string; who: string; readAt: string; close: () => void }) {
+function AwardDetail({ award, title, theme, who, readAt, close }: { award: GovAward; title: string; theme: string; who: string; readAt: string; close: () => void }) {
   const url = safeSourceUrl(award.source.url);
   const date = started(award);
   return (
-    <DetailDrawer open title={awardTitle(award)} subtitle={who} onClose={close}>
+    <DetailDrawer open title={title} subtitle={who} onClose={close}>
       <div className="terminal-panel rounded-card p-[16px]">
         <HeadlineFigure label="Award" value={amountWithCode(award)}
           note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ?? 'Start date unavailable'}`} />
       </div>
       <dl className="terminal-panel divide-y divide-line rounded-card px-[16px]">
-        {[['From', award.agency], ['Theme', theme], ['Described as', sentenceCase(award.summary)]].map(([key, value]) => (
+        {[['From', award.agency], ['Theme', theme], ['Described as', award.summary]].map(([key, value]) => (
           <div key={key} className="grid gap-1 py-[12px]">
             <dt className="text-xs font-semibold text-ink-3">{key}</dt>
             <dd className="break-words text-body text-ink">{value}</dd>
@@ -154,7 +163,7 @@ export function GovAwardsView({
                 className="flex min-h-11 w-full items-center gap-[10px] py-[12px] text-left hover:bg-well">
                 {symbol ? <TickerLogo symbol={symbol} companyName={name} size={36} drawn /> : <IconTile icon={Landmark} group="discover" row />}
                 <span className="min-w-0 flex-1 break-words">
-                  <span className="line-clamp-2 text-body font-semibold leading-tight text-ink">{sentenceCase(award.summary)}</span>
+                  <span className="line-clamp-2 text-body font-semibold leading-tight text-ink">{readable(award, companies)}</span>
                   <span className="mt-1 block text-xs text-ink-3">
                     {whoLine(award, companies, industries, theme)}
                   </span>
@@ -174,7 +183,7 @@ export function GovAwardsView({
         <Link href="/account/how-it-works" className="inline-block -my-[calc((44px-1lh)/2)] py-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">How it works</Link>
       </p>
       {opened && (
-        <AwardDetail award={opened} theme={themes[opened.theme] ?? opened.theme}
+        <AwardDetail award={opened} title={awardTitle(opened, companies)} theme={themes[opened.theme] ?? opened.theme}
           who={whoLine(opened, companies, industries, themes[opened.theme] ?? opened.theme)} readAt={fetchedAt} close={() => setOpened(null)} />
       )}
     </section>
