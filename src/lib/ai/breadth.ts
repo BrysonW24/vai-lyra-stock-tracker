@@ -42,6 +42,13 @@ const CLAIM = new RegExp(
   String.raw`\b${AMOUNT}\b(?:\s+of)?(?:\s+the)?(?:\s+(\d+))?((?:\s+[a-z-]+){0,2}?)\s+${NOUN}\b([^.;:,]{0,40}?)\b(${VERB_UP}|${VERB_DOWN})\b`,
   'i',
 );
+/** Words that leave the group as the whole read: "the scanned names", "all tracked stocks", "covered names", "listed here". */
+const NEUTRAL = new Set(['scanned', 'tracked', 'covered', 'listed', 'here']);
+
+/** True when every word between the amount and the noun is neutral; any other word ("four", "biggest", "semiconductor") names a smaller group. */
+function neutralBefore(before: string): boolean {
+  return before.split(/\s+/).filter(Boolean).every((word) => NEUTRAL.has(word.toLowerCase()));
+}
 const SCOPE = /\b(?:in|on|from|among|within|your|my|our|these|those|that|this)\b/i;
 
 function amountOf(word: string): Amount {
@@ -68,6 +75,7 @@ function claimIn(sentence: string, total: number): { amount: Amount; side: Side 
   if (!m) return null;
   const [, word, counted, before, between, verb] = m;
   if (SCOPE.test(before ?? '') || SCOPE.test(between ?? '')) return null;
+  if (!neutralBefore(before ?? '')) return null;
   // "No name closed more than 15% higher" is a claim about a threshold, not about how many rose.
   if (/[\d%]|\b(?:more|less|over|under|than)\b/i.test(between ?? '')) return null;
   // "All 4 names" is a smaller group than the read; only a count equal to the read's is the whole read.

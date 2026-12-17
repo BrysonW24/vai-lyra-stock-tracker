@@ -56,6 +56,11 @@ describe("a claim about how many names rose or fell agrees with the read's count
     'Most names in AI infrastructure rose.',
     'Every name on your watchlist rose.',
     'All of your stocks fell.',
+    // Words between the amount and "names" that make a smaller group.
+    'All four names rose.',
+    'Each of the three biggest names rose.',
+    'Most strong-setup names rose.',
+    'All semiconductor stocks fell.',
     // Ordinary sentences with the same words.
     'Most of the gains came from chip names.',
     'There was no clear direction: some names rose and others fell.',
@@ -63,6 +68,13 @@ describe("a claim about how many names rose or fell agrees with the read's count
   ])('leaves alone: %s', (sentence) => {
     expect(checkBreadth(sentence, CONTEXT)).toEqual({ text: sentence, corrected: 0 });
   });
+
+  it.each(['Most of the scanned stocks fell.', 'Almost all tracked names fell.', 'All the covered names rose.', 'Every name listed here fell.'])(
+    'still corrects a wrong whole-read claim: %s',
+    (sentence) => {
+      expect(checkBreadth(sentence, CONTEXT)).toEqual({ text: TRUTH, corrected: 1 });
+    },
+  );
 
   it('changes nothing when the model was given no count', () => {
     expect(checkBreadth(WALK_SENTENCE, 'TOP SIGNALS:\n- NVDA: score 70')).toEqual({ text: WALK_SENTENCE, corrected: 0 });
