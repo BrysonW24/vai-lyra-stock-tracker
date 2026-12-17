@@ -63,7 +63,7 @@ describe('GET /api/track-record', () => {
       range: () => Promise.resolve({ data: null, error: { message: 'boom' } }),
     };
     hoisted.client = { from: () => chain };
-    expect(((await (await GET(request())).json()) as { provenance: string }).provenance).toBe('empty');
+    expect((await GET(request())).status).toBe(500);
     hoisted.client = clientWithRows([
       { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
     ]);
@@ -118,16 +118,42 @@ describe('GET /api/track-record', () => {
     expect(data.window.from).toBe('2026-06-16'); // the whole history, back to the first labelled signal
   });
 
-  it('falls back to empty (not a crash) when the query errors', async () => {
+  // A failed read must never read as "Not measured yet": that is a claim about the record. It answers
+  // 500 (not a crash, and no record), so the page shows its could-not-load state.
+  it('answers 500 with no record when the read throws', async () => {
     const chain = {
       select: () => chain,
       order: () => chain,
-      limit: () => Promise.resolve({ data: null, error: { message: 'boom' } }),
+      range: () => Promise.reject(new Error('connection reset')),
     };
     hoisted.client = { from: () => chain };
     const res = await GET(request());
-    expect(res.status).toBe(200);
-    const data = (await res.json()) as { provenance: string };
-    expect(data.provenance).toBe('empty');
+    expect(res.status).toBe(500);
+    const data = (await res.json()) as { ok: boolean; provenance?: string; groups?: unknown };
+    expect(data.ok).toBe(false);
+    expect(data.provenance).toBeUndefined();
+    expect(data.groups).toBeUndefined();
+  });
+
+  it('answers 500 when the paged read stops part way, never a partial or empty record', async () => {
+    const rows = Array.from({ length: 1500 }, (_, i) => ({
+      signal_type: 'momentum_recovery_v1',
+      signal_status: 'strong_setup',
+      return_20d: 1,
+      signal_candle_time: `2026-07-${String((i % 28) + 1).padStart(2, '0')}T00:00:00Z`,
+    }));
+    // The first page arrives, the second fails: the read is incomplete.
+    const chain = {
+      select: () => chain,
+      order: () => chain,
+      range: (from: number, to: number) =>
+        Promise.resolve(from === 0 ? { data: rows.slice(from, to + 1), error: null } : { data: null, error: { message: 'timeout' } }),
+    };
+    hoisted.client = { from: () => chain };
+    const res = await GET(request());
+    expect(res.status).toBe(500);
+    const data = (await res.json()) as { ok: boolean; totalOutcomes?: number };
+    expect(data.ok).toBe(false);
+    expect(data.totalOutcomes).toBeUndefined();
   });
 });
