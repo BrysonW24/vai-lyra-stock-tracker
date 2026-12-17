@@ -66,7 +66,7 @@ function currencyOf(trade: HoldingTrade): string {
 /** "Bought 10 at US$100.00", the price in the trade's own currency. */
 export function tradeWords(trade: HoldingTrade): string {
   const code = currencyOf(trade);
-  const price = /^[A-Za-z]{3}$/.test(code) ? formatCurrency(trade.fill_price, code) : `${formatNumber(trade.fill_price, 2)} (currency unknown)`;
+  const price = /^[A-Z]{3}$/.test(code) ? formatCurrency(trade.fill_price, code) : `${formatNumber(trade.fill_price, 2)} (currency unknown)`;
   return `${trade.side === 'sell' ? 'Sold' : 'Bought'} ${formatShares(Math.abs(trade.quantity_delta))} at ${price}`;
 }
 

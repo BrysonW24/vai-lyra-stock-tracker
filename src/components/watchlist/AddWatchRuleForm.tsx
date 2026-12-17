@@ -13,9 +13,15 @@ import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
-import { formatCurrency } from '@/lib/format';
-import { currencyForSymbol } from '@/lib/symbols';
+import { formatCurrency, formatNumber } from '@/lib/format';
+import { currencyForSymbol, tradeCurrency } from '@/lib/symbols';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
+
+/** "NVDA is $127.53 now.": in the quote's own code, else the listing's; a name Lyra cannot place shows a plain number, never dollars. */
+export function quoteLine(symbol: string, price: number, quotedCurrency?: string | null): string {
+  const currency = tradeCurrency(symbol, quotedCurrency);
+  return `${symbol} is ${currency === 'unknown' ? formatNumber(price, 2) : formatCurrency(price, currency)} now.`;
+}
 
 export function AddWatchRuleForm() {
   const router = useRouter();
@@ -97,7 +103,7 @@ export function AddWatchRuleForm() {
   const priceNote = (() => {
     if (!shapeOk || !quote || quote.symbol !== query) return null;
     if (quote.price === null) return `No price available for ${query} right now.`;
-    const price = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now.`;
+    const price = quoteLine(query, quote.price, quote.currency);
     return !isSupabaseConfigured() && outsideScan(query) ? `${price} ${SOLO_NOT_SCORED_SHORT}` : price;
   })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;

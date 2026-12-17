@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CallRow } from '@/lib/calls/summary';
 import type { PortfolioAction, PortfolioActionKind } from '@/lib/portfolio-actions';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
 
 export type Call = 'exit' | 'trim' | 'wait';
@@ -27,7 +28,7 @@ export interface CallMade {
   call: Call;
   kind: PortfolioActionKind;
   price: number;
-  currency: string;
+  currency: string | null;
   context: Record<string, unknown>;
 }
 
@@ -41,7 +42,8 @@ function made(h: PortfolioHolding, call: Call, kind: PortfolioActionKind): CallM
     call,
     kind,
     price: h.currentPrice,
-    currency: h.currency ?? 'USD',
+    // No currency stored when Lyra cannot tell: it is never recorded as dollars.
+    currency: tradeCurrency(h.symbol, h.currency) === 'unknown' ? null : tradeCurrency(h.symbol, h.currency),
     context: {
       movePct: finite(h.unrealisedPnlPercent),
       weightPct: finite(h.portfolioWeight),

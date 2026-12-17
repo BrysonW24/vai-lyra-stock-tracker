@@ -1,0 +1,8 @@
+{
+  "title": "A holding without a saved currency is read from its listing",
+  "highlights": [
+    "A holding saved with no currency now takes the one its listing implies - an ASX name is Australian dollars - rather than being counted as US dollars.",
+    "The price under the watch-rule box names the quote's own currency, and shows a plain number when Lyra cannot tell."
+  ],
+  "bump": "patch"
+}

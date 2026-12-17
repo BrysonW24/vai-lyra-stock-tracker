@@ -5,7 +5,7 @@ import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
-import { bookOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookOf, currencyOf, bookTotals, costOf, isPriced, totalsByCurrency, unpricedNote, rowWeightText, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -91,18 +91,6 @@ export function cgtWords(cgt: { state: 'eligible' | 'approaching' | 'building'; 
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Format an ISO YYYY-MM-DD purchase date as a short "5 Jun" label. */
-/**
- * Money in the holding's own currency (absent means USD). A code the formatter cannot read, such as
- * "unknown", gives a plain number rather than a wrong symbol or a thrown error.
- */
-export function moneyIn(value: number, currency: string | undefined, digits: 0 | 2 = 0): string {
-  try {
-    return digits === 0 ? formatWholeCurrency(value, currency) : formatCurrency(value, currency);
-  } catch {
-    return formatNumber(digits === 0 ? Math.round(value) : value, digits);
-  }
-}
-
 function formatShortDate(iso: string): string {
   const [, m, d] = iso.split('-');
   if (!m || !d) return iso;
@@ -228,7 +216,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
 
   const [planRead, setPlanRead] = useState<PlanRead>({ state: 'loading', plans: new Map() });
   const splitHistory = useSplitHistory([...planRead.plans.values()].filter((plan) => plan.level !== null).map((plan) => plan.symbol));
-  const statusFor = (h: PortfolioHolding) => planStatus(planRead, h.symbol, h.currentPrice, h.currency, todayIso, splitHistory(h.symbol));
+  const statusFor = (h: PortfolioHolding) => planStatus(planRead, h.symbol, h.currentPrice, currencyOf(h), todayIso, splitHistory(h.symbol));
 
   const quotes = useSoloQuotes(data.signals, soloMode);
   const deviceCurrency = useDeviceCurrency(soloMode);
@@ -399,7 +387,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
    */
   function openedWorth(holding: PortfolioHolding, dayMove: number | null): [string, string][] {
     const unclear = Boolean(holding.splitCheck || holding.splitUnclear);
-    const signed = (money: number) => `${money < 0 ? '-' : '+'}${moneyIn(Math.abs(money), holding.currency)}`;
+    const signed = (money: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), currencyOf(holding))}`;
     const today = unclear ? 'Share count unclear'
       : dayMove === null || !Number.isFinite(holding.marketValue) ? 'Not priced yet'
       : signed(holding.marketValue - holding.marketValue / (1 + dayMove / 100));
@@ -411,14 +399,14 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       ['Today', today],
       ['Since you bought', since],
       ['You hold', `${formatQuantity(holding.quantity)} shares`],
-      ['Average price', hasCost(holding) ? moneyIn(holding.averagePrice, holding.currency, 2) : NO_COST],
-      ['Paid', Number.isFinite(paid) ? moneyIn(paid, holding.currency) : NO_COST],
+      ['Average price', hasCost(holding) ? formatCurrency(holding.averagePrice, currencyOf(holding)) : NO_COST],
+      ['Paid', Number.isFinite(paid) ? formatWholeCurrency(paid, currencyOf(holding)) : NO_COST],
     ];
   }
   /**
    * What the average price covers when a name has more than one lot. An account keeps each lot as its
    * own row, so its average is that lot's; on this device a second buy joins the holding, so the
-   * average covers every buy still standing.
+   * average covers every share held.
    */
   function lotWords(holding: PortfolioHolding): string | null {
     if (!hasCost(holding)) return null;
@@ -428,9 +416,9 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     }
     if (tradeRead.state !== 'ready') return null;
     const buys = tradeRead.logs.filter((log) => log.symbol === holding.symbol && log.status === 'applied' && log.quantity_delta > 0).length;
-    // Every share counts in the average, including any added before the first logged trade, so
-    // the line names the shares, not the buys.
-    return buys > 1 ? `The average covers all ${formatQuantity(holding.quantity)} shares, from more than one buy.` : null;
+    // The count of buys is not the count behind the average: a holding sold out and bought again, or
+    // shares typed in or imported, change it. So the line names no number.
+    return buys > 1 ? 'The average covers every share you hold.' : null;
   }
   const headline: FigureLine[] = [];
   const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
@@ -654,18 +642,18 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                         </td>
                         <td className={cell('weight')}>{weightText(holding)}</td>
                         <td className={cell('qty')}>{formatQuantity(holding.quantity)}</td>
-                        <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
+                        <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, currencyOf(holding)) : '-'}</td>
                         <td className={cell('current')}>
-                          {formatCurrency(holding.currentPrice, holding.currency)}
+                          {formatCurrency(holding.currentPrice, currencyOf(holding))}
                           {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
                         <td className="px-3 py-2">
-                          {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}
+                          {splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, currencyOf(holding))}
                           {/* Without the price column, the value carries the price's date. */}
                           {shown('current') === 'hidden' && Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />}
                         </td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
-                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
+                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
                         </td>
                         <td className={cell('held')}>
                           {(() => {
@@ -728,7 +716,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
               <ul data-view="list" className={`px-4 ${simple ? '' : LIST_UNTIL}`}>
                 {holdings.map((holding) => {
                   const plan = statusFor(holding);
-                  const tag = planTag(planRead, holding.symbol, holding.currency, todayIso, splitHistory(holding.symbol));
+                  const tag = planTag(planRead, holding.symbol, currencyOf(holding), todayIso, splitHistory(holding.symbol));
                   const hasPlan = planRead.state === 'ready' && planRead.plans.has(holding.symbol);
                   const flagged = holding.scanned !== false && !holding.retired && ['elevated_risk', 'invalidated', 'overextended'].includes(holding.riskState);
                   const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
@@ -759,7 +747,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       company={nameLines(holding.symbol)}
                       href={`/tickers/${holding.symbol}`}
                       prefetch={false}
-                      value={priced ? formatWholeCurrency(holding.marketValue, holding.currency) : undefined}
+                      value={priced ? formatWholeCurrency(holding.marketValue, currencyOf(holding)) : undefined}
                       sub={dayMove === null ? undefined : `${formatSignedPercent(dayMove)} today`}
                       subTone={dayMove === null ? undefined : mood(dayMove)}
                       bell={alerts.bell(holding.symbol)}

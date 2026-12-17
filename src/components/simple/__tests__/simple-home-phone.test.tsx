@@ -184,6 +184,14 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(screen.getByText('+$10 (+1.00%) today')).toBeTruthy();
   });
 
+  it('a holding Lyra cannot place (VOD.L, no saved currency) shows plain numbers, never dollars or a crash', () => {
+    const holding = { ...demoDashboardData.portfolio[0]!, symbol: 'VOD.L', currency: undefined, quantity: 1, marketValue: 1010.41, currentPrice: 1010.41 };
+    const signal = { ...demoDashboardData.signals[0]!, symbol: 'VOD.L', sample: false, priceChange1d: 1, priceFinal: false };
+    const { container } = render(<SimpleBook data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', portfolio: [holding], signals: [signal] }} />);
+    expect(container.textContent).toContain('1,010');
+    expect(container.textContent).not.toContain('$');
+  });
+
   it('shows a failed read, never an empty book or sample value on a failed account load', () => {
     render(<SimpleBook data={{ ...demoDashboardData, mode: 'supabase', generatedFrom: 'supabase', unavailable: true }} />);
     expect(screen.getByText('Your book did not load.').closest('[role="alert"]')).toBeTruthy();

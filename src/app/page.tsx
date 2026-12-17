@@ -1,4 +1,4 @@
-import { bookTotals, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { bookTotals, currencyOf, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -294,9 +294,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                     <span className="text-ink-3">Value</span>
-                    <span className="text-right text-ink-title">{formatCurrency(holding.marketValue, holding.currency)}</span>
+                    <span className="text-right text-ink-title">{formatCurrency(holding.marketValue, currencyOf(holding))}</span>
                     <span className="text-ink-3">P/L</span>
-                    <span className={`text-right ${gainTone(holding)}`}>{hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)}${splitCaveat(holding)}` : NO_COST}</span>
+                    <span className={`text-right ${gainTone(holding)}`}>{hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))}${splitCaveat(holding)}` : NO_COST}</span>
                     <span className="text-ink-3">Signal</span>
                     <span className="text-right text-ink-title">{isKnown(holding.signalScore) ? `${scoreText(holding.signalScore)} ${changeText(holding.scoreDelta, holding.signalScore)}` : NO_SCORE_YET}</span>
                     <span className="text-ink-3">Risk</span>
