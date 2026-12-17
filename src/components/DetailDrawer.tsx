@@ -86,14 +86,16 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, children }
             {badge}
             {/* On a phone the title and the line under it wrap; they are only cut from 768px up. */}
             <p className="text-sm font-semibold text-ink md:truncate">{title}</p>
-            {subtitle && <p className="mt-0.5 font-mono text-[11px] text-ink-3 max-md:text-xs md:truncate">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 font-mono text-xs text-ink-3 md:truncate">{subtitle}</p>}
           </div>
           <button
             ref={closeRef}
             onClick={onClose}
             type="button"
             aria-label="Close"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded border border-line-strong text-ink-3 transition hover:text-ink max-md:h-11 max-md:w-11"
+            // 44px at every width. From 768px the negative margin keeps the header the height it had
+            // with the old 32px button; a phone already had 44px and is unchanged.
+            className="grid md:-my-1.5 h-11 w-11 shrink-0 place-items-center rounded border border-line-strong text-ink-3 transition hover:text-ink"
           >
             <X size={15} />
           </button>
