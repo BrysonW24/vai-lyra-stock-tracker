@@ -1,0 +1,8 @@
+{
+  "title": "Filings page text is easier to read on a phone",
+  "highlights": [
+    "Form types, dates, section names, excerpts, quotes and speaker lines on the filings page are all at least 12px.",
+    "The source links under each filing and each transcript passage are now full-size tap targets."
+  ],
+  "bump": "patch"
+}
