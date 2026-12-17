@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyra - Ideas and Scout, kit look (mockup v1, not built)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; background:#e9edf2; color:#111827; padding: 28px 16px 56px; }
+  .wrap { max-width: 1400px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 650; }
+  h2.theme { font-size: 14px; font-weight: 650; margin: 34px 0 12px; }
+  .intro, .note { color:#475467; font-size: 13px; line-height: 1.6; max-width: 700px; }
+  .intro { margin: 6px 0 4px; } .note { margin-top: 26px; } .note li { margin: 0 0 4px 18px; }
+  .stage { display:flex; gap: 28px; flex-wrap: wrap; align-items:flex-start; padding: 22px; border-radius: 20px; }
+  .stage.light { background:#f3f5f8; border:1px solid #d9dee6; } .stage.dark { background:#07090c; border:1px solid #1d2630; }
+  .cap { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; font-weight: 650; margin-bottom: 10px; }
+  .light .cap { color:#667085; } .dark .cap { color:#77828e; }
+  .light { --bg:#f3f5f8; --card:#fff; --line:#e4e8ee; --ink:#111827; --ink2:#475467; --ink3:#667085; --pos:#067647; --posbg:#e7f6ee; --posln:#9bd5b6; --amb:#b54708; --ambbg:#fff3e0; --ambln:#f1c58a; --blue:#175cd3; --bluebg:#eaf1fd; --blueln:#a9c4f1; --tile:#eaf1fd; --logo:#e9edf3; --scrim:rgba(17,24,39,.35); --btn:#f3f5f8; }
+  .dark { --bg:#07090c; --card:#0d1218; --line:#1c2631; --ink:#eef3f8; --ink2:#9fb0c0; --ink3:#77828e; --pos:#43d18b; --posbg:rgba(67,209,139,.14); --posln:rgba(67,209,139,.35); --amb:#f3a33a; --ambbg:rgba(243,163,58,.12); --ambln:rgba(243,163,58,.35); --blue:#8fbcf8; --bluebg:rgba(96,165,250,.12); --blueln:rgba(96,165,250,.35); --tile:rgba(96,165,250,.12); --logo:#1a232d; --scrim:rgba(0,0,0,.55); --btn:#131b24; }
+  .phone { width: 375px; background: var(--bg); border-radius: 28px; padding: 14px 12px 16px; border:1px solid var(--line); color: var(--ink); position: relative; overflow: hidden; }
+  .laptop { width: 900px; background: var(--bg); border-radius: 14px; border:1px solid var(--line); color: var(--ink); padding: 18px; position: relative; overflow: hidden; }
+  .laptopcap { font-size: 12px; color: var(--ink3); margin-bottom: 8px; }
+  .page { max-width: 672px; margin: 0 auto; }
+  .card { background: var(--card); border:1px solid var(--line); border-radius: 18px; padding: 4px 14px 6px; margin-bottom: 12px; color: var(--ink); }
+  .head { display:flex; align-items:center; gap: 10px; min-height: 52px; }
+  .tile { width: 32px; height: 32px; border-radius: 10px; display:grid; place-items:center; background: var(--tile); color: var(--blue); font-size: 15px; flex:none; }
+  .title { font-size: 16px; font-weight: 650; line-height: 1.25; } .pt { font-size: 22px; font-weight: 700; margin: 4px 2px 10px; }
+  .sub { font-size: 12px; color: var(--ink3); line-height: 1.35; } .grow { flex:1; min-width:0; }
+  .chips { display:flex; gap: 8px; margin: 0 0 12px; }
+  .chip { min-height: 44px; padding: 0 16px; display:inline-flex; align-items:center; border-radius: 99px; border:1px solid var(--line); background: var(--card); font-size: 14px; font-weight: 600; color: var(--ink2); }
+  .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .help1 { font-size: 13px; color: var(--ink2); margin: 0 2px 12px; }
+  .row { display:flex; gap: 12px; align-items:flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .t { font-size: 15px; font-weight: 650; line-height: 1.3; } .d { font-size: 13px; color: var(--ink2); line-height: 1.45; margin-top: 3px; }
+  .meta { font-size: 12px; color: var(--ink3); margin-top: 4px; line-height: 1.4; }
+  .tag { display:inline-block; font-size: 12px; font-weight: 650; padding: 1px 8px; border-radius: 99px; margin: 0 6px 4px 0; border:1px solid var(--line); color: var(--ink2); }
+  .tag.pos { background: var(--posbg); color: var(--pos); border-color: var(--posln); } .tag.amb { background: var(--ambbg); color: var(--amb); border-color: var(--ambln); } .tag.blue { background: var(--bluebg); color: var(--blue); border-color: var(--blueln); }
+  .vote { flex:none; width: 52px; min-height: 52px; border-radius: 14px; border:1px solid var(--line); background: var(--btn); display:grid; place-items:center; text-align:center; font-size: 12px; color: var(--ink2); line-height: 1.1; padding: 6px 0; }
+  .vote b { display:block; font-size: 16px; color: var(--ink); } .vote.on { border-color: var(--posln); background: var(--posbg); } .vote.on b { color: var(--pos); }
+  .btn { min-height: 44px; padding: 0 16px; border-radius: 12px; border:1px solid var(--line); background: var(--btn); display:inline-flex; align-items:center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--blue); margin: 4px 0 6px; }
+  .btn.primary { background: var(--blue); color: var(--bg); border-color: var(--blue); }
+  .field { min-height: 44px; border:1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 12px; font-size: 14px; color: var(--ink3); margin-bottom: 8px; }
+  .ev { font-size: 12.5px; color: var(--ink2); line-height: 1.4; padding: 4px 0; } .ev u { text-decoration-color: var(--line); } .ev span { color: var(--ink3); }
+  .read { border-left: 3px solid var(--blueln); background: var(--bluebg); padding: 8px 10px; border-radius: 0 10px 10px 0; font-size: 13px; color: var(--ink); line-height: 1.45; margin-top: 8px; }
+  .read small { display:block; font-size: 12px; color: var(--blue); font-weight: 650; margin-bottom: 2px; }
+  .foot { font-size: 12px; color: var(--ink3); padding: 8px 0 6px; border-top: 1px solid var(--line); }
+  .stat { font-size: 13.5px; color: var(--ink2); line-height: 1.55; padding: 4px 0 8px; } .stat b { color: var(--ink); }
+  .scrim { position:absolute; inset:0; background: var(--scrim); }
+  .drawer { position:absolute; background: var(--card); color: var(--ink); border: 1px solid var(--line); padding: 16px; overflow: hidden; }
+  .phone .drawer { left: 0; right: 0; bottom: 0; top: 70px; border-radius: 22px 22px 0 0; }
+  .laptop .drawer { top: 0; bottom: 0; right: 0; width: 420px; border-radius: 0; }
+  .drawer .dh { display:flex; align-items:flex-start; gap: 10px; margin-bottom: 8px; } .x { min-width: 44px; min-height: 44px; display:grid; place-items:center; font-size: 22px; color: var(--ink3); margin: -8px -8px 0 0; }
+  .lab { font-size: 12px; font-weight: 650; color: var(--ink3); text-transform: uppercase; letter-spacing: .1em; margin: 14px 0 8px; }
+  .term { border:1px solid var(--line); background: var(--bg); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+  .term .chipt { display:inline-block; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 2px 8px; border-radius: 8px; border:1px solid var(--line); background: var(--card); color: var(--ink2); }
+  .term p { font-size: 13px; color: var(--ink2); line-height: 1.45; margin-top: 6px; }
+  .more { display:inline-flex; align-items:center; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--blue); }
+  .fine { border:1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 10px 12px; font-size: 12px; color: var(--ink3); line-height: 1.45; }
+  .under { color: var(--ink3); font-size: 13px; padding: 6px 2px; }
+</style></head>
+<body><div class="wrap">
+<h1>What's New: Ideas and Scout - kit look (mockup v1, not built)</h1>
+<p class="intro">A picture to react to, not a build. The Ideas and Scout tabs on /whats-new in the kit look: light first, dark beside it, phone and laptop, with the empty and stale states. Names and numbers are made up.</p>
+<div id="root"></div>
+<ul class="note"><li><b>Same split as today:</b> Ideas is only what readers want built; Scout is everything from outside sources. The one-line help under the chips says which.</li>
+<li><b>Ideas:</b> kit cards, the date first, title, plain description, a status tag (Open, Planned, In progress, Shipped, Not planned) and a 52px vote button at the right. "Add an idea" opens the title and description form; with no ideas the form is open.</li>
+<li><b>Scout:</b> a "What the scout saw" card (the run in one sentence, the promotion rule underneath), then proposal cards with a Scout score, the kind, the status, the evidence links with their source and date, and the 44px "AI read of this signal" button. The read shows in a blue-edged block.</li>
+<li><b>Stale:</b> if the scout has not run for days, an amber line says so and that the rest is old.</li>
+<li><b>Sizes:</b> no text under 12px (the old tags and kickers were 9 to 10px), taps 44px or more, nothing wider than the 672px column.</li>
+<li>Ideas, proposals, sources and numbers are made up.</li></ul>
+</div>
+<script>
+
+const TABS = (on) => `<div class="chips">${['Updates','Ideas','Scout'].map(t => `<span class="chip ${t === on ? 'on' : ''}">${t}</span>`).join('')}</div>`;
+const VOTE = (n, on) => `<div class="vote ${on ? 'on' : ''}"><div>&#9650;<b>${n}</b></div></div>`;
+const IDEA = (t, d, tag, n, on, when) => `<div class="row"><div class="grow"><div class="meta" style="margin:0 0 2px">${when}</div><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}<div style="margin-top:6px">${tag}</div></div>${VOTE(n, on)}</div>`;
+const IDEAS = `<div class="page"><div class="pt">What's New</div>${TABS('Ideas')}<p class="help1">Features readers want Lyra to build.</p>
+  <div class="card"><div class="head"><div class="tile">&#9998;</div><div class="grow"><div class="title">Ideas</div><div class="sub">4 ideas · most wanted first</div></div></div>
+  <div class="btn">Add an idea</div>
+  ${IDEA('Weekly summary by email', 'One short email on Sunday with what moved in my book.', '<span class="tag blue">Planned</span>', 41, true, '3 Dec')}
+  ${IDEA('Show dividends on the calendar', '', '<span class="tag amb">In progress</span>', 28, false, '9 Dec')}
+  ${IDEA('Compare two names side by side', 'Score, change and the four checks next to each other.', '<span class="tag">Open</span>', 17, false, '12 Dec')}
+  ${IDEA('Larger text option', '', '<span class="tag pos">Shipped</span>', 12, false, '1 Dec')}
+  <div class="foot">Posts to the public board - no account needed.</div></div></div>`;
+const IDEAS_EMPTY = `<div class="page"><div class="pt">What's New</div>${TABS('Ideas')}<p class="help1">Features readers want Lyra to build.</p>
+  <div class="card"><div class="head"><div class="tile">&#9998;</div><div class="grow"><div class="title">Ideas</div><div class="sub">No ideas yet</div></div></div>
+  <div class="field">A short title for your idea</div><div class="field" style="min-height:72px">What would it do, and why would it help? (optional)</div><div class="btn primary">Post idea</div>
+  <div class="under">No ideas yet - be the first to add one.</div></div></div>`;
+const SCOUT = `<div class="page"><div class="pt">What's New</div>${TABS('Scout')}<p class="help1">New directions Lyra spotted in public sources.</p>
+  <div class="card"><div class="head"><div class="tile">&#9678;</div><div class="grow"><div class="title">What the scout saw</div><div class="sub">Last run 2 hours ago</div></div></div>
+  <div class="stat">Read <b>214</b> items from <b>9</b> live sources, and <b>31</b> matched no existing theme.</div>
+  <div class="foot">A signal that recurs across 3 or more items from 2 or more sources becomes a proposal below. Nothing changes unless a person accepts it.</div></div>
+  <div class="card"><div class="head"><div class="tile">&#10024;</div><div class="grow"><div class="title">Scout proposals</div><div class="sub">2 to review</div></div></div>
+  <div class="row"><div class="grow"><div><span class="tag blue">Scout 72</span><span class="tag">New theme</span><span class="tag">Open</span></div>
+    <div class="t">Grid batteries</div><div class="d">Stories about large battery storage for power grids keep coming up and no theme covers them.</div>
+    <div class="ev">&#8599; <u>Storage tender doubles in size</u> <span>- Example Wire · 14 Dec</span></div>
+    <div class="ev">&#8599; <u>Utility signs four-hour battery deal</u> <span>- Sample Journal · 12 Dec</span></div>
+    <div class="btn">AI read of this signal</div></div></div>
+  <div class="row"><div class="grow"><div><span class="tag blue">Scout 64</span><span class="tag">New theme</span><span class="tag">Open</span></div>
+    <div class="t">Water recycling</div><div class="d">Several sources describe plants reusing industrial water.</div>
+    <div class="ev">&#8599; <u>Reuse plant opens in the south</u> <span>- Example Wire · 10 Dec</span></div>
+    <div class="read"><small>Lyra's read, grounded in the evidence</small>Two independent sources describe the same plant type. The evidence is thin and nothing here is a forecast.</div></div></div></div></div>`;
+const SCOUT_OLD = `<div class="page"><div class="pt">What's New</div>${TABS('Scout')}<p class="help1">New directions Lyra spotted in public sources.</p>
+  <div class="card"><div class="head"><div class="tile">&#9678;</div><div class="grow"><div class="title">What the scout saw</div><div class="sub">Last run 9 days ago</div></div></div>
+  <div class="read" style="border-left-color: var(--ambln); background: var(--ambbg);"><small style="color: var(--amb)">The scout has not run for 9 days</small>What is below is old.</div>
+  <div class="under">No proposals right now.</div></div></div>`;
+const VIEWS = [
+  { cap: 'Phone - Ideas', kind: 'phone', html: IDEAS },
+  { cap: 'Phone - Ideas, none yet', kind: 'phone', html: IDEAS_EMPTY },
+  { cap: 'Phone - Scout', kind: 'phone', html: SCOUT },
+  { cap: 'Phone - Scout, stale', kind: 'phone', html: SCOUT_OLD },
+  { cap: 'Laptop - Ideas', kind: 'laptop', html: IDEAS },
+  { cap: 'Laptop - Scout', kind: 'laptop', html: SCOUT },
+];
+
+const LAPTOP = (inner, cap) => `<div class="laptop"><div class="laptopcap">${cap}</div>${inner}</div>`;
+function stage(theme, label) {
+  return `<h2 class="theme">${label}</h2><div class="stage ${theme}">` + VIEWS.map(v => `<div><div class="cap">${v.cap}</div>${v.kind === 'phone' ? `<div class="phone">${v.html}</div>` : LAPTOP(v.html, '1280 wide')}</div>`).join('') + `</div>`;
+}
+document.getElementById('root').innerHTML = stage('light', 'Light (the default)') + stage('dark', 'Dark');
+</script></body></html>
