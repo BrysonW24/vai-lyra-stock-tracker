@@ -1,9 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { OpeningRow } from '@/components/ScreenKitForms';
+import { Action } from '@/components/ScreenKit';
+import { StateTag } from './FindingCard';
+import { DataLabel } from '@/components/phone/DataLabel';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
-import type { DrawerStackItem, Finding, FindingState } from '@/lib/findings/types';
+import { STATE_WORD, type DrawerStackItem, type Finding, type FindingState } from '@/lib/findings/types';
 import { loadAi } from '@/lib/account';
 import { buildAllowedMetrics, buildDefaultGenUIView, type GenUIView } from '@/lib/findings/genui';
 
@@ -26,11 +31,18 @@ interface Props {
   enableLifecycle?: boolean;
   /** Called after a successful lifecycle write so the caller can refresh + close. */
   onLifecycleChange?: () => void;
+  /** The opened finding links to the connections map; the map itself turns that off. */
+  mapLink?: boolean;
+  /**
+   * A made-up example, not a finding for this reader. Every layer says so at its top, since a ?inv=
+   * link opens a layer with no list (and no list notice) behind it.
+   */
+  example?: boolean;
 }
 
 const confidenceTone: Record<string, string> = { high: 'text-positive', medium: 'text-accent', low: 'text-ink-3' };
 
-export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClose, enableLifecycle, onLifecycleChange }: Props) {
+export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClose, enableLifecycle, onLifecycleChange, mapLink = true, example = false }: Props) {
   const isOpen = stack.length > 0 && Boolean(finding);
   const asideRef = useRef<HTMLElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -89,11 +101,11 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
           style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
         >
           {stack.length > 1 && (
-            <button type="button" onClick={onBack} className="rounded-cell border border-line px-2 py-0.5 text-[10px] text-ink-2 hover:border-line-strong">
-              &lt;- Back
+            <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-0.5 rounded-cell px-2 text-xs text-ink-2 hover:text-ink">
+              <ChevronLeft aria-hidden size={16} /> Back
             </button>
           )}
-          <nav className="min-w-0 flex-1 truncate text-[10px] text-ink-3">
+          <nav className="min-w-0 flex-1 truncate text-xs text-ink-3">
             {stack.map((item, i) => (
               <span key={`${item.type}:${item.id}:${i}`}>
                 {i > 0 && <span className="px-1 text-line-hair">/</span>}
@@ -101,14 +113,15 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
               </span>
             ))}
           </nav>
-          <button ref={closeBtnRef} type="button" onClick={onClose} className="rounded-cell border border-line px-2 py-0.5 text-[10px] text-ink-2 hover:border-line-strong">
+          <button ref={closeBtnRef} type="button" onClick={onClose} className="inline-flex min-h-11 items-center rounded-cell px-2 text-xs text-ink-2 hover:text-ink">
             Close
           </button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {example && <DataLabel kind="example" phrase="A made-up example, not a finding for you." />}
           {top.type === 'finding' && (
-            <FindingBody finding={finding} onPush={onPush} enableLifecycle={enableLifecycle} onLifecycleChange={onLifecycleChange} />
+            <FindingBody finding={finding} onPush={onPush} enableLifecycle={enableLifecycle} onLifecycleChange={onLifecycleChange} mapLink={mapLink} example={example} />
           )}
           {top.type === 'evidence' && <EvidenceBody finding={finding} evidenceId={top.id} onPush={onPush} />}
           {top.type === 'source_record' && <SourceRecordBody finding={finding} evidenceId={top.id} />}
@@ -123,149 +136,180 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
   );
 }
 
-// ---- Finding (tabs) -------------------------------------------------------------------------
+// ---- Finding ------------------------------------------------------------------------------
 
-type Tab = 'Summary' | 'Evidence' | 'Risk' | 'Timeline' | 'Actions';
-const TABS: Tab[] = ['Summary', 'Evidence', 'Risk', 'Timeline', 'Actions'];
+/** "11 Dec" from an ISO date, or the text as given when it is not one. */
+function shortDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+}
 
+/**
+ * An opened finding, top to bottom as the mockup draws it: its status, the score, why it surfaced,
+ * the evidence (each opens its own layer), what could be wrong (the finding's own risks, never words
+ * the page writes), then the timeline and the actions one row away, and the links out.
+ */
 function FindingBody({
   finding,
   onPush,
   enableLifecycle,
   onLifecycleChange,
+  mapLink = true,
+  example = false,
 }: {
   finding: Finding;
   onPush: (i: DrawerStackItem) => void;
   enableLifecycle?: boolean;
   onLifecycleChange?: () => void;
+  mapLink?: boolean;
+  example?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>('Summary');
   const s = finding.scores;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[16px]">
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">
-          {finding.symbol ? `${finding.symbol} - why Lyra surfaced this` : finding.title}
-        </h2>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-2">{finding.summary}</p>
+        <h2 className="break-words text-title font-semibold text-ink-title">{finding.title}</h2>
+        {finding.symbol && <p className="mt-0.5 font-mono text-xs font-semibold text-ink-2">{finding.symbol}</p>}
+        <p className="mt-1 text-sub leading-relaxed text-ink-2">{finding.summary}</p>
       </div>
+
+      <Section title="Status">
+        <div className="flex flex-wrap items-center gap-2 text-sub text-ink-2">
+          {!example && <span>Found {shortDay(finding.createdAt)}</span>}
+          <StateTag state={finding.state} />
+        </div>
+      </Section>
+
+      <Section title="Scores">
+        <div className="grid grid-cols-3 gap-1.5">
+          {([['Total', s.total], ['Government', s.government], ['Technical', s.technical], ['Volume', s.volume], ['Theme fit', s.themeFit], ['Risk penalty', s.riskPenalty]] as [string, number | undefined][])
+            .filter(([, v]) => typeof v === 'number')
+            .map(([label, v]) => (
+              <div key={label} className="rounded-cell bg-well p-1.5">
+                <p className="text-xs text-ink-3">{label}</p>
+                <p className="numeric font-mono text-sm font-semibold tabular-nums text-ink">{label === 'Total' && v === 0 ? 'NR' : v}</p>
+              </div>
+            ))}
+        </div>
+      </Section>
+
+      {finding.whySurfaced.length > 0 && (
+        <Section title="Why surfaced">
+          <ol className="space-y-1">
+            {finding.whySurfaced.map((w, i) => (
+              <li key={i} className="text-sub leading-relaxed text-ink-2">
+                <span className="text-blue-focus">{i + 1}.</span> {w}
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )}
+
+      {finding.evidence.length > 0 && (
+        <Section title="Evidence">
+          <ul className="divide-y divide-line">
+            {finding.evidence.map((ev) => (
+              <li key={ev.id}>
+                <button
+                  type="button"
+                  onClick={() => onPush({ type: 'evidence', id: ev.id, title: ev.sourceName })}
+                  className="flex min-h-11 w-full items-start gap-2 py-2 text-left"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sub text-ink">{ev.summary}</span>
+                    <span className="block text-xs text-ink-3">{ev.sourceName} · {ev.eventDate} · {ev.freshness} · <span className={confidenceTone[ev.confidence]}>{ev.confidence} confidence</span></span>
+                  </span>
+                  <ChevronRight aria-hidden size={16} className="mt-0.5 shrink-0 text-ink-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {finding.risks.length > 0 && (
+        <Section title="What could be wrong">
+          <ul className="divide-y divide-line">
+            {finding.risks.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  onClick={() => onPush({ type: 'risk', id: r.id, title: r.label })}
+                  className="flex min-h-11 w-full items-start gap-2 py-2 text-left"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sub font-semibold text-ink">{r.label}</span>
+                    <span className="block text-xs leading-relaxed text-ink-3">{r.detail}</span>
+                  </span>
+                  <span className={`shrink-0 text-xs ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-accent' : 'text-ink-3'}`}>{r.severity}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <button
         type="button"
         onClick={() => onPush({ type: 'genui', id: finding.id, title: 'Generated view' })}
-        className="flex w-full items-center justify-between rounded-cell border border-line-strong bg-blue-tint/50 px-3 py-2 text-left transition hover:border-blue-deep/60"
+        className="flex min-h-11 w-full flex-col items-start justify-center rounded-cell border border-line-strong bg-blue-tint/50 px-3 py-2 text-left transition hover:border-blue-deep/60"
       >
-        <span className="text-[11px] text-blue-info">Want to see what this looks like? Generate a view -&gt;</span>
-        <span className="text-[10px] text-ink-3">AI composes, Lyra owns the numbers</span>
+        <span className="text-sub text-blue-info">Want to see what this looks like? Generate a view</span>
+        <span className="text-xs text-ink-3">AI composes, Lyra owns the numbers</span>
       </button>
 
-      <div className="flex gap-1 border-b border-line">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`px-2 py-1 text-[10px] uppercase tracking-[0.1em] ${tab === t ? 'border-b border-blue-focus text-ink' : 'text-ink-3'}`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'Summary' && (
-        <div className="space-y-3">
-          <Section title="Why surfaced">
-            <ol className="space-y-1">
-              {finding.whySurfaced.map((w, i) => (
-                <li key={i} className="text-[11px] leading-relaxed text-ink-2">
-                  <span className="text-blue-focus">{i + 1}.</span> {w}
+      <ul className="border-t border-line">
+        {finding.timeline.length > 0 && (
+          <OpeningRow name="Timeline" second={`${finding.timeline.length} ${finding.timeline.length === 1 ? 'event' : 'events'}`}>
+            <ol className="space-y-2 border-l border-line pl-3">
+              {finding.timeline.map((t, i) => (
+                <li key={i} className="relative">
+                  <span className="absolute -left-[15px] top-1 h-1.5 w-1.5 rounded-full bg-blue-focus" />
+                  <p className="text-xs text-ink-3">{t.date}</p>
+                  <p className={`text-sub ${t.stateChange ? 'text-positive' : 'text-ink-2'}`}>{t.label}</p>
                 </li>
               ))}
             </ol>
-          </Section>
-          <Section title="Scores">
-            <div className="grid grid-cols-3 gap-1.5">
-              {([['Total', s.total], ['Government', s.government], ['Technical', s.technical], ['Volume', s.volume], ['Theme fit', s.themeFit], ['Risk penalty', s.riskPenalty]] as [string, number | undefined][])
-                .filter(([, v]) => typeof v === 'number')
-                .map(([label, v]) => (
-                  <div key={label} className="rounded-cell bg-well p-1.5">
-                    <p className="text-[9px] uppercase tracking-[0.1em] text-ink-3">{label}</p>
-                    <p className="numeric font-mono text-sm font-semibold tabular-nums text-ink">{label === 'Total' && v === 0 ? 'NR' : v}</p>
-                  </div>
-                ))}
-            </div>
-          </Section>
-        </div>
-      )}
-
-      {tab === 'Evidence' && (
-        <div className="space-y-1.5">
-          {finding.evidence.map((ev) => (
-            <button
-              key={ev.id}
-              type="button"
-              onClick={() => onPush({ type: 'evidence', id: ev.id, title: ev.sourceName })}
-              className="block w-full rounded-cell border border-line p-2 text-left transition hover:border-line-strong"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-ink-title">{ev.sourceName}</span>
-                <span className={`text-[9px] uppercase ${confidenceTone[ev.confidence]}`}>{ev.confidence}</span>
+          </OpeningRow>
+        )}
+        <OpeningRow name="Actions" second={enableLifecycle ? 'Set its status, or research it further' : 'Research it further'}>
+          <div className="space-y-3">
+            {enableLifecycle && <LifecycleControls finding={finding} onChange={onLifecycleChange} />}
+            <div>
+              <p className="mb-1 text-xs text-ink-3">Research shortcuts</p>
+              <div className="flex flex-wrap gap-1.5">
+                {finding.actions.map((a) =>
+                  a.href ? (
+                    <a key={a.kind} href={a.href} className="inline-flex min-h-11 items-center rounded-cell border border-line px-2.5 text-sub text-ink-2 transition hover:border-line-strong">
+                      {a.label}
+                    </a>
+                  ) : (
+                    <span key={a.kind} className="inline-flex min-h-11 items-center rounded-cell border border-line px-2.5 text-sub text-ink-2">
+                      {a.label}
+                    </span>
+                  ),
+                )}
               </div>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">{ev.summary}</p>
-              <p className="mt-0.5 text-[10px] text-ink-3">{ev.eventDate} - {ev.freshness} -&gt;</p>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {tab === 'Risk' && (
-        <div className="space-y-1.5">
-          {finding.risks.map((r) => (
-            <div key={r.id} className="rounded-cell border border-line p-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-ink-title">{r.label}</span>
-                <span className={`text-[9px] uppercase ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-accent' : 'text-ink-3'}`}>{r.severity}</span>
-              </div>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">{r.detail}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === 'Timeline' && (
-        <ol className="space-y-2 border-l border-line pl-3">
-          {finding.timeline.map((t, i) => (
-            <li key={i} className="relative">
-              <span className="absolute -left-[15px] top-1 h-1.5 w-1.5 rounded-full bg-blue-focus" />
-              <p className="text-[10px] text-ink-3">{t.date}</p>
-              <p className={`text-[11px] ${t.stateChange ? 'text-positive' : 'text-ink-2'}`}>{t.label}</p>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {tab === 'Actions' && (
-        <div className="space-y-3">
-          {enableLifecycle && <LifecycleControls finding={finding} onChange={onLifecycleChange} />}
-          <div>
-            <p className="mb-1 text-[9px] uppercase tracking-[0.14em] text-ink-3">Research shortcuts</p>
-            <div className="flex flex-wrap gap-1.5">
-              {finding.actions.map((a) =>
-                a.href ? (
-                  <a key={a.kind} href={a.href} className="rounded-cell border border-line px-2.5 py-1 text-[11px] text-ink-2 transition hover:border-line-strong">
-                    {a.label}
-                  </a>
-                ) : (
-                  <span key={a.kind} className="rounded-cell border border-line px-2.5 py-1 text-[11px] text-ink-2">
-                    {a.label}
-                  </span>
-                ),
-              )}
             </div>
           </div>
-        </div>
-      )}
+        </OpeningRow>
+      </ul>
+
+      <div className="space-y-2">
+        {mapLink && (
+          <Action quiet wide href="/graph">
+            See it on the connections map
+          </Action>
+        )}
+        {/* An example's ticker is made up, so there is no page to open. */}
+        {finding.symbol && !example && (
+          <Action wide href={`/tickers/${finding.symbol}`}>
+            Open {finding.symbol}
+          </Action>
+        )}
+      </div>
     </div>
   );
 }
@@ -280,10 +324,10 @@ function EvidenceBody({ finding, evidenceId, onPush }: { finding: Finding; evide
       <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{ev.sourceName}</h2>
       <Meta rows={[['Source', ev.sourceName], ['Type', ev.sourceType.replace(/_/g, ' ')], ['Date', ev.eventDate], ['Freshness', ev.freshness], ['Confidence', ev.confidence]]} />
       <Section title="Why it matters">
-        <p className="text-[11px] leading-relaxed text-ink-2">{ev.whyItMatters}</p>
+        <p className="text-xs leading-relaxed text-ink-2">{ev.whyItMatters}</p>
       </Section>
       <Section title="What it does not prove">
-        <p className="text-[11px] leading-relaxed text-accent">{ev.whatItDoesNotProve}</p>
+        <p className="text-xs leading-relaxed text-accent">{ev.whatItDoesNotProve}</p>
       </Section>
       {ev.linkedEntityIds.length > 0 && (
         <Section title="Linked">
@@ -292,7 +336,7 @@ function EvidenceBody({ finding, evidenceId, onPush }: { finding: Finding; evide
               .map((id) => finding.entities.find((e) => e.id === id))
               .filter((e): e is NonNullable<typeof e> => Boolean(e))
               .map((e) => (
-                <button key={e.id} type="button" onClick={() => onPush({ type: drawerTypeForEntity(e.type), id: e.id, title: e.name })} className="rounded-cell bg-well px-2 py-0.5 text-[10px] text-blue-focus hover:underline">
+                <button key={e.id} type="button" onClick={() => onPush({ type: drawerTypeForEntity(e.type), id: e.id, title: e.name })} className="rounded-cell bg-well px-2 py-0.5 text-xs text-blue-focus hover:underline">
                   {e.name}
                 </button>
               ))}
@@ -300,7 +344,7 @@ function EvidenceBody({ finding, evidenceId, onPush }: { finding: Finding; evide
         </Section>
       )}
       {ev.rawPayload && (
-        <button type="button" onClick={() => onPush({ type: 'source_record', id: ev.id, title: 'Source record' })} className="w-full rounded-cell border border-line px-2.5 py-1.5 text-[11px] text-ink-2 transition hover:border-line-strong">
+        <button type="button" onClick={() => onPush({ type: 'source_record', id: ev.id, title: 'Source record' })} className="w-full rounded-cell border border-line px-2.5 py-1.5 text-xs text-ink-2 transition hover:border-line-strong">
           Open source record -&gt;
         </button>
       )}
@@ -320,20 +364,20 @@ function SourceRecordBody({ finding, evidenceId }: { finding: Finding; evidenceI
         <dl className="space-y-1">
           {Object.entries(payload).map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-line/50 py-0.5">
-              <dt className="text-[10px] uppercase tracking-[0.08em] text-ink-3">{k}</dt>
-              <dd className="text-right font-mono text-[11px] tabular-nums text-ink-2">{String(v)}</dd>
+              <dt className="text-xs uppercase tracking-[0.08em] text-ink-3">{k}</dt>
+              <dd className="text-right font-mono text-xs tabular-nums text-ink-2">{String(v)}</dd>
             </div>
           ))}
         </dl>
       </Section>
       <Section title="Lyra interpretation">
-        <p className="text-[11px] leading-relaxed text-ink-2">{ev.whyItMatters}</p>
+        <p className="text-xs leading-relaxed text-ink-2">{ev.whyItMatters}</p>
       </Section>
       <Section title="Limitations">
-        <p className="text-[11px] leading-relaxed text-accent">{ev.whatItDoesNotProve}</p>
+        <p className="text-xs leading-relaxed text-accent">{ev.whatItDoesNotProve}</p>
       </Section>
       {ev.sourceUrl && (
-        <a href={ev.sourceUrl} target="_blank" rel="noreferrer" className="block w-full rounded-cell border border-line px-2.5 py-1.5 text-center text-[11px] text-blue-focus transition hover:border-line-strong">
+        <a href={ev.sourceUrl} target="_blank" rel="noreferrer" className="block w-full rounded-cell border border-line px-2.5 py-1.5 text-center text-xs text-blue-focus transition hover:border-line-strong">
           View original source -&gt;
         </a>
       )}
@@ -361,15 +405,15 @@ function EntityBody({ finding, entityId, onPush }: { finding: Finding; entityId:
   return (
     <div className="space-y-3">
       <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{entity.name}</h2>
-      <p className="text-[10px] uppercase tracking-[0.1em] text-ink-3">{entity.type.replace(/_/g, ' ')}{entity.ref ? ` - ${entity.ref}` : ''}</p>
-      {entity.summary && <p className="text-[11px] leading-relaxed text-ink-2">{entity.summary}</p>}
+      <p className="text-xs uppercase tracking-[0.1em] text-ink-3">{entity.type.replace(/_/g, ' ')}{entity.ref ? ` - ${entity.ref}` : ''}</p>
+      {entity.summary && <p className="text-xs leading-relaxed text-ink-2">{entity.summary}</p>}
       {entity.facts && entity.facts.length > 0 && (
         <Section title="Detail">
           <dl className="space-y-1">
             {entity.facts.map((f) => (
               <div key={f.label} className="flex justify-between gap-3 border-b border-line/50 py-0.5">
-                <dt className="text-[10px] uppercase tracking-[0.08em] text-ink-3">{f.label}</dt>
-                <dd className="text-right text-[11px] text-ink-2">{f.value}</dd>
+                <dt className="text-xs uppercase tracking-[0.08em] text-ink-3">{f.label}</dt>
+                <dd className="text-right text-xs text-ink-2">{f.value}</dd>
               </div>
             ))}
           </dl>
@@ -385,8 +429,8 @@ function EntityBody({ finding, entityId, onPush }: { finding: Finding; entityId:
                 onClick={() => onPush({ type: 'evidence', id: ev.id, title: ev.sourceName })}
                 className="flex w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong"
               >
-                <span className="min-w-0 truncate text-[11px] text-ink-title">{ev.sourceName}</span>
-                <span className={`shrink-0 text-[9px] uppercase ${confidenceTone[ev.confidence]}`}>{ev.confidence} -&gt;</span>
+                <span className="min-w-0 truncate text-xs text-ink-title">{ev.sourceName}</span>
+                <span className={`shrink-0 text-xs uppercase ${confidenceTone[ev.confidence]}`}>{ev.confidence} -&gt;</span>
               </button>
             ))}
           </div>
@@ -397,8 +441,8 @@ function EntityBody({ finding, entityId, onPush }: { finding: Finding; entityId:
           <div className="space-y-1">
             {connections.map((c, i) => (
               <button key={i} type="button" onClick={() => onPush({ type: drawerTypeForEntity(c.other.type), id: c.other.id, title: c.other.name })} className="flex w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong">
-                <span className="text-[11px] text-ink-title">{c.other.name}</span>
-                <span className="text-[9px] uppercase tracking-[0.08em] text-ink-3">{c.rel.replace(/_/g, ' ')} -&gt;</span>
+                <span className="text-xs text-ink-title">{c.other.name}</span>
+                <span className="text-xs uppercase tracking-[0.08em] text-ink-3">{c.rel.replace(/_/g, ' ')} -&gt;</span>
               </button>
             ))}
           </div>
@@ -414,15 +458,16 @@ function RiskBody({ finding, riskId }: { finding: Finding; riskId: string }) {
   return (
     <div className="space-y-2">
       <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{r.label}</h2>
-      <p className="text-[10px] uppercase text-accent">{r.severity} risk</p>
-      <p className="text-[11px] leading-relaxed text-ink-2">{r.detail}</p>
+      <p className="text-xs uppercase text-accent">{r.severity} risk</p>
+      <p className="text-xs leading-relaxed text-ink-2">{r.detail}</p>
     </div>
   );
 }
 
 // ---- Lifecycle (promote / dismiss live findings) --------------------------------------------
 
-const LIFECYCLE_STATES: FindingState[] = ['Watchlist candidate', 'Deep research candidate', 'Paper-bot research queue', 'Review risk'];
+/** Every status a reader can set, Watching (the starting status) included, so a status can be set back. */
+const LIFECYCLE_STATES: FindingState[] = ['Monitor', 'Watchlist candidate', 'Deep research candidate', 'Paper-bot research queue', 'Review risk'];
 
 function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?: () => void }) {
   const [pending, setPending] = useState<string | null>(null);
@@ -463,7 +508,7 @@ function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?:
 
   return (
     <div>
-      <p className="mb-1 text-[9px] uppercase tracking-[0.14em] text-ink-3">Set status (research lifecycle)</p>
+      <p className="mb-1 text-xs uppercase tracking-[0.14em] text-ink-3">Set status (research lifecycle)</p>
       <div className="flex flex-wrap gap-1.5">
         {LIFECYCLE_STATES.map((st) => (
           <button
@@ -471,23 +516,23 @@ function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?:
             type="button"
             disabled={pending !== null}
             onClick={() => post({ state: st }, st)}
-            className={`rounded-cell border px-2 py-1 text-[10px] transition disabled:opacity-50 ${
+            className={`rounded-cell border px-2 py-1 text-xs transition disabled:opacity-50 ${
               finding.state === st ? 'border-blue-focus text-ink' : 'border-line text-ink-2 hover:border-line-strong'
             }`}
           >
-            {pending === st ? 'Saving...' : st}
+            {pending === st ? 'Saving...' : STATE_WORD[st]}
           </button>
         ))}
         <button
           type="button"
           disabled={pending !== null}
           onClick={() => post({ dismiss: true }, 'dismiss')}
-          className="rounded-cell border border-negative/40 px-2 py-1 text-[10px] text-negative transition hover:border-negative/70 disabled:opacity-50"
+          className="rounded-cell border border-negative/40 px-2 py-1 text-xs text-negative transition hover:border-negative/70 disabled:opacity-50"
         >
           {pending === 'dismiss' ? 'Saving...' : 'Dismiss as noise'}
         </button>
       </div>
-      {err && <p className="mt-1 text-[10px] text-negative">{err}</p>}
+      {err && <p className="mt-1 text-xs text-negative">{err}</p>}
     </div>
   );
 }
@@ -525,7 +570,7 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
   }, [finding]);
 
   if (state === 'loading' || !view) {
-    return <p className="text-[11px] text-ink-3">Generating a view...</p>;
+    return <p className="text-xs text-ink-3">Generating a view...</p>;
   }
 
   const metricMap = new Map(buildAllowedMetrics(finding).map((m) => [m.key, m]));
@@ -534,7 +579,7 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
     <div className="space-y-3">
       <div>
         <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{view.title}</h2>
-        {view.subtitle && <p className="mt-1 text-[11px] leading-relaxed text-ink-2">{view.subtitle}</p>}
+        {view.subtitle && <p className="mt-1 text-xs leading-relaxed text-ink-2">{view.subtitle}</p>}
       </div>
 
       {view.blocks.map((b, i) => {
@@ -546,7 +591,7 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
               <div className="grid grid-cols-3 gap-1.5">
                 {cells.map((m) => (
                   <div key={m.key} className="rounded-cell bg-well p-1.5">
-                    <p className="text-[9px] uppercase tracking-[0.1em] text-ink-3">{m.label}</p>
+                    <p className="text-xs uppercase tracking-[0.1em] text-ink-3">{m.label}</p>
                     <p className="numeric font-mono text-sm font-semibold tabular-nums text-ink">{m.value}</p>
                   </div>
                 ))}
@@ -559,14 +604,14 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
             <Section key={i} title={b.title || 'Notes'}>
               <ul className="space-y-1">
                 {b.items.map((it, j) => (
-                  <li key={j} className="text-[11px] leading-relaxed text-ink-2">- {it}</li>
+                  <li key={j} className="text-xs leading-relaxed text-ink-2">- {it}</li>
                 ))}
               </ul>
             </Section>
           );
         }
         if (b.kind === 'note') {
-          return <p key={i} className="text-[11px] leading-relaxed text-ink-2">{b.text}</p>;
+          return <p key={i} className="text-xs leading-relaxed text-ink-2">{b.text}</p>;
         }
         if (b.kind === 'evidence_list') {
           return (
@@ -579,8 +624,8 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
                     onClick={() => onPush({ type: 'evidence', id: ev.id, title: ev.sourceName })}
                     className="flex w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong"
                   >
-                    <span className="min-w-0 truncate text-[11px] text-ink-title">{ev.sourceName}</span>
-                    <span className="shrink-0 text-[9px] uppercase text-ink-3">{ev.freshness} -&gt;</span>
+                    <span className="min-w-0 truncate text-xs text-ink-title">{ev.sourceName}</span>
+                    <span className="shrink-0 text-xs uppercase text-ink-3">{ev.freshness} -&gt;</span>
                   </button>
                 ))}
               </div>
@@ -594,10 +639,10 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
                 {finding.risks.map((r) => (
                   <div key={r.id} className="rounded-cell border border-line p-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-ink-title">{r.label}</span>
-                      <span className={`text-[9px] uppercase ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-accent' : 'text-ink-3'}`}>{r.severity}</span>
+                      <span className="text-xs font-semibold text-ink-title">{r.label}</span>
+                      <span className={`text-xs uppercase ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-accent' : 'text-ink-3'}`}>{r.severity}</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">{r.detail}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-ink-2">{r.detail}</p>
                   </div>
                 ))}
               </div>
@@ -611,8 +656,8 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
                 {finding.timeline.map((t, j) => (
                   <li key={j} className="relative">
                     <span className="absolute -left-[15px] top-1 h-1.5 w-1.5 rounded-full bg-blue-focus" />
-                    <p className="text-[10px] text-ink-3">{t.date}</p>
-                    <p className={`text-[11px] ${t.stateChange ? 'text-positive' : 'text-ink-2'}`}>{t.label}</p>
+                    <p className="text-xs text-ink-3">{t.date}</p>
+                    <p className={`text-xs ${t.stateChange ? 'text-positive' : 'text-ink-2'}`}>{t.label}</p>
                   </li>
                 ))}
               </ol>
@@ -622,7 +667,7 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
         return null;
       })}
 
-      <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">
+      <p className="text-xs uppercase tracking-[0.12em] text-ink-3">
         {view.source === 'ai' ? 'AI-composed layout - every number from Lyra\'s engine' : 'Deterministic view - connect a model for an AI-composed layout'}
       </p>
     </div>
@@ -643,7 +688,7 @@ function drawerTypeForEntity(type: Finding['entities'][number]['type']): DrawerS
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1 text-[9px] uppercase tracking-[0.14em] text-ink-3">{title}</p>
+      <p className="mb-1 text-xs text-ink-3">{title}</p>
       {children}
     </div>
   );
@@ -654,8 +699,8 @@ function Meta({ rows }: { rows: [string, string][] }) {
     <dl className="grid grid-cols-2 gap-1.5">
       {rows.map(([k, v]) => (
         <div key={k} className="rounded-cell bg-well p-1.5">
-          <dt className="text-[9px] uppercase tracking-[0.1em] text-ink-3">{k}</dt>
-          <dd className="text-[11px] text-ink-2">{v}</dd>
+          <dt className="text-xs uppercase tracking-[0.1em] text-ink-3">{k}</dt>
+          <dd className="text-xs text-ink-2">{v}</dd>
         </div>
       ))}
     </dl>
@@ -663,5 +708,5 @@ function Meta({ rows }: { rows: [string, string][] }) {
 }
 
 function Missing() {
-  return <p className="text-[11px] text-ink-3">That detail is not in this finding.</p>;
+  return <p className="text-xs text-ink-3">That detail is not in this finding.</p>;
 }

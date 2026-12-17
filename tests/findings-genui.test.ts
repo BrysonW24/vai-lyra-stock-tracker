@@ -7,7 +7,7 @@ import {
   validateGenUIView,
 } from '@/lib/findings/genui';
 
-const finding = getDemoFinding('BKSY-20260617')!;
+const finding = getDemoFinding('XORB1-example')!;
 
 describe('GenUI view model', () => {
   it('builds a deterministic default view that is never empty', () => {
@@ -22,7 +22,7 @@ describe('GenUI view model', () => {
     expect(keys).toContain('total');
     expect(keys).toContain('government');
     // A finding without a government score must not surface that key.
-    const soun = getDemoFinding('SOUN-20260617')!;
+    const soun = getDemoFinding('XVOX1-example')!;
     expect(buildAllowedMetrics(soun).map((m) => m.key)).not.toContain('government');
   });
 

@@ -9,12 +9,18 @@ import type { Finding } from './types';
  * the pure adapter, and applies the lifecycle overlay (dismissed drop out, promoted state wins).
  * Empty in demo mode / signed-out / with no events, where the page shows labelled demo findings.
  * A failed read is `unavailable`, so samples never stand in for it.
- * Read-only and best-effort: the findings table may not exist on an un-migrated DB - that is tolerated.
+ * A failed read of the saved statuses is reported (`statusesUnavailable`); a findings table that does not
+ * exist yet (an un-migrated DB) just means there are none.
  */
 export interface LiveFindings {
   findings: Finding[];
   unavailable: boolean;
+  /** Set when the saved statuses (dismissals, promotions) could not be read: findings show without them. */
+  statusesUnavailable?: true;
 }
+
+/** PostgREST / Postgres codes for a table that is not there: an un-migrated database has no saved statuses. */
+const NO_TABLE = new Set(['42P01', 'PGRST205']);
 
 export async function getLiveFindings(limit = 50): Promise<LiveFindings> {
   const empty = { findings: [], unavailable: false };
@@ -37,11 +43,16 @@ export async function getLiveFindings(limit = 50): Promise<LiveFindings> {
     if (error) return failed;
     if (!events?.length) return empty;
 
+    // A failed read of the saved statuses is said, not swallowed: without them a dismissed finding comes back.
     let lifecycle: FindingLifecycle[] = [];
-    const { data: lc } = await supabase.from('findings').select('finding_key, state, dismissed_at');
+    const { data: lc, error: lcError } = await supabase.from('findings').select('finding_key, state, dismissed_at');
     if (lc) lifecycle = lc as FindingLifecycle[];
+    const findings = findingsFromEvents(events as NotificationEventRow[], lifecycle);
+    if (lcError && !NO_TABLE.has(String((lcError as { code?: string }).code ?? ''))) {
+      return { findings, unavailable: false, statusesUnavailable: true };
+    }
 
-    return { findings: findingsFromEvents(events as NotificationEventRow[], lifecycle), unavailable: false };
+    return { findings, unavailable: false };
   } catch {
     return failed;
   }
