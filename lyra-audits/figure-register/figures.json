@@ -486,22 +486,6 @@
    ]
   },
   {
-   "id": "A27",
-   "screen": "HOME SignalEventsPanel \"Closest to triggering\"",
-   "component": "src/components/SignalEventsPanel.tsx:52-57,93-98",
-   "loader_or_api": "getDashboardData signals (client)",
-   "writer": "live recompute",
-   "outside_source": "Yahoo daily",
-   "unit_currency": "RSI points; MACD hist in dollars",
-   "max_age_and_labelled": "No age.",
-   "missing_stale_failed_behaviour": "NaN rsi/hist sort unpredictably; toFixed prints NaN.",
-   "status": "READ-ONLY-CHECKED",
-   "evidence": "\"nearest a cross\" picks the smallest |MACD histogram| in raw dollars across names priced from about $10 to $450+, so a cheap stock always looks \"nearest\"; not a like-for-like measure. \"(N from oversold)\" clamps to 0 below 30.",
-   "files": [
-    "src/components/SignalEventsPanel.tsx"
-   ]
-  },
-  {
    "id": "A28",
    "screen": "HOME Strongest setups table and mobile cards",
    "component": "src/app/page.tsx:175-183,320-382",
@@ -2860,6 +2844,41 @@
    "evidence": "Tile \"Watch 0\" sits beside \"Strong 7\" and \"Risk 36\", which are signal-status counts, while the table beneath lists 14 rows with status Watchlist Setup. Watch is the reader own saved-name count under a signal-bucket look",
    "files": [
     "src/app/radar/page.tsx"
+   ]
+  },
+  {
+   "id": "L-04",
+   "screen": "HOME Recent setup changes: \"+9 points\" beside each name",
+   "component": "src/components/simple/SimpleSignals.tsx (changeText of signalChange.change)",
+   "loader_or_api": "getDashboardData().signalChanges, derived in deriveSignalChanges (data.ts:562) from each signal's scoreDelta",
+   "writer": "live recompute at read time (the scan writes the scores; the change is derived)",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "score points (whole numbers)",
+   "max_age_and_labelled": "No time is drawn on the card; the change is the last scan's. A failed read says \"Setup changes are unavailable just now.\" and draws no row. Demo data carries the Sample mark.",
+   "missing_stale_failed_behaviour": "No change: the header alone says \"No changes since the last scan\". Read failed: the unavailable notice, no rows.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Replaces the old Signals board, whose \"Closest to triggering\" figure (A27, RSI and MACD-histogram nearness in raw dollars) is no longer drawn anywhere and was removed with the panel. The new figure is the engine's own score change rounded to a whole number; the card does no arithmetic of its own.",
+   "files": [
+    "src/components/simple/SimpleSignals.tsx",
+    "src/lib/data.ts"
+   ]
+  },
+  {
+   "id": "L-05",
+   "screen": "HOME Events that could move a name: the day beside each row",
+   "component": "src/components/simple/SimpleEvents.tsx and src/lib/home-events.ts",
+   "loader_or_api": "getCalendarEventsLive (stored calendar, with its source) read in app/page.tsx; hand-kept list in src/lib/catalysts.ts",
+   "writer": "calendar worker (stored events table); the hand-kept list is edited by hand",
+   "outside_source": "Stored calendar rows (earnings, listings and similar), source named per row",
+   "unit_currency": "calendar day (Today, Tomorrow or a weekday and date)",
+   "max_age_and_labelled": "Days are counted from the reader's calendar day in Sydney time unless they saved a zone. Sample dates show on the demo tour only, marked Sample. A row from the hand-kept list brings a line saying when that list was last updated.",
+   "missing_stale_failed_behaviour": "Calendar unreadable: \"The calendar could not be read just now.\" Read and empty: \"Nothing on the calendar this week\". Never an empty week from the hand-kept list alone.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Unit-tested for the zone boundary (00:30 on the 15th in Sydney is still the 14th in UTC), the seven-day window, the order (the reader's names, other scanned names, hand-kept) and the three-row cap. The hand-kept list was last updated 13 Jun 2026.",
+   "files": [
+    "src/components/simple/SimpleEvents.tsx",
+    "src/lib/home-events.ts",
+    "src/lib/catalysts.ts"
    ]
   }
  ]

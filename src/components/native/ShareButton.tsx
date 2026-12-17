@@ -42,8 +42,8 @@ export function ShareButton({ title, text, url, variant = 'header' }: ShareButto
 
   const scale =
     variant === 'header'
-      ? 'gap-1.5 rounded-md px-2 py-1 text-[11px] tracking-[0.1em]'
-      : 'gap-1 rounded px-1.5 py-1 text-[10px] font-semibold tracking-[0.08em]';
+      ? 'gap-1.5 rounded-md px-2 py-1 text-xs tracking-[0.1em]'
+      : 'gap-1 rounded px-1.5 py-1 text-xs font-semibold tracking-[0.08em]';
   const iconSize = variant === 'header' ? 13 : 12;
 
   return (

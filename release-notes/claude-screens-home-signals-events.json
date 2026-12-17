@@ -1,0 +1,8 @@
+{
+ "title": "Home: Recent setup changes and Events as short cards",
+ "highlights": [
+  "Recent setup changes lists the three names whose score moved most at the last scan, with the change in points; a failed read says so and shows nothing.",
+  "Events that could move a name lists the dated events in the next seven days for the scanned names, your own names first, read from the stored calendar. An unreadable calendar says so, and an empty week says nothing is on the calendar.",
+  "The Signals and Catalyst radar boards on Home are replaced by these two cards; the Full setup chips are no longer on Home's change list."
+ ]
+}
