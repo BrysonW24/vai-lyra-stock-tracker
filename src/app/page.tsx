@@ -57,6 +57,7 @@ import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
+import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
 import { byChangeDesc, byScoreDesc, changeText, isKnown, knownDesc, knownScores, NO_SCORE_YET, scoreText } from '@/lib/score-words';
 
@@ -109,7 +110,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // asked for ("small caps that are taking advantage of that"). Derived from the same
   // deterministic lifecycle engine /small-caps uses, filtered, never re-scored here.
   const momentumBySymbol = knownScores(data.signals);
-  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24).filter((c) => c.backing.government);
+  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24, await getStoredFundMoves()).filter((c) => c.backing.government);
   // Themes ranked by their authored research scores, strongest first. These are analyst-set
   // in content/themes.jsonl (NOT engine-computed) - the copy says so, per the honesty audit.
   const allThemes = getThemes();

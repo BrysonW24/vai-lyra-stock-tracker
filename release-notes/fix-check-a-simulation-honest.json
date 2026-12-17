@@ -1,0 +1,10 @@
+{
+  "title": "What-if tests: the win rate needed now matches your trade",
+  "highlights": [
+    "The win rate needed to break even is worked out from your own stop and target: $2,000 at a 6% stop and 14% target needs 30%.",
+    "With no stop or no target there is no figure, rather than 50%.",
+    "Scenario rows say 'at the target' or 'at the stop' only when the move is your trade's, otherwise 'past' or 'between them'.",
+    "A number you type is used straight away, so 'Results still use' no longer lingers."
+  ],
+  "bump": "patch"
+}
