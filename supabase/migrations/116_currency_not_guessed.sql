@@ -4,9 +4,9 @@
 -- 088, 093, 115). Lyra cannot tell a chosen USD from the default, so no existing row is changed here.
 --
 -- After this migration:
---   - profiles.base_currency has no default and allows null (it has since 002; the drop not null is a
---     no-op unless the live table drifted). A new account starts with none until the reader picks one. The
---     sign-up trigger (handle_new_user, 017/018) never named a currency, so it now leaves it empty with no
+--   - profiles.base_currency has no default. It has allowed null since 002, with no check constraint
+--     (live checked 18 Dec), so nothing else changes on it. A new account starts with none until the
+--     reader picks one. The sign-up trigger (handle_new_user, 017/018) never named a currency, so it now leaves it empty with no
 --     change of its own. The account API writes one only when one is sent (src/app/api/account).
 --   - log_buy_trade refuses a trade whose own currency is not given (p_currency now defaults to null; the
 --     trades route already refuses an unknown one before calling).
@@ -18,14 +18,13 @@
 --     context, the account screens, goal_standing.py), so a null shows as not set, never as a guess.
 --
 -- Built on 115's log_buy_trade (after_* columns kept). APPLY ORDER: after 115.
--- NOT APPLIED: drafted for review. Idempotent: the alters are no-ops when already so, and create or replace
--- keeps the one signature (no new overload).
+-- NOT APPLIED: drafted for review. Idempotent: dropping a default that is gone is a no-op, and create or
+-- replace keeps the one signature (no new overload).
 --
 -- To reverse: alter table public.profiles alter column base_currency set default 'USD'; then re-run 115's
 -- create or replace function public.log_buy_trade with its revoke and grant lines. None of this touches a row.
 
 alter table public.profiles alter column base_currency drop default;
-alter table public.profiles alter column base_currency drop not null;
 
 create or replace function public.log_buy_trade(
   p_symbol text,
