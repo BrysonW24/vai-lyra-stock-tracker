@@ -9,6 +9,7 @@ import { buildDailyBrief, type BriefTone } from '@/lib/daily-brief';
 import { BriefAiNarration } from '@/components/BriefAiNarration';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { formatSignedNumber, formatVolumeRatio } from '@/lib/format';
+import { isKnown, scorePhrase } from '@/lib/score-words';
 
 const TONE_DOT: Record<BriefTone, string> = {
   pos: 'bg-positive',
@@ -37,13 +38,15 @@ interface LiveLineData {
 function buildLivePool(data: DashboardData): LiveLineData[] {
   const pool: LiveLineData[] = [];
   for (const s of data.signals) {
-    if (Math.abs(s.scoreDelta) >= 4) {
+    // A first scan (or no score) has no change to call building or cooling.
+    const delta = isKnown(s.score) ? s.scoreDelta : null;
+    if (isKnown(delta) && Math.abs(delta) >= 4) {
       pool.push({
         id: `sig-${s.symbol}`,
         label: 'Signal',
-        text: `${s.symbol} ${s.scoreDelta > 0 ? 'building' : 'cooling'} (${formatSignedNumber(s.scoreDelta, 0)}) - score ${s.score}, RSI ${Math.round(s.rsi)}.`,
-        tone: s.scoreDelta > 0 ? 'pos' : 'warn',
-        chip: Math.abs(s.scoreDelta) >= 8 || s.status === 'strong_setup' ? 'HOT' : 'NEW',
+        text: `${s.symbol} ${delta > 0 ? 'building' : 'cooling'} (${formatSignedNumber(delta, 0)}) - score ${s.score}, RSI ${Math.round(s.rsi)}.`,
+        tone: delta > 0 ? 'pos' : 'warn',
+        chip: Math.abs(delta) >= 8 || s.status === 'strong_setup' ? 'HOT' : 'NEW',
         symbol: s.symbol,
       });
     }
@@ -62,7 +65,7 @@ function buildLivePool(data: DashboardData): LiveLineData[] {
     pool.push({
       id: `wl-${w.symbol}`,
       label: 'Watchlist',
-      text: `${w.symbol} ${w.levelUnchecked ? 'level not checked - ' : Number.isFinite(w.distanceToTarget) ? `${Math.abs(w.distanceToTarget).toFixed(1)}% from trigger - ` : ''}score ${w.signalScore} ${formatSignedNumber(w.scoreDelta, 0)}.`,
+      text: `${w.symbol} ${w.levelUnchecked ? 'level not checked - ' : Number.isFinite(w.distanceToTarget) ? `${Math.abs(w.distanceToTarget).toFixed(1)}% from trigger - ` : ''}${scorePhrase(w.signalScore, w.scoreDelta)}.`,
       tone: w.triggerState === 'approaching' || w.triggerState === 'triggered' ? 'pos' : 'neutral',
       chip: w.triggerState === 'triggered' ? 'HOT' : 'NEW',
       symbol: w.symbol,

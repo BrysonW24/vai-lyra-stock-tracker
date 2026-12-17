@@ -35,6 +35,7 @@ import { isPennyPrice } from '@/lib/preferences/penny';
 import { RsiFigureSource } from '@/components/RsiFigureSource';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import type { CapTier } from '@/lib/preferences/profile';
+import { byChangeDesc, byScoreDesc, changeText, isKnown, scoreText } from '@/lib/score-words';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
@@ -316,18 +317,19 @@ export function SignalTable({
         if (filter === 'macd_rising') return signal.histDelta > 0;
         if (filter === 'near_low') return signal.distanceFromLow <= 10;
         if (filter === 'above_200') return signal.priceVsSma200 >= 0;
-        if (filter === 'delta_gt_8') return signal.scoreDelta > 8;
+        if (filter === 'delta_gt_8') return isKnown(signal.scoreDelta) && signal.scoreDelta > 8;
 
         return true;
       })
       .sort((a, b) => {
-        if (sort === 'delta') return b.scoreDelta - a.scoreDelta;
+        // Biggest rise first; a first scan has no change, so it goes last.
+        if (sort === 'delta') return byChangeDesc(a, b);
         if (sort === 'ticker') return a.symbol.localeCompare(b.symbol);
         if (sort === 'rsi') return a.rsi - b.rsi;
         if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
         if (sort === 'volume') return b.volumeRatio - a.volumeRatio;
-        if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || b.score - a.score;
-        return b.score - a.score;
+        if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || byScoreDesc(a, b);
+        return byScoreDesc(a, b);
       });
     return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
   }, [chosenSizes, filter, portfolioSet, search, signals, sort, tiers, usdPer, watchlistSet]);
@@ -522,8 +524,8 @@ export function SignalTable({
                 </td>
                 <td className={rowPadding}>{formatCurrency(signal.close)}<PriceAsOf stamp={signal.lastUpdated} symbol={signal.symbol} priceDay={signal.priceDay} priceFinal={signal.priceFinal} className="block" /></td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
-                <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
-                <td className={`${rowPadding} ${cell('delta')} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
+                <td className={`${rowPadding} text-lg font-semibold text-ink`}>{scoreText(signal.score)}</td>
+                <td className={`${rowPadding} ${cell('delta')} ${toneClass(signal.scoreDelta)}`}>{changeText(signal.scoreDelta, signal.score)}</td>
                 <td className={rowPadding}><StatusBadge status={signal.status} signal={signal} /></td>
                 <td className={rowPadding}>
                   <button
@@ -605,11 +607,11 @@ export function SignalTable({
             <span className="shrink-0 text-right font-mono tabular-nums">
               <span className="block text-base font-semibold text-ink">
                 <span className="sr-only">Score </span>
-                {signal.score}
+                {scoreText(signal.score)}
               </span>
               <span className={`block text-xs ${toneClass(signal.scoreDelta)}`}>
                 <span className="sr-only">Change </span>
-                {formatSignedNumber(signal.scoreDelta, 0)} pts
+                {isKnown(signal.score) && isKnown(signal.scoreDelta) && Math.round(signal.scoreDelta) !== 0 ? `${changeText(signal.scoreDelta, signal.score)} pts` : changeText(signal.scoreDelta, signal.score)}
               </span>
             </span>
           </button>

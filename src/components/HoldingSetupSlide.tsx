@@ -2,8 +2,9 @@
 
 import { missingLine } from '@/lib/reading-words';
 import type { ActionState, PortfolioHolding, SignalRow, TickerSetting } from '@/types/scanner';
-import { formatSignedNumber, toneClass } from '@/lib/format';
+import { toneClass } from '@/lib/format';
 import { useDirectCalls } from '@/components/DirectCalls';
+import { changeText, FIRST_SCAN, isKnown, NO_CHANGE, NO_SCORE_YET } from '@/lib/score-words';
 
 /** Human label + tone for the backend-owned action state. */
 const ACTION_META: Record<ActionState, { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral' }> = {
@@ -42,6 +43,14 @@ interface HoldingSetupSlideProps {
   ticker?: TickerSetting;
 }
 
+/** "at 72/100, with a +3 point change since the previous read." - or its first scan, no change, or no score yet. */
+function readWords(signal: Pick<SignalRow, 'score' | 'scoreDelta'>): string {
+  if (!isKnown(signal.score)) return `with ${NO_SCORE_YET}.`;
+  if (!isKnown(signal.scoreDelta)) return `at ${signal.score}/100, its ${FIRST_SCAN}.`;
+  if (Math.round(signal.scoreDelta) === 0) return `at ${signal.score}/100, with ${NO_CHANGE} since the previous read.`;
+  return `at ${signal.score}/100, with a ${changeText(signal.scoreDelta, signal.score)} point change since the previous read.`;
+}
+
 export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
   const direct = useDirectCalls();
   const action = ACTION_META[signal.actionState] ?? ACTION_META.watch;
@@ -73,8 +82,14 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
           {label}
         </span>
         <span className="font-mono text-[11px] text-ink-3">
-          Setup <span className="text-sm font-semibold text-ink">{signal.score}</span>/100{' '}
-          <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
+          {isKnown(signal.score) ? (
+            <>
+              Setup <span className="text-sm font-semibold text-ink">{signal.score}</span>/100{' '}
+              <span className={toneClass(signal.scoreDelta)}>{changeText(signal.scoreDelta, signal.score)}</span>
+            </>
+          ) : (
+            'No score yet'
+          )}
         </span>
       </div>
 
@@ -82,8 +97,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
         <div className="space-y-0.5 text-xs text-ink-3">
           <p>This is a view on your own rule, not personal advice.</p>
           <p>
-            Why this label: the scanner marked this {signal.status.replaceAll('_', ' ')} at {signal.score}/100,
-            with a {formatSignedNumber(signal.scoreDelta, 0)} point change since the previous read.
+            Why this label: the scanner marked this {signal.status.replaceAll('_', ' ')} {readWords(signal)}
             The action wording follows that scanner state.
           </p>
         </div>
@@ -108,8 +122,9 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
       {/* Score breakdown bars - points out of each component's max (sums to /100) */}
       <div className="space-y-1">
         {BREAKDOWN_LABELS.map((entry) => {
-          const value = breakdown[entry.key] ?? 0;
-          const pct = Math.min(100, (Math.max(0, value) / entry.max) * 100);
+          // A part the engine did not store draws no bar and reads "-", never 0.
+          const value = breakdown[entry.key];
+          const pct = isKnown(value) ? Math.min(100, (Math.max(0, value) / entry.max) * 100) : 0;
           return (
             <div key={entry.key} className="flex items-center gap-2">
               <span className="w-12 shrink-0 font-mono text-[10px] text-ink-3">{entry.label}</span>
@@ -117,7 +132,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
                 <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
               </span>
               <span className="w-10 shrink-0 text-right font-mono text-[10px] text-ink-2">
-                {Math.round(value)}/{entry.max}
+                {isKnown(value) ? Math.round(value) : '-'}/{entry.max}
               </span>
             </div>
           );

@@ -35,6 +35,7 @@ import type { EmergingWinnerResult, EWDomain } from '@/lib/emerging-winner/types
 import { DomainRadar } from '@/components/models/lab/viz/DomainRadar';
 import { fmtCap } from '@/components/models/lab/viz/scale';
 import { sydneyDayTime } from '@/lib/models/lab-time';
+import { isKnown } from '@/lib/score-words';
 
 /**
  * Right panel - Surfaced candidates. The run's ranked names: rank 1 expanded with its stats, tags,
@@ -550,14 +551,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Bar({ label, value, cap, tone = 'sky' }: { label: string; value: number; cap: number; tone?: 'sky' | 'emerald' }) {
-  const pct = Math.max(0, Math.min(100, (value / cap) * 100));
+function Bar({ label, value, cap, tone = 'sky' }: { label: string; value: number | null; cap: number; tone?: 'sky' | 'emerald' }) {
+  // A part the engine did not store draws no bar and reads "-", never a 0.
+  const pct = value === null ? 0 : Math.max(0, Math.min(100, (value / cap) * 100));
   return (
     // The name sits on its own line so a long one wraps instead of being cut.
     <div>
       <div className="flex items-baseline justify-between gap-2 text-small">
         <span className="min-w-0 break-words text-ink-3">{label}</span>
-        <span className="shrink-0 font-mono text-ink-3">{Math.round(value)}</span>
+        <span className="shrink-0 font-mono text-ink-3" {...(value === null ? { 'aria-label': 'not available' } : {})}>{value === null ? '-' : Math.round(value)}</span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/10">
         <div className={`h-full rounded-full ${tone === 'emerald' ? 'bg-positive/70' : 'bg-blue-info/70'}`} style={{ width: `${pct}%` }} />
@@ -571,8 +573,8 @@ export function RadarDetail({ s }: { s: SignalRow }) {
   return (
     <>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-2xl font-bold text-ink-title">{s.score}</span>
-        <span className="text-[11px] text-ink-3">recovery score</span>
+        <span className="text-2xl font-bold text-ink-title">{isKnown(s.score) ? s.score : 'No score yet'}</span>
+        {isKnown(s.score) && <span className="text-[11px] text-ink-3">recovery score</span>}
       </div>
 
       <Section title="What drove the score">
