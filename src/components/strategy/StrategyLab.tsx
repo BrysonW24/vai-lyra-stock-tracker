@@ -20,10 +20,8 @@ import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { Action, GroupLabel, ICON, ScoreChip, SourceLine } from '@/components/ScreenKit';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DataMark } from '@/components/phone/DataLabel';
-import { FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL } from '@/components/tables/fit';
+import { FIXED_KEY_HEAD, FIXED_KEY_CELL } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
-import { stateLabel } from '@/lib/portfolio-actions';
-import { useDirectCalls } from '@/components/DirectCalls';
 
 interface StrategyLabProps {
   signals: SignalRow[];
@@ -52,7 +50,6 @@ function rsiBoundsOf(id: string): [number, number] | null {
 }
 
 export function StrategyLab({ signals }: StrategyLabProps) {
-  const direct = useDirectCalls();
   // The open rule set is in the address (?strategy=), so Back returns to the list on a phone. On a
   // wide screen the list and the open rule set sit side by side, the first one open by default.
   // Outside the app router (a test render) there are no search params: the list, first one open.
@@ -180,7 +177,9 @@ export function StrategyLab({ signals }: StrategyLabProps) {
             <h2 className="border-b border-line px-3 py-3 text-body font-semibold text-ink">Matches now ({matches.length})</h2>
 
             <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-[1100px] text-left text-[12px]">
+              {/* Six columns fit the box at 768 and 1280. The Action column only repeated Status in lower
+                  case and pushed the table to 1,100px, so Action needed a sideways scroll (2026-12-17). */}
+              <table className="w-full text-left text-[12px]">
                 <caption className="sr-only">Current names matching the selected strategy and their latest scan figures</caption>
                 <thead className="bg-chrome font-mono uppercase text-ink-3">
                   <tr>
@@ -190,7 +189,6 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     <TableHeading label="Hist Δ" help="Change in the MACD histogram since the prior scan." className={MATCH_HEADING} sortKey="hist" sort={matchSort} onSort={toggleMatchSort} />
                     <TableHeading label="Vol" help="Trading volume compared with its recent average, shown as a multiple." className={MATCH_HEADING} sortKey="volume" sort={matchSort} onSort={toggleMatchSort} />
                     <TableHeading label="Status" help="Current scan setup state for this name." className={MATCH_HEADING} />
-                    <TableHeading label="Action" help="Lyra's current scan action, separate from your own plan." className={`${MATCH_HEADING} ${FIXED_ACTION_HEAD}`} />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -211,12 +209,11 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                         <td className="px-3 py-2">
                           <StatusBadge status={signal.status} />
                         </td>
-                        <td className={`px-3 py-2 text-blue-focus ${FIXED_ACTION_CELL}`}>{stateLabel(signal.actionState, direct)}</td>
                       </tr>
                     ))
                   ) : (
                     <tr className="font-mono text-ink-3">
-                      <td colSpan={7} className="px-3 py-4 text-center text-sm">
+                      <td colSpan={6} className="px-3 py-4 text-center text-sm">
                         No names match now.
                       </td>
                     </tr>

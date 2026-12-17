@@ -1,0 +1,8 @@
+{
+  "title": "Test a rule's table fits a wide screen; calculators say it once",
+  "highlights": [
+    "Test a rule: the matches table drops the Action column, which only repeated Status, so the table fits a 1280 screen with no sideways scroll.",
+    "Calculators: inside a calculator, the line under the answer says it is an estimate and not advice, and only How it works follows it.",
+    "The Trade Plan link on Position size ends in the app's chevron instead of a typed arrow."
+  ]
+}

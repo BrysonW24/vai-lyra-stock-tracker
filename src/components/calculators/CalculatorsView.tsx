@@ -16,7 +16,7 @@ import {
 import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 import { PageHeader } from '@/components/ScreenKitForms';
-import { SourceLine } from '@/components/ScreenKit';
+import { ICON, SourceLine } from '@/components/ScreenKit';
 
 type Tab = 'compound' | 'dividends' | 'position' | 'cagr' | 'dca' | 'profit';
 
@@ -493,7 +493,7 @@ export function CalculatorsView() {
                     Take this to the <span className="font-semibold">Trade Plan</span> - sizes against a real name and your own
                     cash, then nets round-trip cost and expectancy against it.
                   </span>
-                  <span className="shrink-0 font-mono">{'->'}</span>
+                  <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0" />
                 </Link>
               </div>
               <NotAdvice />
@@ -639,7 +639,17 @@ export function CalculatorsView() {
         </section>
       )}
 
-      <SourceLine words={activeTab ? 'An estimate from what you typed.' : 'Estimates from what you type.'} />
+      {/* Inside a calculator the not-advice line under the answer already says where the figure comes
+          from, so only the link to How it works follows; the list keeps its source line. */}
+      {activeTab ? (
+        <p className="text-xs leading-relaxed text-ink-3">
+          <Link href="/account/how-it-works" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">
+            How it works
+          </Link>
+        </p>
+      ) : (
+        <SourceLine words="Estimates from what you type." />
+      )}
     </div>
   );
 }
