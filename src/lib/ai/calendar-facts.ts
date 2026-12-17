@@ -143,6 +143,20 @@ export function calendarNothingComing(sentence: string, context: string): string
 }
 
 /** The heading's read time and the titles of the dated events under it, as the block gave them to the model. */
+/**
+ * Does a sentence about the calendar being read give this clock time, whole? "9:10am", "9:10 am" or "9:10 a.m." for a
+ * read at 9:10am; for an 8am read, "8am" or "8:00am", never the "8am" inside "10:18am", and never an event held at 8am.
+ */
+function saysReadTime(text: string, clock: string): boolean {
+  const parts = /^(\d{1,2})(?::(\d{2}))?(am|pm)$/.exec(clock);
+  if (!parts) return false;
+  const [, hour, minutes, half] = parts;
+  const time = new RegExp(String.raw`(?<![\d:.])${hour}${minutes ? `:${minutes}` : '(?::00)?'}\s?${half![0]}\.?m\b\.?`, 'i');
+  return text
+    .split(/(?<=[.!?])\s+(?=[A-Z])|\n+/)
+    .some((sentence) => /\bcalendar\b/i.test(sentence) && /\b(?:read|updated|refreshed|checked)\b/i.test(sentence) && time.test(sentence));
+}
+
 function calendarShown(context: string): { read: string; titles: string[] } | null {
   const start = context.indexOf(CALENDAR_HEAD);
   if (start < 0) return null;
@@ -167,7 +181,6 @@ export function calendarReadNote(text: string, context: string): { text: string;
   if (!shown) return { text, noted: false };
   const lower = text.toLowerCase();
   const uses = shown.titles.some((title) => lower.includes(title.toLowerCase()));
-  const clock = shown.read.split(' ')[0]!;
-  if (!uses || lower.includes(clock.toLowerCase())) return { text, noted: false };
+  if (!uses || saysReadTime(text, shown.read.split(' ')[0]!)) return { text, noted: false };
   return { text: `${text}\n\nLyra's calendar was last read ${shown.read}.`, noted: true };
 }

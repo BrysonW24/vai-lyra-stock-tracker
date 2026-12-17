@@ -122,10 +122,13 @@ export function removeRealTimeClaims(text: string, truth: string): { text: strin
  * "these are sample figures", "the numbers aren't real". The words alone are not enough, because they
  * describe companies and news too: "chip names made up most of the rises", "sales made up 88% of
  * revenue", "the series is fictional". "not real-time" is a different claim (the one above), and
- * "made up of" / "a sample of" (or "made up mostly of") are never one. Curly and straight apostrophes both count.
+ * "made up of" / "a sample of" (or "made up mostly of", a word of proportion only) are never one. Curly and straight apostrophes both count.
  */
-// "made up mostly of one-off gains" and "a sample largely of chip names" describe what something consists of: up to two words may sit before "of".
-const UNREAL = String.raw`(?:placeholders?|illustrations?|illustrative(?:ly)?|dummy|fictional|fabricated|made[- ]up|samples?)\b(?!(?:\s+[a-z]+){0,2}\s+of\b)`;
+// "made up mostly of one-off gains" and "a sample largely of chip names" describe what something consists of. Only a
+// word of proportion may sit before "of": "sample figures instead of real ones" and "placeholders for some of the
+// numbers" are still claims that figures are not real.
+const PROPORTION = String.raw`(?:(?:almost|nearly|very)\s+)?(?:mostly|largely|mainly|chiefly|partly|partially|entirely|wholly|primarily|predominantly|principally|solely|exclusively|almost)`;
+const UNREAL = String.raw`(?:placeholders?|illustrations?|illustrative(?:ly)?|dummy|fictional|fabricated|made[- ]up|samples?)\b(?!(?:\s+${PROPORTION})?\s+of\b)`;
 const COPULA = String.raw`(?:\b(?:is|are|was|were)|['\u2019](?:s|re))`;
 const HEDGE = String.raw`(?:\s+(?:just|only|merely|all|simply|purely|largely|an?))*`;
 /** "are made up", "'s just a placeholder", "is a sample", "aren't real", "is not real". */

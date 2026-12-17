@@ -52,6 +52,20 @@ describe('an answer from the calendar says when it was read', () => {
     expect(calendarReadNote(said, context)).toEqual({ text: said, noted: false });
     expect(calendarReadNote('NVDA scores 70.', context).noted).toBe(false);
     expect(calendarReadNote(ANSWER, 'SCANNED SYMBOLS (1): NVDA.').noted).toBe(false);
+    expect(calendarReadNote(`${ANSWER} Lyra's calendar was last read 9:10 a.m. today.`, context).noted).toBe(false);
+  });
+
+  it('counts only the whole clock time, in a sentence about the calendar being read', () => {
+    const eight = calendarGrounding({ ...calendar, updatedAt: '2026-12-17T21:00:00Z' }, { now: NOW, zone: SYDNEY, names: [], scanned: [] });
+    // An 8am read: "10:18am" holds "8am", and is a different time.
+    const later = `${ANSWER} Lyra's calendar was read at 10:18am today.`;
+    expect(calendarReadNote(later, eight)).toEqual({ text: `${later}\n\nLyra's calendar was last read 8am today.`, noted: true });
+    // An event held at 8am is not when the calendar was read.
+    const held = 'The RBA Board Minutes come out at 8am on Tuesday 22 December.';
+    expect(calendarReadNote(held, eight)).toEqual({ text: `${held}\n\nLyra's calendar was last read 8am today.`, noted: true });
+    // Said whole, about the read, it counts.
+    expect(calendarReadNote(`${held} Lyra's calendar was read at 8am today.`, eight).noted).toBe(false);
+    expect(calendarReadNote(`${held} Lyra's calendar was read at 8:00 am today.`, eight).noted).toBe(false);
   });
 
   it('through the chat check, on the walk of 18 Dec', () => {
@@ -74,7 +88,15 @@ describe('"made up mostly of" is not a claim that figures are not real', () => {
     expect(ask(said).value?.text).toBe(said);
   });
 
-  it('still catches figures called made up', () => {
-    expect(ask('These results are made up.').value?.text).not.toBe('These results are made up.');
+  it('also keeps the other words of proportion', () => {
+    for (const said of ['These results were made up largely of one-off gains.', 'The rise was made up almost entirely of chip names.']) {
+      expect(ask(said).value?.text).toBe(said);
+    }
+  });
+
+  it('still catches figures called made up, sample or placeholders, whatever words sit before "of"', () => {
+    for (const said of ['These results are made up.', 'These are sample figures instead of real ones.', 'These are placeholders for some of the numbers.']) {
+      expect(ask(said).value?.text).not.toBe(said);
+    }
   });
 });
