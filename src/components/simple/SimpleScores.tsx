@@ -7,10 +7,8 @@ import { DataLabel } from '@/components/phone/DataLabel';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { isKnown } from '@/lib/score-words';
+import { scanFreshness } from '@/lib/scan-freshness';
 import { useRelativeTime } from '@/lib/use-relative-time';
-
-/** A live run is stale once it is older than this many hours (the old counts strip used the same window). */
-const STALE_AFTER_HOURS = 2;
 
 /** How the names fall into bands. The edges are the engine's own thresholds, never typed here. */
 export function scoreBands(data: DashboardData) {
@@ -62,9 +60,8 @@ export function SimpleScores({ data }: { data: DashboardData }) {
   const failed = run.status === 'failed' || run.status === 'skipped';
   const scanning = run.scanning === true;
   const noFinishedRun = scanning && run.status === 'running';
-  const finished = run.finishedAt ? new Date(run.finishedAt).getTime() : Number.NaN;
-  const hoursAgo = Number.isFinite(finished) ? (Date.now() - finished) / 3_600_000 : Number.POSITIVE_INFINITY;
-  const stale = data.generatedFrom !== 'demo' && (failed || hoursAgo > STALE_AFTER_HOURS);
+  // The one freshness rule (lib/scan-freshness.ts), the same as the shell's Live / Stale badge.
+  const stale = data.generatedFrom !== 'demo' && (failed || scanFreshness(run.finishedAt).stale);
   const scanned = Number.isFinite(run.tickersScanned) ? run.tickersScanned : data.signals.length;
   const names = `${scanned} ${scanned === 1 ? 'name' : 'names'}`;
   const when = ago(run.finishedAt);

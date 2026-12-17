@@ -8,8 +8,6 @@ import { AiOfferCard } from '@/components/AiOfferCard';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
-import { CatalystRadar } from '@/components/CatalystRadar';
-import { SignalEventsPanel } from '@/components/SignalEventsPanel';
 import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
@@ -19,6 +17,8 @@ import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { MacroContextStrip } from '@/components/MacroContextStrip';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
 import { Insight } from '@/components/Insight';
+import { SimpleSignals } from '@/components/simple/SimpleSignals';
+import { SimpleEvents } from '@/components/simple/SimpleEvents';
 import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
@@ -202,8 +202,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'holdings', node: <SimpleHoldings holdings={data.portfolio} bookCurrency={book.currency} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} sample={data.mode === 'demo'} /> },
-    { id: 'signals', node: <SignalEventsPanel signals={data.signals} /> },
-    { id: 'catalysts', node: <CatalystRadar /> },
+    { id: 'signals', node: <SimpleSignals data={data} /> },
+    { id: 'catalysts', node: <SimpleEvents /> },
     { id: 'watchlist', node: <SimpleNearLevels rows={data.watchlist} sample={data.mode === 'demo'} /> },
   ];
 

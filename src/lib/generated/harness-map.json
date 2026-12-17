@@ -475,6 +475,7 @@
         "src/lib/capex-events.ts",
         "src/lib/cgt.ts",
         "src/lib/catalysts.ts",
+        "src/lib/home-events.ts",
         "src/lib/commodities.ts",
         "src/lib/feed.ts",
         "src/lib/filings.ts",
