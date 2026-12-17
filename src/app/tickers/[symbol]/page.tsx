@@ -56,7 +56,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
       : { valid: false };
     return (
       <AppShell data={data}>
-        <ScanCoverageLine data={data} className="mx-auto max-w-2xl px-3 pt-3" />
         <TickerNotScanned
           symbol={symbol}
           retired={retired}
@@ -68,6 +67,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
+        {/* How much the scan covered: a footnote under the page, never a line above the name. */}
+        <ScanCoverageLine data={data} className="mx-auto max-w-2xl px-3 pb-3" />
       </AppShell>
     );
   }
@@ -80,7 +81,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <ScanCoverageLine data={data} />
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
         <TickerDetail
           signal={signal}
@@ -127,6 +127,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             </>
           }
         />
+        {/* How much the scan covered: a footnote under the page, never a line above the name. */}
+        <ScanCoverageLine data={data} />
       </div>
     </AppShell>
   );
