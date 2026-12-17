@@ -133,6 +133,13 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
     return days >= 0 && days < 30;
   });
   const shown = selectedDay ? filtered.filter((event) => event.date === selectedDay) : filtered;
+  // "Nothing in the next 30 days" is only true of the whole window. A type, a day or My names with nothing says so about itself.
+  const windowHasEvents = events.some((event) => { const days = daysUntil(event.date, today); return days >= 0 && days < 30; });
+  const emptyLine = selectedDay
+    ? 'Nothing on this date'
+    : filterType && windowHasEvents && !showPortfolioOnly
+      ? `No ${(TYPES[filterType as EventType] ?? 'events').toLowerCase()} in the next 30 days`
+      : 'Nothing in the next 30 days';
   const byName = new Map(signals.map((signal) => [signal.symbol, signal]));
   // Warnings use only visible, confirmed events. A made-up date cannot raise a warning.
   const risks = (source === 'sample' ? [] : signals).flatMap((signal) => {
@@ -200,8 +207,8 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
         {month && <MonthCalendar events={filtered} source={source} todayIso={todayIso} onSelectEvent={setSelectedEvent} />}
         <div className={`min-w-0 space-y-[12px] ${month ? 'max-xl:hidden' : ''}`}>
           {!shown.length && (
-            <EmptyState line="Nothing in the next 30 days"
-              second={selectedDay ? 'No events on this date.' : showPortfolioOnly ? 'No matching events for your names or the wider market.' : 'No events match these filters.'}
+            <EmptyState line={emptyLine}
+              second={selectedDay ? undefined : showPortfolioOnly ? 'No matching events for your names or the wider market.' : filterType ? 'Other event types have events in this window.' : undefined}
               action={(showPortfolioOnly || filterType || selectedDay) && <Action quiet onClick={clear}>Show all events</Action>} />
           )}
           {groupEventsByDate(shown).map(({ date, events: dayEvents }) => (
