@@ -106,6 +106,8 @@ interface ChatMessage {
   undoId?: string;
   /** The share count and price the log took, once a trade is confirmed. */
   recorded?: { shares: number; price: number };
+  /** What else happened to a logged trade, such as the cash being left alone. */
+  actionNote?: string;
   qty?: string;
   price?: string;
   /** No model wrote this reply: it is the engine's own figures, printed when the free pool could not answer. */
@@ -481,7 +483,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares, price: tradePrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
-      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
+      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded' | 'actionNote'>;
       if (data.ok) {
         const { quantity, fillPrice } = data.data ?? {};
         outcome = { actionStatus: 'done', undoId: data.data?.id, recorded: quantity && fillPrice ? { shares: Number(quantity), price: Number(fillPrice) } : undefined };
@@ -499,9 +501,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { actionStatus: 'failed' };
         } else {
           let refused: string | undefined;
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares ?? undefined, price: tradePrice ?? undefined, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
+          let note: string | undefined;
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares ?? undefined, price: tradePrice ?? undefined, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; }, onNotice: (words) => { note = words; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
-          outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price } } : { actionStatus: 'failed', actionError: refused };
+          outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price }, actionNote: note } : { actionStatus: 'failed', actionError: refused };
         }
       } else if (res.status === 401) {
         // Configured deploy, signed out: accounts DO exist here, so "sign in to save" is right.
@@ -694,6 +697,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   : `${symbol} trade logged. Cash and holdings updated.`
                 : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at $${figure(m.recorded.price)}.` : ''}
+              {m.actionNote ? ` ${m.actionNote}` : ''}
             </p>
           ) : (
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">

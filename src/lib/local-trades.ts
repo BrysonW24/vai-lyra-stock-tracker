@@ -28,6 +28,18 @@ export interface LocalTradeLog {
   fee?: number;
   /** The day the reader said they bought (YYYY-MM-DD). Absent = the day it was logged. */
   traded_on?: string;
+  /**
+   * What the trade did to the saved cash, signed, in the cash's own currency: `cash_delta` converted
+   * when the two currencies differ. Undo takes back exactly this. Null = the cash was left alone (no
+   * saved cash, no saved currency, or no rate), so undo leaves it alone too. Absent on logs from
+   * before it was recorded, which moved the cash by `cash_delta` as it was, and undo the same way.
+   */
+  cash_moved?: number | null;
+  /** The saved cash's currency when the trade was logged. */
+  cash_currency?: string;
+  /** One unit of the trade's currency in the cash's currency, as used, and the trading day of that rate. */
+  fx_rate?: number;
+  fx_session?: string;
 }
 
 import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
@@ -39,6 +51,7 @@ import {
   saveLocalHoldings,
 } from './local-portfolio';
 import { currencyForSymbol } from './symbols';
+import { formatCurrency } from './format';
 import {
   loadOnboardingSummary,
   saveOnboardingSummary,
@@ -126,19 +139,29 @@ function applyTradeToLocalHoldings(log: LocalTradeLog, direction: 1 | -1): boole
   });
 }
 
+const cents = (value: number) => Math.round(value * 100) / 100;
+
+/** The cash a log moves: the converted amount it saved, or, on a log from before that, its raw cash_delta. */
+function cashMovedBy(log: LocalTradeLog): number | null {
+  return log.cash_moved === undefined ? log.cash_delta : log.cash_moved;
+}
+
 /**
  * Keep Solo's optional onboarding cash balance coherent with the trade log. When the user never
  * supplied cash, there is no ledger to mutate. When they did, a buy cannot take it negative and
- * both apply/undo persist through the same fail-closed storage path as holdings.
+ * both apply/undo persist through the same fail-closed storage path as holdings. The cash moves by
+ * the amount the log saved, in the cash's own currency, never by a fresh conversion.
  */
 function applyTradeToLocalCash(
   log: LocalTradeLog,
   direction: 1 | -1,
 ): boolean {
+  const moved = cashMovedBy(log);
+  if (moved === null) return true;
   const summary = loadOnboardingSummary();
   const current = summary?.capital?.cashAvailable;
   if (!summary || typeof current !== 'number') return true;
-  const next = Math.round((current + log.cash_delta * direction) * 100) / 100;
+  const next = cents(current + moved * direction);
   if (!Number.isFinite(next) || next < 0) return false;
   return saveOnboardingSummary({
     ...summary,
@@ -150,24 +173,75 @@ function applyTradeToLocalCash(
 }
 
 const NOT_SAVED = 'Lyra could not save this on your device, so it was not logged.';
+/** A failed save whose own undoing also failed: say so, rather than claim nothing changed. */
+const OUT_OF_STEP = 'Lyra could not save this on your device, and could not put back what it had changed, so your figures may be out of step.';
+const TOO_BIG = 'This buy costs more than the cash you have saved in Lyra, so it was not logged.';
+
+/** Whether the saved cash is now too small for this trade's amount (it changed after the check). */
+function cashShort(log: LocalTradeLog): boolean {
+  const moved = cashMovedBy(log);
+  const current = loadOnboardingSummary()?.capital?.cashAvailable;
+  return moved !== null && typeof current === 'number' && cents(current + moved) < 0;
+}
+
+/** The USD/AUD close the holdings are converted at (`/api/portfolio/fx`), as one unit of `from` in `to`. Null for any other pair. */
+async function readRate(from: string, to: string): Promise<{ rate: number; session: string } | null> {
+  if ([from, to].sort().join('/') !== 'AUD/USD') return null;
+  try {
+    const reply = await fetch('/api/portfolio/fx');
+    if (!reply.ok) return null;
+    const json = (await reply.json()) as { audPerUsd?: number | null; rateSession?: string | null };
+    const audPerUsd = json.audPerUsd;
+    if (typeof audPerUsd !== 'number' || !Number.isFinite(audPerUsd) || audPerUsd <= 0 || !json.rateSession) return null;
+    return { rate: from === 'USD' ? audPerUsd : Math.round((1 / audPerUsd) * 1_000_000) / 1_000_000, session: json.rateSession };
+  } catch {
+    return null;
+  }
+}
+
+interface CashPlan {
+  /** What goes on the log: the cash it moves, in the cash's currency, and how that was reached. */
+  fields: Pick<LocalTradeLog, 'cash_moved' | 'cash_currency' | 'fx_rate' | 'fx_session'>;
+  /** Said once the trade is logged, when the cash was left alone. */
+  note?: string;
+  /** Said instead of logging, when the buy is larger than the saved cash. */
+  refusal?: string;
+}
 
 /**
- * Why applyTradeToLocalCash refused a trade, in words. It refuses for two reasons: the saved cash would
- * go below zero, or this browser would not store the new balance. Only the first is about money, and
- * it only says the buy costs more when the trade and the saved cash are in the same currency: the sum
- * takes the trade's amount straight off the cash, with no exchange rate.
+ * What a trade does to the saved cash. The same currency moves it by cash_delta. Another currency is
+ * converted at the rate the holdings use, and the rate and its day go on the log. With no saved cash
+ * there is nothing to move. With no saved currency, a trade currency Lyra cannot name (pence) or no
+ * rate, the trade is still logged and the cash is left alone, and the reader is told. No currency is
+ * ever assumed.
  */
-function cashRefusal(log: LocalTradeLog): { reason: string; field?: 'shares' } {
+async function planCash(cashDelta: number, tradeIn: string | undefined): Promise<CashPlan> {
   const capital = loadOnboardingSummary()?.capital;
   const current = capital?.cashAvailable;
-  const short = typeof current === 'number' && Math.round((current + log.cash_delta) * 100) / 100 < 0;
-  if (!short) return { reason: NOT_SAVED };
-  const cashIn = capital?.baseCurrency ?? 'USD';
-  if (log.currency !== cashIn) {
-    const tradeIn = log.currency && log.currency !== 'unknown' ? log.currency : 'an unknown currency';
-    return { reason: `This trade is in ${tradeIn} and your saved cash is in ${cashIn}, so Lyra did not take it from your cash or log it.` };
+  if (typeof current !== 'number') return { fields: { cash_moved: null } };
+  const cashIn = capital?.baseCurrency;
+  if (!cashIn || !/^[A-Z]{3}$/.test(cashIn)) {
+    return { fields: { cash_moved: null }, note: 'Your saved cash has no currency, so Lyra did not change it.' };
   }
-  return { reason: 'This buy costs more than the cash you have saved in Lyra, so it was not logged.', field: 'shares' };
+  if (!tradeIn || !/^[A-Z]{3}$/.test(tradeIn)) {
+    return { fields: { cash_moved: null, cash_currency: cashIn }, note: 'Lyra could not tell which currency this trade is in, so your cash was not changed.' };
+  }
+  let fields: CashPlan['fields'];
+  let words = TOO_BIG;
+  if (tradeIn === cashIn) {
+    fields = { cash_moved: cents(cashDelta), cash_currency: cashIn };
+  } else {
+    const fx = await readRate(tradeIn, cashIn);
+    if (!fx) {
+      return { fields: { cash_moved: null, cash_currency: cashIn }, note: `Lyra could not convert ${tradeIn} to ${cashIn}, so your cash was not changed.` };
+    }
+    const moved = cents(cashDelta * fx.rate);
+    fields = { cash_moved: moved, cash_currency: cashIn, fx_rate: fx.rate, fx_session: fx.session };
+    words = `This buy comes to ${formatCurrency(Math.abs(moved), cashIn)} at ${fx.rate} ${cashIn} per ${tradeIn}, more than the cash you have saved in Lyra, so it was not logged.`;
+  }
+  const moved = fields.cash_moved as number;
+  if (moved < 0 && cents(current + moved) < 0) return { fields, refusal: words };
+  return { fields };
 }
 
 /**
@@ -189,6 +263,8 @@ export async function addLocalTradeLog(input: {
   source?: string;
   /** Told why, when the refusal has words of its own. */
   onRefused?: (reason: string, field?: 'symbol' | 'shares') => void;
+  /** Told what else happened to a trade that was logged, such as the cash being left alone. */
+  onNotice?: (words: string) => void;
 }): Promise<LocalTradeLog | null> {
   const symbol = String(input.symbol).toUpperCase().trim();
   const typed = input.shares !== undefined || input.price !== undefined ? { shares: input.shares ?? 0, price: input.price ?? 0 } : null;
@@ -237,9 +313,17 @@ export async function addLocalTradeLog(input: {
   const quantity = typed?.shares ?? notional / price;
   if (!typed && refuseSale(quantity)) return null;
 
-  const now = new Date().toISOString();
   const fee = typed && typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
   const tradedOn = typed && input.tradedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.tradedOn) ? input.tradedOn : undefined;
+  // A unit that is not a currency code (London's pence) is left unnamed, never read as dollars.
+  const currency = quoted && !/^[A-Z]{3}$/.test(quoted) ? 'unknown' : currencyForSymbol(symbol, quoted);
+  const cashDelta = (side === 'buy' ? -1 : 1) * (notional + fee);
+  const plan = await planCash(cashDelta, currency);
+  if (plan.refusal) {
+    input.onRefused?.(plan.refusal, 'shares');
+    return null;
+  }
+  const now = new Date().toISOString();
   const log: LocalTradeLog = {
     id: `${LOCAL_TRADE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     symbol,
@@ -247,9 +331,9 @@ export async function addLocalTradeLog(input: {
     notional_value: notional,
     quantity_delta: (side === 'buy' ? 1 : -1) * quantity,
     fill_price: fillPrice,
-    // A unit that is not a currency code (London's pence) is left unnamed, never read as dollars.
-    currency: quoted && !/^[A-Z]{3}$/.test(quoted) ? 'unknown' : currencyForSymbol(symbol, quoted),
-    cash_delta: (side === 'buy' ? -1 : 1) * (notional + fee),
+    currency,
+    cash_delta: cashDelta,
+    ...plan.fields,
     status: 'applied',
     source: input.source ?? null,
     created_at: now,
@@ -264,21 +348,23 @@ export async function addLocalTradeLog(input: {
     return null;
   }
   if (!applyTradeToLocalHoldings(log, 1)) {
-    // Keep the two local stores coherent. Rolling back to a smaller payload should succeed even
-    // after a quota failure; either way, never report a successful trade with stale holdings.
-    persist(previousLogs);
+    // Keep the two local stores coherent, and say why rather than the form's fallback, which blamed
+    // the ticker. A put-back that fails too is said, never hidden.
+    // The put-back runs first and on its own line: inside `onRefused?.(...)` it would be skipped when no one listens.
+    const putBack = persist(previousLogs);
+    input.onRefused?.(putBack ? NOT_SAVED : OUT_OF_STEP);
     return null;
   }
   if (!applyTradeToLocalCash(log, 1)) {
     // All three stores are one user-visible transaction. If cash cannot move, restore the
     // holdings and log too so no surface can claim a partially-applied trade.
-    saveLocalHoldings(previousHoldings);
-    persist(previousLogs);
-    // Say why, rather than the form's fallback, which blamed the ticker.
-    const why = cashRefusal(log);
-    input.onRefused?.(why.reason, why.field);
+    const putBack = saveLocalHoldings(previousHoldings) && persist(previousLogs);
+    if (!putBack) input.onRefused?.(OUT_OF_STEP);
+    else if (cashShort(log)) input.onRefused?.(TOO_BIG, 'shares');
+    else input.onRefused?.(NOT_SAVED);
     return null;
   }
+  if (plan.note) input.onNotice?.(plan.note);
   return log;
 }
 
@@ -299,15 +385,14 @@ export function undoLocalTradeLog(id: string): { ok: boolean; error?: string } {
     t.id === id ? { ...t, status: 'undone' as const, undone_at: new Date().toISOString() } : t,
   );
   const previousHoldings = loadLocalHoldings();
+  const outOfStep = 'and could not put back what it had changed, so your figures may be out of step.';
   if (!persist(nextLogs)) return { ok: false, error: 'Could not save the undo on this device.' };
   if (!applyTradeToLocalHoldings(target, -1)) {
-    persist(logs);
-    return { ok: false, error: 'Could not update holdings on this device.' };
+    return { ok: false, error: persist(logs) ? 'Could not update holdings on this device.' : `Could not update holdings on this device, ${outOfStep}` };
   }
   if (!applyTradeToLocalCash(target, -1)) {
-    saveLocalHoldings(previousHoldings);
-    persist(logs);
-    return { ok: false, error: 'Could not update cash on this device.' };
+    const putBack = saveLocalHoldings(previousHoldings) && persist(logs);
+    return { ok: false, error: putBack ? 'Could not update cash on this device.' : `Could not update cash on this device, ${outOfStep}` };
   }
   return { ok: true };
 }

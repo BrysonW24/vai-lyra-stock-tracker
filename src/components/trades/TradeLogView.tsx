@@ -7,7 +7,7 @@ import { Action, IconTile, Tag, TextAction } from '@/components/ScreenKit';
 import { ConfirmSheet, Sheet } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { formatCurrency, formatNumber, formatShares } from '@/lib/format';
+import { formatCurrency, formatNumber, formatSessionDay, formatShares } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
@@ -37,6 +37,19 @@ interface TradeLog {
   fee?: number;
   /** What the trade was priced in. Null on rows from before migration 027, which were USD. */
   currency?: string | null;
+  /** Device trades: what the trade moved the saved cash by, in the cash's currency, and the rate used. Null = left alone. */
+  cash_moved?: number | null;
+  cash_currency?: string;
+  fx_rate?: number;
+  fx_session?: string;
+}
+
+/** Under the cash figure: the converted amount and its rate, or that the cash was left alone. */
+function cashLine(log: TradeLog, currency: string): string | null {
+  if (log.cash_moved === null) return 'Your saved cash was not changed';
+  if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
+  const day = formatSessionDay(log.fx_session);
+  return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${log.fx_rate} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
 }
 
 /** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
@@ -246,6 +259,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
                         {Number.isFinite(log.cash_delta) ? (
                           <>{log.cash_delta < 0 ? '-' : log.cash_delta > 0 ? '+' : ''}<span>{tradeAmount(Math.abs(log.cash_delta), currency)}</span></>
                         ) : 'Unavailable'}
+                        {cashLine(log, currency) ? <span className="block font-sans text-xs font-normal text-ink-3">{cashLine(log, currency)}</span> : null}
                       </td>
                       <td className="max-md:col-start-1 max-md:row-start-3 md:px-3 md:py-2 md:text-right">
                         <div className="flex min-h-11 flex-wrap items-center gap-2 md:justify-end">

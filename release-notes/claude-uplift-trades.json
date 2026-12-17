@@ -1,8 +1,0 @@
-{
-  "title": "Trade log: a refused trade says why",
-  "highlights": [
-    "Logging a buy that costs more than the cash you have saved in Lyra now says so, instead of asking you to check the ticker.",
-    "When this device will not save the trade, the trade log says so.",
-    "A buy in one currency against cash saved in another is not called too expensive: the message names both currencies."
-  ]
-}

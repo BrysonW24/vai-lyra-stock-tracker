@@ -19,6 +19,16 @@ beforeEach(() => {
     return { json: async () => ({ valid: true, price: 150 }) };
   }));
 });
+/** The fx endpoint answers with this AUD-per-USD close of 17 Jul; everything else as before. */
+function withRate(audPerUsd: number | null) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/portfolio/fx') return { ok: true, json: async () => ({ audPerUsd, rateSession: audPerUsd ? '2026-07-17' : null }) };
+    if (url === '/api/trades') return { json: async () => ({ demo: true }) };
+    if (url === '/api/trades/reasons') return { json: async () => ({ ok: true, reasons: [] }) };
+    return { json: async () => ({ valid: true, price: 150 }) };
+  }));
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -87,11 +97,29 @@ describe('the Trade log, as drawn', () => {
     expect(screen.queryByText(/Check the ticker/)).toBeNull();
   });
 
-  it('does not claim a US buy costs more than cash saved in AUD: there is no exchange rate in that sum', async () => {
+  it('compares a US buy with cash saved in AUD only once converted, and names the amount and the rate', async () => {
     saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 1000 } });
+    withRate(1.544);
     render(<TradeLogView />);
     await logBuy('20');
-    expect(await screen.findByText('This trade is in USD and your saved cash is in AUD, so Lyra did not take it from your cash or log it.')).toBeTruthy();
-    expect(screen.queryByText(/costs more than the cash/)).toBeNull();
+    expect(await screen.findByText('This buy comes to A$4,632.00 at 1.544 AUD per USD, more than the cash you have saved in Lyra, so it was not logged.')).toBeTruthy();
+  });
+
+  it('shows on a logged row what it took from cash saved in AUD, at which rate and day', async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 10000 } });
+    withRate(1.544);
+    render(<TradeLogView />);
+    await logBuy('1');
+    await screen.findByText(/Logged: bought 1 NVDA/);
+    expect(screen.getByText('A$231.60 of your cash, at 1.544 AUD per USD, Fri 17 Jul')).toBeTruthy();
+  });
+
+  it('says on the form and on the row when there is no rate, and leaves the cash alone', async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 1000 } });
+    withRate(null);
+    render(<TradeLogView />);
+    await logBuy('1');
+    expect(await screen.findByText(/Lyra could not convert USD to AUD, so your cash was not changed\./)).toBeTruthy();
+    expect(screen.getByText('Your saved cash was not changed')).toBeTruthy();
   });
 });

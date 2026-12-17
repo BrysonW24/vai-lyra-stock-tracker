@@ -58,6 +58,7 @@ export function LogTradeForm({
     onBusy?.(true);
     setErrors({});
     const refused: Errors = {};
+    let notice = '';
     let log;
     try {
       log = await addLocalTradeLog({
@@ -69,6 +70,9 @@ export function LogTradeForm({
         source: 'form',
         onRefused: (reason, field) => {
           refused[field ?? 'form'] = reason;
+        },
+        onNotice: (words) => {
+          notice = words;
         },
       });
     } catch {
@@ -84,7 +88,7 @@ export function LogTradeForm({
     }
     const result = {
       id: log.id,
-      message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}. Undo it from the list below.`,
+      message: `Logged: ${side === 'buy' ? 'bought' : 'sold'} ${sh} ${sym} at ${pr}.${notice ? ` ${notice}` : ''} Undo it from the list below.`,
     };
     setDone(result);
     setShares('');

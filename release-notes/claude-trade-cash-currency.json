@@ -1,0 +1,10 @@
+{
+  "title": "Trade log: a trade in another currency takes the right amount from your cash",
+  "highlights": [
+    "A trade in another currency than your saved cash is converted at the same US dollar to Australian dollar rate as your holdings before it touches your cash, and the trade log shows the amount, the rate and its day.",
+    "Undo gives back exactly the amount the trade took, even after the rate has moved; trades logged before this undo the way they were taken.",
+    "When Lyra has no rate, cannot tell the trade's currency, or your saved cash has no currency, the trade is still logged, your cash is left alone, and Lyra says so.",
+    "A buy is refused only when its converted amount is more than your saved cash, and the message names that amount and the rate.",
+    "When this device cannot save a trade, the trade log says so instead of asking you to check the ticker, and says if your figures may be out of step."
+  ]
+}
