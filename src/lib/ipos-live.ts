@@ -90,6 +90,8 @@ function posNum(v: number | string | null | undefined): number {
 
 export function mapIpoRow(row: IpoRow): IpoCompany | null {
   if (!row.symbol || !row.company_name || !row.ipo_date) return null;
+  // A status Lyra does not know (withdrawn, postponed) is left out: it must never read as a listing that is still coming.
+  if (row.status && !STATUSES.has(row.status)) return null;
   const offerPrice = posNum(row.offer_price);
 
   const seed: IpoSeed = {
