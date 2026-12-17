@@ -28,12 +28,14 @@ export function SourceFavicon({ domain, sourceName }: SourceFaviconProps) {
   const textColor = '#ffffff';
 
   return (
-    <div
+    // A span, not a div: this sits inside paragraphs, and a div in a p is re-parsed by the browser, which
+    // no longer matches what React rendered (React error 418). display:grid keeps it block-level as before.
+    <span
       className="grid h-8 w-8 shrink-0 place-items-center rounded border border-line-strong text-xs font-semibold"
       style={{ backgroundColor: bgColor, color: textColor }}
       title={sourceName}
     >
       {letter}
-    </div>
+    </span>
   );
 }
