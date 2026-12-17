@@ -22,6 +22,8 @@ export interface AccountProfile {
   avatarEmoji: string;
   email: string;
   baseCurrency: string;
+  /** Set when the reader picked the currency. Needed only for AUD, which older saves wrote as a default. */
+  baseCurrencyChosen?: boolean;
   region: string;
 }
 
@@ -124,6 +126,24 @@ function save<T>(key: string, value: T): boolean {
 
 export const loadProfile = () => load<AccountProfile>(KEYS.profile, DEFAULT_PROFILE);
 export const saveProfile = (value: AccountProfile) => save(KEYS.profile, value);
+
+/**
+ * The currency the reader chose in this device's profile, or null. A default is not a choice: AUD was
+ * the default before it was empty, so a stored AUD counts only when the reader picked it (the marker).
+ * Any other code could not have been a default. Reads only; nothing is written or changed.
+ */
+export function chosenProfileCurrency(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    if (window.localStorage.getItem(KEYS.profile) === null) return null;
+  } catch {
+    return null;
+  }
+  const profile = loadProfile();
+  const code = (profile.baseCurrency ?? '').trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(code)) return null;
+  return code === 'AUD' && profile.baseCurrencyChosen !== true ? null : code;
+}
 
 export const loadAi = (): AiSettings => {
   const ai = load<AiSettings>(KEYS.ai, DEFAULT_AI);
