@@ -10,12 +10,18 @@ name: Free Daily Read
 # When. The US session closes at 21:00 UTC in winter (EST) and 20:00 UTC in summer (EDT); the app
 # trusts a session's bar ten minutes after its close. The first firing, 21:35 UTC Monday to Friday,
 # is 35 minutes after the winter close (an hour and 35 after the summer close): 08:35 in Sydney in
-# AEDT, in time for the morning - but the price source can still be on the session before, so that
-# firing may find nothing new. The others are retries: 09:05 UTC (20:05 Sydney in AEDT, the hour
-# the paid read used to go out) and 15:05 UTC (02:05 Sydney), every day, so a Friday's session has
-# the whole weekend. A session that has its read is left alone, so exactly one read is published
-# per session whichever firing gets there first; a firing with nothing owed stops at the check step
-# and never starts the model.
+# AEDT, in time for the morning. It often finds the session before, even though the new bar is
+# final by then: the app keeps each price answer for ten minutes and, once that is up, hands the
+# first caller the old answer while it fetches a new one, so the first caller after a quiet spell
+# sees yesterday's session (on 8 Dec one run's check saw the 7th and its next request, 28 seconds
+# later, the 8th; on 14, 15 and 16 Dec the 21:35 firing saw the day before and wrote nothing).
+# So two more weekday firings follow, 22:35 and 23:35 UTC Monday to Friday (09:35 and 10:35
+# Sydney in AEDT), by which time the 21:35 firing's own request has refreshed the answer. They fall
+# on the session's own UTC day, so a Friday session never spills into Saturday. The rest are
+# retries: 09:05 UTC (20:05 Sydney in AEDT, the hour the paid read used to go out) and 15:05 UTC
+# (02:05 Sydney), every day, so a Friday's session has the whole weekend. A session that has its
+# read is left alone, so exactly one read is published per session whichever firing gets there
+# first; a firing with nothing owed stops at the check step and never starts the model.
 #
 # Catch-up. When the newest session has its read, the worker asks the app for the earlier weekdays
 # (`GET /api/updates/facts?session=`, at most five back) and writes the newest one the app served
@@ -39,6 +45,7 @@ name: Free Daily Read
 on:
   schedule:
     - cron: '35 21 * * 1-5'
+    - cron: '35 22,23 * * 1-5'
     - cron: '5 9 * * *'
     - cron: '5 15 * * *'
   workflow_dispatch:
