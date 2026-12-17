@@ -3,7 +3,7 @@
  * Row 438 (V4-075, V4-076). /settings by address still read "enabled" down a ticker list, and
  * /usage named a "Surface heatmap" and showed an old visit as the raw path "/onboarding".
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { UsageDashboard } from '@/components/UsageDashboard';
@@ -25,10 +25,12 @@ describe('/settings on an account (row 438)', () => {
     const tickers = demoDashboardData.tickers.map((ticker, i) => (i === 0 ? { ...ticker, isActive: false } : ticker));
     const data: DashboardData = { ...demoDashboardData, mode: 'supabase', tickers };
     const { container } = render(<SettingsPanel data={data} />);
-    const cells = Array.from(container.querySelectorAll('tbody tr td:last-child')).map((cell) => cell.textContent);
-    expect(cells).toContain('scanned');
-    expect(cells).toContain('paused');
-    expect(cells).not.toContain('enabled');
+    fireEvent.click(screen.getByRole('button', { name: `All ${tickers.length}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${tickers.length}` }));
+    const cells = Array.from(container.querySelectorAll('[data-status]')).map((cell) => cell.textContent);
+    expect(cells).toContain('Scanned');
+    expect(cells).toContain('Paused');
+    expect(cells).not.toContain('Enabled');
   });
 
   it('puts the view settings first on a phone', () => {

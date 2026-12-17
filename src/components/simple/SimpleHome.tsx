@@ -1,7 +1,6 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowUpDown, CalendarDays, Layers, Sprout } from 'lucide-react';
-import { SourceLine } from '@/components/ScreenKit';
+import { PlainRow, SourceLine, TickerRow } from '@/components/ScreenKit';
 import type { CommandSectionNode } from '@/components/CommandLayout';
 import type { DashboardData } from '@/types/scanner';
 import type { GovAward } from '@/lib/gov-awards';
@@ -10,6 +9,7 @@ import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme, ThemeMaturity } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
 import { SimpleAwards, HomeAwards } from '@/components/simple/SimpleAwards';
+import { awardDate, leadSentence } from '@/components/simple/award-text';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { CardErrorBoundary } from '@/components/CardErrorBoundary';
@@ -157,41 +157,47 @@ export function homeWidgets({
           sub="Research notes, older examples included"
           href="/small-caps"
           linkLabel="All small caps"
+          rows={govBackedCaps.length > 0}
         >
           {govBackedCaps.length === 0 ? (
             <SimpleEmpty>
               No small-cap government backing in the research notes.
             </SimpleEmpty>
           ) : (
-            <ul className="divide-y divide-line/70">
+            <ul>
               {govBackedCaps.slice(0, 3).map((cap) => {
+                // The backing evidence itself - a real, specific award or programme: who, when, and
+                // the note's first whole sentence (or all of it, when a cut would drop a condition).
+                // The note in full is on the company's page, which the row opens. The lifecycle
+                // engine's whyNow line is templated and reads the same on every row, so it stands in
+                // only when no backer is named. The theme is on /small-caps, which groups by theme.
                 const backer = cap.backing.sources.find((s) => s.kind === 'government');
+                const date = backer?.date ? awardDate(backer.date) : null;
                 return (
-                  <li key={cap.symbol}>
-                    <Link
-                      href={`/tickers/${cap.symbol}`}
-                      className="-mx-1 block min-h-11 rounded px-1 py-2.5 transition hover:bg-panel/60"
-                    >
-                      <div className="flex flex-wrap items-baseline gap-x-2">
-                        <span className="font-mono text-base font-semibold text-ink">{cap.symbol}</span>
-                        <span className="min-w-0 truncate text-sm text-ink-2">{cap.name}</span>
-                        <span className="ml-auto shrink-0 text-xs text-ink-2">
-                          {cap.themeEmoji} {cap.themeName}
-                        </span>
-                      </div>
-                      {/* The backing evidence itself - a real, specific award or programme.
-                          The lifecycle engine's whyNow line is templated and reads the same
-                          on every row, so it is left to the /small-caps page. */}
-                      {backer ? (
-                        <p className="mt-1 break-words text-sm leading-snug text-ink-2">
-                          <span className="font-medium text-ink">{backer.name}</span>
-                          {backer.detail ? ` - ${backer.detail}` : ''}
-                        </p>
+                  <TickerRow
+                    key={cap.symbol}
+                    symbol={cap.symbol}
+                    company={cap.name}
+                    href={`/small-caps/${cap.symbol}`}
+                    below={
+                      backer ? (
+                        <div className="text-xs leading-snug text-ink-3">
+                          <p>
+                            <span className="font-semibold text-ink-2">{backer.name}</span>
+                            {date ? (
+                              <>
+                                {' \u00b7 '}
+                                <time dateTime={backer.date}>{date}</time>
+                              </>
+                            ) : null}
+                          </p>
+                          {backer.detail.trim() ? <p className="mt-0.5 break-words">{leadSentence(backer.detail)}</p> : null}
+                        </div>
                       ) : (
-                        <p className="mt-1 text-sm leading-snug text-ink-2">{cap.whyNow}</p>
-                      )}
-                    </Link>
-                  </li>
+                        <p className="break-words text-xs leading-snug text-ink-3">{cap.whyNow}</p>
+                      )
+                    }
+                  />
                 );
               })}
             </ul>
@@ -216,32 +222,21 @@ export function homeWidgets({
           ) : undefined}
           href="/themes"
           linkLabel={`All ${themeCount} themes`}
+          rows={themes.length > 0}
         >
           {themes.length === 0 ? (
             <SimpleEmpty>No themes on file.</SimpleEmpty>
           ) : (
-            <ul className="divide-y divide-line/70">
+            // Name, score and stage; each theme's thesis is the first line of its own page.
+            <ul>
               {themes.slice(0, 3).map((theme) => (
-                <li key={theme.slug}>
-                  <Link
-                    href={`/themes/${theme.slug}`}
-                    className="-mx-1 flex min-h-11 items-start gap-2.5 rounded px-1 py-2.5 transition hover:bg-panel/60"
-                  >
-                    <span className="mt-0.5 shrink-0 text-base leading-none" aria-hidden>
-                      {theme.emoji}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline gap-x-2">
-                        <span className="text-base font-medium text-ink-title">{theme.name}</span>
-                        <span className="text-xs text-ink-2">{THEME_STAGES[theme.maturity].term}</span>
-                        <span className="ml-auto font-mono text-xs tabular-nums text-ink-2">
-                          {(theme.momentum + theme.capitalFlow) / 2}/100
-                        </span>
-                      </span>
-                      <span className="mt-0.5 block truncate text-sm leading-snug text-ink-2">{theme.thesis}</span>
-                    </span>
-                  </Link>
-                </li>
+                <PlainRow
+                  key={theme.slug}
+                  name={theme.name}
+                  value={`${(theme.momentum + theme.capitalFlow) / 2}/100`}
+                  second={THEME_STAGES[theme.maturity].term}
+                  href={`/themes/${theme.slug}`}
+                />
               ))}
             </ul>
           )}
