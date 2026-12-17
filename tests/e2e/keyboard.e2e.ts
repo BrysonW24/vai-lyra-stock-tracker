@@ -1,4 +1,5 @@
 import { asReturningVisitor, expect, test } from './support';
+import { contrast, parseColour, type Rgba } from './colour';
 
 /**
  * Keyboard use in a real browser (rows 466 and 506; audit V4-154, V4-155, V4-156, V4-159, V5-063).
@@ -39,32 +40,22 @@ test('the focus ring is 2px or more and at least 3:1 against the page', async ({
   await page.goto('/radar');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab'); // past the skip link, onto the first real control
+  // The page hands back the computed colours as written; colour.ts reads them in Node, and throws on a
+  // format it does not know, so a ring it cannot read fails instead of passing as black.
   const ring = await page.evaluate(() => {
     const el = document.activeElement as HTMLElement;
     const style = getComputedStyle(el);
-    const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-    let backdrop = el as HTMLElement | null;
-    let background = [255, 255, 255];
-    while (backdrop) {
-      const raw = getComputedStyle(backdrop).backgroundColor;
-      const parts = (raw.match(/[\d.]+/g) ?? []).map(Number);
-      if (parts.length >= 3 && (parts.length === 3 || parts[3] > 0.9)) {
-        background = parts.slice(0, 3);
-        break;
-      }
-      backdrop = backdrop.parentElement;
-    }
-    return { width: parseFloat(style.outlineWidth), style: style.outlineStyle, color: channels(style.outlineColor), background };
+    const backdrops: string[] = [];
+    for (let node: HTMLElement | null = el; node; node = node.parentElement) backdrops.push(getComputedStyle(node).backgroundColor);
+    return { width: parseFloat(style.outlineWidth), style: style.outlineStyle, color: style.outlineColor, backdrops };
   });
-  const luminance = ([r, g, b]: number[]) => {
-    const lin = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
-    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  };
-  const [hi, lo] = [luminance(ring.color), luminance(ring.background)].sort((a, b) => b - a);
-  const contrast = (hi + 0.05) / (lo + 0.05);
+  // The first backdrop up the tree that is (near enough) solid; the page is white behind them all.
+  const solid = (ring.backdrops as string[]).map(parseColour).find((colour: Rgba) => colour[3] > 0.9);
+  const background: Rgba = solid ? [solid[0], solid[1], solid[2], 1] : [255, 255, 255, 1];
+  const ringContrast = contrast(parseColour(ring.color), background);
   expect(ring.style).not.toBe('none');
   expect(ring.width).toBeGreaterThanOrEqual(2);
-  expect(contrast, `ring ${ring.color} on ${ring.background}`).toBeGreaterThanOrEqual(3);
+  expect(ringContrast, `ring ${ring.color} on rgb(${background.slice(0, 3).join(', ')})`).toBeGreaterThanOrEqual(3);
 });
 
 test('the Explore menu keeps Tab inside, and Escape returns focus to its button', async ({ page }) => {

@@ -25,19 +25,18 @@ const data = {
 } as DashboardData;
 
 describe('the name list (V4-075)', () => {
-  it('shows a dash, not Unknown, and leaves it out of the phone card', () => {
+  it('leaves an unknown sector, industry or exchange out of the row, never printing Unknown', () => {
     const { container } = render(<SettingsPanel data={data} />);
-    const rows = Array.from(container.querySelectorAll('tbody tr'));
-    const row = rows.find((tr) => tr.textContent?.includes('AAA'))!;
+    const rows = Array.from(container.querySelectorAll('li[data-name]'));
+    const row = rows.find((li) => li.textContent?.includes('AAA'))!;
     expect(container.textContent).not.toContain('Unknown');
-    const missing = row.querySelectorAll('[data-fact="missing"]');
-    expect(missing).toHaveLength(2);
-    for (const cell of missing) {
-      expect(cell.textContent).toBe('-');
-      expect(cell.className).toContain('max-md:hidden');
-    }
-    const known = rows.find((tr) => tr.textContent?.includes('BBB'))!;
-    expect(known.textContent).toContain('Technology');
-    expect(known.querySelectorAll('[data-fact="missing"]')).toHaveLength(0);
+    // AAA has only its exchange; the unknown industry is not shown as a dash or a word.
+    expect(row.textContent).toContain('NASDAQ');
+    expect(row.textContent).not.toMatch(/Unknown|\s-\s/);
+    const known = rows.find((li) => li.textContent?.includes('BBB'))!;
+    expect(known.textContent).toContain('Semiconductors');
+    expect(known.textContent).toContain('NYSE');
+    // The sector shows once the list spans more than one; here both read Technology or Unknown, so it stays off the rows.
+    expect(known.textContent).not.toContain('Technology');
   });
 });
