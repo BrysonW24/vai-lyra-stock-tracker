@@ -81,11 +81,15 @@ export function mergeFilings(roster: Investor[], rows: FilingRow[]): Investor[] 
   });
 }
 
-export async function getInvestorsLive(): Promise<Investor[]> {
+/**
+ * The roster with each manager's newest read filing, and whether the read failed. A failed read is told apart
+ * from "nothing synced yet": the first is an error to show, the second falls back to the hand-typed roster.
+ */
+export async function getInvestorsRead(): Promise<{ investors: Investor[]; failed: boolean }> {
   const roster = getInvestors();
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return mergeFilings(roster, []);
+  if (!url || !key) return { investors: mergeFilings(roster, []), failed: false };
   try {
     const supabase = createClient(url, key, { auth: { persistSession: false } });
     const { data, error } = await supabase
@@ -93,9 +97,13 @@ export async function getInvestorsLive(): Promise<Investor[]> {
       .select('manager_id,period_end,filing_date,form,cik,accession,positions,options')
       .order('period_end', { ascending: false })
       .limit(100);
-    if (error || !data) return mergeFilings(roster, []);
-    return mergeFilings(roster, data as FilingRow[]);
+    if (error || !data) return { investors: mergeFilings(roster, []), failed: true };
+    return { investors: mergeFilings(roster, data as FilingRow[]), failed: false };
   } catch {
-    return mergeFilings(roster, []);
+    return { investors: mergeFilings(roster, []), failed: true };
   }
+}
+
+export async function getInvestorsLive(): Promise<Investor[]> {
+  return (await getInvestorsRead()).investors;
 }
