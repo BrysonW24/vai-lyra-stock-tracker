@@ -26,3 +26,15 @@ describe('portfolio headline', () => {
     expect(panel.textContent).toMatch(/Total value\$1,200\+\$200 \(\+20\.0%\) since you bought/);
   });
 });
+
+describe('a holding Lyra cannot place (VOD.L, no saved currency)', () => {
+  it('renders the whole page with plain numbers and no dollar sign', () => {
+    const vod = { ...holding, symbol: 'VOD.L', currency: undefined };
+    const { container } = render(<PortfolioView data={{ ...data, portfolio: [vod] } as unknown as DashboardData} />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('VOD.L');
+    expect(text).toContain('1,200');
+    expect(text).not.toContain('$');
+  });
+});
+

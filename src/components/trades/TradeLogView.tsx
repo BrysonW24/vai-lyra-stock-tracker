@@ -50,6 +50,8 @@ interface TradeLog {
 /** Under the cash figure: the converted amount and its rate, or that the cash was left alone. */
 function cashLine(log: TradeLog, currency: string): string | null {
   if (log.cash_moved === null) return log.cash_why ? `Your saved cash was not changed, since ${log.cash_why}` : 'Your saved cash was not changed';
+  // No "per unknown": a rate line needs a real currency code on both sides.
+  if (!/^[A-Z]{3}$/.test(currency)) return null;
   if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
   const day = formatSessionDay(log.fx_session);
   return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
@@ -61,7 +63,7 @@ function currencyOfTrade(log: TradeLog): string {
 }
 
 function tradeAmount(amount: number, code: string): string {
-  return /^[A-Za-z]{3}$/.test(code)
+  return /^[A-Z]{3}$/.test(code)
     ? formatCurrency(amount, code)
     : `${formatNumber(amount, 2)} (currency unknown)`;
 }
