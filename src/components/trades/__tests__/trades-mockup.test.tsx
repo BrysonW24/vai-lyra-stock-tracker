@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
+import { loadLocalTradeLogs } from '@/lib/local-trades';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(() => {
@@ -121,5 +122,28 @@ describe('the Trade log, as drawn', () => {
     await logBuy('1');
     expect(await screen.findByText(/Lyra could not convert USD to AUD, so your cash was not changed\./)).toBeTruthy();
     expect(screen.getByText('Your saved cash was not changed')).toBeTruthy();
+  });
+
+  it('names the amount, the rate and its day in the form confirmation', async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 10000 } });
+    withRate(1.544);
+    render(<TradeLogView />);
+    await logBuy('1');
+    const done = (await screen.findByText(/Logged: bought 1 NVDA/)).textContent!.replace(/\s+/g, ' ');
+    expect(done).toContain('Took A$231.60 from your cash at 1.544 AUD per USD, the rate of Fri 17 Jul.');
+  });
+
+  it('logs one trade for a double tap on Log trade', async () => {
+    withRate(null);
+    render(<TradeLogView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log a trade' }));
+    fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'NVDA' } });
+    fireEvent.change(screen.getByLabelText('Shares'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '150' } });
+    const submit = screen.getByRole('button', { name: 'Log trade' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    await screen.findByText(/Logged: bought 1 NVDA/);
+    expect(loadLocalTradeLogs()).toHaveLength(1);
   });
 });

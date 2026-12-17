@@ -51,7 +51,7 @@ import {
   saveLocalHoldings,
 } from './local-portfolio';
 import { currencyForSymbol } from './symbols';
-import { formatCurrency } from './format';
+import { formatCurrency, formatSessionDay } from './format';
 import {
   loadOnboardingSummary,
   saveOnboardingSummary,
@@ -184,25 +184,64 @@ function cashShort(log: LocalTradeLog): boolean {
   return moved !== null && typeof current === 'number' && cents(current + moved) < 0;
 }
 
-/** The USD/AUD close the holdings are converted at (`/api/portfolio/fx`), as one unit of `from` in `to`. Null for any other pair. */
+/** How long the rate read may take before the trade is logged with the cash left alone. */
+export const RATE_TIMEOUT_MS = 5_000;
+
+/**
+ * The USD/AUD close the holdings are converted at (`/api/portfolio/fx`), as one unit of `from` in `to`,
+ * unrounded. Null for any other pair, a failed read, or one slower than RATE_TIMEOUT_MS - a hung request
+ * must never leave the form saying "Logging..." for good.
+ */
 async function readRate(from: string, to: string): Promise<{ rate: number; session: string } | null> {
   if ([from, to].sort().join('/') !== 'AUD/USD') return null;
+  const controller = typeof AbortController === 'undefined' ? null : new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      controller?.abort();
+      resolve(null);
+    }, RATE_TIMEOUT_MS);
+  });
+  const read = (async () => {
+    try {
+      const reply = await fetch('/api/portfolio/fx', controller ? { signal: controller.signal } : undefined);
+      if (!reply.ok) return null;
+      const json = (await reply.json()) as { audPerUsd?: number | null; rateSession?: string | null };
+      const audPerUsd = json.audPerUsd;
+      if (typeof audPerUsd !== 'number' || !Number.isFinite(audPerUsd) || audPerUsd <= 0 || !json.rateSession) return null;
+      return { rate: from === 'USD' ? audPerUsd : 1 / audPerUsd, session: json.rateSession };
+    } catch {
+      return null;
+    }
+  })();
   try {
-    const reply = await fetch('/api/portfolio/fx');
-    if (!reply.ok) return null;
-    const json = (await reply.json()) as { audPerUsd?: number | null; rateSession?: string | null };
-    const audPerUsd = json.audPerUsd;
-    if (typeof audPerUsd !== 'number' || !Number.isFinite(audPerUsd) || audPerUsd <= 0 || !json.rateSession) return null;
-    return { rate: from === 'USD' ? audPerUsd : Math.round((1 / audPerUsd) * 1_000_000) / 1_000_000, session: json.rateSession };
-  } catch {
-    return null;
+    return await Promise.race([read, timedOut]);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/** A rate as words: at most four decimals, as the holdings show it. The sum itself uses the unrounded rate. */
+export function rateWords(rate: number): string {
+  return String(Number(rate.toFixed(4)));
+}
+
+/**
+ * The currency a device trade is in. A quote's own code wins. Without one, only a plainly US symbol
+ * (no exchange suffix) is USD and only .AX is AUD; anything else (London .L, Toronto .TO, a unit
+ * that is not a code, such as pence) is unknown, so its cash is never converted as dollars.
+ */
+export function tradeCurrency(symbol: string, quoted?: string | null): string {
+  if (quoted) return /^[A-Z]{3}$/.test(quoted) ? quoted : 'unknown';
+  const upper = symbol.toUpperCase();
+  if (upper.endsWith('.AX')) return 'AUD';
+  return /^[A-Z][A-Z0-9-]*$/.test(upper) ? currencyForSymbol(upper) : 'unknown';
 }
 
 interface CashPlan {
   /** What goes on the log: the cash it moves, in the cash's currency, and how that was reached. */
   fields: Pick<LocalTradeLog, 'cash_moved' | 'cash_currency' | 'fx_rate' | 'fx_session'>;
-  /** Said once the trade is logged, when the cash was left alone. */
+  /** Said once the trade is logged: what was taken from or added to the cash, and at which rate, or that it was left alone. */
   note?: string;
   /** Said instead of logging, when the buy is larger than the saved cash. */
   refusal?: string;
@@ -215,7 +254,7 @@ interface CashPlan {
  * rate, the trade is still logged and the cash is left alone, and the reader is told. No currency is
  * ever assumed.
  */
-async function planCash(cashDelta: number, tradeIn: string | undefined): Promise<CashPlan> {
+async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn?: string): Promise<CashPlan> {
   const capital = loadOnboardingSummary()?.capital;
   const current = capital?.cashAvailable;
   if (typeof current !== 'number') return { fields: { cash_moved: null } };
@@ -237,7 +276,17 @@ async function planCash(cashDelta: number, tradeIn: string | undefined): Promise
     }
     const moved = cents(cashDelta * fx.rate);
     fields = { cash_moved: moved, cash_currency: cashIn, fx_rate: fx.rate, fx_session: fx.session };
-    words = `This buy comes to ${formatCurrency(Math.abs(moved), cashIn)} at ${fx.rate} ${cashIn} per ${tradeIn}, more than the cash you have saved in Lyra, so it was not logged.`;
+    const rate = `${rateWords(fx.rate)} ${cashIn} per ${tradeIn}`;
+    words = `This buy comes to ${formatCurrency(Math.abs(moved), cashIn)} at ${rate}, more than the cash you have saved in Lyra, so it was not logged.`;
+    const amount = formatCurrency(Math.abs(moved), cashIn);
+    const day = formatSessionDay(fx.session);
+    // A back-dated trade still takes the latest rate Lyra has: say so, rather than imply it is that day's.
+    const which = tradedOn && tradedOn !== fx.session
+      ? `the latest rate Lyra has (${day}), not the rate on ${formatSessionDay(tradedOn)}`
+      : `the rate of ${day}`;
+    const note = `${moved < 0 ? `Took ${amount} from` : `Added ${amount} to`} your cash at ${rate}, ${which}.`;
+    if (moved < 0 && cents(current + moved) < 0) return { fields, refusal: words };
+    return { fields, note };
   }
   const moved = fields.cash_moved as number;
   if (moved < 0 && cents(current + moved) < 0) return { fields, refusal: words };
@@ -316,9 +365,9 @@ export async function addLocalTradeLog(input: {
   const fee = typed && typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
   const tradedOn = typed && input.tradedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.tradedOn) ? input.tradedOn : undefined;
   // A unit that is not a currency code (London's pence) is left unnamed, never read as dollars.
-  const currency = quoted && !/^[A-Z]{3}$/.test(quoted) ? 'unknown' : currencyForSymbol(symbol, quoted);
+  const currency = tradeCurrency(symbol, quoted);
   const cashDelta = (side === 'buy' ? -1 : 1) * (notional + fee);
-  const plan = await planCash(cashDelta, currency);
+  const plan = await planCash(cashDelta, currency, tradedOn);
   if (plan.refusal) {
     input.onRefused?.(plan.refusal, 'shares');
     return null;
@@ -372,7 +421,22 @@ export async function addLocalTradeLog(input: {
  * Undo a locally-logged trade. Mirrors the server rule: only the newest APPLIED row for
  * that symbol may be undone, so positions unwind in reverse order.
  */
-export function undoLocalTradeLog(id: string): { ok: boolean; error?: string } {
+/**
+ * Why undo must leave the cash alone, if it must: the trade moved cash saved in one currency and the
+ * saved cash is now in another (or none), so giving the amount back would put it in the wrong money.
+ */
+function cashCurrencyChanged(log: LocalTradeLog): string | null {
+  if (cashMovedBy(log) === null || !log.cash_currency) return null;
+  const capital = loadOnboardingSummary()?.capital;
+  if (typeof capital?.cashAvailable !== 'number') return null;
+  const now = capital.baseCurrency && /^[A-Z]{3}$/.test(capital.baseCurrency) ? capital.baseCurrency : null;
+  if (now === log.cash_currency) return null;
+  return now
+    ? `Your saved cash is now in ${now}, not ${log.cash_currency} as when this was logged, so Lyra did not change it.`
+    : `Your saved cash no longer has a currency, so Lyra did not give back the ${log.cash_currency} this trade took.`;
+}
+
+export function undoLocalTradeLog(id: string): { ok: boolean; error?: string; note?: string } {
   const logs = loadLocalTradeLogs();
   const target = logs.find((t) => t.id === id);
   if (!target) return { ok: false, error: 'Trade not found on this device.' };
@@ -389,6 +453,11 @@ export function undoLocalTradeLog(id: string): { ok: boolean; error?: string } {
   if (!persist(nextLogs)) return { ok: false, error: 'Could not save the undo on this device.' };
   if (!applyTradeToLocalHoldings(target, -1)) {
     return { ok: false, error: persist(logs) ? 'Could not update holdings on this device.' : `Could not update holdings on this device, ${outOfStep}` };
+  }
+  const leftAlone = cashCurrencyChanged(target);
+  if (leftAlone) return { ok: true, note: leftAlone };
+  if (target.cash_moved === null && typeof loadOnboardingSummary()?.capital?.cashAvailable === 'number') {
+    return { ok: true, note: 'Lyra did not change your cash when this was logged, so it left it alone again.' };
   }
   if (!applyTradeToLocalCash(target, -1)) {
     const putBack = saveLocalHoldings(previousHoldings) && persist(logs);

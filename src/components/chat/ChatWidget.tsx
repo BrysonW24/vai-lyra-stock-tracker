@@ -264,6 +264,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** Actions running now, by message index: the double-tap guard (state lags a fast second tap). */
+  const runningActions = useRef(new Set<number>());
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [input, setInput] = useState('');
@@ -457,6 +459,18 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const runAction = async (i: number) => {
     const msg = messages[i];
     if (!msg.action || msg.actionStatus === 'running' || msg.actionStatus === 'done') return;
+    // A ref, not the message state: a second tap before the re-render would still read the old status.
+    if (runningActions.current.has(i)) return;
+    runningActions.current.add(i);
+    try {
+      await runActionOnce(i, msg);
+    } finally {
+      runningActions.current.delete(i);
+    }
+  };
+
+  const runActionOnce = async (i: number, msg: ChatMessage) => {
+    if (!msg.action) return;
     const { type, symbol } = msg.action;
     const quantity = Number(msg.qty);
     const averageBuyPrice = Number(msg.price);
@@ -526,7 +540,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     if (msg.undoId.startsWith(LOCAL_TRADE_ID_PREFIX)) {
       if (msg.action.type === 'add_watchlist') removeLocalWatchItem(msg.action.symbol);
       else if (msg.action.type === 'add_portfolio') removeLocalHolding(msg.action.symbol);
-      else undoLocalTradeLog(msg.undoId);
+      else {
+        // Say what undo did: a refusal keeps the trade, and a cash left alone is said.
+        const undone = undoLocalTradeLog(msg.undoId);
+        setMessages((m) => m.map((x, j) => (j === i ? (undone.ok ? { ...x, actionStatus: 'undone', actionNote: undone.note } : { ...x, actionNote: undone.error }) : x)));
+        return;
+      }
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'undone' } : x)));
       return;
     }
@@ -692,7 +711,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
               {type === 'log_trade'
                 ? m.undoId?.startsWith(LOCAL_TRADE_ID_PREFIX)
-                  ? // Local rows track holdings but not a cash balance - do not claim cash moved.
+                  ? // Only what happened: the holdings moved; the cash sentence, if any, is the note (taken at a rate, or left alone).
                     `${symbol} trade logged on this device. Holdings updated.`
                   : `${symbol} trade logged. Cash and holdings updated.`
                 : `${symbol} is ${type === 'add_watchlist' ? 'on your watchlist' : 'in your portfolio'}.`}
@@ -702,6 +721,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ) : (
             <p className="min-w-0 flex-1 py-2.5 text-base font-semibold">
               Undone. {type === 'log_trade' ? `The ${symbol} trade is reversed.` : `${symbol} is off your ${type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
+              {m.actionNote ? ` ${m.actionNote}` : ''}
             </p>
           )}
           {m.actionStatus === 'done' && type === 'log_trade' && (

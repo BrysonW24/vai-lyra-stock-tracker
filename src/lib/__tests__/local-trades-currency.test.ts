@@ -6,7 +6,7 @@
  * currency Lyra cannot name, the trade is still logged, the cash is left alone, and the reader is told.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addLocalTradeLog, loadLocalTradeLogs, undoLocalTradeLog, type LocalTradeLog } from '@/lib/local-trades';
+import { addLocalTradeLog, loadLocalTradeLogs, RATE_TIMEOUT_MS, tradeCurrency, undoLocalTradeLog, type LocalTradeLog } from '@/lib/local-trades';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { buildSoloDeviceGrounding } from '@/lib/ai/chat-context';
@@ -33,14 +33,14 @@ function makeWindow() {
   };
 }
 
-/** The quote is US$150 (or the given currency); the rate is `audPerUsd` AUD per USD, read 17 Jul. */
-function stub(audPerUsd: number | null, quoteCurrency = 'USD') {
+/** The quote is 150 in `quoteCurrency` (none when null); the rate is `audPerUsd` AUD per USD, read 17 Jul. */
+function stub(audPerUsd: number | null, quoteCurrency: string | null = 'USD') {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
       url === '/api/portfolio/fx'
         ? { ok: true, json: async () => ({ audPerUsd, rateSession: audPerUsd ? '2026-07-17' : null }) }
-        : { ok: true, json: async () => ({ valid: true, price: 150, currency: quoteCurrency }) },
+        : { ok: true, json: async () => ({ valid: true, price: 150, ...(quoteCurrency ? { currency: quoteCurrency } : {}) }) },
     ),
   );
 }
@@ -84,9 +84,10 @@ describe('a trade in another currency than the saved cash', () => {
     cash(2_000, 'USD');
     stub(1.544, 'AUD');
     const log = await addLocalTradeLog({ side: 'buy', symbol: 'BHP.AX', notional: 0, shares: 20, price: 150 });
-    // A$3,000 at 0.647668 USD per AUD.
-    expect(log?.cash_moved).toBe(-1943);
-    expect(saved()).toBe(57);
+    // A$3,000 / 1.544, with the unrounded rate: US$1,943.01 (a rate rounded to 0.647668 gave 1,943.00).
+    expect(log?.fx_rate).toBe(1 / 1.544);
+    expect(log?.cash_moved).toBe(-1943.01);
+    expect(saved()).toBe(56.99);
   });
 
   it('gives back exactly the saved amount on undo, after the rate has moved', async () => {
@@ -153,6 +154,83 @@ describe('a trade in another currency than the saved cash', () => {
     expect(log?.fx_rate).toBeUndefined();
     expect(saved()).toBe(8_500);
     expect(undoLocalTradeLog(log!.id).ok).toBe(true);
+    expect(saved()).toBe(10_000);
+  });
+});
+
+describe('the second round of checks (#1110)', () => {
+  it('names the amount, the rate and its day once a converted trade is logged', async () => {
+    cash(10_000, 'AUD');
+    stub(1.544);
+    const notes: string[] = [];
+    await buy('NVDA', 10, { onNotice: (words) => notes.push(words) });
+    expect(notes).toEqual(['Took A$2,316.00 from your cash at 1.544 AUD per USD, the rate of Fri 17 Jul.']);
+  });
+
+  it('says a back-dated trade used the latest rate, not the rate on its day', async () => {
+    cash(10_000, 'AUD');
+    stub(1.544);
+    const notes: string[] = [];
+    await buy('NVDA', 10, { tradedOn: '2026-07-13', onNotice: (words) => notes.push(words) });
+    expect(notes).toEqual(['Took A$2,316.00 from your cash at 1.544 AUD per USD, the latest rate Lyra has (Fri 17 Jul), not the rate on Mon 13 Jul.']);
+  });
+
+  it('leaves the cash alone on undo when the saved cash is now in another currency, and says so', async () => {
+    cash(10_000, 'AUD');
+    stub(1.544);
+    const log = await buy('NVDA', 10);
+    expect(saved()).toBe(7684);
+    cash(7684, 'USD');
+    const undone = undoLocalTradeLog(log!.id);
+    expect(undone).toEqual({ ok: true, note: 'Your saved cash is now in USD, not AUD as when this was logged, so Lyra did not change it.' });
+    expect(saved()).toBe(7684);
+    expect(loadLocalHoldings()).toEqual([]);
+  });
+
+  it('leaves the cash alone on undo when the saved cash has lost its currency', async () => {
+    cash(10_000, 'AUD');
+    stub(1.544);
+    const log = await buy('NVDA', 10);
+    cash(7684);
+    expect(undoLocalTradeLog(log!.id).note).toBe('Your saved cash no longer has a currency, so Lyra did not give back the AUD this trade took.');
+    expect(saved()).toBe(7684);
+  });
+
+  it('says undo left the cash alone when the trade left it alone too', async () => {
+    cash(10_000, 'AUD');
+    stub(null);
+    const log = await buy('NVDA', 10);
+    expect(undoLocalTradeLog(log!.id).note).toBe('Lyra did not change your cash when this was logged, so it left it alone again.');
+  });
+
+  it('gives up on a hung rate read after a short wait and logs with the cash left alone', async () => {
+    cash(10_000, 'AUD');
+    vi.stubGlobal('fetch', vi.fn((url: string) =>
+      url === '/api/portfolio/fx'
+        ? new Promise(() => {})
+        : Promise.resolve({ ok: true, json: async () => ({ valid: true, price: 150, currency: 'USD' }) }),
+    ));
+    const notes: string[] = [];
+    const pending = buy('NVDA', 10, { onNotice: (words) => notes.push(words) });
+    await vi.advanceTimersByTimeAsync(RATE_TIMEOUT_MS);
+    const log = await pending;
+    expect(log?.cash_moved).toBeNull();
+    expect(notes).toEqual(['Lyra could not convert USD to AUD, so your cash was not changed.']);
+    expect(saved()).toBe(10_000);
+  });
+
+  it('treats a London or Toronto name with no quote currency as unknown, never as US dollars', async () => {
+    expect(tradeCurrency('VOD.L')).toBe('unknown');
+    expect(tradeCurrency('RY.TO')).toBe('unknown');
+    expect(tradeCurrency('NVDA')).toBe('USD');
+    expect(tradeCurrency('BRK-B')).toBe('USD');
+    expect(tradeCurrency('BHP.AX')).toBe('AUD');
+    expect(tradeCurrency('VOD.L', 'GBp')).toBe('unknown');
+    expect(tradeCurrency('VOD.L', 'GBP')).toBe('GBP');
+    cash(10_000, 'AUD');
+    stub(1.544, null);
+    const log = await buy('RY.TO', 10);
+    expect(log).toMatchObject({ currency: 'unknown', cash_moved: null });
     expect(saved()).toBe(10_000);
   });
 });

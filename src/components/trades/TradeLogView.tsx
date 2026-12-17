@@ -15,6 +15,7 @@ import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables
 import {
   loadLocalTradeLogs,
   undoLocalTradeLog,
+  rateWords,
   LOCAL_TRADE_ID_PREFIX,
   TRADES_CHANGED_EVENT,
 } from '@/lib/local-trades';
@@ -49,7 +50,7 @@ function cashLine(log: TradeLog, currency: string): string | null {
   if (log.cash_moved === null) return 'Your saved cash was not changed';
   if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
   const day = formatSessionDay(log.fx_session);
-  return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${log.fx_rate} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
+  return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
 }
 
 /** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
@@ -86,7 +87,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [demo, setDemo] = useState(false);
-  const [reversed, setReversed] = useState<Pick<TradeLog, 'id' | 'symbol'> | null>(null);
+  const [reversed, setReversed] = useState<(Pick<TradeLog, 'id' | 'symbol'> & { note?: string }) | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -140,7 +141,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
         // Local rows undo locally - there is no server row to soft-delete.
         if (id.startsWith(LOCAL_TRADE_ID_PREFIX)) {
           const result = undoLocalTradeLog(id);
-          if (result.ok) setReversed({ id, symbol });
+          if (result.ok) setReversed({ id, symbol, note: result.note });
           else setError(result.error || 'Undo failed.');
           setLogs(loadLocalTradeLogs());
           return;
@@ -190,7 +191,15 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
       {showLogged && <p role="status" className="text-sub text-positive">{logged.message}</p>}
       {reversed && (
         <p key={reversed.id} role="status" className="text-sub text-positive">
-          Trade undone for {reversed.symbol}. Your holdings and any saved cash balance have been restored.
+          <span className="block">Trade undone for {reversed.symbol}.</span>
+          {reversed.note ? (
+            <>
+              <span className="block">Your holdings are restored.</span>
+              <span className="block">{reversed.note}</span>
+            </>
+          ) : (
+            <span className="block">Your holdings and any saved cash balance have been restored.</span>
+          )}
         </p>
       )}
       {logs.length === 0 && !error ? (

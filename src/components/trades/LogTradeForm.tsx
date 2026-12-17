@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { Segmented, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatCurrency } from '@/lib/format';
@@ -34,6 +34,7 @@ export function LogTradeForm({
   const [shares, setShares] = useState('');
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState<{ id: string; message: string } | null>(null);
 
@@ -53,7 +54,9 @@ export function LogTradeForm({
       setErrors(found);
       return;
     }
-    if (busy) return;
+    // A ref, not the state: a second tap before the re-render would still see busy as false.
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     onBusy?.(true);
     setErrors({});
@@ -79,6 +82,7 @@ export function LogTradeForm({
       setErrors({ form: 'Check your trade log before retrying this unconfirmed entry.' });
       return;
     } finally {
+      busyRef.current = false;
       setBusy(false);
       onBusy?.(false);
     }
