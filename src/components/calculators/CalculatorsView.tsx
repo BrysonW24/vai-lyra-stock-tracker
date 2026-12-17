@@ -38,6 +38,17 @@ const tabLabels: Record<Tab, string> = {
   profit: 'Profit target',
 };
 
+/** Under every answer, inside its panel: what the figures are and are not. */
+function NotAdvice() {
+  return <p className="border-t border-line px-3 py-2 font-sans text-xs text-ink-3">An estimate from what you typed, not advice.</p>;
+}
+
+/** The calculator a history entry names, if it names one. */
+function calculatorIn(state: unknown): Tab | null {
+  const asked = (state as { calculator?: unknown } | null)?.calculator;
+  return typeof asked === 'string' && asked in tabLabels ? (asked as Tab) : null;
+}
+
 /** A worked explanation that sits behind one tap, under the answer it explains. */
 function HowItWorks({ lines }: { lines: string[] }) {
   return (
@@ -135,12 +146,24 @@ export function CalculatorsView() {
   // a history entry, so Back (the button or the phone's own gesture) returns to the list.
   const [activeTab, setActiveTab] = useState<Tab | null>(null);
   useEffect(() => {
-    const onPop = (event: PopStateEvent) => {
-      const asked = (event.state as { calculator?: Tab } | null)?.calculator;
-      setActiveTab(asked && asked in tabLabels ? asked : null);
+    // A reload opens on the list, but the entry it reloaded may still name a calculator: clear it
+    // (keeping Next's own state), or Back from the next calculator would land on the old one.
+    const state = window.history.state as Record<string, unknown> | null;
+    if (calculatorIn(state)) {
+      const { calculator: _stale, ...rest } = state ?? {};
+      window.history.replaceState(rest, '', window.location.href);
+    }
+    const onPop = (event: PopStateEvent) => setActiveTab(calculatorIn(event.state));
+    // A page restored from the back/forward cache shows the step its entry names.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setActiveTab(calculatorIn(window.history.state));
     };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('pageshow', onShow);
+    };
   }, []);
   const openTab = (tab: Tab) => {
     setActiveTab(tab);
@@ -152,7 +175,7 @@ export function CalculatorsView() {
     });
   };
   const backToList = () => {
-    if ((window.history.state as { calculator?: Tab } | null)?.calculator) window.history.back();
+    if (calculatorIn(window.history.state)) window.history.back();
     else setActiveTab(null);
   };
 
@@ -340,6 +363,7 @@ export function CalculatorsView() {
                 />
               )}
             </div>
+            <NotAdvice />
           </div>
           ) : (
             <FixFirst />
@@ -405,6 +429,7 @@ export function CalculatorsView() {
                 />
               )}
             </div>
+            <NotAdvice />
           </div>
           ) : (
             <FixFirst />
@@ -471,6 +496,7 @@ export function CalculatorsView() {
                   <span className="shrink-0 font-mono">{'->'}</span>
                 </Link>
               </div>
+              <NotAdvice />
             </div>
           ) : (
             <FixFirst />
@@ -504,6 +530,7 @@ export function CalculatorsView() {
               </div>
               <HowItWorks lines={['Dividing 72 by the yearly growth rate estimates how many years an investment takes to double.', doublingSentence(cagrResult.annualGrowthRate * 100)]} />
             </div>
+            <NotAdvice />
           </div>
           ) : (
             <FixFirst />
@@ -553,6 +580,7 @@ export function CalculatorsView() {
                 </p>
               </div>
             </div>
+            <NotAdvice />
           </div>
           ) : (
             <FixFirst />
@@ -603,6 +631,7 @@ export function CalculatorsView() {
                   }
                 />
               </div>
+              <NotAdvice />
             </div>
           ) : (
             <FixFirst />

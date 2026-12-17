@@ -5,7 +5,7 @@
  * or subtitle, and the one line at the foot says it is an estimate.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 vi.mock('next/link', () => ({
@@ -14,7 +14,10 @@ vi.mock('next/link', () => ({
 
 import { CalculatorsView } from '../CalculatorsView';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', window.location.href);
+});
 
 const SIX: Array<[string, string]> = [
   ['Compound interest', 'How a balance grows'],
@@ -74,5 +77,52 @@ describe('Calculators uplift', () => {
     how = screen.getByText('How it works', { selector: 'summary' }).closest('details') as HTMLDetailsElement;
     expect(how.open).toBe(false);
     expect(how.textContent).toMatch(/you break even\./);
+  });
+
+  it('says under every answer, inside its panel, that it is an estimate and not advice', () => {
+    render(<CalculatorsView />);
+    for (const [name] of SIX) {
+      if (screen.queryByRole('button', { name: 'Back' })) fireEvent.popState(window, { state: null });
+      fireEvent.click(screen.getByRole('button', { name }));
+      const lines = screen.getAllByText('An estimate from what you typed, not advice.');
+      expect(lines, name).toHaveLength(1);
+      // In the answer's own panel, after the answer.
+      expect(lines[0].closest('.terminal-panel')?.querySelector('.font-mono'), name).toBeTruthy();
+    }
+    // No answer, no estimate line: a wrong figure holds both back.
+    fireEvent.change(screen.getByLabelText('Entry Price'), { target: { value: '' } });
+    expect(screen.queryByText('An estimate from what you typed, not advice.')).toBeNull();
+  });
+
+  it('after a reload that left a calculator in the history entry, opens on the list and Back from the next one returns to it', async () => {
+    window.history.replaceState({ __NA: true, calculator: 'position' }, '', window.location.href);
+    render(<CalculatorsView />);
+    // The stale calculator is cleared from the entry, and Next's own state is kept.
+    expect(window.history.state).toEqual({ __NA: true });
+    expect(screen.getByRole('list', { name: 'The six calculators' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dividends' }));
+    expect(window.history.state).toEqual({ __NA: true, calculator: 'dividends' });
+    window.history.back();
+    await waitFor(() => expect(screen.getByRole('list', { name: 'The six calculators' })).toBeTruthy());
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Calculators');
+  });
+
+  it('a page restored from the back/forward cache shows the step its entry names', () => {
+    render(<CalculatorsView />);
+    const restore = (state: object | null, persisted = true) => {
+      window.history.replaceState(state, '', window.location.href);
+      const shown = new Event('pageshow');
+      Object.defineProperty(shown, 'persisted', { value: persisted });
+      act(() => {
+        window.dispatchEvent(shown);
+      });
+    };
+    restore({ __NA: true, calculator: 'dca' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dollar-cost averaging');
+    // A fresh load (not from the cache) leaves the screen alone.
+    restore({ __NA: true }, false);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dollar-cost averaging');
+    restore({ __NA: true });
+    expect(screen.getByRole('list', { name: 'The six calculators' })).toBeTruthy();
   });
 });
