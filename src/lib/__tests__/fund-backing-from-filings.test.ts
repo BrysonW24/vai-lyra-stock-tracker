@@ -15,11 +15,11 @@ const move = (over: Partial<StoredFundMove> = {}): StoredFundMove => ({
 
 describe('storedFundMoves', () => {
   const inv = (source: Investor['source']): Investor => ({
-    id: 'a', name: 'Manager A', firm: 'Firm A', strategy: 's', themes: [], filingType: '13F-HR', filingDate: '2026-11-16', periodEnd: '2026-09-30', source,
+    id: 'a', name: 'Manager A', firm: 'Firm A', strategy: 's', themes: [], filingType: '13F-HR', filingDate: '2026-11-16', periodEnd: '2026-09-30', previousPeriodEnd: '2026-06-30', source,
     moves: [{ symbol: 'NVDA', name: 'Nvidia', action: 'increase' }, { symbol: '', name: 'No ticker', action: 'new' }],
   });
   it('takes positions only from a filing read from SEC, with the quarter, and skips lines with no ticker', () => {
-    expect(storedFundMoves([inv('sec')], new Date('2026-12-17T00:00:00Z'))).toEqual([{ fund: 'Manager A', firm: 'Firm A', symbol: 'NVDA', action: 'increase', periodEnd: '2026-09-30', filingDate: '2026-11-16', form: '13F-HR' }]);
+    expect(storedFundMoves([inv('sec')], new Date('2026-12-17T00:00:00Z'))).toEqual([{ fund: 'Manager A', firm: 'Firm A', symbol: 'NVDA', action: 'increase', comparedWith: '2026-06-30', periodEnd: '2026-09-30', filingDate: '2026-11-16', form: '13F-HR' }]);
   });
   it('counts the latest quarter whose deadline has passed, or the one before, and nothing older', () => {
     const at = new Date('2026-12-17T00:00:00Z'); // 30 Sep 2026 filings were due 14 Nov; 31 Dec ones are not due yet
@@ -39,6 +39,15 @@ describe('storedFundMoves', () => {
     expect(backingFor(company.symbol, undefined, stale).smartMoney).toBe(false);
     expect(buildSignalIntelligence({}, Date.now(), stale).feed.some((p) => p.kind === 'institutional')).toBe(false);
     expect(buildEmergenceGrounding({}, stale)).not.toMatch(/tracked fund/);
+  });
+  it('says "new" or "larger" only against the quarter just before; with a longer gap or no earlier filing it is just held', () => {
+    const at = new Date('2026-12-17T00:00:00Z');
+    const withPrev = (previousPeriodEnd?: string): Investor => ({ ...inv('sec'), previousPeriodEnd, moves: [{ symbol: 'NVDA', name: 'Nvidia', action: 'new' }, { symbol: 'AVGO', name: 'Broadcom', action: 'increase' }] });
+    const next = storedFundMoves([withPrev('2026-06-30')], at);
+    expect(next.map((m) => [m.action, m.comparedWith])).toEqual([['new', '2026-06-30'], ['increase', '2026-06-30']]);
+    // Two quarters back, or nothing stored before it: the change cannot be claimed.
+    expect(storedFundMoves([withPrev('2026-03-31')], at).map((m) => [m.action, m.comparedWith])).toEqual([['listed', undefined], ['listed', undefined]]);
+    expect(storedFundMoves([withPrev(undefined)], at).map((m) => m.action)).toEqual(['listed', 'listed']);
   });
   it('gives nothing for a hand-typed manager', () => {
     expect(storedFundMoves([inv('hand-typed'), inv(undefined)])).toEqual([]);
@@ -63,6 +72,20 @@ describe('backing from stored filings only', () => {
     const gain = emergenceFor(company, backed, stage, 50).backing - emergenceFor(company, none, stage, 50).backing;
     expect(gain).toBeGreaterThan(0);
     expect(gain).toBeLessThanOrEqual(26);
+  });
+
+  it('a hold earns no points: it is mentioned as still held, never as a buy', () => {
+    const held = backingFor(company.symbol, undefined, [move({ action: 'hold' })]);
+    expect(held.smartMoney).toBe(false);
+    expect(held.strength).toBe(backingFor(company.symbol).strength);
+    expect(held.heldBy).toEqual([{ fund: 'Manager A', periodEnd: '2026-09-30' }]);
+    const text = buildEmergenceGrounding(Object.fromEntries(getThemeCompanies().map((c) => [c.symbol, 60])), getThemeCompanies().map((c) => move({ symbol: c.symbol, action: 'hold' })));
+    expect(text).toMatch(/still held by Manager A \(the quarter ended 30 Sep 2026\), which is not a new buy/);
+  });
+
+  it('names the quarter a new or larger position is measured against', () => {
+    const backed = backingFor(company.symbol, undefined, [move({ comparedWith: '2026-06-30' })]);
+    expect(backed.sources.find((x) => x.kind === 'smart-money')?.detail).toMatch(/for the quarter ended 30 Sep 2026, compared with the quarter ended 30 Jun 2026/);
   });
 
   it('a reduce or exit is not backing', () => {
@@ -90,40 +113,98 @@ describe('backing from stored filings only', () => {
   });
 });
 
-describe('getStoredFundMoves', () => {
-  it('is empty when the read fails, so no fund claim is made', async () => {
-    vi.resetModules();
-    vi.doMock('@/lib/env', () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'k' } }));
-    vi.doMock('@supabase/supabase-js', () => ({ createClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: null, error: { message: 'down' } }) }) }) }) }) }) }));
-    const { getStoredFundMoves } = await import('@/lib/investor-filings');
-    expect(await getStoredFundMoves()).toEqual([]);
-    vi.doUnmock('@supabase/supabase-js');
-    vi.doUnmock('@/lib/env');
-  });
 
-  it('reads the newest filings of EACH manager, so a busy filer cannot push another off the end', async () => {
+describe('fund filings that could not be read', () => {
+  const grounding = (status: 'read' | 'failed' | 'not-connected') => buildEmergenceGrounding(Object.fromEntries(getThemeCompanies().map((c) => [c.symbol, 60])), [], status);
+  it('the AI is told it is unknown, not that no fund backs a name', () => {
+    expect(grounding('read')).not.toMatch(/unknown|could not be read/);
+    expect(grounding('failed')).toMatch(/fund filings could not be read just now, so fund backing below is unknown, not absent/);
+    expect(grounding('not-connected')).toMatch(/fund filings are not connected here/);
+  });
+  it('the page says so instead of "None on record"', async () => {
+    const { buildSmallCapDetail } = await import('@/lib/small-caps-view');
+    const symbol = getThemeCompanies().find((c) => c.sizeBucket === 'small' || c.sizeBucket === 'micro')!.symbol;
+    const lines = (status: 'read' | 'failed' | 'not-connected') =>
+      buildSmallCapDetail(symbol, [], false, [], status)?.evidence.find((e) => e.name === 'Disclosed backing')?.second ?? '';
+    expect(lines('failed')).toMatch(/Fund filings could not be read just now/);
+    expect(lines('not-connected')).toMatch(/Fund filings are not connected here/);
+    expect(lines('failed')).not.toBe('None on record');
+  });
+});
+
+describe('reading the stored filings', () => {
+  const row = (id: string, period: string) => ({ manager_id: id, period_end: period, filing_date: '2026-11-16', form: '13F-HR', positions: [], options: [] });
+  async function setup(handlers: { main: () => Promise<{ data: unknown; error: unknown }>; own?: (id: string) => Promise<{ data: unknown; error: unknown }> }) {
     vi.resetModules();
-    const asked: string[] = [];
+    const calls = { main: 0, own: [] as string[] };
     vi.doMock('@/lib/env', () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'k' } }));
     vi.doMock('@supabase/supabase-js', () => ({
       createClient: () => ({
         from: () => ({
           select: () => ({
-            eq: (_col: string, id: string) => {
-              asked.push(id);
-              return { order: () => ({ limit: async (n: number) => ({ data: [{ manager_id: id, period_end: '2026-09-30', filing_date: '2026-11-16', form: '13F-HR', positions: [], options: [], n }].slice(0, n), error: null }) }) };
-            },
+            in: () => ({ order: () => ({ limit: () => { calls.main += 1; return handlers.main(); } }) }),
+            eq: (_c: string, id: string) => ({ order: () => ({ limit: () => { calls.own.push(id); return handlers.own!(id); } }) }),
           }),
         }),
       }),
     }));
-    const { getInvestorsRead } = await import('@/lib/investor-filings');
+    const cache = await import('@/lib/cache');
+    cache.resetCacheForTests();
+    const mod = await import('@/lib/investor-filings');
     const { getInvestors } = await import('@/lib/world-radar');
-    const read = await getInvestorsRead();
-    expect(asked.sort()).toEqual(getInvestors().map((m) => m.id).sort());
-    expect(read.failed).toBe(false);
-    expect(read.investors.every((i) => i.source === 'sec' && i.periodEnd === '2026-09-30')).toBe(true);
-    vi.doUnmock('@supabase/supabase-js');
+    return { ...mod, calls, ids: getInvestors().map((m) => m.id) };
+  }
+  const teardown = () => { vi.useRealTimers(); vi.doUnmock('@supabase/supabase-js'); vi.doUnmock('@/lib/env'); };
+
+  it('is ONE query for every manager, kept for the next reader, and a failure is not kept', async () => {
+    let fail = true;
+    const ctx = await setup({ main: async () => (fail ? { data: null, error: { message: 'down' } } : { data: ctx.ids.map((id) => row(id, '2026-09-30')), error: null }) });
+    expect((await ctx.getFundMovesRead()).status).toBe('failed');
+    expect((await ctx.getStoredFundMoves())).toEqual([]);
+    expect(ctx.calls.main).toBe(2); // the failure was asked again, not remembered
+    fail = false;
+    expect((await ctx.getFundMovesRead()).status).toBe('read');
+    const before = ctx.calls.main;
+    await ctx.getFundMovesRead();
+    await ctx.getInvestorsRead();
+    expect(ctx.calls.main).toBe(before); // kept: Home, chat and the tools share one read
+    expect(ctx.calls.own).toEqual([]);
+    teardown();
+  });
+
+  it('keeps the newest two filings of each manager', async () => {
+    const ctx = await setup({ main: async () => ({ data: ctx.ids.flatMap((id) => ['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31'].map((p) => row(id, p))), error: null }) });
+    const { investors } = await ctx.getInvestorsRead();
+    expect(investors.every((i) => i.periodEnd === '2026-09-30' && i.previousPeriodEnd === '2026-06-30')).toBe(true);
+    teardown();
+  });
+
+  it('a full answer that cut an older filer off reads that manager on its own', async () => {
+    const ctx = await setup({
+      // Every row of the full answer belongs to the others; the last manager's older filings fell off the end.
+      main: async () => ({ data: ctx.ids.slice(0, -1).flatMap((id) => Array.from({ length: 6 }, (_v, n) => row(id, `2026-0${9 - n > 0 ? 9 - n : 1}-30`))).concat(Array.from({ length: 6 * ctx.ids.length - 6 * (ctx.ids.length - 1) }, () => row(ctx.ids[0], '2026-01-31'))), error: null }),
+      own: async (id) => ({ data: [row(id, '2025-09-30')], error: null }),
+    });
+    const { investors } = await ctx.getInvestorsRead();
+    expect(ctx.calls.own).toEqual([ctx.ids[ctx.ids.length - 1]]);
+    expect(investors.find((i) => i.id === ctx.ids[ctx.ids.length - 1])?.periodEnd).toBe('2025-09-30');
+    teardown();
+  });
+
+  it('counts a read that takes over eight seconds as failed', async () => {
+    const ctx = await setup({ main: () => new Promise(() => undefined) });
+    vi.useFakeTimers();
+    const pending = ctx.getFundMovesRead();
+    await vi.advanceTimersByTimeAsync(8100);
+    expect((await pending).status).toBe('failed');
+    teardown();
+  });
+
+  it('says not connected when there is no database, which is not a failure', async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/env', () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: undefined, NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined } }));
+    const { getFundMovesRead } = await import('@/lib/investor-filings');
+    expect(await getFundMovesRead()).toEqual({ moves: [], status: 'not-connected' });
     vi.doUnmock('@/lib/env');
   });
 });

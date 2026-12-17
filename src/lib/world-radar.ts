@@ -147,6 +147,8 @@ export interface Investor {
   filingUrl?: string;
   /** Set when a quarter between this filing and the one its changes are compared with is not in our records. */
   comparedWithPeriod?: string;
+  /** The period end of the stored filing this one's changes are compared with, when there is one. */
+  previousPeriodEnd?: string;
   /** SEC CIK, used by the filings job to find the manager. */
   cik?: number;
   /** Option lines from the filing. Never part of any weight. */
@@ -230,6 +232,8 @@ export interface StoredFundMove {
   action: InvestorAction;
   /** The quarter the filing covers (YYYY-MM-DD). */
   periodEnd: string;
+  /** The quarter 'new' and 'increase' are measured against. Absent when it is not the one just before. */
+  comparedWith?: string;
   filingDate: string;
   form: string;
 }
@@ -260,12 +264,36 @@ export function storedFundMoves(investors: Investor[], now: Date = new Date()): 
   const oldest = oldestCountingPeriod(now);
   for (const inv of investors) {
     if (inv.source !== 'sec' || inv.periodEnd < oldest) continue;
+    // "New" and "increase" are only a change against the quarter just before. If the filing before it is not stored,
+    // or is more than a quarter back, the position is reported as held, not as a change.
+    const gap = inv.previousPeriodEnd ? (Date.parse(inv.periodEnd) - Date.parse(inv.previousPeriodEnd)) / DAY_MS : null;
+    const comparable = gap !== null && gap > 0 && gap <= 120;
     for (const move of inv.moves) {
       if (!move.symbol) continue;
-      out.push({ fund: inv.name, firm: inv.firm, symbol: move.symbol.toUpperCase(), action: move.action, periodEnd: inv.periodEnd, filingDate: inv.filingDate, form: inv.filingType });
+      const change = move.action === 'new' || move.action === 'increase';
+      out.push({
+        fund: inv.name,
+        firm: inv.firm,
+        symbol: move.symbol.toUpperCase(),
+        action: change && !comparable ? 'listed' : move.action,
+        ...(change && comparable ? { comparedWith: inv.previousPeriodEnd } : {}),
+        periodEnd: inv.periodEnd,
+        filingDate: inv.filingDate,
+        form: inv.filingType,
+      });
     }
   }
   return out;
+}
+
+/** Whether the stored fund filings could be used: read, failed to read, or no database is connected. */
+export type FundFilingsStatus = 'read' | 'failed' | 'not-connected';
+
+/** The words for a status that is not 'read', so "no fund backing" is never confused with "could not look". Null when read. */
+export function fundStatusWords(status: FundFilingsStatus): string | null {
+  if (status === 'failed') return 'fund filings could not be read just now';
+  if (status === 'not-connected') return 'fund filings are not connected here';
+  return null;
 }
 
 const QUARTER_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

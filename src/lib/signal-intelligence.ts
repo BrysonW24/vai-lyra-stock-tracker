@@ -148,7 +148,7 @@ function gatherPoints(company: ThemeCompany, momentum: number | undefined, nowMs
   // Institutional 13F conviction: only from a stored SEC filing, and the point says which quarter. None passed in, none claimed.
   for (const move of fundMoves) {
     if (move.symbol.toUpperCase() !== sym || (move.action !== 'new' && move.action !== 'increase')) continue;
-    push({ kind: 'institutional', headline: `${move.fund} ${move.action}`, detail: `${move.firm} reported ${move.action === 'new' ? 'a new' : 'a larger'} position in its ${move.form} for ${quarterEnded(move.periodEnd)}`, date: move.filingDate, impact: move.action === 'new' ? 74 : 66, source: `${move.form}, ${quarterEnded(move.periodEnd)}`, freshness: 'live' });
+    push({ kind: 'institutional', headline: `${move.fund} ${move.action}`, detail: `${move.firm} reported ${move.action === 'new' ? 'a new' : 'a larger'} position in its ${move.form} for ${quarterEnded(move.periodEnd)}${move.comparedWith ? `, compared with ${quarterEnded(move.comparedWith)}` : ''}`, date: move.filingDate, impact: move.action === 'new' ? 74 : 66, source: `${move.form}, ${quarterEnded(move.periodEnd)}`, freshness: 'live' });
   }
 
   // Supply-chain bottleneck exposure (derived, undated).

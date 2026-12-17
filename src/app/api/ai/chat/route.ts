@@ -36,7 +36,7 @@ import { parseTradeLogIntent, detectSellLogIntent, detectPriceWithoutAmount } fr
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 import { soloCloseSetups } from '@/lib/updates/solo-read';
-import { getStoredFundMoves } from '@/lib/investor-filings';
+import { getFundMovesRead } from '@/lib/investor-filings';
 
 type ChatMessage = ChatTurn;
 
@@ -398,7 +398,7 @@ export async function POST(request: NextRequest) {
     // Solo's Updates lists the strong setups of every listed name at the last close; the chat answers from that list.
     const closeSetups = soloMode ? await soloCloseSetups() : null;
     // Fund backing the AI may mention comes only from stored SEC filings; if they cannot be read it says nothing about funds.
-    const fundMoves = await getStoredFundMoves();
+    const { moves: fundMoves, status: fundStatus } = await getFundMovesRead();
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -406,7 +406,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen, timeZone: readerZone, soloMode, closeSetups, fundMoves, fundStatus }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,

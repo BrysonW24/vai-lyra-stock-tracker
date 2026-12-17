@@ -70,6 +70,8 @@ export interface BackingProfile {
   smartMoney: boolean;
   /** The newest quarter (period end) of the stored filings behind smartMoney. Absent when there is none. */
   smartMoneyPeriod?: string;
+  /** Funds whose stored filing shows the position held or unchanged-as-far-as-known. Mentioned, never scored. */
+  heldBy?: Array<{ fund: string; periodEnd: string }>;
   /** Count of distinct backing kinds present (0-3). */
   strength: number;
   sources: BackingSource[];
@@ -179,14 +181,21 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
     }
   }
 
-  // Funds count only from a stored SEC filing, and the source says which quarter. None passed in, none claimed.
+  // Funds count only from a stored SEC filing, and only a NEW or LARGER position earns points. A position that is
+  // only held (or reported with no earlier quarter to compare) is mentioned, never scored.
+  const heldBy: Array<{ fund: string; periodEnd: string }> = [];
   for (const move of fundMoves) {
     if (move.symbol.toUpperCase() !== sym) continue;
-    if (move.action !== 'new' && move.action !== 'increase' && move.action !== 'hold') continue;
+    if (move.action === 'hold' || move.action === 'listed') {
+      heldBy.push({ fund: move.fund, periodEnd: move.periodEnd });
+      continue;
+    }
+    if (move.action !== 'new' && move.action !== 'increase') continue;
+    const against = move.comparedWith ? `, compared with ${quarterEnded(move.comparedWith)}` : '';
     sources.push({
       kind: 'smart-money',
       name: move.fund,
-      detail: `${move.firm} reported ${move.action === 'new' ? 'a new position' : move.action === 'increase' ? 'a larger position' : 'an unchanged position'} in its ${move.form} for ${quarterEnded(move.periodEnd)}`,
+      detail: `${move.firm} reported ${move.action === 'new' ? 'a new position' : 'a larger position'} in its ${move.form} for ${quarterEnded(move.periodEnd)}${against}`,
       date: move.filingDate,
     });
   }
@@ -195,7 +204,7 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
   const bigTech = sources.some((s) => s.kind === 'big-tech');
   const smartMoney = sources.some((s) => s.kind === 'smart-money');
   const quarters = fundMoves
-    .filter((m) => m.symbol.toUpperCase() === sym && (m.action === 'new' || m.action === 'increase' || m.action === 'hold'))
+    .filter((m) => m.symbol.toUpperCase() === sym && (m.action === 'new' || m.action === 'increase'))
     .map((m) => m.periodEnd)
     .sort();
 
@@ -204,6 +213,7 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
     bigTech,
     smartMoney,
     ...(smartMoney && quarters.length ? { smartMoneyPeriod: quarters[quarters.length - 1] } : {}),
+    ...(heldBy.length ? { heldBy } : {}),
     strength: Number(government) + Number(bigTech) + Number(smartMoney),
     // De-dupe by (kind,name) so one backer named twice is one source; cap the list.
     sources: dedupeSources(sources).slice(0, 6),

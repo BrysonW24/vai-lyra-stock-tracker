@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
-import { getInvestors, storedFundMoves, type StoredFundMove, type Investor, type InvestorAction, type InvestorMove, type InvestorOption } from '@/lib/world-radar';
+import { cacheGet, cacheSet } from '@/lib/cache';
+import { getInvestors, storedFundMoves, type FundFilingsStatus, type StoredFundMove, type Investor, type InvestorAction, type InvestorMove, type InvestorOption } from '@/lib/world-radar';
 
 interface Position {
   cusip: string;
@@ -77,47 +78,92 @@ export function mergeFilings(roster: Investor[], rows: FilingRow[]): Investor[] 
     // The changes are against the filing stored before this one. If that is more than a quarter back, say so.
     const before = rows.filter((r) => r.manager_id === inv.id && r.period_end < filing.period_end).sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
     const gapDays = before ? (Date.parse(filing.period_end) - Date.parse(before.period_end)) / 86_400_000 : 0;
-    return gapDays > 120 ? { ...read, comparedWithPeriod: before!.period_end } : read;
+    const withBefore = before ? { ...read, previousPeriodEnd: before.period_end } : read;
+    return gapDays > 120 ? { ...withBefore, comparedWithPeriod: before!.period_end } : withBefore;
   });
 }
 
-/**
- * The roster with each manager's newest read filing, and whether the read failed. A failed read is told apart
- * from "nothing synced yet": the first is an error to show, the second falls back to the hand-typed roster.
- */
-export async function getInvestorsRead(): Promise<{ investors: Investor[]; failed: boolean }> {
-  const roster = getInvestors();
+const CACHE_KEY = 'investor-filings:v2';
+const CACHE_SECONDS = 300;
+const READ_TIMEOUT_MS = 8000;
+/** How many of a manager's newest filings are read: the newest, and the one its changes are compared with. */
+const FILINGS_PER_MANAGER = 2;
+/** Rows asked for in the one shared query: room for several quarters of every manager. */
+const ROWS_PER_MANAGER = 6;
+const COLUMNS = 'manager_id,period_end,filing_date,form,cik,accession,positions,options';
+
+function withTimeout<T>(work: PromiseLike<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    Promise.resolve(work).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+function newestPerManager(rows: FilingRow[]): FilingRow[] {
+  const by = new Map<string, FilingRow[]>();
+  for (const row of rows) by.set(row.manager_id, [...(by.get(row.manager_id) ?? []), row]);
+  return [...by.values()].flatMap((list) => list.sort((a, b) => b.period_end.localeCompare(a.period_end)).slice(0, FILINGS_PER_MANAGER));
+}
+
+/** The newest two filings of every manager, or null when they could not be read (an error, or no answer in time). */
+async function readFilingRows(managerIds: string[]): Promise<FilingRow[] | null> {
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return { investors: mergeFilings(roster, []), failed: false };
+  if (!url || !key) return null;
+  const supabase = createClient(url, key, { auth: { persistSession: false } });
+  const limit = managerIds.length * ROWS_PER_MANAGER;
+  const main = await withTimeout(supabase.from('investor_filings').select(COLUMNS).in('manager_id', managerIds).order('period_end', { ascending: false }).limit(limit), READ_TIMEOUT_MS);
+  if (main.error || !main.data) return null;
+  let rows = main.data as FilingRow[];
+  // One shared newest-first limit can cut a manager whose filings are older than everyone else's off the end. If the
+  // answer was full, any manager with fewer than two filings in it is read on its own.
+  if (rows.length >= limit) {
+    const short = managerIds.filter((id) => rows.filter((row) => row.manager_id === id).length < FILINGS_PER_MANAGER);
+    const own = await Promise.all(short.map((id) => withTimeout(supabase.from('investor_filings').select(COLUMNS).eq('manager_id', id).order('period_end', { ascending: false }).limit(FILINGS_PER_MANAGER), READ_TIMEOUT_MS)));
+    if (own.some((read) => read.error || !read.data)) return null;
+    rows = [...rows.filter((row) => !short.includes(row.manager_id)), ...own.flatMap((read) => read.data as FilingRow[])];
+  }
+  return newestPerManager(rows);
+}
+
+/**
+ * The roster with each manager's newest read filing, whether the read failed, and whether a database is connected at all.
+ * A failed read is told apart from "nothing synced yet": the first is an error to show, the second falls back to the
+ * hand-typed roster. One query for every manager, kept five minutes and shared by every page and the AI; a failure is
+ * never kept, and a read that takes over eight seconds counts as failed.
+ */
+export async function getInvestorsRead(): Promise<{ investors: Investor[]; failed: boolean; connected: boolean }> {
+  const roster = getInvestors();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return { investors: mergeFilings(roster, []), failed: false, connected: false };
+  const kept = await cacheGet<FilingRow[]>(CACHE_KEY);
+  if (kept) return { investors: mergeFilings(roster, kept), failed: false, connected: true };
   try {
-    const supabase = createClient(url, key, { auth: { persistSession: false } });
-    // The newest two filings of EACH manager (the second is what the newest is compared with). One shared
-    // newest-first limit would let a manager with many filings push another off the end of the list.
-    const reads = await Promise.all(
-      roster.map((manager) =>
-        supabase
-          .from('investor_filings')
-          .select('manager_id,period_end,filing_date,form,cik,accession,positions,options')
-          .eq('manager_id', manager.id)
-          .order('period_end', { ascending: false })
-          .limit(2),
-      ),
-    );
-    if (reads.some((read) => read.error || !read.data)) return { investors: mergeFilings(roster, []), failed: true };
-    return { investors: mergeFilings(roster, reads.flatMap((read) => read.data as FilingRow[])), failed: false };
+    const rows = await readFilingRows(roster.map((manager) => manager.id));
+    if (!rows) return { investors: mergeFilings(roster, []), failed: true, connected: true };
+    await cacheSet(CACHE_KEY, rows, CACHE_SECONDS);
+    return { investors: mergeFilings(roster, rows), failed: false, connected: true };
   } catch {
-    return { investors: mergeFilings(roster, []), failed: true };
+    return { investors: mergeFilings(roster, []), failed: true, connected: true };
   }
 }
 
 /**
- * The positions funds reported in their stored SEC filings, for anything that scores, explains or tells the AI a
- * name is backed by a fund. Empty when nothing is stored or the read fails: then no fund claim is made anywhere.
+ * The positions funds reported in their stored SEC filings, and whether they could be read. Empty moves with status
+ * 'failed' or 'not-connected' mean "could not look", which is not the same as "no fund backs it": say which.
  */
+export async function getFundMovesRead(): Promise<{ moves: StoredFundMove[]; status: FundFilingsStatus }> {
+  const { investors, failed, connected } = await getInvestorsRead();
+  if (!connected) return { moves: [], status: 'not-connected' };
+  if (failed) return { moves: [], status: 'failed' };
+  return { moves: storedFundMoves(investors), status: 'read' };
+}
+
+/** Just the moves, for callers that only score with them. No stored filing, a failed read or no database: none. */
 export async function getStoredFundMoves(): Promise<StoredFundMove[]> {
-  const { investors, failed } = await getInvestorsRead();
-  return failed ? [] : storedFundMoves(investors);
+  return (await getFundMovesRead()).moves;
 }
 
 export async function getInvestorsLive(): Promise<Investor[]> {
