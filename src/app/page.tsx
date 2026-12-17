@@ -4,13 +4,10 @@ import { AppShell } from '@/components/AppShell';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
-import { AiOfferCard } from '@/components/AiOfferCard';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { HomeEveningBriefing } from '@/components/simple/SimpleEveningBriefing';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
-import { CatalystRadar } from '@/components/CatalystRadar';
-import { SignalEventsPanel } from '@/components/SignalEventsPanel';
 import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
@@ -19,11 +16,15 @@ import { ProductTour } from '@/components/ProductTour';
 import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { MacroContextStrip } from '@/components/MacroContextStrip';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
-import { Insight } from '@/components/Insight';
+import { SimpleSignals } from '@/components/simple/SimpleSignals';
+import { SimplePractice } from '@/components/simple/SimplePractice';
+import { SimpleAsk } from '@/components/simple/SimpleAsk';
+import { SimpleTip } from '@/components/simple/SimpleTip';
+import { SimpleDateWeather } from '@/components/simple/SimpleDateWeather';
+import { SimpleEvents } from '@/components/simple/SimpleEvents';
 import { SimpleScores } from '@/components/simple/SimpleScores';
 import { CommandLayout, type CommandSectionNode } from '@/components/CommandLayout';
 import { HomeDate } from '@/components/HomeDate';
-import { LocalContextBar } from '@/components/LocalContextBar';
 import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
@@ -38,7 +39,6 @@ import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib
 import { getSetupStatus } from '@/lib/setup-status';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
-import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
@@ -185,10 +185,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
     { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}<SimpleGoal goal={goal} actions={portfolioActions} currency={book.currency} bookValue={book.value} cash={cashAvailable} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} accountCurrency={baseCurrency} goalCurrency={baseCurrency} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} editing={Boolean(asked)} sample={data.mode === 'demo'} /></> },
     { id: 'scores', node: <SimpleScores data={data} /> },
-    { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
-    { id: 'ai-offer', node: <AiOfferCard /> },
-    { id: 'insight', node: <Insight /> },
-    { id: 'date-weather', node: <section className="terminal-panel rounded-panel px-4 py-1"><LocalContextBar /></section> },
+    { id: 'paper-bot', node: <SimplePractice account={paperAccount} /> },
+    { id: 'ai-offer', node: <SimpleAsk /> },
+    { id: 'insight', node: <SimpleTip /> },
+    { id: 'date-weather', node: <SimpleDateWeather /> },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
     { id: 'market-story', node: <MarketStoryCard /> },
     { id: 'world', node: <HomeWorld /> },
@@ -198,8 +198,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'evening-briefing', node: <HomeEveningBriefing /> },
     { id: 'holdings', node: <SimpleHoldings holdings={data.portfolio} bookCurrency={book.currency} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} sample={data.mode === 'demo'} /> },
-    { id: 'signals', node: <SignalEventsPanel signals={data.signals} /> },
-    { id: 'catalysts', node: <CatalystRadar /> },
+    { id: 'signals', node: <SimpleSignals data={data} /> },
+    { id: 'catalysts', node: <SimpleEvents data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} /> },
     { id: 'watchlist', node: <SimpleNearLevels rows={data.watchlist} sample={data.mode === 'demo'} /> },
   ];
 

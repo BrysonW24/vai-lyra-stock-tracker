@@ -1,0 +1,34 @@
+import { Bot } from 'lucide-react';
+import { HeadlineFigure } from '@/components/ScreenKit';
+import { SimpleSection } from '@/components/simple/SimpleSection';
+import { moneyNamed } from '@/lib/money-named';
+import type { PaperAccountSummary } from '@/lib/trading/paper-account-store';
+
+/** The practice account's change since it started, in US dollars named and as a percentage. Null when it has no starting figure. */
+export function practiceChange(account: Pick<PaperAccountSummary, 'equity' | 'startingEquity'>): { text: string; tone: 'up' | 'down' | 'flat' } | null {
+  if (!(account.startingEquity > 0)) return null;
+  const diff = account.equity - account.startingEquity;
+  const pct = (diff / account.startingEquity) * 100;
+  const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
+  const money = moneyNamed(Math.abs(diff), 'USD');
+  return { text: `${sign}${money} (${sign}${Math.abs(pct).toFixed(1)}%) since you started`, tone: diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat' };
+}
+
+/**
+ * "Practice trading" on Home: paper money, said as paper money in US dollars, so it is never read as the real book.
+ * No trades yet is the header alone and a way into the first one.
+ */
+export function SimplePractice({ account }: { account: PaperAccountSummary }) {
+  const hasTraded = account.fillCount > 0 || account.openPositions > 0;
+  if (!hasTraded) {
+    return <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="No paper trades yet" href="/paper-bot?tour=true" linkLabel="Start your first paper trade" />;
+  }
+  const change = practiceChange(account);
+  return (
+    <SimpleSection title="Practice trading" icon={Bot} group="practice" sub="Paper money" href="/paper-bot" linkLabel="Open practice trading">
+      <div className="pb-2">
+        <HeadlineFigure value={moneyNamed(account.equity, 'USD')} change={change?.text} tone={change?.tone} note={`${account.openPositions} open · ${account.closedTrades} closed`} />
+      </div>
+    </SimpleSection>
+  );
+}

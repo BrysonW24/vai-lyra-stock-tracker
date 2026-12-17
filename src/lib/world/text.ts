@@ -13,7 +13,8 @@
  */
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
-import { instrumentsMentioned, REGION_LABEL, type WorldRegion } from './instruments';
+import { BOARD_INSTRUMENTS, instrumentsMentioned, REGION_LABEL, REGION_ORDER, type WorldRegion } from './instruments';
+import type { StoredSeries } from './stored';
 
 const SIGN = (value: number) => (value > 0 ? '+' : value < 0 ? '-' : '');
 
@@ -381,6 +382,55 @@ export function worldCard(snapshot: WorldSnapshot, freshUntil: string): WorldCar
       };
     });
   return { asOf: snapshot.asOf, freshUntil, rows };
+}
+
+/** The market regions of Home's World markets card, in reading order (the macro gauges stay on Updates). */
+const CARD_REGIONS: readonly WorldRegion[] = REGION_ORDER.filter((region) => region !== 'macro');
+
+/** Every index the card can show, in the contract's order: what it asks the recorded closes for. */
+export const WORLD_CARD_INDEX_SYMBOLS: readonly string[] = BOARD_INSTRUMENTS.filter(
+  (instrument) => instrument.kind === 'index' && CARD_REGIONS.includes(instrument.region),
+).map((instrument) => instrument.symbol);
+
+/** The card drawn from recorded closes alone, when no board is stored. Every row is a completed close. */
+export interface RecordedWorldCard {
+  rows: WorldCardRow[];
+}
+
+/**
+ * Home's World markets card from the recorded closes (table world_sessions) when no board is stored.
+ * One index per region, chosen as the board chooses it: the first in the contract's order with the
+ * region's newest recorded day, and its change from the close before. Each row carries its own day
+ * and is never trading: these are finished sessions, not a read of the market as it is.
+ */
+export function recordedWorldCard(series: ReadonlyMap<string, StoredSeries>): RecordedWorldCard {
+  const rows = CARD_REGIONS.map((region): WorldCardRow => {
+    const label = REGION_LABEL[region];
+    const recorded = BOARD_INSTRUMENTS.filter((instrument) => instrument.region === region && instrument.kind === 'index')
+      .map((instrument) => ({ instrument, stored: series.get(instrument.symbol) }))
+      .filter((entry): entry is { instrument: (typeof BOARD_INSTRUMENTS)[number]; stored: StoredSeries } => {
+        const closes = entry.stored?.bars.closes ?? [];
+        const last = closes[closes.length - 1];
+        const prior = closes[closes.length - 2];
+        return closes.length >= 2 && Number.isFinite(last) && Number.isFinite(prior) && (prior as number) > 0;
+      });
+    const day = recorded.reduce<string | null>((newest, entry) => (newest === null || entry.stored.latest > newest ? entry.stored.latest : newest), null);
+    const pick = recorded.find((entry) => entry.stored.latest === day);
+    if (!pick || !day) return { region, label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close recorded', since: null };
+    const closes = pick.stored.bars.closes;
+    const change = ((closes[closes.length - 1] as number) / (closes[closes.length - 2] as number) - 1) * 100;
+    return {
+      region,
+      label,
+      index: pick.instrument.label,
+      change: formatChange(change),
+      tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
+      trading: false,
+      day: `${sessionLabel(day)} close`,
+      since: null,
+    };
+  });
+  return { rows };
 }
 
 /**

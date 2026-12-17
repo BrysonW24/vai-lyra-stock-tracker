@@ -72,7 +72,7 @@ describe('World markets on Home', () => {
     render(<HomeWorld />);
     await settle();
     expect(document.body.textContent).toContain('Could not read the stored world board.');
-    expect(document.body.textContent).not.toContain('No closes read yet');
+    expect(document.body.textContent).not.toContain('No closes stored or recorded yet');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await settle();
     expect(worldCalls()).toHaveLength(2);
@@ -86,12 +86,32 @@ describe('World markets on Home', () => {
     expect(document.body.textContent).toContain('Could not read the stored world board.');
   });
 
-  it('says plainly when nothing is stored yet', async () => {
+  it('says plainly when nothing is stored or recorded', async () => {
     fetchMock.mockResolvedValue(answer({ ok: true, status: 'empty' }));
     render(<HomeWorld />);
     await settle();
-    expect(document.body.textContent).toContain('No closes read yet.');
+    expect(document.body.textContent).toContain('No closes stored or recorded yet.');
     expect(document.body.textContent).not.toContain('Could not read');
+  });
+
+  it('with no board stored, shows each region\'s recorded close on its own day, never trading and with no read time', async () => {
+    const recorded = {
+      rows: [
+        { region: 'asia', label: 'Asia', index: 'Nikkei 225', change: '-3.8%', tone: 'down', trading: false, day: 'Fri 18 Dec close', since: null },
+        { region: 'europe', label: 'Europe', index: null, change: null, tone: 'flat', trading: false, day: 'No index close recorded', since: null },
+        { region: 'us', label: 'United States', index: 'S&P 500', change: '+0.3%', tone: 'up', trading: false, day: 'Thu 17 Dec close', since: null },
+      ],
+    };
+    fetchMock.mockResolvedValue(answer({ ok: true, status: 'recorded', card: recorded }));
+    render(<HomeWorld />);
+    await settle();
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Nikkei 225 · Fri 18 Dec close');
+    expect(text).toContain('S&P 500 · Thu 17 Dec close');
+    expect(text).toContain('No index close recorded');
+    expect(text).toContain('Recorded closes, each on its own day.');
+    expect(text).not.toMatch(/Trading now|Was trading|Board read|No closes stored/);
+    expect(worldCalls()).toHaveLength(1);
   });
 
   it('holds the board shape while it loads: the same rows and foot, blank', () => {

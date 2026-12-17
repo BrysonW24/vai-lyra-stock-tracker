@@ -198,7 +198,7 @@ describe('pins', () => {
     const { ViewModeToggle } = await vi.importActual<typeof import('@/components/simple/ViewModeToggle')>('@/components/simple/ViewModeToggle');
     render(<ViewModeToggle mode="simple" hint={false} />);
     const [simple, full] = [screen.getByText('Simple'), screen.getByText('Full')];
-    for (const button of [simple, full]) expect(button.className).toContain('max-sm:min-h-11');
+    for (const button of [simple, full]) expect(button.className.split(' ')).toContain('min-h-11');
     cleanup();
 
     const { menu } = openMenu('simple');

@@ -1,9 +1,0 @@
-{
-  "title": "Portfolio text and taps are big enough to read and press",
-  "highlights": [
-    "Small notes on Portfolio, the split note, the tax-discount badge, the dividend source lines and the price-read error, are now at least 12px on every screen.",
-    "The ticker link, the plan link and the trade-log link on Portfolio now have a full 44px tap on a phone, and 28px with a mouse.",
-    "Nothing else changes: every figure and word stays as it was."
-  ],
-  "bump": "patch"
-}
