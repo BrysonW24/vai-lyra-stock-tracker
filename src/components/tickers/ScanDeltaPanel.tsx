@@ -1,5 +1,6 @@
 import type { SignalRow } from '@/types/scanner';
 import { formatNumber, formatSignedNumber, relativeTime, toneClass, trendArrow } from '@/lib/format';
+import { changeText, isKnown } from '@/lib/score-words';
 
 /**
  * Since last scan - the honest replacement for the fabricated "momentum shift" histogram
@@ -15,12 +16,15 @@ function DeltaRow({
   now,
   delta,
   digits,
+  words,
 }: {
   label: string;
   prev: number;
   now: number;
   delta: number;
   digits: number;
+  /** Said in place of the change when there is none to show ("first scan", "no score yet"). */
+  words?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-cell border border-line bg-panel px-3 py-2">
@@ -29,8 +33,8 @@ function DeltaRow({
         <span className="text-ink-3">{formatNumber(prev, digits)}</span>
         <span className="text-ink-dim">→</span>
         <span className="font-semibold text-ink-title">{formatNumber(now, digits)}</span>
-        <span className={`w-16 text-right ${toneClass(delta)}`}>
-          {trendArrow(delta)} {formatSignedNumber(delta, digits)}
+        <span className={`w-16 text-right ${toneClass(words ? null : delta)}`}>
+          {words ?? `${trendArrow(delta)} ${formatSignedNumber(delta, digits)}`}
         </span>
       </span>
     </div>
@@ -92,7 +96,15 @@ export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; so
       </div>
 
       <div className="space-y-1.5">
-        <DeltaRow label="Score" prev={signal.score - signal.scoreDelta} now={signal.score} delta={signal.scoreDelta} digits={0} />
+        {/* A missing score or a first scan has no earlier figure: "-" and the words, never a made-up 0. */}
+        <DeltaRow
+          label="Score"
+          prev={isKnown(signal.score) && isKnown(signal.scoreDelta) ? signal.score - signal.scoreDelta : Number.NaN}
+          now={signal.score ?? Number.NaN}
+          delta={signal.scoreDelta ?? 0}
+          digits={0}
+          {...(!isKnown(signal.score) || !isKnown(signal.scoreDelta) ? { words: changeText(signal.scoreDelta, signal.score) } : {})}
+        />
         <DeltaRow label="RSI" prev={signal.rsi - signal.rsiDelta} now={signal.rsi} delta={signal.rsiDelta} digits={1} />
         <DeltaRow label="MACD histogram" prev={signal.macdHistogram - signal.histDelta} now={signal.macdHistogram} delta={signal.histDelta} digits={2} />
       </div>

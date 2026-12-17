@@ -131,6 +131,8 @@ const OUTCOMES = [
 export function CapitalContextForm(props: CapitalContextFormProps) {
   const { capital, onChange, onNext } = props;
   const [limits, setLimits] = useState(false);
+  // The outcome list takes its name from the heading above it, so "What you want most" is said once.
+  const outcomeHeading = useId();
   const [currencies, setCurrencies] = useState(false);
   const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
   const onValidityChange = (field: string) => (invalid: boolean) =>
@@ -203,12 +205,12 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
                 onChange={(pct) => handleChange('maxPositionSizePct', capital.maxPositionSizePct === Number(pct) ? undefined : Number(pct))} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-1">
-              <GroupLabel>What you want most</GroupLabel>
+              <GroupLabel id={outcomeHeading}>What you want most</GroupLabel>
               {capital.primaryOutcome && <button type="button" className="min-h-11 text-sub text-blue-info"
                 onClick={() => handleChange('primaryOutcome', undefined)}>Clear outcome</button>}
             </div>
             <div className="terminal-panel overflow-hidden rounded-card">
-              <ChoiceList label="What you want most" choices={OUTCOMES} mark="pick"
+              <ChoiceList label="What you want most" labelledBy={outcomeHeading} choices={OUTCOMES} mark="pick"
                 value={capital.primaryOutcome ?? null} onChange={(outcome) => handleChange('primaryOutcome', outcome)} />
             </div>
             <ul className="terminal-panel rounded-card px-[16px]">

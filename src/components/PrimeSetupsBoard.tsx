@@ -8,7 +8,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { FullSetupLink } from '@/components/FullSetupLink';
 import { PrimeSetupsHelp } from '@/components/PrimeSetupsHelp';
 import { derivePrimeSetups, risingNote, type PrimeSetup } from '@/lib/prime-setups';
-import { formatSignedNumber } from '@/lib/format';
+import { changeText, isKnown, scoreText } from '@/lib/score-words';
 
 function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) => void }) {
   const s = item.signal;
@@ -19,9 +19,9 @@ function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) =
         <div className="flex flex-wrap items-center gap-1.5">
           <TickerLogo symbol={s.symbol} companyName={s.companyName} size={14} />
           <span className="font-mono text-[12px] font-semibold text-ink">{s.symbol}</span>
-          <span className="font-mono text-[11px] text-ink-2">{s.score}</span>
-          <span className={`font-mono text-xs ${s.scoreDelta >= 0 ? 'text-positive' : 'text-negative'}`}>
-            {formatSignedNumber(s.scoreDelta, 0)}
+          <span className="font-mono text-[11px] text-ink-2">{scoreText(s.score)}</span>
+          <span className={`font-mono text-xs ${!isKnown(s.scoreDelta) ? 'text-ink-3' : s.scoreDelta >= 0 ? 'text-positive' : 'text-negative'}`}>
+            {changeText(s.scoreDelta, s.score)}
           </span>
           <span
             className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] ${

@@ -43,11 +43,13 @@ interface TradeLog {
   cash_currency?: string;
   fx_rate?: number;
   fx_session?: string;
+  /** Device trades: why the saved cash was left alone, as a phrase. */
+  cash_why?: string;
 }
 
 /** Under the cash figure: the converted amount and its rate, or that the cash was left alone. */
 function cashLine(log: TradeLog, currency: string): string | null {
-  if (log.cash_moved === null) return 'Your saved cash was not changed';
+  if (log.cash_moved === null) return log.cash_why ? `Your saved cash was not changed, since ${log.cash_why}` : 'Your saved cash was not changed';
   // No "per unknown": a rate line needs a real currency code on both sides.
   if (!/^[A-Z]{3}$/.test(currency)) return null;
   if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;

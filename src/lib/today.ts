@@ -12,6 +12,7 @@ import { bookTotals, isPriced, unpricedNote, type FxRates } from '@/lib/portfoli
 import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
+import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 export interface TodayLine {
   id: 'market' | 'changed' | 'levels' | 'ahead' | 'overseas' | 'needs';
@@ -220,13 +221,15 @@ export function reportPortfolioActions(
     const h = a.symbol ? bySymbol.get(a.symbol) : undefined;
     const move = h ? `${formatSignedPercent(h.unrealisedPnlPercent)} against cost` : '';
     const say = (title: string, detail: string) => ({ ...a, title, detail });
+    // "score 72", or "no score yet" - never "score null".
+    const score = h && isKnown(h.signalScore) ? `score ${h.signalScore}` : NO_SCORE_YET;
     switch (a.kind) {
       case 'exit_invalidated':
-        return say(`${a.symbol}: the setup has broken`, `${move}, score ${h?.signalScore}.`);
+        return say(`${a.symbol}: the setup has broken`, `${move}, ${score}.`);
       case 'cut_loss':
         return say(`${a.symbol} is past the loss line`, `${move}. The line for this risk setting is ${t.cutLossPct}%.`);
       case 'reduce_risk':
-        return say(`${a.symbol}: Lyra reads rising risk`, `${move}, score ${h?.signalScore}.`);
+        return say(`${a.symbol}: Lyra reads rising risk`, `${move}, ${score}.`);
       case 'take_profit':
         return say(
           `${a.symbol} is ${move}`,
@@ -235,7 +238,7 @@ export function reportPortfolioActions(
       case 'trim_concentration':
         return say(`${a.symbol} is ${Math.round(h?.portfolioWeight ?? 0)}% of your holdings`, `Above the ${t.maxPositionPct}% single-name limit.`);
       case 'add_opportunity':
-        return say(`${a.symbol} is setting up again`, `A name you hold. ${move}, score ${h?.signalScore}.`);
+        return say(`${a.symbol} is setting up again`, `A name you hold. ${move}, ${score}.`);
       case 'deploy_cash':
         return say(a.title, 'Cash you entered, as a share of your account.');
       case 'goal_behind':

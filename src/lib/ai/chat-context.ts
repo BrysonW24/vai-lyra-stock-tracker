@@ -17,11 +17,12 @@ import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
-import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
+import { formatCurrency, formatNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme, quarterEnded, fundStatusWords, type FundFilingsStatus, type StoredFundMove } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
+import { byScoreDesc, isKnown, knownScores, scorePhrase, scoreText } from '@/lib/score-words';
 // Listings are not read here: the bundled IPO file is a sample, and a hand-typed price must never reach the AI as "now".
 // A follow-up can read the live ipos table (offer price and date only, no "now" without a dated quote).
 
@@ -269,7 +270,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
           `${holding.averageBuyPrice > 0 ? `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}` : 'no cost saved (so no gain or return is known)'}, ${priced}` +
-          `${weight}${signal ? `score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${plainStatus(signal.status)}` : 'no scan signal available'}.`,
+          `${weight}${signal ? `${scorePhrase(signal.score, signal.scoreDelta)}, ${plainStatus(signal.status)}` : 'no scan signal available'}.`,
       );
     }
   }
@@ -285,7 +286,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
           ? `, target ${inListingCurrency(item.symbol, item.targetBuyPrice)}`
           : '';
       lines.push(
-        `- ${item.symbol}${target}${item.level ? LEVEL_WORDS[item.level] : ''}${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, RSI ${Math.round(signal.rsi)}, ${plainStatus(signal.status)}` : ', no scan signal available'}.`,
+        `- ${item.symbol}${target}${item.level ? LEVEL_WORDS[item.level] : ''}${signal ? `, ${scorePhrase(signal.score, signal.scoreDelta)}, RSI ${Math.round(signal.rsi)}, ${plainStatus(signal.status)}` : ', no scan signal available'}.`,
       );
     }
   }
@@ -385,7 +386,7 @@ export function buildGrounding(
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
       const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
       const value = cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, currencyOf(h))} (${gain})`;
-      lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${plainStatus(sig.status)}` : ''}`);
+      lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, ${scorePhrase(sig.score, sig.scoreDelta)}, ${plainStatus(sig.status)}` : ''}`);
     }
   } else {
     lines.push('HOLDINGS: none added.');
@@ -398,11 +399,11 @@ export function buildGrounding(
     for (const w of data.watchlist.slice(0, 12)) {
       // No distance for a score-only rule or a level that could not be checked.
       const distance = Number.isFinite(w.distanceToTarget) ? `, ${Math.abs(w.distanceToTarget).toFixed(1)}% from target` : '';
-      lines.push(`- ${w.symbol}: score ${w.signalScore} ${formatSignedNumber(w.scoreDelta, 0)}, ${w.triggerState}${distance}`);
+      lines.push(`- ${w.symbol}: ${scorePhrase(w.signalScore, w.scoreDelta)}, ${w.triggerState}${distance}`);
     }
   }
 
-  const topSignals = [...data.signals].sort((a, b) => b.score - a.score).slice(0, 8);
+  const topSignals = [...data.signals].sort(byScoreDesc).slice(0, 8);
   // What Lyra wants, from the same constants the scorecard uses, so the answer to "what RSI do you want?" and the
   // page under it cannot disagree. Each RSI below is printed to one decimal with whether it is inside the band.
   lines.push(
@@ -410,7 +411,7 @@ export function buildGrounding(
   );
   lines.push('TOP SIGNALS:');
   for (const s of topSignals) {
-    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`);
+    lines.push(`- ${s.symbol}: ${scorePhrase(s.score, s.scoreDelta)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`);
   }
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
@@ -421,14 +422,14 @@ export function buildGrounding(
     const day = sessionLabel(closeSetups.session);
     lines.push(
       closeSetups.strong.length > 0
-        ? `STRONG SETUPS (${closeSetups.strong.length}, every name the engine called a strong setup at the close of the US session of ${day} - the same list Updates shows): ${closeSetups.strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
+        ? `STRONG SETUPS (${closeSetups.strong.length}, every name the engine called a strong setup at the close of the US session of ${day} - the same list Updates shows): ${closeSetups.strong.map((s) => `${s.symbol} ${isKnown(s.score) ? `score ${scoreText(s.score)}` : 'no score yet'}`).join(', ')}`
         : `STRONG SETUPS: none on the scan right now. (None at the close of the US session of ${day}, the same as Updates.)`,
     );
   } else {
-    const strong = strongSetups(data.signals, (s) => s.status).sort((a, b) => b.score - a.score);
+    const strong = strongSetups(data.signals, (s) => s.status).sort(byScoreDesc);
     lines.push(
       strong.length > 0
-        ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
+        ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} ${isKnown(s.score) ? `score ${scoreText(s.score)}` : 'no score yet'}`).join(', ')}`
         : 'STRONG SETUPS: none on the scan right now.',
     );
   }
@@ -461,7 +462,7 @@ export function buildGrounding(
   // Flagship signals are first-class to the AI: the same lifecycle + backing + value-chain the
   // /small-caps surface shows, grounded off the live scanner scores, plus the cross-signal
   // convergence intelligence (where multiple independent signals line up right now).
-  const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
+  const momentumBySymbol = knownScores(data.signals);
   const emergence = buildEmergenceGrounding(momentumBySymbol, fundMoves, fundStatus);
   if (emergence) lines.push(emergence);
   const convergence = buildConvergenceGrounding(momentumBySymbol, now.getTime(), fundMoves, fundStatus);

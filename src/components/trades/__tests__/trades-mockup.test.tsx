@@ -52,7 +52,7 @@ describe('the Trade log, as drawn', () => {
     fireEvent.change(screen.getByLabelText('Shares'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: 'Log trade' }));
-    await screen.findByText('Logged: bought 1 NVDA at 150. Undo it from the list below.');
+    await screen.findByText('Logged: bought 1 NVDA at US$150.00. Undo it from the list below.');
     const row = await screen.findByRole('button', { name: /^BUY NVDA 1 shares at .*, reason$/ });
     fireEvent.click(row);
     expect(await screen.findByText('Why did you buy it?')).toBeTruthy();
@@ -121,7 +121,7 @@ describe('the Trade log, as drawn', () => {
     render(<TradeLogView />);
     await logBuy('1');
     expect(await screen.findByText(/Lyra could not convert USD to AUD, so your cash was not changed\./)).toBeTruthy();
-    expect(screen.getByText('Your saved cash was not changed')).toBeTruthy();
+    expect(screen.getByText('Your saved cash was not changed, since Lyra could not read a USD to AUD rate')).toBeTruthy();
   });
 
   it('names the amount, the rate and its day in the form confirmation', async () => {

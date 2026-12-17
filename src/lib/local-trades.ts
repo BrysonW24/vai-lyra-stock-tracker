@@ -37,6 +37,8 @@ export interface LocalTradeLog {
   cash_moved?: number | null;
   /** The saved cash's currency when the trade was logged. */
   cash_currency?: string;
+  /** Why the cash was left alone (cash_moved null), as the end of "Your saved cash was not changed, since ...". */
+  cash_why?: string;
   /** One unit of the trade's currency in the cash's currency, as used, and the trading day of that rate. */
   fx_rate?: number;
   fx_session?: string;
@@ -255,6 +257,8 @@ interface CashPlan {
   note?: string;
   /** Said instead of logging, when the buy is larger than the saved cash. */
   refusal?: string;
+  /** Why the cash is left alone, as a phrase ("none is saved in Lyra"): kept on the log and said before logging. */
+  why?: string;
 }
 
 /**
@@ -267,13 +271,17 @@ interface CashPlan {
 async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn?: string): Promise<CashPlan> {
   const capital = loadOnboardingSummary()?.capital;
   const current = capital?.cashAvailable;
-  if (typeof current !== 'number') return { fields: { cash_moved: null } };
+  if (typeof current !== 'number') return { fields: { cash_moved: null }, why: 'none is saved in Lyra' };
   const cashIn = capital?.baseCurrency;
   if (!cashIn || !/^[A-Z]{3}$/.test(cashIn)) {
-    return { fields: { cash_moved: null }, note: 'Your saved cash has no currency, so Lyra did not change it.' };
+    return { fields: { cash_moved: null }, note: 'Your saved cash has no currency, so Lyra did not change it.', why: 'it has no currency' };
   }
   if (!tradeIn || !/^[A-Z]{3}$/.test(tradeIn)) {
-    return { fields: { cash_moved: null, cash_currency: cashIn }, note: 'Lyra could not tell which currency this trade is in, so your cash was not changed.' };
+    return {
+      fields: { cash_moved: null, cash_currency: cashIn },
+      note: 'Lyra could not tell which currency this trade is in, so your cash was not changed.',
+      why: 'Lyra could not tell which currency this trade is in',
+    };
   }
   let fields: CashPlan['fields'];
   let words = TOO_BIG;
@@ -282,7 +290,11 @@ async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn
   } else {
     const fx = await readRate(tradeIn, cashIn);
     if (!fx) {
-      return { fields: { cash_moved: null, cash_currency: cashIn }, note: `Lyra could not convert ${tradeIn} to ${cashIn}, so your cash was not changed.` };
+      return {
+        fields: { cash_moved: null, cash_currency: cashIn },
+        note: `Lyra could not convert ${tradeIn} to ${cashIn}, so your cash was not changed.`,
+        why: `Lyra could not read a ${tradeIn} to ${cashIn} rate`,
+      };
     }
     const moved = cents(cashDelta * fx.rate);
     fields = { cash_moved: moved, cash_currency: cashIn, fx_rate: fx.rate, fx_session: fx.session };
@@ -302,6 +314,39 @@ async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn
   const moved = fields.cash_moved as number;
   if (moved < 0 && cents(current + moved) < 0) return { fields, refusal: words };
   return { fields };
+}
+
+/** What logging a trade would do to the saved cash, worked out before the reader confirms. */
+export type CashPreview =
+  /** The cash moves: `amount` (always positive) off a buy or onto a sale, in the cash's currency. */
+  | { kind: 'moves'; amount: number; cashIn: string; tradeIn: string; rate?: number; session?: string }
+  /** The cash is left alone, and why, as a phrase. */
+  | { kind: 'left'; why: string }
+  /** A buy bigger than the saved cash: the store will not log it. */
+  | { kind: 'too-big'; amount: number; cashIn: string };
+
+/**
+ * The same plan addLocalTradeLog makes, for a trade the reader has typed but not logged, so the form
+ * can say what comes off the saved cash, at which rate and from which day, before they confirm. The
+ * trade's currency is its listing's (a quote naming another currency can still change it when logged).
+ */
+export async function previewTradeCash(input: { side: 'buy' | 'sell'; symbol: string; shares: number; price: number; fee?: number; tradedOn?: string }): Promise<CashPreview> {
+  const symbol = input.symbol.trim().toUpperCase();
+  const tradeIn = tradeCurrency(symbol);
+  const fee = typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
+  const notional = Math.round(input.shares * input.price * 10_000) / 10_000;
+  const cashDelta = (input.side === 'buy' ? -1 : 1) * (notional + fee);
+  const plan = await planCash(cashDelta, tradeIn, input.tradedOn);
+  const cashIn = plan.fields.cash_currency ?? '';
+  if (plan.refusal) return { kind: 'too-big', amount: Math.abs(plan.fields.cash_moved ?? cashDelta), cashIn };
+  if (plan.fields.cash_moved === null || plan.fields.cash_moved === undefined) return { kind: 'left', why: plan.why ?? 'Lyra did not move it' };
+  return {
+    kind: 'moves',
+    amount: Math.abs(plan.fields.cash_moved),
+    cashIn,
+    tradeIn,
+    ...(plan.fields.fx_rate ? { rate: plan.fields.fx_rate, session: plan.fields.fx_session } : {}),
+  };
 }
 
 /**
@@ -394,6 +439,7 @@ export async function addLocalTradeLog(input: {
     currency,
     cash_delta: cashDelta,
     ...plan.fields,
+    ...(plan.fields.cash_moved === null && plan.why ? { cash_why: plan.why } : {}),
     status: 'applied',
     source: input.source ?? null,
     created_at: now,
