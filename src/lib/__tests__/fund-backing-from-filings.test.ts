@@ -40,14 +40,17 @@ describe('storedFundMoves', () => {
     expect(buildSignalIntelligence({}, Date.now(), stale).feed.some((p) => p.kind === 'institutional')).toBe(false);
     expect(buildEmergenceGrounding({}, stale)).not.toMatch(/tracked fund/);
   });
-  it('says "new" or "larger" only against the quarter just before; with a longer gap or no earlier filing it is just held', () => {
+  it('names the earlier quarter only when that filing is stored: a stored one more than a quarter back makes it held; none stored says "since its previous filing"', () => {
     const at = new Date('2026-12-17T00:00:00Z');
     const withPrev = (previousPeriodEnd?: string): Investor => ({ ...inv('sec'), previousPeriodEnd, moves: [{ symbol: 'NVDA', name: 'Nvidia', action: 'new' }, { symbol: 'AVGO', name: 'Broadcom', action: 'increase' }] });
     const next = storedFundMoves([withPrev('2026-06-30')], at);
     expect(next.map((m) => [m.action, m.comparedWith])).toEqual([['new', '2026-06-30'], ['increase', '2026-06-30']]);
-    // Two quarters back, or nothing stored before it: the change cannot be claimed.
+    // Stored, but two quarters back: not a change from the quarter before it.
     expect(storedFundMoves([withPrev('2026-03-31')], at).map((m) => [m.action, m.comparedWith])).toEqual([['listed', undefined], ['listed', undefined]]);
-    expect(storedFundMoves([withPrev(undefined)], at).map((m) => m.action)).toEqual(['listed', 'listed']);
+    // Not stored: the gap is unknown, never worked out from dates. The change stands, with no quarter named.
+    expect(storedFundMoves([withPrev(undefined)], at).map((m) => [m.action, m.comparedWith])).toEqual([['new', undefined], ['increase', undefined]]);
+    const noEarlier = backingFor('NVDA', undefined, storedFundMoves([withPrev(undefined)], at));
+    expect(noEarlier.sources[0]?.detail ?? '').not.toMatch(/compared with/);
   });
   it('gives nothing for a hand-typed manager', () => {
     expect(storedFundMoves([inv('hand-typed'), inv(undefined)])).toEqual([]);
@@ -81,6 +84,11 @@ describe('backing from stored filings only', () => {
     expect(held.heldBy).toEqual([{ fund: 'Manager A', periodEnd: '2026-09-30' }]);
     const text = buildEmergenceGrounding(Object.fromEntries(getThemeCompanies().map((c) => [c.symbol, 60])), getThemeCompanies().map((c) => move({ symbol: c.symbol, action: 'hold' })));
     expect(text).toMatch(/still held by Manager A \(the quarter ended 30 Sep 2026\), which is not a new buy/);
+  });
+
+  it('says "since its previous filing" when the earlier quarter is not stored', () => {
+    const backed = backingFor(company.symbol, undefined, [move()]);
+    expect(backed.sources.find((x) => x.kind === 'smart-money')?.detail).toMatch(/for the quarter ended 30 Sep 2026, since its previous filing/);
   });
 
   it('names the quarter a new or larger position is measured against', () => {

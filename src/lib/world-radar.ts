@@ -232,7 +232,7 @@ export interface StoredFundMove {
   action: InvestorAction;
   /** The quarter the filing covers (YYYY-MM-DD). */
   periodEnd: string;
-  /** The quarter 'new' and 'increase' are measured against. Absent when it is not the one just before. */
+  /** The quarter 'new' and 'increase' are measured against. Present only when that earlier filing is stored. */
   comparedWith?: string;
   filingDate: string;
   form: string;
@@ -264,10 +264,11 @@ export function storedFundMoves(investors: Investor[], now: Date = new Date()): 
   const oldest = oldestCountingPeriod(now);
   for (const inv of investors) {
     if (inv.source !== 'sec' || inv.periodEnd < oldest) continue;
-    // "New" and "increase" are only a change against the quarter just before. If the filing before it is not stored,
-    // or is more than a quarter back, the position is reported as held, not as a change.
+    // The earlier quarter is named only when that filing is stored. If it is stored and more than a quarter back, a
+    // "new" or "increase" is not a change from the quarter before it, so it is reported as held. If it is not stored
+    // the gap is unknown: the change stands as the filing's own, "since its previous filing", and is never guessed from dates.
     const gap = inv.previousPeriodEnd ? (Date.parse(inv.periodEnd) - Date.parse(inv.previousPeriodEnd)) / DAY_MS : null;
-    const comparable = gap !== null && gap > 0 && gap <= 120;
+    const tooFarBack = gap !== null && (gap <= 0 || gap > 120);
     for (const move of inv.moves) {
       if (!move.symbol) continue;
       const change = move.action === 'new' || move.action === 'increase';
@@ -275,8 +276,8 @@ export function storedFundMoves(investors: Investor[], now: Date = new Date()): 
         fund: inv.name,
         firm: inv.firm,
         symbol: move.symbol.toUpperCase(),
-        action: change && !comparable ? 'listed' : move.action,
-        ...(change && comparable ? { comparedWith: inv.previousPeriodEnd } : {}),
+        action: change && tooFarBack ? 'listed' : move.action,
+        ...(change && gap !== null && !tooFarBack ? { comparedWith: inv.previousPeriodEnd } : {}),
         periodEnd: inv.periodEnd,
         filingDate: inv.filingDate,
         form: inv.filingType,

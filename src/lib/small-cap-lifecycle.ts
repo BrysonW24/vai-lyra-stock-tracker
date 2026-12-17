@@ -191,7 +191,7 @@ export function backingFor(symbol: string, events: CapitalEvent[] = CAPITAL_EVEN
       continue;
     }
     if (move.action !== 'new' && move.action !== 'increase') continue;
-    const against = move.comparedWith ? `, compared with ${quarterEnded(move.comparedWith)}` : '';
+    const against = move.comparedWith ? `, compared with ${quarterEnded(move.comparedWith)}` : ', since its previous filing';
     sources.push({
       kind: 'smart-money',
       name: move.fund,
