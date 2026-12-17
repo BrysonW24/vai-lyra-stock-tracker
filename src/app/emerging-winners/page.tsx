@@ -1,8 +1,9 @@
-import { Action, Notice } from '@/components/ScreenKit';
+import { Action } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { AppShell } from '@/components/AppShell';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
+import { NoRun } from '@/components/emerging-winner/NoRun';
 import { getDashboardData } from '@/lib/data';
 import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
@@ -29,7 +30,7 @@ export default async function EmergingWinnersPage() {
       {queue.unavailable ? <><PageHeader title="Rising names" /><DataUnavailable what="the Emerging Winner run" /></> : queue.demo ? (
         <div className="mx-auto max-w-3xl space-y-3">
           <PageHeader title="Rising names" sub="Small companies that resemble past winners" />
-          <Notice kind="info" headline="Not running here" lines={['The Emerging Winner model is not switched on for this site.']} />
+          <NoRun queue={queue} />
           <Action quiet wide href="/models">See the model&apos;s run log</Action>
         </div>
       ) : <EmergingWinnerView queue={queue} names={names} />}

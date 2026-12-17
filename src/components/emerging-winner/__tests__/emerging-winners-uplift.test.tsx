@@ -27,10 +27,11 @@ const live = (overrides: Partial<EmergingWinnerQueue> = {}): EmergingWinnerQueue
 });
 
 describe('Emerging Winners, as drawn', () => {
-  it('puts the test-run notice first, dated, and never says the model is off when it runs nightly', () => {
+  it('puts the test-run notice first, dated, says runs are on weekday nights, and never says the model is off', () => {
     const { container } = render(<EmergingWinnerView queue={live()} />);
     const notice = (screen.getByText('A test run').closest('[role="status"]')!.textContent ?? '').replace(/\s+/g, ' ');
-    expect(notice).toContain('The model scores small companies each night while it is still being tested.');
+    expect(notice).toContain('The model scores small companies on weekday nights while it is still being tested.');
+    expect(notice).not.toMatch(/each night/);
     expect(notice).toMatch(/This list is its run of 2 Dec 2026.{1,6}7:00.am Sydney\./);
     expect(container.textContent).not.toMatch(/not switched on/);
     expect(container.textContent!.indexOf('A test run')).toBeLessThan(container.textContent!.indexOf('Ranked in this run'));
@@ -87,5 +88,17 @@ describe('Emerging Winners, as drawn', () => {
     for (const summary of container.querySelectorAll('summary')) fireEvent.click(summary);
     const small = [...container.querySelectorAll('*')].filter((el) => /(^|\s)text-\[(9|10|10\.5|11)px\]/.test(el.getAttribute('class') ?? ''));
     expect(small.map((el) => el.textContent)).toEqual([]);
+  });
+
+  it('says on a held-back row the first gate it failed', () => {
+    const queue = live();
+    const held = queue.queue.find((r) => !r.surfaced)!;
+    const gate = held.risk.gates.find((g) => g.verdict === 'block')!;
+    render(<EmergingWinnerView queue={queue} />);
+    const list = screen.getByRole('list', { name: 'Held back by the risk gates' });
+    const row = within(list).getAllByRole('button').find((b) => b.textContent?.includes(held.symbol))!;
+    expect(row.textContent).toContain(`Failed the ${gate.label} gate`);
+    const ranked = within(screen.getByRole('list', { name: 'Ranked names' })).getAllByRole('button');
+    for (const r of ranked) expect(r.textContent).not.toMatch(/Failed the/);
   });
 });

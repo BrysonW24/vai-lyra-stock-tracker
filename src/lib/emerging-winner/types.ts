@@ -135,5 +135,11 @@ export interface EmergingWinnerQueue {
   demo: boolean;
   /** Live mode only: the ledger read failed, so `queue` is empty. */
   unavailable?: boolean;
+  /**
+   * Live mode only: there is no run to show. `no_run` = the model has never logged a run; `no_rows` =
+   * its latest run (of `runAt`) ranked nobody. `queue` then still holds the illustrative set for readers
+   * that show it as such (the Model Lab, the API); /emerging-winners says which of the two it is.
+   */
+  empty?: { reason: 'no_run' } | { reason: 'no_rows'; runAt: string; version: string };
   note: string;
 }

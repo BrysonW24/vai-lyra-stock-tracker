@@ -13,10 +13,8 @@ import type {
   EWDomain,
   EWGate,
 } from '@/lib/emerging-winner/types';
+import { runTime } from '@/lib/emerging-winner/run-time';
 
-/** Named zone and locale: the server and the reader's browser must print the same text. */
-const runTime = (iso: string) =>
-  `${new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' })} Sydney`;
 
 /**
  * Emerging Winner Engine research surface (shadow-live). List-first + progressive disclosure:
@@ -284,7 +282,13 @@ function Opened({ result: d, demo }: { result: EmergingWinnerResult; demo: boole
   );
 }
 
-/** One ranked name: a compact row that opens in place. A name the risk gates held back keeps a dashed edge. */
+/** The first gate that held a name back: a block is what keeps it out of the queue; with none, the first gate it did not pass. */
+export function firstFailedGate(d: EmergingWinnerResult): EWGate | null {
+  const gates = d.risk?.gates ?? [];
+  return gates.find((g) => g.verdict === 'block') ?? gates.find((g) => g.verdict !== 'pass') ?? null;
+}
+
+/** One ranked name: a compact row that opens in place. A name the risk gates held back keeps a dashed edge and says the first gate it failed. */
 function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWinnerResult; name?: string; demo: boolean; open: boolean; onToggle: () => void }) {
   return (
     <li className="border-b border-line last:border-b-0">
@@ -302,6 +306,9 @@ function NameRow({ result: d, name, demo, open, onToggle }: { result: EmergingWi
           <span className="min-w-0 flex-1">
             <span className="block text-body font-semibold text-ink">{d.symbol}</span>
             <span className="block break-words text-xs text-ink-3">{name ?? d.archetype}</span>
+            {!d.surfaced && firstFailedGate(d) ? (
+              <span className="block break-words text-xs text-ink-2">Failed the {firstFailedGate(d)?.label} gate</span>
+            ) : null}
             {!d.surfaced || demo ? (
               <span className="mt-1 flex flex-wrap gap-1">
                 {!d.surfaced ? <Tag kind="caution">Held back</Tag> : null}
@@ -430,7 +437,7 @@ export function EmergingWinnerView({ queue, names = {} }: { queue: EmergingWinne
           icon={FlaskConical}
           headline="A test run"
           lines={[
-            'The model scores small companies each night while it is still being tested.',
+            'The model scores small companies on weekday nights while it is still being tested.',
             when ? `This list is its run of ${when}.` : 'This list is its latest run.',
           ]}
         />
