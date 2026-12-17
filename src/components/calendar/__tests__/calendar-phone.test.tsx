@@ -116,7 +116,8 @@ describe('calendar text on a phone', () => {
     expect(textUnder12(document.body)).toEqual([]);
     // The drawer's own Close button is a 44px target on a phone.
     // (Found by its label: a role lookup trips jsdom on the open drawer's styles.)
-    expect(classesOf(document.querySelector('button[aria-label="Close"]') as Element)).toEqual(expect.arrayContaining(['max-md:h-11', 'max-md:w-11']));
+    // 44px at every width since the shared drawer's close was lifted (it was 44px on a phone only).
+    expect(classesOf(document.querySelector('button[aria-label="Close"]') as Element)).toEqual(expect.arrayContaining(['h-11', 'w-11']));
   });
 });
 
