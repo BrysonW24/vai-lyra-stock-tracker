@@ -88,7 +88,7 @@ export function calendarGrounding(
 
   if (placed.length === 0) {
     return [
-      `${CALENDAR_EMPTY} was read just now and has nothing dated from today through ${through} for your names, the scanned names or the market.`,
+      `${CALENDAR_EMPTY} was read just now and has nothing dated from today through ${through} for ${names.length > 0 ? 'your names, the scanned names' : 'the scanned names'} or the market.`,
       `You may say there is nothing on Lyra's calendar in the next ${ASK_CALENDAR_DAYS} days.`,
       'It shows nothing later than that, so never say nothing is coming.',
     ].join('\n');
@@ -98,7 +98,7 @@ export function calendarGrounding(
   const shown = placed.slice(0, ASK_CALENDAR_LINES);
   const more = placed.length - shown.length;
   return [
-    `${CALENDAR_HEAD}, ${read ? `last read ${read}` : 'read time not recorded'}; the next ${ASK_CALENDAR_DAYS} days, today through ${through}, only; your held and watched names first, then scanned names, then market-wide dates; for dated events it comes before the hand-kept catalyst list, and when you use it say it is Lyra's calendar):`,
+    `${CALENDAR_HEAD}, ${read ? `last read ${read}` : 'read time not recorded'}; the next ${ASK_CALENDAR_DAYS} days, today through ${through}, only; ${names.length > 0 ? 'your held and watched names first, then scanned names' : 'scanned names first'}, then market-wide dates; for dated events it comes before the hand-kept catalyst list, and when you use it say it is Lyra's calendar):`,
     ...(names.length > 0 && placed[0]!.group !== 'mine' ? [MINE_EMPTY] : []),
     ...shown.map(({ event, kind, days, group }) =>
       `- ${event.ticker ? `${event.ticker} ` : ''}${kind}: ${event.title} on ${dayLabel(event.date)} (${soon(days)}; ${GROUP_WORDS[group]}; source: ${sourceWords(event)})`),

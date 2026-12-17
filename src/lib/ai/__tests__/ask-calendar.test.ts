@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ASK_CALENDAR_LINES, calendarGrounding } from '@/lib/ai/calendar-facts';
 import { readCalendarForAi } from '@/lib/ai/ipo-read';
-import { buildGrounding } from '@/lib/ai/chat-context';
+import { buildGrounding, type SoloDeviceContext } from '@/lib/ai/chat-context';
+import { deviceBookNames } from '@/lib/ai/solo-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { CalendarEvent } from '@/lib/calendar';
@@ -41,6 +42,15 @@ const live = (events: CalendarEvent[], overrides: Partial<CalendarDataset> = {})
 
 const ground = (data: CalendarDataset | null, now = TODAY, zone: string | null = 'Australia/Sydney') =>
   calendarGrounding(data, { now, zone, names: NAMES, scanned: SCANNED });
+
+// The demo book: NVDA is a demo holding, MSFT a scanned name it neither holds nor watches.
+const HELD = 'NVDA';
+const SIGNED_IN = { ...demoDashboardData, mode: 'supabase' as const };
+const twoNames = live([
+  event({ ticker: HELD, date: '2026-12-21', title: 'Nvidia results' }),
+  event({ ticker: 'MSFT', date: '2026-12-22', title: 'Microsoft results' }),
+]);
+const blockOf = (dashboard: string) => dashboard.slice(dashboard.indexOf('CALENDAR'), dashboard.indexOf('UPCOMING CATALYSTS'));
 
 describe('the calendar block', () => {
   it('says nothing from the sample set or when there was no read, so sample dates never reach the model', () => {
@@ -105,23 +115,50 @@ describe('the calendar block', () => {
   });
 
   it('reaches the chat grounding ahead of the hand-kept catalyst list', () => {
-    const own = demoDashboardData.portfolio[0]!.symbol;
-    const dashboard = buildGrounding(demoDashboardData, TODAY, undefined, {
-      timeZone: 'Australia/Sydney',
-      calendarRead: live([event({ ticker: own, date: '2026-12-21', title: 'Results' })]),
-    });
-    expect(dashboard).toContain(`- ${own} earnings: Results on Mon 21 Dec (in 3 days; your name; source: Nasdaq, read 17 Dec 2026)`);
+    const dashboard = buildGrounding(SIGNED_IN, TODAY, undefined, { timeZone: 'Australia/Sydney', calendarRead: live([event({ ticker: HELD, date: '2026-12-21', title: 'Results' })]) });
     expect(dashboard.indexOf("CALENDAR (Lyra's stored calendar")).toBeLessThan(dashboard.indexOf('UPCOMING CATALYSTS'));
+  });
+});
+
+describe('whose names are "your names"', () => {
+  it('signed in: the account\'s own book comes first as "your name"', () => {
+    const block = blockOf(buildGrounding(SIGNED_IN, TODAY, undefined, { timeZone: 'Australia/Sydney', calendarRead: twoNames }));
+    expect(block.split('\n').slice(1, 3)).toEqual([
+      '- NVDA earnings: Nvidia results on Mon 21 Dec (in 3 days; your name; source: Nasdaq, read 17 Dec 2026)',
+      '- MSFT earnings: Microsoft results on Tue 22 Dec (in 4 days; a scanned name; source: Nasdaq, read 17 Dec 2026)',
+    ]);
+  });
+
+  it('no account, with the device book sent: its names are "your name", and the sample book never is', () => {
+    const deviceNames = deviceBookNames({ holdings: [{ symbol: 'MSFT' }], watchlist: [] } as unknown as SoloDeviceContext);
+    expect(deviceNames).toEqual(['MSFT']);
+    const block = blockOf(buildGrounding(demoDashboardData, TODAY, undefined, { timeZone: 'Australia/Sydney', calendarRead: twoNames, deviceNames }));
+    expect(block.split('\n').slice(1, 3)).toEqual([
+      '- MSFT earnings: Microsoft results on Tue 22 Dec (in 4 days; your name; source: Nasdaq, read 17 Dec 2026)',
+      '- NVDA earnings: Nvidia results on Mon 21 Dec (in 3 days; a scanned name; source: Nasdaq, read 17 Dec 2026)',
+    ]);
+  });
+
+  it('no account, no book sent: no "your names" group at all, so the demo\'s sample names are never the reader\'s', () => {
+    expect(deviceBookNames(null)).toEqual([]);
+    expect(deviceBookNames({ withheld: true, holdings: [], watchlist: [] } as unknown as SoloDeviceContext)).toEqual([]);
+    const block = blockOf(buildGrounding(demoDashboardData, TODAY, undefined, { timeZone: 'Australia/Sydney', calendarRead: twoNames }));
+    expect(block).not.toMatch(/your name|Your held and watched/);
+    expect(block).toContain('scanned names first, then market-wide dates;');
+    expect(block).toContain('- NVDA earnings: Nvidia results on Mon 21 Dec (in 3 days; a scanned name;');
+    // Read and empty: the block names only what it covered.
+    const empty = blockOf(buildGrounding(demoDashboardData, TODAY, undefined, { timeZone: 'Australia/Sydney', calendarRead: live([]) }));
+    expect(empty.split('\n')[0]).toBe("CALENDAR: Lyra's stored calendar was read just now and has nothing dated from today through Thu 31 Dec for the scanned names or the market.");
   });
 });
 
 describe('an answer about what is coming, checked against the calendar it was given', () => {
   const check = (answer: string, calendarRead: CalendarDataset) => {
-    const dashboard = buildGrounding(demoDashboardData, TODAY, undefined, { timeZone: 'Australia/Sydney', calendarRead });
+    const dashboard = buildGrounding(SIGNED_IN, TODAY, undefined, { timeZone: 'Australia/Sydney', calendarRead });
     const input = { conversation: [{ role: 'user' as const, content: "What's coming up for my stocks?" }], actionsEnabled: false, tone: '', limits: '', dashboard, card: '', deviceBook: '', history: '', docs: '' };
     return { dashboard, ...CHAT_ANSWER.check(`${answer}\nFOLLOW_UPS: What does the score mean?`, input, CHAT_ANSWER.render(input)) };
   };
-  // A scanned name the demo book neither holds nor watches.
+  // A scanned name the signed-in demo book neither holds nor watches.
   const otherName = live([event({ ticker: 'MSFT', date: '2026-12-21', title: 'Microsoft results' })]);
 
   it('keeps a true "nothing on Lyra\'s calendar in the next 14 days" when the read was empty', () => {
