@@ -10,7 +10,7 @@ export default async function CommoditiesPage() {
 
   return (
     <AppShell data={data}>
-      <div className="space-y-3 pb-28 xl:pb-6">
+      <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
         <PageHeader title="Commodities" sub="The raw materials behind the build-out" />
         <CommoditiesCard />
       </div>

@@ -1,31 +1,55 @@
 // @vitest-environment jsdom
-/** There is no commodity price feed, so the card must carry no price and must call its notes samples. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+/**
+ * Commodities as explore-commodities.html draws it. There is no commodity price feed, so the page carries
+ * no price and calls its notes samples: the render's prices are invented examples and stay out.
+ */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommoditiesCard } from '@/components/CommoditiesCard';
 import { COMMODITIES } from '@/lib/commodities';
 
+vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+
 afterEach(cleanup);
 
+const rows = () => within(screen.getByRole('list', { name: 'Materials' })).getAllByRole('listitem');
+
 describe('CommoditiesCard', () => {
-  it('lists every tracked commodity with where it comes from', () => {
+  it('shows five materials with where they come from, then every one on Show all', () => {
     render(<CommoditiesCard />);
+    expect(rows()).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${COMMODITIES.length}` }));
+    expect(rows()).toHaveLength(COMMODITIES.length);
     for (const c of COMMODITIES) {
       expect(screen.getByText(c.name)).toBeTruthy();
       expect(screen.getAllByText(c.from).length).toBeGreaterThan(0);
     }
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
   });
 
-  it('labels its notes as samples and shows no price or daily move', () => {
+  it('says the commentary is a sample and there are no prices, and shows no price or daily move', () => {
     const { container } = render(<CommoditiesCard />);
-    expect(screen.getByText('Illustrative commentary.')).toBeTruthy();
-    expect(container.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
-    expect(screen.getByText(/notes are illustrative/)).toBeTruthy();
+    const notice = screen.getByRole('status');
+    expect(within(notice).getByText('Sample commentary.')).toBeTruthy();
+    expect(within(notice).getByText('No prices yet.')).toBeTruthy();
     expect(container.textContent).not.toMatch(/\$\s?\d|[+-]\d+(\.\d+)?%/);
+  });
+
+  it('opens a material in place to its note, marked as a sample, and says when it is tied to the build-out', () => {
+    render(<CommoditiesCard />);
+    const copper = COMMODITIES.find((c) => c.name === 'Copper')!;
+    const row = rows().find((li) => li.textContent?.includes('Copper'))!;
+    const open = within(row).getByRole('button', { name: 'Copper details' });
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    expect(within(row).getByText(copper.note)).toBeTruthy();
+    expect(row.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
+    expect(within(row).getByText('Tied to the AI build-out.')).toBeTruthy();
   });
 });
 
-it('keeps indications of missing prices visible when the list is filtered', () => {
+it('narrows the list with the chips and keeps the no-prices notice in view', () => {
   render(<CommoditiesCard />);
   fireEvent.click(screen.getByRole('button', { name: 'Energy' }));
   expect(screen.getByText('Crude oil')).toBeTruthy();
@@ -34,6 +58,8 @@ it('keeps indications of missing prices visible when the list is filtered', () =
   expect(screen.getByText('Gold')).toBeTruthy();
   expect(screen.queryByText('Crude oil')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'AI build-out' }));
-  expect(screen.getAllByRole('listitem')).toHaveLength(COMMODITIES.filter((c) => c.ai).length);
-  expect(screen.getByText('Live commodity prices are unavailable.')).toBeTruthy();
+  const ai = COMMODITIES.filter((c) => c.ai).length;
+  if (ai > 5) fireEvent.click(screen.getByRole('button', { name: `Show all ${ai}` }));
+  expect(rows()).toHaveLength(ai);
+  expect(screen.getByText('No prices yet.')).toBeTruthy();
 });
