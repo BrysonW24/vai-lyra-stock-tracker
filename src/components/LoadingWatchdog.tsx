@@ -13,13 +13,17 @@ export function LoadingWatchdog() {
     return () => window.clearTimeout(timer);
   }, []);
   if (!slow) return null;
+  // As system-states.html: one line each, and the kit's one button.
   return (
-    <div role="status" className="mt-2 text-center">
-      <p className="text-sm text-ink-3">Taking longer than usual. Lyra may have just been updated.</p>
+    <div role="status" className="mt-2 grid justify-items-center gap-3 text-center">
+      <p className="text-sub text-ink-2">
+        <b className="block text-body font-semibold text-ink">Taking longer than usual.</b>{' '}
+        <span className="block">Lyra may have just been updated.</span>
+      </p>
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="mt-3 min-h-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-2 text-sm text-accent transition hover:brightness-110"
+        className="inline-flex min-h-11 items-center justify-center rounded-control bg-[image:var(--lyra-brand-gradient)] px-[16px] text-body font-semibold text-[color:var(--lyra-on-brand)] transition hover:brightness-105"
       >
         Reload
       </button>

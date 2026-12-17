@@ -9,7 +9,7 @@ import { cuesOn } from './cues';
 import { noticingOn } from './learning';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { PILOT_OPENING } from '@/lib/pilot';
-import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
+import { SIZE_TICKS, type CapTier } from '@/lib/preferences/profile';
 import type { Tally } from '@/lib/preferences/requests';
 import { CIRCLE_TOPICS, type CircleMember, type CircleTopic } from './store';
 
@@ -103,17 +103,30 @@ export const OWNER_TEXT = [
 ].join('\n');
 
 export function sizeKeyboard(selected: readonly CapTier[]): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
-  const rows = CAP_TIERS.map((tier) => [{ text: `${selected.includes(tier.id) ? '✅ ' : ''}${tier.label}`, callback_data: `cl:c:${tier.id}` }]);
+  const rows = SIZE_TICKS.map((tier) => [{ text: `${selected.includes(tier.id) ? '✅ ' : ''}${tier.label}`, callback_data: `cl:c:${tier.id}` }]);
   rows.push([{ text: 'Done', callback_data: 'cl:cd' }]);
   return { inline_keyboard: rows };
 }
 
 export function sizesLine(selected: readonly CapTier[]): string {
-  const labels = CAP_TIERS.filter((tier) => selected.includes(tier.id)).map((tier) => tier.label);
+  const labels = SIZE_TICKS.filter((tier) => selected.includes(tier.id)).map((tier) => tier.label);
   return labels.length ? labels.join(', ') : 'any size (none chosen)';
 }
 
-export const SIZES_QUESTION = `Which company sizes? Tap any, then Done.\n\n${CAP_TIERS.map((tier) => `${tier.label}: ${tier.plain}`).join('\n')}`;
+/** What a tick changes in a circle read today, said the same way everywhere. */
+export function sizesEffect(selected: readonly CapTier[]): string {
+  return selected.includes('penny')
+    ? 'your reads list the scanned shares under US$5; company sizes do not sort them yet'
+    : 'reads are not sorted by size yet';
+}
+
+/** The same, as a sentence after "Saved: ...". */
+export function savedSizesNote(selected: readonly CapTier[]): string {
+  const effect = sizesEffect(selected);
+  return `${effect.charAt(0).toUpperCase()}${effect.slice(1)}.`;
+}
+
+export const SIZES_QUESTION = `Which company sizes? Tap any, then Done.\n\n${SIZE_TICKS.map((tier) => `${tier.label}: ${tier.plain}`).join('\n')}`;
 
 // --- the rest of sign-up: names, which reads, and what was understood -------------------------------
 
@@ -147,7 +160,7 @@ export function understoodText(member: CircleMember): string {
     '📬 Your reads',
     '',
     `Following: ${topicsLine(member.topics)}`,
-    ...(member.capTiers?.length ? [`Company sizes: ${sizesLine(member.capTiers)} (reads are not sorted by size yet)`] : []),
+    ...(member.capTiers?.length ? [`Company sizes: ${sizesLine(member.capTiers)} (${sizesEffect(member.capTiers)})`] : []),
     `Your names: ${member.holdings.length ? member.holdings.join(', ') : 'none added'}`,
     `Reads: ${reads}${member.paused ? ' (paused until /resume)' : ''}`,
   ].join('\n');
@@ -164,7 +177,7 @@ export const UNDERSTOOD_KEYBOARD = {
 export function requestsText(tally: Tally): string {
   const lines = [
     ...tally.symbols.slice(0, 20).map((entry) => `${entry.symbol} - ${entry.readers}`),
-    ...tally.tiers.map((entry) => `${CAP_TIERS.find((tier) => tier.id === entry.tier)?.label ?? entry.tier} (size) - ${entry.readers}`),
+    ...tally.tiers.map((entry) => `${SIZE_TICKS.find((tier) => tier.id === entry.tier)?.label ?? entry.tier} (size) - ${entry.readers}`),
   ];
   return lines.length ? `Asked for, by number of people:\n${lines.join('\n')}` : 'Nobody has asked for more coverage yet.';
 }

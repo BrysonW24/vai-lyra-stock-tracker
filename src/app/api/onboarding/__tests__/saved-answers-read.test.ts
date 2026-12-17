@@ -81,7 +81,8 @@ describe('GET /api/onboarding: the saved alert choices', () => {
       error: null,
     };
     const alerts = (await read()).alerts as Record<string, unknown>;
-    expect(alerts).toMatchObject({ strongSetupAlerts: false, portfolioRiskAlerts: true, watchlistTriggerAlerts: false, pushEnabled: false, macroAlerts: true, dailyDigest: true, hourlyDigest: true, minSignalScore: 82, digestTime: '07:30' });
+    expect(alerts).toMatchObject({ strongSetupAlerts: false, portfolioRiskAlerts: true, watchlistTriggerAlerts: false, pushEnabled: false, macroAlerts: true, dailyDigest: true, minSignalScore: 82, digestTime: '07:30' });
+    expect(alerts).not.toHaveProperty('hourlyDigest'); // nothing sends one, so the switch is gone
   });
 
   it('leaves the key out when the read fails', async () => {

@@ -22,7 +22,8 @@ let failedThisLoad = false;
 
 /** The words every surface uses when a page's files could not be loaded (a deploy removed them, or the connection dropped - we cannot tell which, so the words are true for both). */
 export const UPDATED_TITLE = 'Lyra could not load part of this page';
-export const UPDATED_HINT = 'Lyra may have just been updated, or your connection dropped. Reload to try again.';
+// One sentence, as system-states.html draws it. The inline guard below reuses it, so change it here only.
+export const UPDATED_HINT = 'Lyra may have just been updated.';
 export const UPDATED_BUTTON = 'Reload';
 
 export function isChunkLoadError(error: unknown): boolean {

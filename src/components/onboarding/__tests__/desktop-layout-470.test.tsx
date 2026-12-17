@@ -39,7 +39,7 @@ it('keeps the desktop form track stable when a step has no visual', () => {
 it('makes every company size card the click target', () => {
   const { container } = render(<InterestChecklist value={[]} onChange={() => {}} />);
   const cards = container.querySelectorAll('label');
-  expect(cards.length).toBe(5);
+  expect(cards.length).toBe(6);
   for (const card of cards) {
     expect(card.className).toContain('min-h-[44px]');
     expect(card.querySelector('input[type="checkbox"]')?.className).toContain('h-4 w-4');

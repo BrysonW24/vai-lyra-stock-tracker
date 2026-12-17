@@ -122,7 +122,6 @@ export interface AlertPreferences {
   macroAlerts: boolean;
   themeAlerts: boolean;
   dailyDigest: boolean;
-  hourlyDigest: boolean;
   minSignalScore?: number;
   /** Local time the daily digest is delivered, "HH:MM" (24h). */
   digestTime?: string;
@@ -154,6 +153,23 @@ export interface OnboardingState {
 }
 
 // ====== DEFAULTS & CONSTANTS ======
+
+/**
+ * Row 299, founder decision "Ask them once": the five setup answers were pre-selected until
+ * v0.149.14, so a saved set equal to all five old defaults cannot be told from a real choice.
+ */
+export const OLD_PRESELECTED = {
+  experienceLevel: 'intermediate',
+  investingStyle: 'mixed',
+  primaryGoal: 'grow_portfolio',
+  preferredTimeframe: 'daily',
+  riskComfort: 'balanced',
+} as const;
+
+/** True only when all five match: one different answer shows the person chose. */
+export function matchesOldDefaults(answers: Partial<Record<keyof typeof OLD_PRESELECTED, unknown>> | undefined | null): boolean {
+  return Boolean(answers) && (Object.keys(OLD_PRESELECTED) as (keyof typeof OLD_PRESELECTED)[]).every((key) => answers![key] === OLD_PRESELECTED[key]);
+}
 
 // Nothing is pre-selected: whatever is saved here is treated as the person's own answer.
 export const DEFAULT_PROFILE: OperatorProfile = {};
@@ -187,7 +203,6 @@ export const DEFAULT_ALERTS: AlertPreferences = {
   macroAlerts: false,
   themeAlerts: true,
   dailyDigest: true,
-  hourlyDigest: false,
   minSignalScore: 75,
   digestTime: '08:00',
   telegramConnected: false,

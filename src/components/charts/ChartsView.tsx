@@ -1,5 +1,6 @@
 'use client';
 
+import { DataLabel } from '@/components/phone/DataLabel';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import type { DashboardData, SignalRow } from '@/types/scanner';
@@ -170,6 +171,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
     <div className="space-y-3">
       {noBook && emptyBook}
       {!noBook && <section className="terminal-panel space-y-3 rounded-panel p-3">
+        {data.mode === 'demo' && <DataLabel kind="example" phrase="A made-up book, to show what these charts draw" />}
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
           <p className="font-mono text-[11px] text-ink-3">

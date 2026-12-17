@@ -68,7 +68,7 @@ async function sizesFor(raw: string): Promise<NextResponse> {
     const size = sizeOf(cap, currencies[symbol], rates);
     if (size) tiers[symbol] = size;
   }
-  return NextResponse.json({ sizes, tiers }, { headers: { 'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400' } });
+  return NextResponse.json({ sizes, tiers, usdPer: rates }, { headers: { 'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400' } });
 }
 
 export async function GET(request: NextRequest) {

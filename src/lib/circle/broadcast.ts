@@ -25,7 +25,7 @@ import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { Headline, IpoListing } from '@/lib/world/news';
 import { readIdFor } from './commands';
-import { composeRead, personalise, namesBlocks, poolNoteWriter, hasOwnNote, noteInputs, ownNoteWriter, writeOwnNote, sydneyDate, type ComposedRead, type NoteWriter } from './reads';
+import { composeRead, personalise, namesBlocks, pennyHtml, poolNoteWriter, hasOwnNote, noteInputs, ownNoteWriter, writeOwnNote, sydneyDate, type ComposedRead, type NoteWriter, type ScannedPrice } from './reads';
 import { noticedNames } from './learning';
 import { budgetedWriter } from './personal-budget';
 import type { CircleMember, CircleStore, ReadKind } from './store';
@@ -40,6 +40,8 @@ export interface BroadcastIo {
   headlines: () => Promise<Headline[]>;
   ipos: () => Promise<IpoListing[]>;
   holdings: (symbols: string[]) => Promise<Array<InstrumentMove | null>>;
+  /** The scanner's latest prices, for members who ticked penny stocks; null when they cannot be read. */
+  scannedPrices?: () => Promise<ScannedPrice[] | null>;
   writer?: NoteWriter;
   /** Writes one member's own note; defaults to `writer`, then the free pool with a short deadline. */
   ownNoteWriter?: NoteWriter;
@@ -131,6 +133,10 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   if (!rehearsal) await io.store.saveLastRead(read);
   const symbols = [...new Set(recipients.flatMap((member) => [...member.holdings, ...noticedNames(member, nowMs)]))];
   const prices = symbols.length ? await io.holdings(symbols).catch(() => symbols.map(() => null)) : [];
+  // Read once, and only when somebody asked for it.
+  const wantsPenny = (member: CircleMember) => (member.capTiers ?? []).includes('penny');
+  const scanned = io.scannedPrices && recipients.some(wantsPenny) ? await io.scannedPrices().catch(() => null) : null;
+  const audUsd = snapshot.moves.find((move) => move.symbol === 'AUDUSD=X')?.last;
   const priceOf = new Map(symbols.map((symbol, index) => [symbol, prices[index] ?? null] as const));
 
   let sent = 0;
@@ -183,11 +189,12 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   for (let member of recipients) {
     const held = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
     const names = namesBlocks(held, noticedNames(member, nowMs), (symbol) => priceOf.get(symbol) ?? null);
+    const penny = io.scannedPrices && wantsPenny(member) ? pennyHtml(scanned, audUsd) : '';
     // Written only once the copy is claimed, so a retry never pays for a read already sent.
     const result = await sendOnce(`read:${readId}:${member.chatId}`, async () => {
       const note = await noteFor(member, held);
       if (note) ownNotes += 1;
-      const html = label + personalise(note ? { ...read, note } : read, member, names);
+      const html = label + personalise(note ? { ...read, note } : read, member, names, penny);
       return io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) });
     });
     if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });

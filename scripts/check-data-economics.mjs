@@ -74,6 +74,7 @@ const MONITORED = [
   // The weekly reference stock list (migration 089, applied by hand): a few thousand rows, rewritten in place.
   { table: 'reference_stocks', ageColumn: 'profiled_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'ticker type-ahead, company logos and size sorting' },
   { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 40, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },
+  { table: 'call_records', ageColumn: 'called_at', horizonDays: null, budgetMb: 2, prunedBy: 'keep', awaitingApply: true, feeds: 'the owner-only record of exit, trim and wait calls on the AI Ops page' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace
   // days ~ 371d; review_job.py). gte+asc+limit-1 returns a LATER surviving bar if pruned tighter
   // - a wrong performance %, not an error. Indicators/charts never read this table (scanner
@@ -85,10 +86,9 @@ const MONITORED = [
   // Binding reader: outcome_job LOOKBACK_DAYS=90. Caveat for any future pruning job: never
   // delete a symbol's newest row (get_previous_signal needs it for lifecycle continuity).
   { table: 'stock_signals', ageColumn: 'created_at', horizonDays: 120, budgetMb: 40, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'signal lifecycle + 90d outcome labeling window' },
-  // KEEP: nightly component_efficacy rebuild joins FULL history of scores x outcomes by design
-  // (read caps exist only to be raised). The future lever if this ever gets heavy: persist an
-  // all-time rollup, then cap raw rows at ~365d - requires changing both unbounded readers first.
-  { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'component efficacy evidence base (engine correctness) - full history by design' },
+  // KEEP: the component_efficacy rebuild that read the full history is retired (row 285). What else
+  // needs all of it has not been audited, so check every reader before setting a horizon here.
+  { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'score evidence base - full history kept until its readers are audited' },
   // Audited: ZERO readers anywhere - write-only archive. 30d kept for incident debugging only.
   { table: 'stock_indicators', ageColumn: 'created_at', horizonDays: 30, budgetMb: 10, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'nothing reads this table (audited 2026-07-18) - debugging archive only' },
   // KEEP: public track record is an ALL-TIME aggregate computed from raw rows - no persisted
@@ -104,16 +104,16 @@ const MONITORED = [
   // Audited: no code reader today (worker computes hype from fresh provider fetches). Budget
   // guard only; ~25 tiny rows/night once migration 049 is applied.
   { table: 'news_items', ageColumn: 'created_at', horizonDays: null, budgetMb: 20, prunedBy: 'none', feeds: 'no reader today (audited) - future ticker news surfaces' },
-  // KEEP: cross-session chat memory reads newest-8 per user with NO age bound - a returning
-  // user must not be a cold start. Gap-miner needs only 30d.
-  { table: 'chat_turns', ageColumn: 'created_at', horizonDays: null, budgetMb: 10, prunedBy: 'keep', feeds: 'copilot cross-session memory (age-unbounded) + gap-miner 30d (consent-gated)' },
+  // Capped by migration 112's trigger. The newest 8 are kept whatever their age (a returning user must
+  // not be a cold start), so no age horizon is counted here. Gap-miner needs only 30d.
+  { table: 'chat_turns', ageColumn: 'created_at', horizonDays: null, budgetMb: 10, prunedBy: 'trigger (migration 112)', feeds: 'copilot cross-session memory + gap-miner 30d; 200 turns and 90 days per reader, newest 8 kept (consent-gated)' },
   // KEEP: [AI-SEC-05] durable audit trail, and since v0.137.0 the content record - the text of every
   // message the workers send and its nightly review (content_judge.py reads it back). ~1 MB/month at
   // three messages and three reviews a weekday; re-ratify before pruning.
   { table: 'ai_runs', ageColumn: 'created_at', horizonDays: null, budgetMb: 25, prunedBy: 'keep', feeds: 'AI audit trail (AI-SEC-05) + the content record and its reviews (v0.137.0)' },
   // KEEP: what readers said about each message (v0.137.0) - one row per reader per message.
   { table: 'content_feedback', ageColumn: 'created_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'reader ratings, reasons and notes per message' },
-  { table: 'component_efficacy', ageColumn: 'updated_at', horizonDays: null, budgetMb: 5, prunedBy: 'nightly full rebuild (bounded)', feeds: 'engine correctness per score component/band/horizon' },
+  { table: 'component_efficacy', ageColumn: 'updated_at', horizonDays: null, budgetMb: 5, prunedBy: 'nothing writes it since row 285', feeds: 'nothing; the table waits to be dropped' },
   // Binding reader: yearly review benchmark/AUD baselines (earliest snapshot at/after Jan 1).
   { table: 'market_context_snapshots', ageColumn: 'captured_at', horizonDays: 372, budgetMb: 10, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'macro strip latest + yearly/quarterly review benchmark baselines' },
   // Emerging Winner Engine (shadow-live). predictions is the IMMUTABLE append-only ledger (a trigger

@@ -23,7 +23,7 @@ the budget/horizon gate version of it every night.
 | Retention doctrine | Every table's **benefit horizon** audited 2026-07-18 (every reader traced to its lookback, adversarially verified) - section 6. Nightly gate: `npm run check:data-economics` |
 | Biggest compute consumer | Hourly scanner: ~4.6 executed scans/day (measured), 5-8 min each, all free (public repo) |
 | AI spend ceiling | Hosted budget hard-capped at 250k tokens/day = **~US$1.13/day worst case** at gpt-5.4-mini prices; real spend ≈ $0 (BYOK-first) |
-| Dormant paid switches | Firecrawl ~US$16/mo, X API ~US$200/mo, WhatsApp templates, Supabase Pro US$25/mo - all OFF today |
+| Dormant paid switches | WhatsApp templates, Supabase Pro US$25/mo - all OFF today |
 
 ---
 
@@ -69,12 +69,11 @@ One row per external dependency. "Headroom" is how far current usage sits from t
 | **GitHub Actions** | all scheduled compute | ~3,500-4,500 min/mo (est above) | unconditionally free (public repo) | infinite while public | private repo -> ~US$12-20/mo |
 | **Sentry** | error tracking (`lyra-observability-sentry`) | near zero | Developer plan ~5k errors/mo | vast | error storm during an incident could clip the month's quota |
 | **OpenAI / Anthropic / Google** (BYOK or hosted key) | copilot (scout briefs, research summaries and paper-bot drafts use the reader's own key or the free pool only, never the hosted key, since v0.244.0) | hosted budget: 2,000 tokens/run, **250,000 tokens/day hard ceiling** (`LYRA_HOSTED_TOKENS_PER_*`); per-scope rate limits (scout_brief 6/min, paper-bot, signals 30/min...) | user's own key = user pays; hosted key = our ceiling | ceiling worst case ≈ US$1.13/day (mini) / US$0.31/day (nano) ≈ **US$7-25/mo if hammered every day**; real spend ≈ $0 | budget verdict blocks the call - template/deterministic fallback stands, nothing errors |
-| **Firecrawl** | 22 of 100 scout sources | 0 - key unset | ~500 one-time free credits | 22 sources/night would burn free credits in ~1 month -> effectively a paid switch | Hobby ~US$16/mo when we want those sources |
-| **X API** | 41 of 100 scout sources | 0 - key unset | free tier has no meaningful read access | n/a | Basic ~US$200/mo - the only expensive switch on the board |
 | **Upstash Redis** (optional) | shared cache | not provisioned - in-process fallback active | command-metered free tier | n/a | n/a |
 
-**The scout today runs on the 36 open RSS sources + 1 API source of its 100-source registry**
-(measured: 36 rss / 22 crawl / 41 x / 1 api). 63 sources stay dark until the two paid switches flip.
+**The scout reads free sources only:** 36 open RSS feeds and 1 API on a free Finnhub key (37 asked on
+the 11 Dec 2026 nightly run; some feeds refuse on a given night). The 63 sources that needed a paid
+Firecrawl key or X access were removed from the registry (row 635).
 
 ---
 
@@ -129,8 +128,6 @@ Vercel Pro / droplet the day Lyra charges users.
 | Switch | Cost | What it unlocks | Worth it when |
 |---|---|---|---|
 | `FINNHUB_API_KEY` | **$0** (free tier covers us ~100x over) | events/fundamentals/intelligence workers fetch real data nightly | immediately - it is free and currently unset |
-| `FIRECRAWL_API_KEY` | ~US$16/mo (free credits last ~1 month at 22 sources/night) | 22 crawl-only scout sources (e.g. DoD daily contracts) | when scout cards start driving decisions |
-| X API key | ~US$200/mo (Basic) | 41 voice/insider scout sources | the expensive one - only with clear signal value |
 | WhatsApp templates | per-message (Meta pricing) | business-initiated WhatsApp alerts | probably never - Telegram covers it free |
 | Hosted AI key funded higher | linear with ceiling | more copilot/brief calls per day for anonymous users | if hosted-beta usage actually hits the 250k/day ceiling |
 | Supabase Pro | US$25/mo | 8 GB disk, 250 GB egress, no pause | at the 450 MB tripwire, or first real multi-user load |
@@ -151,17 +148,18 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `stock_alerts` | 30-day price-move threshold dedupe (`recently_alerted` cooldown 24*30h) - prune younger and sent alerts re-fire | **31 days** | ~400 rows (~0.9 MB) | ~7 MB |
 | `stock_signals` | `outcome_job` LOOKBACK_DAYS=90. Caveat: any prune must keep each symbol's newest row (lifecycle continuity) | **120 days** (90 + margin) | 0 rows | ~20 MB |
 | `stock_indicators` | The reader context card (`src/lib/ai/context-card.ts`, used by chat): newest close per holding, 5 days old at most | 30 days | ~400 rows (~0.2 MB) | ~1 MB |
-| `stock_signal_scores` | Nightly `component_efficacy` rebuild reads FULL history by design (caps exist only to be raised) | **keep** | - | grows ~27 MB/yr |
+| `stock_signal_scores` | Its one full-history reader, the `component_efficacy` rebuild, is retired (row 285): what else needs the full history has not been audited since | **keep** until audited | - | grows ~27 MB/yr |
 | `signal_outcomes` | Public track record = ALL-TIME aggregate from raw rows; no persisted stand-in exists | **keep** | - | grows ~30 MB/yr |
 | `notification_events` / `deliveries` / `engagements` | Verifier REFUTED a finite horizon: findings/graph project events age-unbounded; portfolio/watchlist dedupe keys are holding-lifetime; held deliveries must live until released; engagements are the behavioral ledger | **keep** (tiny - 0.4 MB) | - | ~2-4 MB/yr |
 | `scout_items` | `/draft-vertical` chain reads the full retained window | **90 days** (already worker-enforced) | 0 (worker prunes nightly) | ~14 MB |
 | `market_context_snapshots` | Yearly review benchmark baseline (earliest snapshot at/after Jan 1) | **372 days** | 0 rows | ~20 MB |
-| `chat_turns` | Copilot cross-session memory reads newest-8 per user with NO age bound (a returning user must not be a cold start) | **keep** | - | small |
-| `person_facts` | The reader's own remembered facts, capped at 40 shown each; not read after a year, the row stays until the reader forgets it | **keep** | - | tiny |
+| `chat_turns` | Copilot cross-session memory reads newest-8 per user with NO age bound (a returning user must not be a cold start) | **200 per user and 90 days, newest 8 kept** (trigger, migration 112) | - | at most about 800 kB a user |
+| `person_facts` | The reader's own remembered facts, at most 40 unexpired each (held by migration 109); not read after a year, the row stays until the reader forgets it | **keep** | - | tiny |
 | `ai_runs` | The [AI-SEC-05] audit trail, and since v0.137.0 the content record the nightly review reads back (`content_judge.py`) - what a reader was sent is the evidence for their feedback | **keep** | - | ~12 MB/yr |
 | `content_feedback` | Readers' ratings, reasons and notes per message - the evidence the reviews are calibrated against | **keep** | - | small |
 | `ipos` | The /ipos explorer deliberately shows historical listings (full-table read) | keep | - | small |
-| `news_items`, `event_risks`, `valuation_metrics`, `hype_scores` | Zero code readers today (write-only; hype holds one row per ticker) | budget-guarded only | - | small |
+| `news_items`, `hype_scores` | Zero code readers today (write-only; hype holds one row per ticker) | budget-guarded only | - | small |
+| `event_risks`, `valuation_metrics` | The /data page shows their newest rows (row 543) | budget-guarded only | - | small |
 
 **The free-forever math.** With the audited horizons enforced, the bounded tables plateau at
 **~130 MB** and only the keep-forever learning tables still grow (~60 MB/yr, scores + outcomes
