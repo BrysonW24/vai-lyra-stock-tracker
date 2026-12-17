@@ -15,6 +15,17 @@ function day(iso: string): string {
   return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
 }
 
+/** The time in Sydney, "3:53am". */
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Australia/Sydney' }).replace(/\s/g, '').toLowerCase();
+}
+
+/** Both on one day, so the times say which came first: "from 7:54am on 15 Dec; replaced 8:54am". */
+function earlierWords(found: string, replaced: string): string {
+  if (day(found) === day(replaced)) return `Earlier finding, from ${clock(found)} on ${day(found)}; replaced ${clock(replaced)}`;
+  return `Earlier finding, from ${day(found)}; replaced ${day(replaced)}`;
+}
+
 export function StateTag({ state }: { state: FindingState }) {
   return <Tag kind={state === 'Review risk' ? 'caution' : 'info'}>{STATE_WORD[state]}</Tag>;
 }
@@ -48,7 +59,7 @@ export function FindingCard({ finding, onOpen, sample = false }: { finding: Find
         </span>
         {!sample && finding.createdAt ? (
           <span className="mt-1 block text-xs text-ink-3">
-            {finding.replacedOn ? `Earlier finding, from ${day(finding.createdAt)}; replaced ${day(finding.replacedOn)}` : `Found ${day(finding.createdAt)}`}
+            {finding.replacedOn ? earlierWords(finding.createdAt, finding.replacedOn) : `Found ${day(finding.createdAt)}`}
           </span>
         ) : null}
       </span>

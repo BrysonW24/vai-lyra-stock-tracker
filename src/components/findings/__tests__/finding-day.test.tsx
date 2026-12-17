@@ -20,6 +20,12 @@ describe('a finding card', () => {
     expect(screen.getByText('Earlier finding, from 10 Dec; replaced 14 Dec')).toBeTruthy();
   });
 
+  it('adds the times when the earlier finding and its replacement fall on one day', () => {
+    // 20:53 and 21:54 UTC on 14 Dec are 7:53am and 8:54am on 15 Dec in Sydney.
+    render(<FindingCard finding={{ ...base, createdAt: '2026-12-14T20:53:00Z', replacedOn: '2026-12-14T21:54:00Z' }} onOpen={() => {}} />);
+    expect(screen.getByText('Earlier finding, from 7:53am on 15 Dec; replaced 8:54am')).toBeTruthy();
+  });
+
   it('shows no day on an example', () => {
     render(<FindingCard finding={base} onOpen={() => {}} sample />);
     expect(screen.queryByText(/Found/)).toBeNull();
