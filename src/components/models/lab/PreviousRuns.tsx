@@ -62,14 +62,14 @@ export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => vo
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
                 <span className="text-[13px] font-semibold text-ink-title">{r.modelName}</span>
-                <span className="text-[11px] text-ink-3">{r.outcomeLabel}</span>
+                <span className="text-xs text-ink-3">{r.outcomeLabel}</span>
               </div>
-              <div className="mt-0.5 truncate text-[11px] text-ink-3">
+              <div className="mt-0.5 truncate text-xs text-ink-3">
                 {r.universeLabel} · {r.reviewed.toLocaleString('en-US')} reviewed · {r.surfaced.toLocaleString('en-US')} surfaced ·{' '}
                 <span className="font-mono">{r.version}</span>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] text-ink-dim">{timeAgo(r.at)}</span>
+            <span className="shrink-0 text-xs text-ink-dim">{timeAgo(r.at)}</span>
             <button
               type="button"
               onClick={() => onReplay(r.config)}

@@ -32,8 +32,8 @@ describe('the Expand all button (row 593)', () => {
       const classes = button.className.split(/\s+/);
       expect(classes).toContain('text-xs');
       expect(classes.some((c) => /^text-\[(9|10|11)px\]$/.test(c))).toBe(false);
-      expect(classes).toContain('min-h-[44px]');
-      expect(classes).toContain('sm:min-h-0');
+      // 44px on a phone and with touch, 28px with a mouse from md up (was 44px below sm only).
+      expect(classes).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-7', 'md:[@media(pointer:coarse)]:min-h-11']));
     }
   });
 });

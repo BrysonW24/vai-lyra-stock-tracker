@@ -36,7 +36,7 @@ export function SetupCompleteBeat({ holdMs = 2600 }: { holdMs?: number }) {
         </span>
         <div className="text-center">
           <p className="text-2xl font-semibold tracking-tight text-ink">You&apos;re all set</p>
-          <p className="mt-1.5 font-mono text-[11px] uppercase tracking-[0.24em] text-ink-3">
+          <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.24em] text-ink-3">
             Calibrating your command centre…
           </p>
         </div>

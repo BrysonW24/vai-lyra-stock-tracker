@@ -4,6 +4,7 @@ import { guardProse } from '@/lib/ai/guardrails/prose';
 import { maskPaymentCards } from '@/lib/ai/guardrails/privacy';
 import { guardWatchlistClaims, plainChips } from '@/lib/ai/watchlist-claims';
 import { guardStrongSetupClaims } from '@/lib/ai/strong-setup-claims';
+import { checkBreadth, plainHyphens } from '@/lib/ai/breadth';
 import { datedCatalystAnswer, removeSampleClaims } from '@/lib/ai/scan-basis';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
@@ -212,7 +213,8 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     return { system: maskPaymentCards(system).text, prompt: maskPaymentCards(`${history}\nLyra:`).text };
   },
   check(text, input, rendered) {
-    const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled, readerSymbols(input));
+    // A plain hyphen for every hyphen-like sign first, so "‑4.1%" is checked as -4.1% by every figure check below.
+    const { answer, suggestions, action } = parseChatReply(plainHyphens(text), input.actionsEnabled, readerSymbols(input));
     // The same doctrine the agent and GenUI paths enforce mechanically. The allow-set is every
     // numeral in what the model actually saw (system context + the screened history, so the
     // reader's own figures are echoable). Fabricated-figure sentences are stripped; advice and
@@ -226,6 +228,8 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     const honest = removeSampleClaims(plain.text, rendered.system);
     // The catalyst list is kept by hand: an answer that uses it says so, and never says nothing is coming.
     const dated = datedCatalystAnswer(honest.text, rendered.system);
+    // "All 62 names rose" against a read of 43 up and 17 down: code puts the read's own count in its place.
+    const breadth = checkBreadth(dated.text, rendered.system);
     if (!guarded.ok) {
       return {
         status: 'refused',
@@ -237,8 +241,8 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     }
     return {
       status: 'ok',
-      value: { text: dated.text, suggestions: plainChips(suggestions), action },
-      audited: dated.text,
+      value: { text: breadth.text, suggestions: plainChips(suggestions), action },
+      audited: breadth.text,
       flags: [
         ...guarded.verdict.warnings,
         ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
@@ -247,6 +251,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
         ...(honest.removed ? ['stripped:sample_claim'] : []),
         ...(dated.noted ? ['catalyst_list_dated'] : []),
         ...(dated.corrected ? ['catalyst_nothing_coming'] : []),
+        ...(breadth.corrected ? ['breadth_corrected'] : []),
         ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],

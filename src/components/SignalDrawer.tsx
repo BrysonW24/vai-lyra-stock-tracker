@@ -188,14 +188,14 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
       <Link
         href={`/tickers/${signal.symbol}?view=setup`}
         prefetch={false}
-        className="inline-flex items-center gap-1.5 rounded-cell border border-blue-deep bg-blue-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-pending transition hover:bg-blue-deep/30"
+        className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1.5 rounded-cell border border-blue-deep bg-blue-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-pending transition hover:bg-blue-deep/30"
       >
         <LineChart size={13} /> Full setup chart
       </Link>
       <Link
         href={`/tickers/${signal.symbol}`}
         prefetch={false}
-        className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink"
+        className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink"
       >
         Open {signal.symbol} <ArrowUpRight size={12} />
       </Link>

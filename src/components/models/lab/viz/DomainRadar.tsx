@@ -13,6 +13,8 @@ import { shortDomain, scoreColor } from './scale';
 
 const R = 92; // outer radius
 const CENTER = 118; // svg is 236x236 viewBox to leave room for labels
+// Room either side for the side labels at 13 units (12px drawn at size 220); without it they were cut off.
+const SIDE = 50;
 
 function point(angle: number, radius: number): [number, number] {
   return [CENTER + radius * Math.cos(angle), CENTER + radius * Math.sin(angle)];
@@ -50,7 +52,7 @@ export function DomainRadar({
   const stroke = scoreColor(meanCovered || 0);
 
   return (
-    <svg viewBox="0 0 236 236" width={size} height={size} role="img" aria-label="10-domain radar" className="mx-auto block">
+    <svg viewBox={`${-SIDE} 0 ${236 + 2 * SIDE} 236`} width={Math.round((size * (236 + 2 * SIDE)) / 236)} height={size} role="img" aria-label="10-domain radar" className="mx-auto block">
       {/* Grid rings */}
       {rings.map((r) => (
         <polygon
@@ -91,7 +93,7 @@ export function DomainRadar({
               y={ly}
               textAnchor={anchor as 'start' | 'middle' | 'end'}
               dominantBaseline="middle"
-              fontSize={9}
+              fontSize={13}
               className={isFocus ? 'fill-blue-info' : covered ? 'fill-ink-3' : 'fill-ink-dim'}
               fontWeight={isFocus ? 700 : 400}
             >
