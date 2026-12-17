@@ -13,8 +13,8 @@ describe('SupplyChainGraph', () => {
   it('opens on the first theme with its falsifier and every node scored', () => {
     render(<SupplyChainGraph />);
     expect(screen.getByText(first.falsifier)).toBeTruthy();
-    expect(screen.getAllByText('Demand').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Upstream / bottleneck').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Tier 1').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Upstream / bottleneck')).toBeNull();
     expect(screen.getAllByTitle('Bottleneck score')).toHaveLength(getNodesForTheme(first.slug).length);
   });
 
@@ -36,11 +36,15 @@ it('switches the phone map and its evidence together', () => {
 });
 
 it('opens on the tightest link, names its companies, and opens another link on a tap', () => {
-  render(<SupplyChainGraph initialSlug={first.slug} />);
+  const { container } = render(<SupplyChainGraph initialSlug={first.slug} />);
   const nodes = getNodesForTheme(first.slug);
   const tightest = nodes.reduce((a, b) => (b.bottleneck > a.bottleneck ? b : a));
   expect(screen.getByText('Tightest link')).toBeTruthy();
-  expect(screen.getByText('What would break this')).toBeTruthy();
+  expect(screen.getByText('What would break the whole chain')).toBeTruthy();
+  expect(screen.getAllByText(/set by hand in June 2026/).length).toBeGreaterThan(1);
+  expect(container.textContent).toContain('Written research, not a live feed');
+  for (const link of container.querySelectorAll('a')) expect(link.getAttribute('href') ?? '').not.toMatch(/\/ticker\//);
+  expect(container.querySelector('a[href^="/tickers/"]')).toBeTruthy();
   const other = nodes.find((n) => n.id !== tightest.id)!;
   fireEvent.click(screen.getByRole('button', { name: new RegExp(other.name) }));
   expect(screen.getByRole('button', { name: new RegExp(other.name) }).getAttribute('aria-pressed')).toBe('true');

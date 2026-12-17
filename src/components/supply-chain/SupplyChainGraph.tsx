@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { SampleNote } from '@/components/SampleNote';
 import { GroupLabel, HeadlineFigure, ListCard, SourceLine, TickerRow } from '@/components/ScreenKit';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { getNodesForTheme, getThemeCompanies, getThemes, type ExposureType } from '@/lib/world-radar';
@@ -18,11 +19,12 @@ const SUPPLY_CHAIN_TERMS: HelpTerm[] = [
 
 const EXPOSURE_WORD: Record<ExposureType, string> = { direct: 'Direct', supplier: 'Supplier', 'second-order': 'Second-order' };
 
-function tierLabel(index: number, total: number): string {
-  if (index === 0) return 'Demand';
-  if (index === total - 1) return 'Upstream / bottleneck';
+/** Every link is "Tier N": which one is the tightest is the score's to say, not its place in the chain. */
+function tierLabel(index: number): string {
   return `Tier ${index + 1}`;
 }
+
+const SET_BY_HAND = 'Out of 100, set by hand in June 2026';
 
 /**
  * Supply-chain graph - the thesis -> bottleneck -> company map the doc calls the most
@@ -40,7 +42,7 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
   const nodes = getNodesForTheme(theme.slug);
   const companies = getThemeCompanies(theme.slug);
   const layers = [...new Set(nodes.map((n) => n.layer))].sort((a, b) => a - b);
-  const ordered = layers.flatMap((layer) => nodes.filter((n) => n.layer === layer).map((node) => ({ node, tier: tierLabel(layers.indexOf(layer), layers.length) })));
+  const ordered = layers.flatMap((layer) => nodes.filter((n) => n.layer === layer).map((node) => ({ node, tier: tierLabel(layers.indexOf(layer)) })));
   const tightest = nodes.reduce<(typeof nodes)[number] | undefined>((best, n) => (!best || n.bottleneck > best.bottleneck ? n : best), undefined);
   // The tightest link is open until the reader picks another; a theme change falls back to its own tightest.
   const opened = ordered.find(({ node }) => node.id === openId) ?? ordered.find(({ node }) => node.id === tightest?.id);
@@ -85,11 +87,14 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
 
       <div className="space-y-1">
         <GroupLabel>{`${theme.emoji} ${theme.name}`}</GroupLabel>
-        {tightest && <HeadlineFigure label="Tightest link" value={String(tightest.bottleneck)} note={`${tightest.name} - out of 100`} />}
+        {tightest && <HeadlineFigure label="Tightest link" value={String(tightest.bottleneck)} note={`${tightest.name} - ${SET_BY_HAND}`} />}
       </div>
 
       <div className="space-y-1">
         <GroupLabel>From demand down to the bottleneck</GroupLabel>
+        <SampleNote label="Written research, not a live feed">
+          The supply chains and the companies in them were written up to June 2026.
+        </SampleNote>
         <ul className="space-y-1" aria-label="Links in this chain">
           {ordered.map(({ node, tier }) => {
             const isTightest = node.id === tightest?.id;
@@ -120,22 +125,31 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
       {opened && (
         <div className="space-y-2">
           <GroupLabel>{opened.node.name}</GroupLabel>
-          <HeadlineFigure label="Tightness" value={String(opened.node.bottleneck)} note={`Out of 100 - ${opened.tier}`} />
+          <HeadlineFigure label="Tightness" value={String(opened.node.bottleneck)} note={`${SET_BY_HAND} - ${opened.tier}${opened.node.id === tightest?.id ? ', the tightest link in this chain' : ''}`} />
           {openedCompanies.length > 0 && (
             <ListCard label="Companies at this link">
               {openedCompanies.map((c) => (
                 <li key={c.symbol}>
-                  <TickerRow symbol={c.symbol} company={c.name} sub={EXPOSURE_WORD[c.exposure]} href={`/ticker/${c.symbol}`} prefetch={false} />
+                  <TickerRow symbol={c.symbol} company={c.name} sub={EXPOSURE_WORD[c.exposure]} href={`/tickers/${c.symbol}`} prefetch={false} />
                 </li>
               ))}
             </ListCard>
           )}
-          <div>
-            <GroupLabel>What would break this</GroupLabel>
-            <p className="mt-1 text-body text-ink-2">{theme.falsifier}</p>
-          </div>
+          {opened.node.risks.length > 0 && (
+            <div>
+              <GroupLabel>What would break this link</GroupLabel>
+              <ul className="mt-1 space-y-1">
+                {opened.node.risks.map((risk) => <li key={risk} className="text-body text-ink-2">{risk}</li>)}
+              </ul>
+            </div>
+          )}
         </div>
       )}
+
+      <div>
+        <GroupLabel>What would break the whole chain</GroupLabel>
+        <p className="mt-1 text-body text-ink-2">{theme.falsifier}</p>
+      </div>
 
       <details className="rounded-cell border border-line bg-panel px-3 py-2">
         <summary className="min-h-11 cursor-pointer py-2 text-body font-medium text-ink">The thesis</summary>
