@@ -28,7 +28,8 @@ export type FindingState =
  * (the keys) never change.
  */
 export const STATE_WORD: Record<FindingState, string> = {
-  Monitor: 'Watching',
+  // Nobody has reviewed it yet. "Watching" read as if a name were on the watchlist, even with an empty one.
+  Monitor: 'Not reviewed',
   'Watchlist candidate': 'Watchlist candidate',
   'Deep research candidate': 'Research candidate',
   'Paper-bot research queue': 'Queued for practice',

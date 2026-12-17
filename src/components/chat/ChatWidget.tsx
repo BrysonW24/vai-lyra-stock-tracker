@@ -18,7 +18,7 @@ import { tradeCurrency } from '@/lib/symbols';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
 import { Sentences } from '@/components/Sentences';
-import { AnswerCard, NextSteps } from '@/components/ScreenKitCards';
+import { AnswerCard, NextSteps, type NextStep } from '@/components/ScreenKitCards';
 import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
@@ -35,10 +35,14 @@ import { whoAnswers } from '@/lib/ai/who-answers';
 import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { isTypedPair } from '@/lib/trading/trade-intent';
+import { explicitlyAsked, offerText } from '@/lib/ai/action-offer';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
   symbol: string;
+  /** The card's name row: company and industry, and the scan's score (null: not scored). */
+  company?: string;
+  score?: number | null;
   side?: 'buy';
   notional?: number;
   typedShares?: number;
@@ -103,6 +107,18 @@ interface AnswerRow {
   company?: string;
   score: number;
 }
+
+/** The Do and Go steps the chat route built by code for an answer. */
+interface CodeNext {
+  doStep?: { type: 'add_watchlist'; symbol: string; label: string };
+  goStep?: { label: string; href: string };
+}
+
+/*
+ * No "Sample data" tag on answers: no answer is built from sample data. The chat route answers nothing
+ * in demo mode (provider_unavailable) and drops every sample row before grounding, figures-only
+ * replies included, so there is nothing for the tag to mark.
+ */
 
 interface ChatMessage {
   commandGuide?: boolean;
@@ -283,6 +299,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   /** Undos running now, by message index: a second tap must not replace the first one's message. */
   const runningUndos = useRef(new Set<number>());
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  // The Do and Go steps code built for the newest answer (never the model's): see codeSteps in the chat route.
+  const [codeNext, setCodeNext] = useState<CodeNext>({});
   /** A page the last answer points to (a chat reply cannot turn a path into a link). */
   const [nextLink, setNextLink] = useState<{ href: string; label: string } | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
@@ -302,6 +320,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const newChat = () => {
     setMessages([]);
     setSuggestions([]);
+    setCodeNext({});
+    setNextLink(null);
     setInput('');
     setStatus('idle');
     setErrorReason(null);
@@ -397,6 +417,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     setMessages(next);
     if (!keepDraft) setInput('');
     setSuggestions([]);
+    setCodeNext({});
+    setNextLink(null);
     setStatus('sending');
     setErrorReason(null);
     try {
@@ -437,6 +459,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         figuresOnly?: boolean;
         answeredBy?: string;
         guide?: string;
+        doStep?: CodeNext['doStep'];
+        goStep?: CodeNext['goStep'];
       };
       if (data.ok && data.text) {
         const action =
@@ -463,6 +487,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           },
         ]);
         setSuggestions(Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : []);
+        setCodeNext({
+          ...(data.doStep?.type === 'add_watchlist' ? { doStep: data.doStep } : {}),
+          ...(data.goStep?.href?.startsWith('/tickers/') ? { goStep: data.goStep } : {}),
+        });
         setNextLink(data.link && data.link.href.startsWith('/') ? data.link : null);
         setStatus('idle');
       } else {
@@ -625,6 +653,39 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
 
   // One gradient control at a time: the newest open confirm card's Confirm, otherwise Send.
   const openCard = messages.reduce((at, m, i) => (m.action && (m.actionStatus === 'proposed' || m.actionStatus === 'running') ? i : at), -1);
+
+  /**
+   * A Do step is the reader's own sentence ("Add NVDA to my watchlist"): tapping it says it, and the
+   * card is offered in the app's words, under the same guard a typed request meets. Nothing changes
+   * until Confirm. The name row comes from the answer the step was built from.
+   */
+  const offerDo = (step: NonNullable<CodeNext['doStep']>) => {
+    const action = { type: step.type, symbol: step.symbol };
+    if (!explicitlyAsked(step.label, action)) return;
+    const row = [...messages].reverse().find((m) => m.rows?.length)?.rows?.find((r) => r.symbol === step.symbol);
+    setSuggestions([]);
+    setCodeNext({});
+    setNextLink(null);
+    setMessages((m) => [
+      ...m,
+      { role: 'user', content: step.label },
+      { role: 'assistant', content: offerText(action), action: { ...action, company: row?.company, score: row?.score ?? null }, actionStatus: 'proposed' },
+    ]);
+  };
+  // Up to three, in the render's order: Ask, then Do (or a second Ask), then Go. A Do step is left out
+  // while a card is open, and on Solo when this device already watches the name.
+  const doStep = codeNext.doStep && openCard < 0 && !(soloMode && loadLocalWatchlist().some((item) => item.symbol === codeNext.doStep?.symbol))
+    ? codeNext.doStep
+    : undefined;
+  // A page the reply points to wins: it is the one step that helps (Set your currency on a declined trade).
+  const goStep = nextLink ?? codeNext.goStep;
+  const asks: NextStep[] = suggestions.map((label) => ({ kind: 'ask', label, onClick: () => void send(label) }));
+  const nextSteps = [
+    asks[0],
+    doStep ? ({ kind: 'do', label: doStep.label, icon: Star, onClick: () => offerDo(doStep) } satisfies NextStep) : asks[1],
+    // Go: the page the reply points to, else the name's page.
+    goStep ? ({ kind: 'go', label: goStep.label, icon: ArrowUpRight, href: goStep.href } satisfies NextStep) : doStep ? asks[1] : asks[2],
+  ].filter((step): step is NextStep => Boolean(step));
 
   // The shared daily allowance is spent. Free-pool readers never reach this: the chat route answers
   // them with the engine's own figures instead. Both allowances come back at 00:00 UTC.
@@ -811,7 +872,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         : trade && priceDraft > 100_000_000 ? 'Enter a price of at most $100,000,000.' : undefined;
     return (
       <div className={`${panelClass} grid gap-2.5 !border-line-strong p-3.5`}>
-        <p className="text-base font-semibold text-ink">{symbol}</p>
+        {/* The name row: logo, ticker, company and industry, and the scan's score, or "no score yet". */}
+        <ul data-card-name>
+          {typeof action.score === 'number' && Number.isFinite(action.score) ? (
+            <TickerRow symbol={symbol} company={action.company} score={action.score} word={false} />
+          ) : (
+            <TickerRow symbol={symbol} company={action.company} note={<span className="block text-xs text-ink-3">no score yet</span>} />
+          )}
+        </ul>
         <GroupLabel>{ACTION_LABEL[type]}</GroupLabel>
         {asksFigures && (
           <div className="grid grid-cols-2 gap-2">
@@ -1038,10 +1106,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   </div>
                 ))}
 
-              {status === 'idle' && messages.length > 0 && (suggestions.length > 0 || nextLink) && (
+              {status === 'idle' && messages.length > 0 && nextSteps.length > 0 && (
                 <div className="space-y-2">
                   <GroupLabel>Next</GroupLabel>
-                  <NextSteps steps={[...suggestions.map((label) => ({ kind: 'ask' as const, label, onClick: () => void send(label) })), ...(nextLink ? [{ kind: 'go' as const, label: nextLink.label, href: nextLink.href }] : [])]} />
+                  <NextSteps steps={nextSteps} />
                 </div>
               )}
             </div>

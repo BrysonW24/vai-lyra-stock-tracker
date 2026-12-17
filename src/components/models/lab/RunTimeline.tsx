@@ -200,7 +200,7 @@ export function RunTimeline({
             timer describe a staged REPLAY of the completed pipeline, never live execution
             time (2026-08-11 audit). */}
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-ink-title">Model execution</h2>
+          <h2 className="text-sm font-semibold text-ink-title">{run.summary.illustrative ? 'Run · sample set' : 'Model execution'}</h2>
           {idle ? (
             <span className="rounded-full bg-ink/10 px-2 py-0.5 text-[10px] font-medium text-ink-3">Idle</span>
           ) : finished ? (
@@ -233,6 +233,7 @@ export function RunTimeline({
             stage={stage}
             state={states[i]}
             last={i === run.stages.length - 1}
+            n={i + 1}
             open={allLogsOpen || open === stage.id}
             onToggle={() => setOpen((cur) => (cur === stage.id ? null : stage.id))}
           />
@@ -292,12 +293,14 @@ function StageRow({
   stage,
   state,
   last,
+  n,
   open,
   onToggle,
 }: {
   stage: RunStage;
   state: StageState;
   last: boolean;
+  n: number;
   open: boolean;
   onToggle: () => void;
 }) {
@@ -336,7 +339,7 @@ function StageRow({
           <StageDot state={state} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{stage.label}</span>
+          <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{n} {stage.label}</span>
           <span
             id={statusId}
             className={`block text-[10px] ${

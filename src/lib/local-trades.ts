@@ -62,7 +62,7 @@ import {
   type LocalHolding,
 } from './local-portfolio';
 import { tradeCurrency } from './symbols';
-import { formatCurrency, formatSessionDay } from './format';
+import { formatCurrency, formatSessionDay, formatShares } from './format';
 import {
   loadOnboardingSummary,
   saveOnboardingSummary,
@@ -534,9 +534,9 @@ const keep = (notes: string[]): RestorePlan => ({ apply: () => true, notes });
 
 const NOTHING_CHANGED = 'Nothing was changed.';
 
-/** A buy cannot come off a holding with fewer shares than it bought. */
-const fewerShares = (symbol: string): RestorePlan => ({
-  refuse: [`You now hold fewer ${symbol} shares than this trade bought, so Lyra can't undo it.`, NOTHING_CHANGED],
+/** A buy cannot come off a holding with fewer shares than it bought: both counts are said. */
+const fewerShares = (symbol: string, held: number, bought: number): RestorePlan => ({
+  refuse: [`You hold ${formatShares(held)} ${symbol} and this trade bought ${formatShares(bought)}.`, "Lyra can't undo it.", NOTHING_CHANGED],
 });
 
 /** The holding with only the trade's own shares taken off, or removed when exactly none are left. */
@@ -544,7 +544,7 @@ function takeShares(log: LocalTradeLog, now: LocalHolding, why: string[]): Resto
   const shares = Math.abs(log.quantity_delta);
   const left = now.quantity - shares;
   if (left < -1e-9) {
-    return fewerShares(log.symbol);
+    return fewerShares(log.symbol, now.quantity, shares);
   }
   if (left <= 1e-9) {
     return { apply: () => removeLocalHolding(log.symbol), notes: [...why, `That left no ${log.symbol} shares, so Lyra removed ${log.symbol}.`] };
@@ -600,7 +600,7 @@ function workedBack(log: LocalTradeLog, existing: LocalHolding | null, why: stri
     const shares = Math.abs(log.quantity_delta);
     const q1 = existing.quantity - shares;
     if (q1 < -1e-9) {
-      return fewerShares(log.symbol);
+      return fewerShares(log.symbol, existing.quantity, shares);
     }
     if (q1 <= 1e-9) {
       return { apply: () => removeLocalHolding(log.symbol), notes: [`${why}, so Lyra removed ${log.symbol}: if you held it before this trade, add those shares back on Portfolio.`] };
@@ -641,6 +641,25 @@ function cashCurrencyChanged(log: LocalTradeLog): string | null {
  * Undo a locally-logged trade. Mirrors the server rule: only the newest APPLIED row for
  * that symbol may be undone, so positions unwind in reverse order.
  */
+/**
+ * What an undo would do to the holding, for the confirm sheet to say before anything changes:
+ * `whole` while the holding is exactly as the trade left it (it goes back as it was), `shares` once
+ * the reader has changed it (only the trade's own shares move), `unknown` when Lyra cannot tell.
+ */
+export function undoReach(log: LocalTradeLog): 'whole' | 'shares' | 'unknown' {
+  const copies = storedCopies(log);
+  if (!copies) return 'unknown';
+  const now = loadLocalHoldings().find((h) => h.symbol === log.symbol) ?? null;
+  if (sameHolding(now, copies.after)) return 'whole';
+  return now ? 'shares' : 'unknown';
+}
+
+/** The sentences an undo would be refused with, worked out by the same plan the undo runs, or null. */
+export function undoRefusal(log: LocalTradeLog): string[] | null {
+  const plan = planRestore(log);
+  return 'refuse' in plan ? plan.refuse.filter((line) => line !== NOTHING_CHANGED) : null;
+}
+
 export function undoLocalTradeLog(id: string): { ok: boolean; error?: string; note?: string } {
   const logs = loadLocalTradeLogs();
   const target = logs.find((t) => t.id === id);

@@ -38,13 +38,16 @@ export function LogTradeForm({
   onLogged,
   names = {},
   onBusy,
+  symbol: startSymbol = '',
 }: {
   onLogged?: (result: { id: string; message: string }) => void;
   names?: Record<string, string>;
   onBusy?: (busy: boolean) => void;
+  /** The ticker to start with, as when Portfolio's opened holding asks to log a trade in it. */
+  symbol?: string;
 }) {
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
-  const [symbol, setSymbol] = useState('');
+  const [symbol, setSymbol] = useState(startSymbol);
   const [shares, setShares] = useState('');
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);

@@ -173,6 +173,34 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     };
   }, []);
   const emojiInputRef = useRef<HTMLInputElement>(null);
+  // What the reader changed in this box. A save sends only these, so editing a name never rewrites the
+  // saved currency (the device's own default is AUD, whatever the account holds).
+  const touched = useRef(new Set<'displayName' | 'email' | 'baseCurrency'>());
+  // The currency saved on the account: read from the same place the Account list reads. 'unreadable' means
+  // it could not be read, and then none is sent.
+  const [savedCurrency, setSavedCurrency] = useState<'reading' | 'unreadable' | 'none' | string>('none');
+  useEffect(() => {
+    if (signedIn !== true) return;
+    let live = true;
+    setSavedCurrency('reading');
+    fetch('/api/account', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { account?: { profile?: { base_currency?: string | null } | null } } | null) => {
+        if (!live) return;
+        if (!body?.account) return setSavedCurrency('unreadable');
+        const code = body.account.profile?.base_currency;
+        if (code && /^[A-Z]{3}$/.test(code)) {
+          setSavedCurrency(code);
+          if (!touched.current.has('baseCurrency')) setProfile((now) => ({ ...now, baseCurrency: code }));
+        } else {
+          setSavedCurrency('none');
+        }
+      })
+      .catch(() => live && setSavedCurrency('unreadable'));
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     setProfile(loadProfile());
@@ -255,11 +283,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     }
     // Also sync to backend if Supabase is configured (non-blocking, resilient to errors).
     if (isSupabaseConfigured()) {
+      // Only what the reader changed goes to the account. The region is a label for this device, never a timezone.
       syncAccountProfile({
-        displayName: profile.displayName,
-        email: profile.email,
-        baseCurrency: profile.baseCurrency,
-        timezone: profile.region,
+        ...(touched.current.has('displayName') ? { displayName: profile.displayName } : {}),
+        ...(touched.current.has('email') ? { email: profile.email } : {}),
+        ...(touched.current.has('baseCurrency') && savedCurrency !== 'unreadable' ? { baseCurrency: profile.baseCurrency } : {}),
       }).catch(() => {
         // Silently fail - localStorage save already happened.
       });
@@ -361,6 +389,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 placeholder="e.g. Sam"
                 maxLength={NAME_MAX}
                 onChange={(event) => {
+                  touched.current.add('displayName');
                   setProfile({ ...profile, displayName: event.target.value });
                   setProfileProblems((current) => ({ ...current, name: null }));
                 }}
@@ -379,6 +408,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 value={profile.email}
                 placeholder="you@example.com"
                 onChange={(event) => {
+                  touched.current.add('email');
                   setProfile({ ...profile, email: event.target.value });
                   setProfileProblems((current) => ({ ...current, email: null }));
                 }}
@@ -393,12 +423,17 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                   id="acct-currency"
                   className={inputClass}
                   value={profile.baseCurrency}
-                  onChange={(event) => setProfile({ ...profile, baseCurrency: event.target.value })}
+                  disabled={savedCurrency === 'unreadable'}
+                  onChange={(event) => {
+                    touched.current.add('baseCurrency');
+                    setProfile({ ...profile, baseCurrency: event.target.value });
+                  }}
                 >
                   {CURRENCIES.map((code) => (
                     <option key={code} value={code} className="bg-panel">{code}</option>
                   ))}
                 </select>
+                {savedCurrency === 'unreadable' ? <p className="mt-1 text-xs text-ink-3" role="status">Your saved currency could not be read, so it is left as it is.</p> : null}
               </div>
               <div>
                 <label className={labelClass} htmlFor="acct-region">Region</label>

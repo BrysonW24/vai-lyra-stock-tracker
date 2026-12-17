@@ -38,7 +38,7 @@ const CORPUS: EvidenceItem[] = (() => {
   for (const n of SUPPLY_CHAIN_NODES) {
     items.push({ id: `node:${n.id}`, text: `${n.name} (${n.theme} supply chain, bottleneck ${n.bottleneck}/100, scarcity ${n.scarcity}/100): ${n.whyItMatters}` });
   }
-  // No IPO lines: the bundled listings are samples. A follow-up can add the live ipos table (offer price and date only).
+  // No IPO lines here: the bundled listings are samples. The stored table is added by the tool runtime (ai/ipo-facts.ts).
   for (const f of FINANCE_FACTS) {
     items.push({ id: `fact:${f.id}`, text: `${f.term}: ${f.body}` });
   }

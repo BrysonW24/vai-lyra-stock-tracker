@@ -5,6 +5,8 @@
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
 import { currencyOf, isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } from '@/lib/portfolio-totals';
+import { ipoGrounding } from '@/lib/ai/ipo-facts';
+import type { IpoDataset } from '@/lib/ipos-live';
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
@@ -24,7 +26,7 @@ import { companyChainPosition } from '@/lib/value-chain';
 import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
 import { byScoreDesc, isKnown, knownScores, scorePhrase, scoreText } from '@/lib/score-words';
 // Listings are not read here: the bundled IPO file is a sample, and a hand-typed price must never reach the AI as "now".
-// A follow-up can read the live ipos table (offer price and date only, no "now" without a dated quote).
+// Listings reach the AI through ipo-facts.ts (the stored table only), not from the bundled file.
 
 /**
  * Editorial thematic context for the user's OWN symbols - a static join over the already-compiled
@@ -327,6 +329,7 @@ export function buildGrounding(
     closeSetups = null,
     fundMoves = [],
     fundStatus = 'read',
+    ipoRead = null,
   }: {
     cardOwnsBook?: boolean;
     screen?: string | null;
@@ -335,6 +338,8 @@ export function buildGrounding(
     soloMode?: boolean;
     /** Solo only: the strong setups at the last close, the list Solo's Updates shows (solo-read.ts). */
     closeSetups?: CloseSetups | null;
+    /** The stored listings, read the way /ipos reads them. Null or a sample says nothing: sample listings never reach the AI. */
+    ipoRead?: IpoDataset | null;
     /** Positions from stored SEC filings. Without them the grounding makes no claim about fund backing. */
     fundMoves?: StoredFundMove[];
     /** Whether those filings could be read: 'failed' and 'not-connected' mean fund backing is unknown, not absent. */
@@ -458,6 +463,8 @@ export function buildGrounding(
   ];
   const thematic = buildThematicContext(symbols);
   if (thematic) lines.push(thematic);
+  const listings = ipoGrounding(ipoRead);
+  if (listings) lines.push(listings);
 
   // Flagship signals are first-class to the AI: the same lifecycle + backing + value-chain the
   // /small-caps surface shows, grounded off the live scanner scores, plus the cross-signal
