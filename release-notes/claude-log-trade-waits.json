@@ -1,0 +1,8 @@
+{
+  "title": "Log trade waits when a buy is more than your saved cash",
+  "highlights": [
+    "When the trade form already says a buy is more than the cash you have saved in Lyra, Log trade now waits and points to that line as the reason.",
+    "It stays in reach of the keyboard and screen readers, and tapping it logs nothing.",
+    "No saved cash, or no exchange rate to read, still lets a trade be logged as before."
+  ]
+}
