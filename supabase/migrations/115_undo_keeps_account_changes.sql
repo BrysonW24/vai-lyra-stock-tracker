@@ -6,7 +6,9 @@
 -- log_buy_trade now also keeps the lot's figures as the buy left it (after_*). undo_trade_log locks the
 -- lot row and:
 --   - puts the lot's figures back exactly (093's restore) only while they still equal the after copy.
---     Notes do not count: a lot whose notes alone changed is unchanged, and keeps the reader's notes;
+--     Notes do not count: a lot whose notes alone changed is unchanged. The buy writes its own line
+--     into the notes, so notes still as the buy left them go back to what they were before it, and
+--     notes the reader rewrote since are kept;
 --   - when the reader changed a figure since, takes off only the trade's own shares and keeps the
 --     reader's average, fee, day and notes, with a note saying so;
 --   - when the trade's lot is inactive or gone but another active lot of the symbol exists (an import
@@ -27,6 +29,8 @@ alter table public.user_trade_logs add column if not exists after_quantity numer
 alter table public.user_trade_logs add column if not exists after_average_buy_price numeric;
 alter table public.user_trade_logs add column if not exists after_brokerage_fee numeric;
 alter table public.user_trade_logs add column if not exists after_purchase_date date;
+alter table public.user_trade_logs add column if not exists previous_notes text;
+alter table public.user_trade_logs add column if not exists after_notes text;
 
 create or replace function public.log_buy_trade(
   p_symbol text,
@@ -63,6 +67,7 @@ declare
   v_day date := coalesce(p_traded_on, current_date);
   v_previous_fee numeric;
   v_previous_date date;
+  v_previous_notes text;
   v_after record;
 begin
   if v_user is null then
@@ -109,7 +114,7 @@ begin
     raise exception 'Not enough available cash. You have %.', round(v_cash, 2);
   end if;
 
-  select id, quantity, average_buy_price, brokerage_fee, purchase_date
+  select id, quantity, average_buy_price, brokerage_fee, purchase_date, notes
     into v_position
     from public.portfolio_positions
     where user_id = v_user
@@ -124,6 +129,7 @@ begin
     v_previous_average := v_position.average_buy_price;
     v_previous_fee := v_position.brokerage_fee;
     v_previous_date := v_position.purchase_date;
+    v_previous_notes := v_position.notes;
     v_new_quantity := round(coalesce(v_previous_quantity, 0) + p_quantity_delta, 6);
     v_new_average := case
       when coalesce(v_previous_quantity, 0) > 0 and v_previous_average is not null
@@ -144,7 +150,7 @@ begin
           updated_at = now()
       where id = v_position.id
         and user_id = v_user
-      returning id, quantity, average_buy_price, brokerage_fee, purchase_date into v_after;
+      returning id, quantity, average_buy_price, brokerage_fee, purchase_date, notes into v_after;
     v_position_id := v_after.id;
   else
     insert into public.portfolio_positions (
@@ -154,7 +160,7 @@ begin
       v_user, v_symbol, round(p_quantity_delta, 6), round(p_fill_price, 4), v_fee, v_currency, v_day,
       'Created from chat trade log on ' || v_today::text, true
     )
-    returning id, quantity, average_buy_price, brokerage_fee, purchase_date into v_after;
+    returning id, quantity, average_buy_price, brokerage_fee, purchase_date, notes into v_after;
     v_position_id := v_after.id;
   end if;
 
@@ -167,15 +173,15 @@ begin
   insert into public.user_trade_logs (
     user_id, portfolio_position_id, symbol, side, notional_value, quantity_delta, fill_price,
     cash_delta, previous_cash_available, previous_quantity, previous_average_buy_price, currency, source, raw_text,
-    fee, traded_on, previous_brokerage_fee, previous_purchase_date,
-    after_quantity, after_average_buy_price, after_brokerage_fee, after_purchase_date
+    fee, traded_on, previous_brokerage_fee, previous_purchase_date, previous_notes,
+    after_quantity, after_average_buy_price, after_brokerage_fee, after_purchase_date, after_notes
   )
   values (
     v_user, v_position_id, v_symbol, 'buy', round(p_notional, 4), round(p_quantity_delta, 6), round(p_fill_price, 4),
     -round(p_notional + v_fee, 4), v_cash, v_previous_quantity, v_previous_average, v_currency,
     nullif(trim(coalesce(p_source, 'chat')), ''), p_raw_text,
-    v_fee, v_day, v_previous_fee, v_previous_date,
-    v_after.quantity, v_after.average_buy_price, v_after.brokerage_fee, v_after.purchase_date
+    v_fee, v_day, v_previous_fee, v_previous_date, v_previous_notes,
+    v_after.quantity, v_after.average_buy_price, v_after.brokerage_fee, v_after.purchase_date, v_after.notes
   )
   returning id into v_log_id;
 
@@ -252,7 +258,7 @@ begin
   end if;
 
   -- The lot is read and changed under its row lock, so nothing can change it between the check and the write.
-  select id, quantity, average_buy_price, brokerage_fee, purchase_date, is_active
+  select id, quantity, average_buy_price, brokerage_fee, purchase_date, notes, is_active
     into v_pos
     from public.portfolio_positions
     where id = v_log.portfolio_position_id
@@ -263,7 +269,7 @@ begin
   if not v_lot_found then
     -- The trade's lot is closed or gone. An import replaces lots, so an active lot of the symbol is the
     -- reader's holding now: the changed rule applies to it.
-    select id, quantity, average_buy_price, brokerage_fee, purchase_date, is_active
+    select id, quantity, average_buy_price, brokerage_fee, purchase_date, notes, is_active
       into v_pos
       from public.portfolio_positions
       where user_id = v_user
@@ -284,8 +290,9 @@ begin
     and v_pos.average_buy_price is not distinct from v_log.after_average_buy_price
     and coalesce(v_pos.brokerage_fee, 0) = coalesce(v_log.after_brokerage_fee, 0)
     and v_pos.purchase_date is not distinct from v_log.after_purchase_date then
-    -- Every figure is still as the buy left it (notes do not count): put the figures back exactly and
-    -- leave the reader's notes as they are.
+    -- Every figure is still as the buy left it (notes do not count): put the figures back exactly. The
+    -- buy wrote its own line into the notes, so notes still as it left them go back to what they were
+    -- before it; notes the reader rewrote since stay.
     if v_log.previous_quantity is null or v_log.previous_quantity <= 0 then
       update public.portfolio_positions
         set is_active = false,
@@ -299,6 +306,7 @@ begin
             -- A lot with no fee before the buy (NULL) goes back to 0, not left carrying this buy's fee.
             brokerage_fee = coalesce(v_log.previous_brokerage_fee, 0),
             purchase_date = v_log.previous_purchase_date,
+            notes = case when v_pos.notes is not distinct from v_log.after_notes then v_log.previous_notes else v_pos.notes end,
             is_active = true,
             updated_at = now()
         where id = v_pos.id

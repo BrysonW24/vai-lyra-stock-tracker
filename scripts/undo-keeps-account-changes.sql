@@ -107,7 +107,8 @@ do $$ declare note text; begin
   if (pg_temp.lot('UKGONE')).is_active then raise exception 'a removed lot was brought back'; end if;
 end $$;
 
--- 4. Three buys undone in a row: each finds the lot as its buy left it, and the lot goes back exactly.
+-- 4. Three buys undone in a row: each finds the lot as its buy left it, and the lot goes back exactly,
+-- notes included: each buy wrote its own line into them, and each undo puts back the line before it.
 do $$ declare r jsonb; begin
   r := public.log_buy_trade('UKCHAIN', 500, 5, 100, 'chat', null, 'USD', 3, date '2026-12-01');
   insert into uk_ids values ('c1', (r->>'id')::uuid);
