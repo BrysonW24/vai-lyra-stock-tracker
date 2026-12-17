@@ -11,6 +11,7 @@
  * Research software - events time research, they are never buy/sell instructions.
  */
 import type { SignalRow } from '@/types/scanner';
+import { isKnown } from '@/lib/score-words';
 
 /* -------------------------------------------------------------- thresholds */
 
@@ -132,7 +133,8 @@ export interface SignalEvent {
   pinnedUntil: string;
   /** Frozen at detection - the story baseline. */
   closeAtDetection: number;
-  scoreAtDetection: number;
+  /** null when the name had no score at detection. */
+  scoreAtDetection: number | null;
   rsiAtDetection: number;
   histAtDetection: number;
 }
@@ -144,7 +146,8 @@ export interface SignalEventStory extends SignalEvent {
   hoursRemaining: number;
   /** Momentum since the event - the "story" of the stock after the trigger. */
   priceMovePct: number;
-  scoreMove: number;
+  /** null when either score is missing: no score move is known, never a 0. */
+  scoreMove: number | null;
   /** Is the move since detection confirming the event's read? */
   confirming: boolean;
 }
@@ -208,7 +211,7 @@ export function buildEventStories(events: SignalEvent[], signals: SignalRow[], n
       const current = bySymbol.get(event.symbol);
       const priceMovePct =
         current && event.closeAtDetection > 0 ? ((current.close - event.closeAtDetection) / event.closeAtDetection) * 100 : 0;
-      const scoreMove = current ? current.score - event.scoreAtDetection : 0;
+      const scoreMove = current && isKnown(current.score) && isKnown(event.scoreAtDetection) ? current.score - event.scoreAtDetection : null;
       const ageMs = Math.max(0, now.getTime() - new Date(event.detectedAt).getTime());
       const remainingMs = Math.max(0, new Date(event.pinnedUntil).getTime() - now.getTime());
       const confirming = BULLISH.includes(event.type)

@@ -727,7 +727,7 @@ Oversold Bounce
 Trend Continuation
 Breakout Watch
 Overextended Risk
-Earnings Caution
+High score, flat momentum
 High Hype / Low Technical Confirmation
 ```
 

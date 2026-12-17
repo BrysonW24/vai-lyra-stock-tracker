@@ -4,6 +4,7 @@ import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligen
 import { companyChainPosition, traceThemeChain } from '@/lib/value-chain';
 import { getNode, getTheme, getThemes, scoreThemeCompanies, type ScoredCompany, type SupplyChainNode } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
+import { knownScores } from '@/lib/score-words';
 
 /**
  * What the Small Caps screens show (mockups/explore-small-caps.html): one ranked list of the small and
@@ -71,7 +72,7 @@ export function themeChipLabel(slug: string, name: string): string {
 
 /** Scan scores by symbol, from real rows only: a sample row is not a market reading and never counts. */
 export function marketMomentum(signals: SignalRow[]): Record<string, number> {
-  return Object.fromEntries(signals.filter((signal) => !signal.sample).map((signal) => [signal.symbol, signal.score]));
+  return knownScores(signals.filter((signal) => !signal.sample));
 }
 
 function smallCompanies(momentum: Record<string, number>): ScoredCompany[] {

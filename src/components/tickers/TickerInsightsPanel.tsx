@@ -9,6 +9,7 @@ import type { CalendarEvent } from '@/lib/calendar';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { formatNumber, formatSignedNumber, formatVolumeRatio, relativeTime } from '@/lib/format';
 import { TAP_INLINE } from '@/lib/tap';
+import { isKnown } from '@/lib/score-words';
 
 const SENTIMENT_DOT: Record<Sentiment, string> = {
   positive: 'bg-positive',
@@ -25,12 +26,17 @@ const SENTIMENT_TEXT: Record<Sentiment, string> = {
 /** Deterministic one-line read of where momentum sits - no opinion, no advice. */
 function momentumRead(s: SignalRow): string {
   const parts: string[] = [];
+  // A first scan has nothing to climb or slip from, and only a real 0 change is "no change".
   parts.push(
-    s.scoreDelta > 0
-      ? `Score climbing ${formatSignedNumber(s.scoreDelta, 0)}`
-      : s.scoreDelta < 0
-        ? `Score slipping ${formatSignedNumber(s.scoreDelta, 0)}`
-        : 'Score flat',
+    !isKnown(s.score)
+      ? 'No score yet'
+      : !isKnown(s.scoreDelta)
+        ? 'Score on its first scan'
+        : s.scoreDelta > 0
+          ? `Score climbing ${formatSignedNumber(s.scoreDelta, 0)}`
+          : s.scoreDelta < 0
+            ? `Score slipping ${formatSignedNumber(s.scoreDelta, 0)}`
+            : 'Score with no change',
   );
   parts.push(s.histDelta > 0 ? 'MACD turning up' : s.histDelta < 0 ? 'MACD fading' : 'MACD flat');
   parts.push(
