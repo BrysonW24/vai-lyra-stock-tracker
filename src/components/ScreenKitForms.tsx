@@ -452,6 +452,11 @@ const FOCUS_ROW =
 type ChoiceListProps<T extends string> = {
   /** The question, for a screen reader: the sheet or page shows it as its title. */
   label: string;
+  /**
+   * The id of a heading already on screen that asks the question. The list takes its name from that
+   * heading instead of a hidden legend, so the question is not read twice.
+   */
+  labelledBy?: string;
   choices: Choice<T>[];
   /**
    * How the chosen one shows. `tag`: a green "On" at its end, on 52px rows, as in a settings list.
@@ -475,7 +480,7 @@ type ChoiceListProps<T extends string> = {
  * a `terminal-panel rounded-card overflow-hidden` card; `check` lines sit in a padded sheet.
  */
 export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
-  const { label, choices, mark = 'tag', tagWord = 'On' } = props;
+  const { label, labelledBy, choices, mark = 'tag', tagWord = 'On' } = props;
   const name = useId();
   const chosen = (value: T) => (props.multiple ? props.value.includes(value) : props.value === value);
   const choose = (value: T) => {
@@ -488,8 +493,8 @@ export function ChoiceList<T extends string>(props: ChoiceListProps<T>) {
   const tile = mark === 'tile';
   const size = tile ? 'min-h-[52px] h-full rounded-cell px-2 py-1.5' : mark === 'check' ? 'min-h-11' : mark === 'pick' ? 'min-h-[56px] px-[16px] py-[8px]' : 'min-h-[52px] px-[16px] py-[6px]';
   return (
-    <fieldset className="min-w-0">
-      <legend className="sr-only">{label}</legend>
+    <fieldset className="min-w-0" aria-labelledby={labelledBy}>
+      {labelledBy ? null : <legend className="sr-only">{label}</legend>}
       <ul className={tile ? 'grid grid-cols-2 gap-2' : undefined}>
         {choices.map((choice, index) => {
           const on = chosen(choice.value);

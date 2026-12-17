@@ -1,6 +1,6 @@
 'use client';
 
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { dayLabel } from '@/lib/local-day';
 import { BookOpen } from 'lucide-react';
 import { Action, IconTile, Tag, TextAction } from '@/components/ScreenKit';
@@ -36,26 +36,28 @@ interface TradeLog {
   traded_on?: string;
   /** A brokerage fee the reader typed; already inside cash_delta. */
   fee?: number;
-  /** What the trade was priced in. Null on rows from before migration 027, which were USD. */
+  /** What the trade was priced in. Null on rows from before migration 027: the live database holds no account trade logs, so none is read as dollars. */
   currency?: string | null;
   /** Device trades: what the trade moved the saved cash by, in the cash's currency, and the rate used. Null = left alone. */
   cash_moved?: number | null;
   cash_currency?: string;
   fx_rate?: number;
   fx_session?: string;
+  /** Device trades: why the saved cash was left alone, as a phrase. */
+  cash_why?: string;
 }
 
 /** Under the cash figure: the converted amount and its rate, or that the cash was left alone. */
 function cashLine(log: TradeLog, currency: string): string | null {
-  if (log.cash_moved === null) return 'Your saved cash was not changed';
+  if (log.cash_moved === null) return log.cash_why ? `Your saved cash was not changed, since ${log.cash_why}` : 'Your saved cash was not changed';
   if (typeof log.cash_moved !== 'number' || !log.cash_currency || log.cash_currency === currency || !log.fx_rate) return null;
   const day = formatSessionDay(log.fx_session);
   return `${formatCurrency(Math.abs(log.cash_moved), log.cash_currency)} of your cash, at ${rateWords(log.fx_rate)} ${log.cash_currency} per ${currency}${day ? `, ${day}` : ''}`;
 }
 
-/** A device trade with no saved currency takes its ticker's; an account row with none is from before USD was recorded. */
+/** A trade with no saved currency takes its listing's (.AX is AUD, a plain US symbol USD); any other name is 'unknown' and its amounts show as plain numbers. */
 function currencyOfTrade(log: TradeLog): string {
-  return log.currency ?? (log.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? currencyForSymbol(log.symbol) : 'USD');
+  return tradeCurrency(log.symbol, log.currency);
 }
 
 function tradeAmount(amount: number, code: string): string {
@@ -162,7 +164,9 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
           return;
         }
         await load();
-        setReversed({ id, symbol });
+        // Migration 115: undo says when it kept a lot the reader changed since, or did not bring back a removed one.
+        const note = typeof data.data?.note === 'string' ? data.data.note : undefined;
+        setReversed({ id, symbol, note });
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Undo failed.');
       } finally {

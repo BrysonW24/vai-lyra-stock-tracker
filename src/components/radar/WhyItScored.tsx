@@ -7,6 +7,8 @@ import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { MIN_SAMPLE_FOR_CONFIDENCE, WIN_THRESHOLD_PCT, dateWithAge, type TrackRecordGroup } from '@/lib/track-record';
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
+import { FIRST_SCAN, isKnown, NO_CHANGE } from '@/lib/score-words';
+import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /** The track record as the opened name needs it: read once, on the first name opened. */
 export type StatusRecord =
@@ -42,11 +44,18 @@ const FACTOR: Record<keyof ScoreBreakdown, { name: string; reading: (signal: Sig
   volumeScore: { name: 'Volume against usual', reading: (s) => formatVolumeRatio(s.volumeRatio) },
 };
 
-function changeWords(signal: SignalRow): string {
-  if (signal.previousScoreUnknown) return 'first scan';
+/**
+ * The score's change against what it was read against: the previous trading day for a daily read
+ * (always on Solo, which has no scan), the last scan for a stored hourly scan. A sample row compares
+ * nothing, so it gets no change words: the example label above says its figures are made up.
+ */
+function changeWords(signal: SignalRow, solo: boolean): string | null {
+  const since = sinceRead(signal, solo);
+  if (!since) return null;
+  if (!isKnown(signal.scoreDelta)) return FIRST_SCAN;
   const step = Math.round(signal.scoreDelta);
-  if (step === 0) return 'no change since the last scan';
-  return `${step > 0 ? 'up' : 'down'} ${Math.abs(step)} since the last scan`;
+  if (step === 0) return `${NO_CHANGE} ${since}`;
+  return `${step > 0 ? 'up' : 'down'} ${Math.abs(step)} ${since}`;
 }
 
 /**
@@ -54,8 +63,10 @@ function changeWords(signal: SignalRow): string {
  * (a part missing, or parts from another read than the score) is not drawn as the score's breakdown.
  */
 export function partsAddUp(signal: SignalRow): boolean {
-  if (signal.scoreUnknown || signal.breakdownUnknown) return false;
-  const sum = buildScoreBreakdown(signal.scoreBreakdown).reduce((total, part) => total + part.value, 0);
+  if (!isKnown(signal.score)) return false;
+  const parts = buildScoreBreakdown(signal.scoreBreakdown);
+  if (parts.some((part) => part.value === null)) return false;
+  const sum = parts.reduce((total, part) => total + (part.value ?? 0), 0);
   return Math.abs(Math.min(100, sum) - signal.score) <= 0.5;
 }
 
@@ -138,16 +149,16 @@ export function WhyItScored({
   return (
     <>
       {example ? <DataLabel kind="example" phrase="Made-up figures, not today's scan." /> : null}
-      {signal.scoreUnknown ? (
+      {!isKnown(signal.score) ? (
         <HeadlineFigure label="Score, out of 100" value="No score yet" note={STATUS_WORD[signal.status]} />
       ) : (
         <HeadlineFigure
           label="Score, out of 100"
           value={String(signal.score)}
-          note={`${STATUS_WORD[signal.status]} · ${changeWords(signal)}`}
+          note={[STATUS_WORD[signal.status], changeWords(signal, solo)].filter(Boolean).join(' · ')}
         />
       )}
-      {signal.scoreUnknown ? null : (
+      {!isKnown(signal.score) ? null : (
         <>
           <GroupLabel>What it scored on</GroupLabel>
           {breakdown ? (

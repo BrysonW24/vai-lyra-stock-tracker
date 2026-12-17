@@ -20,8 +20,9 @@ export default async function TodayPage() {
       <TodayView
         data={data}
         profile={{
-          baseCurrency: constraints?.baseCurrency ?? 'USD',
-          cash: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : 0,
+          baseCurrency: constraints?.baseCurrency ?? null,
+          // Cash in no known currency is left out, not counted as dollars.
+          cash: constraints?.baseCurrency && typeof constraints.cashAvailable === 'number' ? constraints.cashAvailable : 0,
           monthlyContribution: constraints?.monthlyContribution ?? null,
           targetAmount: constraints?.goalTargetAmount ?? null,
           primaryGoal: constraints?.primaryGoal ?? null,

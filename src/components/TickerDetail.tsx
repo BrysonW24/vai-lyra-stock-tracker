@@ -24,6 +24,7 @@ import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, macdWord, priceNote, priceText, readNotice, scoreDrivers, scoreRead, scoreText } from '@/lib/ticker-screen';
+import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 /**
  * The ticker page, drawn to its render (mockups/ticker.html, approved 13 Dec 2026): who, the price, the two
@@ -169,10 +170,10 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
           15 Dec 2026): Save and Share, the chart, news and earnings, outcomes, filings and research. The setup
           read, its lists and More detail stay with them until their own move is ruled. */}
       <div className="flex flex-wrap items-center gap-2" data-testid="ticker-save-share">
-        <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
+        <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score ?? undefined} price={signal.close} />
         <ShareButton
           title={`${signal.symbol} on Lyra`}
-          text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, score ${signal.score}`}
+          text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, ${isKnown(signal.score) ? `score ${signal.score}` : NO_SCORE_YET}`}
           url={`/tickers/${encodeURIComponent(signal.symbol)}`}
         />
       </div>
@@ -201,7 +202,7 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
         <div className="mt-3 space-y-3">
           {/* The score in words, moved here from under the symbol: the render's score card shows the number and its tag. */}
           <p className="max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
-            Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. {signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
+            {isKnown(signal.score) ? `Score ${signal.score} out of 100, ${SCORE_BAND_CLAUSE[signal.status]}.` : 'No score yet.'} {signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
           </p>
           {/* Row 525's link to the original quote page, moved here from the top of the page with the price tile. */}
           {signal.sample !== true && <SourceLink name="Yahoo Finance" href={yahooQuoteUrl(signal.symbol)} readAt={signal.lastUpdated} />}
@@ -228,7 +229,7 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
                     <span className="inline-flex items-center gap-1 text-ink-3">Score <FigureSource id="A04" label="the score" asOf={signal.lastUpdated} sample={signal.sample === true} /></span>
                     <span className="inline-flex items-center justify-end gap-1 text-right text-ink-title">
                       {score === '-' ? '-' : `${score}/100`}
-                      {score === '-' ? null : <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span>}
+                      {score === '-' ? null : <span className={toneClass(signal.scoreDelta)}>{changeText(signal.scoreDelta, signal.score)}</span>}
                       <SignalFigureSource id="A25" signal={signal} solo={solo} />
                     </span>
                     <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>

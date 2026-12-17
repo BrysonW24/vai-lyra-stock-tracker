@@ -5,6 +5,7 @@ import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { locationBandWord, macdBandWord, rsiBandWord, volumeBandWord } from '@/lib/reading-words';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { ScoreBar } from '@/components/visual/SharedVisuals';
+import { isKnown } from '@/lib/score-words';
 
 /**
  * Setup read - the decision panel that replaced the fabricated 7-bar "score history"
@@ -74,7 +75,7 @@ export function SetupScorecard({ signal, solo = false }: { signal: SignalRow; so
       />
 
       <p className="border-t border-line pt-2 text-xs leading-snug text-ink-dim">
-        Five factors, scored server-side and summed to the {signal.score}. A high score means beaten-down and turning up,
+        {isKnown(signal.score) ? `Five factors, scored server-side and summed to the ${signal.score}.` : 'No score yet, so no factor is summed.'} A high score means beaten-down and turning up,
         not breaking out. Research only, never advice.
       </p>
       <TrackRecordLink />

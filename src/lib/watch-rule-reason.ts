@@ -1,6 +1,7 @@
 import { formatCurrency } from '@/lib/format';
 import { currencyForSymbol } from '@/lib/symbols';
 import type { WatchlistRow } from '@/types/scanner';
+import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 /**
  * The user's own rule, stated first: the price against their level, then the score against their
@@ -18,6 +19,10 @@ export function watchRuleReason(item: WatchlistRow): string | null {
         ? `Price ${formatCurrency(item.currentPrice, currency)} is ${formatCurrency(gap, currency)} above your ${formatCurrency(item.targetBuyZone, currency)}.`
         : `Price ${formatCurrency(item.currentPrice, currency)} is at or under your ${formatCurrency(item.targetBuyZone, currency)}.`,
     );
+  }
+  if (!isKnown(item.signalScore)) {
+    parts.push(`${item.symbol} has ${NO_SCORE_YET}, so the score gate is not checked.`);
+    return parts.join(' ');
   }
   const short = item.targetSignalScore - item.signalScore;
   parts.push(

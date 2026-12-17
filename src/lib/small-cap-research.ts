@@ -9,6 +9,7 @@ import {
   type ThemeCompany,
 } from '@/lib/world-radar';
 import type { SignalRow } from '@/types/scanner';
+import { isKnown, knownScores } from '@/lib/score-words';
 
 export type SmallCapSourceTier = 'official-primary' | 'market-data' | 'news-alt' | 'social-risk';
 
@@ -179,7 +180,8 @@ function buyerVolumeScore(signal?: SignalRow): number {
 }
 
 function technicalScore(signal?: SignalRow): number {
-  if (!signal) return 50;
+  // No signal, or a name with no score yet, stands in as neutral, as a missing name always has.
+  if (!signal || !isKnown(signal.score)) return 50;
   // A real RSI of 0 is a reading; only a missing one stands in as neutral (row 516, C6).
   const rsi = measuredOr(signal.rsi, 50);
   const rsiComponent = rsi >= 40 && rsi <= 65 ? 12 : rsi > 78 ? -10 : 0;
@@ -278,7 +280,7 @@ function buildCandidate(company: ScoredCompany, signal?: SignalRow): SmallCapRes
 
 export function buildSmallCapResearchBackend(signals: SignalRow[]): SmallCapResearchBackend {
   const signalsBySymbol = signalBySymbol(signals);
-  const momentumBySymbol = Object.fromEntries(signals.map((signal) => [signal.symbol, signal.score]));
+  const momentumBySymbol = knownScores(signals);
   const scored = scoreThemeCompanies(undefined, momentumBySymbol).filter(
     (company) => company.sizeBucket === 'small' || company.sizeBucket === 'micro',
   );

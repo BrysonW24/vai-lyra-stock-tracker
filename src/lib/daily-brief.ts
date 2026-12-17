@@ -2,6 +2,7 @@ import { bookOf } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatPercent, formatSessionDay, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
+import { byScoreDesc, changeText, isKnown } from '@/lib/score-words';
 
 /**
  * Daily Brief - a plain-English synthesis of today's scan.
@@ -55,8 +56,9 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const signals = data.signals.filter((signal) => !signal.sample);
   const strongSetups = signals
     .filter((signal) => signal.status === 'strong_setup')
-    .sort((a, b) => b.score - a.score);
-  const topSetup = strongSetups[0] ?? [...signals].sort((a, b) => b.score - a.score)[0];
+    .sort(byScoreDesc);
+  // Only a name with a score can lead: a scoreless row is never named at "0/100".
+  const topSetup = [...strongSetups, ...[...signals].sort(byScoreDesc)].find((signal) => isKnown(signal.score));
 
   const holdings = data.portfolio;
   const book = bookOf(data);
@@ -67,7 +69,7 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
     ? `${setupCount} strong setup${setupCount > 1 ? 's' : ''} on the radar`
     : 'No strong setups on the radar right now';
   const bookClause = Number.isFinite(book.pnlPct) && !book.holdings.some((h) => h.splitCheck)
-    ? ` · your ${book.note ? `priced ${book.currency} holdings are` : book.gainNote ? 'holdings with a cost saved are' : 'book is'} ${formatSignedPercent(book.pnlPct)} unrealised`
+    ? ` · your ${book.note ? (book.currency ? `priced ${book.currency} holdings are` : 'priced holdings are') : book.gainNote ? 'holdings with a cost saved are' : 'book is'} ${formatSignedPercent(book.pnlPct)} unrealised`
     : '';
   const headline = `${setupClause}${bookClause}.`;
 
@@ -95,16 +97,18 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
     lines.push({
       label: 'Lead setup',
       // Names the session it read where the read knows it, so Home and /updates can be checked against each other (row 639).
-      text: `${topSetup.symbol} leads at ${topSetup.score}/100 (${formatSignedNumber(topSetup.scoreDelta, 0)}) - ${statusLabel(topSetup.status).toLowerCase()}${formatSessionDay(topSetup.scoredDay) ? `, on the ${formatSessionDay(topSetup.scoredDay)} close` : ''}.`,
-      tone: topSetup.scoreDelta >= 0 ? 'pos' : 'neg',
+      text: `${topSetup.symbol} leads at ${topSetup.score}/100 (${changeText(topSetup.scoreDelta, topSetup.score)}) - ${statusLabel(topSetup.status).toLowerCase()}${formatSessionDay(topSetup.scoredDay) ? `, on the ${formatSessionDay(topSetup.scoredDay)} close` : ''}.`,
+      tone: !isKnown(topSetup.scoreDelta) ? 'neutral' : topSetup.scoreDelta >= 0 ? 'pos' : 'neg',
       symbol: topSetup.symbol,
     });
   }
 
   // Biggest mover in the book
   if (holdings.length > 0) {
-    const mover = [...holdings].sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))[0];
-    if (mover && mover.scoreDelta !== 0) {
+    // A first scan has no change to report, so it is never the book's mover.
+    const moved = holdings.flatMap((h) => (isKnown(h.scoreDelta) && Math.round(h.scoreDelta) !== 0 ? [{ ...h, scoreDelta: h.scoreDelta }] : []));
+    const mover = moved.sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))[0];
+    if (mover) {
       const rising = mover.scoreDelta > 0;
       lines.push({
         label: 'Your book',
