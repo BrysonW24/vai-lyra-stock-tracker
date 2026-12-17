@@ -46,7 +46,7 @@ export function readMoney(typed: string): { ok: true; text: string; value: numbe
 
 const CURRENCY_SIGN: Record<string, string> = { GBP: '£', EUR: '€' };
 
-const labelClass = 'text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3';
+const labelClass = 'text-xs font-semibold uppercase tracking-[0.14em] text-ink-3';
 const moneyInputClass =
   'h-11 lg:h-8 w-full rounded-cell border border-line-strong bg-panel pl-16 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
 
@@ -228,7 +228,7 @@ export function CapitalContextForm(props: CapitalContextFormProps) {
 
   return (
     <div data-setup-form className="space-y-2.5">
-      <p className="text-[11px] leading-snug text-ink-2">Optional - these personalise your portfolio simulations.</p>
+      <p className="text-xs leading-snug text-ink-2">Optional - these personalise your portfolio simulations.</p>
 
       {/* 2-up grid: fills the horizontal space and halves the vertical footprint. */}
       <div className="grid gap-2.5 md:grid-cols-2">

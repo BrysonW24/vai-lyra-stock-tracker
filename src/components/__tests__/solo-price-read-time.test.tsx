@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 
-import { MetricStrip } from '@/components/MetricStrip';
 import { TickerDetail } from '@/components/TickerDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 import { applyLiveSignals } from '@/lib/live-signals';
@@ -58,14 +57,11 @@ describe('Solo ticker page', () => {
   });
 });
 
-describe('Solo home tile', () => {
-  it('shows when prices were read instead of the sample run', () => {
+describe('Solo dashboard builder', () => {
+  it('dates the run by when prices were read, not the sample run', () => {
     const data = buildSoloMarketDashboard(demoDashboardData, [read, { ...sample, sample: true }]);
     expect(data.latestRun.finishedAt).toBe(read.lastUpdated);
     expect(data.latestRun.tickersScanned).toBe(1); // the sample row was not read
-    const html = renderToStaticMarkup(<MetricStrip data={data} soloMode />);
-    expect(html).toContain('Prices read');
-    expect(html).not.toMatch(/Hourly|US tech universe|months ago/);
   });
 });
 
@@ -121,12 +117,6 @@ describe('source to screen: ticker freshness and outcome wording', () => {
     const html = renderToStaticMarkup(<OutcomeHistoryPanel signalType="momentum_recovery_v1" signalStatus="watchlist_setup" />);
     expect(html).toContain('/track-record');
     expect(html).not.toMatch(/no live backtest|Illustrative/i);
-  });
-
-  it('the cadence tile does not call the scores hourly', () => {
-    const data = { ...demoDashboardData, mode: 'supabase' as const };
-    const html = renderToStaticMarkup(<MetricStrip data={data} />);
-    expect(html).not.toMatch(/Hourly · market hrs/);
   });
 });
 

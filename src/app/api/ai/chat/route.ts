@@ -13,6 +13,7 @@ import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
 import { namedIn, nextSteps, rowsNote } from '@/lib/ai/next-steps';
+import { isStrongSetup } from '@/lib/strong-setups';
 import { deviceBookNames, sanitiseSoloContext } from '@/lib/ai/solo-context';
 import { readerInterests } from '@/lib/ai/reader-interests';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
@@ -114,21 +115,34 @@ function answerRows(
   const signals = new Map(data.signals.filter((row) => !row.sample).map((row) => [row.symbol, row]));
   const strong = new Map(close?.strong.map((row) => [row.symbol, row.score]));
   const groups = groupsBySymbol(data.tickers ?? []);
-  const names = namedIn(text, new Set([...signals.keys(), ...strong.keys()]));
-  const scored = names.flatMap((symbol) => {
-    const signal = signals.get(symbol);
-    const score = strong.get(symbol) ?? signal?.score;
-    if (score == null || !Number.isFinite(score) || score < 0 || score > 100) return [];
-    const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
-    return [{ symbol, company: companyLine(name === symbol ? null : name, groups[symbol]), score }];
+  // Every name the read covers counts as named, so none is given without a row or a word on where it is.
+  const names = namedIn(text, new Set([...signals.keys(), ...strong.keys(), ...(close?.covered ?? [])]));
+  // Strong setups first (Solo's close is the authority there, the scan's status elsewhere), then watch setups, then the rest; each by score.
+  const rank = (symbol: string) => {
+    const status = signals.get(symbol)?.status;
+    if (strong.has(symbol) || (!close && isStrongSetup(status))) return 0;
+    return status === 'watchlist_setup' ? 1 : 2;
+  };
+  const scored = names
+    .flatMap((symbol) => {
+      const signal = signals.get(symbol);
+      const score = strong.get(symbol) ?? signal?.score;
+      if (score == null || !Number.isFinite(score) || score < 0 || score > 100) return [];
+      const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
+      return [{ symbol, company: companyLine(name === symbol ? null : name, groups[symbol]), score, rank: rank(symbol) }];
+    })
+    .sort((a, b) => a.rank - b.rank || b.score - a.score || a.symbol.localeCompare(b.symbol));
+  const rows = scored.slice(0, ROW_LIMIT).map(({ symbol, company, score }) => ({ symbol, company, score }));
+  const over = scored.slice(ROW_LIMIT);
+  // A name the text gives with no row is covered by one line in code's words: never a name with no row and no word.
+  const note = rowsNote({
+    shown: rows.length,
+    strongOver: over.filter((row) => row.rank === 0).map((row) => row.symbol),
+    otherOver: over.filter((row) => row.rank !== 0).map((row) => row.symbol),
+    unscored: names.filter((symbol) => !scored.some((row) => row.symbol === symbol)),
+    // Radar lists the scan's own names; on Solo that is not every name in the read.
+    restOnRadar: [...over.filter((row) => row.rank !== 0).map((row) => row.symbol), ...names.filter((symbol) => !scored.some((row) => row.symbol === symbol))].every((symbol) => signals.has(symbol)),
   });
-  const rows = scored.slice(0, ROW_LIMIT);
-  // A name the text gives with no row says why, in code's words: never a name in the text with no row and no reason.
-  const note = rowsNote(
-    scored.slice(ROW_LIMIT).map((row) => row.symbol),
-    names.filter((symbol) => !scored.some((row) => row.symbol === symbol)),
-    rows.length,
-  );
   return { text: note ? `${text}\n\n${note}` : text, ...(rows.length ? { rows } : {}) };
 }
 
@@ -257,9 +271,9 @@ export async function POST(request: NextRequest) {
     }
 
     // What can be tapped next: chosen by code from the reader's own names and subjects, never by the model.
-    const stepsAfter = async (scanned: string[], options: { general?: boolean; card?: Awaited<ReturnType<typeof loadReaderCard>> } = {}) => {
+    const stepsAfter = async (scanned: string[], options: { general?: boolean; card?: Awaited<ReturnType<typeof loadReaderCard>>; answered?: string } = {}) => {
       const interests = await readerInterests({ authenticated, soloContext, ...(options.card !== undefined ? { card: options.card } : {}) });
-      const steps = nextSteps({ ...interests, scanned, general: options.general, asked: messages.filter((m) => m.role === 'user').map((m) => m.content) });
+      const steps = nextSteps({ ...interests, scanned, general: options.general, answered: options.answered, asked: messages.filter((m) => m.role === 'user').map((m) => m.content) });
       return { suggestions: steps.map((step) => step.text), nextSteps: steps };
     };
 
@@ -278,7 +292,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         ...named,
-        ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false })),
+        ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false, answered: named.text })),
         // The same Do and Go as a model's reply: a figures-only answer names stocks too.
         ...codeSteps(named.rows, watching, Boolean(agentActions)),
         figuresOnly: true,
@@ -353,7 +367,8 @@ export async function POST(request: NextRequest) {
       if (crossCurrency && !onDevice && !currencyKnown) {
         return NextResponse.json({
           ok: true,
-          text: `Lyra could not tell which currency ${explicitTrade.symbol} trades in, so it cannot log it against your ${baseCurrency} cash. For now, add this holding manually in Portfolio.`,
+          // Names the reader's currency only when one is saved: with none, 'USD' above is a stand-in for the comparison, never said.
+          text: `Lyra could not tell which currency ${explicitTrade.symbol} trades in, so it cannot log it against your ${savedCurrency ? `${baseCurrency} cash` : 'cash'}. For now, add this holding manually in Portfolio.`,
           suggestions: [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio'],
         });
       }
@@ -512,7 +527,8 @@ export async function POST(request: NextRequest) {
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
     const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
-    const next = await stepsAfter(scanned, { card });
+    // No next step asks for what this answer just gave.
+    const next = await stepsAfter(scanned, { card, answered: finished.text });
     // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
     const named = answerRows(removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text, data, closeSetups);
     const finalText = named.text;

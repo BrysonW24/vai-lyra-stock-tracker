@@ -43,8 +43,8 @@ export function ConvictionFunnel({
     <div className="space-y-2">
       {universeNote ? (
         <div className="flex items-center justify-between rounded-lg border border-ink/8 bg-ink/[0.02] px-3 py-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Universe</span>
-          <span className="text-[11px] text-ink-2">{universeNote}</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-ink-3">Universe</span>
+          <span className="text-xs text-ink-2">{universeNote}</span>
         </div>
       ) : null}
 
@@ -55,13 +55,13 @@ export function ConvictionFunnel({
           const pct = s.value === 0 ? 0 : Math.max(6, Math.round((s.value / base) * 100));
           return (
             <div key={s.label} className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-[11px] text-ink-2">{s.label}</span>
+              <span className="w-24 shrink-0 text-xs text-ink-2">{s.label}</span>
               <div className="relative h-6 flex-1 overflow-hidden rounded-md bg-ink/[0.03]">
                 <div
                   className={`h-full rounded-md ${s.tone === 'emerald' ? 'bg-positive/30' : 'bg-blue-info/25'}`}
                   style={{ width: `${pct}%` }}
                 />
-                <span className="absolute inset-y-0 left-2 flex items-center text-[11px] font-semibold tabular-nums text-ink-title">
+                <span className="absolute inset-y-0 left-2 flex items-center text-xs font-semibold tabular-nums text-ink-title">
                   {nf(s.value)}
                 </span>
               </div>
@@ -72,9 +72,9 @@ export function ConvictionFunnel({
         {/* Open forward stages - honest placeholders, never a faked count */}
         {open.map((s) => (
           <div key={s.label} className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-[11px] text-ink-3">{s.label}</span>
+            <span className="w-24 shrink-0 text-xs text-ink-3">{s.label}</span>
             <div className="flex h-6 flex-1 items-center rounded-md border border-dashed border-ink/12 px-2">
-              <span className="text-[10px] text-ink-dim">open · {s.hint}</span>
+              <span className="text-xs text-ink-dim">open · {s.hint}</span>
             </div>
           </div>
         ))}

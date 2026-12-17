@@ -112,8 +112,8 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
       {byCategory && (
         <div>
           <div className="mb-2 flex items-baseline justify-between">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Sectors covered</h3>
-            <span className="font-mono text-[10px] text-ink-3">{sectors} sectors · always on</span>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Sectors covered</h3>
+            <span className="font-mono text-xs text-ink-3">{sectors} sectors · always on</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {tiles.map((label, i) => {
@@ -133,7 +133,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
                   }}
                 >
                   <span className="truncate text-[12px] font-medium leading-tight">{label}</span>
-                  <span className="shrink-0 font-mono text-[11px] opacity-80 [[data-theme=light]_&]:opacity-70">{names}</span>
+                  <span className="shrink-0 font-mono text-xs opacity-80 [[data-theme=light]_&]:opacity-70">{names}</span>
                 </div>
               );
             })}
@@ -144,10 +144,10 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         // Holds the tiles' space, so nothing below moves under a thumb when the read lands. Names no sector.
         <div className="relative" data-holds-tiles>
           <div aria-hidden className={count === null ? 'invisible' : undefined}>
-            <div className="mb-2 text-[10px]">&nbsp;</div>
+            <div className="mb-2 text-xs">&nbsp;</div>
             <div className="grid grid-cols-2 gap-1.5">
               {Array.from({ length: 10 }, (_, i) => (
-                <div key={i} className="rounded-cell border border-line px-2.5 py-1.5 font-mono text-[11px]">&nbsp;</div>
+                <div key={i} className="rounded-cell border border-line px-2.5 py-1.5 font-mono text-xs">&nbsp;</div>
               ))}
             </div>
           </div>
@@ -157,7 +157,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         </div>
       )}
 
-      <p className="text-[11px] leading-snug text-ink-dim">
+      <p className="text-xs leading-snug text-ink-dim">
         <span className="font-semibold text-ink-3">How it works:</span>{' '}
         {solo
           ? 'Names outside the few Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'

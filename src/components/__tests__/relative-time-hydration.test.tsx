@@ -5,7 +5,7 @@ import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveWire } from '@/components/LiveWire';
-import { MetricStrip } from '@/components/MetricStrip';
+import { SimpleScores } from '@/components/simple/SimpleScores';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const READ = '2026-12-07T09:00:00.000Z';
@@ -32,10 +32,10 @@ async function serverThenBrowser(element: React.ReactElement) {
 }
 
 describe('relative times on a server-rendered screen', () => {
-  const data = { ...demoDashboardData, mode: 'solo' as const, latestRun: { ...demoDashboardData.latestRun, finishedAt: READ } };
+  const data = { ...demoDashboardData, mode: 'supabase' as const, generatedFrom: 'supabase' as const, latestRun: { ...demoDashboardData.latestRun, status: 'success' as const, finishedAt: READ } };
 
   it.each([
-    ['the home tile', <MetricStrip key="m" data={data} soloMode />],
+    ['the scores card', <SimpleScores key="s" data={data} />],
     ['the news wire', <LiveWire key="w" items={[{ id: '1', kind: 'news', tone: 'neutral', text: 'Headline', time: READ, source: 'Wire' }]} />],
   ])('hydrates %s without a mismatch and then says how long ago', async (_name, element) => {
     const { serverText, text, mismatches } = await serverThenBrowser(element);

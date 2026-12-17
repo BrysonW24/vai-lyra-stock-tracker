@@ -67,7 +67,7 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-ink-3 transition hover:text-ink-title"
+        className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-ink-3 transition hover:text-ink-title"
       >
         <Pencil size={9} /> {currentTarget ? 'Edit target' : 'Set your target'}
       </button>
@@ -85,25 +85,25 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
         value={value}
         onChange={(e) => edit(e.target.value)}
         placeholder="e.g. 50000"
-        className="w-28 rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
+        className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 w-28 rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
       />
       <button
         type="button"
         onClick={() => submit(false)}
         disabled={saving}
-        className="rounded border border-positive/40 bg-positive-tint px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-positive transition hover:brightness-125 disabled:opacity-50"
+        className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 rounded border border-positive/40 bg-positive-tint px-2 py-1 font-mono text-xs uppercase tracking-[0.1em] text-positive transition hover:brightness-125 disabled:opacity-50"
       >
         {saving ? 'Saving' : 'Save'}
       </button>
       {currentTarget && (
-        <button type="button" onClick={() => submit(true)} disabled={saving} className="font-mono text-[10px] text-ink-3 transition hover:text-negative-soft">
+        <button type="button" onClick={() => submit(true)} disabled={saving} className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center font-mono text-xs text-ink-3 transition hover:text-negative-soft">
           Clear
         </button>
       )}
-      <button type="button" onClick={() => setOpen(false)} disabled={saving} className="font-mono text-[10px] text-ink-dim transition hover:text-ink-3">
+      <button type="button" onClick={() => setOpen(false)} disabled={saving} className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center font-mono text-xs text-ink-dim transition hover:text-ink-3">
         Cancel
       </button>
-      {error && <span role="alert" className="w-full font-mono text-[9px] text-negative-soft">{error}</span>}
+      {error && <span role="alert" className="w-full font-mono text-xs text-negative-soft">{error}</span>}
     </div>
   );
 }
