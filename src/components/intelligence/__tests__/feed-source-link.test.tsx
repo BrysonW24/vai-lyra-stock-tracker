@@ -75,6 +75,18 @@ it('puts a story on the reader\'s own day: late UTC on the 10th is the 11th in S
   expect(screen.getByRole('heading', { name: 'Thursday 10 Dec' })).toBeTruthy();
 });
 
+it('lists today before older high-relevance stories and shows sentiment, relevance and category when opened', () => {
+  const feed = [
+    item({ id: 'old', headline: 'Old but important', publishedAt: '2026-12-08T10:00:00Z', relevance: 'high', sentiment: 'negative', category: 'earnings' }),
+    item({ id: 'new', headline: 'Fresh and middling', publishedAt: '2026-12-11T10:00:00Z', relevance: 'medium', sentiment: 'positive', category: 'product' }),
+  ];
+  render(<IntelligenceFeed feed={feed} hypeMap={{}} source="live" zone="UTC" />);
+  const names = screen.getAllByRole('heading').map((h) => h.textContent);
+  expect(names.indexOf('Friday 11 Dec')).toBeLessThan(names.indexOf('Tuesday 8 Dec'));
+  fireEvent.click(screen.getByRole('button', { name: /Fresh and middling/ }));
+  expect(screen.getByText('Sentiment: positive · Relevance: medium · Category: product')).toBeTruthy();
+});
+
 it('opens on the newest stories and shows the rest a page at a time', () => {
   const feed = Array.from({ length: 45 }, (_, i) => item({ id: `s${i}`, headline: `Story number ${i}`, publishedAt: `2026-12-09T${String(10 + (i % 10)).padStart(2, '0')}:00:00Z` }));
   render(<IntelligenceFeed feed={feed} hypeMap={{}} source="sample" />);

@@ -68,8 +68,14 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   // Filter and sort
   const filtered = useMemo(() => {
     const f = filterIntelligenceFeed(feed, filters);
-    return sortIntelligenceFeed(scope === 'mine' ? f.filter((item) => item.tickers.some((t) => symbols.includes(t))) : f);
-  }, [feed, filters, scope, symbols]);
+    const own = scope === 'mine' ? f.filter((item) => item.tickers.some((t) => symbols.includes(t))) : f;
+    // Newest day first (in the reader's zone) so day headings run in order and today is never behind Show older;
+    // relevance only breaks ties within a day.
+    return sortIntelligenceFeed([...own]).sort((a, b) => {
+      const day = localDayIso(new Date(b.publishedAt), zone).localeCompare(localDayIso(new Date(a.publishedAt), zone));
+      return day !== 0 ? day : 0;
+    });
+  }, [feed, filters, scope, symbols, zone]);
 
   // Unique categories for filter
   const categories = useMemo(
@@ -213,6 +219,9 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
                         {open && (
                           <div className="space-y-2 pb-3">
                             {item.summary && item.summary !== item.headline && <p className="text-sub text-ink-2">{item.summary}</p>}
+                            <p className="text-xs text-ink-3">
+                              {[`Sentiment: ${item.sentiment}`, `Relevance: ${item.relevance}`, `Category: ${item.category}`].join(' · ')}
+                            </p>
                             {names.length > 0 && (
                               <>
                                 <GroupLabel>Names in this story</GroupLabel>
