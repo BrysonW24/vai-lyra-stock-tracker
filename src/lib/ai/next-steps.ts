@@ -65,6 +65,42 @@ export interface NextStepsInput extends ReaderInterests {
 
 const same = (text: string) => text.trim().toLowerCase().replace(/[?.!\s]+$/, '');
 
+/**
+ * What each fixed step asks, as the other ways a reader asks it. A step whose question the reader has
+ * just asked in other words is dropped and the next one taken ("Which names are strongest today?" is
+ * already "Which names are strong setups right now?"). `{name}` stands for the step's ticker.
+ */
+const ASKS: Array<[RegExp, (name: string) => RegExp]> = [
+  [/^Which names are strong setups/, () => /\b(?:which|what|any)\b[^?]*\b(?:strong(?:est)?|best|top)\b/i],
+  [/^What does the market look like/, () => /\b(?:markets?(?! cap)|indices|s&p|nasdaq)\b/i],
+  [/^What does the score mean/, () => /\bscor(?:e|es|ing)\b.*\b(?:mean|means|meaning|work|works|worked out|calculated)\b|\bwhat is (?:the |a |lyra['\u2019]s )?score\b/i],
+  // Only the scan's own words: "how is NVDA doing today?" asks about the day, which the scan's read answers in turn.
+  [/^How does the scan read /, (name) => new RegExp(String.raw`\b${name}\b.*\b(?:read|reads|reading|scores?|scoring|setup|signal|scan)\b|\b(?:read|reading|scores?|scoring|setup|signal|scan)\b.*\b${name}\b`, 'i')],
+  [/^What does \S+ do\b/, (name) => new RegExp(String.raw`\b(?:what (?:does|do) ${name} (?:do|make|sell)|who is ${name}|tell me about ${name}|what (?:company|business) is ${name})\b`, 'i')],
+];
+
+/** True when `step` asks what `question` already asked, in other words. */
+export function asksAgain(step: NextStep, question: string): boolean {
+  if (!question.trim()) return false;
+  if (same(step.text) === same(question)) return true;
+  const name = (step.symbol ?? '').replace(/[.^$*+?()[\]{}|\\]/g, '\\$&');
+  return ASKS.some(([text, asked]) => text.test(step.text) && (asked.length === 0 || name !== '') && asked(name).test(question));
+}
+
+/**
+ * The names an answer gives that got no name row, and why, as one sentence made by code: never a name
+ * in the text with no row and no reason. `over` were past the row limit; `unscored` have no score.
+ */
+export function rowsNote(over: string[], unscored: string[], shown: number): string | null {
+  const list = (names: string[]) => (names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+  const verb = (names: string[]) => (names.length === 1 ? 'has' : 'have');
+  const parts = [
+    over.length ? `The name rows show the first ${shown} names, so ${list(over)} ${verb(over)} none.` : '',
+    unscored.length ? `${list(unscored)} ${verb(unscored)} no name row because the scan has no score for ${unscored.length === 1 ? 'it' : 'them'} yet.` : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join('\n') : null;
+}
+
 /** At most `limit` steps: the name just asked about first, then one per source. Changes turn by turn. */
 export function nextSteps(input: NextStepsInput, limit = 3): NextStep[] {
   const asked = (input.asked ?? []).map(same);
@@ -75,8 +111,9 @@ export function nextSteps(input: NextStepsInput, limit = 3): NextStep[] {
   const out: NextStep[] = [];
   const used = new Set<string>();
 
+  const just = input.asked?.at(-1) ?? '';
   const add = (step: NextStep) => {
-    if (out.length >= limit || asked.includes(same(step.text))) return false;
+    if (out.length >= limit || asked.includes(same(step.text)) || asksAgain(step, just)) return false;
     if (out.some((other) => other.text === step.text) || (step.symbol && used.has(step.symbol))) return false;
     if (step.symbol) used.add(step.symbol);
     out.push(step);

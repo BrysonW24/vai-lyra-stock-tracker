@@ -12,7 +12,7 @@ import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutS
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { companyLine, groupsBySymbol } from '@/lib/group-names';
-import { namedIn, nextSteps } from '@/lib/ai/next-steps';
+import { namedIn, nextSteps, rowsNote } from '@/lib/ai/next-steps';
 import { sanitiseSoloContext } from '@/lib/ai/solo-context';
 import { readerInterests } from '@/lib/ai/reader-interests';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
@@ -101,6 +101,9 @@ function validZone(value: unknown): string | null {
   }
 }
 
+/** The most name rows under one answer; ChatWidget draws the same number. */
+const ROW_LIMIT = 3;
+
 // Text can select names, never provide the numbers or company labels drawn under an answer.
 // Solo's strong-setup list uses the same session close as Updates. Never mix in a sample score.
 function answerRows(
@@ -112,14 +115,21 @@ function answerRows(
   const strong = new Map(close?.strong.map((row) => [row.symbol, row.score]));
   const groups = groupsBySymbol(data.tickers ?? []);
   const names = namedIn(text, new Set([...signals.keys(), ...strong.keys()]));
-  const rows = names.flatMap((symbol) => {
+  const scored = names.flatMap((symbol) => {
     const signal = signals.get(symbol);
     const score = strong.get(symbol) ?? signal?.score;
     if (score == null || !Number.isFinite(score) || score < 0 || score > 100) return [];
     const name = signal?.companyName ?? data.tickers?.find((ticker) => ticker.symbol === symbol)?.companyName;
     return [{ symbol, company: companyLine(name === symbol ? null : name, groups[symbol]), score }];
-  }).slice(0, 3);
-  return rows.length ? { rows } : {};
+  });
+  const rows = scored.slice(0, ROW_LIMIT);
+  // A name the text gives with no row says why, in code's words: never a name in the text with no row and no reason.
+  const note = rowsNote(
+    scored.slice(ROW_LIMIT).map((row) => row.symbol),
+    names.filter((symbol) => !scored.some((row) => row.symbol === symbol)),
+    rows.length,
+  );
+  return { text: note ? `${text}\n\n${note}` : text, ...(rows.length ? { rows } : {}) };
 }
 
 /**
@@ -267,7 +277,6 @@ export async function POST(request: NextRequest) {
       const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
       return NextResponse.json({
         ok: true,
-        text,
         ...named,
         ...(await stepsAfter(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol), { general: false })),
         // The same Do and Go as a model's reply: a figures-only answer names stocks too.
@@ -504,7 +513,8 @@ export async function POST(request: NextRequest) {
     const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
     const next = await stepsAfter(scanned, { card });
     // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
-    const finalText = removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text;
+    const named = answerRows(removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text, data, closeSetups);
+    const finalText = named.text;
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
     if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
@@ -517,11 +527,9 @@ export async function POST(request: NextRequest) {
       ]).catch(() => {});
     }
 
-    const named = answerRows(finalText, data, closeSetups);
     const watching = new Set([...data.watchlist.map((row) => row.symbol), ...(soloContext?.watchlist ?? []).map((row) => row.symbol)]);
     return NextResponse.json({
       ok: true,
-      text: finalText,
       ...named,
       ...next,
       // No Do step beside a card already on screen: one change offered at a time.

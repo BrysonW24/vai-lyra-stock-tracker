@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type MouseEvent, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { RowOpener } from '@/components/ScreenKitOpen';
 import { Sentences } from '@/components/Sentences';
@@ -15,6 +15,8 @@ import { TickerLogo } from '@/components/TickerLogo';
 const BUTTON = 'items-center justify-center gap-[6px] rounded-control px-[16px] py-[6px] text-center text-body leading-tight transition disabled:opacity-60';
 const PRIMARY = 'bg-[image:var(--lyra-brand-gradient)] font-semibold text-[color:var(--lyra-on-brand)] hover:brightness-105';
 const QUIET = 'border border-line-strong bg-panel font-medium text-ink hover:bg-well';
+/** A button that waits: muted, the not-allowed cursor, and no hover lift. Tied to aria-disabled so it outranks the hover. */
+const WAITING = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:brightness-100';
 
 type ActionProps = {
   children: ReactNode;
@@ -26,14 +28,26 @@ type ActionProps = {
   className?: string;
 } & (
   /** `external`: another site, opened in a new tab so the app (and the iOS shell) stays where it was. */
-  | { href: string; external?: boolean; onClick?: never; type?: never; disabled?: never }
-  | { href?: never; external?: never; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }
+  | { href: string; external?: boolean; onClick?: never; type?: never; disabled?: never; waits?: never }
+  | {
+      href?: never;
+      external?: never;
+      onClick?: () => void;
+      type?: 'button' | 'submit';
+      disabled?: boolean;
+      /**
+       * The id of the line that says why this button waits. While it is set the button stays in the
+       * tab order (aria-disabled, not disabled), looks muted, is described by that line, and a tap
+       * does nothing: no onClick, and a submit button does not send its form.
+       */
+      waits?: string;
+    }
 );
 
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
-export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, onClick, type = 'button', disabled }: ActionProps) {
+export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, onClick, type = 'button', disabled, waits }: ActionProps) {
   const size = block ? 'flex w-full min-h-[52px]' : wide ? 'inline-flex w-full min-h-11' : 'inline-flex min-h-11';
-  const look = `${BUTTON} ${size} ${quiet ? QUIET : PRIMARY} ${className}`;
+  const look = `${BUTTON} ${size} ${quiet ? QUIET : PRIMARY}${waits ? ` ${WAITING}` : ''} ${className}`;
   if (href && external) {
     return (
       <a href={href} target="_blank" rel="noreferrer" className={look}>
@@ -46,7 +60,14 @@ export function Action({ children, quiet = false, wide = false, block = false, c
       {children}
     </Link>
   ) : (
-    <button type={type} onClick={onClick} disabled={disabled} className={look}>
+    <button
+      type={type}
+      onClick={waits ? (event: MouseEvent<HTMLButtonElement>) => event.preventDefault() : onClick}
+      disabled={disabled}
+      aria-disabled={waits ? true : undefined}
+      aria-describedby={waits}
+      className={look}
+    >
       {children}
     </button>
   );

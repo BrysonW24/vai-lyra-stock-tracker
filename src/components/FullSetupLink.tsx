@@ -14,7 +14,8 @@ export function FullSetupLink({ symbol, compact = true }: { symbol: string; comp
       aria-label={`Open ${symbol} full setup`}
       className={[
         'inline-flex shrink-0 items-center gap-1 rounded border border-blue-deep bg-blue-tint font-mono font-semibold uppercase tracking-[0.1em] text-pending transition hover:bg-blue-deep/30',
-        compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-1 text-[10px]',
+        // 12px text, and a tap target of 44px on touch and 28px with a mouse (the standing floors).
+        'min-h-7 [@media(pointer:coarse)]:min-h-11 px-2 py-0.5 text-xs',
       ].join(' ')}
     >
       <LineChart size={compact ? 10 : 12} /> Full setup

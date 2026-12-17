@@ -68,6 +68,30 @@ describe('signed in with no currency saved', () => {
   });
 });
 
+describe('while the account is still being read', () => {
+  it('says Reading... and then Not set once the account says none', async () => {
+    let release: () => void = () => {};
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return Response.json({ ok: true });
+      await hold;
+      return Response.json({ ok: true, account: { profile: { base_currency: null } } });
+    }));
+    const select = await open();
+    expect(select.selectedOptions[0]?.textContent).toBe('Reading...');
+    await waitFor(() => expect(screen.getByLabelText('Base currency')).toBeTruthy());
+    release();
+    await waitFor(() => expect(select.selectedOptions[0]?.textContent).toBe('Not set'));
+  });
+
+  it('says Reading... and then the saved currency', async () => {
+    saved = 'GBP';
+    const select = await open();
+    expect(select.selectedOptions[0]?.textContent).toBe('Reading...');
+    await waitFor(() => expect(select.value).toBe('GBP'));
+  });
+});
+
 describe('Solo', () => {
   beforeEach(() => { configured = false; });
 

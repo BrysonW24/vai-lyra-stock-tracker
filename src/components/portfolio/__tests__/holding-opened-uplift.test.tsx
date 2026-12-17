@@ -121,10 +121,14 @@ describe('an opened holding on an account', () => {
     expect(trades.textContent).not.toContain('None logged');
   });
 
-  it('opens the name page from one primary button, and offers no device-only Log a trade', () => {
+  it('opens the name page from a quiet button, capped in width, and offers no device-only Log a trade', () => {
     const { container } = render(<PortfolioView data={account} />);
     const area = opened(container, 'NVDA');
-    expect(within(area).getByRole('link', { name: 'Open NVDA' }).getAttribute('href')).toBe('/tickers/NVDA');
+    const open = within(area).getByRole('link', { name: 'Open NVDA' });
+    expect(open.getAttribute('href')).toBe('/tickers/NVDA');
+    // The walk of 17 Dec: Open NVDA and Add holding were both gradient primaries, and Open stretched across the card at 1280.
+    expect(open.className).not.toContain('--lyra-brand-gradient');
+    expect(open.className.split(/\s+/)).toEqual(expect.arrayContaining(['border-line-strong', 'min-h-11', 'md:max-w-[320px]']));
     expect(within(area).queryByRole('button', { name: 'Log a trade in NVDA' })).toBeNull();
   });
 });
