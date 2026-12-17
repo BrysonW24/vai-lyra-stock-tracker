@@ -11,7 +11,8 @@ describe('Simulation lab honesty', () => {
   it('says the starting numbers are an example and flags the default 55% assumption', () => {
     Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
     render(<SimulationLab signals={demoDashboardData.signals} portfolio={demoDashboardData.portfolio} />);
-    expect(screen.getByText(/start as an example, not a plan for you/)).toBeTruthy();
+    expect(screen.getByText('Example numbers')).toBeTruthy();
+    expect(screen.getByText('Change them to your own.')).toBeTruthy();
     expect(screen.getByRole('note').textContent).toMatch(new RegExp(`55% is your assumption.*near ${MEASURED_WIN_RATE_PCT}%`));
     const input = screen.getByDisplayValue('55') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '45' } });

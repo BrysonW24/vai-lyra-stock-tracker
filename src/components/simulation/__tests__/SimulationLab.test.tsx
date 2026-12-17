@@ -65,7 +65,7 @@ describe('SimulationLab', () => {
     render(<SimulationLab portfolio={portfolio} signals={signals} />);
     type('Ticker', '');
     expect(screen.getByText(/Enter a ticker and a positive USD entry price/)).toBeTruthy();
-    expect(screen.queryByText('Position sizing')).toBeNull();
+    expect(screen.queryByText('Position size')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
@@ -73,6 +73,6 @@ describe('SimulationLab', () => {
     render(<SimulationLab portfolio={portfolio} signals={signals} soloMode />);
     expect((screen.getByLabelText('Ticker') as HTMLInputElement).value).toBe('');
     expect(screen.getByText(/does not convert\s+currencies/)).toBeTruthy();
-    expect(screen.queryByText('Position sizing')).toBeNull();
+    expect(screen.queryByText('Position size')).toBeNull();
   });
 });
