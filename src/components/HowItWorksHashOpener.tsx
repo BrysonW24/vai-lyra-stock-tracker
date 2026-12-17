@@ -10,7 +10,12 @@ import { useEffect } from "react";
 export function HowItWorksHashOpener({ group }: { group: string }) {
   useEffect(() => {
     const openTarget = () => {
-      const id = decodeURIComponent(window.location.hash.slice(1));
+      let id: string;
+      try {
+        id = decodeURIComponent(window.location.hash.slice(1));
+      } catch {
+        return; // A malformed hash ("#%") opens nothing, and never takes the page down.
+      }
       if (!id) return;
       const target = document.getElementById(id);
       const row = target?.closest(`details[name="${group}"]`);

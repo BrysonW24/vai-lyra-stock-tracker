@@ -125,7 +125,7 @@ export function HowLyraWorks() {
             ))}
           </ol>
           <p>Plain code at every step.</p>
-          <p>Scores update about twice an hour, when the scan runs.</p>
+          <p>The scan runs about twice an hour.</p>
           <p>On Solo, scores are recomputed from daily prices.</p>
           <p>Each score is measured against what happened next.</p>
         </Section>

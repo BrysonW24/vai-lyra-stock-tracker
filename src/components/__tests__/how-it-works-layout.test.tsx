@@ -101,6 +101,13 @@ describe("How Lyra works", () => {
     },
   );
 
+  it("opens nothing, and does not throw, for a malformed hash", () => {
+    window.history.replaceState(null, "", "/account/how-it-works#%");
+    const { container } = render(<HowLyraWorks />);
+    expect(sections(container).some((row) => row.open)).toBe(false);
+    expect(screen.getByRole("region", { name: "The rule" })).toBeTruthy();
+  });
+
   it("opens the row when the hash changes on the page", () => {
     const { container } = render(<HowLyraWorks />);
     expect(sections(container).some((row) => row.open)).toBe(false);
@@ -114,7 +121,7 @@ describe("How Lyra works", () => {
   it("shows how often scores update where the Watchlist link lands, not behind More detail", () => {
     const { container } = render(<HowLyraWorks />);
     const pipeline = shown(sections(container)[0]);
-    expect(pipeline).toContain("Scores update about twice an hour");
+    expect(pipeline).toContain("The scan runs about twice an hour.");
     expect(pipeline).toContain(
       "On Solo, scores are recomputed from daily prices.",
     );
