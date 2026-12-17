@@ -169,12 +169,12 @@ export function TickerLookupInput({
                     submit(s.symbol);
                   }}
                   onMouseEnter={() => setActiveIdx(i)}
-                  className={`flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left transition ${i === activeIdx ? 'bg-blue-tint' : ''}`}
+                  className={`flex min-h-11 w-full items-center gap-2.5 px-2.5 py-1.5 text-left transition ${i === activeIdx ? 'bg-blue-tint' : ''}`}
                 >
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                   <span className="font-mono text-[13px] font-semibold text-ink">{s.symbol}</span>
-                  <span className="truncate text-[11px] text-ink-3">{s.name}</span>
-                  {(s.exchange || s.currency) && <span className="shrink-0 font-mono text-[11px] text-ink-3" data-testid="listing">{[s.exchange, s.currency].filter(Boolean).join(' · ')}</span>}
+                  <span className="truncate text-xs text-ink-3">{s.name}</span>
+                  {(s.exchange || s.currency) && <span className="shrink-0 font-mono text-xs text-ink-3" data-testid="listing">{[s.exchange, s.currency].filter(Boolean).join(' · ')}</span>}
                   <SuggestionNote stock={s} />
                   {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Enabled in the scan schedule at last check" />}
                 </button>
@@ -186,14 +186,14 @@ export function TickerLookupInput({
           type="button"
           onClick={() => submit()}
           disabled={loading || !input.trim()}
-          className="inline-flex min-w-[60px] items-center justify-center gap-1.5 rounded-cell bg-blue px-3 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-11 min-w-[60px] items-center justify-center gap-1.5 rounded-cell bg-blue px-3 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? <Loader2 size={13} className="animate-spin" /> : ctaLabel}
         </button>
       </div>
 
       {error ? (
-        <p role="status" className="flex items-center gap-1 text-[11px] text-negative">
+        <p role="status" className="flex items-center gap-1 text-xs text-negative">
           <X size={12} className="shrink-0" /> {error}
         </p>
       ) : showFetchHint ? (

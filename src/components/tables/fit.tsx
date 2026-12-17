@@ -133,7 +133,7 @@ export function AllColumnsButton({ all, onChange, hidden = null, className = '' 
       type="button"
       aria-pressed={all}
       onClick={() => onChange(!all)}
-      className={`hidden h-11 shrink-0 items-center gap-2 rounded-cell border px-2 text-xs transition md:flex ${all ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'} ${className}`}
+      className={`hidden h-8 shrink-0 items-center [@media(pointer:coarse)]:h-11 gap-2 rounded-cell border px-2 text-xs transition md:flex ${all ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'} ${className}`}
     >
       <Columns3 size={14} aria-hidden="true" />
       {label}
