@@ -21,6 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -56,5 +57,41 @@ describe('the Trade log, as drawn', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log trade' }));
     expect(await screen.findByText('This buy costs more than the cash you have saved in Lyra, so it was not logged.')).toBeTruthy();
     expect(screen.queryByText(/Check the ticker is one Lyra can read/)).toBeNull();
+  });
+
+  async function logBuy(shares: string) {
+    fireEvent.click(await screen.findByRole('button', { name: 'Log a trade' }));
+    fireEvent.change(screen.getByLabelText('Ticker'), { target: { value: 'NVDA' } });
+    fireEvent.change(screen.getByLabelText('Shares'), { target: { value: shares } });
+    fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '150' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Log trade' }));
+  }
+
+  it('says the device would not save it when the cash balance cannot be stored, not that cash is short', async () => {
+    const setItem = window.localStorage.setItem.bind(window.localStorage);
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'lyra.onboarding.summary') throw new Error('QuotaExceededError');
+      setItem(key, value);
+    });
+    render(<TradeLogView />);
+    await logBuy('1');
+    expect(await screen.findByText('Lyra could not save this on your device, so it was not logged.')).toBeTruthy();
+    expect(screen.queryByText(/costs more than the cash/)).toBeNull();
+  });
+
+  it('says the device would not save it when the trade itself cannot be stored', async () => {
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    render(<TradeLogView />);
+    await logBuy('1');
+    expect(await screen.findByText('Lyra could not save this on your device, so it was not logged.')).toBeTruthy();
+    expect(screen.queryByText(/Check the ticker/)).toBeNull();
+  });
+
+  it('does not claim a US buy costs more than cash saved in AUD: there is no exchange rate in that sum', async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'AUD', cashAvailable: 1000 } });
+    render(<TradeLogView />);
+    await logBuy('20');
+    expect(await screen.findByText('This trade is in USD and your saved cash is in AUD, so Lyra did not take it from your cash or log it.')).toBeTruthy();
+    expect(screen.queryByText(/costs more than the cash/)).toBeNull();
   });
 });

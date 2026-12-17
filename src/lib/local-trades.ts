@@ -149,6 +149,27 @@ function applyTradeToLocalCash(
   });
 }
 
+const NOT_SAVED = 'Lyra could not save this on your device, so it was not logged.';
+
+/**
+ * Why applyTradeToLocalCash refused a trade, in words. It refuses for two reasons: the saved cash would
+ * go below zero, or this browser would not store the new balance. Only the first is about money, and
+ * it only says the buy costs more when the trade and the saved cash are in the same currency: the sum
+ * takes the trade's amount straight off the cash, with no exchange rate.
+ */
+function cashRefusal(log: LocalTradeLog): { reason: string; field?: 'shares' } {
+  const capital = loadOnboardingSummary()?.capital;
+  const current = capital?.cashAvailable;
+  const short = typeof current === 'number' && Math.round((current + log.cash_delta) * 100) / 100 < 0;
+  if (!short) return { reason: NOT_SAVED };
+  const cashIn = capital?.baseCurrency ?? 'USD';
+  if (log.currency !== cashIn) {
+    const tradeIn = log.currency && log.currency !== 'unknown' ? log.currency : 'an unknown currency';
+    return { reason: `This trade is in ${tradeIn} and your saved cash is in ${cashIn}, so Lyra did not take it from your cash or log it.` };
+  }
+  return { reason: 'This buy costs more than the cash you have saved in Lyra, so it was not logged.', field: 'shares' };
+}
+
 /**
  * Log a trade locally, pricing the fill off the same Yahoo lookup the server uses
  * (`/api/ticker-lookup`, cache-bypassing is the server's concern; for a browser-local
@@ -238,7 +259,10 @@ export async function addLocalTradeLog(input: {
   };
   const previousLogs = loadLocalTradeLogs();
   const previousHoldings = loadLocalHoldings();
-  if (!persist([log, ...previousLogs])) return null;
+  if (!persist([log, ...previousLogs])) {
+    input.onRefused?.(NOT_SAVED);
+    return null;
+  }
   if (!applyTradeToLocalHoldings(log, 1)) {
     // Keep the two local stores coherent. Rolling back to a smaller payload should succeed even
     // after a quota failure; either way, never report a successful trade with stale holdings.
@@ -250,9 +274,9 @@ export async function addLocalTradeLog(input: {
     // holdings and log too so no surface can claim a partially-applied trade.
     saveLocalHoldings(previousHoldings);
     persist(previousLogs);
-    // Say why: the usual cause is a buy larger than the saved cash, which the form once blamed on
-    // the ticker ("Check the ticker is one Lyra can read").
-    if (side === 'buy') input.onRefused?.('This buy costs more than the cash you have saved in Lyra, so it was not logged.', 'shares');
+    // Say why, rather than the form's fallback, which blamed the ticker.
+    const why = cashRefusal(log);
+    input.onRefused?.(why.reason, why.field);
     return null;
   }
   return log;
