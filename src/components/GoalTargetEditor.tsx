@@ -6,13 +6,13 @@ import { GOAL_TARGET_ERROR, parseGoalTarget } from '@/lib/goal-target-amount';
 import { Pencil } from 'lucide-react';
 
 /**
- * Inline editor for the user's OWN money goal. Lets them anchor the whole cockpit to a real number
- * ("$50,000") instead of the milestone-ladder default. Posts to /api/account/goal (RLS-scoped) and
- * refreshes the server-rendered cockpit so the progress bar re-anchors immediately.
+ * Saving the reader's own money goal, shared by every goal editor so each saves the same way: posts to
+ * /api/account/goal (RLS-scoped) and refreshes the server render so the progress re-anchors at once.
+ * `clear` saves no target.
  */
-export function GoalTargetEditor({ currentTarget }: { currentTarget: number | null }) {
+export function useGoalTarget(currentTarget: number | null, startOpen = false) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [value, setValue] = useState(currentTarget ? String(currentTarget) : '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +47,21 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
     }
   };
 
+  const edit = (next: string) => {
+    setValue(next);
+    setError(null);
+  };
+
+  return { open, setOpen, value, edit, saving, error, submit };
+}
+
+/**
+ * Inline editor for the user's OWN money goal. Lets them anchor the whole cockpit to a real number
+ * ("$50,000") instead of the milestone-ladder default.
+ */
+export function GoalTargetEditor({ currentTarget }: { currentTarget: number | null }) {
+  const { open, setOpen, value, edit, saving, error, submit } = useGoalTarget(currentTarget);
+
   if (!open) {
     return (
       <button
@@ -68,10 +83,7 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
         inputMode="decimal"
         autoFocus
         value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-          setError(null);
-        }}
+        onChange={(e) => edit(e.target.value)}
         placeholder="e.g. 50000"
         className="w-28 rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
       />
