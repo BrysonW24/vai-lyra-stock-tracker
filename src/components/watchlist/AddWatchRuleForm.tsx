@@ -13,8 +13,8 @@ import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
-import { formatCurrency } from '@/lib/format';
-import { currencyForSymbol } from '@/lib/symbols';
+import { formatCurrency, formatNumber } from '@/lib/format';
+import { currencyForSymbol, tradeCurrency } from '@/lib/symbols';
 import { WATCH_FORM_MORE_EVENT } from '@/components/watchlist/WatchlistIntro';
 
 export function AddWatchRuleForm() {
@@ -97,7 +97,9 @@ export function AddWatchRuleForm() {
   const priceNote = (() => {
     if (!shapeOk || !quote || quote.symbol !== query) return null;
     if (quote.price === null) return `No price available for ${query} right now.`;
-    const price = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now.`;
+    // The quote's own code, else the listing's; a name whose currency Lyra cannot tell shows a plain number, never dollars.
+    const priceCurrency = tradeCurrency(query, quote.currency);
+    const price = `${query} is ${priceCurrency === 'unknown' ? formatNumber(quote.price, 2) : formatCurrency(quote.price, priceCurrency)} now.`;
     return !isSupabaseConfigured() && outsideScan(query) ? `${price} ${SOLO_NOT_SCORED_SHORT}` : price;
   })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;

@@ -180,7 +180,7 @@ function needsLine(input: TodayInput, at: Date | null): TodayLine {
 
   const unread = input.mode !== 'demo' && [...input.holdings, ...input.watchlist].some((row) => !current(row.priceAsOf, input.now));
   // Weights are unknown across two currencies, so the size limit was never checked.
-  const mixed = new Set(input.holdings.filter(isPriced).map((h) => h.currency ?? 'USD')).size > 1;
+  const mixed = new Set(input.holdings.filter(isPriced).map((h) => currencyForSymbol(h.symbol, h.currency))).size > 1;
   const gaps = [
     unpricedNote(input.holdings),
     mixed ? 'The size limit is not checked across two currencies' : null,

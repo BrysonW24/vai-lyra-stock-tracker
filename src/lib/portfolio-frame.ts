@@ -3,7 +3,7 @@
  * priced in each currency (in Australian dollars), and how the same money would have gone in a
  * market index. Figures only - it says what is, never what to do.
  */
-import { hasCost, isPriced } from '@/lib/portfolio-totals';
+import { currencyOf, hasCost, isPriced } from '@/lib/portfolio-totals';
 import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -29,7 +29,7 @@ export function spread(holdings: PortfolioHolding[], audPerUsd: number | null): 
   const leftOut: string[] = [];
   const valued: Array<{ symbol: string; currency: string; aud: number }> = [];
   for (const holding of holdings) {
-    const currency = holding.currency ?? 'USD';
+    const currency = currencyOf(holding);
     const rate = currency === 'AUD' ? 1 : currency === 'USD' ? audPerUsd : null;
     if (!isPriced(holding) || rate === null) leftOut.push(holding.symbol);
     else valued.push({ symbol: holding.symbol, currency, aud: holding.marketValue * rate });
@@ -90,7 +90,7 @@ export function compareWithIndex(holdings: PortfolioHolding[], indices: Partial<
   const out: Comparison[] = [];
   for (const currency of ['USD', 'AUD'] as const) {
     const series = indices[currency];
-    const rows = holdings.filter((holding) => (holding.currency ?? 'USD') === currency);
+    const rows = holdings.filter((holding) => currencyOf(holding) === currency);
     if (!series?.closes.length || rows.length === 0) continue;
     const latest = series.closes[series.closes.length - 1]!;
     let cost = 0;

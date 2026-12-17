@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CallRow } from '@/lib/calls/summary';
 import type { PortfolioAction, PortfolioActionKind } from '@/lib/portfolio-actions';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { currencyForSymbol } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
 
 export type Call = 'exit' | 'trim' | 'wait';
@@ -41,7 +42,7 @@ function made(h: PortfolioHolding, call: Call, kind: PortfolioActionKind): CallM
     call,
     kind,
     price: h.currentPrice,
-    currency: h.currency ?? 'USD',
+    currency: currencyForSymbol(h.symbol, h.currency),
     context: {
       movePct: finite(h.unrealisedPnlPercent),
       weightPct: finite(h.portfolioWeight),
