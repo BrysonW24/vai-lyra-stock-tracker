@@ -1,0 +1,7 @@
+{
+  "title": "Portfolio keeps one list on a wide screen",
+  "highlights": [
+    "In Simple view, Portfolio now shows the same list of holdings on a laptop as on a phone, as Watchlist does. The full table is still there in Full view.",
+    "A holding whose share count is unclear after a split no longer shows an empty dash where its weight would be."
+  ]
+}
