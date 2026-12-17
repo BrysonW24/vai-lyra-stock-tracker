@@ -1,0 +1,49 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { Action } from '@/components/ScreenKit';
+import { SimpleSection } from '@/components/simple/SimpleSection';
+import { loadAi } from '@/lib/account';
+import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
+import { openLauncher } from '@/lib/launcher-events';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+
+/** What asking costs the reader, in the words the old offer card used: free, the hosted beta, or their own key. */
+export function askCostLines(facts: { free: boolean; hosted: boolean }): string[] {
+  if (facts.free) return ['It answers with a free open-source model, so no key is needed.', 'Add your own key anytime for a model of your choice.'];
+  if (facts.hosted) return ['It uses the hosted beta model.', 'You can bring your own key instead.'];
+  return ['No hosted model is set up here, so Ask needs your own key.', 'The key stays in this browser.'];
+}
+
+/** "Ask Lyra" on Home: always the same card, one button that opens Ask. It states what asking costs. */
+export function SimpleAsk() {
+  const [hosted, setHosted] = useState<boolean | null>(null);
+  const [free, setFree] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/ai/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !d) return;
+        if (typeof d.hostedAvailable === 'boolean') setHosted(d.hostedAvailable);
+        // "Free" means the free pool answers THIS reader with the provider they selected.
+        setFree(whoAnswers(d as AiStatusFacts, loadAi().provider) === 'free');
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const lines = askCostLines({ free, hosted: hosted ?? isSupabaseConfigured() });
+  return (
+    <SimpleSection title="Ask Lyra" icon={Sparkles} group="research" sub="About any name or your book">
+      <p className="text-sm leading-snug text-ink-3" data-ask-cost>
+        {lines.map((line) => <span className="block" key={line}>{line}</span>)}
+      </p>
+      <div className="mt-2 pb-1">
+        <Action quiet onClick={() => openLauncher('chat')}>Ask Lyra</Action>
+      </div>
+    </SimpleSection>
+  );
+}
