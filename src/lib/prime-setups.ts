@@ -18,6 +18,8 @@ export interface PrimeSetupResult {
   approaching: PrimeSetup[];
   /** Every name closing in, before the card's top-4 cut: the one count the Home tiles and the card agree on. */
   closingInTotal: number;
+  /** Every prime name, before the card's top-4 cut: with closingInTotal it is the count the radar's Setups list opens to. */
+  primeTotal: number;
 }
 
 const PRIME_SCORE = 70;
@@ -87,6 +89,17 @@ export function risingNote(signal: SignalRow, card = false): string | null {
  * Pure function of the signal rows - research framing only, never a buy/sell call.
  */
 export function derivePrimeSetups(signals: SignalRow[]): PrimeSetupResult {
+  const all = deriveAllSetups(signals);
+  return { prime: all.prime.slice(0, 4), approaching: all.approaching.slice(0, 4), closingInTotal: all.approaching.length, primeTotal: all.prime.length };
+}
+
+/** Every name the card counts, prime or closing in, so the radar's Setups list opens to exactly the card's total. */
+export function setupSymbols(signals: SignalRow[]): Set<string> {
+  const all = deriveAllSetups(signals);
+  return new Set([...all.prime, ...all.approaching].map((x) => x.signal.symbol));
+}
+
+function deriveAllSetups(signals: SignalRow[]): { prime: PrimeSetup[]; approaching: PrimeSetup[] } {
   const scored = signals.map((signal) => {
     const { confirming, reasons } = evaluate(signal);
     return { signal, confirming, reasons };
@@ -116,5 +129,5 @@ export function derivePrimeSetups(signals: SignalRow[]): PrimeSetupResult {
   // Biggest rise first; a first scan goes last.
   approaching.sort((a, b) => byChangeDesc(a.signal, b.signal));
 
-  return { prime: prime.slice(0, 4), approaching: approaching.slice(0, 4), closingInTotal: approaching.length };
+  return { prime, approaching };
 }

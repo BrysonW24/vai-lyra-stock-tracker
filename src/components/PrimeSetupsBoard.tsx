@@ -1,126 +1,160 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Crosshair } from 'lucide-react';
-import type { SignalRow } from '@/types/scanner';
-import { SignalDrawer } from '@/components/SignalDrawer';
-import { TickerLogo } from '@/components/TickerLogo';
-import { FullSetupLink } from '@/components/FullSetupLink';
+import Link from 'next/link';
+import { ChevronRight, Crosshair } from 'lucide-react';
+import type { DashboardData, SignalRow } from '@/types/scanner';
+import { Notice, Tag, TickerRow, ICON } from '@/components/ScreenKit';
+import { DataLabel } from '@/components/phone/DataLabel';
 import { PrimeSetupsHelp } from '@/components/PrimeSetupsHelp';
+import { SimpleSection } from '@/components/simple/SimpleSection';
 import { derivePrimeSetups, risingNote, type PrimeSetup } from '@/lib/prime-setups';
 import { changeText, isKnown, scoreText } from '@/lib/score-words';
+import { scanFreshness } from '@/lib/scan-freshness';
 
-function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) => void }) {
-  const s = item.signal;
-  const isPrime = item.tier === 'prime';
+/** Home shows the top few; the radar's Setups list has the rest. */
+const ROWS = 3;
+/** The one place the card's total opens: the radar already on Setups. */
+export const SETUPS_HREF = '/radar?show=setups';
+
+/** Four segments, one per check. The words beside it say the same number; the segments only help the eye. */
+function Meter({ on, closing }: { on: number; closing: boolean }) {
   return (
-    <div className="flex items-center gap-1.5 px-3 py-2 transition hover:bg-line/30">
-      <button type="button" onClick={() => onOpen(s)} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <TickerLogo symbol={s.symbol} companyName={s.companyName} size={14} />
-          <span className="font-mono text-[12px] font-semibold text-ink">{s.symbol}</span>
-          <span className="font-mono text-[11px] text-ink-2">{scoreText(s.score)}</span>
-          <span className={`font-mono text-xs ${!isKnown(s.scoreDelta) ? 'text-ink-3' : s.scoreDelta >= 0 ? 'text-positive' : 'text-negative'}`}>
-            {changeText(s.scoreDelta, s.score)}
+    <span className="inline-flex gap-[3px]" aria-hidden>
+      {[0, 1, 2, 3].map((i) => (
+        <i key={i} className={`block h-[6px] w-[14px] rounded-[3px] ${i < on ? (closing ? 'bg-accent' : 'bg-positive') : 'bg-line-strong'}`} />
+      ))}
+    </span>
+  );
+}
+
+function changeWords(signal: SignalRow): string {
+  const said = changeText(signal.scoreDelta, signal.score);
+  return said.startsWith('+') || said.startsWith('-') ? `${said} points` : said;
+}
+
+function SetupRow({ item }: { item: PrimeSetup }) {
+  const signal = item.signal;
+  const closing = item.tier !== 'prime';
+  const rising = risingNote(signal, true);
+  const reasons = item.reasons.length > 0 ? item.reasons.join(' · ') : 'Structure in place, momentum not yet confirming.';
+  return (
+    <TickerRow
+      symbol={signal.symbol}
+      company={signal.companyName === signal.symbol ? undefined : signal.companyName}
+      value={scoreText(signal.score)}
+      sub={changeWords(signal)}
+      tone={!isKnown(signal.scoreDelta) ? 'flat' : signal.scoreDelta > 0 ? 'up' : signal.scoreDelta < 0 ? 'down' : 'flat'}
+      href={`/tickers/${signal.symbol}`}
+      prefetch={false}
+      note={
+        <span className="mt-1 block space-y-1" data-setup={item.tier}>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Tag kind={closing ? 'caution' : 'good'}>{closing ? 'Closing in' : 'Prime'}</Tag>
+            <Meter on={item.confirming} closing={closing} />
+            <span className="text-xs text-ink-2">{`${item.confirming} of 4 confirming`}</span>
           </span>
-          <span
-            className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] ${
-              isPrime ? 'border-positive/40 bg-positive-tint text-positive' : 'border-accent-border bg-accent-tint text-accent'
-            }`}
-          >
-            {isPrime ? 'Prime' : 'Closing in'}
-          </span>
-          {risingNote(s, true) && <span className="text-xs text-ink-2">{risingNote(s, true)}</span>}
-          <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">{item.confirming}/4 confirming</span>
-        </div>
-        <p className="break-words text-xs leading-snug text-ink-2">
-          {item.reasons.length > 0 ? item.reasons.join(' · ') : 'Structure in place, momentum not yet confirming.'}
-        </p>
-      </button>
-      <FullSetupLink symbol={s.symbol} />
-    </div>
+          <span className="block break-words text-xs text-ink-2">{reasons}</span>
+          {rising ? <span className="block text-xs text-ink-3">{rising}</span> : null}
+        </span>
+      }
+    />
   );
 }
 
 /**
- * Prime Setups - the deterministic "what is worth acting on" surface. It calls out the
- * strongest confirming setups now ("worth a look") and the names closing in to a trigger
- * ("watch"), each with the plain-English reasons. The engine flags structure + momentum;
- * it never says buy or sell. Research only.
+ * Prime setups on Home (prime-setups-kit-look-v1.html): the strongest confirming setups and the names closing in,
+ * three rows at most with prime first, each with its tier, "N of 4 confirming" and the engine's own plain reasons.
+ * The total in the words under the title is every name the engine counts, and "See all" opens the radar already on
+ * its Setups list, which holds exactly those names. Nothing is scored here: the engine decides, this draws it.
  */
-export function PrimeSetupsBoard({ signals }: { signals: SignalRow[] }) {
-  const [selected, setSelected] = useState<SignalRow | null>(null);
-  const { prime, approaching, closingInTotal } = useMemo(() => derivePrimeSetups(signals), [signals]);
-  const total = prime.length + approaching.length;
+export function PrimeSetupsBoard({
+  signals,
+  run,
+  demo = false,
+}: {
+  signals: SignalRow[];
+  /** The latest scan, for the stale label. */
+  run?: DashboardData['latestRun'];
+  /** The page is the sample tour: its scan time is not a real one. */
+  demo?: boolean;
+}) {
+  const { prime, approaching, closingInTotal, primeTotal } = derivePrimeSetups(signals);
+  const total = primeTotal + closingInTotal;
+  const shown = [...prime, ...approaching].slice(0, ROWS);
+  const shownPrime = shown.filter((item) => item.tier === 'prime');
+  const shownClosing = shown.filter((item) => item.tier !== 'prime');
 
-  return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-        <div className="flex items-center gap-2">
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-positive">
-            <Crosshair size={14} />
-          </span>
-          <div>
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
-              Prime setups
-              <span className="relative flex h-1.5 w-1.5" title="Strongest confirming setups + names closing in">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
-              </span>
-            </p>
-            <p className="mt-0.5 text-[11px] leading-snug text-ink-2">
-              The strongest confirming setups now, and the names closing in to watch.
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="font-mono text-[10px] text-ink-3">{total} flagged</span>
-          <PrimeSetupsHelp />
-        </div>
-      </div>
+  const frame = (sub: string | undefined, children: React.ReactNode, label?: React.ReactNode) => (
+    <SimpleSection title="Prime setups" icon={Crosshair} group="research" href={total > 0 ? SETUPS_HREF : '/radar'} linkLabel="See all on the radar" sub={sub} label={label} rows={shown.length > 0}>
+      {children}
+    </SimpleSection>
+  );
 
+  if (signals.length === 0) return frame('No scan yet today', null);
+
+  const failed = run?.status === 'failed' || run?.status === 'skipped';
+  const stale = !demo && run !== undefined && (failed || scanFreshness(run.finishedAt).stale);
+  const label = signals.some((signal) => signal.sample) ? (
+    <DataLabel kind="sample" phrase="Some setups are examples, not today's" />
+  ) : stale ? (
+    <DataLabel kind="stale" updatedAt={run?.finishedAt} phrase={failed ? 'The last scan did not finish' : undefined} />
+  ) : undefined;
+
+  const sub =
+    total === 0
+      ? 'Nothing prime or close right now'
+      : primeTotal === 0
+        ? `Nothing prime right now, ${closingInTotal} closing in`
+        : `${primeTotal} worth a look, ${closingInTotal} closing in`;
+
+  const groupLabel = (text: string) => <p className="pt-2 text-xs font-semibold text-ink-3">{text}</p>;
+
+  return frame(
+    sub,
+    <>
       {total === 0 ? (
-        <div className="px-3 py-3">
-          <p className="text-[11px] leading-snug text-ink-3">
-            Nothing prime or close right now - the radar is quiet. This is honest: no setup is being forced.
-          </p>
-        </div>
-      ) : (
-        <div>
-          <div className="border-b border-line/70">
-            <p className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-positive">
-              <span className="h-1.5 w-1.5 rounded-full bg-positive" /> Worth a look now
-            </p>
-            {prime.length === 0 ? (
-              <p className="px-3 pb-2 text-[10px] text-ink-3">No fully-confirmed prime setup right now - watch the names below.</p>
-            ) : (
-              <div className="divide-y divide-line/70">
-                {prime.map((item) => (
-                  <SetupRow key={item.signal.symbol} item={item} onOpen={setSelected} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {approaching.length > 0 && (
-            <div>
-              <p className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-accent">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Closing in - watch ({closingInTotal > approaching.length ? `top ${approaching.length} of ${closingInTotal}` : closingInTotal})
-              </p>
-              <div className="divide-y divide-line/70">
-                {approaching.map((item) => (
-                  <SetupRow key={item.signal.symbol} item={item} onOpen={setSelected} />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
-        Deterministic - flags structure + momentum, never a buy/sell instruction. Research only.
+        <Notice headline="Nothing is prime right now" lines={['The radar is quiet.', 'Lyra does not force a setup.']} />
+      ) : null}
+      {primeTotal === 0 && total > 0 ? (
+        <p className="pt-2 text-sm text-ink-2" data-nothing-prime>
+          <span className="block font-semibold text-ink">Nothing is prime right now.</span>
+          <span className="block text-xs text-ink-3">Lyra does not force a setup.</span>
+        </p>
+      ) : null}
+      {shownPrime.length > 0 ? (
+        <>
+          {groupLabel('Worth a look now')}
+          <ul data-prime-rows>
+            {shownPrime.map((item) => (
+              <SetupRow key={item.signal.symbol} item={item} />
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {shownClosing.length > 0 ? (
+        <>
+          {groupLabel('Closing in')}
+          <ul data-closing-rows>
+            {shownClosing.map((item) => (
+              <SetupRow key={item.signal.symbol} item={item} />
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {total > 0 ? (
+        <Link href={SETUPS_HREF} className="flex min-h-12 items-center justify-between border-t border-line text-sm font-semibold text-blue-info hover:underline" data-see-all>
+          <span>{`See all ${total} on the radar`}</span>
+          <ChevronRight size={ICON.small} strokeWidth={ICON.stroke} aria-hidden />
+        </Link>
+      ) : null}
+      <div className="border-t border-line">
+        <PrimeSetupsHelp asLink />
+      </div>
+      <p className="border-t border-line py-2 text-xs text-ink-3">
+        <span className="block">Flags structure and momentum, never a buy or sell instruction.</span>
+        <span className="block">Research only.</span>
       </p>
-      <SignalDrawer signal={selected} onClose={() => setSelected(null)} />
-    </section>
+    </>,
+    label,
   );
 }
