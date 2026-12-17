@@ -329,7 +329,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         ) : (
           <Notice
             icon={CalendarX}
-            headline={tab === 'upcoming' ? 'No listings on the calendar' : 'Nothing in the last 90 days'}
+            headline={tab === 'upcoming' ? 'No listings on the calendar' : 'Nothing confirmed as listed in the last 90 days'}
             lines={[tab === 'upcoming' ? 'Nothing is scheduled.' : phoneRows.length > 0 ? 'Older listings are under Show all.' : 'Nothing has listed lately.']}
           />
         )}

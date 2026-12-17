@@ -53,7 +53,7 @@ it('writes 10 shares at $180 to the device log without a request to /api/trades'
   fireEvent.change(box, { target: { value: 'I bought 10 shares of NVDA at $180' } });
   fireEvent.click(screen.getByLabelText('Send'));
   fireEvent.click(await screen.findByText('Confirm', { selector: 'button' }));
-  await screen.findByText(/Recorded 10 shares at \$180\./);
+  await screen.findByText(/Recorded 10 shares at US\$180\./);
 
   expect(loadLocalTradeLogs()).toEqual([expect.objectContaining({ symbol: 'NVDA', side: 'buy', quantity_delta: 10, fill_price: 180, notional_value: 1800 })]);
   expect(asked).not.toContain('/api/trades');

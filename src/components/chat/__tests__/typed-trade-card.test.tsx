@@ -60,7 +60,7 @@ describe('ChatWidget trade card', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Shares').value).toBe('1000');
     expect(screen.getByLabelText<HTMLInputElement>('Price per share').value).toBe('0.1235');
     confirm();
-    await screen.findByText(/Recorded 1,000 shares at \$0\.1235\./);
+    await screen.findByText(/Recorded 1,000 shares at US\$0\.1235\./);
     expect(saved[0]).toMatchObject({ symbol: 'NVDA', notional: 123.5, shares: 1000, price: 0.1235 });
   });
 
@@ -76,7 +76,7 @@ describe('ChatWidget trade card', () => {
     fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '200' } });
     expect(screen.getByText("Records 2.5 shares at $200, with today's date.")).toBeTruthy();
     confirm();
-    await screen.findByText(/Recorded 2\.5 shares at \$200\./);
+    await screen.findByText(/Recorded 2\.5 shares at US\$200\./);
     expect(saved[0]).toMatchObject({ shares: 2.5, price: 200 });
   });
 
@@ -95,7 +95,7 @@ describe('ChatWidget trade card', () => {
     fireEvent.change(screen.getByLabelText('Price per share'), { target: { value: '250' } });
     expect(screen.getByText("Records 2 shares at $250, with today's date.")).toBeTruthy();
     confirm();
-    await screen.findByText(/Recorded 2 shares at \$250\./);
+    await screen.findByText(/Recorded 2 shares at US\$250\./);
     expect(saved[0]).toMatchObject({ shares: 2, price: 250 });
     cleanup();
     await toCard({ notional: 500, estShares: 2.5, estPrice: 200, estPriceAsOf: '2026-12-10T21:00:00Z' }, {});
