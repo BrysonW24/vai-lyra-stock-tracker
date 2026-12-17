@@ -5,7 +5,7 @@ import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { DataMark } from '@/components/phone/DataLabel';
@@ -52,6 +52,8 @@ export function LiveWire({
   solo = false,
   unread = [],
   book,
+  zone,
+  todayIso,
 }: {
   items: FeedItem[];
   /** True when the ticker-news stream is the bundled illustrative sample (no live worker rows). */
@@ -63,6 +65,9 @@ export function LiveWire({
   /** The kinds whose read failed, so a gap here may not be a real one. */
   unread?: FeedKind[];
   book?: BriefingBook;
+  /** The reader's saved zone and today in it, both read on the server (as /calendar does), so the day headings are there from the first paint. Without them there are no headings. */
+  zone?: string;
+  todayIso?: string;
 }) {
   const ago = useRelativeTime();
   const [filter, setFilter] = useState<'all' | FeedKind>('all');
@@ -74,9 +79,7 @@ export function LiveWire({
   const names = useBookSymbols(book);
   const [scope, setScope] = useState('all');
   const [limit, setLimit] = useState(PAGE);
-  // Day headings read the reader's own zone, which only the browser knows: they appear after mount.
-  const [zone, setZone] = useState<string | null>(null);
-  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+
   const personal = scope === 'mine' && names.length > 0 && liveItems.length > 0;
   const shown = list.filter((item) =>
     (filter === 'all' || filter === item.kind) &&
@@ -86,10 +89,9 @@ export function LiveWire({
   // least one genuinely live row; an all-sample stream says Sample (2026-08-11 audit).
   // An empty stream holds neither, so it carries no badge, however healthy the feeds are.
   const visible = shown.slice(0, limit);
-  const dayOf = (item: FeedItem) => (zone ? localDayIso(new Date(item.time), zone) : '');
-  const today = zone ? localDayIso(new Date(), zone) : '';
-  const yesterday = zone ? localDayIso(new Date(Date.now() - 86_400_000), zone) : '';
-  const dayHeading = (day: string) => (day === today ? `Today, ${dayLabel(day).replace(/^\w+ /, '')}` : day === yesterday ? `Yesterday, ${dayLabel(day).replace(/^\w+ /, '')}` : dayLabel(day));
+  const dayOf = (item: FeedItem) => (zone && todayIso ? localDayIso(new Date(item.time), zone) : '');
+  const yesterday = todayIso ? new Date(Date.parse(`${todayIso}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10) : '';
+  const dayHeading = (day: string) => (day === todayIso ? `Today, ${dayLabel(day).replace(/^\w+ /, '')}` : day === yesterday ? `Yesterday, ${dayLabel(day).replace(/^\w+ /, '')}` : dayLabel(day));
   const isLive = liveItems.length > 0;
   const empty = items.length === 0;
   const soloEmpty = solo && items.length === 0;
