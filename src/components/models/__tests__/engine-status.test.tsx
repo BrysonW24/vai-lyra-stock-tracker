@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ModelsView } from '@/components/models/ModelsView';
 import { availabilityOf, AVAILABILITY_BLURB, AVAILABILITY_LABEL, LAB_MODELS } from '@/lib/models/lab';
+import { championWords } from '@/lib/models/champion';
 import { RAN_STAGE_LABEL, MODEL_GROUPS, ROADMAP, STAGE_LABEL } from '@/lib/models/registry';
 
 afterEach(cleanup);
@@ -45,11 +46,10 @@ describe('an engine with a stored run', () => {
     const { container, getAllByRole } = render(<ModelsView engineRan />);
     for (const entry of engine.entries) {
       const row = getAllByRole('button').find((button) => button.textContent?.includes(entry.name))!;
-      expect(row.textContent).toContain(RAN_STAGE_LABEL[entry.key]);
+      expect(row.textContent).toContain(entry.key === 'ew-m2-classifier' ? championWords().label : RAN_STAGE_LABEL[entry.key]);
       expect(row.textContent).not.toContain('Built, not switched on');
     }
-    // Models 2, 3, 4 and 6 say what they really run on; only the two rule engines say plain Switched on.
-    expect(RAN_STAGE_LABEL['ew-m2-classifier']).toContain('hand-set');
+    // Models 3, 4 and 6 say what they really run on; Model 2 says how its own tests went.
     expect(RAN_STAGE_LABEL['ew-m4-archetype-ranker']).toContain('hand-set');
     expect(RAN_STAGE_LABEL['ew-m3-analogue']).toContain('example');
     expect(container.textContent).toContain('Switched on here');
@@ -66,7 +66,7 @@ describe('the lab badges follow the same stored run', () => {
       expect(ran.label).toMatch(/^Switched on/);
       expect(ran.blurb).not.toMatch(/not switched on/i);
     }
-    expect(availabilityOf(LAB_MODELS.find((m) => m.key === 'emerging')!, true).label).toContain('hand-set');
+    expect(availabilityOf(LAB_MODELS.find((m) => m.key === 'emerging')!, true).label).toBe(championWords().label);
     expect(availabilityOf(LAB_MODELS.find((m) => m.family === 'radar')!, true).label).not.toMatch(/^Switched on/);
   });
 });

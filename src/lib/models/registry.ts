@@ -25,7 +25,8 @@ export type ModelStage = 'live' | 'not-on' | 'built' | 'designed';
  */
 export const RAN_STAGE_LABEL: Record<string, string> = {
   'ew-m1-domain-score': 'Switched on',
-  'ew-m2-classifier': 'Switched on, hand-set weights',
+  // Model 2 is a trained model: its label comes from its own test results (champion.ts), not from here.
+  'ew-m2-classifier': 'Switched on',
   'ew-m3-analogue': 'Switched on, example profiles',
   'ew-m4-archetype-ranker': 'Switched on, hand-set rules',
   'ew-m5-risk-gates': 'Switched on',

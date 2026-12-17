@@ -1,5 +1,6 @@
 'use client';
 
+import { championWords } from '@/lib/models/champion';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
@@ -58,7 +59,7 @@ function ModelRow({ entry, ran }: { entry: ModelEntry; ran: boolean }) {
           <div className="flex items-center gap-2">
             <span className="truncate text-[13px] font-semibold text-ink-title">{entry.name}</span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLE[entry.stage]}`}>
-              {ran && entry.stage === 'not-on' ? (RAN_STAGE_LABEL[entry.key] ?? 'Switched on') : STAGE_LABEL[entry.stage]}
+              {ran && entry.stage === 'not-on' ? (entry.key === 'ew-m2-classifier' ? championWords().label : (RAN_STAGE_LABEL[entry.key] ?? 'Switched on')) : STAGE_LABEL[entry.stage]}
             </span>
           </div>
           {!open ? <p className="mt-0.5 truncate text-[11px] text-ink-3">{entry.answers}</p> : null}
@@ -69,6 +70,12 @@ function ModelRow({ entry, ran }: { entry: ModelEntry; ran: boolean }) {
       {open ? (
         <div className="border-t border-ink/5 px-3 py-3">
           <p className="text-[11px] uppercase tracking-wide text-ink-3">{entry.family}</p>
+          {ran && entry.key === 'ew-m2-classifier' ? (
+            <div className="mt-1.5 rounded-lg border border-ink/5 bg-ink/[0.03] p-2.5">
+              <p className="text-[12px] leading-relaxed text-ink-title">{championWords().blurb}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-ink-2">{championWords().detail}</p>
+            </div>
+          ) : null}
           <p className="mt-1.5 text-[13px] leading-relaxed text-ink-title">{entry.answers}</p>
           <div className="mt-3 rounded-lg border border-ink/5 bg-ink/[0.03] p-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Where the numbers come from</p>
