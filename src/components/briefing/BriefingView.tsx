@@ -53,8 +53,8 @@ const MODEL_NAMES: Record<string, string> = {
   'claude-fable-5-1': 'Claude Fable 5.1',
 };
 
-/** A small link is still a 44px target on a phone or under a finger. */
-const linkTarget = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center';
+/** A small link is still a 44px target on a phone or under a finger, and 28px at the least with a mouse. */
+const linkTarget = 'inline-flex min-h-7 items-center max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:items-center';
 
 /** The same 44px for a link inside a sentence: the height comes from padding, so the line does not move. */
 const inSentenceTarget =
