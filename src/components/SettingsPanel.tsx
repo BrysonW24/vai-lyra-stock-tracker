@@ -107,7 +107,7 @@ function ScanUnavailable() {
   return (
     <section className="terminal-panel rounded-panel p-4" aria-label="Scan list" data-scan-unavailable>
       <h2 className="text-body font-semibold text-ink">The scan list could not be read</h2>
-      <p className="mt-2 text-xs leading-5 text-ink-3">Try again in a moment. Your holdings and watchlist are not affected.</p>
+      <p className="mt-2 text-xs leading-5 text-ink-3">Your holdings and watchlist are not affected.</p>
     </section>
   );
 }
