@@ -66,7 +66,7 @@ export function ScoutProposals() {
   const [demo, setDemo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string[] | null>(null);
   const [expandedEvidence, setExpandedEvidence] = useState<Set<string>>(new Set());
   // AI reads per scout card: undefined = not asked, 'loading', or the grounded text.
   // The AI read is offered on every card with evidence: the route answers from the reader's own key or
@@ -104,8 +104,8 @@ export function ScoutProposals() {
     [ideas],
   );
 
-  function flashNote(text: string) {
-    setNote(text);
+  function flashNote(...lines: string[]) {
+    setNote(lines);
     setTimeout(() => setNote(null), 2600);
   }
 
@@ -128,7 +128,7 @@ export function ScoutProposals() {
         return next;
       });
       if (!data.ok || !data.text) {
-        flashNote('AI read unavailable right now - the card text above is the deterministic summary.');
+        flashNote('AI read unavailable right now.', 'The card keeps its own text.');
       }
     } catch {
       setBriefs((prev) => {
@@ -195,7 +195,7 @@ export function ScoutProposals() {
 
   return (
     <CommunityCard icon={Sparkles} group="research" title="Scout proposals" sub={sub} aside={demoTag}>
-      {note && <Notice kind="caution" headline={note} />}
+      {note && <Notice kind="caution" headline={note[0]} lines={note.slice(1)} />}
 
       {loading ? (
         <p role="status" className="flex items-center gap-2 py-4 text-sub text-ink-3"><Loader2 size={16} aria-hidden className="animate-spin" /> Loading proposals...</p>
@@ -216,12 +216,14 @@ export function ScoutProposals() {
                 </div>
                 <p className="mt-1.5 text-[15px] font-[650] leading-snug text-ink">{idea.title}</p>
                 {idea.description && <p className="mt-0.5 text-sub leading-relaxed text-ink-2">{idea.description}</p>}
-                {idea.kind === 'vertical' && (idea.status === 'planned' || idea.status === 'in_progress') && (
-                  <p className="mt-1 text-xs leading-snug text-blue-info">
-                    {idea.status === 'planned'
-                      ? 'Queued for drafting - the next agent session builds this vertical as a reviewable PR (/draft-vertical).'
-                      : 'Being drafted - a vertical PR is in flight for this card.'}
-                  </p>
+                {idea.kind === 'vertical' && idea.status === 'planned' && (
+                  <div className="mt-1 text-xs leading-snug text-blue-info">
+                    <p>Planned.</p>
+                    <p>It will be drafted for review.</p>
+                  </div>
+                )}
+                {idea.kind === 'vertical' && idea.status === 'in_progress' && (
+                  <p className="mt-1 text-xs leading-snug text-blue-info">Being drafted for review.</p>
                 )}
                 {idea.evidence.length > 0 && (
                   <ul className="mt-1.5">

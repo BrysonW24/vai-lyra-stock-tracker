@@ -132,6 +132,7 @@ describe('Scout: what the scout saw', () => {
     replies['/api/scout/feed'] = { body: { ok: true, run: run(runAt), items: [] } };
     render(<ScoutFeed />);
     expect(await screen.findByText('Last run 2 hours ago')).toBeTruthy();
+    expect(screen.getByText(/matched nothing Lyra already covers\./)).toBeTruthy();
     expect(screen.queryByText(/has not run for/)).toBeNull();
   });
 
@@ -166,6 +167,7 @@ describe('Scout: proposals', () => {
     replies['/ideas/brief'] = { body: { ok: false } };
     fireEvent.click(await screen.findByRole('button', { name: /AI read of this signal/ }));
     await waitFor(() => expect(screen.getByText(/AI read unavailable right now/)).toBeTruthy());
+    expect(screen.getByText('The card keeps its own text.')).toBeTruthy();
     expect(screen.getByText('Stories keep coming up.')).toBeTruthy();
   });
 
@@ -188,5 +190,41 @@ describe('agoWords', () => {
     expect(agoWords('2026-12-18T11:00:00Z', now)).toBe('1 hour ago');
     expect(agoWords('2026-12-16T12:00:00Z', now)).toBe('2 days ago');
     expect(agoWords('2027-01-01T00:00:00Z', now)).toBe('');
+  });
+});
+
+describe('words a reader can follow', () => {
+  it('uses plain words for the drumbeats, saturation and the stop list, with no builder talk', async () => {
+    const runAt = new Date().toISOString();
+    replies['/api/scout/feed'] = {
+      body: {
+        ok: true,
+        stoplistCount: 3,
+        themeTotals: { energy: 4 },
+        sourceScores: [{ sourceName: 'Example Wire', accepted: 2, declined: 1 }],
+        run: { runAt, itemsFetched: 10, itemsUnmapped: 2, ideasFiled: 0, sourcesActive: 3, sourcesGated: 2, windowSaturated: true, themeCounts: {}, drumbeats: [{ entity: 'Grid batteries', items: 2, sources: 1, needItems: 1, needSources: 1, latest: { title: 'x', url: null } }] },
+        items: [{ id: 'a', title: 'A story', url: null, sourceName: 'Example Wire', publishedAt: null, themes: [], unmapped: true }],
+      },
+    };
+    const { container } = render(<ScoutFeed />);
+    expect(await screen.findByText('Stories per theme, last 14 nights')).toBeTruthy();
+    expect(screen.getByText('Building up, not a proposal yet')).toBeTruthy();
+    expect(screen.getByText('Sources, by proposals accepted and declined')).toBeTruthy();
+    expect(screen.getByText('3 topics were declined and will not come back.')).toBeTruthy();
+    expect(screen.getByText('The scout is holding as many stories as it can.')).toBeTruthy();
+    expect(screen.getByText('The oldest unmatched story is being dropped.')).toBeTruthy();
+    expect(screen.getByText('2 more sources are waiting on access keys.')).toBeTruthy();
+    expect(screen.getByText('no theme yet')).toBeTruthy();
+    expect(container.textContent).toContain('to become a proposal');
+    expect(container.textContent).not.toMatch(/drumbeat|unmapped|stop-listed|verdict|promot|idea card|vertical/i);
+  });
+
+  it('says a planned vertical will be drafted for review, with no PR, session or command on screen', async () => {
+    replies['origin=scout'] = { body: { ok: true, ideas: [scoutIdea({ status: 'planned' }), scoutIdea({ id: 's2', title: 'Another', status: 'in_progress' })] } };
+    const { container } = render(<ScoutProposals />);
+    expect(await screen.findByText('Planned.')).toBeTruthy();
+    expect(screen.getByText('It will be drafted for review.')).toBeTruthy();
+    expect(screen.getByText('Being drafted for review.')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/PR\b|agent session|\/draft-vertical/);
   });
 });

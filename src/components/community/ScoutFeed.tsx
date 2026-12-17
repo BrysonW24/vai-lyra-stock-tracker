@@ -160,15 +160,16 @@ export function ScoutFeed() {
 
           {run && (
             <>
-              <p className="text-sub leading-relaxed text-ink-2">
-                Last run read <b className="text-ink">{run.itemsFetched}</b> items from <b className="text-ink">{run.sourcesActive}</b> live sources
-                {run.sourcesGated > 0 && <> ({run.sourcesGated} more registered, waiting on access keys)</>}
-                {' '}- <b className="text-ink">{run.itemsUnmapped}</b> items matched no existing vertical and joined the drumbeat window.
-              </p>
+              <div className="text-sub leading-relaxed text-ink-2">
+                <p>
+                  Read <b className="text-ink">{run.itemsFetched}</b> items from <b className="text-ink">{run.sourcesActive}</b> live sources, and <b className="text-ink">{run.itemsUnmapped}</b> matched nothing Lyra already covers.
+                </p>
+                {run.sourcesGated > 0 && <p>{run.sourcesGated} more {run.sourcesGated === 1 ? 'source is' : 'sources are'} waiting on access keys.</p>}
+              </div>
 
               {themeChips.length > 0 && (
                 <div>
-                  {totalsMode && <p className={`mb-1 ${kitLabelClass}`}>Attach volume - trailing 14 nights</p>}
+                  {totalsMode && <p className={`mb-1 ${kitLabelClass}`}>Stories per theme, last 14 nights</p>}
                   <div className="flex flex-wrap gap-1.5">
                     {themeChips.map(({ slug, count, meta }) => (
                       <PlainTag key={slug}>{`${meta ? `${meta.emoji} ${meta.name}` : slug} ${count}`}</PlainTag>
@@ -179,7 +180,7 @@ export function ScoutFeed() {
 
               {run.drumbeats.length > 0 && (
                 <div>
-                  <p className={`${kitLabelClass} text-accent`}>Building signals - not yet promoted</p>
+                  <p className={`${kitLabelClass} text-accent`}>Building up, not a proposal yet</p>
                   <ul className="mt-1 space-y-1.5">
                     {run.drumbeats.slice(0, 5).map((d) => (
                       <li key={d.entity} className="text-sub leading-snug text-ink-2">
@@ -189,7 +190,7 @@ export function ScoutFeed() {
                           {' '}- needs {d.needItems > 0 ? `${d.needItems} more item${d.needItems === 1 ? '' : 's'}` : ''}
                           {d.needItems > 0 && d.needSources > 0 ? ' and ' : ''}
                           {d.needSources > 0 ? `${d.needSources} more independent source${d.needSources === 1 ? '' : 's'}` : ''}
-                          {d.needItems === 0 && d.needSources === 0 ? 'promotion next run' : ' to become an idea card'}
+                          {d.needItems === 0 && d.needSources === 0 ? 'becomes a proposal on the next run' : ' to become a proposal'}
                         </span>
                       </li>
                     ))}
@@ -199,7 +200,7 @@ export function ScoutFeed() {
 
               {sourceScores.length > 0 && (
                 <div>
-                  <p className={kitLabelClass}>Earned source scores - from your verdicts</p>
+                  <p className={kitLabelClass}>Sources, by proposals accepted and declined</p>
                   <ul className="mt-1 divide-y divide-line">
                     {sourceScores.map((s) => (
                       <li key={s.sourceName} className="flex items-center justify-between gap-2 py-1 text-sub">
@@ -217,12 +218,12 @@ export function ScoutFeed() {
 
               {stoplistCount > 0 && (
                 <p className="text-xs text-ink-3">
-                  {stoplistCount} entit{stoplistCount === 1 ? 'y' : 'ies'} stop-listed by your verdicts - declined signals never re-file.
+                  {stoplistCount === 1 ? '1 topic was' : `${stoplistCount} topics were`} declined and will not come back.
                 </p>
               )}
 
               {run.windowSaturated && (
-                <Notice kind="caution" headline="The drumbeat window is saturated." lines={['The oldest unmapped signal is being dropped.', 'Clustering may be conservative until the window is widened.']} />
+                <Notice kind="caution" headline="The scout is holding as many stories as it can." lines={['The oldest unmatched story is being dropped.']} />
               )}
             </>
           )}
@@ -248,7 +249,7 @@ export function ScoutFeed() {
                         {it.themes.length > 0 ? (
                           <> · {it.themes.map((t) => THEME_META[t]?.name ?? t).join(', ')}</>
                         ) : it.unmapped ? (
-                          <> · <span className="text-blue-info">unmapped</span></>
+                          <> · <span className="text-blue-info">no theme yet</span></>
                         ) : null}
                       </span>
                       <span className="block"><SourceLink name={it.sourceName} href={it.url} /></span>
