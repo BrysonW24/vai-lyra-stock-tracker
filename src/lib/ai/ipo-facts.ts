@@ -69,18 +69,41 @@ export function ipoGrounding(data: IpoDataset | null | undefined): string {
 
 const ASKS = ['ipo', 'ipos', 'listing', 'listings', 'listed'];
 
-/** Evidence items for the search tool: stored rows only, matched on name or symbol. A failed read is said as one item. */
+/** Words that say nothing about which company is meant: fillers, question words and the endings of company names. */
+const COMMON = new Set([
+  'the', 'and', 'for', 'with', 'from', 'what', 'which', 'when', 'how', 'why', 'who', 'are', 'was', 'any', 'all', 'new', 'now', 'one', 'can', 'has', 'have', 'will', 'about', 'tell', 'show', 'give', 'price', 'prices', 'stock', 'stocks', 'share', 'shares', 'outlook', 'coming', 'soon', 'next', 'this', 'that', 'more', 'less', 'much', 'many', 'good', 'best', 'top', 'big', 'buy', 'sell', 'run', 'see', 'out', 'up', 'on', 'in', 'at', 'it', 'is', 'of', 'to', 'a', 'an', 'or', 'by', 'my', 'me', 'do', 'be', 'so', 'we', 'us', 'go', 'no', 'if', 'as',
+  'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'limited', 'plc', 'llc', 'lp', 'holdings', 'holding', 'group', 'acquisition', 'capital', 'trust', 'technologies', 'technology', 'international', 'global', 'partners',
+]);
+
+const words = (text: string): string[] => text.split(/[^A-Za-z0-9]+/).filter(Boolean);
+
+/** The most listings that may crowd the search when the question is not about listings. */
+const OFF_TOPIC_SLOTS = 2;
+
+/**
+ * Evidence items for the search tool: stored rows only. A name matches on a whole word that is not a common word
+ * or a company ending; a ticker matches only as a whole word, and where the ticker is also an everyday word the
+ * question must write it in capitals. A failed read is said as one item, and only when the question is about listings.
+ */
 export function ipoEvidence(data: IpoDataset, query: string, limit = 6): IpoEvidenceItem[] {
   if (data.source === 'sample') return [];
-  const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2);
-  if (terms.length === 0) return [];
-  const asksListings = terms.some((t) => ASKS.includes(t));
+  const asked = words(query);
+  if (asked.length === 0) return [];
+  const lower = asked.map((w) => w.toLowerCase());
+  const asksListings = lower.some((t) => ASKS.includes(t));
   if (data.source === 'unavailable') {
     return asksListings ? [{ id: 'ipo:read-failed', text: "Listings couldn't be read just now; that is not the same as there being none." }] : [];
   }
   const picked = pick(data);
+  const nameTerms = new Set(lower.filter((t) => t.length > 2 && !COMMON.has(t)));
+  const matches = (i: IpoCompany): boolean => {
+    const symbol = i.symbol.toLowerCase();
+    const tickerHit = asked.some((w) => w.toLowerCase() === symbol && (!COMMON.has(symbol) || w === w.toUpperCase()));
+    const nameHit = words(i.companyName.toLowerCase()).some((w) => !COMMON.has(w) && nameTerms.has(w));
+    return tickerHit || nameHit || (asksListings && picked.includes(i));
+  };
   return data.ipos
-    .filter((i) => terms.some((t) => i.symbol.toLowerCase() === t || i.companyName.toLowerCase().includes(t)) || (asksListings && picked.includes(i)))
-    .slice(0, limit)
+    .filter(matches)
+    .slice(0, asksListings ? limit : Math.min(limit, OFF_TOPIC_SLOTS))
     .map((i) => ({ id: `ipo:${i.symbol}`, text: ipoFact(i, data) }));
 }

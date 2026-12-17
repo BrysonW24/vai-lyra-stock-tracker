@@ -49,6 +49,30 @@ describe('listings the AI may read', () => {
       expect(hits.some((h) => h.id === 'ipo:ZZLV' && h.text.includes('Finnhub IPO calendar, read 2026-12-16')), q).toBe(true);
     }
   });
+  it('does not match parts of words or common words: "the outlook for Nvidia" finds no listing', () => {
+    const ipos = [
+      row({ symbol: 'ZZAA', company_name: 'The Acquisition Corp for Growth' }),
+      row({ symbol: 'ZZBB', company_name: 'Anderson Holdings Inc' }),
+      row({ symbol: 'ZZCC', company_name: 'Zeta Live Corp' }),
+    ];
+    expect(ipoEvidence(live(ipos), 'the outlook for Nvidia')).toEqual([]);
+    expect(ipoEvidence(live(ipos), 'what and the price')).toEqual([]);
+    expect(ipoEvidence(live(ipos), 'Zeta Live').map((i) => i.id)).toEqual(['ipo:ZZCC']);
+    expect(ipoEvidence(live(ipos), 'anderson').map((i) => i.id)).toEqual(['ipo:ZZBB']);
+    expect(ipoEvidence(live(ipos), 'and')).toEqual([]);
+  });
+  it('matches a ticker only as a whole word, short ones included, and needs capitals for an everyday word', () => {
+    const ipos = [row({ symbol: 'AB', company_name: 'Alpha Beta Labs' }), row({ symbol: 'NOW', company_name: 'Nowhere Labs' })];
+    expect(ipoEvidence(live(ipos), 'how is AB doing').map((i) => i.id)).toEqual(['ipo:AB']);
+    expect(ipoEvidence(live(ipos), 'abc')).toEqual([]);
+    expect(ipoEvidence(live(ipos), 'is it up now')).toEqual([]);
+    expect(ipoEvidence(live(ipos), 'what is NOW').map((i) => i.id)).toEqual(['ipo:NOW']);
+  });
+  it('lets listings take two slots unless the question is about listings, and still lists them for "any IPOs coming up?"', () => {
+    const ipos = ['A1', 'B2', 'C3', 'D4'].map((s) => row({ symbol: `ZZ${s}`, company_name: `Zeta ${s} Labs` }));
+    expect(ipoEvidence(live(ipos), 'Zeta Labs')).toHaveLength(2);
+    expect(ipoEvidence(live(ipos), 'any IPOs coming up?')).toHaveLength(4);
+  });
   it('never returns a sample through the search tool, even when the read is a sample', async () => {
     read.value = { ipos: getIpos(), source: 'sample', updatedAt: null };
     const name = getIpos()[0]!.companyName;
