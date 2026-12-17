@@ -1,5 +1,6 @@
 import { formatVolumeRatio } from '@/lib/format';
 import type { SignalRow } from '@/types/scanner';
+import { byChangeDesc, byScoreDesc, isKnown } from '@/lib/score-words';
 
 export type PrimeTier = 'prime' | 'approaching';
 
@@ -46,16 +47,17 @@ function evaluate(s: SignalRow): { confirming: number; reasons: string[] } {
     confirming += 1;
     reasons.push(`Vol ${formatVolumeRatio(s.volumeRatio)}`);
   }
-  // Composite score still climbing.
-  if (s.scoreDelta > 0) {
+  // Composite score still climbing (a first scan has no climb to count).
+  if (isKnown(s.scoreDelta) && s.scoreDelta > 0) {
     confirming += 1;
   }
   return { confirming, reasons };
 }
 
 function closingInRule(s: SignalRow, confirming: number): boolean {
-  const risingMid = s.score >= APPROACH_SCORE && s.score < PRIME_FALLBACK_SCORE && s.scoreDelta > 0 && confirming >= 2;
-  const watchlistGaining = s.status === 'watchlist_setup' && s.scoreDelta > 0;
+  const rising = isKnown(s.scoreDelta) && s.scoreDelta > 0;
+  const risingMid = isKnown(s.score) && s.score >= APPROACH_SCORE && s.score < PRIME_FALLBACK_SCORE && rising && confirming >= 2;
+  const watchlistGaining = s.status === 'watchlist_setup' && rising;
   const oversoldTurn = s.rsi < 45 && s.rsiDelta > 0 && s.histDelta > 0;
   return risingMid || watchlistGaining || oversoldTurn;
 }
@@ -92,14 +94,14 @@ export function derivePrimeSetups(signals: SignalRow[]): PrimeSetupResult {
 
   // Prime: the engine flagged the structure (strong_setup) AND momentum agrees (>=2 of 4).
   let prime: PrimeSetup[] = scored
-    .filter((x) => x.signal.status === 'strong_setup' && x.signal.score >= PRIME_SCORE && x.confirming >= 2)
+    .filter((x) => x.signal.status === 'strong_setup' && isKnown(x.signal.score) && x.signal.score >= PRIME_SCORE && x.confirming >= 2)
     .map((x) => ({ ...x, tier: 'prime' as const }));
 
   // Fallback: when nothing is officially strong, surface the cleanest high-score confirmers
   // so good structure is never hidden. The UI labels this case honestly.
   if (prime.length === 0) {
     prime = scored
-      .filter((x) => x.signal.score >= PRIME_FALLBACK_SCORE && x.confirming >= 3)
+      .filter((x) => isKnown(x.signal.score) && x.signal.score >= PRIME_FALLBACK_SCORE && x.confirming >= 3)
       .map((x) => ({ ...x, tier: 'prime' as const }));
   }
 
@@ -110,8 +112,9 @@ export function derivePrimeSetups(signals: SignalRow[]): PrimeSetupResult {
     .filter((x) => closingInRule(x.signal, x.confirming))
     .map((x) => ({ ...x, tier: 'approaching' as const }));
 
-  prime.sort((a, b) => b.signal.score - a.signal.score);
-  approaching.sort((a, b) => b.signal.scoreDelta - a.signal.scoreDelta);
+  prime.sort((a, b) => byScoreDesc(a.signal, b.signal));
+  // Biggest rise first; a first scan goes last.
+  approaching.sort((a, b) => byChangeDesc(a.signal, b.signal));
 
   return { prime: prime.slice(0, 4), approaching: approaching.slice(0, 4), closingInTotal: approaching.length };
 }

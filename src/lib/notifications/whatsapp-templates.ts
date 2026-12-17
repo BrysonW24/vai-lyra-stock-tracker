@@ -16,6 +16,7 @@
  */
 
 import type { NotificationEvent } from './types';
+import { isKnown, scoreText } from '@/lib/score-words';
 
 export type WhatsAppTemplateName =
   | 'lyra_signal_alert'
@@ -105,10 +106,10 @@ function buildTemplate(name: WhatsAppTemplateName, parameters: string[]): WhatsA
 
 export interface SignalAlertTemplateInput {
   symbol: string;
-  /** Deterministic 0-100 signal score from the scanner. */
-  signalScore: number;
-  /** Score delta vs the previous scan - signed. */
-  scoreDelta: number;
+  /** Deterministic 0-100 signal score from the scanner; null when there is none. */
+  signalScore: number | null;
+  /** Score delta vs the previous scan - signed; null when it is not known (never sent as +0). */
+  scoreDelta: number | null;
   /** Deterministic action state, e.g. "watch", "entry_zone". */
   actionState: string;
   /** Deterministic trigger reason from the alert engine - never AI-originated. */
@@ -118,10 +119,11 @@ export interface SignalAlertTemplateInput {
 }
 
 export function buildSignalAlertTemplate(input: SignalAlertTemplateInput): WhatsAppTemplateMessage {
-  const delta = input.scoreDelta >= 0 ? `+${input.scoreDelta}` : String(input.scoreDelta);
+  // The template reads "({{3}} vs last scan)": an unknown change says so, never "+0".
+  const delta = !isKnown(input.scoreDelta) ? 'change not known' : input.scoreDelta >= 0 ? `+${input.scoreDelta}` : String(input.scoreDelta);
   return buildTemplate('lyra_signal_alert', [
     input.symbol,
-    String(input.signalScore),
+    scoreText(input.signalScore),
     delta,
     input.actionState,
     input.triggerReason,
@@ -336,11 +338,12 @@ export function buildWhatsAppMessageForEvent(event: NotificationEvent, timeZone?
 
     // Signal-like events (signal_alert, theme_breakout, watchlist moves, discoveries, etc.) carry a
     // symbol-or-theme and a deterministic relevance score - everything the signal template needs.
-    // scoreDelta is 0 because the bare event does not carry a previous-scan delta (never fabricate).
+    // The bare event carries no previous-scan delta, so the change is null (sent as "change not known",
+    // never a made-up +0), and a missing relevance score is null too.
     return buildSignalAlertTemplate({
       symbol: eventSymbol(event),
-      signalScore: Math.round(Number.isFinite(event.relevanceScore) ? event.relevanceScore : 0),
-      scoreDelta: 0,
+      signalScore: Number.isFinite(event.relevanceScore) ? Math.round(event.relevanceScore) : null,
+      scoreDelta: null,
       actionState: eventStateLabel(event),
       triggerReason: event.triggerReason || event.body,
       evidenceUrl: eventEvidenceUrl(event),

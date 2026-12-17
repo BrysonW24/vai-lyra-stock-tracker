@@ -31,7 +31,8 @@ export default async function EmergingWinnersPage() {
         <div className="mx-auto max-w-3xl space-y-3">
           <PageHeader title="Rising names" sub="Small companies that resemble past winners" />
           <NoRun queue={queue} />
-          <Action quiet wide href="/models">See the model&apos;s run log</Action>
+          {/* "Not running here" has no run to log, so there is nothing to link to; the other empty states do. */}
+          {queue.empty?.reason === 'no_run' || queue.empty?.reason === 'unfinished' ? <Action quiet wide href="/models">See the model&apos;s run log</Action> : null}
         </div>
       ) : <EmergingWinnerView queue={queue} names={names} />}
     </AppShell>

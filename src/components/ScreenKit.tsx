@@ -751,8 +751,8 @@ export function AppHeader({ onSearch, accountHref = '/account', showName = false
 }
 
 /** A day or section name above a card. */
-export function GroupLabel({ children }: { children: string }) {
-  return <h2 className={kitLabelClass}>{children}</h2>;
+export function GroupLabel({ children, id }: { children: string; id?: string }) {
+  return <h2 id={id} className={kitLabelClass}>{children}</h2>;
 }
 
 /**

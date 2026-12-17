@@ -288,15 +288,17 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, text: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.', suggestions: [] });
       }
       const userConstraints = await getUserConstraints().catch(() => null);
-      const cash = userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null;
-      const baseCurrency = (
-        userConstraints?.baseCurrency ||
-        soloContext?.capital?.baseCurrency ||
-        'USD'
-      ).toUpperCase();
+      const savedCurrency = userConstraints?.baseCurrency || soloContext?.capital?.baseCurrency || null;
+      if (userConstraints && !userConstraints.baseCurrency) {
+        // Signed in with none saved: confirming would log against cash the database reads as US dollars, so decline.
+        return NextResponse.json({ ok: true, text: "Your currency isn't set, so this trade was not logged.", suggestions: [], link: { href: '/onboarding?beat=capital&only=1', label: 'Set your currency' } });
+      }
+      // Cash in no saved currency is not checked against: it is never assumed to be US dollars.
+      const cash = savedCurrency ? (userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null) : null;
       // The quote's own code, else only a plain US symbol is USD and .AX is AUD; anything else is 'unknown', never assumed USD.
       const tradeCurrency = tradeCurrencyFor(explicitTrade.symbol, quote?.currency ?? null);
       const currencyKnown = tradeCurrency !== 'unknown';
+      const baseCurrency = (savedCurrency ?? (currencyKnown ? tradeCurrency : 'USD')).toUpperCase();
       const price = quote && quote.valid && quote.price && quote.price > 0 ? quote.price : null;
 
       const onDevice = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -336,7 +338,9 @@ export async function POST(request: NextRequest) {
       const amountCurrency = crossCurrency ? tradeCurrency : baseCurrency;
       const estCashAfter = typeof cash === 'number' && !crossCurrency ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && !crossCurrency && explicitTrade.notional > cash;
-      const cashNote = !crossCurrency || typeof cash !== 'number'
+      const cashNote = !savedCurrency
+        ? " Your currency isn't set, so this was not checked against your cash (set it in Your money at /onboarding?beat=capital&only=1)."
+        : !crossCurrency || typeof cash !== 'number'
         ? ''
         : !currencyKnown
           ? ` Lyra could not tell which currency ${explicitTrade.symbol} trades in, so your saved cash will not change.`

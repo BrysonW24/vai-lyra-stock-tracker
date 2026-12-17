@@ -9,6 +9,7 @@
  * surfaces.
  */
 import { STRONG_SCORE } from '@/lib/score-bands';
+import { isKnown } from '@/lib/score-words';
 export type NbaTone = 'urgent' | 'opportunity' | 'info';
 
 export interface NextAction {
@@ -25,7 +26,8 @@ export interface NextAction {
 export interface NbaSignal {
   symbol: string;
   companyName?: string;
-  score: number;
+  /** null = no score yet: never offered as a setup. */
+  score: number | null;
   status?: string;
 }
 export interface NbaHolding {
@@ -92,7 +94,9 @@ export function computeNextBestActions(
   }
 
   // 2. Strong new setups you neither hold nor watch (opportunity).
+  // Only a name with a score is offered: a scoreless row would read "scores 0".
   const strong = signals
+    .flatMap((s) => (isKnown(s.score) ? [{ ...s, score: s.score }] : []))
     .filter((s) => (s.status === 'strong_setup' || s.score >= STRONG_SCORE) && !held.has(s.symbol) && !watched.has(s.symbol))
     .sort((a, b) => b.score - a.score);
   const setupBoost = riskComfort === 'aggressive' || riskComfort === 'experimental' ? 12 : riskComfort === 'conservative' ? -12 : 0;
@@ -146,7 +150,7 @@ export function computeNextBestActions(
 
   // 5. Setup gaps - empty watchlist / portfolio (mostly new users).
   if ((profile.watchlistCount ?? watchlist.length) === 0) {
-    const top = signals.slice().sort((a, b) => b.score - a.score)[0];
+    const top = signals.flatMap((s) => (isKnown(s.score) ? [{ ...s, score: s.score }] : [])).sort((a, b) => b.score - a.score)[0];
     actions.push({
       id: 'gap-watchlist',
       kind: 'add_watchlist',

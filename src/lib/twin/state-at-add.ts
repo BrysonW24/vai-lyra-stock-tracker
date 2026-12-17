@@ -12,6 +12,7 @@
 import { getDashboardData } from '@/lib/data';
 import { getFundMovesRead } from '@/lib/investor-filings';
 import { backingFor, buildLifecycleCandidates, type LifecycleStage } from '@/lib/small-cap-lifecycle';
+import { knownScores } from '@/lib/score-words';
 
 export interface StateAtAdd {
   signalScore: number | null;
@@ -24,7 +25,7 @@ export async function stateAtAdd(symbol: string): Promise<StateAtAdd> {
   try {
     const data = await getDashboardData();
     const signal = data.signals.find((s) => s.symbol === sym);
-    const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
+    const momentumBySymbol = knownScores(data.signals);
     const funds = await getFundMovesRead();
     const signalScore = signal ? signal.score : null;
     if (funds.status === 'failed') return { signalScore, lifecycleStage: null, backingStrength: null };

@@ -11,10 +11,13 @@ import { priceSinceSaved } from '@/lib/saved-price-since';
 import { sharedCloseDay } from '@/lib/price-as-of';
 import type { Split } from '@/lib/holding-splits';
 import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { isKnown } from '@/lib/score-words';
 
 export interface CurrentSnapshot {
-  score: number;
-  scoreDelta: number;
+  /** null = no score yet. */
+  score: number | null;
+  /** null = a first scan. */
+  scoreDelta: number | null;
   close: number;
   /** When the close was read. A split is counted only if it took effect by that session. */
   closeAt?: string;
@@ -93,7 +96,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
 
   const rows = items.map((item) => {
     const cur = current[item.symbol];
-    const scoreSince = cur && Number.isFinite(cur.score) && item.savedScore != null && Number.isFinite(item.savedScore)
+    const scoreSince = cur && isKnown(cur.score) && item.savedScore != null && Number.isFinite(item.savedScore)
       ? cur.score - item.savedScore
       : null;
     return { item, cur, scoreSince };
@@ -122,7 +125,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
               company={companyLine(company === item.symbol ? null : company, cur?.group)}
               href={`/tickers/${item.symbol}?view=setup`}
               prefetch={false}
-              score={cur && Number.isFinite(cur.score) ? cur.score : undefined}
+              score={cur && isKnown(cur.score) ? cur.score : undefined}
               word="inside"
               below={
                 <>
@@ -138,7 +141,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
               opened={
                 <>
                   <Snapshot label={`When saved, ${day}`} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} />
-                  <Snapshot label={rowDay(item.symbol, cur)} symbol={item.symbol} score={cur?.score} price={cur?.close} />
+                  <Snapshot label={rowDay(item.symbol, cur)} symbol={item.symbol} score={cur?.score ?? undefined} price={cur?.close} />
                   {priceNotChecked && <p className="text-xs text-ink-3">Split history unavailable. A split could explain a difference between these two prices.</p>}
                   {history && history.length > 0 && priceSince != null && <p className="text-xs text-ink-3">The change accounts for share splits. Prices are shown as recorded.</p>}
                   <label className="my-1 min-w-0">

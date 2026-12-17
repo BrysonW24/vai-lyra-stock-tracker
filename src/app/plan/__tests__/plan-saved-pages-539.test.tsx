@@ -43,7 +43,9 @@ describe('/plan', () => {
     expect(container.querySelector('[data-plan-empty]')?.textContent).toBe(
       'The list is empty because the available prices are samples. You can type a ticker and enter your own price.',
     );
-    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+    // On this device with no saved currency, the plan says so instead of planning in US dollars.
+    expect(screen.getByText("Your currency isn't set.")).toBeTruthy();
     expect(screen.queryByText('SAMP1')).toBeNull();
   });
 

@@ -47,7 +47,8 @@ import { getSetupStatus } from '@/lib/setup-status';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { loadTwinAffinity } from '@/lib/twin/repo';
 import { applyAffinityTiebreak, affinityFor } from '@/lib/twin/ranking';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, trendArrow } from '@/lib/format';
+import { CurrencyNotSet } from '@/components/CurrencyNotSet';
+import { formatCurrency, formatNumber, formatPercent, toneClass, trendArrow } from '@/lib/format';
 import { PaperBotStrip } from '@/components/paper-bot/PaperBotStrip';
 import { SoloCommandLayout } from '@/components/SoloCommandLayout';
 import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
@@ -59,6 +60,7 @@ import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/S
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
+import { byChangeDesc, byScoreDesc, changeText, isKnown, knownDesc, knownScores, NO_SCORE_YET, scoreText } from '@/lib/score-words';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
 
@@ -108,7 +110,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // Small caps whose backing profile names a GOVERNMENT body - the join the founder
   // asked for ("small caps that are taking advantage of that"). Derived from the same
   // deterministic lifecycle engine /small-caps uses, filtered, never re-scored here.
-  const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
+  const momentumBySymbol = knownScores(data.signals);
   const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24, await getStoredFundMoves()).filter((c) => c.backing.government);
   // Themes ranked by their authored research scores, strongest first. These are analyst-set
   // in content/themes.jsonl (NOT engine-computed) - the copy says so, per the honesty audit.
@@ -117,9 +119,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
-  const cashAvailable = typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : 0;
   // One total in the base currency (other currencies converted at the day's rate, said beside it); priced holdings only.
-  const baseCurrency = constraints?.baseCurrency ?? 'USD';
+  // A reader who saved no currency has none: it is said on the page, never filled in as US dollars, and their cash is left out.
+  const baseCurrency = constraints?.baseCurrency ?? null;
+  const cashAvailable = typeof constraints?.cashAvailable === 'number' && baseCurrency !== null ? constraints.cashAvailable : 0;
   const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
@@ -168,19 +171,19 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   // the top-scored names so the table is never blank (labelled honestly below).
   const trueStrong = data.signals.filter((signal) => signal.status === 'strong_setup');
   const hasStrong = trueStrong.length > 0;
-  const strongBase = hasStrong ? trueStrong.slice(0, 5) : [...data.signals].sort((a, b) => b.score - a.score).slice(0, 5);
+  const strongBase = hasStrong ? trueStrong.slice(0, 5) : [...data.signals].sort(byScoreDesc).slice(0, 5);
   // Twin-affinity tiebreak: reorders ONLY equal-score names toward the user's interests. The score
   // still gates - a lower-scored name can never jump a higher one - and nothing is hidden (anti-bubble).
   const strongSignals = twinAffinity
-    ? applyAffinityTiebreak(strongBase, (s) => s.score, (s) => affinityFor(s.symbol, twinAffinity))
+    ? applyAffinityTiebreak(strongBase, (s) => s.score ?? Number.NEGATIVE_INFINITY, (s) => affinityFor(s.symbol, twinAffinity))
     : strongBase;
-  const watchlistNearTrigger = [...data.watchlist].sort((a, b) => b.scoreDelta - a.scoreDelta).slice(0, 5);
+  const watchlistNearTrigger = [...data.watchlist].sort(byChangeDesc).slice(0, 5);
   const portfolioRows = data.portfolio.slice(0, 4);
   const sigBySymbol = new Map(data.signals.map((s) => [s.symbol, s]));
   const bookSignals =
     data.portfolio.length > 0
       ? data.portfolio.map((h) => sigBySymbol.get(h.symbol)).filter((s): s is SignalRow => Boolean(s))
-      : [...data.signals].sort((a, b) => b.score - a.score).slice(0, 4);
+      : [...data.signals].sort(byScoreDesc).slice(0, 4);
   const watchlistSignals = data.watchlist
     .map((w) => ({ row: w, signal: sigBySymbol.get(w.symbol) }))
     .filter((x): x is { row: (typeof data.watchlist)[number]; signal: SignalRow } => Boolean(x.signal));
@@ -188,7 +191,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { label: data.portfolio.length > 0 ? 'Your book' : 'Top signals', signals: bookSignals },
     {
       label: 'Watchlist leaders',
-      signals: [...watchlistSignals].sort((a, b) => b.row.scoreDelta - a.row.scoreDelta).map((x) => x.signal).slice(0, 4),
+      signals: [...watchlistSignals].sort((a, b) => knownDesc(a.row.scoreDelta, b.row.scoreDelta)).map((x) => x.signal).slice(0, 4),
     },
     {
       label: 'Watchlist losers',
@@ -198,7 +201,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       label: 'Watchlist picks',
       signals: [...watchlistSignals]
         .filter((x) => x.row.triggerState === 'approaching' || x.row.triggerState === 'triggered' || x.signal.status === 'strong_setup')
-        .sort((a, b) => b.row.signalScore - a.row.signalScore)
+        .sort((a, b) => knownDesc(a.row.signalScore, b.row.signalScore))
         .map((x) => x.signal)
         .slice(0, 4),
     },
@@ -238,7 +241,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
+    { id: 'goal-cockpit', node: <>{constraints && baseCurrency === null && <CurrencyNotSet />}<GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /></> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
@@ -295,7 +298,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
                     <span className="text-ink-3">P/L</span>
                     <span className={`text-right ${gainTone(holding)}`}>{hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)}${splitCaveat(holding)}` : NO_COST}</span>
                     <span className="text-ink-3">Signal</span>
-                    <span className="text-right text-ink-title">{holding.signalScore} {formatSignedNumber(holding.scoreDelta, 0)}</span>
+                    <span className="text-right text-ink-title">{isKnown(holding.signalScore) ? `${scoreText(holding.signalScore)} ${changeText(holding.scoreDelta, holding.signalScore)}` : NO_SCORE_YET}</span>
                     <span className="text-ink-3">Risk</span>
                     <span className="text-right text-ink-title">{holding.riskState.replaceAll('_', ' ')}</span>
                   </div>
@@ -353,8 +356,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
                     </p>
                   </div>
                   <div className="shrink-0 text-right font-mono">
-                    <p className="text-base font-semibold leading-none text-ink">{signal.score}</p>
-                    <p className={`text-[11px] ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</p>
+                    <p className="text-base font-semibold leading-none text-ink">{scoreText(signal.score)}</p>
+                    <p className={`text-[11px] ${toneClass(signal.scoreDelta)}`}>{changeText(signal.scoreDelta, signal.score)}</p>
                     <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block" />
                   </div>
                 </div>
@@ -386,10 +389,10 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-base font-semibold">
-                      {signal.score}
+                      {scoreText(signal.score)}
                       <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" />
                     </td>
-                    <td className={`px-3 py-2 ${toneClass(signal.scoreDelta)}`}><span className="inline-flex items-center gap-1">{formatSignedNumber(signal.scoreDelta, 0)} <HomeResearchFigureSource signal={signal} solo={soloMode} /></span></td>
+                    <td className={`px-3 py-2 ${toneClass(signal.scoreDelta)}`}><span className="inline-flex items-center gap-1">{changeText(signal.scoreDelta, signal.score)} <HomeResearchFigureSource signal={signal} solo={soloMode} /></span></td>
                     <td className="px-3 py-2">{formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)}</td>
                     <td className="px-3 py-2">{formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)}</td>
                     <td className="px-3 py-2">{formatNumber(signal.volumeRatio, 2)}x</td>
