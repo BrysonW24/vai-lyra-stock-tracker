@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
         .eq('user_id', user.id)
         .maybeSingle();
       if (savedRow.error) {
-        return NextResponse.json({ ok: false, error: 'Could not read your saved alert choices. Nothing was changed.' }, { status: 500 });
+        return NextResponse.json({ ok: false, error: 'Your saved alert choices could not be read, so nothing was changed.' }, { status: 500 });
       }
       const saved = (savedRow.data ?? {}) as { alert_mode?: string | null; mute_all?: boolean | null; frequency?: string | null };
       const choiceSaved = saved.mute_all === true || saved.alert_mode === 'quiet' || saved.alert_mode === 'muted' || saved.alert_mode === 'custom' || saved.frequency === 'briefings_only';
