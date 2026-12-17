@@ -68,7 +68,8 @@ export function PanelCarousel({ slides }: { slides: CarouselSlide[] }) {
               onClick={() => go(i)}
               aria-pressed={i === index}
               className={[
-                'rounded-cell border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] transition',
+                // 44px tall on a phone, the compact 28px with a mouse.
+                'rounded-cell border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] transition max-sm:min-h-11',
                 (ACCENT[slide.color ?? ''] ?? DEFAULT_ACCENT)[i === index ? 'active' : 'idle'],
               ].join(' ')}
             >
@@ -82,7 +83,7 @@ export function PanelCarousel({ slides }: { slides: CarouselSlide[] }) {
             onClick={() => go(index - 1)}
             disabled={index === 0}
             aria-label="Previous panel"
-            className="inline-flex items-center justify-center max-sm:min-w-[28px] rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
+            className="inline-flex items-center justify-center max-sm:min-h-11 max-sm:min-w-11 rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
           >
             <ChevronLeft size={14} />
           </button>
@@ -91,7 +92,7 @@ export function PanelCarousel({ slides }: { slides: CarouselSlide[] }) {
             onClick={() => go(index + 1)}
             disabled={index === last}
             aria-label="Next panel"
-            className="inline-flex items-center justify-center max-sm:min-w-[28px] rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
+            className="inline-flex items-center justify-center max-sm:min-h-11 max-sm:min-w-11 rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
           >
             <ChevronRight size={14} />
           </button>

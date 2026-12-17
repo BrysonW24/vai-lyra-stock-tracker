@@ -45,8 +45,12 @@ describe('buttons are at least 28px wide on a phone', () => {
 
   it('Previous and Next panel', () => {
     render(<PanelCarousel slides={[{ key: 'a', label: 'A', node: <p>a</p> }, { key: 'b', label: 'B', node: <p>b</p> }]} />);
+    // Phone standard 3: raised from the 28px floor to a 44px box on a phone, and so are the tabs.
+    for (const name of ['Previous panel', 'Next panel', 'A', 'B']) {
+      expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['max-sm:min-h-11']));
+    }
     for (const name of ['Previous panel', 'Next panel']) {
-      expect(screen.getByRole('button', { name }).className).toContain(FLOOR);
+      expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['max-sm:min-w-11']));
     }
   });
 
