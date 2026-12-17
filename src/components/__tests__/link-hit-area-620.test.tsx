@@ -40,8 +40,8 @@ describe('44px link hit areas at tablet width (row 620)', () => {
     expect(links.length).toBe(3);
     for (const link of links) {
       expect(link.textContent).toContain('ABS release');
-      // max-md covers a phone (the phone-fit test looks for it); md:max-lg covers 768.
-      expect(classesOf(link)).toEqual(expect.arrayContaining(['max-md:min-h-11', 'md:max-lg:min-h-11']));
+      // 44px at every width: a phone, 768 and a laptop.
+      expect(classesOf(link)).toContain('min-h-11');
     }
   });
 });

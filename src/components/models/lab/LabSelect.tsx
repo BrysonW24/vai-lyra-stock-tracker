@@ -29,7 +29,7 @@ export interface LabOption {
 
 function Badge({ text, tone }: { text: string; tone?: BadgeTone }) {
   return (
-    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${BADGE_TONE[tone ?? 'planned']}`}>{text}</span>
+    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${BADGE_TONE[tone ?? 'planned']}`}>{text}</span>
   );
 }
 

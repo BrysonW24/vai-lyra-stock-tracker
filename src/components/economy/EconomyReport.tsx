@@ -39,7 +39,7 @@ function IndicatorRow({ indicator }: { indicator: EconomyIndicator }) {
         <p className={`font-mono text-[13px] font-semibold ${unavailable ? 'text-ink-dim' : 'text-ink-title'}`}>
           {primaryFigure(indicator)}
         </p>
-        <p className="mt-0.5 text-[11px] text-ink-3">{secondaryFigure(indicator)}</p>
+        <p className="mt-0.5 text-xs text-ink-3">{secondaryFigure(indicator)}</p>
       </div>
     </li>
   );
@@ -53,7 +53,7 @@ export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
       </summary>
       <ul className="mt-2 space-y-1.5 max-md:space-y-0">
         {indicators.map((i) => (
-          <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-3 text-[11px] text-ink-3">
+          <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-ink-3">
             <span className="min-w-0">
               <span className="text-ink-2">{i.label}</span>
               {' - '}
@@ -66,7 +66,7 @@ export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
                 href={i.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline min-h-7 max-md:min-h-11 md:max-lg:min-h-11"
+                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline min-h-11"
               >
                 {i.agency} release <ArrowUpRight size={11} />
               </a>
@@ -104,7 +104,7 @@ function QuestionCard({ question }: { question: EconomyQuestion }) {
             <p className="text-[12px] font-medium text-ink-2">
               Where the {quarter ? periodLabel(quarter) : 'latest quarter'}&apos;s growth came from
             </p>
-            <p className="text-[11px] text-ink-3">Percentage points of that quarter&apos;s growth. Imports and stock changes are not listed.</p>
+            <p className="text-xs text-ink-3">Percentage points of that quarter&apos;s growth. Imports and stock changes are not listed.</p>
             <ul className="mt-1 divide-y divide-line">
               {contributions.map((i) => (
                 <IndicatorRow key={i.id} indicator={i} />
