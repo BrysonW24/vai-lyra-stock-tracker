@@ -5,7 +5,9 @@ import { getDashboardData } from '@/lib/data';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getThemeCompanies } from '@/lib/world-radar';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
-import { getStoredFundMoves } from '@/lib/investor-filings';
+import { getFundMovesRead } from '@/lib/investor-filings';
+import { fundStatusWords } from '@/lib/world-radar';
+import { Notice } from '@/components/ScreenKit';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 
@@ -27,7 +29,10 @@ export default async function PlanPage() {
   );
   const constraints = await getUserConstraints().catch(() => null);
   const companies = getThemeCompanies();
-  const fundMoves = await getStoredFundMoves();
+  const funds = await getFundMovesRead();
+  const fundMoves = funds.moves;
+  // Only a failed read is a notice: with no database connected (Solo) there is nothing to read and nothing to warn about.
+  const fundUnknown = funds.status === 'failed' ? fundStatusWords('failed') : null;
   const groups = groupsBySymbol(data.tickers ?? []);
 
   // Real portfolio context so the plan is portfolio-aware, not just single-position: total open
@@ -91,6 +96,7 @@ export default async function PlanPage() {
 
   return (
     <AppShell data={data}>
+      {fundUnknown ? <Notice kind="caution" headline={`${fundUnknown.charAt(0).toUpperCase()}${fundUnknown.slice(1)}`} lines={['A name\'s lifecycle stage may leave out fund backing.']} /> : null}
       <TradePlanCard
         emptyWhy={emptyWhy}
         onlySamples={onlySamples}

@@ -178,14 +178,17 @@ describe('reading the stored filings', () => {
   }
   const teardown = () => { vi.useRealTimers(); vi.doUnmock('@supabase/supabase-js'); vi.doUnmock('@/lib/env'); };
 
-  it('is ONE query for every manager, kept for the next reader, and a failure is not kept', async () => {
+  it('is ONE query for every manager, kept for the next reader; a failure is remembered 15 seconds, then asked again', async () => {
     let fail = true;
     const ctx = await setup({ main: async () => (fail ? { data: null, error: { message: 'down' } } : { data: ctx.ids.map((id) => row(id, '2026-09-30')), error: null }) });
+    vi.useFakeTimers();
     expect((await ctx.getFundMovesRead()).status).toBe('failed');
-    expect((await ctx.getStoredFundMoves())).toEqual([]);
-    expect(ctx.calls.main).toBe(2); // the failure was asked again, not remembered
+    expect(await ctx.getStoredFundMoves()).toEqual([]); // an outage reads as failed, never as "no funds"
+    expect(ctx.calls.main).toBe(1); // remembered: the second read did not ask again
     fail = false;
+    await vi.advanceTimersByTimeAsync(16_000);
     expect((await ctx.getFundMovesRead()).status).toBe('read');
+    expect(ctx.calls.main).toBe(2);
     const before = ctx.calls.main;
     await ctx.getFundMovesRead();
     await ctx.getInvestorsRead();
@@ -213,12 +216,20 @@ describe('reading the stored filings', () => {
     teardown();
   });
 
-  it('counts a read that takes over eight seconds as failed', async () => {
+  it('counts a page read over 3 seconds as failed, and gives the chat 8', async () => {
     const ctx = await setup({ main: () => new Promise(() => undefined) });
     vi.useFakeTimers();
-    const pending = ctx.getFundMovesRead();
-    await vi.advanceTimersByTimeAsync(8100);
-    expect((await pending).status).toBe('failed');
+    const page = ctx.getFundMovesRead();
+    await vi.advanceTimersByTimeAsync(3100);
+    expect((await page).status).toBe('failed');
+    await vi.advanceTimersByTimeAsync(16_000); // past the failure memory
+    const chat = ctx.getFundMovesRead(ctx.CHAT_READ_MS);
+    let settled = false;
+    void chat.then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(settled).toBe(false); // still waiting at 5 s
+    await vi.advanceTimersByTimeAsync(3200);
+    expect((await chat).status).toBe('failed');
     teardown();
   });
 
@@ -228,5 +239,17 @@ describe('reading the stored filings', () => {
     const { getFundMovesRead } = await import('@/lib/investor-filings');
     expect(await getFundMovesRead()).toEqual({ moves: [], status: 'not-connected' });
     vi.doUnmock('@/lib/env');
+  });
+});
+
+describe('the unknown-not-absent note reaches the tools, the convergence block and the pages', () => {
+  it('chat convergence block carries the note', async () => {
+    const { buildConvergenceGrounding } = await import('@/lib/ai/chat-context');
+    const momentum = Object.fromEntries(getThemeCompanies().map((c) => [c.symbol, 80]));
+    const buys = getThemeCompanies().map((c) => move({ symbol: c.symbol, filingDate: new Date().toISOString().slice(0, 10) }));
+    const block = buildConvergenceGrounding(momentum, Date.now(), buys, 'failed');
+    expect(block).not.toBe('');
+    expect(block).toMatch(/NOTE: fund filings could not be read just now, so institutional buying below is unknown, not absent/);
+    expect(buildConvergenceGrounding(momentum, Date.now(), buys, 'read')).not.toMatch(/NOTE:/);
   });
 });

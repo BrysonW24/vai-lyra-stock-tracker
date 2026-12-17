@@ -131,7 +131,7 @@ export function convergenceLine(c: Pick<SignalConvergence, 'entity' | 'name' | '
   return `- ${who}: conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${c.kinds.join(', ')}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`;
 }
 
-export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now(), fundMoves: StoredFundMove[] = []): string {
+export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now(), fundMoves: StoredFundMove[] = [], fundStatus: FundFilingsStatus = 'read'): string {
   const intel = buildSignalIntelligence(momentumBySymbol, nowMs, fundMoves);
   // A sample or seed convergence is never a reading: only names with a live signal behind them are quoted.
   const top = topConvergence(intel, 6, 2).filter((c) => c.freshness === 'live');
@@ -139,6 +139,8 @@ export function buildConvergenceGrounding(momentumBySymbol: Record<string, numbe
   const lines: string[] = [
     `SIGNAL CONVERGENCE (deterministic cross-signal intelligence - ${intel.stats.dataPoints} data points across ${intel.stats.entities} names, ${intel.stats.liveDataPoints} live; research only):`,
   ];
+  const noFunds = fundStatusWords(fundStatus);
+  if (noFunds) lines.push(`NOTE: ${noFunds}, so institutional buying below is unknown, not absent. Do not say no fund backs a name.`);
   for (const c of top) lines.push(convergenceLine(c, nowMs));
   return lines.join('\n');
 }
@@ -476,7 +478,7 @@ export function buildGrounding(
   const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
   const emergence = buildEmergenceGrounding(momentumBySymbol, fundMoves, fundStatus);
   if (emergence) lines.push(emergence);
-  const convergence = buildConvergenceGrounding(momentumBySymbol, now.getTime(), fundMoves);
+  const convergence = buildConvergenceGrounding(momentumBySymbol, now.getTime(), fundMoves, fundStatus);
   if (convergence) lines.push(convergence);
 
   return lines.join('\n');

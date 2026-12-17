@@ -1,7 +1,8 @@
 import { AppShell } from '@/components/AppShell';
 import { SmallCapsList } from '@/components/smallcaps/SmallCapsList';
 import { getDashboardData } from '@/lib/data';
-import { getStoredFundMoves } from '@/lib/investor-filings';
+import { fundStatusWords } from '@/lib/world-radar';
+import { getFundMovesRead } from '@/lib/investor-filings';
 import { buildSmallCapsView, type SmallCapsView } from '@/lib/small-caps-view';
 
 export const metadata = { title: 'Small companies' };
@@ -20,10 +21,14 @@ function readResearch(signals: Parameters<typeof buildSmallCapsView>[0], fundMov
 
 export default async function SmallCapsPage() {
   const data = await getDashboardData();
-  const view = readResearch(data.signals, await getStoredFundMoves());
+  const funds = await getFundMovesRead();
+  const view = readResearch(data.signals, funds.moves);
+  // Only a failed read is a notice: with no database connected (Solo) there is nothing to read and nothing to warn about.
+  const unknown = funds.status === 'failed' ? fundStatusWords('failed') : null;
+  const fundNote = unknown ? `${unknown.charAt(0).toUpperCase()}${unknown.slice(1)}` : undefined;
   return (
     <AppShell data={data}>
-      {view ? <SmallCapsList rows={view.rows} themes={view.themes} /> : <SmallCapsList rows={[]} themes={[]} failed />}
+      {view ? <SmallCapsList rows={view.rows} themes={view.themes} fundNote={fundNote} /> : <SmallCapsList rows={[]} themes={[]} failed />}
     </AppShell>
   );
 }

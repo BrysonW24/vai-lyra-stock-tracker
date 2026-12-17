@@ -18,7 +18,7 @@ const TOP = 5;
 const ALL = 'all';
 const SEVERAL = 'several';
 
-export function SmallCapsList({ rows, themes, failed = false }: { rows: SmallCapRow[]; themes: SmallCapTheme[]; failed?: boolean }) {
+export function SmallCapsList({ rows, themes, failed = false, fundNote }: { rows: SmallCapRow[]; themes: SmallCapTheme[]; failed?: boolean; fundNote?: string }) {
   const router = useRouter();
   const [choice, setChoice] = useState(ALL);
   const [open, setOpen] = useState(false);
@@ -53,6 +53,7 @@ export function SmallCapsList({ rows, themes, failed = false }: { rows: SmallCap
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
       {header}
+      {fundNote ? <Notice kind="caution" headline={fundNote} lines={['Fund backing may be missing from the names below.']} /> : null}
       <Notice kind="caution" headline={`Written research to ${RESEARCH_AS_OF}`} lines={['Not a live feed.', "Scores are research scores, not today's scan."]} />
       {choice === ALL && rows.length > 0 ? (
         <section className={`${panelClass} p-4`}>
