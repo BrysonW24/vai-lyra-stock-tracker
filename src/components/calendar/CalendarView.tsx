@@ -18,6 +18,7 @@ import {
 } from '@/lib/calendar';
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 import { Action, EmptyState, IconTile, ListCard, SourceLine } from '@/components/ScreenKit';
+import { ChoiceList, Sheet } from '@/components/ScreenKitForms';
 import { dayLabel, DEFAULT_DAY_ZONE } from '@/lib/local-day';
 import { TickerLogo } from '@/components/TickerLogo';
 import { eventInZone } from './event-time';
@@ -89,6 +90,7 @@ function WeekStrip({ today, events, selected, onSelect }: {
 
 export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
   const [month, setMonth] = useState(false);
+  const [typesOpen, setTypesOpen] = useState(false);
   const [filterType, setFilterType] = useState<string>('');
   const [showPortfolioOnly, setShowPortfolioOnly] = useState(ownSymbols !== undefined || !!solo);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -164,17 +166,21 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
           <button key={type} type="button" className={chip(filterType === type)} aria-pressed={filterType === type}
             onClick={() => choose(filterType === type ? '' : type)}>{TYPES[type]}</button>
         ))}
-        <label className={`relative shrink-0 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue ${chip(!!advanced)}`}>
+        <button type="button" className={chip(!!advanced)} aria-haspopup="dialog" aria-pressed={!!advanced} onClick={() => setTypesOpen(true)}>
           {advanced ? TYPES[filterType as EventType] : 'More'}
-          <select value={filterType} onChange={(e) => choose(e.target.value)} aria-label="Show event type"
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 max-md:min-h-11 max-md:text-base">
-            <option value="">All event types</option>
-            {Object.entries(TYPES).map(([type, name]) => <option key={type} value={type}>{name}</option>)}
-          </select>
-        </label>
+        </button>
         <button type="button" className={chip(month)} aria-pressed={month}
           onClick={() => { setMonth(!month); setSelectedDay(null); }}>{month ? 'Agenda View' : 'Month View'}</button>
       </div>
+      <Sheet open={typesOpen} title="Show" onClose={() => setTypesOpen(false)}>
+        <ChoiceList
+          label="Event type"
+          mark="check"
+          value={filterType || 'all'}
+          onChange={(next) => { choose(next === 'all' ? '' : next); setTypesOpen(false); }}
+          choices={[{ value: 'all', label: 'All event types' }, ...Object.entries(TYPES).map(([type, name]) => ({ value: type, label: name }))]}
+        />
+      </Sheet>
       {!month && <WeekStrip today={todayIso} events={filtered} selected={selectedDay} onSelect={setSelectedDay} />}
       {selectedDay && <button type="button" onClick={() => setSelectedDay(null)} className="min-h-11 justify-self-start text-sub text-blue-info">Show all dates</button>}
       {risks.length > 0 && (
