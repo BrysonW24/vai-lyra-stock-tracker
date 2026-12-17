@@ -169,7 +169,6 @@ export function RunTimeline({
   const finished = done || mode === 'completed';
   const active = mode === 'live';
 
-  const reviewedC = useCountUp(run.summary.reviewed, totalMs, active);
   const passedC = useCountUp(run.summary.passed, totalMs, active);
   const surfacedC = useCountUp(run.summary.surfaced, totalMs, active);
   // 4th cell - the real per-stage workload the pipeline states in its own logs
@@ -177,16 +176,21 @@ export function RunTimeline({
   const unitsPerName = family === 'ew' ? 10 : 5;
   const workC = useCountUp(run.summary.reviewed * unitsPerName, totalMs, active);
 
-  const reviewed = idle ? null : mode === 'completed' ? run.summary.reviewed : reviewedC;
+  // The size of the universe is known the moment a run starts, so it is shown at once, never counted up from 0.
+  const reviewed = idle ? null : run.summary.reviewed;
   const passed = idle ? null : mode === 'completed' ? run.summary.passed : passedC;
   const surfaced = idle ? null : mode === 'completed' ? run.summary.surfaced : surfacedC;
   const work = idle ? null : mode === 'completed' ? run.summary.reviewed * unitsPerName : workC;
 
   const subtitle = idle
     ? `${modelName} ready - press Run to watch the pipeline work.`
-    : finished
-      ? `${modelName} complete - every number below is from this run.`
-      : `${modelName} running - Lyra is investigating your universe.`;
+    : run.summary.illustrative
+      ? finished
+        ? `${modelName} example run complete - every number below comes from the bundled example set, not from companies Lyra scanned.`
+        : `${modelName} example run - stepping through stages already worked out on the bundled example set.`
+      : finished
+        ? `${modelName} complete - every number below is from this run.`
+        : `${modelName} replay - stepping through stages already worked out on your latest scan.`;
 
   return (
     <section className="terminal-panel rounded-2xl p-4">

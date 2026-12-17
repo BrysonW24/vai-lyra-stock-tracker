@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { loadRuns, clearRuns, type RunHistoryEntry } from '@/lib/models/lab-history';
 import type { LabConfig } from '@/lib/models/lab';
+import { sydneyDay } from '@/lib/models/lab-time';
 
 /**
  * Previous runs - the user's own Model Lab history, read from local storage. Each row can be
@@ -20,7 +21,7 @@ function timeAgo(iso: string): string {
   if (m < 60) return `${m}m ago`;
   const h = Math.round(m / 60);
   if (h < 24) return `${h}h ago`;
-  return new Date(iso).toLocaleDateString();
+  return sydneyDay(iso);
 }
 
 export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => void }) {

@@ -42,9 +42,11 @@ export function formatCurrency(value: number, currency = 'USD'): string {
   if (!Number.isFinite(value)) {
     return '-';
   }
+  // A code Lyra could not tell ('unknown') is never made a dollar: it is a plain number.
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
 
-  // No currency (the reader has saved none, or a book is empty): a plain number, never a guessed sign.
-  if (!currency) return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
   return value.toLocaleString('en-US', {
     style: 'currency',
     currency,
@@ -59,7 +61,8 @@ export function formatCurrency(value: number, currency = 'USD'): string {
 export function formatWholeCurrency(value: number, currency = 'USD'): string {
   if (!Number.isFinite(value)) return '-';
   const whole = Math.round(value);
-  if (!currency) return (whole === 0 ? 0 : whole).toLocaleString('en-US');
+  // A code Lyra could not tell ('unknown') is a plain whole number, never dollars and never a thrown error.
+  if (!/^[A-Z]{3}$/.test(currency)) return (whole === 0 ? 0 : whole).toLocaleString('en-US', { maximumFractionDigits: 0 });
   return (whole === 0 ? 0 : whole).toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }
 
