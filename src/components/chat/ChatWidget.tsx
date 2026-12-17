@@ -570,11 +570,17 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     }
     const endpoint = msg.action.type === 'add_watchlist' ? '/api/watchlist' : msg.action.type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
     setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'running' } : x)));
+    // Undone only when the reply says so: a refused undo keeps the action and says why, and an undo's
+    // note (a lot changed since, say) is shown, never dropped.
     try {
-      await fetch(endpoint, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: msg.undoId }) });
-      setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'undone' } : x)));
+      const res = await fetch(endpoint, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: msg.undoId }) });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { note?: unknown } } | null;
+      const note = typeof data?.data?.note === 'string' ? data.data.note : undefined;
+      setMessages((m) => m.map((x, j) => (j !== i ? x : res.ok && data?.ok
+        ? { ...x, actionStatus: 'undone', undoNote: note }
+        : { ...x, actionStatus: 'done', undoNote: data?.error || 'Undo failed, so nothing was changed.' })));
     } catch {
-      setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'done' } : x)));
+      setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'done', undoNote: 'Lyra could not reach your account, so nothing was undone.' } : x)));
     }
   };
 

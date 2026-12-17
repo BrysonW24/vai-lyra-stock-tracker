@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addLocalTradeLog, loadLocalTradeLogs, undoLocalTradeLog, type LocalTradeLog } from '@/lib/local-trades';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
-import { saveOnboardingSummary } from '@/lib/onboarding-summary';
+import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 
 let store: Map<string, string>;
 function makeWindow() {
@@ -154,11 +154,74 @@ describe('a holding the reader changed after the trade', () => {
     expect(held()).toEqual({ symbol: 'NVDA', quantity: 13, averageBuyPrice: 160, notes: 'again' });
   });
 
+  it('says the cash came back when a buy\'s holding was removed since', async () => {
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { cashAvailable: 10_000, baseCurrency: 'USD' } });
+    addLocalHolding(LOT);
+    const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150 });
+    removeLocalHolding('NVDA');
+    expect(undoLocalTradeLog(buy!.id)).toEqual({
+      ok: true,
+      note: 'You removed NVDA after this trade, so Lyra did not bring it back. The cash it took is back in your saved cash.',
+    });
+    expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(10_000);
+  });
+
   it('does not bring back a holding removed since', async () => {
     addLocalHolding(LOT);
     const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150 });
     removeLocalHolding('NVDA');
     expect(undoLocalTradeLog(buy!.id)).toEqual({ ok: true, note: 'You removed NVDA after this trade, so Lyra did not bring it back.' });
+    expect(loadLocalHoldings()).toEqual([]);
+  });
+});
+
+describe('an undo that cannot be done cleanly is refused, with nothing changed', () => {
+  const cashIn = () =>
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { cashAvailable: 10_000, baseCurrency: 'USD' } });
+  const cash = () => loadOnboardingSummary()?.capital?.cashAvailable;
+  const status = (id: string) => loadLocalTradeLogs().find((log) => log.id === id)?.status;
+
+  it('refuses a sell whose remaining holding was removed since', async () => {
+    cashIn();
+    addLocalHolding(LOT);
+    const sell = await addLocalTradeLog({ side: 'sell', symbol: 'NVDA', notional: 0, shares: 4, price: 150 });
+    const cashAfterSell = cash();
+    removeLocalHolding('NVDA');
+    expect(undoLocalTradeLog(sell!.id)).toEqual({ ok: false, error: "You removed NVDA after this sale, so Lyra can't put the shares back. Nothing was changed." });
+    expect(loadLocalHoldings()).toEqual([]);
+    expect(cash()).toBe(cashAfterSell);
+    expect(status(sell!.id)).toBe('applied');
+  });
+
+  it('refuses a buy when fewer shares are left than it bought', async () => {
+    cashIn();
+    addLocalHolding(LOT);
+    const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150 });
+    const cashAfterBuy = cash();
+    addLocalHolding({ ...held()!, quantity: 3 });
+    expect(undoLocalTradeLog(buy!.id)).toEqual({ ok: false, error: "You now hold fewer NVDA shares than this trade bought, so Lyra can't undo it. Nothing was changed." });
+    expect(held()).toMatchObject({ quantity: 3 });
+    expect(cash()).toBe(cashAfterBuy);
+    expect(status(buy!.id)).toBe('applied');
+  });
+
+  it('refuses an old buy with fewer shares left too', async () => {
+    addLocalHolding(LOT);
+    const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150 });
+    setLog(buy!.id, { holding_before: undefined, holding_after: undefined });
+    addLocalHolding({ ...held()!, quantity: 2 });
+    expect(undoLocalTradeLog(buy!.id).error).toBe("You now hold fewer NVDA shares than this trade bought, so Lyra can't undo it. Nothing was changed.");
+    expect(held()).toMatchObject({ quantity: 2 });
+  });
+
+  it('removes the holding when exactly the trade\'s shares are left, and says so', async () => {
+    addLocalHolding(LOT);
+    const buy = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 5, price: 150 });
+    addLocalHolding({ ...held()!, quantity: 5, averageBuyPrice: 140 });
+    expect(undoLocalTradeLog(buy!.id)).toEqual({
+      ok: true,
+      note: "You changed NVDA after this trade, so Lyra only took the trade's shares off. Check its average cost. That left no NVDA shares, so Lyra removed NVDA.",
+    });
     expect(loadLocalHoldings()).toEqual([]);
   });
 });
@@ -190,11 +253,18 @@ describe('undos one after another in the same name', () => {
   it('keeps an edit made between two undos', async () => {
     const [first, second, third] = await three();
     expect(undoLocalTradeLog(third.id)).toEqual({ ok: true });
-    addLocalHolding({ ...held()!, notes: 'between' });
+    addLocalHolding({ ...held()!, brokerageFee: 99 });
     expect(undoLocalTradeLog(second.id).note).toBe("You changed NVDA after this trade, so Lyra only added the trade's shares back. Check its average cost.");
-    expect(held()).toMatchObject({ quantity: 15, notes: 'between' });
+    expect(held()).toMatchObject({ quantity: 15, brokerageFee: 99 });
     expect(undoLocalTradeLog(first.id).note).toBe("You changed NVDA after this trade, so Lyra only took the trade's shares off. Check its average cost.");
-    expect(held()).toMatchObject({ quantity: 10, notes: 'between' });
+    expect(held()).toMatchObject({ quantity: 10, brokerageFee: 99 });
+  });
+
+  it('counts a change to the notes alone as no change, and keeps the reader\'s notes', async () => {
+    const [first, second, third] = await three();
+    addLocalHolding({ ...held()!, notes: 'mine' });
+    for (const log of [third, second, first]) expect(undoLocalTradeLog(log.id)).toEqual({ ok: true });
+    expect(held()).toEqual({ ...LOT, notes: 'mine' });
   });
 });
 

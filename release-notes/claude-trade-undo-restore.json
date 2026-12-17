@@ -2,7 +2,9 @@
   "title": "Undo puts a holding back exactly as it was",
   "highlights": [
     "Undoing a trade logged on this device puts the holding back exactly as it was before it, as long as you have not changed the holding since: a sell that closed a holding brings the shares back at their own cost, and a buy takes back its fee and the purchase date it moved.",
-    "If you changed the holding after the trade, undo keeps your changes, only takes the trade's own shares off (or adds them back for a sell), and asks you to check the average cost; a holding you removed since is not brought back.",
+    "If you changed the holding's figures after the trade, undo keeps them, only takes the trade's own shares off (or adds them back for a sell), and asks you to check the average cost; a change to the notes alone counts as no change, and your notes stay.",
+    "An undo that cannot be done cleanly is refused with nothing changed, cash included: a sale whose holding you removed since, or a buy when you now hold fewer shares than it bought. A buy whose holding you removed is undone without bringing the holding back, and says the cash came back.",
+    "In chat, undoing a trade on an account now shows as undone only when it was, says why when it was refused, and shows what undo did.",
     "A trade logged before Lyra kept that copy restores what it can and asks you to check the average cost and purchase day.",
     "A second tap on Undo no longer replaces the first undo's message, and a refused undo no longer hides what the trade took from your cash.",
     "A trade dated today is no longer described as back-dated when the latest exchange rate is the previous close.",
