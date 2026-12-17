@@ -339,14 +339,20 @@ export interface WorldCardRow {
   /** "-3.8%", or null with no index. */
   change: string | null;
   tone: 'up' | 'down' | 'flat';
-  /** "Trading now" or "Fri 13 Dec close", and the earlier close a change is measured from when it is not the day before. */
-  status: string;
+  /** Its exchange was in its session when the board was read. Whether it still is, the card decides from `freshUntil`. */
+  trading: boolean;
+  /** "Thu 17 Dec close", "Fri 18 Dec session" while trading, or "No index close read". */
+  day: string;
+  /** The earlier close the change is measured from, when it is not the day before ("Thu 17 Dec"). */
+  since: string | null;
 }
 
 /** What Home's World markets card shows: nothing personal, only the stored board cut down. */
 export interface WorldCard {
   /** When the board was read (ISO). */
   asOf: string;
+  /** When the board stops being fresh (ISO): until then a trading market is "trading now". */
+  freshUntil: string;
   rows: WorldCardRow[];
 }
 
@@ -354,15 +360,14 @@ export interface WorldCard {
  * The board cut to one headline index per market region (the macro gauges stay on Updates), chosen
  * as the Updates board chooses it: an index from the region's own day with a day's change.
  */
-export function worldCard(snapshot: WorldSnapshot): WorldCard {
+export function worldCard(snapshot: WorldSnapshot, freshUntil: string): WorldCard {
   const rows = snapshot.regions
     .filter((region) => region.region !== 'macro')
     .map((region): WorldCardRow => {
       const { current } = regionParts(region);
       const index = current.find((move) => move.kind === 'index' && move.session === region.session && move.change1d !== null) ?? null;
-      if (!index) return { region: region.region, label: region.label, index: null, change: null, tone: 'flat', status: 'No index close read' };
+      if (!index) return { region: region.region, label: region.label, index: null, change: null, tone: 'flat', trading: false, day: 'No index close read', since: null };
       const since = dayChangeSince(index);
-      const day = region.trading ? 'Trading now' : `${sessionLabel(region.session)} close`;
       const change = index.change1d as number;
       return {
         region: region.region,
@@ -370,10 +375,22 @@ export function worldCard(snapshot: WorldSnapshot): WorldCard {
         index: index.label,
         change: formatChange(change, index.unit),
         tone: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
-        status: since ? `${day}, change since ${sessionLabel(since)}` : day,
+        trading: region.trading,
+        day: `${sessionLabel(region.session)} ${region.trading ? 'session' : 'close'}`,
+        since: since ? sessionLabel(since) : null,
       };
     });
-  return { asOf: snapshot.asOf, rows };
+  return { asOf: snapshot.asOf, freshUntil, rows };
+}
+
+/**
+ * A row's second line. "Trading now" only while the board is fresh; after that the board is as it was
+ * when read, so a market trading then "was trading when read".
+ */
+export function worldRowLine(row: WorldCardRow, freshUntil: string, nowMs: number): string {
+  const when = !row.trading ? row.day : nowMs < Date.parse(freshUntil) ? 'Trading now' : 'Was trading when read';
+  const line = row.index ? `${row.index} · ${when}` : when;
+  return row.since ? `${line}, change since ${row.since}` : line;
 }
 
 const SYDNEY = 'Australia/Sydney';

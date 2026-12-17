@@ -16,11 +16,12 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh:
 
 const CARD: WorldCard = {
   asOf: '2026-12-17T21:05:00.000Z',
+  freshUntil: '2026-12-17T21:15:00.000Z',
   rows: [
-    { region: 'asia', label: 'Asia', index: 'Nikkei 225', change: '-3.8%', tone: 'down', status: 'Thu 17 Dec close' },
-    { region: 'europe', label: 'Europe', index: 'STOXX 600', change: '-0.6%', tone: 'down', status: 'Thu 17 Dec close' },
-    { region: 'us', label: 'United States', index: 'S&P 500', change: '+0.3%', tone: 'up', status: 'Thu 17 Dec close' },
-    { region: 'australia', label: 'Australia', index: 'ASX 200', change: '-2.4%', tone: 'down', status: 'Trading now' },
+    { region: 'asia', label: 'Asia', index: 'Nikkei 225', change: '-3.8%', tone: 'down', trading: false, day: 'Thu 17 Dec close', since: null },
+    { region: 'europe', label: 'Europe', index: 'STOXX 600', change: '-0.6%', tone: 'down', trading: false, day: 'Thu 17 Dec close', since: null },
+    { region: 'us', label: 'United States', index: 'S&P 500', change: '+0.3%', tone: 'up', trading: false, day: 'Thu 17 Dec close', since: null },
+    { region: 'australia', label: 'Australia', index: 'ASX 200', change: '-2.4%', tone: 'down', trading: true, day: 'Fri 18 Dec session', since: null },
   ],
 };
 
@@ -100,6 +101,17 @@ describe('World markets on Home', () => {
     rerender(<SimpleWorld read={{ status: 'stored', card: CARD }} nowMs={Date.parse('2026-12-18T01:00:00Z')} />);
     expect(container.querySelectorAll('ul > li')).toHaveLength(CARD.rows.length);
     expect(container.querySelector('ul + p')?.className).toBe(placeholderFoot);
+  });
+
+  it('says a market is trading now only while the board is fresh, and as of the read after that', () => {
+    const australia = () => [...document.querySelectorAll('li')].find((li) => li.textContent?.startsWith('Australia'))?.textContent ?? '';
+    // Read at 21:05 UTC and fresh until 21:15: four minutes later the market is trading now.
+    const { rerender } = render(<SimpleWorld read={{ status: 'stored', card: CARD }} nowMs={Date.parse('2026-12-17T21:09:00Z')} />);
+    expect(australia()).toContain('ASX 200 · Trading now');
+    // Six hours later the stored board cannot say what the market is doing now.
+    rerender(<SimpleWorld read={{ status: 'stored', card: CARD }} nowMs={Date.parse('2026-12-18T03:05:00Z')} />);
+    expect(australia()).toContain('ASX 200 · Was trading when read');
+    expect(document.body.textContent).not.toContain('Trading now');
   });
 
   it('gives the read time in Sydney, with its date once that day has passed, and never calls it today', () => {

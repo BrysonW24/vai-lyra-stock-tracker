@@ -195,6 +195,16 @@ function fresh(snapshot: WorldSnapshot, nowMs: number): boolean {
   return Number.isFinite(age) && age < (complete(snapshot) ? FRESH_SECONDS : DEGRADED_FRESH_SECONDS) * 1000;
 }
 
+/**
+ * When this board stops being fresh by the window above (the one that sends Updates to read the board
+ * again), as ISO. A card that only shows the stored board says a market is trading now until then.
+ */
+export function snapshotFreshUntil(snapshot: WorldSnapshot): string {
+  const read = Date.parse(snapshot.asOf);
+  const seconds = complete(snapshot) ? FRESH_SECONDS : DEGRADED_FRESH_SECONDS;
+  return new Date((Number.isFinite(read) ? read : 0) + seconds * 1000).toISOString();
+}
+
 /** The read this server instance is running now, which every request that arrives meanwhile shares. */
 let inFlight: Promise<WorldSnapshot> | null = null;
 

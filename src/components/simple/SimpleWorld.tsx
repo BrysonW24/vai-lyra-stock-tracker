@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Globe } from 'lucide-react';
 import { PlainRow, TextAction } from '@/components/ScreenKit';
 import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
-import { sydneyReadTime, type WorldCard } from '@/lib/world/text';
+import { sydneyReadTime, worldRowLine, type WorldCard } from '@/lib/world/text';
 
 /** The four states the card tells apart: still asking, nothing stored, could not read, and the board. */
 export type WorldRead = { status: 'loading' } | { status: 'empty' } | { status: 'failed' } | { status: 'stored'; card: WorldCard };
@@ -16,7 +16,7 @@ const READ_TIMEOUT_MS = 8_000;
 function isCard(value: unknown): value is WorldCard {
   if (!value || typeof value !== 'object') return false;
   const card = value as Partial<WorldCard>;
-  return typeof card.asOf === 'string' && Array.isArray(card.rows);
+  return typeof card.asOf === 'string' && typeof card.freshUntil === 'string' && Array.isArray(card.rows);
 }
 
 /**
@@ -73,6 +73,7 @@ const FOOT = '-mx-4 border-t border-line px-4 py-2 text-xs text-ink-3';
 export function SimpleWorld({ read, onRetry, nowMs }: { read: WorldRead; onRetry?: () => void; nowMs?: number }) {
   const stored = read.status === 'stored' ? read.card : null;
   const loading = read.status === 'loading';
+  const now = nowMs ?? Date.now();
   return (
     <SimpleSection
       title="World markets"
@@ -122,13 +123,13 @@ export function SimpleWorld({ read, onRetry, nowMs }: { read: WorldRead; onRetry
                   name={row.label}
                   value={row.change ?? undefined}
                   tone={row.tone}
-                  second={row.index ? `${row.index} · ${row.status}` : row.status}
+                  second={worldRowLine(row, stored.freshUntil, now)}
                 />
               ))}
             </ul>
           )}
           <p className={FOOT}>
-            Board read <time dateTime={stored.asOf}>{sydneyReadTime(stored.asOf, nowMs ?? Date.now())}</time> Sydney time.
+            Board read <time dateTime={stored.asOf}>{sydneyReadTime(stored.asOf, now)}</time> Sydney time.
           </p>
         </>
       ) : null}

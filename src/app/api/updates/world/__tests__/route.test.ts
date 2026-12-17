@@ -86,16 +86,18 @@ describe('with the shared store', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = await res.json();
     expect(body.status).toBe('stored');
-    expect(Object.keys(body.card).sort()).toEqual(['asOf', 'rows']);
+    expect(Object.keys(body.card).sort()).toEqual(['asOf', 'freshUntil', 'rows']);
     expect(body.card.asOf).toBe('2026-12-17T21:05:00.000Z');
     // The Updates board's own day label, so the two say the same day the same way.
     const CLOSE = `${sessionLabel('2026-12-17')} close`;
-    expect(body.card.rows.map((row: { label: string; index: string; change: string; status: string }) => [row.label, row.index, row.change, row.status])).toEqual([
-      ['Asia', 'Nikkei 225', '-3.8%', CLOSE],
-      ['Europe', 'STOXX 600', '-0.6%', CLOSE],
-      ['United States', 'S&P 500', '+0.3%', CLOSE],
-      ['Australia', 'ASX 200', '-2.4%', 'Trading now'],
+    expect(body.card.rows.map((row: { label: string; index: string; change: string; trading: boolean; day: string }) => [row.label, row.index, row.change, row.trading, row.day])).toEqual([
+      ['Asia', 'Nikkei 225', '-3.8%', false, CLOSE],
+      ['Europe', 'STOXX 600', '-0.6%', false, CLOSE],
+      ['United States', 'S&P 500', '+0.3%', false, CLOSE],
+      ['Australia', 'ASX 200', '-2.4%', true, `${sessionLabel('2026-12-18')} session`],
     ]);
+    // A partial board is fresh for one minute, the window after which Updates reads it again.
+    expect(body.card.freshUntil).toBe('2026-12-17T21:06:00.000Z');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

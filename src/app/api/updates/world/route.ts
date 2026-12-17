@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/api/ai-guard';
 import { rateLimitShared } from '@/lib/ratelimit';
-import { readStoredWorldSnapshot } from '@/lib/world/fetch';
+import { readStoredWorldSnapshot, snapshotFreshUntil } from '@/lib/world/fetch';
 import { worldCard } from '@/lib/world/text';
 
 export const dynamic = 'force-dynamic';
@@ -22,5 +22,5 @@ export async function GET(request: NextRequest) {
   const stored = await readStoredWorldSnapshot();
   if (stored.status === 'failed') return NextResponse.json({ ok: false, reason: 'store_unavailable' }, { status: 503, headers: NO_STORE });
   if (stored.status === 'empty') return NextResponse.json({ ok: true, status: 'empty' }, { headers: NO_STORE });
-  return NextResponse.json({ ok: true, status: 'stored', card: worldCard(stored.snapshot) }, { headers: NO_STORE });
+  return NextResponse.json({ ok: true, status: 'stored', card: worldCard(stored.snapshot, snapshotFreshUntil(stored.snapshot)) }, { headers: NO_STORE });
 }
