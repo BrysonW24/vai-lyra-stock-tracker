@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Action } from '@/components/ScreenKit';
 import { Segmented, fieldLabelClass } from '@/components/ScreenKitForms';
 import { formatSessionDay } from '@/lib/format';
 import { currencyWords, moneyNamed } from '@/lib/money-named';
@@ -14,6 +13,16 @@ type Errors = Partial<Record<FieldName | 'form', string>>;
 
 /** Digits with at most one point. `Number` alone also reads "1e3" and "0x10", which nobody means as a trade. */
 const PLAIN_NUMBER = /^\s*(\d+(\.\d*)?|\.\d+)\s*$/;
+
+/** The line that says a buy is more than the saved cash: Log trade points to it as the reason it waits. */
+const TOO_BIG_ID = 'log-trade-cash-too-big';
+
+/**
+ * The kit's wide primary Action, drawn here because a button that waits keeps its place in the tab
+ * order (aria-disabled, not disabled) and names its reason, which Action cannot yet.
+ */
+const LOG_BUTTON =
+  'inline-flex w-full min-h-[44px] items-center justify-center gap-[6px] rounded-control bg-[image:var(--lyra-brand-gradient)] px-[16px] py-[6px] text-center text-body font-semibold leading-tight text-[color:var(--lyra-on-brand)] transition hover:brightness-105 disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:brightness-100';
 
 /** What the preview says about the saved cash, before the reader confirms: what comes off, at which rate and day, or why nothing does. */
 function cashWords(preview: CashPreview, side: 'buy' | 'sell'): string {
@@ -72,6 +81,9 @@ export function LogTradeForm({
       setErrors(found);
       return;
     }
+    // The preview already says this buy is more than the saved cash, and the button points there.
+    // The store refuses it too, so a tap before the preview settles is still caught on the save.
+    if (overCash) return;
     // A ref, not the state: a second tap before the re-render would still see busy as false.
     if (busyRef.current) return;
     busyRef.current = true;
@@ -144,6 +156,8 @@ export function LogTradeForm({
     };
   }, [previewKey, side, ticker, shares, price]);
   const cash = preview && preview.key === previewKey ? preview.cash : null;
+  // Only a buy the preview has read as over the saved cash waits. No saved cash, or no rate, logs as today.
+  const overCash = cash?.kind === 'too-big';
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-[12px]" aria-label="Log a trade">
@@ -186,12 +200,14 @@ export function LogTradeForm({
       {validPair && (
         <p className="text-sub text-ink-2" aria-live="polite">
           Cash {side === 'buy' ? 'out' : 'in'} <b>{ticker ? moneyNamed(amount, tradeIn) : amount.toFixed(2)}</b>.
-          {cash ? <><br />{cashWords(cash, side)}</> : null}
+          {cash ? <><br /><span id={overCash ? TOO_BIG_ID : undefined}>{cashWords(cash, side)}</span></> : null}
           <br />Your Portfolio updates when you log it.
         </p>
       )}
       {errors.form && <p role="alert" className="text-sub text-negative-soft">{errors.form}</p>}
-      <Action wide type="submit" disabled={busy} className="min-h-[44px]">{busy ? 'Logging...' : 'Log trade'}</Action>
+      <button type="submit" disabled={busy} aria-disabled={overCash || undefined} aria-describedby={overCash ? TOO_BIG_ID : undefined} className={LOG_BUTTON}>
+        {busy ? 'Logging...' : 'Log trade'}
+      </button>
       {done && <p role="status" className="text-sub text-positive">{done.message}</p>}
     </form>
   );

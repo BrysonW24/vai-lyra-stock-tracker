@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CURRENCY_SETUP_HREF, CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { SimulationLab } from '@/components/simulation/SimulationLab';
 import { formatCurrency } from '@/lib/format';
-import { bookTotals, bookOf } from '@/lib/portfolio-totals';
+import { bookTotals, bookOf, currencyNotSetLines } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 afterEach(cleanup);
@@ -52,5 +52,27 @@ describe('currency not set', () => {
     const { container } = render(<SimulationLab portfolio={[]} signals={[]} baseCurrency="aud" />);
     expect(container.textContent).toMatch(/\(AUD\)/);
     expect(screen.queryByText("Your currency isn't set.")).toBeNull();
+  });
+});
+
+describe('what the notice says is left out', () => {
+  const usd = { symbol: 'NVDA', currency: 'USD', marketValue: 500, costBasis: 400, unrealisedPnl: 100, quantity: 2, averageBuyPrice: 200, price: 250 } as unknown as PortfolioHolding;
+
+  it('is only the cash for an empty book or one currency', () => {
+    expect(currencyNotSetLines([])).toEqual(['Your cash is left out until then.']);
+    expect(currencyNotSetLines([aud, aud])).toEqual(['Your cash is left out until then.']);
+  });
+
+  it('adds the separate-totals line for a book in two currencies', () => {
+    expect(currencyNotSetLines([aud, usd])).toEqual(['Your cash is left out until then.', 'Each currency in your book keeps its own total, and none is added to another.']);
+  });
+
+  it('draws each line on its own, and a screen with its own words keeps them', () => {
+    render(<CurrencyNotSet holdings={[aud, usd]} />);
+    expect(screen.getByText('Your cash is left out until then.')).toBeTruthy();
+    cleanup();
+    render(<CurrencyNotSet leftOut="Your cash is left out of the plan until then." holdings={[aud, usd]} />);
+    expect(screen.getByText('Your cash is left out of the plan until then.')).toBeTruthy();
+    expect(screen.queryByText(/keeps its own total/)).toBeNull();
   });
 });
