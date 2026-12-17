@@ -40,8 +40,8 @@ describe('/ipos rows and drawer', () => {
 
   it('reads the drawer from the calendar status and calls unknown profit n/a, not Not yet', () => {
     view([make({ status: 'upcoming', ipoDate: '2020-01-02', profitable: null, netIncomeUsdM: undefined }, 'ZZZ')]);
-    // A past date alone is not a listing: it waits under Not confirmed on the Recent tab.
-    fireEvent.click(screen.getByText('ZZZ Co', { selector: '[aria-label="Not confirmed listings"] p' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
+    fireEvent.click(screen.getByText('ZZZ Co', { selector: '.md\\:hidden p' }));
     const dialog = document.body.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Expected 2 Jan 2020, not confirmed');
     expect(dialog.textContent).not.toMatch(/Not yet/);
