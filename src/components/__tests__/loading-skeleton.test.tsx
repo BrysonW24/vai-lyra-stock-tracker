@@ -45,3 +45,25 @@ describe('the loading screen skeleton', () => {
     expect(screen.getByRole('button', { name: 'Reload' }).className).toContain('w-full');
   });
 });
+
+describe('room for the rail', () => {
+  const setCookies = (pairs: Record<string, string>) => {
+    for (const name of ['lyra_view', 'lyra_short_nav']) document.cookie = `${name}=; path=/; max-age=0`;
+    for (const [name, value] of Object.entries(pairs)) document.cookie = `${name}=${value}; path=/`;
+  };
+  afterEach(() => setCookies({}));
+
+  // The shell's 72px rail from 1280 up shows everywhere but the daily view (simple, not short); the loading
+  // screen leaves the same room, so nothing jumps sideways when the page arrives (Lyra-comms review, 17 Dec).
+  it.each([
+    ['no stored choice (simple, the daily view)', {}, false],
+    ['simple with the short menu', { lyra_view: 'simple', lyra_short_nav: '1' }, true],
+    ['full view', { lyra_view: 'full' }, true],
+  ] as const)('pads by the rail only where the page draws it: %s', (_name, stored, rail) => {
+    setCookies(stored);
+    const { container } = render(<Loading />);
+    const frame = container.querySelector('[data-testid="app-loading"]')!;
+    expect(frame.className.includes('xl:pl-[72px]')).toBe(rail);
+    expect(frame.getAttribute('data-rail')).toBe(rail ? 'yes' : 'no');
+  });
+});
