@@ -5,13 +5,18 @@ import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { DataMark } from '@/components/phone/DataLabel';
 import { SourceLink } from '@/components/SourceLink';
 import type { FeedItem, FeedKind, FeedTone } from '@/lib/feed';
 import { TAP_INLINE } from '@/lib/tap';
+import { Action } from '@/components/ScreenKit';
+import { dayLabel, localDayIso } from '@/lib/local-day';
+
+/** Rows shown before "Show older": a day or so of the wire, not 169 rows (uplift, mockup explore-wire). */
+const PAGE = 30;
 
 const TONE: Record<FeedTone, string> = {
   pos: 'text-positive',
@@ -68,6 +73,10 @@ export function LiveWire({
   const samplesLeftOut = items.length - list.length;
   const names = useBookSymbols(book);
   const [scope, setScope] = useState('all');
+  const [limit, setLimit] = useState(PAGE);
+  // Day headings read the reader's own zone, which only the browser knows: they appear after mount.
+  const [zone, setZone] = useState<string | null>(null);
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
   const personal = scope === 'mine' && names.length > 0 && liveItems.length > 0;
   const shown = list.filter((item) =>
     (filter === 'all' || filter === item.kind) &&
@@ -76,6 +85,11 @@ export function LiveWire({
   // The badge asserts only what the stream actually contains: a pulsing Live needs at
   // least one genuinely live row; an all-sample stream says Sample (2026-08-11 audit).
   // An empty stream holds neither, so it carries no badge, however healthy the feeds are.
+  const visible = shown.slice(0, limit);
+  const dayOf = (item: FeedItem) => (zone ? localDayIso(new Date(item.time), zone) : '');
+  const today = zone ? localDayIso(new Date(), zone) : '';
+  const yesterday = zone ? localDayIso(new Date(Date.now() - 86_400_000), zone) : '';
+  const dayHeading = (day: string) => (day === today ? `Today, ${dayLabel(day).replace(/^\w+ /, '')}` : day === yesterday ? `Yesterday, ${dayLabel(day).replace(/^\w+ /, '')}` : dayLabel(day));
   const isLive = liveItems.length > 0;
   const empty = items.length === 0;
   const soloEmpty = solo && items.length === 0;
@@ -133,10 +147,14 @@ export function LiveWire({
                 : personal ? 'No matching items for your names.' : 'Nothing of this kind on the wire.'}
           </p>
         )}
-        {shown.map((item) => {
+        {visible.map((item, index) => {
           const Icon = KIND_ICON[item.kind];
+          const day = dayOf(item);
+          const newDay = day !== '' && (index === 0 || day !== dayOf(visible[index - 1]!));
           return (
-            <div key={item.id} className="flex items-start gap-2 px-3 py-2">
+            <div key={item.id}>
+              {newDay && <p className="bg-chrome px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">{dayHeading(day)}</p>}
+            <div className="flex items-start gap-2 px-3 py-2">
               <span className={`mt-0.5 shrink-0 ${TONE[item.tone]}`}>
                 <Icon size={18} aria-hidden />
               </span>
@@ -168,9 +186,18 @@ export function LiveWire({
                 )}
               </div>
             </div>
+            </div>
           );
         })}
       </div>
+
+      {shown.length > visible.length && (
+        <div className="border-t border-line p-3">
+          <Action quiet wide onClick={() => setLimit((n) => n + PAGE)}>
+            Show older
+          </Action>
+        </div>
+      )}
 
       {!empty && <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
         {hasLiveSignalChanges

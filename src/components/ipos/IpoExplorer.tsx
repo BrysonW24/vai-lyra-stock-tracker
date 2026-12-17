@@ -372,9 +372,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                 </div>
                 <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
               </div>
-              <p className="mt-2 font-mono text-xs text-ink-2">
-                Val {billions(ipo.valuationUsdM)} · Raised {billions(ipo.proceedsUsdM)} · <span className={toneClass(ipo.returnSinceIpoPct ?? 0)}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</span>
-              </p>
+              {/* A row that has no figure at all says nothing: three dashes under every listing was the wall (uplift). */}
+              {(Number.isFinite(ipo.valuationUsdM) || Number.isFinite(ipo.proceedsUsdM) || ipo.returnSinceIpoPct !== undefined) && (
+                <p className="mt-2 font-mono text-xs text-ink-2">
+                  Val {billions(ipo.valuationUsdM)} · Raised {billions(ipo.proceedsUsdM)} · <span className={toneClass(ipo.returnSinceIpoPct ?? 0)}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</span>
+                </p>
+              )}
             </button>
           ))}
         </div>

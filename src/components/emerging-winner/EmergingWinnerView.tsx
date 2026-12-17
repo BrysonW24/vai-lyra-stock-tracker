@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Action } from '@/components/ScreenKit';
 import { ChevronDown, Info, FlaskConical, ArrowRight } from 'lucide-react';
 import type {
   EmergingWinnerQueue,
@@ -492,9 +493,15 @@ export function TrainedOnPanel({ demo }: { demo: boolean }) {
   );
 }
 
+/** Names shown before "Show all": the first screen is a short ranked list, not 40 open cards (uplift, mockup explore-emerging-winners). */
+const TOP = 6;
+
 export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
-  const surfaced = queue.queue.filter((r) => r.surfaced);
-  const blocked = queue.queue.filter((r) => !r.surfaced);
+  const ranked = [...queue.queue.filter((r) => r.surfaced), ...queue.queue.filter((r) => !r.surfaced)];
+  const [all, setAll] = useState(false);
+  const shown = all ? ranked : ranked.slice(0, TOP);
+  const surfaced = shown.filter((r) => r.surfaced);
+  const blocked = shown.filter((r) => !r.surfaced);
 
   return (
     <div className="mx-auto max-w-3xl pb-28 xl:pb-6">
@@ -543,6 +550,14 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
             ))}
           </div>
         </>
+      )}
+
+      {!all && ranked.length > shown.length && (
+        <div className="mt-3">
+          <Action quiet wide onClick={() => setAll(true)}>
+            Show all {ranked.length}
+          </Action>
+        </div>
       )}
 
       {queue.engine_version && (
