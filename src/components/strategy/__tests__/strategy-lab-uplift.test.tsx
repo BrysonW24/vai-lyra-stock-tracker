@@ -47,6 +47,22 @@ describe('Strategy Lab uplift', () => {
     pushState.mockRestore();
   });
 
+  it('labels a sample match "Sample" in the phone row and the table, as Radar does, and a read one not', () => {
+    const matched = matchStrategy(PRESET_STRATEGIES[0], signals);
+    expect(matched.length).toBeGreaterThan(1);
+    const [sampled, read] = matched;
+    const mixed = signals.map((signal) => (signal.symbol === sampled.symbol ? { ...signal, sample: true } : { ...signal, sample: false }));
+    const { container } = render(<StrategyLab signals={mixed} />);
+    const row = (symbol: string) => [...container.querySelectorAll('ul.md\\:hidden > li')].find((li) => li.querySelector(`a[href="/tickers/${symbol}"]`))!;
+    const cell = (symbol: string) => container.querySelector(`tbody a[href="/tickers/${symbol}"]`)!.closest('td')!;
+    for (const place of [row(sampled.symbol), cell(sampled.symbol)]) {
+      expect(place.querySelector('[data-mark="sample"]')?.textContent).toBe('Sample');
+    }
+    for (const place of [row(read.symbol), cell(read.symbol)]) {
+      expect(place.querySelector('[data-mark="sample"]')).toBeNull();
+    }
+  });
+
   it('says "Not measured yet" and draws no illustrative figure', () => {
     const { container } = render(<StrategyLab signals={signals} />);
     expect(screen.getByText('Not measured yet')).toBeTruthy();

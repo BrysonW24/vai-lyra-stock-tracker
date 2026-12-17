@@ -19,6 +19,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { Action, GroupLabel, ICON, ScoreChip, SourceLine } from '@/components/ScreenKit';
 import { TickerLogo } from '@/components/TickerLogo';
+import { DataMark } from '@/components/phone/DataLabel';
 import { FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import { stateLabel } from '@/lib/portfolio-actions';
@@ -200,6 +201,8 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                           <Link href={`/tickers/${signal.symbol}`} className="inline-flex items-center gap-1">
                             {signal.symbol} <ArrowUpRight size={11} />
                           </Link>
+                          {/* A sample row says so, as on Radar: the Solo banner promises samples are labelled. */}
+                          {signal.sample ? <span className="ml-2"><DataMark kind="sample" /></span> : null}
                         </td>
                         <td className="px-3 py-2">{signal.score} <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span> <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block font-sans" /></td>
                         <td className="px-3 py-2">{formatNumber(signal.rsi)}</td>
@@ -235,6 +238,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                           RSI {formatNumber(signal.rsi, 0)} · volume {formatNumber(signal.volumeRatio, 1)}x usual
                         </span>
                         <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
+                        {signal.sample ? <span className="mt-1 block"><DataMark kind="sample" /></span> : null}
                       </span>
                       <ScoreChip score={signal.score} word />
                     </Link>
