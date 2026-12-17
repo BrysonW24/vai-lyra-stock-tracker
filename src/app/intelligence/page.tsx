@@ -5,6 +5,7 @@ import { IntelligenceFeed } from '@/components/intelligence/IntelligenceFeed';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
+import { savedZone } from '@/lib/local-day-server';
 
 export const metadata = { title: 'News that matters' };
 
@@ -15,7 +16,7 @@ export const metadata = { title: 'News that matters' };
  * no database; a failed or empty read says so.
  */
 export default async function IntelligencePage() {
-  const [data, intel] = await Promise.all([getDashboardData(), getIntelligenceLive()]);
+  const [data, intel, zone] = await Promise.all([getDashboardData(), getIntelligenceLive(), savedZone()]);
 
   return (
     <AppShell data={data}>
@@ -26,7 +27,7 @@ export default async function IntelligencePage() {
         ) : intel.feed.length === 0 ? (
           <NothingSyncedYet what="news" />
         ) : (
-          <IntelligenceFeed book={bookFor(data)} feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} />
+          <IntelligenceFeed book={bookFor(data)} feed={intel.feed} hypeMap={intel.hypeMap} source={intel.source} updatedAt={intel.updatedAt} zone={zone} />
         )}
       </div>
     </AppShell>

@@ -66,6 +66,15 @@ it('groups stories by day, opens a story to its names and shows the first five w
   expect(screen.getByRole('button', { name: 'Show only SNOW' })).toBeTruthy();
 });
 
+it('puts a story on the reader\'s own day: late UTC on the 10th is the 11th in Sydney', () => {
+  const feed = [item({ id: 'z1', headline: 'Late story', publishedAt: '2026-12-10T22:30:00Z' })];
+  const { unmount } = render(<IntelligenceFeed feed={feed} hypeMap={{}} source="live" zone="Australia/Sydney" />);
+  expect(screen.getByRole('heading', { name: 'Friday 11 Dec' })).toBeTruthy();
+  unmount();
+  render(<IntelligenceFeed feed={feed} hypeMap={{}} source="live" zone="UTC" />);
+  expect(screen.getByRole('heading', { name: 'Thursday 10 Dec' })).toBeTruthy();
+});
+
 it('opens on the newest stories and shows the rest a page at a time', () => {
   const feed = Array.from({ length: 45 }, (_, i) => item({ id: `s${i}`, headline: `Story number ${i}`, publishedAt: `2026-12-09T${String(10 + (i % 10)).padStart(2, '0')}:00:00Z` }));
   render(<IntelligenceFeed feed={feed} hypeMap={{}} source="sample" />);

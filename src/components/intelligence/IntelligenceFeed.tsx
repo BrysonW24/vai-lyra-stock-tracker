@@ -12,6 +12,7 @@ import type { IntelligenceItem, IntelligenceCategory, Sentiment, Relevance, Tick
 import { filterIntelligenceFeed, sortIntelligenceFeed } from '@/lib/intelligence';
 import { SourceLink } from '@/components/SourceLink';
 import { useRelativeTime } from '@/lib/use-relative-time';
+import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 
 interface IntelligenceFeedProps {
   book?: BriefingBook;
@@ -20,24 +21,24 @@ interface IntelligenceFeedProps {
   /** 'live' = worker rows; 'sample' = bundled illustrative feed. Drives the honesty banner. */
   source?: 'live' | 'sample';
   updatedAt?: string | null;
+  /** The reader's saved zone, read on the server; Sydney when none. */
+  zone?: string | null;
 }
 
 const STORIES_PER_PAGE = 20;
 const NAMES_AT_FIRST = 5;
 const STALE_AFTER_MS = 24 * 3_600_000;
 
-/** Days are named in the zone the app's other dated lists use (UTC). */
+/** A day is a calendar day in the reader's zone; its name is read at noon UTC so no zone moves it. */
 const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const dayKey = (iso: string) => iso.slice(0, 10);
-const dayName = (key: string) => DAY.format(new Date(`${key}T00:00:00Z`));
-const readOn = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayName = (key: string) => DAY.format(new Date(`${key}T12:00:00Z`));
 
 type FilterKey = 'ticker' | 'category' | 'sentiment' | 'relevance';
 
 /**
  * IntelligenceFeed - dense client-side filterable market intelligence feed.
  */
-export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updatedAt = null }: IntelligenceFeedProps) {
+export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updatedAt = null, zone = DEFAULT_DAY_ZONE }: IntelligenceFeedProps) {
   const ago = useRelativeTime();
   const symbols = useBookSymbols(book);
   const [tab, setTab] = useState('all');
@@ -101,7 +102,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   const visibleRows = filtered.slice(0, shown);
   const days = new Map<string, typeof visibleRows>();
   for (const item of visibleRows) {
-    const key = dayKey(item.publishedAt);
+    const key = localDayIso(new Date(item.publishedAt), zone);
     days.set(key, [...(days.get(key) ?? []), item]);
   }
   const talkedCard = hypeNames.length > 0 && (
@@ -129,9 +130,9 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   return (
     <div className="space-y-3 pb-20 md:pb-0">
       {source === 'sample' ? (
-        <Notice kind="caution" headline="Sample headlines. Not real news." lines={['Illustrative examples, shown only because no live feed is set up here.']} />
+        <Notice kind="caution" headline="Sample headlines." lines={['Not real news.', 'Illustrative examples, shown only because no live feed is set up here.']} />
       ) : stale ? (
-        <Notice kind="caution" headline={`News as of ${ago(updatedAt)}.`} lines={[`Last read ${readOn.format(new Date(updatedAt!))}.`]} />
+        <Notice kind="caution" headline={`News as of ${ago(updatedAt)}.`} lines={[`Last read ${dayName(localDayIso(new Date(updatedAt!), zone)).replace(/^\w+ /, '')}.`]} />
       ) : null}
 
       <section className="terminal-panel rounded-panel p-4" aria-label="Stories in this read">
@@ -247,7 +248,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
           )}
         </>
       )}
-      <SourceLine words={`News${source === 'live' && updatedAt ? ` as of ${ago(updatedAt)}` : ''}. Buzz counts news, not quality.`} />
+      <SourceLine source={`News${source === 'live' && updatedAt ? ` as of ${ago(updatedAt)}` : ''}, buzz counts news, not quality`} />
     </div>
   );
 }
