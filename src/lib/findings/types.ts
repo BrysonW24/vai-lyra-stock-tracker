@@ -188,6 +188,8 @@ export interface Finding {
   timeline: TimelineEvent[];
   actions: FindingAction[];
   createdAt: string;
+  /** Set when a later finding of the same kind on the same name replaced this one: the day (ISO) the later one came. */
+  replacedOn?: string;
 }
 
 // ---- Drawer stack (URL-persisted, nested investigation) -------------------------------------

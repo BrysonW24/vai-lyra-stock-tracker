@@ -6,7 +6,6 @@
  * ./runtime so an agent can never call a tool it was not granted.
  */
 import { THEMES, THEME_COMPANIES, SUPPLY_CHAIN_NODES, getThemeCompanies } from '@/lib/world-radar';
-import iposData from '@/lib/generated/ipos.json';
 import { FINANCE_FACTS } from '@/lib/finance-facts';
 import { EDUCATION_MODULES, getModuleCorpusText, getModuleHref } from '@/lib/education';
 import { getDashboardData } from '@/lib/data';
@@ -26,15 +25,6 @@ export interface EvidenceItem {
   text: string;
 }
 
-interface IpoRow {
-  symbol: string;
-  companyName: string;
-  ipoDate: string;
-  offerPrice: number;
-  currentPrice: number;
-  returnSinceIpoPct: number;
-}
-
 /** The searchable evidence corpus, built once from the compiled content layer. */
 const CORPUS: EvidenceItem[] = (() => {
   const items: EvidenceItem[] = [];
@@ -47,9 +37,7 @@ const CORPUS: EvidenceItem[] = (() => {
   for (const n of SUPPLY_CHAIN_NODES) {
     items.push({ id: `node:${n.id}`, text: `${n.name} (${n.theme} supply chain, bottleneck ${n.bottleneck}/100, scarcity ${n.scarcity}/100): ${n.whyItMatters}` });
   }
-  for (const i of iposData as IpoRow[]) {
-    items.push({ id: `ipo:${i.symbol}`, text: `${i.companyName} (${i.symbol}) IPO ${i.ipoDate} at $${i.offerPrice}, now $${i.currentPrice} (${i.returnSinceIpoPct >= 0 ? '+' : ''}${i.returnSinceIpoPct}% since IPO)` });
-  }
+  // No IPO lines: the bundled listings are samples. A follow-up can add the live ipos table (offer price and date only).
   for (const f of FINANCE_FACTS) {
     items.push({ id: `fact:${f.id}`, text: `${f.term}: ${f.body}` });
   }

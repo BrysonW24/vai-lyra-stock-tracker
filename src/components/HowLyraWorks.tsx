@@ -184,6 +184,7 @@ export function HowLyraWorks() {
         </Section>
 
         <Section
+          id={HOW_IT_WORKS_ANCHOR.sent}
           icon={ListChecks}
           title="What gets sent"
           second="Yours first, 6 an hour by default"

@@ -213,5 +213,19 @@ export function findingsFromEvents(events: NotificationEventRow[], lifecycle: Fi
       if (lc?.state) f.state = lc.state;
       return f;
     })
-    .filter((f): f is Finding => f !== null);
+    .filter((f): f is Finding => f !== null)
+    .map(markReplaced);
+}
+
+/**
+ * A later finding of the same kind on the same name replaces an earlier one: the earlier stays, marked
+ * with the day it was replaced. Findings of different kinds on one name both still hold, so neither is
+ * marked. Applied to the whole set at once, because a pair can sit far apart in the list.
+ */
+function markReplaced(finding: Finding, _index: number, all: Finding[]): Finding {
+  if (!finding.symbol) return finding;
+  const later = all
+    .filter((other) => other !== finding && other.symbol === finding.symbol && other.type === finding.type && other.createdAt > finding.createdAt)
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))[0];
+  return later ? { ...finding, replacedOn: later.createdAt } : finding;
 }

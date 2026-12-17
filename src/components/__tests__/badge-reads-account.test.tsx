@@ -171,6 +171,14 @@ describe('a neutral badge recovers and explains itself', () => {
     expect(screen.getByRole('status').textContent).toBe('Sign in to set up alerts');
   });
 
+  it('a tap says it is checking, not that it failed, while the first read is still going', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    render(<AlertStatusBadge />);
+    await new Promise((r) => setTimeout(r, 20));
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('status').textContent).toBe('Checking your alert settings');
+  });
+
   it('a tap says why and retries when the read failed', async () => {
     failing();
     render(<AlertStatusBadge />);

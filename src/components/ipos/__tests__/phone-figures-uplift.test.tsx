@@ -76,7 +76,7 @@ describe('phone tabs: what is listed and what is not', () => {
   it('keeps a listing older than 90 days behind Show all, and its date on the row', () => {
     const { container } = view(first({ status: 'recent', ipoDate: daysAgo(200) }));
     expect(cards(container)).toBe(0);
-    expect(screen.getByText('Nothing in the last 90 days')).toBeTruthy();
+    expect(screen.getByText('Nothing confirmed as listed in the last 90 days')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show all 1' }));
     expect(cards(container)).toBe(1);
     expect(container.textContent).toContain(writtenDay(daysAgo(200)));

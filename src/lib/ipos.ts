@@ -84,7 +84,8 @@ export interface IpoCompany {
   source?: { name: string; url: string | null; readAt: string | null };
 }
 
-export type IpoSeed = Omit<IpoCompany, 'modelEstimate'>;
+/** A seed record. A sample record may carry `dayOffset`: its date is that many days from today, so it never goes stale. */
+export type IpoSeed = Omit<IpoCompany, 'modelEstimate'> & { dayOffset?: number };
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -220,27 +221,44 @@ export function compareIpoDates(a: Pick<IpoCompany, 'ipoDate'>, b: Pick<IpoCompa
 // which buildEstimate() derives below).
 const IPO_SEEDS: IpoSeed[] = iposData as IpoSeed[];
 
-const ALL_IPOS: IpoCompany[] = IPO_SEEDS.map((s) => ({ ...s, modelEstimate: buildEstimate(s) }))
-  .sort((a, b) => b.valuationUsdM - a.valuationUsdM);
+function shiftDay(iso: string, days: number): string {
+  const at = new Date(`${iso}T12:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
+}
+
+// The sample dates are worked out from today, once a day, so a long-running server never shows a stale calendar.
+let sampleDay = '';
+let sampleSet: IpoCompany[] = [];
+function sampleIpos(): IpoCompany[] {
+  const today = todayHere(new Date());
+  if (today === sampleDay) return sampleSet;
+  sampleDay = today;
+  sampleSet = IPO_SEEDS.map(({ dayOffset, ...seed }) => {
+    const dated = dayOffset === undefined ? seed : { ...seed, ipoDate: shiftDay(today, dayOffset) };
+    return { ...dated, modelEstimate: buildEstimate(dated) };
+  }).sort((a, b) => b.valuationUsdM - a.valuationUsdM);
+  return sampleSet;
+}
 
 /** All IPOs, ranked by implied valuation (the "highest" first). */
 export function getIpos(): IpoCompany[] {
-  return ALL_IPOS;
+  return sampleIpos();
 }
 
 /** Top N IPOs by valuation. Defaults to the 50 highest. */
 export function topIposByValuation(n = 50): IpoCompany[] {
-  return ALL_IPOS.slice(0, n);
+  return sampleIpos().slice(0, n);
 }
 
 /** Upcoming IPOs only, soonest first. */
 export function upcomingIpos(): IpoCompany[] {
-  return ALL_IPOS.filter((i) => i.status === 'upcoming').sort((a, b) => a.ipoDate.localeCompare(b.ipoDate));
+  return sampleIpos().filter((i) => i.status === 'upcoming').sort((a, b) => a.ipoDate.localeCompare(b.ipoDate));
 }
 
 /** Lookup a single IPO by ticker symbol. */
 export function getIpoBySymbol(symbol: string): IpoCompany | undefined {
-  return ALL_IPOS.find((i) => i.symbol.toLowerCase() === symbol.toLowerCase());
+  return sampleIpos().find((i) => i.symbol.toLowerCase() === symbol.toLowerCase());
 }
 
 /**
