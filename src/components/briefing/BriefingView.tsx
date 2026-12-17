@@ -73,14 +73,6 @@ function SymbolLinks({ symbols, className }: { symbols: string[]; className: str
   );
 }
 
-/**
- * "private" only when the writer said the company is not listed AND Lyra has no ticker for it. The writer's listed flag defaults
- * to false when it is not given, so false alone does not mean private: a name Lyra scans (NVDA, ORCL) is public.
- */
-function isPrivate(item: BriefingItem): boolean {
-  return !item.listed && item.lyraSymbols.length === 0 && !item.ticker;
-}
-
 function ItemCard({ item }: { item: BriefingItem }) {
   const style = BRIEFING_THEME_STYLE[item.theme];
   return (
@@ -98,7 +90,6 @@ function ItemCard({ item }: { item: BriefingItem }) {
             {style.label}
           </Link>
         )}
-        {isPrivate(item) && <span className={tagPillClass}>private</span>}
         {item.catchUp && <span className={tagPillClass}>catch-up</span>}
         <SymbolLinks symbols={item.lyraSymbols} className={`${tagPillClass} font-mono ${linkTarget}`} />
       </header>
@@ -279,7 +270,7 @@ function ItemRow({ item, open, onToggle }: { item: BriefingItem; open: boolean; 
           <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{item.headline}</span>
           {/* The takeaway shows before a tap: the headline alone is often only the company's name. */}
           {item.lead && <span className="line-clamp-2 block text-sub leading-snug text-ink-2">{item.lead}</span>}
-          <span className="block truncate text-xs text-ink-3">{[...item.lyraSymbols, style.label, isPrivate(item) ? 'private' : '', item.catchUp ? 'catch-up' : ''].filter(Boolean).join(' · ')}</span>
+          <span className="block truncate text-xs text-ink-3">{[...item.lyraSymbols, style.label, item.catchUp ? 'catch-up' : ''].filter(Boolean).join(' · ')}</span>
         </span>
         {open ? <ChevronUp aria-hidden size={16} className="shrink-0 text-ink-3" /> : <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3" />}
       </button>

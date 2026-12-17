@@ -22,13 +22,8 @@ describe('briefing rows', () => {
     expect(screen.getAllByText('Nvidia says demand for its newest chips is sold out for a year.')).toHaveLength(1);
   });
 
-  it('does not call a name Lyra scans private, even when the writer left listed unset', () => {
-    render(<BriefingBody briefing={edition([item('Nvidia', { lyra_symbols: ['NVDA'] }), item('Oracle', { ticker: 'ORCL' })])} />);
+  it('never says private: the writer\'s listed flag defaults to false, so false only means nobody set it', () => {
+    render(<BriefingBody briefing={edition([item('Nvidia', { lyra_symbols: ['NVDA'] }), item('Oracle', { ticker: 'ORCL' }), item('Some Startup')])} />);
     expect(document.body.textContent).not.toMatch(/private/);
-  });
-
-  it('says private when the writer says unlisted and Lyra has no ticker for it', () => {
-    render(<BriefingBody briefing={edition([item('Some Startup')])} />);
-    expect(document.body.textContent).toMatch(/private/);
   });
 });
