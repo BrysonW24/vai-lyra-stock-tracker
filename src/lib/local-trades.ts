@@ -40,6 +40,14 @@ export interface LocalTradeLog {
   /** One unit of the trade's currency in the cash's currency, as used, and the trading day of that rate. */
   fx_rate?: number;
   fx_session?: string;
+  /**
+   * The holding exactly as it was before this trade (null = none held), and as the trade left it.
+   * Undo puts back holding_before only while the holding still equals holding_after; a holding the
+   * reader changed since keeps their changes and only the trade's shares come off (or go back).
+   * Absent on logs from before they were kept.
+   */
+  holding_before?: LocalHolding | null;
+  holding_after?: LocalHolding | null;
 }
 
 import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
@@ -49,8 +57,9 @@ import {
   loadLocalHoldings,
   removeLocalHolding,
   saveLocalHoldings,
+  type LocalHolding,
 } from './local-portfolio';
-import { currencyForSymbol } from './symbols';
+import { tradeCurrency } from './symbols';
 import { formatCurrency, formatSessionDay } from './format';
 import {
   loadOnboardingSummary,
@@ -100,43 +109,46 @@ function persist(logs: LocalTradeLog[]): boolean {
 }
 
 /**
- * Mirror the server's log_buy_trade/undo_trade_log RPCs against the LOCAL holdings book,
- * so a chat-logged trade actually moves the portfolio the user sees. direction 1 applies
- * the trade; -1 reverses it exactly (the averaging maths inverts cleanly because the log
- * row keeps the original notional). Without this, the chat's "holdings updated"
- * confirmation would be untrue in Solo mode.
+ * Mirror the server's log_buy_trade RPC against the LOCAL holdings book, so a chat-logged trade
+ * actually moves the portfolio the user sees. Undo is planRestore, below. Without this, the
+ * chat's "holdings updated" confirmation would be untrue in Solo mode.
  */
-function applyTradeToLocalHoldings(log: LocalTradeLog, direction: 1 | -1): boolean {
-  const existing = loadLocalHoldings().find((h) => h.symbol === log.symbol);
+function applyTradeToLocalHoldings(log: LocalTradeLog): boolean {
+  const next = holdingAfterTrade(log, loadLocalHoldings().find((h) => h.symbol === log.symbol));
+  return next ? addLocalHolding(next) : removeLocalHolding(log.symbol);
+}
+
+/** The holding a trade leaves (null = none), worked from the holding it found. Pure: nothing is saved. */
+function holdingAfterTrade(log: LocalTradeLog, existing: LocalHolding | undefined): LocalHolding | null {
   const q0 = existing?.quantity ?? 0;
   const a0 = existing?.averageBuyPrice ?? 0;
-  const q1 = q0 + log.quantity_delta * direction;
+  const q1 = q0 + log.quantity_delta;
   if (q1 <= 1e-9) {
-    // Sold (or reversed) down to nothing - clamp rather than hold a negative position.
-    return removeLocalHolding(log.symbol);
+    // Sold down to nothing - clamp rather than hold a negative position.
+    return null;
   }
   let a1 = a0;
   // A lot saved with no cost has no average to move: folding the new buy into it would call the old
   // shares free and show their whole value as a gain. It stays without a cost.
   if (log.side === 'buy' && !(existing && q0 > 0 && a0 <= 0)) {
     // Buys move the average; sells keep it (realised P&L is the log's own story).
-    a1 = (q0 * a0 + log.notional_value * direction) / q1;
+    a1 = (q0 * a0 + log.notional_value) / q1;
     if (!Number.isFinite(a1) || a1 < 0) a1 = log.fill_price;
   }
-  return addLocalHolding({
+  return {
     symbol: log.symbol,
     quantity: q1,
     averageBuyPrice: a1,
-    notes: existing?.notes,
+    ...(existing?.notes !== undefined ? { notes: existing.notes } : {}),
     // The lot keeps its fee and the day it was first bought; a typed fee adds to the lot's fees.
-    ...(direction === 1 && log.fee ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
+    ...(log.fee ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
     // The same rule as the account (migration 093): the purchase day only moves EARLIER. More shares never make a held lot newer.
     ...(existing?.purchaseDate
-      ? { purchaseDate: direction === 1 && log.traded_on && log.traded_on < existing.purchaseDate ? log.traded_on : existing.purchaseDate }
-      : direction === 1 && log.traded_on
+      ? { purchaseDate: log.traded_on && log.traded_on < existing.purchaseDate ? log.traded_on : existing.purchaseDate }
+      : log.traded_on
         ? { purchaseDate: log.traded_on }
         : {}),
-  });
+  };
 }
 
 const cents = (value: number) => Math.round(value * 100) / 100;
@@ -221,22 +233,20 @@ async function readRate(from: string, to: string): Promise<{ rate: number; sessi
   }
 }
 
+/** Today on this device, as YYYY-MM-DD in its own zone: the day a typed trade date is measured against. */
+function deviceToday(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 /** A rate as words: at most four decimals, as the holdings show it. The sum itself uses the unrounded rate. */
 export function rateWords(rate: number): string {
   return String(Number(rate.toFixed(4)));
 }
 
-/**
- * The currency a device trade is in. A quote's own code wins. Without one, only a plainly US symbol
- * (no exchange suffix) is USD and only .AX is AUD; anything else (London .L, Toronto .TO, a unit
- * that is not a code, such as pence) is unknown, so its cash is never converted as dollars.
- */
-export function tradeCurrency(symbol: string, quoted?: string | null): string {
-  if (quoted) return /^[A-Z]{3}$/.test(quoted) ? quoted : 'unknown';
-  const upper = symbol.toUpperCase();
-  if (upper.endsWith('.AX')) return 'AUD';
-  return /^[A-Z][A-Z0-9-]*$/.test(upper) ? currencyForSymbol(upper) : 'unknown';
-}
+/** The currency a device trade is in: see tradeCurrency in ./symbols, shared with /api/ai/chat. */
+export { tradeCurrency };
 
 interface CashPlan {
   /** What goes on the log: the cash it moves, in the cash's currency, and how that was reached. */
@@ -281,7 +291,8 @@ async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn
     const amount = formatCurrency(Math.abs(moved), cashIn);
     const day = formatSessionDay(fx.session);
     // A back-dated trade still takes the latest rate Lyra has: say so, rather than imply it is that day's.
-    const which = tradedOn && tradedOn !== fx.session
+    // A trade dated today is not back-dated, even when the latest rate is yesterday's close.
+    const which = tradedOn && tradedOn < deviceToday() && tradedOn !== fx.session
       ? `the latest rate Lyra has (${day}), not the rate on ${formatSessionDay(tradedOn)}`
       : `the rate of ${day}`;
     const note = `${moved < 0 ? `Took ${amount} from` : `Added ${amount} to`} your cash at ${rate}, ${which}.`;
@@ -390,13 +401,17 @@ export async function addLocalTradeLog(input: {
     ...(fee ? { fee } : {}),
     ...(tradedOn ? { traded_on: tradedOn } : {}),
   };
+  // The copies undo checks against: the holding as found, and as this trade leaves it.
+  const before = snapshotHolding(symbol);
+  log.holding_before = before;
+  log.holding_after = holdingAfterTrade(log, before ?? undefined);
   const previousLogs = loadLocalTradeLogs();
   const previousHoldings = loadLocalHoldings();
   if (!persist([log, ...previousLogs])) {
     input.onRefused?.(NOT_SAVED);
     return null;
   }
-  if (!applyTradeToLocalHoldings(log, 1)) {
+  if (!applyTradeToLocalHoldings(log)) {
     // Keep the two local stores coherent, and say why rather than the form's fallback, which blamed
     // the ticker. A put-back that fails too is said, never hidden.
     // The put-back runs first and on its own line: inside `onRefused?.(...)` it would be skipped when no one listens.
@@ -417,10 +432,150 @@ export async function addLocalTradeLog(input: {
   return log;
 }
 
+/** The holding as it stands now, copied, or null when none is held. */
+function snapshotHolding(symbol: string): LocalHolding | null {
+  const held = loadLocalHoldings().find((h) => h.symbol === symbol);
+  return held ? { ...held } : null;
+}
+
+/** A stored copy undo can trust: an object for this log's symbol, a quantity above 0 and an average of 0 or more. */
+function isHoldingCopy(value: unknown, symbol: string): value is LocalHolding {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const copy = value as Record<string, unknown>;
+  return (
+    copy.symbol === symbol &&
+    typeof copy.quantity === 'number' &&
+    Number.isFinite(copy.quantity) &&
+    copy.quantity > 0 &&
+    typeof copy.averageBuyPrice === 'number' &&
+    Number.isFinite(copy.averageBuyPrice) &&
+    copy.averageBuyPrice >= 0
+  );
+}
+
+/** The log's two copies, or null when either is missing or cannot be trusted. */
+function storedCopies(log: LocalTradeLog): { before: LocalHolding | null; after: LocalHolding | null } | null {
+  const { holding_before: before, holding_after: after } = log;
+  if (before === undefined || after === undefined) return null;
+  if (before !== null && !isHoldingCopy(before, log.symbol)) return null;
+  if (after !== null && !isHoldingCopy(after, log.symbol)) return null;
+  return { before, after };
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+
 /**
- * Undo a locally-logged trade. Mirrors the server rule: only the newest APPLIED row for
- * that symbol may be undone, so positions unwind in reverse order.
+ * The same holding in every figure, as storage keeps it (a fee of 0 and no fee are the same). Notes do
+ * not count: a holding whose notes alone changed is unchanged, and undo keeps the reader's notes.
  */
+function sameHolding(a: LocalHolding | null, b: LocalHolding | null): boolean {
+  if (!a || !b) return !a && !b;
+  return (
+    a.symbol === b.symbol &&
+    near(a.quantity, b.quantity) &&
+    near(a.averageBuyPrice, b.averageBuyPrice) &&
+    near(a.brokerageFee ?? 0, b.brokerageFee ?? 0) &&
+    (a.purchaseDate ?? '') === (b.purchaseDate ?? '')
+  );
+}
+
+/** What undo will do to the holding, decided before anything is saved: a refusal (its sentences) changes nothing. */
+type RestorePlan =
+  | { refuse: string[] }
+  | { apply: () => boolean; notes: string[]; removedSince?: boolean };
+
+const keep = (notes: string[]): RestorePlan => ({ apply: () => true, notes });
+
+const NOTHING_CHANGED = 'Nothing was changed.';
+
+/** A buy cannot come off a holding with fewer shares than it bought. */
+const fewerShares = (symbol: string): RestorePlan => ({
+  refuse: [`You now hold fewer ${symbol} shares than this trade bought, so Lyra can't undo it.`, NOTHING_CHANGED],
+});
+
+/** The holding with only the trade's own shares taken off, or removed when exactly none are left. */
+function takeShares(log: LocalTradeLog, now: LocalHolding, why: string[]): RestorePlan {
+  const shares = Math.abs(log.quantity_delta);
+  const left = now.quantity - shares;
+  if (left < -1e-9) {
+    return fewerShares(log.symbol);
+  }
+  if (left <= 1e-9) {
+    return { apply: () => removeLocalHolding(log.symbol), notes: [...why, `That left no ${log.symbol} shares, so Lyra removed ${log.symbol}.`] };
+  }
+  return { apply: () => addLocalHolding({ ...now, quantity: left }), notes: why };
+}
+
+/**
+ * Undo a trade's effect on the holding. While the holding's figures are still exactly as the trade
+ * left them, the copy from before the trade goes back (quantity, average cost, fee and purchase day),
+ * with the reader's current notes. Once the reader has changed a figure (edited, imported over, added
+ * to), only the trade's own shares come off a buy or go back for a sell, and the reader's figures stay.
+ * A buy undone with fewer shares left than it bought, or a sell whose holding was removed since, is
+ * refused with nothing changed. A holding removed after a buy is not brought back. A log with no copy
+ * it can trust works back what it can and says what to check.
+ */
+function planRestore(log: LocalTradeLog): RestorePlan {
+  const now = loadLocalHoldings().find((h) => h.symbol === log.symbol) ?? null;
+  const copies = storedCopies(log);
+  if (!copies) {
+    const why = log.holding_before === undefined
+      ? 'This trade was logged before Lyra kept a copy of the holding'
+      : `Lyra could not read its copy of ${log.symbol} from before this trade`;
+    return workedBack(log, now, why);
+  }
+  if (sameHolding(now, copies.after)) {
+    const before = copies.before;
+    if (!before) return { apply: () => removeLocalHolding(log.symbol), notes: [] };
+    const notes = now ? now.notes : before.notes;
+    const { notes: _old, ...figures } = before;
+    return { apply: () => addLocalHolding({ ...figures, ...(notes !== undefined ? { notes } : {}) }), notes: [] };
+  }
+  if (log.side === 'buy') {
+    if (!now) return { ...keep([`You removed ${log.symbol} after this trade, so Lyra did not bring it back.`]), removedSince: true };
+    return takeShares(log, now, [`You changed ${log.symbol} after this trade, so Lyra only took the trade's shares off.`, 'Check its average cost.']);
+  }
+  if (!now) return { refuse: [`You removed ${log.symbol} after this sale, so Lyra can't put the shares back.`, NOTHING_CHANGED] };
+  return {
+    apply: () => addLocalHolding({ ...now, quantity: now.quantity + Math.abs(log.quantity_delta) }),
+    notes: [`You changed ${log.symbol} after this trade, so Lyra only added the trade's shares back.`, 'Check its average cost.'],
+  };
+}
+
+/**
+ * Undo with no copy to trust: the quantity always, the average a buy moved, the fee it added. What
+ * cannot be worked back (the cost of shares a sell closed out, a purchase day a back-dated buy moved,
+ * or shares held before a buy that now comes off whole) is said, so the reader checks it.
+ */
+function workedBack(log: LocalTradeLog, existing: LocalHolding | null, why: string): RestorePlan {
+  const check = `${why}, so check ${log.symbol}'s average cost and purchase day.`;
+  if (log.side === 'buy') {
+    if (!existing) return { ...keep([`You removed ${log.symbol} after this trade, so Lyra did not bring it back.`]), removedSince: true };
+    const shares = Math.abs(log.quantity_delta);
+    const q1 = existing.quantity - shares;
+    if (q1 < -1e-9) {
+      return fewerShares(log.symbol);
+    }
+    if (q1 <= 1e-9) {
+      return { apply: () => removeLocalHolding(log.symbol), notes: [`${why}, so Lyra removed ${log.symbol}: if you held it before this trade, add those shares back on Portfolio.`] };
+    }
+    const a0 = existing.averageBuyPrice;
+    let a1 = a0;
+    if (a0 > 0) {
+      a1 = (existing.quantity * a0 - log.notional_value) / q1;
+      if (!Number.isFinite(a1) || a1 < 0) a1 = 0;
+    }
+    const fee = existing.brokerageFee !== undefined && log.fee ? Math.max(0, cents(existing.brokerageFee - log.fee)) : existing.brokerageFee;
+    const { brokerageFee: _fee, ...rest } = existing;
+    return { apply: () => addLocalHolding({ ...rest, quantity: q1, averageBuyPrice: a1, ...(fee ? { brokerageFee: fee } : {}) }), notes: [check] };
+  }
+  const q1 = (existing?.quantity ?? 0) - log.quantity_delta;
+  // A sell keeps the average, so a lot still held keeps it. A lot the sell closed is gone with its
+  // cost: the shares come back with no cost saved, and the reader is asked to check it.
+  if (existing) return { apply: () => addLocalHolding({ ...existing, quantity: q1 }), notes: [check] };
+  return { apply: () => addLocalHolding({ symbol: log.symbol, quantity: q1, averageBuyPrice: 0 }), notes: [check] };
+}
+
 /**
  * Why undo must leave the cash alone, if it must: the trade moved cash saved in one currency and the
  * saved cash is now in another (or none), so giving the amount back would put it in the wrong money.
@@ -436,6 +591,10 @@ function cashCurrencyChanged(log: LocalTradeLog): string | null {
     : `Your saved cash no longer has a currency, so Lyra did not give back the ${log.cash_currency} this trade took.`;
 }
 
+/**
+ * Undo a locally-logged trade. Mirrors the server rule: only the newest APPLIED row for
+ * that symbol may be undone, so positions unwind in reverse order.
+ */
 export function undoLocalTradeLog(id: string): { ok: boolean; error?: string; note?: string } {
   const logs = loadLocalTradeLogs();
   const target = logs.find((t) => t.id === id);
@@ -445,23 +604,33 @@ export function undoLocalTradeLog(id: string): { ok: boolean; error?: string; no
   if (newestApplied && newestApplied.id !== id) {
     return { ok: false, error: `Undo ${target.symbol} trades in reverse order - newest first.` };
   }
+  // Decided before anything is saved: an undo that cannot be done cleanly changes nothing, cash included.
+  const plan = planRestore(target);
+  if ('refuse' in plan) return { ok: false, error: plan.refuse.join(' ') };
   const nextLogs = logs.map((t) =>
     t.id === id ? { ...t, status: 'undone' as const, undone_at: new Date().toISOString() } : t,
   );
   const previousHoldings = loadLocalHoldings();
   const outOfStep = 'and could not put back what it had changed, so your figures may be out of step.';
   if (!persist(nextLogs)) return { ok: false, error: 'Could not save the undo on this device.' };
-  if (!applyTradeToLocalHoldings(target, -1)) {
+  if (!plan.apply()) {
     return { ok: false, error: persist(logs) ? 'Could not update holdings on this device.' : `Could not update holdings on this device, ${outOfStep}` };
   }
+  const notes: string[] = [];
+  const cashSaved = typeof loadOnboardingSummary()?.capital?.cashAvailable === 'number';
+  let cashBack = false;
   const leftAlone = cashCurrencyChanged(target);
-  if (leftAlone) return { ok: true, note: leftAlone };
-  if (target.cash_moved === null && typeof loadOnboardingSummary()?.capital?.cashAvailable === 'number') {
-    return { ok: true, note: 'Lyra did not change your cash when this was logged, so it left it alone again.' };
-  }
-  if (!applyTradeToLocalCash(target, -1)) {
+  if (leftAlone) notes.push(leftAlone);
+  else if (target.cash_moved === null && cashSaved) {
+    notes.push('Lyra did not change your cash when this was logged, so it left it alone again.');
+  } else if (!applyTradeToLocalCash(target, -1)) {
     const putBack = saveLocalHoldings(previousHoldings) && persist(logs);
     return { ok: false, error: putBack ? 'Could not update cash on this device.' : `Could not update cash on this device, ${outOfStep}` };
+  } else {
+    cashBack = cashSaved && Boolean(cashMovedBy(target));
   }
-  return { ok: true };
+  notes.push(...plan.notes);
+  // A buy whose holding was removed since gives nothing back to the holding, so say what did come back.
+  if (plan.removedSince && cashBack) notes.push('The cash it took is back in your saved cash.');
+  return notes.length ? { ok: true, note: notes.join(' ') } : { ok: true };
 }
