@@ -2,14 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Clock, Zap, CalendarCheck, LayoutGrid, Sparkles, Trophy, Trash2 } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { getUsage, clearUsage } from '@/lib/usage-store';
 import { summarizeUsage, type UsageSummary } from '@/lib/usage';
+import { Action, EmptyState, HeadlineFigure, ListCard, PlainRow, SourceLine, TextAction } from '@/components/ScreenKit';
+import { ConfirmSheet, PageHeader } from '@/components/ScreenKitForms';
 
 /**
- * Your Activity - a personal, private mirror of how you use Lyra: time on the app, sessions, AI
- * questions, and a heatmap of which surfaces you actually live in. All from your own browser storage;
- * nothing leaves this device. Renders a skeleton until mounted to avoid an SSR/localStorage mismatch.
+ * Your activity - a private mirror of how you use Lyra: time on the app, sessions, questions asked, and
+ * the pages you open most. All from this browser's storage; nothing leaves the device. Drawn as
+ * account-usage.html: one figure, four rows, one list with bars, and Clear behind a sheet. Renders a
+ * skeleton until mounted, so the server and the browser never disagree about local storage.
  */
 
 function fmtDuration(totalMs: number): string {
@@ -20,151 +23,123 @@ function fmtDuration(totalMs: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-function StatCard({ icon: Icon, label, value, sub, tone }: { icon: typeof Clock; label: string; value: string; sub?: string; tone?: string }) {
-  return (
-    <div className="terminal-panel rounded-panel p-4">
-      <div className="flex items-center gap-1.5">
-        <Icon size={13} className={tone ?? 'text-blue-info'} />
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">{label}</p>
-      </div>
-      <p className="mt-1.5 font-mono text-2xl font-semibold leading-none text-ink">{value}</p>
-      {sub && <p className="mt-1 text-xs text-ink-3">{sub}</p>}
-    </div>
-  );
-}
-
 /** Usage records the first path segment; these two have no page of their own. */
 const SECTION_HOME: Record<string, string> = { '/auth': '/auth/login', '/tickers': '/radar' };
 
-/** Heatmap tile - amber intensity scales with how much you use the surface. */
-function HeatTile({ surface, label, visits, intensity }: { surface: string; label: string; visits: number; intensity: number }) {
-  // The tint stops at 56% so the words on it stay full ink at 4.5 to 1 or better in both themes
-  // (4.69 dark, 6.53 light at the strongest tint); the most-used tiles are marked by their edge.
-  const alpha = 0.1 + intensity * 0.46;
-  const strong = intensity >= 0.55;
-  return (
-    <Link
-      href={SECTION_HOME[surface] ?? surface}
-      className="flex flex-col justify-between rounded-cell border p-2.5 transition hover:brightness-125"
-      // Dynamic intensity fill: alpha varies per tile, so the accent token is mixed inline via
-      // color-mix on the CSS variable - no raw hex, stays bound to --lyra-accent / --lyra-line.
-      style={{
-        backgroundColor: `color-mix(in srgb, var(--lyra-accent) ${Math.round(alpha * 100)}%, transparent)`,
-        borderColor: strong ? 'var(--lyra-accent)' : 'var(--lyra-line)',
-      }}
-    >
-      <span className="text-xs font-semibold leading-snug text-ink max-md:text-xs">{label}</span>
-      <span className="mt-2 font-mono text-xs text-ink max-md:text-xs">{visits} visit{visits === 1 ? '' : 's'}</span>
-    </Link>
-  );
-}
+/** The list shows this many pages until "See all" opens the rest. */
+const FIRST = 4;
+
+const sinceLabel = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+};
 
 export function UsageDashboard() {
   const [summary, setSummary] = useState<UsageSummary | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     setSummary(summarizeUsage(getUsage()));
   }, []);
 
-  const refresh = () => setSummary(summarizeUsage(getUsage()));
-
   const onClear = () => {
     clearUsage();
-    refresh();
+    setSummary(summarizeUsage(getUsage()));
+    setConfirming(false);
+    setAll(false);
   };
 
+  const header = <PageHeader title="Your activity" sub="Counted on this device" backHref="/account" />;
+  const source = <SourceLine words="Kept in this browser, never sent" />;
+
   if (!summary) {
-    return <div className="terminal-panel h-40 animate-pulse rounded-panel" aria-hidden />;
+    return (
+      <div className="mx-auto max-w-xl space-y-[12px]">
+        {header}
+        <div className="terminal-panel h-40 animate-pulse rounded-panel" aria-hidden />
+      </div>
+    );
   }
 
   const empty = summary.sessions === 0 && summary.surfaces.length === 0;
-  const firstSeen = summary.firstSeen ? new Date(summary.firstSeen).toLocaleDateString() : '-';
+  if (empty) {
+    return (
+      <div className="mx-auto max-w-xl space-y-[12px]">
+        {header}
+        <section aria-label="No activity yet" className="terminal-panel rounded-panel">
+          <EmptyState icon={Sparkles} line="No activity yet" action={<Action href="/">Go to Home</Action>} />
+        </section>
+        {source}
+      </div>
+    );
+  }
+
+  const since = sinceLabel(summary.firstSeen);
+  const top = summary.surfaces[0]?.visits ?? 0;
+  const shown = all ? summary.surfaces : summary.surfaces.slice(0, FIRST);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          {/* Audit V4-076: this page is part of the reader's account, and says so. */}
-          <nav aria-label="Breadcrumb" className="text-xs text-ink-3">
-            <Link href="/account" className="inline-flex min-h-[44px] items-center text-blue-info underline underline-offset-2 sm:min-h-0">Account</Link>
-            <span aria-hidden="true"> / </span>
-            <span>Your activity</span>
-          </nav>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Your Activity</h1>
-          <p className="mt-1 text-xs text-ink-3">
-            Counted on this device since {firstSeen}.
-          </p>
-        </div>
-        {!empty && (
-          <button
-            onClick={onClear}
-            className="inline-flex min-h-11 items-center gap-1 rounded-control border border-line-strong bg-panel px-2 py-1 text-xs text-ink-3 transition hover:border-negative/40 hover:text-negative-soft"
-          >
-            <Trash2 size={12} /> Clear my activity
-          </button>
-        )}
-      </div>
+    <div className="mx-auto max-w-xl space-y-[12px]">
+      {header}
 
-      {empty ? (
-        <div className="terminal-panel rounded-panel px-4 py-8 text-center">
-          <Sparkles size={20} className="mx-auto text-accent" />
-          <p className="mt-2 text-sm font-semibold text-ink-title">No activity yet</p>
-          <p className="mx-auto mt-1 max-w-md text-[12px] leading-snug text-ink-2">
-            Move around Lyra and this fills in: time on the app, your sessions, AI questions, and which pages you
-            use most - all kept on this device.
-          </p>
-        </div>
-      ) : (
-        <>
-          {/* Headline stats */}
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-6">
-            <StatCard icon={Clock} label="Time on Lyra" value={fmtDuration(summary.totalMs)} tone="text-accent" />
-            <StatCard icon={CalendarCheck} label="Sessions" value={String(summary.sessions)} sub={`${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'}`} tone="text-positive" />
-            <StatCard icon={Zap} label="AI requests" value={String(summary.aiRequests)} tone="text-pending" />
-            <StatCard icon={Clock} label="Avg session" value={`${summary.avgSessionMinutes}m`} tone="text-blue-info" />
-            <StatCard icon={LayoutGrid} label="Pages used" value={String(summary.surfacesUsed)} tone="text-blue-info" />
-            <StatCard icon={Trophy} label="Most used" value={summary.mostUsed?.label ?? '-'} sub={summary.mostUsed ? `${summary.mostUsed.visits} visits` : undefined} tone="text-accent" />
+      <section aria-label="Time on Lyra" className="terminal-panel rounded-panel p-4">
+        <HeadlineFigure
+          label="Time on Lyra"
+          value={fmtDuration(summary.totalMs)}
+          note={since ? `Since ${since}, on this device` : 'On this device'}
+        />
+      </section>
+
+      <ListCard label="Your counts">
+        <PlainRow name="Sessions" value={String(summary.sessions)} second={`${summary.activeDays} active day${summary.activeDays === 1 ? '' : 's'}`} />
+        <PlainRow name="Average session" value={`${summary.avgSessionMinutes} min`} />
+        <PlainRow name="Questions asked" value={String(summary.aiRequests)} />
+        <PlainRow name="Pages used" value={String(summary.surfacesUsed)} />
+      </ListCard>
+
+      <section aria-label="Pages you use most" className="terminal-panel rounded-panel px-4">
+        <h2 className="-mx-4 px-[16px] pb-[4px] pt-[12px] text-body font-[650] text-ink">Pages you use most</h2>
+        <ul>
+          {shown.map((s, index) => (
+            <li key={s.surface} className="border-b border-line last:border-b-0">
+              <Link href={SECTION_HOME[s.surface] ?? s.surface} className="block min-h-11 py-[10px] transition hover:bg-panel">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 break-words text-sm font-semibold text-ink">{s.label}</span>
+                  <span className="shrink-0 font-mono text-sm tabular-nums text-ink-2">
+                    {s.visits}
+                    {index === 0 ? ` visit${s.visits === 1 ? '' : 's'}` : ''}
+                  </span>
+                </span>
+                <span aria-hidden className="mt-[6px] block h-[6px] overflow-hidden rounded-full bg-line">
+                  <span className="block h-full rounded-full bg-blue-info" style={{ width: `${top > 0 ? Math.max(3, Math.round((s.visits / top) * 100)) : 0}%` }} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        {summary.surfaces.length > FIRST ? (
+          <div className="border-t border-line">
+            <TextAction label={all ? 'Show fewer' : `See all ${summary.surfaces.length}`} onClick={() => setAll((open) => !open)} />
           </div>
+        ) : null}
+      </section>
 
-          {/* Heatmap */}
-          <section className="terminal-panel rounded-panel p-3">
-            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-              <LayoutGrid size={14} className="text-accent" />
-              <h2 className="text-sm font-semibold text-ink">Pages you use</h2>
-              <span className="text-xs text-ink-3">brighter means you open it more</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {summary.surfaces.map((s) => (
-                <HeatTile key={s.surface} surface={s.surface} label={s.label} visits={s.visits} intensity={s.intensity} />
-              ))}
-            </div>
-          </section>
+      <Action quiet wide onClick={() => setConfirming(true)}>
+        Clear my activity
+      </Action>
 
-          {/* Top surfaces breakdown */}
-          <section className="terminal-panel rounded-panel p-3">
-            <h2 className="mb-2 text-sm font-semibold text-ink">Most-used pages</h2>
-            <div className="space-y-1.5">
-              {summary.surfaces.slice(0, 8).map((s) => (
-                <div key={s.surface} className="flex items-center gap-2">
-                  <Link href={SECTION_HOME[s.surface] ?? s.surface} className="inline-flex min-h-11 w-24 shrink-0 items-center break-words text-sub sm:w-32 text-ink-2 hover:text-ink">
-                    {s.label}
-                  </Link>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel">
-                    <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${Math.max(3, s.sharePct)}%` }} />
-                  </div>
-                  <span className="min-w-16 shrink-0 text-right font-mono text-xs text-ink-3">{s.visits}x · {s.sharePct}%</span>
-                  <span className="min-w-12 shrink-0 text-right font-mono text-xs text-ink-dim">{fmtDuration(s.ms)}</span>
-                </div>
-              ))}
-            </div>
-          </section>
+      {source}
 
-          <p className="border-t border-line pt-3 text-xs leading-snug text-ink-dim">
-            Local and private: this is computed from your own browser storage and never sent anywhere. Clearing your
-            browser data or using another device starts a fresh count.
-          </p>
-        </>
-      )}
+      <ConfirmSheet
+        open={confirming}
+        title="Clear your activity?"
+        loss="The counts start again from zero."
+        lines={['Your holdings and watchlist are not touched.']}
+        confirmLabel="Clear my activity"
+        onConfirm={onClear}
+        onClose={() => setConfirming(false)}
+      />
     </div>
   );
 }
