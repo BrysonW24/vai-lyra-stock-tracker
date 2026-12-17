@@ -5,7 +5,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PortfolioView } from '@/components/portfolio/PortfolioView';
+import { PortfolioView, moneyIn } from '@/components/portfolio/PortfolioView';
 import { addLocalHolding } from '@/lib/local-portfolio';
 import type { DashboardData } from '@/types/scanner';
 
@@ -58,12 +58,42 @@ const opened = (container: HTMLElement, symbol: string) => {
 };
 
 describe('an opened holding on an account', () => {
-  it('adds the money moves the row head lacks: today and since you bought, in money and percent', () => {
-    const { container } = render(<PortfolioView data={account} />);
-    const area = opened(container, 'NVDA');
+  /** The opened area's label and value lines, in order. */
+  const lines = (area: HTMLElement) => [...area.querySelectorAll('p')]
+    .filter((el) => el.children.length === 2 && el.textContent && /^(Today|Since you bought|You hold|Average price|Paid)/.test(el.textContent))
+    .map((el) => `${el.children[0].textContent}: ${el.children[1].textContent}`);
+  const one = (data: DashboardData) => opened(render(<PortfolioView data={data} />).container, 'NVDA');
+  const withHolding = (extra: Record<string, unknown>, more: unknown[] = []) =>
+    ({ ...account, portfolio: [{ ...holding, ...extra }, ...more] }) as unknown as DashboardData;
+
+  it('adds only what the head lacks: the two moves in dollars, then shares, average price and paid', () => {
+    const area = one(account);
     // 1,200 after a 2% day: 1,200 - 1,200 / 1.02 = 23.53.
-    expect(area.textContent).toContain('Today+$24 (+2.0%)');
-    expect(area.textContent).toContain('Since you bought+$200 (+20.0%)');
+    expect(lines(area)).toEqual(['Today: +$24', 'Since you bought: +$200', 'You hold: 10 shares', 'Average price: $100.00', 'Paid: $1,000']);
+    // The head carries both percents, the worth and the share of the book: none of them again here.
+    expect(area.textContent).not.toMatch(/%|Worth|Share of your book/);
+  });
+
+  it('says in words when a figure cannot be worked out, never $0', () => {
+    const area = one(withHolding({ currentPrice: Number.NaN, marketValue: Number.NaN, unrealisedPnl: Number.NaN, averagePrice: 0 }));
+    expect(lines(area)).toEqual(['Today: Not priced yet', 'Since you bought: No cost saved', 'You hold: 10 shares', 'Average price: No cost saved', 'Paid: No cost saved']);
+    expect(area.textContent).not.toContain('$0');
+  });
+
+  it("uses the holding's own currency, and a plain number when the currency is unknown", () => {
+    expect(lines(one(withHolding({ currency: 'GBP' })))).toContain('Paid: £1,000');
+    // The page's own book total still throws on "unknown" until #1141 reads the currency from the
+    // listing, so the opened area's formatter is checked on its own here.
+    expect(moneyIn(1000, 'unknown')).toBe('1,000');
+    expect(moneyIn(100, 'unknown', 2)).toBe('100.00');
+    expect(moneyIn(1000, undefined)).toBe('$1,000');
+  });
+
+  it('says the average is this lot only when an account holds the name in more than one lot', () => {
+    const { container } = render(<PortfolioView data={withHolding({ id: 'lot-1' }, [{ ...holding, id: 'lot-2', quantity: 4, averagePrice: 90 }])} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'NVDA details' })[0]);
+    const area = container.querySelector('[data-holding-trades="NVDA"]')!.parentElement as HTMLElement;
+    expect(area.querySelector('[data-lot-words]')?.textContent).toBe('This lot only, one of 2 lots of NVDA.');
   });
 
   it("lists only this holding's trades, newest first, with undone ones marked, and links to the trade log", async () => {
@@ -94,6 +124,17 @@ describe('an opened holding on an account', () => {
 });
 
 describe('an opened holding on Solo', () => {
+  it('says the average covers every buy when more than one is still standing', async () => {
+    addLocalHolding({ symbol: 'NVDA', quantity: 15, averageBuyPrice: 100 });
+    window.localStorage.setItem('lyra.trades.logs', JSON.stringify([
+      { ...trade('local-1', 'NVDA'), created_at: '2026-12-10T01:00:00Z' },
+      { ...trade('local-2', 'NVDA', { quantity_delta: 5 }), created_at: '2026-12-11T01:00:00Z' },
+      { ...trade('local-3', 'NVDA', { status: 'undone' }), created_at: '2026-12-12T01:00:00Z' },
+    ]));
+    const { container } = render(<PortfolioView data={solo} />);
+    await waitFor(() => expect(container.querySelector('[data-lot-words]')?.textContent).toBe('The average covers all 2 buys.'));
+  });
+
   it('logs a trade in that holding from a sheet with the ticker filled in', async () => {
     addLocalHolding({ symbol: 'NVDA', quantity: 5, averageBuyPrice: 100 });
     const { container } = render(<PortfolioView data={solo} />);

@@ -90,6 +90,18 @@ export function cgtWords(cgt: { state: 'eligible' | 'approaching' | 'building'; 
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Format an ISO YYYY-MM-DD purchase date as a short "5 Jun" label. */
+/**
+ * Money in the holding's own currency (absent means USD). A code the formatter cannot read, such as
+ * "unknown", gives a plain number rather than a wrong symbol or a thrown error.
+ */
+export function moneyIn(value: number, currency: string | undefined, digits: 0 | 2 = 0): string {
+  try {
+    return digits === 0 ? formatWholeCurrency(value, currency) : formatCurrency(value, currency);
+  } catch {
+    return formatNumber(digits === 0 ? Math.round(value) : value, digits);
+  }
+}
+
 function formatShortDate(iso: string): string {
   const [, m, d] = iso.split('-');
   if (!m || !d) return iso;
@@ -380,20 +392,42 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   }
   const mood = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
   /**
-   * The opened holding's money lines the row head does not carry: today's and since-bought moves in
-   * money as well as percent. Only what is known is drawn; a split still unclear draws neither.
+   * The opened holding's figures the row head does not carry, in the render's order: today's and the
+   * since-bought move in money only (the head already shows both percents), then the shares, the
+   * average price and what was paid. A figure that cannot be worked out says so in words, never $0.
    */
   function openedWorth(holding: PortfolioHolding, dayMove: number | null): [string, string][] {
-    const lines: [string, string][] = [];
-    if (holding.splitCheck || holding.splitUnclear) return lines;
-    const signed = (money: number, pct: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), holding.currency)} (${formatSignedPercent(pct)})`;
-    if (dayMove !== null && Number.isFinite(holding.marketValue)) {
-      lines.push(['Today', signed(holding.marketValue - holding.marketValue / (1 + dayMove / 100), dayMove)]);
+    const unclear = Boolean(holding.splitCheck || holding.splitUnclear);
+    const signed = (money: number) => `${money < 0 ? '-' : '+'}${moneyIn(Math.abs(money), holding.currency)}`;
+    const today = unclear ? 'Share count unclear'
+      : dayMove === null || !Number.isFinite(holding.marketValue) ? 'Not priced yet'
+      : signed(holding.marketValue - holding.marketValue / (1 + dayMove / 100));
+    const since = !hasCost(holding) ? NO_COST
+      : unclear ? 'Share count unclear'
+      : Number.isFinite(holding.unrealisedPnl) ? signed(holding.unrealisedPnl) : 'Not worked out yet';
+    const paid = hasCost(holding) && !holding.splitUnclear ? costOf(holding) : Number.NaN;
+    return [
+      ['Today', today],
+      ['Since you bought', since],
+      ['You hold', `${formatQuantity(holding.quantity)} shares`],
+      ['Average price', hasCost(holding) ? moneyIn(holding.averagePrice, holding.currency, 2) : NO_COST],
+      ['Paid', Number.isFinite(paid) ? moneyIn(paid, holding.currency) : NO_COST],
+    ];
+  }
+  /**
+   * What the average price covers when a name has more than one lot. An account keeps each lot as its
+   * own row, so its average is that lot's; on this device a second buy joins the holding, so the
+   * average covers every buy still standing.
+   */
+  function lotWords(holding: PortfolioHolding): string | null {
+    if (!hasCost(holding)) return null;
+    if (!soloMode) {
+      const lots = holdings.filter((other) => other.symbol === holding.symbol).length;
+      return lots > 1 ? `This lot only, one of ${lots} lots of ${holding.symbol}.` : null;
     }
-    if (hasCost(holding) && Number.isFinite(holding.unrealisedPnl) && Number.isFinite(holding.unrealisedPnlPercent)) {
-      lines.push(['Since you bought', signed(holding.unrealisedPnl, holding.unrealisedPnlPercent)]);
-    }
-    return lines;
+    if (tradeRead.state !== 'ready') return null;
+    const buys = tradeRead.logs.filter((log) => log.symbol === holding.symbol && log.status === 'applied' && log.quantity_delta > 0).length;
+    return buys > 1 ? `The average covers all ${buys} buys.` : null;
   }
   const headline: FigureLine[] = [];
   const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
@@ -699,7 +733,6 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   const priced = !waitingFor(holding) && !splitUnresolved(holding);
                   const weight = rowWeightText(holding);
                   const planLabel = hasPlan ? 'Edit plan' : planRead.state === 'ready' ? 'Add plan' : 'Your plan';
-                  const paid = hasCost(holding) && !holding.splitUnclear ? costOf(holding) : Number.NaN;
                   const dayMove = sessionMove(holding);
                   const worthLines = openedWorth(holding, dayMove);
                   const facts: Fact[] = [];
@@ -742,8 +775,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       opened={
                         <>
                           {worthLines.map(([label, value]) => <KeyValueLine key={label} label={label} value={value} />)}
-                          <KeyValueLine label="You hold" value={`${formatQuantity(holding.quantity)}${hasCost(holding) ? ` at ${formatCurrency(holding.averagePrice, holding.currency)}` : ''}`} />
-                          {Number.isFinite(paid) && <KeyValueLine label="Paid" value={formatWholeCurrency(paid, holding.currency)} />}
+                          {lotWords(holding) && <p className="text-ink-3" data-lot-words>{lotWords(holding)}</p>}
                           {Number.isFinite(holding.currentPrice) && (
                             <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} priceDay={holding.priceBarDay} priceFinal={holding.priceFinal} source={holding.priceSource} className="block" />
                           )}
