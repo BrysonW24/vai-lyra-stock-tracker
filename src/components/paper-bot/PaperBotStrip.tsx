@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Bot, Sparkles, ArrowRight } from 'lucide-react';
 import type { PaperAccountSummary } from '@/lib/trading/paper-account-store';
+import { MIN_SAMPLE_FOR_CONFIDENCE } from '@/lib/track-record';
 
 export function PaperBotStrip({ account }: { account: PaperAccountSummary }) {
   const hasTraded = account.fillCount > 0 || account.openPositions > 0;
@@ -64,9 +65,10 @@ export function PaperBotStrip({ account }: { account: PaperAccountSummary }) {
           <div className="hidden h-6 w-px bg-line sm:block" />
           <div className="hidden sm:block">
             <p className="font-mono text-[10px] text-ink-dim">Win rate</p>
-            {/* '-' until a trade has CLOSED - the store's defined-zero placeholder read
-                as "every trade lost" with only open positions (2026-08-14 audit). */}
-            <p className="font-mono text-[13px] font-semibold text-ink">{account.closedTrades > 0 ? `${account.winRate}%` : '-'}</p>
+            {/* '-' until enough trades have CLOSED: the store's defined-zero placeholder read as "every
+                trade lost" with only open positions (2026-08-14 audit), and a rate from a handful of trades
+                reads as a result. Same minimum as the track record. */}
+            <p className="font-mono text-[13px] font-semibold text-ink">{account.closedTrades >= MIN_SAMPLE_FOR_CONFIDENCE ? `${account.winRate}%` : '-'}</p>
           </div>
         </div>
         <div className="flex items-center gap-4 font-mono text-[10px] text-ink-3">

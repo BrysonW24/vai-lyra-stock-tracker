@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, Terminal } from 'lucide-react';
 import { Action, ListCard, Notice } from '@/components/ScreenKit';
 import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { PaperAccountPanel, cashText } from './PaperAccountPanel';
@@ -45,7 +45,6 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
   const [showHow, setShowHow] = useState(false);
   const [flags, setFlags] = useState<Flag[]>([]);
   const [channels, setChannels] = useState<string[]>([]);
-  const [showCli, setShowCli] = useState(false);
   const [cliLog, setCliLog] = useState<CliEntry[]>([]);
   const [cliInput, setCliInput] = useState('');
   const [cliBusy, setCliBusy] = useState(false);
@@ -87,8 +86,10 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
     return () => clearInterval(id);
   }, [loadAccount, loadNotifications]);
 
+  // Follow the newest answer once a command has run. The command line sits in the page inside a closed
+  // row, so scrolling on load would pull the page down to it.
   useEffect(() => {
-    cliEndRef.current?.scrollIntoView({ block: 'nearest' });
+    if (cliLog.length) cliEndRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [cliLog]);
 
   useEffect(() => {
@@ -267,7 +268,9 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
         <OpeningRow name="Position alerts" icon={Bell} group="practice" second={alertsOn ? 'On' : 'Off'}>
           <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn(a => !a)} />
         </OpeningRow>
-        <li><CliPanel open={showCli} onToggle={() => setShowCli(s => !s)} log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef}/></li>
+        <OpeningRow name="Command line" icon={Terminal} group="practice" second="For people who type commands">
+          <CliPanel log={cliLog} input={cliInput} onInputChange={setCliInput} busy={cliBusy} onRun={runCli} endRef={cliEndRef} />
+        </OpeningRow>
       </PaperAccountPanel>
     </>}
     <p className="text-center text-xs text-ink-3">Fake money, real prices. No broker, no real orders.{' '}
