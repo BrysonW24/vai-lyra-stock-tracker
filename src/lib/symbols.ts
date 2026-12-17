@@ -19,3 +19,15 @@ export function currencyForSymbol(symbol: string, quoted?: string | null): strin
   if (quoted && /^[A-Z]{3}$/.test(quoted)) return quoted;
   return symbol.toUpperCase().endsWith('.AX') ? 'AUD' : 'USD';
 }
+
+/**
+ * The currency a trade is in. A quote's own code wins. Without one, only a plainly US symbol
+ * (no exchange suffix) is USD and only .AX is AUD; anything else (London .L, Toronto .TO, a unit
+ * that is not a code, such as pence) is 'unknown', so its cash is never converted as dollars.
+ */
+export function tradeCurrency(symbol: string, quoted?: string | null): string {
+  if (quoted) return /^[A-Z]{3}$/.test(quoted) ? quoted : 'unknown';
+  const upper = symbol.toUpperCase();
+  if (upper.endsWith('.AX')) return 'AUD';
+  return /^[A-Z][A-Z0-9-]*$/.test(upper) ? currencyForSymbol(upper) : 'unknown';
+}
