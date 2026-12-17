@@ -311,7 +311,7 @@ export function AddWatchRuleForm() {
         onClick={() => setMore((v) => !v)}
         aria-expanded={more}
         aria-controls="watch-rule-more"
-        className="min-h-11 justify-self-start text-left text-sm text-blue-info"
+        className="min-h-11 min-w-11 justify-self-start text-left text-sm text-blue-info"
       >
         {more ? 'Less' : 'More'}
       </button>

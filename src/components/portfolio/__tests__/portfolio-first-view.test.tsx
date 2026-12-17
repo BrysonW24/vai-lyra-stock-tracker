@@ -109,6 +109,20 @@ describe('the portfolio first view', () => {
     expect(window.localStorage.getItem('lyra.table.holdingsMore.allColumns')).toBe('1');
   });
 
+  it('makes the table\'s own controls 44px taps: more columns, remove and every sort heading', () => {
+    // At 1280 these were 30px (Lyra-walk, 17 Dec): the columns button, the bin and the sort buttons.
+    const { container } = render(<PortfolioView data={data} firstView />);
+    const columns = screen.getByRole('button', { name: /show \d+ more columns/i });
+    expect(columns.className).toContain('min-h-11');
+    expect(columns.className).not.toMatch(/\bh-8\b|text-\[11px\]/);
+    const remove = screen.getByRole('button', { name: `Remove ${holding.symbol}` });
+    expect(remove.className).toMatch(/\bh-11\b/);
+    expect(remove.className).toMatch(/\bw-11\b/);
+    const sorting = [...container.querySelectorAll('thead th')].filter((th) => th.querySelector('button'));
+    expect(sorting.length).toBeGreaterThan(0);
+    for (const th of sorting) expect(th.className).toContain('[&_button]:!min-h-11');
+  });
+
   it('offers the extra columns only to a view that asks for the short first one', () => {
     render(<PortfolioView data={data} />);
     expect(screen.queryByRole('button', { name: /show \d+ more columns/i })).toBeNull();
