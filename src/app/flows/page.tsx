@@ -11,9 +11,14 @@ export default async function FlowsPage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="Insiders and expansion" sub="Trades reported to the SEC" /></div>
-      <div className="space-y-3 pb-28 xl:pb-6">
-        <CapitalFlowsView feed={feed} />
+      {/* explore-flows.html: one reading column at 1280. */}
+      <div className="mx-auto max-w-3xl space-y-[12px] pb-28 xl:pb-6">
+        <PageHeader title="Insiders and expansion" sub="Trades reported to the SEC" />
+        <CapitalFlowsView
+          feed={feed}
+          companies={Object.fromEntries(data.signals.map((s) => [s.symbol, s.companyName]))}
+          industries={Object.fromEntries(data.tickers.filter((t) => t.industry).map((t) => [t.symbol, t.industry]))}
+        />
       </div>
     </AppShell>
   );

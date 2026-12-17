@@ -25,23 +25,24 @@ export function DomainProfileBars({ results, focus = [] }: { results: LabResult[
   });
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {rows.map((r) => (
-        <div key={r.key} className="flex items-center gap-2">
-          <span className={`w-24 shrink-0 truncate text-[11px] ${focus.includes(r.key) ? 'font-semibold text-blue-info' : 'text-ink-2'}`}>
-            {r.label}
-          </span>
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink/[0.06]">
+        // The name sits on its own line so a long one ("Technical structure") wraps instead of being cut.
+        <div key={r.key}>
+          <div className="flex items-baseline justify-between gap-2 text-small">
+            <span className={`min-w-0 break-words ${focus.includes(r.key) ? 'font-semibold text-blue-info' : 'text-ink-2'}`}>{r.label}</span>
+            <span className="shrink-0 font-mono text-ink-3">
+              {r.avg != null ? Math.round(r.avg) : '-'}
+              <span className="ml-2 text-ink-dim" title="names covering this domain">
+                {r.coveredCount}/{r.total}
+              </span>
+            </span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-ink/[0.06]">
             {r.avg != null ? (
               <div className="h-full rounded-full" style={{ width: `${Math.round(r.avg)}%`, backgroundColor: scoreColor(r.avg, 0.85) }} />
             ) : null}
           </div>
-          <span className="w-14 shrink-0 text-right font-mono text-[10px] text-ink-3">
-            {r.avg != null ? Math.round(r.avg) : '-'}
-          </span>
-          <span className="w-9 shrink-0 text-right text-[9px] text-ink-dim" title="names covering this domain">
-            {r.coveredCount}/{r.total}
-          </span>
         </div>
       ))}
     </div>

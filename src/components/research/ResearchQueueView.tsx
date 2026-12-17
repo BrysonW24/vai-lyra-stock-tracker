@@ -8,6 +8,7 @@ import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms'
 import { companyLine } from '@/lib/group-names';
 import { currencyForSymbol } from '@/lib/symbols';
 import { priceSinceSaved } from '@/lib/saved-price-since';
+import { sharedCloseDay } from '@/lib/price-as-of';
 import type { Split } from '@/lib/holding-splits';
 import { formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
 
@@ -78,7 +79,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
       <>
         <section className="terminal-panel grid justify-items-center rounded-panel p-[24px] text-center">
           <IconTile icon={Bookmark} />
-          <p className="mt-[10px] text-body font-semibold text-ink">Nothing saved yet</p>
+          <p className="mt-[10px] text-body font-semibold text-ink">Nothing saved yet.</p>
           <p className="mt-1 text-sub text-ink-3">Save a name to see what changes after.</p>
           <Action wide href="/radar" className="mt-[16px] max-w-sm">Find a name</Action>
         </section>
@@ -94,6 +95,8 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
       : null;
     return { item, cur, scoreSince };
   });
+  // The scores shown come from one scan; the source line names its close when every shown name shares it.
+  const closeDay = sharedCloseDay(rows.filter(({ cur }) => cur?.closeAt).map(({ item, cur }) => ({ stamp: cur?.closeAt, symbol: item.symbol })));
   // Never advertise a partial count when a saved score or the corresponding scan is missing.
   const improved = rows.every(({ scoreSince }) => scoreSince !== null)
     ? rows.filter(({ scoreSince }) => scoreSince !== null && scoreSince > 0).length
@@ -123,8 +126,8 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
                   <p className="mt-[8px] text-sub text-ink-2">
                     Since you saved it:{' '}
                     {scoreSince != null ? <span className={toneClass(scoreSince)}>score {formatSignedNumber(scoreSince, 0)}</span> : 'score n/a'}
-                    {priceSince != null && <> · <span className={toneClass(priceSince)}>{formatSignedPercent(priceSince)} price</span></>}
-                    {priceNotChecked && <> · <span title="Lyra could not read this name's share-split history, so the price change is hidden.">price change not checked</span></>}
+                    {priceSince != null && <> · <span className={toneClass(priceSince)}>price {formatSignedPercent(priceSince)}</span></>}
+                    {priceNotChecked && <> · <span title="Lyra could not read this name's share-split history, so the price change is hidden.">price not checked</span></>}
                   </p>
                   <p className="mt-[2px] break-words text-xs text-ink-3">Saved {day}{item.note && ` · “${item.note}”`}</p>
                 </>
@@ -145,6 +148,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
                     />
                   </label>
                   <RowActions>
+                    <TextAction label={`Open ${item.symbol}`} href={`/tickers/${item.symbol}?view=setup`} />
                     <TextAction label="Open Watchlist" href="/watchlist#watch-rule" />
                     <TextAction label="Remove" ariaLabel={`Remove ${item.symbol}`} danger onClick={() => removeSaved(item.symbol)} />
                   </RowActions>
@@ -154,7 +158,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
           );
         })}
       </ListCard>
-      <SourceLine words="Saved on this device · Scores from the latest available scan." />
+      <SourceLine words={`Saved on this device · ${closeDay ? `Scores at the last close, ${closeDay}.` : 'Scores from the latest available scan.'}`} />
     </>
   );
 }

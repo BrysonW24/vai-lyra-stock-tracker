@@ -9,9 +9,13 @@ import { listInsiderFlow } from '@/lib/insider-flow';
 
 afterEach(cleanup);
 
-it('explains why invented rows are withheld', () => {
+it('says plainly there is no data yet, and shows no invented rows', () => {
   render(<CapitalFlowsView />);
-  expect(screen.getByRole('note').textContent).toContain('Example data is withheld');
+  expect(screen.getByRole('note').textContent).toContain('No data yet');
+  expect(screen.getByRole('note').textContent).toContain('Insider and expansion records are not connected.');
+  expect(screen.getByText('Nothing is shown here until it is real.')).toBeTruthy();
+  // The render's first frame is invented: its label must never sit on this page's real rows or its empty state.
+  expect(document.body.textContent).not.toMatch(/Example data/);
   expect(screen.queryByText(listInsiderFlow()[0].context)).toBeNull();
   expect(screen.queryByText(listCapex()[0].summary)).toBeNull();
 });
@@ -28,22 +32,26 @@ const doc = {
 
 it('filters the actual transactions and separates the trade date from the SEC filing date', () => {
   const feed = buildInsiderFeed(scanned, 2, [{ symbol: 'EXA', filings: [doc] }, { symbol: 'EXB', filings: null }]);
-  render(<CapitalFlowsView feed={feed} />);
+  render(<CapitalFlowsView feed={feed} companies={{ EXA: 'Example Aerospace' }} industries={{ EXA: 'Space' }} />);
   expect(screen.getByText(/1 of 2 companies/)).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/Example data/);
   fireEvent.click(screen.getByRole('button', { name: 'Buys' }));
-  expect(screen.queryByText('Sold')).toBeNull();
-  const entry = screen.getByText('Bought').closest('details')!;
-  fireEvent.click(screen.getByText('Bought'));
+  expect(screen.queryByText('Insider sold')).toBeNull();
+  const entry = screen.getByText('Insider bought').closest('details')!;
+  // Who the trade is in, as the render's row reads it, and the filing day; both filed this week.
+  expect(within(entry).getByText('EXA · Example Aerospace · Space')).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'This week' })).getByText('Insider bought')).toBeTruthy();
+  fireEvent.click(screen.getByText('Insider bought'));
   expect(entry.open).toBe(true);
   expect(within(entry).getByText('Filed 15 Dec 2026')).toBeTruthy();
   expect(within(entry).getByText('Traded 5 Oct 2026')).toBeTruthy();
   expect(within(entry).getByText('20 shares at US$12.50')).toBeTruthy();
   expect(within(entry).getByRole('link', { name: /SEC EDGAR Form 4/ }).getAttribute('href')).toBe(doc.url);
   fireEvent.click(screen.getByRole('button', { name: 'Sells' }));
-  expect(screen.getByText('Sold')).toBeTruthy();
-  expect(screen.queryByText('Bought')).toBeNull();
+  expect(screen.getByText('Insider sold')).toBeTruthy();
+  expect(screen.queryByText('Insider bought')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Expansion' }));
-  expect(screen.queryByText('Sold')).toBeNull();
+  expect(screen.queryByText('Insider sold')).toBeNull();
   expect(screen.queryByText(listCapex()[0].summary)).toBeNull();
 });
 
@@ -64,8 +72,16 @@ it('counts by filing day, deduplicates documents and drops bad lines without los
 it('separates an unavailable scan from a successful read with no matching trades', () => {
   const view = render(<CapitalFlowsView feed={buildInsiderFeed(scanned, 1, [{symbol: 'EXA', filings: null}])} />);
   expect(screen.getByRole('alert').textContent).toContain('could not load');
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' }).className).toContain('w-full');
   view.rerender(<CapitalFlowsView feed={buildInsiderFeed(scanned, 1, [{symbol: 'EXA', filings: []}])} />);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByRole('status').textContent).toContain('No matching trades');
+});
+
+it('puts filings from the last seven days under This week and older ones under Earlier', () => {
+  const older = { ...doc, filed: '2026-12-01', url: doc.url.replace('ownership', 'older'), transactions: [sell] };
+  const feed = buildInsiderFeed(scanned, 1, [{ symbol: 'EXA', filings: [doc, older] }]);
+  render(<CapitalFlowsView feed={feed} />);
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 2)).toEqual(['This week', 'Earlier']);
+  expect(within(screen.getByRole('region', { name: 'Earlier' })).getByText('Insider sold')).toBeTruthy();
 });
