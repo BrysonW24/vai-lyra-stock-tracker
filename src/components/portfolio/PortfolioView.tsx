@@ -192,7 +192,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const shown = (name: ColumnName) =>
     firstView && !FIRST_VIEW_HOLDING_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], showAll);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
-  const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${shown(name)}`;
+  // A sort button in a heading is a 44px tap at every width, as in Strategy Lab's matches table.
+  const head = (name: ColumnName) => `px-3 py-2 [&_button]:!min-h-11 ${COLUMNS[name][0]} ${shown(name)}`;
   const cell = (name: ColumnName) => `px-3 py-2 ${shown(name)}`;
   // Client-side clock for CGT badges; set after mount to keep SSR/CSR markup identical.
   const [todayIso, setTodayIso] = useState('');
@@ -523,7 +524,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   type="button"
                   aria-pressed={moreColumns}
                   onClick={() => setMoreColumns(!moreColumns)}
-                  className={`hidden h-8 shrink-0 items-center gap-2 rounded-cell border px-2 text-[11px] transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
+                  className={`hidden min-h-11 shrink-0 items-center gap-2 rounded-cell border px-3 text-small transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
                 >
                   {moreColumns ? 'Show fewer columns' : `Show ${shortHidden} more columns`}
                 </button>
@@ -651,7 +652,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             disabled={removing === holding.symbol}
                             title={`Remove ${holding.symbol} from your book`}
                             aria-label={`Remove ${holding.symbol}`}
-                            className="inline-grid h-8 w-8 place-items-center rounded-cell text-ink-dim transition hover:bg-negative/10 hover:text-negative disabled:opacity-40"
+                            className="inline-grid h-11 w-11 place-items-center rounded-cell text-ink-dim transition hover:bg-negative/10 hover:text-negative disabled:opacity-40"
                           >
                             <Trash2 size={14} />
                           </button>

@@ -10,7 +10,8 @@ import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
  * appear with true availability, a Planned outcome can never arm a run, pressing Run transitions
  * into the honest execution view (which states plainly the classifier is trained on real historical
  * outcomes over a survivor-biased corpus and is not switched on), and the technical catalogue is
- * reachable behind Models & methods rather than being the front door.
+ * reachable behind the Models and methods row rather than being the front door. The question is
+ * five rows that each open a sheet (learn-model-lab.html).
  */
 
 vi.mock('next/link', () => ({
@@ -56,29 +57,44 @@ function renderLab() {
   return render(<ModelLab data={DATA} ew={EW} />);
 }
 
+/** A row of the question: its button is named by the row's name, then what is chosen ("Model, Emerging Winner"). */
+const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name},`) });
+
 describe('ModelLab', () => {
-  it('renders the Lab header and three tabs', () => {
+  it('renders the page, the question as five rows and the menu rows', () => {
     renderLab();
-    expect(screen.getByText('AI models')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Run' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Previous runs' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Models & methods' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'AI models' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'The question' })).toBeTruthy();
+    for (const name of ['Model', 'Outcome', 'Theme', 'Universe', 'Data sources']) expect(row(name)).toBeTruthy();
+    for (const name of ['Previous runs', 'Models and methods', 'Why this model?']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.getByRole('button', { name: /Run Emerging Winner/ })).toBeTruthy();
   });
 
-  it('says in the banner only what is true while the engine is off', () => {
+  it('says in the notice only what is true while the engine is off, with nothing opened', () => {
     renderLab();
-    const banner = screen.getByText(/it has not scored a/);
-    expect(banner.textContent).toContain('built, not switched on');
-    expect(banner.textContent).toContain('it is not scanning the market');
-    expect(banner.textContent).not.toMatch(/engine scans|refreshed dynamically|wired for live runs/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const notice = screen.getByText(/It has not scored a/).closest('[role="status"]') as HTMLElement;
+    // The notice keeps each sentence's words together with no-break spaces.
+    expect(notice.textContent).toMatch(/Built,\s+not\s+switched\s+on/);
+    expect(notice.textContent).toMatch(/It\s+is\s+not\s+scanning\s+the\s+market/);
+    expect(notice.textContent).not.toMatch(/engine scans|refreshed dynamically|wired for live runs/);
   });
 
-  it('offers the four runnable models with their true availability via the Model selector', () => {
+  it('shows no empty result panels before a run', () => {
     renderLab();
-    // Model is a compact dropdown; open it to reveal all four options.
-    fireEvent.click(screen.getByRole('button', { name: 'Model' }));
+    expect(screen.queryByText('No run yet.')).toBeNull();
+    expect(screen.queryByText(/Results land here/)).toBeNull();
+    expect(screen.queryByText('No candidates yet.')).toBeNull();
+  });
+
+  it('offers the four runnable models with their true availability in the Model sheet', () => {
+    renderLab();
+    fireEvent.click(row('Model'));
+    const list = screen.getByRole('listbox', { name: 'Model' });
     for (const name of ['Oversold Recovery', 'Emerging Winner', 'Historical Analogue', 'Risk Gate Review']) {
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+      expect(list.textContent).toContain(name);
     }
     expect(screen.getAllByText('Not switched on').length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText('Live').length).toBeGreaterThanOrEqual(1);
@@ -86,11 +102,9 @@ describe('ModelLab', () => {
 
   it('shows a Planned outcome but never lets it arm a run', () => {
     renderLab();
-    // Switch to Oversold Recovery via the Model dropdown.
-    fireEvent.click(screen.getByRole('button', { name: 'Model' }));
-    fireEvent.click(screen.getByText('Oversold Recovery'));
-    // Open the Outcome dropdown and find the Planned option.
-    fireEvent.click(screen.getByRole('button', { name: 'Outcome' }));
+    fireEvent.click(row('Model'));
+    fireEvent.click(screen.getByRole('option', { name: /Oversold Recovery/ }));
+    fireEvent.click(row('Outcome'));
     const planned = screen.getByRole('option', { name: /\+20% before -10%/ }) as HTMLButtonElement;
     expect(planned.disabled).toBe(false);
     expect(planned.getAttribute('aria-disabled')).toBe('true');
@@ -99,11 +113,35 @@ describe('ModelLab', () => {
     planned.focus();
     expect(document.activeElement).toBe(planned);
     fireEvent.click(planned);
-    expect(screen.getByRole('button', { name: 'Outcome' }).textContent).toContain('Recovery score');
+    // Still open on the same choice: the planned outcome was not taken.
+    expect(screen.getByRole('option', { name: /Recovery score/ }).getAttribute('aria-selected')).toBe('true');
+    expect(planned.getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('keeps every control behind its row: theme chips, universe, ticker, refine and the sources', () => {
+    renderLab();
+    fireEvent.click(row('Universe'));
+    expect(screen.getByRole('listbox', { name: 'Universe' })).toBeTruthy();
+    expect(screen.getByLabelText('Ticker symbol (optional)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'What does the ticker list do?' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Market' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Market-cap band' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Focus domains' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(row('Data sources'));
+    const sheet = screen.getByRole('dialog', { name: 'Data sources' });
+    expect(sheet.textContent).toContain('Hiring history');
+    expect(sheet.textContent).toContain('Not connected');
+    expect(sheet.textContent).toContain('Limited');
   });
 
   it('queued run steps explain when they open and refuse an early click', () => {
     renderLab();
+    // Before a run there are no steps at all, so none can be clicked early: the mockup removes the idle preview.
+    const isQueued = (button: HTMLElement) => button.textContent?.includes('Queued - starts when the run reaches this step');
+    expect(screen.getAllByRole('button').some(isQueued)).toBe(false);
+    expect(screen.queryByText('What this step did')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Run Emerging Winner/ }));
     const queued = screen.getAllByRole('button').find((button) => button.textContent?.includes('Queued - starts when the run reaches this step')) as HTMLButtonElement;
     expect(queued).toBeTruthy();
     expect(queued.disabled).toBe(false);
@@ -127,11 +165,20 @@ describe('ModelLab', () => {
     expect(screen.getByText(/not switched on\. The classifier/i)).toBeTruthy();
   });
 
-  it('keeps the technical catalogue behind Models & methods', () => {
+  it('keeps the training-data caveats whole behind How it works', () => {
     renderLab();
-    // Not shown on the Run tab by default...
+    fireEvent.click(screen.getByRole('button', { name: 'How it works' }));
+    const sheet = screen.getByRole('dialog', { name: 'How it works' });
+    expect(sheet.textContent).toContain('survivor-biased');
+    expect(sheet.textContent).toContain('delisted companies are still missing');
+  });
+
+  it('keeps the technical catalogue behind Models and methods, with a way back', () => {
+    renderLab();
     expect(screen.queryByText('Emerging Winner Engine roadmap')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Models & methods' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Models and methods' }));
     expect(screen.getByText('Emerging Winner Engine roadmap')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('region', { name: 'The question' })).toBeTruthy();
   });
 });

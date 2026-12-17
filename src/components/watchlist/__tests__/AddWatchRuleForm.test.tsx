@@ -67,6 +67,16 @@ describe('watch rule form width', () => {
   });
 });
 
+describe('the form\'s More button', () => {
+  // "More" is one short word: without a width it was a 31px-wide tap (Lyra-walk, 17 Dec).
+  it('is a 44px tap both ways', () => {
+    render(<AddWatchRuleForm />);
+    const more = screen.getByRole('button', { name: 'More' });
+    expect(more.className).toContain('min-h-11');
+    expect(more.className).toContain('min-w-11');
+  });
+});
+
 describe('the add message on Solo (row 332)', () => {
   const add = async (symbol: string) => {
     const { container } = render(<AddWatchRuleForm />);
