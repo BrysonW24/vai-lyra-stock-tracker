@@ -1,8 +1,9 @@
 {
   "title": "Undo on an account keeps the changes you made since",
   "highlights": [
-    "Undoing a trade on an account puts the holding back exactly only while it is still as the trade left it.",
+    "Undoing a trade on an account puts the holding's figures back exactly only while they are still as the trade left it. A change to the notes alone counts as no change, and your notes stay.",
     "If you changed the holding after the trade, undo keeps your average, fee, day and notes, takes off only the trade's own shares, and says so in the trade log.",
-    "A holding you removed after the trade is not brought back."
+    "A holding you removed after the trade is not brought back, and undo says the cash came back. If an import replaced the holding, the shares come off the one that replaced it.",
+    "If you now hold fewer shares than the trade bought, undo is refused and nothing changes, cash included."
   ]
 }

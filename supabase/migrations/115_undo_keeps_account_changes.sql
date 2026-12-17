@@ -3,26 +3,30 @@
 -- checking the lot was still as the buy left it, so an edit, an import over it or shares added since were
 -- overwritten. This is the account side of the device rule in src/lib/local-trades.ts (PR #1120).
 --
--- log_buy_trade now also keeps the lot as the buy left it (after_*) and the lot's notes from before it
--- (previous_notes). undo_trade_log locks the lot row and:
---   - puts the lot back exactly (093's restore, plus its notes) only while it still equals the after copy;
---   - when the reader changed it since, takes off only the trade's own shares, keeps the reader's average,
---     fee, day and notes, and returns a note saying so (a lot the buy opened never loses shares added later);
---   - when the lot was removed since (inactive or gone), does not bring it back, and says so;
---   - for a log from before this migration (no after copy), takes off only the trade's shares, with a note.
--- The cash comes back in every case, as before. The return gains `note` (null when there is none).
--- Each log's after copy is the next log's previous figures, and an exact undo restores the notes too, so
--- undos in a row keep matching.
+-- log_buy_trade now also keeps the lot's figures as the buy left it (after_*). undo_trade_log locks the
+-- lot row and:
+--   - puts the lot's figures back exactly (093's restore) only while they still equal the after copy.
+--     Notes do not count: a lot whose notes alone changed is unchanged, and keeps the reader's notes;
+--   - when the reader changed a figure since, takes off only the trade's own shares and keeps the
+--     reader's average, fee, day and notes, with a note saying so;
+--   - when the trade's lot is inactive or gone but another active lot of the symbol exists (an import
+--     replaces lots), applies that rule to the active lot and says the holding was replaced;
+--   - when no active lot is left, does not bring one back, and says so and that the cash came back;
+--   - refuses, changing nothing (the exception rolls back the whole call, cash included), when fewer
+--     shares are left than the buy bought. Exactly zero left closes the lot and says so.
+-- The cash comes back whenever the undo goes ahead, as before. The result gains `note` (null when none).
+--
+-- Rows from before this migration have no after copy. Nothing is derived for them: undo refuses them,
+-- changing nothing. There are none on production (no account has logged a trade yet); this is to be
+-- checked again right before the migration is applied.
 --
 -- NOT APPLIED: drafted for review. Idempotent: add column if not exists, create or replace, same
 -- signatures and grants as 093.
 
-alter table public.user_trade_logs add column if not exists previous_notes text;
 alter table public.user_trade_logs add column if not exists after_quantity numeric;
 alter table public.user_trade_logs add column if not exists after_average_buy_price numeric;
 alter table public.user_trade_logs add column if not exists after_brokerage_fee numeric;
 alter table public.user_trade_logs add column if not exists after_purchase_date date;
-alter table public.user_trade_logs add column if not exists after_notes text;
 
 create or replace function public.log_buy_trade(
   p_symbol text,
@@ -59,7 +63,6 @@ declare
   v_day date := coalesce(p_traded_on, current_date);
   v_previous_fee numeric;
   v_previous_date date;
-  v_previous_notes text;
   v_after record;
 begin
   if v_user is null then
@@ -106,7 +109,7 @@ begin
     raise exception 'Not enough available cash. You have %.', round(v_cash, 2);
   end if;
 
-  select id, quantity, average_buy_price, brokerage_fee, purchase_date, notes
+  select id, quantity, average_buy_price, brokerage_fee, purchase_date
     into v_position
     from public.portfolio_positions
     where user_id = v_user
@@ -121,7 +124,6 @@ begin
     v_previous_average := v_position.average_buy_price;
     v_previous_fee := v_position.brokerage_fee;
     v_previous_date := v_position.purchase_date;
-    v_previous_notes := v_position.notes;
     v_new_quantity := round(coalesce(v_previous_quantity, 0) + p_quantity_delta, 6);
     v_new_average := case
       when coalesce(v_previous_quantity, 0) > 0 and v_previous_average is not null
@@ -142,7 +144,7 @@ begin
           updated_at = now()
       where id = v_position.id
         and user_id = v_user
-      returning id, quantity, average_buy_price, brokerage_fee, purchase_date, notes into v_after;
+      returning id, quantity, average_buy_price, brokerage_fee, purchase_date into v_after;
     v_position_id := v_after.id;
   else
     insert into public.portfolio_positions (
@@ -152,7 +154,7 @@ begin
       v_user, v_symbol, round(p_quantity_delta, 6), round(p_fill_price, 4), v_fee, v_currency, v_day,
       'Created from chat trade log on ' || v_today::text, true
     )
-    returning id, quantity, average_buy_price, brokerage_fee, purchase_date, notes into v_after;
+    returning id, quantity, average_buy_price, brokerage_fee, purchase_date into v_after;
     v_position_id := v_after.id;
   end if;
 
@@ -165,15 +167,15 @@ begin
   insert into public.user_trade_logs (
     user_id, portfolio_position_id, symbol, side, notional_value, quantity_delta, fill_price,
     cash_delta, previous_cash_available, previous_quantity, previous_average_buy_price, currency, source, raw_text,
-    fee, traded_on, previous_brokerage_fee, previous_purchase_date, previous_notes,
-    after_quantity, after_average_buy_price, after_brokerage_fee, after_purchase_date, after_notes
+    fee, traded_on, previous_brokerage_fee, previous_purchase_date,
+    after_quantity, after_average_buy_price, after_brokerage_fee, after_purchase_date
   )
   values (
     v_user, v_position_id, v_symbol, 'buy', round(p_notional, 4), round(p_quantity_delta, 6), round(p_fill_price, 4),
     -round(p_notional + v_fee, 4), v_cash, v_previous_quantity, v_previous_average, v_currency,
     nullif(trim(coalesce(p_source, 'chat')), ''), p_raw_text,
-    v_fee, v_day, v_previous_fee, v_previous_date, v_previous_notes,
-    v_after.quantity, v_after.average_buy_price, v_after.brokerage_fee, v_after.purchase_date, v_after.notes
+    v_fee, v_day, v_previous_fee, v_previous_date,
+    v_after.quantity, v_after.average_buy_price, v_after.brokerage_fee, v_after.purchase_date
   )
   returning id into v_log_id;
 
@@ -202,6 +204,9 @@ declare
   v_restored_cash numeric;
   v_left numeric;
   v_note text;
+  v_replaced boolean := false;
+  v_lot_found boolean;
+  v_why text;
 begin
   if v_user is null then
     raise exception 'Sign in to undo trades.';
@@ -241,66 +246,89 @@ begin
 
   v_restored_cash := round(coalesce(v_current_cash, 0) - v_log.cash_delta, 4);
 
-  if v_log.portfolio_position_id is not null then
-    -- The lot is read and changed under its row lock, so nothing can change it between the check and the write.
-    select id, quantity, average_buy_price, brokerage_fee, purchase_date, notes, is_active
+  -- Nothing is derived for a row from before this migration: it has no after copy to check against.
+  if v_log.after_quantity is null then
+    raise exception 'This trade was logged before Lyra kept a copy of the holding, so Lyra can''t undo it here. Nothing was changed.';
+  end if;
+
+  -- The lot is read and changed under its row lock, so nothing can change it between the check and the write.
+  select id, quantity, average_buy_price, brokerage_fee, purchase_date, is_active
+    into v_pos
+    from public.portfolio_positions
+    where id = v_log.portfolio_position_id
+      and user_id = v_user
+    for update;
+  v_lot_found := found and v_pos.is_active;
+
+  if not v_lot_found then
+    -- The trade's lot is closed or gone. An import replaces lots, so an active lot of the symbol is the
+    -- reader's holding now: the changed rule applies to it.
+    select id, quantity, average_buy_price, brokerage_fee, purchase_date, is_active
       into v_pos
       from public.portfolio_positions
-      where id = v_log.portfolio_position_id
-        and user_id = v_user
+      where user_id = v_user
+        and symbol = v_log.symbol
+        and is_active = true
+      order by created_at
+      limit 1
       for update;
+    v_lot_found := found;
+    v_replaced := found;
+  end if;
 
-    if not found or not v_pos.is_active then
-      -- Removed since: never brought back.
-      v_note := format('You removed %s after this trade, so Lyra did not bring it back.', v_log.symbol);
-    elsif v_log.after_quantity is not null
-      and v_pos.quantity = v_log.after_quantity
-      and v_pos.average_buy_price is not distinct from v_log.after_average_buy_price
-      and coalesce(v_pos.brokerage_fee, 0) = coalesce(v_log.after_brokerage_fee, 0)
-      and v_pos.purchase_date is not distinct from v_log.after_purchase_date
-      and v_pos.notes is not distinct from v_log.after_notes then
-      -- Still exactly as the buy left it: put it back exactly.
-      if v_log.previous_quantity is null or v_log.previous_quantity <= 0 then
-        update public.portfolio_positions
-          set is_active = false,
-              updated_at = now()
-          where id = v_pos.id
-            and user_id = v_user;
-      else
-        update public.portfolio_positions
-          set quantity = v_log.previous_quantity,
-              average_buy_price = v_log.previous_average_buy_price,
-              -- A lot with no fee before the buy (NULL) goes back to 0, not left carrying this buy's fee.
-              brokerage_fee = coalesce(v_log.previous_brokerage_fee, 0),
-              purchase_date = v_log.previous_purchase_date,
-              notes = v_log.previous_notes,
-              is_active = true,
-              updated_at = now()
-          where id = v_pos.id
-            and user_id = v_user;
-      end if;
+  if not v_lot_found then
+    -- Removed since: never brought back. The cash still comes back below.
+    v_note := format('You removed %s after this trade, so Lyra did not bring it back. The cash it took is back in your available cash.', v_log.symbol);
+  elsif not v_replaced
+    and v_pos.quantity = v_log.after_quantity
+    and v_pos.average_buy_price is not distinct from v_log.after_average_buy_price
+    and coalesce(v_pos.brokerage_fee, 0) = coalesce(v_log.after_brokerage_fee, 0)
+    and v_pos.purchase_date is not distinct from v_log.after_purchase_date then
+    -- Every figure is still as the buy left it (notes do not count): put the figures back exactly and
+    -- leave the reader's notes as they are.
+    if v_log.previous_quantity is null or v_log.previous_quantity <= 0 then
+      update public.portfolio_positions
+        set is_active = false,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
     else
-      -- Changed since (or a log with no after copy): only the trade's own shares come off, and the
-      -- reader's average, fee, day and notes stay.
-      v_left := round(v_pos.quantity - v_log.quantity_delta, 6);
-      if v_left <= 0 then
-        update public.portfolio_positions
-          set is_active = false,
-              updated_at = now()
-          where id = v_pos.id
-            and user_id = v_user;
-      else
-        update public.portfolio_positions
-          set quantity = v_left,
-              updated_at = now()
-          where id = v_pos.id
-            and user_id = v_user;
-      end if;
-      v_note := case
-        when v_log.after_quantity is null
-          then format('This trade was logged before Lyra kept a copy of the holding, so Lyra only took the trade''s shares off %s. Check its average cost and purchase day.', v_log.symbol)
-        else format('You changed %s after this trade, so Lyra only took the trade''s shares off. Check its average cost.', v_log.symbol)
-      end;
+      update public.portfolio_positions
+        set quantity = v_log.previous_quantity,
+            average_buy_price = v_log.previous_average_buy_price,
+            -- A lot with no fee before the buy (NULL) goes back to 0, not left carrying this buy's fee.
+            brokerage_fee = coalesce(v_log.previous_brokerage_fee, 0),
+            purchase_date = v_log.previous_purchase_date,
+            is_active = true,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
+    end if;
+  else
+    -- Changed or replaced since: only the trade's own shares come off, and the reader's average, fee,
+    -- day and notes stay. Fewer shares than the buy bought is refused; the exception changes nothing.
+    v_left := round(v_pos.quantity - v_log.quantity_delta, 6);
+    if v_left < 0 then
+      raise exception 'You now hold fewer % shares than this trade bought, so Lyra can''t undo it. Nothing was changed.', v_log.symbol;
+    end if;
+    v_why := case
+      when v_replaced then format('%s was replaced after this trade, so Lyra only took the trade''s shares off the holding that replaced it. Check its average cost.', v_log.symbol)
+      else format('You changed %s after this trade, so Lyra only took the trade''s shares off. Check its average cost.', v_log.symbol)
+    end;
+    if v_left = 0 then
+      update public.portfolio_positions
+        set is_active = false,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
+      v_note := v_why || format(' That left no %s shares, so Lyra removed %s.', v_log.symbol, v_log.symbol);
+    else
+      update public.portfolio_positions
+        set quantity = v_left,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
+      v_note := v_why;
     end if;
   end if;
 
