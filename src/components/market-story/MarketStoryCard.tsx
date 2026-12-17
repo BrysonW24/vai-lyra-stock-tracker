@@ -1,9 +1,9 @@
 'use client';
 
-import { Action } from '@/components/ScreenKit';
+import { Action, ListCard, Notice, Tag } from '@/components/ScreenKit';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowUpRight, ChevronRight, RotateCw, Sparkles } from 'lucide-react';
 import { composeStory, sourcesLine } from '@/lib/market-story/compose';
 import { formatInZone } from '@/lib/market-story/zone';
 import type { StoryPayload } from '@/lib/market-story/load';
@@ -88,6 +88,93 @@ function BeatBlock({ beat, story }: { beat: Story['beats'][number]; story: Story
   );
 }
 
+/* ---------------------------------------------------------------------------
+ * The full page, as market-story.html draws it: one card per part, one row per fact, the fact first
+ * and "source · read time" as the muted second line. A row with one source is a link as a whole.
+ * ------------------------------------------------------------------------- */
+
+const ROW = 'flex min-h-[44px] items-center gap-3 border-t border-line py-[10px] first:border-t-0';
+
+/** "Yahoo Finance · Read Thu, 17 Dec, 3:21 pm" for one source. */
+function sourceWords(source: FactSource, fact: Fact, timeZone: string): string {
+  const at = source.readAt ?? fact.observedAt;
+  const parts = [source.name];
+  if (source.publishedAt) parts.push(`Published ${formatInZone(source.publishedAt, timeZone)}`);
+  if (at) parts.push(`Read ${formatInZone(at, timeZone)}`);
+  return parts.join(' \u00b7 ');
+}
+
+function RowWords({ text, second }: { text: string; second: ReactNode }) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block text-body font-semibold leading-snug text-ink">{text}</span>
+      <span className="mt-[2px] block text-xs text-ink-3">{second}</span>
+    </span>
+  );
+}
+
+const CHEVRON = <ChevronRight aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-ink-3" />;
+
+function FactRow({ fact, timeZone }: { fact: Fact; timeZone: string }) {
+  const sources = [fact.source, ...(fact.moreSources ?? [])];
+  const [only] = sources;
+  // One source with a page: the whole row opens it.
+  if (sources.length === 1 && only?.url) {
+    const words = <RowWords text={fact.text} second={sourceWords(only, fact, timeZone)} />;
+    return (
+      <li>
+        {isWeb(only.url) ? (
+          <a href={only.url} target="_blank" rel="noopener noreferrer" className={`${ROW} min-h-[44px]`}>
+            {words}
+            {CHEVRON}
+          </a>
+        ) : (
+          <Link href={only.url} className={`${ROW} min-h-[44px]`}>
+            {words}
+            {CHEVRON}
+          </Link>
+        )}
+      </li>
+    );
+  }
+  // Several sources (a crossover) or none with a page: each source is its own link on the second line.
+  return (
+    <li className={ROW}>
+      <RowWords
+        text={fact.text}
+        second={sources.map((source) => (
+          <span key={`${source.name}|${source.url ?? ''}`} className="block">
+            {source.url ? (
+              <a
+                href={source.url}
+                {...(isWeb(source.url) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                className="inline-flex min-h-[44px] items-center text-blue-info underline underline-offset-2"
+              >
+                {sourceWords(source, fact, timeZone)}
+              </a>
+            ) : (
+              sourceWords(source, fact, timeZone)
+            )}
+          </span>
+        ))}
+      />
+    </li>
+  );
+}
+
+function BeatCard({ beat, story }: { beat: Story['beats'][number]; story: Story }) {
+  const title = BEAT_TITLES[beat.beat];
+  return (
+    <ListCard title={title}>
+      {beat.facts.length === 0 ? (
+        <li className="py-[10px] text-sub text-ink-3">{beat.beat === 'agree' ? beat.emptyNote : EMPTY_BY_BEAT[beat.beat]}</li>
+      ) : (
+        beat.facts.map((fact) => <FactRow key={fact.id} fact={fact} timeZone={story.timeZone} />)
+      )}
+    </ListCard>
+  );
+}
+
 type Loaded = { state: 'loading' } | { state: 'error' } | { state: 'ready'; payload: StoryPayload; timeZone: string; held: string[]; watched: string[] };
 type Explained = { lines: Array<Fact & { authored: boolean }>; timeZone: string };
 
@@ -151,9 +238,83 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
     }
   };
 
+  if (full) {
+    const retry = () => {
+      setLoaded({ state: 'loading' });
+      setAttempt((value) => value + 1);
+    };
+    return (
+      <div className="space-y-3">
+        <h2 id="market-story-title" className="sr-only">Today in the market</h2>
+        {loaded.state === 'loading' && <p role="status" className="py-3 text-sub text-ink-3">Reading what Lyra has stored...</p>}
+        {loaded.state === 'error' && (
+          <div className="terminal-panel grid justify-items-center gap-3 rounded-panel px-4 py-8 text-center" role="status">
+            <p className="text-sub text-ink-2">
+              <b className="block text-body font-semibold text-ink">The story could not be read just now.</b>{' '}
+              <span className="block">Nothing is shown rather than a guess.</span>
+            </p>
+            <Action onClick={retry}>
+              <RotateCw aria-hidden size={16} strokeWidth={1.75} />
+              Try again
+            </Action>
+          </div>
+        )}
+        {story && (
+          <>
+            {explained && (
+              <section aria-label="Checked model explanation" className="terminal-panel rounded-panel px-4 py-3">
+                <Tag>Checked explanation</Tag>
+                <ul className="mt-2">
+                  {explained.lines.map((fact) => (
+                    <li key={fact.id} className="py-[6px]">
+                      <p className="text-body leading-snug text-ink">{fact.text}</p>
+                      {fact.source.url ? (
+                        <Link href={fact.source.url} className="inline-flex min-h-[44px] items-center text-xs text-ink-3 underline underline-offset-2">
+                          {fact.source.name}
+                        </Link>
+                      ) : (
+                        <p className="text-xs text-ink-3">{fact.source.name}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-xs text-ink-3">Your holdings and watchlist were not sent</p>
+              </section>
+            )}
+            {explainFailed && <Notice headline="No checked explanation right now." lines={['The sourced story is still here.']} />}
+            {!story.enough && <Notice headline="Not enough is stored yet to tell the day." lines={['Here is what there is.']} />}
+            {story.beats.map((beat) => (
+              <BeatCard key={beat.beat} beat={beat} story={story} />
+            ))}
+            {story.notes.map((note) => (
+              <p key={note} className="text-xs text-ink-2">{note}</p>
+            ))}
+            {story.enough && !explained && (
+              // After the facts, so the facts read first. Said before the tap: the reader's book is never sent.
+              <div className="space-y-1">
+                <Action block onClick={explain} disabled={explaining}>
+                  <Sparkles aria-hidden size={16} strokeWidth={1.75} />
+                  {explaining ? 'Checking the explanation...' : 'Explain these facts'}
+                </Action>
+                <p className="text-center text-xs text-ink-3">Your holdings and watchlist are not sent to the model.</p>
+              </div>
+            )}
+            {/* The kit's source line, with the link at the 44px floor every link on this page keeps. */}
+            <p className="text-xs leading-relaxed text-ink-3">
+              Every line is a stored fact with its source, times in {story.timeZone} · {'Research,\u00a0not\u00a0advice'} ·{' '}
+              <Link href="/account/how-it-works" className="inline-flex min-h-[44px] items-center text-blue-info underline underline-offset-2 hover:text-ink">
+                How it works
+              </Link>
+            </p>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <section aria-labelledby="market-story-title" className="terminal-panel rounded-panel p-4">
-      <h2 id="market-story-title" className={full ? 'sr-only' : 'text-body font-semibold text-ink'}>
+      <h2 id="market-story-title" className="text-body font-semibold text-ink">
         Today in the market
       </h2>
       <p className="mt-0.5 text-xs text-ink-3">Every default line is a stored fact with its source. The optional explanation uses only checked facts.</p>
@@ -168,22 +329,6 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
 
       {story && (
         <div className="mt-2 space-y-2">
-          {full && story.enough && (
-            <div className="space-y-2">
-              <button type="button" onClick={explain} disabled={explaining} className="min-h-[44px] rounded-cell border border-line px-3 text-sm font-semibold text-accent disabled:opacity-60">
-                {explaining ? 'Checking the explanation...' : 'Explain these facts with a free model'}
-              </button>
-              <p className="text-xs text-ink-3">This explanation uses public market facts only. Your holdings and watchlist are not sent to the model.</p>
-              {explainFailed && <p className="text-xs text-ink-3">A checked model explanation is unavailable. The sourced story below is still here.</p>}
-              {explained && (
-                <section aria-label="Checked model explanation" className="rounded-cell border border-line p-3">
-                  <h3 className="text-sm font-semibold text-ink">Checked explanation</h3>
-                  <p className="text-xs text-ink-3">Model phrasing is kept only when it passes the fact check. Other lines use the stored wording.</p>
-                  <ul>{explained.lines.map((fact) => <FactLine key={fact.id} fact={fact} timeZone={explained.timeZone} />)}</ul>
-                </section>
-              )}
-            </div>
-          )}
           {!story.enough && <p className="text-sm text-ink-2">Not enough is stored yet to tell the day as a story. What is there, and what is missing:</p>}
           {story.beats.map((beat) => (
             <BeatBlock key={beat.beat} beat={beat} story={story} />
@@ -196,11 +341,9 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
         </div>
       )}
 
-      {!full && (
-        <Link href="/story" className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2">
-          Open the full story <ArrowUpRight size={12} aria-hidden />
-        </Link>
-      )}
+      <Link href="/story" className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2">
+        Open the full story <ArrowUpRight size={12} aria-hidden />
+      </Link>
     </section>
   );
 }

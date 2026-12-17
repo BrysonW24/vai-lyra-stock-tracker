@@ -1,6 +1,0 @@
-{
-  "title": "A pull request that cannot run its checks is no longer read as clean",
-  "highlights": [
-    "A one-line readiness check (npm run pr-ready -- <number>) reports whether a pull request conflicts with main, which commit it is at, and every CI job result, and fails when a job is missing, unfinished or red."
-  ]
-}

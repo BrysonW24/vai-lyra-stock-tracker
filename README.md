@@ -290,6 +290,16 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.377.0  2026-12-17  Reliable touch targets for switches
+0.376.0  2026-12-17  The scout lists only its free sources, and memory limits hold everywhere
+0.375.0  2026-12-17  Setup answers we cannot be sure of, asked once
+0.374.0  2026-12-17  A pull request that cannot run its checks is no longer read as clean
+0.373.0  2026-12-17  The pilot gates page now covers all five gates
+0.372.0  2026-12-17  The operator can see where the pilot gates stand
+0.371.0  2026-12-17  Penny stocks have their own tick: shares under US$5
+0.370.0  2026-12-17  A record of how calls turn out, for the owner
+0.369.0  2026-12-17  Stored data says how each move was measured
+0.368.0  2026-12-17  Lyra keeps what you open, search and ask, with a switch to turn it off
 0.367.0  2026-12-16  A clearer view on your phone
 0.366.0  2026-12-16  Three short Telegram briefings
 0.365.0  2026-12-16  A shorter welcome
@@ -828,7 +838,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(537 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(547 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

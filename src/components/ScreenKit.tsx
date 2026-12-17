@@ -694,15 +694,28 @@ export function Notice({
   lines,
   facts,
   kind = 'info',
+  icon: Icon,
 }: {
   headline: string;
   lines?: string[];
   facts?: string[];
   kind?: keyof typeof NOTICE;
+  /** The small 20px icon at the start, as the renders draw it (a clock for dated research, a flask for examples). */
+  icon?: LucideIcon;
 }) {
+  const role = kind === 'trouble' ? 'alert' : 'status';
+  const words = <Sentences headline={headline} lines={lines} facts={facts} headlineClassName="text-body text-ink" />;
+  if (!Icon) {
+    return (
+      <p role={role} className={`rounded-card px-[16px] py-[12px] text-sub text-ink-2 ${NOTICE[kind]}`}>
+        {words}
+      </p>
+    );
+  }
   return (
-    <p role={kind === 'trouble' ? 'alert' : 'status'} className={`rounded-card px-[16px] py-[12px] text-sub text-ink-2 ${NOTICE[kind]}`}>
-      <Sentences headline={headline} lines={lines} facts={facts} headlineClassName="text-body text-ink" />
+    <p role={role} className={`flex gap-[12px] rounded-card px-[16px] py-[12px] text-sub text-ink-2 ${NOTICE[kind]}`}>
+      <Icon aria-hidden size={ICON.body} strokeWidth={ICON.stroke} className="mt-[2px] shrink-0" />
+      <span className="min-w-0">{words}</span>
     </p>
   );
 }
