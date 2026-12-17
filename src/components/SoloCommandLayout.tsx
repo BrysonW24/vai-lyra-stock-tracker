@@ -275,7 +275,7 @@ export function SoloCommandLayout({
           <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
           <span className="sr-only">Reading your book</span>
         </section>
-      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet />}<GoalCockpit
+      ) : <div key="solo-goal" className="space-y-3">{!baseCurrency && <CurrencyNotSet holdings={holdings} />}<GoalCockpit
         goal={goal}
         actions={portfolioActions}
         orientation={orientation}
