@@ -52,14 +52,14 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 
   return (
     <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <ScanList
+      {data.unavailable ? <ScanUnavailable /> : <ScanList
         solo={solo}
         rows={data.tickers}
         scored={scored}
         enabled={enabled}
         paused={paused}
         unscanned={unscanned}
-      />
+      />}
 
       {/* Row 438: on a phone the way to Appearance comes first, so "Settings" does not open on a ticker list. */}
       <aside className="space-y-3 max-lg:order-first">
@@ -102,6 +102,16 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   );
 }
 
+/** The list could not be read: say so, with no figure, search, chips or sort. "0 names" is only for a read that returned none. */
+function ScanUnavailable() {
+  return (
+    <section className="terminal-panel rounded-panel p-4" aria-label="Scan list" data-scan-unavailable>
+      <h2 className="text-body font-semibold text-ink">The scan list could not be read</h2>
+      <p className="mt-2 text-xs leading-5 text-ink-3">Try again in a moment. Your holdings and watchlist are not affected.</p>
+    </section>
+  );
+}
+
 /**
  * The scan list as the account-scan-list render draws it: the count first, then a search, a filter, and
  * rows. Nothing the old sortable table did is gone: every name is a row, the sort is one menu, and the
@@ -125,7 +135,9 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
   const outside = rows.length - inRows.length;
   const status = (ticker: TickerSetting) => (solo ? (scored.has(ticker.symbol) ? 'Daily' : 'Not scored') : !ticker.isActive ? 'Paused' : ticker.scanEnabled === false ? 'Not scanned' : 'Scanned');
 
-  const sort = SORTS.find((item) => item.value === sortId)?.sort ?? null;
+  // The sector is worth a place on a row, and in the sort menu, only once the list spans more than one.
+  const manySectors = new Set(rows.map((ticker) => known(ticker.sector)).filter(Boolean)).size > 1;
+  const sort = SORTS.find((item) => item.value === sortId && (manySectors || item.sort?.key !== 'sector'))?.sort ?? null;
   const needle = query.trim().toLowerCase();
   const shown = useMemo(() => {
     // A search reaches every name, so none is hidden behind the chip.
@@ -135,8 +147,6 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, view, needle, sortId, outside]);
   const visible = needle || openAll ? shown : shown.slice(0, FIRST);
-  // The sector is worth a place on a row only once the list spans more than one.
-  const manySectors = new Set(rows.map((ticker) => known(ticker.sector)).filter(Boolean)).size > 1;
 
   const inWord = solo ? 'Scored' : 'Scanned';
   const mute = solo
@@ -196,7 +206,7 @@ function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
           onChange={(event) => setSortId(event.target.value)}
           className="min-h-11 rounded border border-line-strong bg-panel px-2 text-sub text-ink lg:min-h-8"
         >
-          {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          {SORTS.filter((item) => manySectors || !item.value.startsWith('sector:')).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
       </label>
 

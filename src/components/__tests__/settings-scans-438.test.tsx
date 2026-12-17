@@ -41,3 +41,34 @@ describe('What Lyra scans, on an account (row 438)', () => {
     expect(container.querySelectorAll('li[data-name]')).toHaveLength(tickers.length);
   });
 });
+
+describe('a list that could not be read', () => {
+  it('says so, with no figure, search, chips or sort', () => {
+    const { container } = render(<SettingsPanel data={{ ...account([]), unavailable: true }} />);
+    expect(screen.getByRole('heading', { name: 'The scan list could not be read' })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/\b0 names?\b/);
+    expect(container.querySelector('[data-scan-summary]')).toBeNull();
+    expect(screen.queryByLabelText('Find a name')).toBeNull();
+    expect(screen.queryByLabelText('Sort by')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^All \d+$/ })).toBeNull();
+  });
+
+  it('keeps 0 for a read that really returned no names', () => {
+    const { container } = render(<SettingsPanel data={account([])} />);
+    expect(container.querySelector('[data-scan-summary]')?.textContent).toBe('Lyra scans 0 names.');
+    expect(screen.queryByText('The scan list could not be read')).toBeNull();
+    expect(screen.getByLabelText('Find a name')).toBeTruthy();
+  });
+});
+
+describe('the sort menu', () => {
+  it('has no sector options while every sector is the same, and gets them when the list spans more', () => {
+    const same = demoDashboardData.tickers.map((ticker) => ({ ...ticker, sector: 'Technology' }));
+    const { unmount } = render(<SettingsPanel data={account(same)} />);
+    expect([...screen.getByLabelText('Sort by').querySelectorAll('option')].some((o) => o.textContent?.startsWith('Sector'))).toBe(false);
+    unmount();
+    const mixed = same.map((ticker, i) => (i === 0 ? { ...ticker, sector: 'Energy' } : ticker));
+    render(<SettingsPanel data={account(mixed)} />);
+    expect([...screen.getByLabelText('Sort by').querySelectorAll('option')].filter((o) => o.textContent?.startsWith('Sector'))).toHaveLength(2);
+  });
+});
