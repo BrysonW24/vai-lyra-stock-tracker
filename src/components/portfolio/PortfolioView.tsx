@@ -777,7 +777,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {words && <p data-cgt-words className="text-ink-3">{words}</p>}
                           {!holding.retired && holding.scanned === false && <p className="text-ink-3">priced, not scored</p>}
                           <HoldingTrades symbol={holding.symbol} read={tradeRead} />
-                          <Action wide href={`/tickers/${holding.symbol}`}>Open {holding.symbol}</Action>
+                          {/* Quiet: Add holding is the page's one primary. Capped so it does not stretch across a 1280 card. */}
+                          <Action quiet wide className="md:max-w-[320px]" href={`/tickers/${holding.symbol}`}>Open {holding.symbol}</Action>
                           <RowActions>
                             <TextAction ariaLabel={`${planLabel} for ${holding.symbol}`} label={planLabel} onClick={() => openPlan(holding.symbol)} />
                             {soloMode && <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} />}
