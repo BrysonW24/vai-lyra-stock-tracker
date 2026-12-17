@@ -71,7 +71,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
   // Compute top hype tickers
   const topHypeTickers = useMemo(() => {
     return Object.values(hypeMap)
-      .sort((a, b) => b.hypeScore - a.hypeScore)
+      .sort((a, b) => b.recentCount - a.recentCount || a.ticker.localeCompare(b.ticker))
       .slice(0, 5);
   }, [hypeMap]);
 
@@ -121,6 +121,9 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
     const key = localDayIso(new Date(item.publishedAt), zone);
     days.set(key, [...(days.get(key) ?? []), item]);
   }
+  // The counts come from one news read (not the 120 stories below): high and medium relevance stories it matched to each name.
+  const countedAt = Object.values(hypeMap).map((t) => t.computedAt ?? '').filter(Boolean).sort().at(-1);
+  const countsLine = `Relevant stories in the last news read${countedAt ? ` (${dayName(localDayIso(new Date(countedAt), zone)).replace(/^\w+ /, '')})` : ''}, covering 7 days, so a name can have more than the newest stories listed below`;
   const talkedCard = hypeNames.length > 0 && (
     <>
       <GroupLabel>Most talked about</GroupLabel>
@@ -133,14 +136,14 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
               <TickerLogo symbol={ticker.ticker} size={36} />
               <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{ticker.ticker}</span>
               <span className="shrink-0 text-right">
-                <span className="block font-mono text-body font-semibold text-ink">{ticker.hypeScore}</span>
-                <span className="block text-xs text-ink-3">{ticker.recentCount} strong stories in 7 days</span>
+                <span className="block font-mono text-body font-semibold text-ink">{ticker.recentCount}</span>
+                <span className="block text-xs text-ink-3">{ticker.recentCount === 1 ? 'story' : 'stories'}</span>
               </span>
             </button>
           </li>
         ))}
       </ListCard>
-      <p className="text-xs text-ink-3">Counted over the last 7 days across every story Lyra holds, so a name can have more than the newest stories listed below.</p>
+      <p className="text-xs text-ink-3">{countsLine}</p>
     </>
   );
 
@@ -163,7 +166,7 @@ export function IntelligenceFeed({ book, feed, hypeMap, source = 'sample', updat
       ]} onChange={(value) => { setTab(value); clearFilters(); setShown(STORIES_PER_PAGE); setExpandedId(null); }} />
 
       {(scope === 'talked' || scope === 'all') && !hypeNames.length && (
-        <p className="text-sub text-ink-2">Hype scores have not been computed yet, so nothing is shown rather than sample values.</p>
+        <p className="text-sub text-ink-2">Story counts have not been computed yet, so nothing is shown rather than sample values.</p>
       )}
       {scope !== 'mine' && talkedCard}
 

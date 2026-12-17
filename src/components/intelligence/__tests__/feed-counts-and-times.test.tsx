@@ -17,10 +17,11 @@ const item = (over: Partial<IntelligenceItem>): IntelligenceItem => ({
 describe('/intelligence counts and times', () => {
   it('says what the story figure counts and what each name\'s count is', () => {
     const feed = [item({}), item({ id: 'b', headline: 'Another', tickers: [] })];
-    render(<IntelligenceFeed source="live" feed={feed} hypeMap={{ NVDA: { ticker: 'NVDA', hypeScore: 90, recentCount: 531, trend: 'rising' as const } }} />);
+    render(<IntelligenceFeed source="live" feed={feed} hypeMap={{ NVDA: { ticker: 'NVDA', recentCount: 531, computedAt: '2026-12-16T10:00:00Z' } }} />);
     expect(screen.getByText(/The newest 2, 1 tagged to the names in them/)).toBeTruthy();
-    expect(screen.getByText('531 strong stories in 7 days')).toBeTruthy();
-    expect(screen.getByText(/Counted over the last 7 days across every story Lyra holds/)).toBeTruthy();
+    expect(screen.getByText('531')).toBeTruthy();
+    expect(screen.getByText(/Relevant stories in the last news read \(.*16 Dec\), covering 7 days/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/rising|cooling|hype/i);
   });
 
   it('puts the time of each story on its row, in the reader\'s zone', () => {
@@ -28,5 +29,14 @@ describe('/intelligence counts and times', () => {
     // 22:30 UTC is 9:30 in the morning of the next day in Sydney (summer time).
     expect(container.textContent).toMatch(/9:30\s?am · Reuters/);
     fireEvent.click(screen.getByRole('button', { name: /Chip maker beats/ }));
+  });
+});
+
+describe('names are ordered by story count, never a score', () => {
+  it('lists the busiest name first', () => {
+    const hypeMap = { AMD: { ticker: 'AMD', recentCount: 18 }, NVDA: { ticker: 'NVDA', recentCount: 531 }, TSM: { ticker: 'TSM', recentCount: 40 } };
+    const { container } = render(<IntelligenceFeed source="live" feed={[item({})]} hypeMap={hypeMap} />);
+    const order = Array.from(container.querySelectorAll('button[aria-pressed]')).map((b) => b.textContent ?? '').filter((t) => /^(NVDA|AMD|TSM)/.test(t)).map((t) => t.replace(/^(NVDA|AMD|TSM).*/, '$1'));
+    expect(order).toEqual(['NVDA', 'TSM', 'AMD']);
   });
 });
