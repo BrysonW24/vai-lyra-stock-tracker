@@ -4,6 +4,7 @@ import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertPreferences } from '@/lib/onboarding';
 import { Toggle } from '@/components/Toggle';
+import { kitLabelClass } from '@/components/ScreenKit';
 import { BellRing, Smartphone } from 'lucide-react';
 import { getPushSupportStatus, subscribeToPush } from '@/lib/push/client';
 import { useIsNativeShell } from '@/lib/native/platform';
@@ -54,8 +55,8 @@ function ChannelCard({ logo, name, status, on }: { logo: ReactNode; name: string
     >
       <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-ink/25 to-transparent" />
       <span className="grid h-7 w-7 place-items-center rounded-cell border border-line bg-well">{logo}</span>
-      <span className="text-[11px] font-semibold leading-none text-ink">{name}</span>
-      <span className={`text-[8px] font-semibold uppercase tracking-[0.1em] ${on ? 'text-positive' : 'text-ink-3'}`}>{status}</span>
+      <span className="text-xs font-semibold leading-none text-ink">{name}</span>
+      <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${on ? 'text-positive' : 'text-ink-3'}`}>{status}</span>
     </div>
   );
 }
@@ -165,7 +166,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
                 inside the console when you open it. The Community build adds
                 account-backed delivery.
               </p>
-              <p className="mt-2 text-[10px] text-ink-dim">
+              <p className="mt-2 text-xs text-ink-dim">
                 No notification destination or personal identifier is collected
                 in Solo.
               </p>
@@ -188,7 +189,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
     <div data-setup-form className="space-y-3">
       {/* Delivery channels - push-first; Telegram + WhatsApp are extras */}
       <div>
-        <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">How you&apos;ll be alerted</h3>
+        <h3 className={`mb-1.5 ${kitLabelClass}`}>How you&apos;ll be alerted</h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <ChannelCard on name="In-app" status="On" logo={<BellRing size={15} className="text-positive" />} />
           <ChannelCard
@@ -212,13 +213,13 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
             }
           />
         </div>
-        <p className="mt-1.5 text-[11px] leading-snug text-ink-dim">
+        <p className="mt-1.5 text-xs leading-snug text-ink-dim">
           {nativeShell
             ? 'Telegram is the most reliable alert channel in the app today.'
             : 'Add Lyra to your home screen, then enable native push in Settings.'}
         </p>
         {pushNote && (
-          <p className={`mt-1 text-[11px] leading-snug ${alerts.pushEnabled ? 'text-positive' : 'text-accent'}`}>
+          <p className={`mt-1 text-xs leading-snug ${alerts.pushEnabled ? 'text-positive' : 'text-accent'}`}>
             {pushNote}
           </p>
         )}
@@ -226,9 +227,9 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
 
       {/* What to alert about - compact single-line rows with real iOS toggles */}
       <div>
-        <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">What to alert me about</h3>
+        <h3 className={`mb-1.5 ${kitLabelClass}`}>What to alert me about</h3>
         <div className="divide-y divide-line overflow-hidden rounded-cell border border-line-strong bg-panel">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1">
             <span className="text-[13px] font-medium text-ink">Minimum signal score</span>
             <input
               type="text"
@@ -239,7 +240,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
               aria-invalid={invalidScore || undefined}
               aria-describedby={invalidScore ? scoreNoteId : undefined}
               aria-label="Minimum signal score"
-              className="h-7 w-20 rounded-cell border border-line-strong bg-well px-2 text-right font-mono text-[13px] tabular-nums text-ink-title outline-none focus:border-accent/50"
+              className="h-11 w-20 rounded-cell border border-line-strong bg-well px-2 text-right font-mono text-[13px] tabular-nums text-ink-title outline-none focus:border-accent/50"
             />
             {invalidScore && (
               <p id={scoreNoteId} role="alert" className="w-full text-xs text-negative">
@@ -249,7 +250,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
           </div>
           {ALERT_TYPES.map(({ key, label }) => (
             <div key={key}>
-              <div className="flex items-center justify-between gap-3 px-3 py-1.5">
+              <div className="flex min-h-11 items-center justify-between gap-3 px-3 py-1">
                 <span className="text-[13px] font-medium text-ink">{label}</span>
                 <Toggle
                   checked={Boolean(alerts[key])}
@@ -260,20 +261,20 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
               </div>
               {key === 'dailyDigest' && alerts.dailyDigest && (
                 <div className="flex items-center justify-between gap-3 bg-well px-3 py-1.5 pl-6">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">Delivered at</span>
+                  <span className={kitLabelClass}>Delivered at</span>
                   <input
                     type="time"
                     value={alerts.digestTime || '08:00'}
                     onChange={(e) => onChange({ ...alerts, digestTime: e.target.value })}
                     aria-label="Daily digest delivery time"
-                    className="h-7 rounded-cell border border-line-strong bg-panel px-2 text-[13px] text-ink-title outline-none focus:border-accent/50"
+                    className="h-11 rounded-cell border border-line-strong bg-panel px-2 text-[13px] text-ink-title outline-none focus:border-accent/50"
                   />
                 </div>
               )}
             </div>
           ))}
         </div>
-        <p className="mt-1.5 text-[11px] leading-snug text-ink-dim">
+        <p className="mt-1.5 text-xs leading-snug text-ink-dim">
           Setups, risk, triggers &amp; invalidations fire with each scan, about twice an hour. The daily digest comes at your chosen time.
         </p>
       </div>

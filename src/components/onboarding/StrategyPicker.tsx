@@ -8,7 +8,7 @@ import {
   type StrategyRule,
 } from '@/lib/strategy';
 import { TrendingUp, ChevronDown, Sparkles, Flame, Scale, ShieldCheck, ArrowUpRight, CalendarDays, CalendarRange, ChartNoAxesCombined, ChevronRight, Circle, Clock3, Minus, Sprout, Waves, type LucideIcon } from 'lucide-react';
-import { Action, Tag } from '@/components/ScreenKit';
+import { Action, Tag, kitLabelClass } from '@/components/ScreenKit';
 import { AnswerRow, SetupAnswerFrame } from './SetupAnswerFrame';
 import type { RiskComfort } from '@/lib/onboarding';
 import { formatNumber } from '@/lib/format';
@@ -176,7 +176,7 @@ export function StrategyPicker(props: StrategyPickerProps) {
 
   return (
     <div data-setup-form className="space-y-3">
-      <p className="flex items-start gap-1.5 text-[11px] leading-snug text-ink-2">
+      <p className="flex items-start gap-1.5 text-xs leading-snug text-ink-2">
         <TrendingUp className="mt-px shrink-0 text-blue-focus" size={14} />
         <span>Tell us how you operate and Lyra tunes what it watches for - plain questions, no jargon. Change it anytime. (Research software, not advice.)</span>
       </p>
@@ -187,7 +187,7 @@ export function StrategyPicker(props: StrategyPickerProps) {
           const current = value.overrides[q.key] as string | undefined;
           return (
             <div key={q.key}>
-              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">{q.prompt}</p>
+              <p className={`mb-1 ${kitLabelClass}`}>{q.prompt}</p>
               <div className="flex flex-wrap gap-1.5">
                 {q.options.map((o, oi) => {
                   const sel = current === o.value;
@@ -199,7 +199,7 @@ export function StrategyPicker(props: StrategyPickerProps) {
                       onClick={() => handleProfileChange(q.key, o.value)}
                       aria-pressed={sel}
                       style={sel ? gradientSelectedStyle(t) : undefined}
-                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-lg:min-h-[44px] ${
+                      className={`min-h-11 rounded-cell border px-2.5 py-1 text-xs leading-tight transition ${
                         sel
                           ? ''
                           : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'
@@ -226,18 +226,18 @@ export function StrategyPicker(props: StrategyPickerProps) {
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <Sparkles size={13} className="text-accent" />
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+            <span className={kitLabelClass}>
               {profileComplete ? 'Recommended for you' : 'Your match so far'}
             </span>
           </span>
-          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] ${SUITABILITY[selectedStrategy.riskLevel]?.cls ?? 'border-line-strong text-ink-3'}`}>
+          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${SUITABILITY[selectedStrategy.riskLevel]?.cls ?? 'border-line-strong text-ink-3'}`}>
             {SUITABILITY[selectedStrategy.riskLevel]?.label ?? selectedStrategy.riskLevel}
           </span>
         </div>
         <p className="mt-1.5 text-sm font-semibold text-ink">{selectedStrategy.name}</p>
-        <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{PLAIN_SUMMARY[selectedStrategy.name] ?? selectedStrategy.description}</p>
+        <p className="mt-0.5 text-xs leading-snug text-ink-2">{PLAIN_SUMMARY[selectedStrategy.name] ?? selectedStrategy.description}</p>
         {!profileComplete && (
-          <p className="mt-1.5 text-[10px] text-ink-3">Answer the questions above to lock in your best-fit strategy.</p>
+          <p className="mt-1.5 text-xs text-ink-3">Answer the questions above to lock in your best-fit strategy.</p>
         )}
       </section>
       )}
@@ -249,7 +249,7 @@ export function StrategyPicker(props: StrategyPickerProps) {
           onClick={() => setShowAdvanced(!showAdvanced)}
           className="flex min-h-[44px] w-full items-center justify-between rounded-cell border border-line-strong bg-panel px-3 py-2 text-left transition hover:border-line-hair"
         >
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">
+          <span className={kitLabelClass}>
             Advanced - pick a specific strategy &amp; fine-tune (optional)
           </span>
           <ChevronDown size={14} className={`text-ink-3 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
@@ -270,8 +270,8 @@ export function StrategyPicker(props: StrategyPickerProps) {
                     }`}
                   >
                     <p className={`text-sm font-semibold ${sel ? 'text-accent' : 'text-ink'}`}>{strat.name}</p>
-                    <p className="mt-1 text-[11px] leading-4 text-ink-2">{PLAIN_SUMMARY[strat.name] ?? strat.description}</p>
-                    <p className="mt-1.5 font-mono text-[10px] text-ink-3">
+                    <p className="mt-1 text-xs leading-snug text-ink-2">{PLAIN_SUMMARY[strat.name] ?? strat.description}</p>
+                    <p className="mt-1.5 font-mono text-xs text-ink-3">
                       {beginner ? '' : 'Win rate not measured yet · '}{RISK_LABEL[strat.riskLevel] ?? strat.riskLevel}
                     </p>
                   </button>
@@ -280,7 +280,7 @@ export function StrategyPicker(props: StrategyPickerProps) {
             </div>
 
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">What it looks for</p>
+              <p className={kitLabelClass}>What it looks for</p>
               <p className="mt-1 font-mono text-sm text-ink-title">{activeSummary}</p>
             </div>
             {renderThresholdControls(selectedStrategy, value.overrides, handleOverrideChange)}
@@ -292,12 +292,12 @@ export function StrategyPicker(props: StrategyPickerProps) {
                 ['Max drawdown', 'Not measured yet', 'text-ink-3'],
               ].map(([label, val, tone]) => (
                 <div key={label} className="rounded-cell border border-line-strong bg-well p-2.5">
-                  <p className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{label}</p>
+                  <p className={kitLabelClass}>{label}</p>
                   <p className={`mt-1 font-mono text-sm font-semibold tabular-nums ${tone}`}>{val}</p>
                 </div>
               ))}
             </div>}
-            {!beginner && <p className="text-[10px] leading-4 text-ink-3">
+            {!beginner && <p className="text-xs leading-snug text-ink-3">
               No backtest has run on this strategy yet, so Lyra shows no win rate, return or drawdown for
               it rather than a made-up one. Its measured record appears once there is one.
             </p>}
@@ -441,7 +441,7 @@ export function NumberField({
         className={className}
       />
       {why && (
-        <p id={noteId} role="alert" className="mt-1 text-[11px] leading-snug text-negative">
+        <p id={noteId} role="alert" className="mt-1 text-xs leading-snug text-negative">
           {why} Still using {value}.
         </p>
       )}
@@ -468,8 +468,8 @@ function renderThresholdControls(
       <div key="rsi" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">RSI range (momentum, 0-100)</label>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField label="RSI low" refuse={(v) => (v >= max ? 'The low must be under the high.' : null)} value={min} min={0} max={100} onCommit={(v) => onChange('rsiMin', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
-          <NumberField label="RSI high" refuse={(v) => (v <= min ? 'The high must be over the low.' : null)} value={max} min={0} max={100} onCommit={(v) => onChange('rsiMax', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
+          <NumberField label="RSI low" refuse={(v) => (v >= max ? 'The low must be under the high.' : null)} value={min} min={0} max={100} onCommit={(v) => onChange('rsiMin', v)} className="min-h-11 w-full rounded-control border border-line-strong bg-well px-3 font-mono text-body text-ink" />
+          <NumberField label="RSI high" refuse={(v) => (v <= min ? 'The high must be over the low.' : null)} value={max} min={0} max={100} onCommit={(v) => onChange('rsiMax', v)} className="min-h-11 w-full rounded-control border border-line-strong bg-well px-3 font-mono text-body text-ink" />
         </div>
       </div>,
     );
@@ -481,8 +481,8 @@ function renderThresholdControls(
     controls.push(
       <div key="volume" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Volume vs average</label>
-        <NumberField label="Volume vs average" value={val} min={0.5} max={2} step={0.1} onCommit={(v) => onChange('volumeRatioMin', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
-        <p className="text-[10px] text-ink-3">{formatNumber(val, 2)}x of normal volume</p>
+        <NumberField label="Volume vs average" value={val} min={0.5} max={2} step={0.1} onCommit={(v) => onChange('volumeRatioMin', v)} className="min-h-11 w-full rounded-control border border-line-strong bg-well px-3 font-mono text-body text-ink" />
+        <p className="text-xs text-ink-3">{formatNumber(val, 2)}x of normal volume</p>
       </div>,
     );
   }
@@ -492,8 +492,8 @@ function renderThresholdControls(
     controls.push(
       <div key="distance" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">How close to its recent low (%)</label>
-        <NumberField label="How close to its recent low, percent" value={Math.round(val)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
-        <p className="text-[10px] text-ink-3">within {val.toFixed(0)}% of its recent low</p>
+        <NumberField label="How close to its recent low, percent" value={Math.round(val)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v)} className="min-h-11 w-full rounded-control border border-line-strong bg-well px-3 font-mono text-body text-ink" />
+        <p className="text-xs text-ink-3">within {val.toFixed(0)}% of its recent low</p>
       </div>,
     );
   }
