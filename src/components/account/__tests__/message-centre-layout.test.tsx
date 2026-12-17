@@ -26,13 +26,14 @@ const message = (id: string, why: string) => ({ id, at: '2026-12-07T09:00:00Z', 
 describe('Messages layout', () => {
   it('puts each message straight in its day list, with the reason as a tag', async () => {
     accounts();
-    const messages = [message('a', 'schedule - your daily summary'), message('b', 'rule - a price move in a name you hold'), message('c', 'you asked for a test message')];
+    const messages = [message('a', 'schedule - your daily summary'), message('b', 'rule - a price move in a name you hold'), message('c', 'you asked for a test message'), message('d', 'a Lyra alert')];
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, messages })));
     const { container } = render(<MessageCentre />);
     await screen.findByText('Message a');
     expect(container.querySelector('ul ul')).toBeNull();
-    const tags = ['a', 'b', 'c'].map((id) => screen.getByText(`Message ${id}`).closest('summary')?.querySelector('.rounded-full')?.textContent);
-    expect(tags).toEqual(['Scheduled', 'Rule', 'Test']);
+    const tags = ['a', 'b', 'c', 'd'].map((id) => screen.getByText(`Message ${id}`).closest('summary')?.querySelector('.rounded-full')?.textContent ?? null);
+    // A type centre.ts does not know reads "a Lyra alert": a real alert, so it is never called a test.
+    expect(tags).toEqual(['Scheduled', 'Rule', 'Test', null]);
     expect(screen.getByText('Why: schedule - your daily summary.')).toBeTruthy();
   });
 

@@ -52,14 +52,17 @@ function outcomeLine(message: SentMessage): string {
 }
 
 /** The row's tag: the first word of the recorded reason, a rule, a schedule, or a test you asked for. */
-function reasonTag(why: string): string {
+/** The reason's first words as a tag. Anything else (centre.ts falls back to "a Lyra alert") gets none. */
+function reasonTag(why: string): string | null {
   if (why.startsWith('schedule')) return 'Scheduled';
   if (why.startsWith('rule')) return 'Rule';
-  return 'Test';
+  if (why.startsWith('you asked')) return 'Test';
+  return null;
 }
 
 /** One message: title, time, channel and how it went, with the reason as a tag. It opens to the message and why. */
 function MessageRow({ message }: { message: SentMessage }) {
+  const tag = reasonTag(message.why);
   return (
     <li className="border-b border-line last:border-b-0">
       <details className="group">
@@ -72,7 +75,7 @@ function MessageRow({ message }: { message: SentMessage }) {
               <span className={message.outcome === 'failed' ? 'text-negative' : ''}>{outcomeLine(message)}</span>
             </span>
           </span>
-          <Tag>{reasonTag(message.why)}</Tag>
+          {tag && <Tag>{tag}</Tag>}
           <ChevronDown aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" />
         </summary>
         <div className="space-y-2 break-words pb-3 text-sub text-ink-2">
