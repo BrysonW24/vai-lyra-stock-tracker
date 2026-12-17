@@ -93,11 +93,12 @@ function ModelRow({ entry }: { entry: ModelEntry }) {
   );
 }
 
-export function ModelsView() {
+/** `titled={false}` when the page around it already carries the name (the Model Lab's own page). */
+export function ModelsView({ titled = true }: { titled?: boolean } = {}) {
   return (
     <div className="w-full">
       <header>
-        <h2 className="text-lg font-semibold text-ink-title">Models &amp; methods</h2>
+        <h2 className={titled ? 'text-lg font-semibold text-ink-title' : 'sr-only'}>Models &amp; methods</h2>
         <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-ink-2">
           Every model in Lyra, with its honest status. The deterministic engine decides; models inform. Research only -
           nothing here recommends a trade or prints a price target. Tap any model to deep-dive.

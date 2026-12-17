@@ -6,6 +6,161 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.388.0] - 2026-12-17
+
+What-if tests lead with what a trade makes or loses.
+
+### Changed
+
+- What-if tests shows five boxes first and keeps the other seven behind More.
+- What a trade makes at its target and loses at its stop now come first, as the largest figures on the page.
+- Position size, win rate needed and compounding are each one row that opens in place.
+- Each outcome now says in words whether it ends at the target, at the stop or neither.
+- The compounding figure no longer adds an extra month of growth: 12 months at 3% now ends at 1.03 to the 12th.
+- An entry price shows as you would type it (432.2), not with stray digits.
+
+## [0.387.0] - 2026-12-17
+
+Guides opens on your lesson.
+
+### Changed
+
+- Guides now opens on today's lesson, with the glossary and all topics as rows that open in place.
+- A Learn more link from a tip still opens straight to its topic.
+- Topic filters, the search clear button and the links under a topic are now easier to tap.
+
+## [0.386.0] - 2026-12-17
+
+The Insight strip is easier to tap.
+
+### Changed
+
+- Insight, Learn more and the view switch are full-size taps in both views, with their words at the 12px floor.
+
+## [0.385.1] - 2026-12-17
+
+The privacy policy, easier to read.
+
+### Changed
+
+- The privacy policy has an On this page list, larger text and links to the other legal pages, with the wording unchanged.
+
+## [0.385.0] - 2026-12-17
+
+Portfolio keeps one list on a wide screen.
+
+### Changed
+
+- In Simple view, Portfolio now shows the same list of holdings on a laptop as on a phone, as Watchlist does. The full table is still there in Full view.
+- A holding whose share count is unclear after a split no longer shows an empty dash where its weight would be.
+
+## [0.384.0] - 2026-12-17
+
+The market read reaches Updates in the morning.
+
+### Changed
+
+- The free market read now has two more weekday morning tries, at 9:35 and 10:35 Sydney time in summer.
+- The last session's read should reach Updates by mid-morning instead of waiting until about 8pm.
+
+## [0.383.0] - 2026-12-17
+
+Bigger taps on a ticker page.
+
+### Changed
+
+- Save for research, Share, Drawing tools, the chart intervals, See the measured results and the small source marks are all easy to tap on a phone now.
+- The scan coverage line moved from above the company name to the foot of the page.
+
+## [0.382.2] - 2026-12-17
+
+Intelligence: a shorter page and bigger filters.
+
+### Changed
+
+- The story list opens on the newest 20, with Show more for the rest, so the page is no longer a very long scroll.
+- The ticker, category, sentiment and relevance filters are easier to tap on a phone.
+
+## [0.382.1] - 2026-12-17
+
+Briefing: easier to tap earlier editions.
+
+### Changed
+
+- The rows for earlier briefings are taller, so they are easy to tap on a phone.
+
+## [0.382.0] - 2026-12-17
+
+Today in the market, as one short page.
+
+### Changed
+
+- The full story shows the session it tells, one card per part and one row per fact, with its source and read time on a quiet second line.
+- Explain these facts sits after the facts, and a thin day says so first.
+
+## [0.381.0] - 2026-12-17
+
+Updates names the day it is waiting for.
+
+### Changed
+
+- When the newest read is not out yet, Updates says which session it is waiting for and which day it shows, in amber rather than red.
+
+## [0.380.0] - 2026-12-17
+
+The AI system card, Support and the legal pages, easier to read.
+
+### Changed
+
+- How Lyra's AI works opens on its checks, with Passing or Failing beside each, and a notice at the top when one fails.
+- What the AI may and may never do now sit in plain view, with what each helper can use below.
+- Terms and Disclaimer have an On this page list, larger text and links to the other legal pages, with the wording unchanged.
+- Support lists what to tell us as rows, opens one common question at a time, and links Privacy, Terms and Disclaimer together.
+
+## [0.379.0] - 2026-12-17
+
+Notices can carry a small icon.
+
+### Changed
+
+- A notice can show a small icon beside its words, such as a clock on dated research or a flask on examples.
+
+## [0.378.0] - 2026-12-17
+
+Plain words when something goes wrong.
+
+### Changed
+
+- A page that does not exist, a page that hit a problem and Lyra failing to start each say what happened in one line, with one button that helps.
+- Offline and slow loads say so in two short lines, with Try again or Reload.
+
+## [0.377.3] - 2026-12-17
+
+Filings: the real count, and how far the read has got.
+
+### Changed
+
+- The Filings headline now counts every filing from the last 30 days, and says how many of the newest are listed.
+- While the read of SEC is unfinished it says how many companies are checked so far, such as 63 of 99.
+- The form types (10-K, 10-Q, 6-K, 8-K) are drawn as chips.
+
+## [0.377.2] - 2026-12-17
+
+Charts: a made-up book says so.
+
+### Changed
+
+- When Charts shows the demo book, an Example label sits at the top of the panel, above the first figure.
+
+## [0.377.1] - 2026-12-17
+
+Connections map: filter chips on a phone.
+
+### Changed
+
+- The phone list on the Connections map is filtered by chips (All, Companies, Themes, Bottlenecks, Agencies) as drawn in the mockup, in place of a drop-down.
+- Nothing removed: every name, link and drawer works as before.
+
 ## [0.377.0] - 2026-12-17
 
 Reliable touch targets for switches.
@@ -5883,7 +6038,24 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.377.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.388.0...HEAD
+[0.388.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.387.0...v0.388.0
+[0.387.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.386.0...v0.387.0
+[0.386.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.385.1...v0.386.0
+[0.385.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.385.0...v0.385.1
+[0.385.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.384.0...v0.385.0
+[0.384.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.383.0...v0.384.0
+[0.383.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.382.2...v0.383.0
+[0.382.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.382.1...v0.382.2
+[0.382.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.382.0...v0.382.1
+[0.382.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.381.0...v0.382.0
+[0.381.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.380.0...v0.381.0
+[0.380.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.379.0...v0.380.0
+[0.379.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.378.0...v0.379.0
+[0.378.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.377.3...v0.378.0
+[0.377.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.377.2...v0.377.3
+[0.377.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.377.1...v0.377.2
+[0.377.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.377.0...v0.377.1
 [0.377.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.376.0...v0.377.0
 [0.376.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.375.0...v0.376.0
 [0.375.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.374.0...v0.375.0

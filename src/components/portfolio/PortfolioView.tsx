@@ -105,7 +105,12 @@ const formatQuantity = formatShares;
 export const UNDO_MS = 8000;
 const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
 
-export function PortfolioView({ data, firstView: startShort = false, showDividends = false }: { data: DashboardData; firstView?: boolean; showDividends?: boolean }) {
+/**
+ * `simple` (Simple view) keeps the one list at every width, the way Watchlist does; Full view swaps it
+ * for the wide table once the box is wide enough. Both stay in the page, so nothing a reader can do
+ * is lost: the table is one view switch away.
+ */
+export function PortfolioView({ data, firstView: startShort = false, showDividends = false, simple = false }: { data: DashboardData; firstView?: boolean; showDividends?: boolean; simple?: boolean }) {
   const router = useRouter();
   const demo = data.generatedFrom !== 'supabase';
   // Prefer the explicit mode (audit V2) over re-deriving Solo from isSupabaseConfigured(): 'solo'
@@ -187,7 +192,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const shown = (name: ColumnName) =>
     firstView && !FIRST_VIEW_HOLDING_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], showAll);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
-  const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${shown(name)}`;
+  // A sort button in a heading is a 44px tap at every width, as in Strategy Lab's matches table.
+  const head = (name: ColumnName) => `px-3 py-2 [&_button]:!min-h-11 ${COLUMNS[name][0]} ${shown(name)}`;
   const cell = (name: ColumnName) => `px-3 py-2 ${shown(name)}`;
   // Client-side clock for CGT badges; set after mount to keep SSR/CSR markup identical.
   const [todayIso, setTodayIso] = useState('');
@@ -501,7 +507,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       <section className="grid gap-3">
         {bookRead && !empty && !adding && (
         <div className="overflow-hidden rounded-panel border border-line bg-panel">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 max-md:hidden">
+          <div className={`flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3 ${simple ? 'hidden' : 'max-md:hidden'}`}>
             <div className="min-w-0 flex-1 basis-64">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio holdings</h2>
             {/* Provenance copy matches the mode - Solo rows are computed on-device, not
@@ -518,7 +524,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   type="button"
                   aria-pressed={moreColumns}
                   onClick={() => setMoreColumns(!moreColumns)}
-                  className={`hidden h-8 shrink-0 items-center gap-2 rounded-cell border px-2 text-[11px] transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
+                  className={`hidden min-h-11 shrink-0 items-center gap-2 rounded-cell border px-3 text-small transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
                 >
                   {moreColumns ? 'Show fewer columns' : `Show ${shortHidden} more columns`}
                 </button>
@@ -536,7 +542,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
             <>
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
               <div ref={tableBox} className={FIT_BOX}>
-              <div data-view="table" className={`relative ${TABLE_FROM} overflow-x-auto`}>
+              <div data-view="table" className={`relative ${simple ? 'hidden' : TABLE_FROM} overflow-x-auto`}>
                 <table className={`w-full table-fixed text-left text-xs ${showAll ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
@@ -646,7 +652,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             disabled={removing === holding.symbol}
                             title={`Remove ${holding.symbol} from your book`}
                             aria-label={`Remove ${holding.symbol}`}
-                            className="inline-grid h-8 w-8 place-items-center rounded-cell text-ink-dim transition hover:bg-negative/10 hover:text-negative disabled:opacity-40"
+                            className="inline-grid h-11 w-11 place-items-center rounded-cell text-ink-dim transition hover:bg-negative/10 hover:text-negative disabled:opacity-40"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -657,7 +663,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                 </table>
               </div>
 
-              <ul data-view="list" className={`px-4 ${LIST_UNTIL}`}>
+              <ul data-view="list" className={`px-4 ${simple ? '' : LIST_UNTIL}`}>
                 {holdings.map((holding) => {
                   const plan = statusFor(holding);
                   const tag = planTag(planRead, holding.symbol, holding.currency, todayIso, splitHistory(holding.symbol));
@@ -674,7 +680,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   if (waitingFor(holding)) facts.push({ text: 'Reading price', tone: 'muted' });
                   else {
                     if (splitUnresolved(holding)) facts.push({ text: 'Share count unclear', tone: 'muted' });
-                    facts.push({ text: weight });
+                    // A weight with no figure behind it (a share count still unclear) is left out, not drawn as "-".
+                    if (holding.splitCheck || Number.isFinite(holding.currencyWeight ?? Number.NaN) || Number.isFinite(holding.portfolioWeight)) facts.push({ text: weight });
                     if (!hasCost(holding)) facts.push({ text: NO_COST, tone: 'muted' });
                     else if (!Number.isFinite(holding.unrealisedPnlPercent)) facts.push({ text: 'gain not read yet', tone: 'muted' });
                     else {

@@ -51,7 +51,7 @@ export function ShareButton({ title, text, url, variant = 'header' }: ShareButto
       type="button"
       onClick={onClick}
       title={`Share ${title}`}
-      className={`inline-flex items-center border font-mono uppercase transition ${scale} ${
+      className={`inline-flex min-h-[44px] items-center border font-mono uppercase transition ${scale} ${
         copied
           ? 'border-positive/50 bg-positive-tint text-positive'
           : 'border-line-strong bg-panel text-ink-3 hover:border-line-hair hover:text-ink'
