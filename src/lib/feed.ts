@@ -26,6 +26,9 @@ export interface FeedItem {
   url?: string | null;
   /** When Lyra read it from that source (ISO), when stored. */
   readAt?: string | null;
+  /** A signal row only: the engine's own change in score, and the direction it called, as recorded. */
+  change?: number;
+  status?: SignalChange['status'];
 }
 
 // Illustrative macro/policy wire so the surface reads like the live BuzzFeed it will be.
@@ -84,6 +87,8 @@ export function buildLiveWire(
       tone: signalTone(c.status),
       source: 'Signal engine',
       sample: signalChangesAreSample || undefined,
+      change: c.change,
+      status: c.status,
     });
   });
 
