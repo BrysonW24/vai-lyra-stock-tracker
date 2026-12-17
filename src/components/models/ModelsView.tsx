@@ -58,18 +58,18 @@ function ModelRow({ entry, ran }: { entry: ModelEntry; ran: boolean }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="truncate text-[13px] font-semibold text-ink-title">{entry.name}</span>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_STYLE[entry.stage]}`}>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${STAGE_STYLE[entry.stage]}`}>
               {ran && entry.stage === 'not-on' ? (entry.key === 'ew-m2-classifier' ? championWords().label : (RAN_STAGE_LABEL[entry.key] ?? 'Switched on')) : STAGE_LABEL[entry.stage]}
             </span>
           </div>
-          {!open ? <p className="mt-0.5 truncate text-[11px] text-ink-3">{entry.answers}</p> : null}
+          {!open ? <p className="mt-0.5 truncate text-xs text-ink-3">{entry.answers}</p> : null}
         </div>
         <ChevronDown size={15} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open ? (
         <div className="border-t border-ink/5 px-3 py-3">
-          <p className="text-[11px] uppercase tracking-wide text-ink-3">{entry.family}</p>
+          <p className="text-xs uppercase tracking-wide text-ink-3">{entry.family}</p>
           {ran && entry.key === 'ew-m2-classifier' ? (
             <div className="mt-1.5 rounded-lg border border-ink/5 bg-ink/[0.03] p-2.5">
               <p className="text-[12px] leading-relaxed text-ink-title">{championWords().blurb}</p>
@@ -78,21 +78,21 @@ function ModelRow({ entry, ran }: { entry: ModelEntry; ran: boolean }) {
           ) : null}
           <p className="mt-1.5 text-[13px] leading-relaxed text-ink-title">{entry.answers}</p>
           <div className="mt-3 rounded-lg border border-ink/5 bg-ink/[0.03] p-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Where the numbers come from</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Where the numbers come from</p>
             <p className="mt-1 text-[12px] leading-relaxed text-ink-2">{entry.provenance}</p>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
             {entry.surface ? (
               <Link
                 href={entry.surface.href}
-                className="rounded-full bg-ink/10 px-2.5 py-1 font-medium text-ink-title transition hover:bg-ink/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                className="inline-flex min-h-11 items-center rounded-full bg-ink/10 px-2.5 py-1 font-medium text-ink-title md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 transition hover:bg-ink/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
               >
                 Open {entry.surface.label} →
               </Link>
             ) : (
               <span className="rounded-full bg-ink/5 px-2.5 py-1 text-ink-3">No surface yet</span>
             )}
-            <span className="truncate font-mono text-[10px] text-ink-dim" title={entry.code}>
+            <span className="truncate font-mono text-xs text-ink-dim" title={entry.code}>
               {entry.code}
             </span>
           </div>
@@ -158,9 +158,9 @@ export function ModelsView({ titled = true, engineRan = false }: { titled?: bool
               key={p.phase}
               className="flex flex-wrap items-baseline gap-2 rounded-xl border border-ink/5 bg-ink/[0.03] px-3 py-2"
             >
-              <span className="font-mono text-[11px] text-ink-3">Phase {p.phase}</span>
+              <span className="font-mono text-xs text-ink-3">Phase {p.phase}</span>
               <span className="text-[13px] font-medium text-ink-title">{p.title}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${PHASE_STYLE[p.status]}`}>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PHASE_STYLE[p.status]}`}>
                 {PHASE_STATUS_LABEL[p.status]}
               </span>
               <span className="basis-full text-[12px] text-ink-3 sm:basis-auto">{p.note}</span>

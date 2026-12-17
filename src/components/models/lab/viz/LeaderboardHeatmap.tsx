@@ -21,7 +21,7 @@ function Cell({ domain, focus }: { domain: EWDomain | undefined; focus: boolean 
         className="flex h-6 items-center justify-center rounded-[3px] border border-ink/5 bg-ink/[0.015]"
         title={domain ? `${domain.label}: unavailable` : 'unavailable'}
       >
-        <span className="text-[9px] text-ink-dim">/</span>
+        <span className="text-xs text-ink-dim">/</span>
       </div>
     );
   }
@@ -32,7 +32,7 @@ function Cell({ domain, focus }: { domain: EWDomain | undefined; focus: boolean 
       style={{ backgroundColor: scoreColor(score) }}
       title={`${domain!.label}: ${score}`}
     >
-      <span className={`text-[9px] font-semibold ${score < 15 ? 'text-white' : 'text-black'}`}>{score}</span>
+      <span className={`text-xs font-semibold ${score < 15 ? 'text-white' : 'text-black'}`}>{score}</span>
     </div>
   );
 }
@@ -55,14 +55,14 @@ export function LeaderboardHeatmap({
 
   return (
     <div className="overflow-x-auto">
-      <div className="min-w-[34rem]">
+      <div className="min-w-[36rem]">
         {/* Header */}
         <div className="grid items-end gap-1 pb-1" style={{ gridTemplateColumns: gridCols }}>
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Name</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-ink-3">Name</span>
           {domainOrder.map((d) => (
             <span
               key={d.key}
-              className={`text-center text-[9px] leading-tight ${focus.includes(d.key) ? 'font-bold text-blue-info' : 'text-ink-3'}`}
+              className={`text-center text-xs leading-tight ${focus.includes(d.key) ? 'font-bold text-blue-info' : 'text-ink-3'}`}
               title={d.label}
             >
               {shortDomain(d.key, d.label)}
@@ -80,14 +80,14 @@ export function LeaderboardHeatmap({
                 key={r.symbol}
                 type="button"
                 onClick={() => onSelect?.(r)}
-                className={`grid w-full items-center gap-1 rounded-md px-1 py-0.5 text-left transition ${
+                className={`grid min-h-11 w-full items-center gap-1 rounded-md px-1 py-0.5 text-left transition md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 ${
                   active ? 'bg-blue-info/[0.12] ring-1 ring-blue-info/40' : 'hover:bg-ink/[0.04]'
                 }`}
                 style={{ gridTemplateColumns: gridCols }}
               >
                 <span className="flex items-baseline gap-1 truncate">
-                  <span className="text-[11px] font-semibold text-ink-title">{r.symbol}</span>
-                  <span className="font-mono text-[9px] text-ink-3">{r.headlineValue}</span>
+                  <span className="text-xs font-semibold text-ink-title">{r.symbol}</span>
+                  <span className="font-mono text-xs text-ink-3">{r.headlineValue}</span>
                 </span>
                 {domainOrder.map((d) => (
                   <Cell key={d.key} domain={byKey.get(d.key)} focus={focus.includes(d.key)} />
@@ -98,7 +98,7 @@ export function LeaderboardHeatmap({
         </div>
       </div>
       {results.filter((r) => r.ew).length > MAX_ROWS ? (
-        <p className="mt-1.5 text-[10px] text-ink-dim">
+        <p className="mt-1.5 text-xs text-ink-dim">
           Showing the top {MAX_ROWS} of {results.filter((r) => r.ew).length} ranked names.
         </p>
       ) : null}
