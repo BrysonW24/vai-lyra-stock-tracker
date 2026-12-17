@@ -123,6 +123,8 @@ def test_the_nightly_job_writes_no_component_efficacy(monkeypatch) -> None:
     touched: list[str] = []
     repo = JobRepo(datetime.now(timezone.utc) - timedelta(days=3))
     repo.client = SimpleNamespace(table=lambda name: touched.append(name))
+    # The owner's call record rides the same run and has its own tests (test_call_outcomes.py).
+    monkeypatch.setattr(outcome_job, "label_calls", lambda _client: 0)
     run_job(monkeypatch, repo, "120")
     assert repo.status == "success" and touched == []
 
