@@ -4,6 +4,7 @@
  */
 import { loadDemoCarryover } from '@/lib/demo-carryover';
 import type { AlertPreferences, CapitalContext, OperatorProfile, StrategySelection } from '@/lib/onboarding';
+import { chosenProfileCurrency } from '@/lib/account';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { onDemoTour } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -70,13 +71,16 @@ function strategyAnswer(value: StrategySelection | null | undefined): SavedAnswe
 export async function loadSavedSetup(demoTour: boolean): Promise<SavedSetup> {
   if (!isSupabaseConfigured() || demoTour) {
     const carried = demoTour ? loadDemoCarryover() : null;
+    const money = carried?.capital ?? loadOnboardingSummary()?.capital ?? null;
+    // "Your money" starts on the currency already chosen in the profile on this device, unless it holds its own.
+    const profileChoice = money?.baseCurrency ? null : chosenProfileCurrency();
     return {
-      capital: answer(carried?.capital ?? loadOnboardingSummary()?.capital ?? null),
+      capital: answer(money),
       // A device keeps no alert choices of its own; only a tour's carried setup holds them.
       alerts: answer(carried?.alerts ?? null),
       strategy: strategyAnswer(carried?.strategy ?? loadOnboardingSummary()?.strategy),
-      // A device's currency lives inside its money answer, nowhere else.
-      currency: NONE,
+      // Otherwise a device's currency lives inside its money answer.
+      currency: profileChoice ? { state: 'saved', value: profileChoice } : NONE,
     };
   }
   try {

@@ -33,3 +33,7 @@ export function whoAnswers(status: AiStatusFacts | null | undefined, provider: s
   if (status.authenticated === true && status.aiIncluded === true && houseHoldsProvider && !openFirst) return 'hosted';
   return status.freeAvailable === true ? 'free' : 'none';
 }
+
+/** The Advanced fold on /account/ai that holds the key box; Home's Ask card links to it as #own-key. */
+export const OWN_KEY_ID = 'own-key';
+export const OWN_KEY_HREF = `/account/ai#${OWN_KEY_ID}`;

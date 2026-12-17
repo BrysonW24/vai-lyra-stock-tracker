@@ -192,7 +192,7 @@ describe('radar text on a phone', () => {
     // The drawer is open: its title is the name that was tapped.
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(top.symbol);
     expect(textUnder12(document.body)).toEqual([]);
-    expect(document.querySelectorAll('[role="dialog"] [class*="max-md:text-xs"]').length).toBeGreaterThan(5);
+    expect(document.querySelectorAll('[role="dialog"] .text-xs').length).toBeGreaterThan(5);
     vi.unstubAllGlobals();
   });
 });

@@ -34,11 +34,11 @@ export function aiHostingCopy(hostedAvailable: boolean, freeAnswers = false): Ai
       headerSubtitle:
         'Lyra answers with a free open-source model - nothing to set up. A key of your own is optional - add one below only to use a model of your choice.',
       panelSubtitle:
-        'Free by default: an open-source model hosted by Cloudflare or Groq, with a daily allowance shared by everyone. Your own key, if you add one, stays in this browser and has no such limit.',
+        'Free by default: an open-source model hosted by Cloudflare or Groq, with a daily allowance shared by everyone. Your own key, if you add one, has no such limit, and it is saved only in this browser and sent with each question.',
       openaiOptgroupLabel: 'Free by default',
       openaiOptionLabel: 'Free open model (or your OpenAI key)',
       openaiKeyNote:
-        'The key is optional. Leave it empty and the free open model answers; paste an OpenAI key only if you want that model instead. It stays in this browser, only ever sent to the provider.',
+        'The key is optional. Leave it empty and the free open model answers; paste an OpenAI key only if you want that model instead. It is saved only in this browser and sent with each question.',
     };
   }
   if (hostedAvailable) {
@@ -53,11 +53,11 @@ export function aiHostingCopy(hostedAvailable: boolean, freeAnswers = false): Ai
   }
   return {
     headerSubtitle:
-      'No hosted model on this deployment - choose a provider and add your own key to switch AI on. It stays in this browser.',
-    panelSubtitle: 'Bring your own provider key to switch AI on. Lyra stores it only in this browser.',
+      'No hosted model on this deployment - choose a provider and add your own key to switch AI on. It is saved only in this browser and sent with each question.',
+    panelSubtitle: 'Bring your own provider key to switch AI on. It is saved only in this browser and sent with each question.',
     openaiOptgroupLabel: 'Your own key',
     openaiOptionLabel: 'OpenAI GPT-5.5 (BYOK)',
     openaiKeyNote:
-      'No hosted key here - paste your own OpenAI key to turn AI on. It stays in this browser, only ever sent to the provider.',
+      'No hosted key here - paste your own OpenAI key to turn AI on. It is saved only in this browser and sent with each question.',
   };
 }

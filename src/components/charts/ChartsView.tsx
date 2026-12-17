@@ -58,15 +58,15 @@ export function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean 
     >
       <div className="flex items-center gap-1.5">
         <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={14} />
-        <span className="truncate font-mono text-[11px] font-semibold text-ink">{signal.symbol}</span>
-        <span className={`ml-auto shrink-0 font-mono text-[10px] tabular-nums ${toneClass(signal.scoreDelta)}`}>
+        <span className="truncate font-mono text-xs font-semibold text-ink">{signal.symbol}</span>
+        <span className={`ml-auto shrink-0 font-mono text-xs tabular-nums ${toneClass(signal.scoreDelta)}`}>
           {isKnown(signal.score) ? `${scoreText(signal.score)} ${changeText(signal.scoreDelta, signal.score)}` : NO_SCORE_YET}
         </span>
       </div>
-      <p className="text-[12px] leading-snug text-ink-3">
+      <p className="text-xs leading-snug text-ink-3">
         {scoreChangeWords(signal, solo)}
       </p>
-      <div className="flex h-7 items-end gap-1" title={factors.map((f) => (f.value === null ? `${f.label} not available` : `${f.label} ${f.value}/${f.max}`)).join(' · ')}>
+      <div className="flex min-h-8 items-end gap-1" title={factors.map((f) => (f.value === null ? `${f.label} not available` : `${f.label} ${f.value}/${f.max}`)).join(' · ')}>
         {factors.map((f) => (
           <div key={f.key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
             <div className="flex h-5 w-full items-end overflow-hidden rounded-[2px] bg-line/60">
@@ -75,7 +75,7 @@ export function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean 
                 style={{ height: `${f.value === null ? 0 : Math.max(6, f.pct)}%` }}
               />
             </div>
-            <span className="font-mono text-[8px] leading-none text-ink-dim">{f.label.charAt(0)}</span>
+            <span className="font-mono text-xs leading-none text-ink-dim">{f.label.charAt(0)}</span>
           </div>
         ))}
       </div>
@@ -178,8 +178,8 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
       {!noBook && <section className="terminal-panel space-y-3 rounded-panel p-3">
         {data.mode === 'demo' && <DataLabel kind="example" phrase="A made-up book, to show what these charts draw" />}
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
-          <p className="font-mono text-[11px] text-ink-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
+          <p className="font-mono text-xs text-ink-3">
             Book <span className="text-ink">{formatCurrency(book.value, book.currency)}</span> ·{' '}
             <span className={pnlTone}>{Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : book.noGain}</span> · {activeData.portfolio.length} holdings · {watchedCount} watched
             {book.note && <span className="block text-accent">{book.note}</span>}
@@ -189,16 +189,16 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
 
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Composition</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Composition</p>
             <PortfolioDonut slices={donutSlices} />
           </div>
           <div>
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Sector exposure</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Sector exposure</p>
             {sectors.length > 0 ? (
               <div className="space-y-1.5">
                 {sectors.map((s) => (
                   <div key={s.label}>
-                    <div className="flex justify-between font-mono text-[10px]">
+                    <div className="flex justify-between font-mono text-xs">
                       <span className="truncate text-ink-2">{s.label}</span>
                       <span className="text-ink-3">{Math.round((s.value / sectorTotal) * 100)}%</span>
                     </div>
@@ -209,7 +209,7 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
                 ))}
               </div>
             ) : (
-              <p className="text-[11px] text-ink-3">Add holdings to see your sector mix.</p>
+              <p className="text-xs text-ink-3">Add holdings to see your sector mix.</p>
             )}
           </div>
         </div>
@@ -217,7 +217,7 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
 
       {holdingSignals.length > 0 && (
         <section className="terminal-panel rounded-panel p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings - score factors</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings - score factors</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {holdingSignals.map((s) => (
               <FactorCard key={s.symbol} signal={s} solo={soloMode} />
@@ -228,7 +228,7 @@ export function ChartsView({ data, economy }: { data: DashboardData; economy?: E
 
       {watchSignals.length > 0 && (
         <section className="terminal-panel rounded-panel p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Watchlist - score factors</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Watchlist - score factors</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {watchSignals.map((s) => (
               <FactorCard key={s.symbol} signal={s} solo={soloMode} />

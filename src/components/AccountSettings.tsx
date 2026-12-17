@@ -33,7 +33,7 @@ import { NotificationsSetup } from '@/components/NotificationsSetup';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { SoloNotificationLimits } from '@/components/notifications/PushNotificationSetup';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
-import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
+import { OWN_KEY_ID, whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
 import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { NAME_MAX, emailProblem, nameProblem } from '@/components/forms/checks';
@@ -234,14 +234,23 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     saveAgent({ actionsEnabled: checked });
   }
 
-  // Deep link from other UI elements (e.g. Account dropdown or chat onboarding).
+  // Deep link from other UI elements (the Account dropdown, chat onboarding, Home's Ask card with #own-key).
+  // One scroll, once: the target may not be drawn until the status read ends, so it keeps trying on each
+  // read until it finds it, opens a fold first, scrolls, and never pulls the reader back afterwards.
+  const deepLinked = useRef(false);
+  // A link to the fold keeps it open in the props too, so the hosted-status read cannot shut it again.
+  const [linkedOpen, setLinkedOpen] = useState(false);
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location.hash) return;
-    const hash = window.location.hash.substring(1);
-    requestAnimationFrame(() => {
-      document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, []);
+    if (deepLinked.current || typeof window === 'undefined' || !window.location.hash) return;
+    const target = document.getElementById(window.location.hash.substring(1));
+    if (!target) return;
+    deepLinked.current = true;
+    if (target instanceof HTMLDetailsElement) {
+      target.open = true;
+      setLinkedOpen(true);
+    }
+    requestAnimationFrame(() => target.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
+  }, [section, hostedAvailable]);
 
   // Take the last emoji (grapheme) the user typed/inserted so the icon is always one glyph,
   // even for multi-codepoint emoji (flags, skin tones, ZWJ sequences).
@@ -270,7 +279,10 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   // What the box shows. Signed in, it is the account's own currency (or none, until the reader picks one);
   // the device's copy never stands in for it. In Solo the device's copy is all there is.
   const deviceOnly = !isSupabaseConfigured() || signedIn === false;
-  const shownCurrency = deviceOnly || touched.current.has('baseCurrency') || /^[A-Z]{3}$/.test(savedCurrency) ? profile.baseCurrency : '';
+  // An AUD stored with no pick behind it may be the old default, so it shows as not set: picking AUD is then a
+  // real pick. Nothing is written until they pick; saving without touching it leaves the stored value as it is.
+  const unmarkedAud = deviceOnly && profile.baseCurrency === 'AUD' && !profile.baseCurrencyChosen;
+  const shownCurrency = unmarkedAud ? '' : deviceOnly || touched.current.has('baseCurrency') || /^[A-Z]{3}$/.test(savedCurrency) ? profile.baseCurrency : '';
 
   // Until the account has answered, "Not set" would be a claim nobody has checked.
   const currencyWord = savedCurrency === 'unreadable' ? 'Could not be read' : (isSupabaseConfigured() && signedIn === null) || savedCurrency === 'reading' ? 'Reading...' : 'Not set';
@@ -435,7 +447,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                   onChange={(event) => {
                     if (!event.target.value) return;
                     touched.current.add('baseCurrency');
-                    setProfile({ ...profile, baseCurrency: event.target.value });
+                    setProfile({ ...profile, baseCurrency: event.target.value, baseCurrencyChosen: true });
                   }}
                 >
                   {shownCurrency === '' ? <option value="" disabled className="bg-panel">{currencyWord}</option> : null}
@@ -519,7 +531,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
             </li>
 
             <li>
-              <details className="group" open={!effectiveHosted || undefined}>
+              <details id={OWN_KEY_ID} className="group" open={!effectiveHosted || linkedOpen || undefined}>
                 <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
                   <IconTile icon={KeyRound} group="desk" row />
                   <span className="min-w-0 flex-1">
@@ -634,8 +646,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 {PROVIDER_META[ai.provider].group === 'hosted'
                   ? aiHosting.openaiKeyNote
                   : PROVIDER_META[ai.provider].group === 'free'
-                    ? `Free open model - grab a free key from ${PROVIDER_META[ai.provider].keyHost} (no card needed). It stays in this browser, only ever sent to the provider.`
-                    : `Your key stays in this browser and is only used for ${PROVIDER_META[ai.provider].label} requests - never committed or stored by Lyra.`}
+                    ? `Free open model - grab a free key from ${PROVIDER_META[ai.provider].keyHost} (no card needed). It's saved only in this browser and sent with each question.`
+                    : `It's saved only in this browser and sent with each question, and only used for ${PROVIDER_META[ai.provider].label} requests.`}
               </p>
 
                 </div>

@@ -53,7 +53,7 @@ export function MemoryPanel({ signedIn, solo }: { signedIn: boolean; solo: boole
                 <li key={fact.id} className="flex items-center justify-between gap-2 py-1.5">
                   <span className="min-w-0">
                     <span className="block break-words text-sm text-ink-title">{fact.fact}</span>
-                    <span className="block text-[11px] text-ink-3">{memoryLine(fact)}</span>
+                    <span className="block text-xs text-ink-3">{memoryLine(fact)}</span>
                   </span>
                   <button type="button" disabled={busy} onClick={() => void write({ id: fact.id })} aria-label={`Forget: ${fact.fact}`} className={`${button} shrink-0 border-line text-negative`}>
                     Forget

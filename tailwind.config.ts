@@ -94,7 +94,8 @@ const config: Config = {
       // target it is used for. Sizes only: `spacing` would also move offsets and indents.
       height: { 11: '44px' },
       width: { 11: '44px' },
-      minHeight: { 11: '44px' },
+      // The 28px a mouse gets (min-h-7) is 26.25px at this root, for the same reason; sizes only.
+      minHeight: { 7: '28px', 11: '44px' },
       minWidth: { 11: '44px' },
       // The lesson win card's medal pops once, as learn-lesson.html draws its first 0.6s; under reduced
       // motion it is still (`motion-reduce:animate-none`).

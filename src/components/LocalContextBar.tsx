@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, MapPin, Sun, type LucideIcon } from 'lucide-react';
 
-interface LocalContext {
+export interface LocalContext {
   city?: string;
   tempCurrent?: number;
   unit?: 'C' | 'F';
@@ -11,7 +11,7 @@ interface LocalContext {
 }
 
 // WMO weather codes (Open-Meteo) -> a representative icon.
-function weatherIcon(code?: number): LucideIcon {
+export function weatherIcon(code?: number): LucideIcon {
   if (code == null) return Cloud;
   if (code === 0) return Sun;
   if (code <= 3) return Cloud;
@@ -39,7 +39,8 @@ function cityFromTimezone(): string {
  * always shows). Weather is a best-effort Open-Meteo lookup (geocode the city -> current
  * conditions; both keyless and CORS-friendly). If weather fails, date + city still show.
  */
-export function LocalContextBar() {
+/** The device clock, the city from the device time zone and the weather from Open-Meteo, read in the browser. */
+export function useLocalContext(): { now: Date | null; ctx: LocalContext } {
   const [now, setNow] = useState<Date | null>(null);
   const [ctx, setCtx] = useState<LocalContext>({});
 
@@ -74,6 +75,11 @@ export function LocalContextBar() {
     };
   }, []);
 
+  return { now, ctx };
+}
+
+export function LocalContextBar() {
+  const { now, ctx } = useLocalContext();
   // Reserve height pre-mount so the row never jumps (and SSR/first paint match).
   if (!now) return <div className="h-11" aria-hidden />;
 

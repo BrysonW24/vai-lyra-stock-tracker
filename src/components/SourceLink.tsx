@@ -37,7 +37,7 @@ export function SourceLink({ name, href, readAt, className = '' }: SourceLinkPro
       <span className="text-ink-3">-&nbsp;read <LocalTime iso={readAt} /></span>
     </>
   ) : null;
-  const base = `inline-flex min-h-[44px] items-center gap-1.5 rounded-cell px-2 text-[11px] leading-snug ${className}`;
+  const base = `inline-flex min-h-[44px] items-center gap-1.5 rounded-cell px-2 text-xs leading-snug ${className}`;
   if (!url) {
     return (
       <span className={`${base} text-ink-3`} data-source-link="none">
