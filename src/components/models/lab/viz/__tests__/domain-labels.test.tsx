@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { DomainProfileBars } from '../DomainProfileBars';
+import { RiskGateSummary } from '../RiskGateSummary';
 import type { EWDomain } from '@/lib/emerging-winner/types';
 import type { LabResult } from '@/lib/models/lab';
 
@@ -31,5 +32,23 @@ describe('Average domain profile names', () => {
     expect(screen.getByText('80')).toBeTruthy();
     expect(screen.getAllByText('2/2').length).toBe(1);
     expect(screen.getAllByText('0/2').length).toBe(1);
+  });
+
+  it('shows every Risk gates name whole, at 12px, with a 12px legend', () => {
+    const gated = (symbol: string) =>
+      ({
+        symbol,
+        ew: {
+          domains,
+          risk: { gates: [{ key: 'manipulation', label: 'Manipulation / promotion', verdict: 'pass', reason: '' }] },
+        },
+      }) as unknown as LabResult;
+    const { container } = render(<RiskGateSummary results={[gated('AAA')]} />);
+    for (const label of Array.from(container.querySelectorAll('span.break-words'))) {
+      expect(Array.from(label.classList)).not.toContain('truncate');
+      expect(Array.from(label.classList)).toContain('text-small');
+    }
+    expect(container.querySelector('span.break-words')).not.toBeNull();
+    expect(screen.getByText('pass').closest('.text-small')).not.toBeNull();
   });
 });

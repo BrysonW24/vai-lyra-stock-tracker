@@ -37,9 +37,10 @@ export function RiskGateSummary({ results }: { results: LabResult[] }) {
       {list.map((g) => {
         const total = SEG.reduce((s, seg) => s + (g.counts[seg.key] ?? 0), 0) || 1;
         return (
-          <div key={g.label} className="flex items-center gap-2">
-            <span className="w-24 shrink-0 truncate text-[11px] text-ink-2">{g.label}</span>
-            <div className="flex h-2.5 flex-1 overflow-hidden rounded-full bg-ink/[0.04]">
+          // The gate's name sits on its own line so a long one ("Manipulation / ...") wraps instead of being cut.
+          <div key={g.label}>
+            <span className="block break-words text-small text-ink-2">{g.label}</span>
+            <div className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-ink/[0.04]">
               {SEG.map((seg) => {
                 const c = g.counts[seg.key] ?? 0;
                 if (!c) return null;
@@ -49,7 +50,7 @@ export function RiskGateSummary({ results }: { results: LabResult[] }) {
           </div>
         );
       })}
-      <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-[10px] text-ink-3">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-small text-ink-3">
         {SEG.map((seg) => (
           <span key={seg.key} className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: seg.color }} /> {seg.label}
