@@ -26,7 +26,7 @@ export function StatTile(props: StatTileProps) {
   const { eyebrow, sub, tone, loading = false } = props;
   return (
     <div className="terminal-panel flex min-w-0 flex-col rounded-cell px-3 py-2.5" aria-busy={loading || undefined}>
-      <p className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.04em] text-ink-3">{eyebrow}</p>
+      <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.04em] text-ink-3">{eyebrow}</p>
       <div className="mt-0.5 min-h-7">
         {loading ? (
           <>

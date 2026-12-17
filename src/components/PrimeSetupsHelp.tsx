@@ -54,14 +54,14 @@ export function PrimeSetupsHelp() {
 
         {/* Agreement meter diagram */}
         <div className="rounded-cell border border-line-strong bg-panel p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">The agreement meter</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">The agreement meter</p>
           <div className="flex items-center gap-1">
             {[1, 2, 3, 4].map((n) => (
               <div key={n} className="h-2.5 flex-1 rounded-full bg-gradient-to-r from-blue-deep to-positive" />
             ))}
             <span className="ml-2 font-mono text-[12px] font-semibold text-positive">4/4</span>
           </div>
-          <div className="mt-2 flex justify-between font-mono text-[9px] text-ink-3">
+          <div className="mt-2 flex justify-between font-mono text-xs text-ink-3">
             <span><span className="text-positive">4/4</span> all agree</span>
             <span><span className="text-accent">2-3</span> partial</span>
             <span><span className="text-negative">0-1</span> little</span>
@@ -70,7 +70,7 @@ export function PrimeSetupsHelp() {
 
         {/* The four checks */}
         <div className="space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">The four checks</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">The four checks</p>
           {CONDITIONS.map((c, i) => (
             <div key={c.label} className="flex items-start gap-2 rounded-cell border border-line bg-panel p-2.5">
               <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-cell border border-positive/40 bg-positive-tint text-positive">
@@ -79,9 +79,9 @@ export function PrimeSetupsHelp() {
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-ink">
                   <span>{i + 1}. {c.label}</span>
-                  <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-mono text-[9px] text-ink-2">{c.rule}</span>
+                  <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-mono text-xs text-ink-2">{c.rule}</span>
                 </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{c.why}</p>
+                <p className="mt-0.5 text-xs leading-snug text-ink-2">{c.why}</p>
               </div>
             </div>
           ))}
@@ -89,22 +89,22 @@ export function PrimeSetupsHelp() {
 
         {/* Tiers */}
         <div className="space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">How a name gets tagged</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">How a name gets tagged</p>
           <div className="rounded-cell border border-positive/40 bg-positive-tint p-2.5">
-            <p className="text-[11px] font-semibold text-positive">Prime - worth a look now</p>
-            <p className="mt-0.5 text-[11px] leading-snug text-ink-title">
+            <p className="text-xs font-semibold text-positive">Prime - worth a look now</p>
+            <p className="mt-0.5 text-xs leading-snug text-ink-title">
               The engine already flagged a strong setup AND at least 2 of the 4 checks agree. Structure and momentum line up.
             </p>
           </div>
           <div className="rounded-cell border border-accent-border bg-accent-tint p-2.5">
-            <p className="text-[11px] font-semibold text-accent">Watch - closing in</p>
-            <p className="mt-0.5 text-[11px] leading-snug text-ink-title">
+            <p className="text-xs font-semibold text-accent">Watch - closing in</p>
+            <p className="mt-0.5 text-xs leading-snug text-ink-title">
               Not prime yet but heading there - a rising mid-score, a gaining watchlist name, or an early oversold turn.
             </p>
           </div>
         </div>
 
-        <p className="rounded-cell border border-line-strong bg-panel p-2.5 font-mono text-[10px] leading-snug text-ink-3">
+        <p className="rounded-cell border border-line-strong bg-panel p-2.5 font-mono text-xs leading-snug text-ink-3">
           Every check is read straight off the deterministic backend signal. Lyra flags structure + momentum - it never
           tells you to buy or sell. Research only.
         </p>

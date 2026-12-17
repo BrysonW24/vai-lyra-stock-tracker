@@ -85,8 +85,8 @@ export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; so
   return (
     <section className="terminal-panel flex flex-col gap-3 rounded-panel p-4">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{daily ? 'Since the previous day' : 'Since last scan'}</p>
-        <p className="mt-1 text-[11px] leading-snug text-ink-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">{daily ? 'Since the previous day' : 'Since last scan'}</p>
+        <p className="mt-1 text-xs leading-snug text-ink-2">
           {signal.sample
             ? SAMPLE_READ_NOTE
             : daily
@@ -109,7 +109,7 @@ export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; so
         <DeltaRow label="MACD histogram" prev={signal.macdHistogram - signal.histDelta} now={signal.macdHistogram} delta={signal.histDelta} digits={2} />
       </div>
 
-      <p className="mt-auto border-t border-line pt-2 text-[10px] leading-snug text-ink-dim">
+      <p className="mt-auto border-t border-line pt-2 text-xs leading-snug text-ink-dim">
         Only these two {daily ? 'days' : 'scans'} are measured. Lyra shows no invented steps between them - if intraday history
         is not recorded, it is not drawn.
       </p>
