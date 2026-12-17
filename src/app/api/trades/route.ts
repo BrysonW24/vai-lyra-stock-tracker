@@ -103,6 +103,13 @@ export async function POST(request: NextRequest) {
     const user = userData.user;
     if (!user) return unauthenticated();
 
+    // Cash is held in the saved currency, and the database reads a missing one as US dollars: so with none
+    // saved the trade is declined here, never logged against cash in a currency the reader did not choose.
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('base_currency').eq('id', user.id).maybeSingle();
+    if (!profileError && !profile?.base_currency) {
+      return NextResponse.json({ ok: false, code: 'currency_not_set', error: "Your currency isn't set, so this trade was not logged (set it in Your money at /onboarding?beat=capital&only=1)." }, { status: 409 });
+    }
+
     const body = (await request.json()) as LogTradeRequest;
     if (body.side !== 'buy') return NextResponse.json({ ok: false, error: 'Only buy trade logging is enabled in this beta.' }, { status: 400 });
 

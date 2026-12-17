@@ -892,7 +892,7 @@ export async function getDashboardData(history?: DashboardPriceHistory): Promise
       generatedFrom: 'supabase',
       mode: 'supabase',
       fx,
-      baseCurrency: constraints?.baseCurrency ?? undefined,
+      baseCurrency: constraints ? (constraints.baseCurrency ?? null) : undefined,
       cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,
       latestRun,
       signals: liveSignals,

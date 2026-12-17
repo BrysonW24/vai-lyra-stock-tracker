@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+/**
+ * Advanced as account-advanced.html draws it: Device lock as a row that opens a sheet with the same
+ * PIN fields and checks, the scan list row, and a Help card with the tour and the release notes.
+ */
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+import { TOUR_REPLAY_KEY } from '@/components/ProductTour';
+import { APP_VERSION } from '@/lib/version';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, replace() {}, refresh() {} }), usePathname: () => '/account/advanced', useSearchParams: () => new URLSearchParams() }));
+
+beforeEach(() => {
+  installMemoryStorage();
+});
+
+afterEach(() => cleanup());
+
+async function page() {
+  const { AccountSettings } = await import('@/components/AccountSettings');
+  render(<AccountSettings section="advanced" />);
+}
+
+describe('Advanced layout', () => {
+  it('lists Device lock with its state, the scan list, and the Help rows', async () => {
+    await page();
+    const lock = screen.getByRole('button', { name: 'Device lock' });
+    const described = (lock.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
+    expect(described).toEqual(['Off', 'A light lock for this browser only.']);
+    expect(screen.getByRole('link', { name: 'Scan list and strategy rules' }).getAttribute('href')).toBe('/settings');
+    const help = screen.getByRole('region', { name: 'Help' });
+    expect(within(help).getByRole('link', { name: 'How Lyra works' }).getAttribute('href')).toBe('/account/how-it-works');
+    expect(within(help).getByRole('link', { name: new RegExp(`^What's new\\s*${APP_VERSION.replace(/\./g, '\\.')}$`) }).getAttribute('href')).toBe('/whats-new');
+    expect(within(help).getByRole('link', { name: 'Take the tour' }).getAttribute('href')).toBe('/');
+  });
+
+  it('keeps the PIN checks in the sheet, and turns the lock on', async () => {
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'Device lock' }));
+    const sheet = screen.getByRole('dialog', { name: 'Device lock' });
+    expect(sheet.textContent).toContain('Not account-level security.');
+    // The forgotten-PIN warning is in sight above Enable with nothing opened, never behind More.
+    const warning = within(sheet).getByText('If you forget it, you can reset from the lock screen.');
+    expect(warning.closest('details')).toBeNull();
+    expect(within(sheet).getByText('That clears local data, it does not recover the PIN.').closest('details')).toBeNull();
+    expect(warning.compareDocumentPosition(within(sheet).getByRole('button', { name: 'Enable PIN lock' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(within(sheet).getByLabelText('Set PIN'), { target: { value: '1234' } });
+    fireEvent.change(within(sheet).getByLabelText('Confirm PIN'), { target: { value: '1235' } });
+    await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Enable PIN lock' })));
+    expect(within(sheet).getByRole('alert').textContent).toBe('PINs do not match.');
+    fireEvent.change(within(sheet).getByLabelText('Confirm PIN'), { target: { value: '1234' } });
+    await act(async () => fireEvent.click(within(sheet).getByRole('button', { name: 'Enable PIN lock' })));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Local lock enabled.');
+    const lock = screen.getByRole('button', { name: 'Device lock' });
+    expect(document.getElementById((lock.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe('On');
+  });
+
+  it('takes the tour the way the account menu does', async () => {
+    await page();
+    fireEvent.click(screen.getByRole('link', { name: 'Take the tour' }));
+    expect(window.localStorage.getItem(TOUR_REPLAY_KEY)).toBe('true');
+  });
+});

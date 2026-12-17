@@ -221,3 +221,23 @@ it('keeps the typed decimal and refuses unfinished optional numbers before copyi
   expect(stop.getAttribute('aria-invalid')).toBeNull();
   expect(copy.disabled).toBe(false);
 });
+
+describe('a name whose currency Lyra cannot tell', () => {
+  const typeName = (name: string) => {
+    const box = screen.getByPlaceholderText('Ticker or company');
+    fireEvent.change(box, { target: { value: name } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+  };
+
+  it('is never priced as the reader\'s currency: a typed VOD.L leaves the entry blank', () => {
+    card({ baseCurrency: 'USD' });
+    typeName('VOD.L');
+    expect((screen.getByLabelText(/^Price you would buy at/) as HTMLInputElement).value).toBe('');
+  });
+
+  it('with no saved currency, an ASX name is read as AUD and the entry says so', () => {
+    card({ baseCurrency: null });
+    typeName('BHP.AX');
+    expect(screen.getByLabelText(/^Price you would buy at/).getAttribute('placeholder')).toContain('AUD');
+  });
+});

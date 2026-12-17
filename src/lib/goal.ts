@@ -1,4 +1,4 @@
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent } from '@/lib/format';
 /**
  * Goal engine - turns the user's capital, contributions and holdings into a single, visible
  * "where am I against my goal" read. This is the spine of the goal-oriented experience: the app
@@ -29,7 +29,7 @@ export interface GoalInput {
   noReturn?: string;
   /** The return counts a holding whose splits could not be read. */
   returnDoubted?: boolean;
-  /** The currency every amount is written in (the base currency). Defaults to USD. */
+  /** The currency every amount is written in (the base currency). With none given the amounts are plain numbers. */
   currency?: string;
   /** Recurring monthly top-up, if any - drives the pace-to-target estimate. */
   monthlyContribution?: number | null;
@@ -93,7 +93,7 @@ export function nextMilestone(value: number): { from: number; to: number } {
  * `fromAnchor` still records the previous milestone for context, but no longer scales the bar.
  */
 export function computeGoalProgress(input: GoalInput): GoalProgress {
-  const fmt = (n: number) => formatCurrency(n, input.currency ?? 'USD');
+  const fmt = (n: number) => (input.currency ? formatCurrency(n, input.currency) : formatNumber(n));
   const equity = Math.max(0, Number.isFinite(input.equity) ? input.equity : 0);
   const investedBasis = Math.max(0, Number.isFinite(input.investedBasis) ? input.investedBasis : 0);
   const monthly = Math.max(0, Number(input.monthlyContribution) || 0);

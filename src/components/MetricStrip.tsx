@@ -157,7 +157,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'portfolio',
       icon: BriefcaseBusiness,
       faces: [
-        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? SPLITS_UNREAD : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : tileWords(book.noGain), tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
+        { label: book.note && book.currency ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? SPLITS_UNREAD : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : tileWords(book.noGain), tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
         // While any split is unchecked the ranking may be wrong, so no holding is named.
         unchecked
           ? { label: 'Largest', value: '-', detail: unchecked === 'pending' ? 'Reading splits' : SPLITS_UNREAD, tone: 'text-ink-3' }
