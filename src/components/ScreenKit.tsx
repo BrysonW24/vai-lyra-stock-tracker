@@ -25,14 +25,22 @@ type ActionProps = {
   block?: boolean;
   className?: string;
 } & (
-  | { href: string; onClick?: never; type?: never; disabled?: never }
-  | { href?: never; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }
+  /** `external`: another site, opened in a new tab so the app (and the iOS shell) stays where it was. */
+  | { href: string; external?: boolean; onClick?: never; type?: never; disabled?: never }
+  | { href?: never; external?: never; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }
 );
 
 /** The one button style: a screen has one primary (the Lyra gradient) at most, and anything else is quiet. */
-export function Action({ children, quiet = false, wide = false, block = false, className = '', href, onClick, type = 'button', disabled }: ActionProps) {
+export function Action({ children, quiet = false, wide = false, block = false, className = '', href, external = false, onClick, type = 'button', disabled }: ActionProps) {
   const size = block ? 'flex w-full min-h-[52px]' : wide ? 'inline-flex w-full min-h-11' : 'inline-flex min-h-11';
   const look = `${BUTTON} ${size} ${quiet ? QUIET : PRIMARY} ${className}`;
+  if (href && external) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={look}>
+        {children}
+      </a>
+    );
+  }
   return href ? (
     <Link href={href} className={look}>
       {children}

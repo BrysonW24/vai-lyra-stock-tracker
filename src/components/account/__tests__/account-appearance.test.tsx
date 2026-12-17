@@ -97,6 +97,24 @@ describe("Account > Appearance", () => {
     expect(refresh).toHaveBeenCalledTimes(2);
   });
 
+  it("presses Dark, and not Light, for a reader who saved Dark", () => {
+    window.localStorage.setItem(THEME_KEY, "dark");
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    const theme = screen.getByRole("group", { name: "Theme" });
+    const pressed = (name: string) =>
+      within(theme).getByRole("button", { name }).getAttribute("aria-pressed");
+    expect(pressed("Dark")).toBe("true");
+    expect(pressed("Light")).toBe("false");
+  });
+
+  it("says Short menu works in Simple view", () => {
+    render(<AppearanceSettings viewMode="simple" shortNav={false} />);
+    expect(
+      screen.getByRole("switch", { name: "Short menu" }).closest("li")
+        ?.textContent,
+    ).toContain("Fewer tabs at the bottom, in Simple view");
+  });
+
   it("reads the saved view and short menu from the page", async () => {
     render(<AppearanceSettings viewMode="full" shortNav />);
     expect(

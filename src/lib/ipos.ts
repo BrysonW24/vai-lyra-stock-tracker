@@ -31,7 +31,8 @@ export type IpoCategory =
    *  rendered honestly as 'Not categorised', never defaulted to Software (2026-08-14). */
   | 'uncategorised';
 
-export type IpoStatus = 'upcoming' | 'priced' | 'recent';
+/** 'unconfirmed': its date has passed and the provider never said it priced or listed, so Lyra cannot call it listed. */
+export type IpoStatus = 'upcoming' | 'priced' | 'recent' | 'unconfirmed';
 
 export interface IpoKeyPerson {
   name: string;
@@ -94,11 +95,45 @@ function round2(n: number): number {
  * Derives a bear/base/bull range from the reference price, nudged by revenue
  * growth and profitability. Pure function - same input always yields same output.
  */
+/** A figure in US$ millions written the way the revenue line is: $3.3B from a thousand up, $850M below, a minus sign for a loss. */
+export function usdMillionsWords(usdM: number): string {
+  if (!Number.isFinite(usdM)) return '-';
+  const n = Math.abs(usdM);
+  const whole = Math.round(n);
+  // Round first, then pick the unit: 999.6 is $1.0B, not "$1000M"; and -0.4 is $0M, not "-$0M".
+  if (whole >= 1000) return `${usdM < 0 ? '-' : ''}$${(n / 1000).toFixed(1)}B`;
+  return `${usdM < 0 && whole > 0 ? '-' : ''}$${whole}M`;
+}
+
+/** True when at least one real figure (revenue, its growth, or whether it is profitable) is known to base a scenario on. */
+export function hasFiguresForScenario(s: Pick<IpoSeed, 'revenueTtmUsdM' | 'revenueGrowthPct' | 'profitable'>): boolean {
+  return (Number.isFinite(s.revenueTtmUsdM ?? Number.NaN) && (s.revenueTtmUsdM ?? 0) > 0) || Number.isFinite(s.revenueGrowthPct ?? Number.NaN) || typeof s.profitable === 'boolean';
+}
+
+/** Why a listing has no scenario: no price to start from, or no figures to base cases on. */
+export function noScenarioWords(ipo: Pick<IpoSeed, 'currentPrice' | 'offerPrice' | 'revenueTtmUsdM' | 'revenueGrowthPct' | 'profitable'>): string {
+  const ref = ipo.currentPrice ?? ipo.offerPrice;
+  if (!Number.isFinite(ref) || ref <= 0) return 'This listing has no tracked reference price yet, so no bear, base or bull range is modelled.';
+  return hasFiguresForScenario(ipo)
+    ? 'No bear, base or bull range is modelled.'
+    : 'Lyra has no revenue, growth or profit figures for this listing, so it has nothing to base bear, base or bull cases on.';
+}
+
+/** Said beside the three prices: what they are, in one sentence. */
+export const SCENARIO_BAND_WORDS = [
+  'A fixed band around the offer price, moved a little by growth and profit.',
+  'Not a forecast.',
+].join(' ');
+
 function buildEstimate(s: IpoSeed): IpoModelEstimate | undefined {
   const ref = s.currentPrice ?? s.offerPrice;
   // No reference price -> no scenario: seeding from 0/NaN produced a $0.00 bear/base/
   // bull range presented as research (2026-08-14 audit).
   if (!Number.isFinite(ref) || ref <= 0) return undefined;
+  // The range is a fixed band around the reference price (bear about -22%, bull about +25%, moved a little by growth and
+  // profit). With no revenue, growth or profit known there is nothing to move it, so the "cases" would only be the offer price
+  // with the same percentages on it: a blank-cheque company with every figure n/a got $7.80 / $10.00 / $12.50 that way. No cases then.
+  if (!hasFiguresForScenario(s)) return undefined;
   const growthPct = s.revenueGrowthPct ?? 0;
   const g = Math.max(-0.3, Math.min(0.6, growthPct / 100));
   // Profit unknown (null) is no adjustment and no sentence: only a measured true or false moves the range.
@@ -143,13 +178,19 @@ export function hydrateIpoSeed(seed: IpoSeed): IpoCompany {
 
 /**
  * Status derived from the calendar, not the (possibly stale) stored field: an IPO
- * whose date has passed can no longer be "upcoming" - without a live tape we can only
- * say it has traded, so it becomes "recent". Stored "priced"/"recent" pass through.
+ * whose date has passed can no longer be "upcoming", but a date passing is not proof it listed:
+ * it becomes "unconfirmed" (the page says "Expected <date>, not confirmed"). Only the provider
+ * saying so (stored "recent") is a listing. Stored "priced"/"recent" pass through.
  * Pure so both the static seed and the live table get the same treatment.
  */
 export function effectiveIpoStatus(ipo: Pick<IpoCompany, 'status' | 'ipoDate'>, now: Date): IpoStatus {
-  if (ipo.status === 'upcoming' && ipo.ipoDate < todayHere(now)) return 'recent';
+  if (ipo.status === 'upcoming' && ipo.ipoDate < todayHere(now)) return 'unconfirmed';
   return ipo.status;
+}
+
+/** The word a reader sees for a status. 'unconfirmed' is stored as such and shown as "Not confirmed". */
+export function ipoStatusLabel(status: IpoStatus): string {
+  return status === 'unconfirmed' ? 'Not confirmed' : status;
 }
 
 /** Apply effectiveIpoStatus across a set so tiles, filters and rows all agree. */
@@ -231,6 +272,7 @@ export function ipoStatusClass(status: IpoStatus): string {
     upcoming: 'border-[#3b5bdb] bg-[#0d1530] text-[#8aa2ff]',
     priced: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
     recent: 'border-[#1d7f55] bg-[#0d251b] text-[#43d18b]',
+    unconfirmed: 'border-line-strong bg-panel text-ink-3',
   };
   return classes[status];
 }

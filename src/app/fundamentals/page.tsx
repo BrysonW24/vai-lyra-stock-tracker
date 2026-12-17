@@ -15,5 +15,5 @@ export default async function FundamentalsPage() {
   if (board.pending) after(() => readSecFundamentals({ budgetMs: 40_000 }));
   const nothing = board.rows.every((row) => row.state === 'failed');
 
-  return <AppShell data={data}>{nothing ? <><PageHeader title="Company figures" /><DataUnavailable what="company fundamentals" /></> : <SecFundamentalsView rows={board.rows} />}</AppShell>;
+  return <AppShell data={data}>{nothing ? <><PageHeader title="Company figures" sub="Latest annual figures, as filed" /><DataUnavailable what="company fundamentals" /></> : <SecFundamentalsView rows={board.rows} />}</AppShell>;
 }

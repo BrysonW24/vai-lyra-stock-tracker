@@ -5,6 +5,7 @@
  * (scaling/crowded) names. Pure read of the deterministic engine; best-effort (nulls on any miss).
  */
 import { getDashboardData } from '@/lib/data';
+import { getStoredFundMoves } from '@/lib/investor-filings';
 import { backingFor, buildLifecycleCandidates, type LifecycleStage } from '@/lib/small-cap-lifecycle';
 
 export interface StateAtAdd {
@@ -19,8 +20,9 @@ export async function stateAtAdd(symbol: string): Promise<StateAtAdd> {
     const data = await getDashboardData();
     const signal = data.signals.find((s) => s.symbol === sym);
     const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
-    const candidate = buildLifecycleCandidates(momentumBySymbol).find((c) => c.symbol === sym);
-    const backing = backingFor(sym);
+    const fundMoves = await getStoredFundMoves();
+    const candidate = buildLifecycleCandidates(momentumBySymbol, fundMoves).find((c) => c.symbol === sym);
+    const backing = backingFor(sym, undefined, fundMoves);
     return {
       signalScore: signal ? signal.score : null,
       lifecycleStage: candidate ? candidate.stage : null,

@@ -57,6 +57,7 @@ import { TelegramOffer } from '@/components/simple/TelegramOffer';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
+import { getStoredFundMoves } from '@/lib/investor-filings';
 import { getThemes } from '@/lib/world-radar';
 
 export const metadata = { title: { absolute: 'Home · Lyra' } };
@@ -73,7 +74,11 @@ const NEEDS_DASHBOARD = new Set([
  * few on by default, the rest one tap away in Customise. The order they are built in below is
  * the default order; which are on before the reader has chosen lives in `HOME_WIDGETS`.
  */
-export default async function OverviewPage() {
+// The argument itself is required: Next's generated PageProps check refuses an optional one (only tsc in the build sees it).
+export default async function OverviewPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+  // "/?goal=1" (the goal-pace action and the /goal reply on Telegram) asks for the goal panel, which
+  // is off by default: it is drawn first for this visit, and the reader's own layout is left alone.
+  const asked = (await searchParams)?.goal === '1' ? { id: 'goal-cockpit', missing: 'Your goal could not load' } : undefined;
   const soloMode = !(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -104,7 +109,7 @@ export default async function OverviewPage() {
   // asked for ("small caps that are taking advantage of that"). Derived from the same
   // deterministic lifecycle engine /small-caps uses, filtered, never re-scored here.
   const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
-  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24).filter((c) => c.backing.government);
+  const govBackedCaps = buildEmergenceShortlist(momentumBySymbol, 24, await getStoredFundMoves()).filter((c) => c.backing.government);
   // Themes ranked by their authored research scores, strongest first. These are analyst-set
   // in content/themes.jsonl (NOT engine-computed) - the copy says so, per the honesty audit.
   const allThemes = getThemes();
@@ -137,7 +142,8 @@ export default async function OverviewPage() {
     equity,
     riskComfort: constraints?.riskComfort ?? null,
     maxPositionPct: constraints?.maxPositionSizePct ?? null,
-    goalBehind: goal.pace === 'behind',
+    // Only a reader who can set a target is sent to the goal panel about it.
+    goalBehind: goal.pace === 'behind' && setupStatus.signedIn,
     direct,
   });
   // The owner's own direct calls are kept so how they turned out can be measured (rows 287, 288).
@@ -232,7 +238,7 @@ export default async function OverviewPage() {
     calmWidget('coming-up'),
     { id: 'alerts', node: user && !soloMode ? <SimpleAlerts alerts={account.alerts} data={data} /> : null },
     { id: 'au-tape', node: <MacroContextStrip data={macroContext} /> },
-    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
+    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} noTarget={setupStatus.signedIn ? undefined : 'signed-out'} isEmptyState={cockpitEmpty} noHoldings={data.portfolio.length === 0} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
@@ -432,10 +438,11 @@ export default async function OverviewPage() {
             sourceData={data}
             market={marketContext}
             sections={availableSections}
+            asked={asked}
             {...header}
           />
         ) : (
-          <CommandLayout sections={availableSections} {...header} />
+          <CommandLayout sections={availableSections} asked={asked} {...header} />
         )}
 
         <HomeFootLink data={data} />

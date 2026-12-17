@@ -44,6 +44,17 @@ describe('Message times layout', () => {
     expect(Boolean(screen.queryByLabelText('Until'))).toBe(!on);
   });
 
+  // Lyra-comms, 17 Dec: name the saved Until time, not "morning", and say the scheduled reads still come.
+  it('says alerts wait until the saved Until time, and that scheduled summaries still arrive', async () => {
+    render(<SchedulePicker />);
+    const quiet = await screen.findByRole('switch', { name: 'Quiet hours' });
+    if (quiet.getAttribute('aria-checked') !== 'true') fireEvent.click(quiet);
+    fireEvent.change(screen.getByLabelText('Until'), { target: { value: '06:30' } });
+    expect(screen.getByText('Alerts wait until 6:30am')).toBeTruthy();
+    expect(screen.queryByText(/until morning/)).toBeNull();
+    expect(screen.getByText('Scheduled summaries still arrive in these hours.')).toBeTruthy();
+  });
+
   it('keeps Why Saturday behind a link in the muted line, which names the time zone', async () => {
     render(<SchedulePicker />);
     const zone = await screen.findByTestId('schedule-zone');

@@ -1,7 +1,7 @@
 import { AppShell } from '@/components/AppShell';
 import { ModelLab } from '@/components/models/ModelLab';
 import { getDashboardData } from '@/lib/data';
-import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
+import { loadEmergingWinnerQueue, queueForLab } from '@/lib/emerging-winner/load';
 
 export const metadata = {
   title: 'AI models',
@@ -15,7 +15,8 @@ export default async function ModelsPage() {
   const [data, ew] = await Promise.all([getDashboardData(), loadEmergingWinnerQueue()]);
   return (
     <AppShell data={data}>
-      <ModelLab data={data} ew={ew} />
+      {/* No finished run to show: the lab runs on the illustrative set, which it labels as such. */}
+      <ModelLab data={data} ew={queueForLab(ew)} />
     </AppShell>
   );
 }
