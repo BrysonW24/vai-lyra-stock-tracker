@@ -1,8 +1,0 @@
-{
-  "title": "Ask Lyra reads Lyra's calendar",
-  "highlights": [
-    "Ask Lyra answers what is coming up from Lyra's stored calendar for the next 14 days: your held and watched names first, then the scanned names, then market-wide dates.",
-    "Each event says where it came from and the day it was read.",
-    "If the calendar could not be read, Ask Lyra says so, and an empty calendar only ever means nothing is on it in those 14 days."
-  ]
-}
