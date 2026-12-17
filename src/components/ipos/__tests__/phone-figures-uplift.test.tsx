@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getIpos } from '@/lib/ipos';
+import { writtenDay } from '@/lib/written-day';
 
 afterEach(cleanup);
 
@@ -78,7 +79,7 @@ describe('phone tabs: what is listed and what is not', () => {
     expect(screen.getByText('Nothing in the last 90 days')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show all 1' }));
     expect(cards(container)).toBe(1);
-    expect(container.textContent).toContain(daysAgo(200));
+    expect(container.textContent).toContain(writtenDay(daysAgo(200)));
   });
 
   it('names a best return only when it is a number', () => {
