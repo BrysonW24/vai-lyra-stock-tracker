@@ -30,9 +30,11 @@ describe('the schedule screen in Solo', () => {
     fireEvent.change(screen.getByLabelText('Morning'), { target: { value: '06:30' } });
     const [morningSaturday, eveningSaturday] = screen.getAllByRole('button', { name: 'Saturday' });
     expect([morningSaturday.getAttribute('aria-pressed'), eveningSaturday.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    // Behind "Why Saturday?" since account-schedule.html (17 Dec).
+    fireEvent.click(screen.getByRole('button', { name: 'Why Saturday?' }));
     expect(screen.getByText(/when Friday's US session is reported/)).toBeTruthy();
     fireEvent.click(eveningSaturday);
-    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved on this device only.', { selector: '[role="status"]' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Morning'), { target: { value: '' } });
     expect(screen.getByRole('status').textContent).toBe('');
@@ -71,7 +73,7 @@ it('displays the private Telegram schedule and only writes Sydney quiet hours', 
   expect(screen.getByText('8 am')).toBeTruthy();
   expect(screen.getByText('6 pm')).toBeTruthy();
   expect(screen.queryByLabelText('Morning')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Quiet hours saved.')).toBeTruthy();
   expect(updates).toHaveLength(1);
   expect(updates[0]).toContain('/api/notifications');
