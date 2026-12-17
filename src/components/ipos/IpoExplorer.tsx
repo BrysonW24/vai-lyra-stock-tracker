@@ -334,9 +334,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           />
         )}
         <Action quiet wide onClick={() => setSortOpen(true)}>
-          Sort
+          {categoryFilter === 'all' ? 'Sort' : `Sort, ${ipoCategoryLabel(categoryFilter)} only`}
         </Action>
-        <Sheet open={sortOpen} title="Sort by" onClose={() => setSortOpen(false)}>
+        <Sheet open={sortOpen} title="Sort and sector" onClose={() => setSortOpen(false)}>
           <ChoiceList
             label="Sort by"
             mark="check"
@@ -350,6 +350,15 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
               { value: 'revenueGrowthPct', label: 'Revenue growth' },
             ]}
           />
+          {/* The sector filter lives here on a phone, in the same sheet, instead of a second native menu in the list header. */}
+          <p className="pb-1 pt-3 text-xs uppercase tracking-[0.1em] text-ink-3">Sector</p>
+          <ChoiceList
+            label="Sector"
+            mark="check"
+            value={categoryFilter}
+            onChange={(next) => { setCategoryFilter(next as IpoCategory | 'all'); setSortOpen(false); }}
+            choices={categories.map((c) => ({ value: c, label: c === 'all' ? 'All sectors' : ipoCategoryLabel(c) }))}
+          />
         </Sheet>
       </div>
 
@@ -357,14 +366,16 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-body font-semibold text-ink">IPO calendar</h2>
+              {/* The page's own heading and the phone tabs already say what this is: the card heading is for the table. */}
+              <h2 className="text-body font-semibold text-ink max-md:hidden">IPO calendar</h2>
               {/* Mark the table heading too: a crop of its columns must not look like confirmed listings. */}
-              {source === 'sample' && all.length > 0 ? <ExampleChip /> : null}
+              {source === 'sample' && all.length > 0 ? <span className="max-md:hidden"><ExampleChip /></span> : null}
               {source === 'stale' ? <DataMark kind="stale" /> : null}
             </div>
             <p className="mt-1 font-mono text-xs text-ink-3">
               <span className="md:hidden">{phoneOrderWords}</span>
-              <span className="max-md:hidden">{tableOrderWords}</span> Tap a row for the dense detail drawer. Research only - not advice.{' '}
+              <span className="max-md:hidden">{tableOrderWords}</span>
+              <span className="max-md:hidden"> Tap a row for the dense detail drawer.</span> Research only - not advice.{' '}
               <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-3'}>
                 {source === 'live'
                   ? `Live calendar${updatedAt ? ` · synced ${updatedAt.slice(0, 10)}` : ''}`
@@ -383,7 +394,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:[@media(pointer:fine)]:h-7 sm:flex-none">
               {statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All status' : ipoStatusLabel(s)}</option>)}
             </select>
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:[@media(pointer:fine)]:h-7 sm:flex-none">
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:[@media(pointer:fine)]:h-7 sm:flex-none">
               {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'All sectors' : ipoCategoryLabel(c)}</option>)}
             </select>
             <select value={sortKey} onChange={(e) => { setSortKey(e.target.value as SortKey); clearHeadingSort(); }} className="max-md:hidden h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-xs text-ink-title outline-none sm:[@media(pointer:fine)]:h-7 sm:flex-none">
@@ -405,7 +416,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         <p className="hidden px-3 pb-2 text-xs text-ink-3 md:block xl:hidden">Revenue, growth, profit and sector are in each company&apos;s detail - select a row.</p>
 
         {/* Said once, so a wall of dashes is not a wall of questions: a dash is "no figure", never zero. */}
-        <p data-testid="dash-note" className="border-b border-line px-3 py-2 text-xs text-ink-3">
+        <p data-testid="dash-note" className="border-b border-line px-3 py-2 text-xs text-ink-3 max-md:hidden">
           A dash (-) means Lyra has no figure for it yet. It is not zero.
         </p>
         <div className="hidden overflow-x-auto md:block">
