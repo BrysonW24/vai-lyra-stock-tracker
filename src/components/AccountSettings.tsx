@@ -435,7 +435,7 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                   onChange={(event) => {
                     if (!event.target.value) return;
                     touched.current.add('baseCurrency');
-                    setProfile({ ...profile, baseCurrency: event.target.value });
+                    setProfile({ ...profile, baseCurrency: event.target.value, baseCurrencyChosen: true });
                   }}
                 >
                   {shownCurrency === '' ? <option value="" disabled className="bg-panel">{currencyWord}</option> : null}
