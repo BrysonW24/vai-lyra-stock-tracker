@@ -104,9 +104,55 @@ describe('Compare names', () => {
     expect(rows[1].querySelector('[data-mark="sample"]')).toBeNull();
   });
 
-  it('marks the score as a finished day\'s while the session is open', () => {
-    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 50, 40, { priceFinal: false, scoredThrough: '2026-12-16' }), signal('BBB', 60, 45)] }} />);
-    expect(screen.getByTestId('as-of-mark')).toBeTruthy();
+  it('marks each name whose session is open as a finished day\'s, in its own row', () => {
+    const open = { priceFinal: false, scoredThrough: '2026-12-16' };
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 50, 40, open), signal('BBB', 60, 45), signal('CCC', 70, 45, open)] }} />);
+    const rows = within(screen.getByRole('region', { name: 'Chosen names' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('[data-testid="as-of-mark"]') !== null)).toEqual([true, false, true]);
+  });
+
+  it('does not crash on a name with no score: it prints "-", sorts last and is left out of the score card', () => {
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', Number.NaN, 40), signal('BBB', 60, Number.NaN), signal('CCC', 70, 45)] }} />);
+    expect(columns()).toEqual(['CCC', 'BBB', 'AAA']);
+    const score = screen.getByRole('region', { name: 'Score' });
+    expect(within(score).getByText('Higher score')).toBeTruthy();
+    expect(within(score).getByText('CCC · CCC Corp')).toBeTruthy();
+    expect(within(score).getByText('AAA is not scored yet, so it is left out.')).toBeTruthy();
+    expect(screen.getByRole('table').textContent).not.toContain('NaN');
+    // Missing figures go last whichever way the names are sorted, and ties fall back to the ticker.
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Momentum (RSI)' }));
+    expect(columns()).toEqual(['CCC', 'AAA', 'BBB']);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Momentum (RSI)' }));
+    expect(columns()).toEqual(['AAA', 'CCC', 'BBB']);
+  });
+
+  it('says "Not scored yet." when no chosen name has a score', () => {
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', Number.NaN, 40), signal('BBB', Number.POSITIVE_INFINITY, 45)] }} />);
+    expect(within(screen.getByRole('region', { name: 'Score' })).getByText('Not scored yet.')).toBeTruthy();
+    expect(screen.getByRole('table').textContent).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('compares scores as printed, so 80.2 and 79.6 are the same score', () => {
+    render(<ComparisonLab data={{ ...data, signals: [signal('AAA', 80.2, 40), signal('BBB', 79.6, 45)] }} />);
+    const score = screen.getByRole('region', { name: 'Score' });
+    expect(within(score).getByText('Same score')).toBeTruthy();
+    expect(within(score).getByText('AAA and BBB')).toBeTruthy();
+    expect(columns()).toEqual(['AAA', 'BBB']);
+  });
+
+  it('refuses a seventh name out loud and leaves the six alone', () => {
+    const many = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG'].map((t, i) => signal(t, 10 + i, 40));
+    render(<ComparisonLab data={{ ...data, signals: many }} />);
+    for (const t of ['DDD', 'EEE', 'FFF']) {
+      fireEvent.change(screen.getByLabelText('Add a name'), { target: { value: t } });
+      fireEvent.click(screen.getByRole('button', { name: `Add ${t}` }));
+    }
+    expect(chosen()).toHaveLength(6);
+    fireEvent.change(screen.getByLabelText('Add a name'), { target: { value: 'GGG' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add GGG' }));
+    const notice = screen.getByText('Six at most.').closest('[role="status"]')!;
+    expect(notice.textContent!.replace(/\s+/g, ' ')).toContain('Remove one to add another.');
+    expect(chosen().map((row) => row.slice(0, 3))).toEqual(['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF']);
   });
 });
 

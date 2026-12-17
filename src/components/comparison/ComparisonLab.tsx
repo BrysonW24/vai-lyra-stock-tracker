@@ -23,17 +23,41 @@ import { formatNumber, formatSignedNumber, formatSignedPercent } from '@/lib/for
 type Tone = 'up' | 'down' | 'flat';
 const signedTone = (value: number): Tone => (value > 0 ? 'up' : value < 0 ? 'down' : 'flat');
 
-type Measure = { name: string; read: (s: SignalRow) => number; text: (s: SignalRow) => string; tone?: (s: SignalRow) => Tone };
+/** A figure the engine has not given (missing, NaN or infinite) prints as "-" and sorts last. */
+const known = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
+/** The score as the page prints it, so two names that both read 80 are the same score. */
+const shownScore = (s: SignalRow) => (known(s.score) ? Math.round(s.score) : null);
+
+type Measure = { name: string; read: (s: SignalRow) => number | null; format: (value: number) => string; signed?: boolean };
 
 const MEASURES: Measure[] = [
-  { name: 'Score', read: (s) => s.score, text: (s) => `${Math.round(s.score)}` },
-  { name: 'Change in score', read: (s) => s.scoreDelta, text: (s) => formatSignedNumber(s.scoreDelta, 0), tone: (s) => signedTone(s.scoreDelta) },
-  { name: 'Today', read: (s) => s.priceChange1d, text: (s) => formatSignedPercent(s.priceChange1d), tone: (s) => signedTone(s.priceChange1d) },
-  { name: 'Momentum (RSI)', read: (s) => s.rsi, text: (s) => formatNumber(s.rsi, 1) },
-  { name: 'Trend (MACD)', read: (s) => s.macdHistogram, text: (s) => formatSignedNumber(s.macdHistogram, 2), tone: (s) => signedTone(s.macdHistogram) },
-  { name: 'Volume vs usual', read: (s) => s.volumeRatio, text: (s) => `${formatNumber(s.volumeRatio, 2)}x` },
-  { name: 'Above 60-day low', read: (s) => s.distanceFromLow, text: (s) => `${formatNumber(s.distanceFromLow, 1)}%` },
+  { name: 'Score', read: shownScore, format: (v) => `${v}` },
+  { name: 'Change in score', read: (s) => s.scoreDelta, format: (v) => formatSignedNumber(v, 0), signed: true },
+  { name: 'Today', read: (s) => s.priceChange1d, format: (v) => formatSignedPercent(v), signed: true },
+  { name: 'Momentum (RSI)', read: (s) => s.rsi, format: (v) => formatNumber(v, 1) },
+  { name: 'Trend (MACD)', read: (s) => s.macdHistogram, format: (v) => formatSignedNumber(v, 2), signed: true },
+  { name: 'Volume vs usual', read: (s) => s.volumeRatio, format: (v) => `${formatNumber(v, 2)}x` },
+  { name: 'Above 60-day low', read: (s) => s.distanceFromLow, format: (v) => `${formatNumber(v, 1)}%` },
 ];
+
+const cell = (m: Measure, s: SignalRow): { text: string; tone?: Tone } => {
+  const value = m.read(s);
+  if (!known(value)) return { text: '-' };
+  return { text: m.format(value), tone: m.signed ? signedTone(value) : undefined };
+};
+
+/** Known figures in the chosen direction, missing ones last either way, ties by ticker. */
+function orderNames(names: SignalRow[], m: Measure, direction: 'ascending' | 'descending'): SignalRow[] {
+  return [...names].sort((a, b) => {
+    const x = m.read(a);
+    const y = m.read(b);
+    if (known(x) !== known(y)) return known(x) ? -1 : 1;
+    if (known(x) && known(y) && x !== y) return direction === 'descending' ? y - x : x - y;
+    return a.symbol.localeCompare(b.symbol);
+  });
+}
+
+const MOST = 6;
 
 type Sort = { measure: string; direction: 'ascending' | 'descending' };
 
@@ -52,6 +76,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   const [selected, setSelected] = useState<string[]>(defaults);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<Sort>({ measure: 'Score', direction: 'descending' });
+  const [full, setFull] = useState(false);
 
   // Start from the reader's own names when Lyra scans any of them.
   useEffect(() => {
@@ -62,17 +87,29 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
 
   const chosen = selected.map((t) => bySymbol.get(t)).filter((s): s is SignalRow => Boolean(s));
   const measure = MEASURES.find((m) => m.name === sort.measure) ?? MEASURES[0];
-  const ordered = [...chosen].sort((a, b) => (sort.direction === 'descending' ? measure.read(b) - measure.read(a) : measure.read(a) - measure.read(b)));
+  const ordered = orderNames(chosen, measure, sort.direction);
 
+  // At six, a seventh name is refused out loud; the list is left as the reader made it.
   const add = (symbol: string) => {
-    setSelected((prev) => (prev.includes(symbol) ? prev : [...prev, symbol].slice(-6)));
+    if (selected.includes(symbol)) return;
+    if (selected.length >= MOST) {
+      setFull(true);
+      return;
+    }
+    setSelected([...selected, symbol]);
     setSearch('');
   };
-  const remove = (symbol: string) => setSelected((prev) => prev.filter((t) => t !== symbol));
+  const remove = (symbol: string) => {
+    setFull(false);
+    setSelected((prev) => prev.filter((t) => t !== symbol));
+  };
   const usePortfolio = () => {
     const owned = portfolioNames();
     setPortfolioMissing(!owned.length);
-    if (owned.length > 0) setSelected(owned);
+    if (owned.length > 0) {
+      setFull(false);
+      setSelected(owned);
+    }
   };
   // First tap on a figure sorts high to low; a second tap on the same one turns it round.
   const sortBy = (name: string) =>
@@ -83,11 +120,10 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
     ? scanned.filter((s) => !selected.includes(s.symbol) && (s.symbol.toLowerCase().includes(query) || s.companyName.toLowerCase().includes(query))).slice(0, 8)
     : [];
   const about = (s: SignalRow) => [s.companyName, industry.get(s.symbol)].filter(Boolean).join(' · ');
-  const open = chosen.find((s) => s.priceFinal === false);
 
   return (
     <div className="space-y-[12px]">
-      <TextField label="Add a name" value={search} onChange={setSearch} placeholder="Any name in the scan" input={{ autoCapitalize: 'characters', autoComplete: 'off', enterKeyHint: 'search' }} />
+      <TextField label="Add a name" value={search} onChange={(next) => { setSearch(next); setFull(false); }} placeholder="Any name in the scan" input={{ autoCapitalize: 'characters', autoComplete: 'off', enterKeyHint: 'search' }} />
 
       {query ? (
         matches.length ? (
@@ -103,12 +139,14 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
         )
       ) : null}
 
+      {full ? <Notice headline="Six at most." lines={['Remove one to add another.']} /> : null}
+
       {portfolioMissing ? <Notice headline="No holdings match the latest scan." lines={['Your choice is unchanged.']} /> : null}
 
       {chosen.length ? (
         <ListCard label="Chosen names">
           {chosen.map((s) => (
-            <NameRow key={s.symbol} signal={s} about={about(s)} action="Remove" onAction={() => remove(s.symbol)} />
+            <NameRow key={s.symbol} signal={s} about={about(s)} action="Remove" onAction={() => remove(s.symbol)} asOf />
           ))}
         </ListCard>
       ) : null}
@@ -124,11 +162,10 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
             <CompareTable
               caption={`${ordered.map((s) => s.symbol).join(', ')} side by side, ordered by ${sort.measure.toLowerCase()}`}
               names={ordered.map((s) => s.symbol)}
-              rows={MEASURES.map((m) => ({ measure: m.name, values: ordered.map((s) => ({ text: m.text(s), tone: m.tone?.(s) })) }))}
+              rows={MEASURES.map((m) => ({ measure: m.name, values: ordered.map((s) => cell(m, s)) }))}
               sorted={sort}
               onSort={sortBy}
             />
-            {open ? <AsOfMark open scoredThrough={open.scoredThrough} className="block pb-[12px]" /> : null}
           </section>
         </>
       )}
@@ -141,17 +178,32 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
   );
 }
 
-/** The higher score among the chosen names, as the render's .fig; a tie names every name that holds it. */
+/**
+ * The higher score among the chosen names, as the render's .fig. Scores compare as printed (rounded), a
+ * tie names every name that holds it, and a name with no score is left out and said to be.
+ */
 function TopScore({ names }: { names: SignalRow[] }) {
-  const best = Math.max(...names.map((s) => s.score));
-  const leaders = names.filter((s) => s.score === best);
-  const label = leaders.length > 1 ? 'Same score' : names.length === 2 ? 'Higher score' : 'Highest score';
+  const scored = names.filter((s) => shownScore(s) !== null);
+  const unscored = names.filter((s) => shownScore(s) === null).map((s) => s.symbol);
+  if (!scored.length) return <p className="text-body font-semibold text-ink">Not scored yet.</p>;
+  const best = Math.max(...scored.map((s) => shownScore(s) as number));
+  const leaders = scored.filter((s) => shownScore(s) === best);
+  const label = leaders.length > 1 ? 'Same score' : scored.length === 2 ? 'Higher score' : scored.length === 1 ? 'Score' : 'Highest score';
   const note = leaders.length > 1 ? leaders.map((s) => s.symbol).join(' and ') : `${leaders[0].symbol} · ${leaders[0].companyName}`;
-  return <HeadlineFigure label={label} value={`${Math.round(best)}`} note={note} />;
+  return (
+    <>
+      <HeadlineFigure label={label} value={`${best}`} note={note} />
+      {unscored.length ? (
+        <p className="mt-[8px] text-xs text-ink-2">
+          {unscored.join(' and ')} {unscored.length > 1 ? 'are' : 'is'} not scored yet, so {unscored.length > 1 ? 'they are' : 'it is'} left out.
+        </p>
+      ) : null}
+    </>
+  );
 }
 
 /** A name in a list: logo, ticker, company and industry, and one word that acts (Add or Remove). */
-function NameRow({ signal, about, action, onAction }: { signal: SignalRow; about: string; action: 'Add' | 'Remove'; onAction: () => void }) {
+function NameRow({ signal, about, action, onAction, asOf = false }: { signal: SignalRow; about: string; action: 'Add' | 'Remove'; onAction: () => void; asOf?: boolean }) {
   return (
     <li className="flex min-h-[52px] items-center gap-[12px] border-b border-line py-[8px] last:border-b-0">
       <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={36} drawn />
@@ -161,6 +213,8 @@ function NameRow({ signal, about, action, onAction }: { signal: SignalRow; about
           {signal.sample === true ? <DataMark kind="sample" /> : null}
         </span>
         {about ? <span className="block break-words text-xs text-ink-3">{about}</span> : null}
+        {/* Each chosen name whose session is still open says its figures are a finished day's. */}
+        {asOf ? <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} className="block" /> : null}
       </span>
       <button
         type="button"
