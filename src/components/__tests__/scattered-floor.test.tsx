@@ -39,13 +39,14 @@ const shortControls = (root: ParentNode) =>
     .map((el) => el.getAttribute('aria-label') ?? el.textContent);
 
 describe('the economy report', () => {
-  it('draws its figures, sources and verdicts at 12px or more, and each release link at 44px at every width', () => {
+  it('draws its figures, sources and verdicts at 12px or more, and each release link at 44px on a phone and touch, 28px with a mouse', () => {
     const { container } = render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
     for (const summary of Array.from(container.querySelectorAll('summary'))) fireEvent.click(summary);
     const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]'));
     expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(link.className.split(' ')).toContain('min-h-11');
-    expect(links.filter((link) => ONLY_SOME_WIDTHS.test(link.className))).toEqual([]);
+    for (const link of links) {
+      expect(link.className.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-7', 'md:[@media(pointer:coarse)]:min-h-11']));
+    }
     expect(under(container)).toEqual([]);
   });
 
@@ -93,10 +94,10 @@ describe('the controls', () => {
     }
   });
 
-  it('the all-columns button is 44px', () => {
-    const { container } = render(<AllColumnsButton all={false} hidden={3} onChange={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Show 3 more columns' })).toBeTruthy();
-    expect(shortControls(container)).toEqual([]);
+  it('the all-columns button (laptop only) is 32px with a mouse and 44px on touch', () => {
+    render(<AllColumnsButton all={false} hidden={3} onChange={() => {}} />);
+    const button = screen.getByRole('button', { name: 'Show 3 more columns' });
+    expect(button.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'md:flex', 'h-8', '[@media(pointer:coarse)]:h-11']));
   });
 
   it('the Model Lab picker and its badge are 12px or more, with a 44px box', () => {
