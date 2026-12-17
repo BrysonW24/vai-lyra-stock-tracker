@@ -33,6 +33,7 @@ const submit = (body: unknown) => POST(new NextRequest('http://localhost/api/onb
 
 // What a repeat of the detailed alerts step sends when the reader answered the switches only.
 const repeatStep = { alerts: { strongSetupAlerts: true, portfolioRiskAlerts: true, watchlistTriggerAlerts: true, signalInvalidationAlerts: true, macroAlerts: false } };
+const signUpRow = { alert_mode: 'balanced', mute_all: false, frequency: 'hourly' };
 const briefsOnly = { alert_mode: 'quiet', mute_all: false, frequency: 'briefings_only', digest_time: '07:30', weekly_digest_enabled: false, digest_enabled: true };
 
 beforeEach(() => { db.rows.length = 0; db.saved = null; db.readFails = false; });
@@ -55,39 +56,63 @@ describe('the setup alerts step over an account that has saved choices', () => {
     expect(db.rows[0]).not.toHaveProperty('frequency');
     expect(db.rows[0]).not.toHaveProperty('weekly_digest_enabled');
   });
-
-  it('an unreadable saved row counts as "something is saved": no default is written over it', async () => {
-    db.readFails = true;
-    await submit(repeatStep);
-    for (const key of ['frequency', 'weekly_digest_enabled', 'digest_time', 'digest_enabled', 'min_signal_score']) expect(db.rows[0], key).not.toHaveProperty(key);
-  });
 });
 
 describe('a new account', () => {
-  it('still gets every default when it has no preferences row', async () => {
+  it.each([['no row at all', null], ['the row sign-up creates', signUpRow]])('still gets every default with %s', async (_n, row) => {
+    db.saved = row;
     await submit(repeatStep);
     expect(db.rows[0]).toMatchObject({ frequency: 'daily', weekly_digest_enabled: true, digest_time: '08:00', digest_enabled: false, min_signal_score: 75 });
   });
 });
 
 describe('the first alerts run', () => {
-  const first = { firstAlerts: true, alerts: { strongSetupAlerts: true, portfolioRiskAlerts: true, watchlistTriggerAlerts: true } };
+  const on = { firstAlerts: true, alerts: { strongSetupAlerts: true, portfolioRiskAlerts: true, watchlistTriggerAlerts: true } };
+  const off = { firstAlerts: true, alerts: { strongSetupAlerts: false, portfolioRiskAlerts: false, watchlistTriggerAlerts: false } };
 
-  it('writes the mode and the mute together for an account with no choice saved', async () => {
-    db.saved = { alert_mode: 'live', mute_all: false, frequency: 'daily' };
-    await submit(first);
+  it.each([['no row', null], ['the sign-up row', signUpRow]])('with names on gives live (%s)', async (_n, row) => {
+    db.saved = row;
+    const res = await (await submit(on)).json();
     expect(db.rows[0]).toMatchObject({ alert_mode: 'live', mute_all: false });
+    expect(res).toEqual({ ok: true });
+  });
+
+  it('with names off gives muted on the sign-up row', async () => {
+    db.saved = signUpRow;
+    await submit(off);
+    expect(db.rows[0]).toMatchObject({ alert_mode: 'muted', mute_all: true });
+  });
+
+  it('a saved live or daily choice is not reset', async () => {
+    db.saved = { alert_mode: 'live', mute_all: false, frequency: 'daily' };
+    await submit(on);
+    expect(db.rows[0]).toMatchObject({ alert_mode: 'live', mute_all: false });
+    await submit(repeatStep);
+    expect(db.rows[1]).not.toHaveProperty('frequency');
+    expect(db.rows[1]).not.toHaveProperty('digest_time');
   });
 
   it.each([
-    ['muted', { alert_mode: 'muted', mute_all: true, frequency: 'daily' }],
-    ['quiet', { alert_mode: 'quiet', mute_all: false, frequency: 'daily' }],
+    ['muted', { alert_mode: 'muted', mute_all: true, frequency: 'hourly' }],
+    ['mute_all only', { alert_mode: 'balanced', mute_all: true, frequency: 'hourly' }],
+    ['quiet', { alert_mode: 'quiet', mute_all: false, frequency: 'hourly' }],
+    ['custom', { alert_mode: 'custom', mute_all: false, frequency: 'hourly' }],
     ['briefs only', { alert_mode: 'live', mute_all: false, frequency: 'briefings_only' }],
-  ])('never writes over a saved %s choice', async (_name, saved) => {
+  ])('never writes over a saved %s choice, on the first run or the later step, and says so', async (_name, saved) => {
     db.saved = saved;
-    await submit(first);
+    const res = await (await submit(on)).json();
     expect(db.rows[0]).not.toHaveProperty('alert_mode');
     expect(db.rows[0]).not.toHaveProperty('mute_all');
     expect(db.rows[0]).toMatchObject({ strong_setup_enabled: true });
+    expect(res).toEqual({ ok: true, keptAlertChoice: true });
+    await submit(repeatStep);
+    for (const key of ['alert_mode', 'mute_all', 'frequency', 'weekly_digest_enabled']) expect(db.rows[1], key).not.toHaveProperty(key);
+  });
+
+  it('an unreadable saved row is said and nothing is written', async () => {
+    db.readFails = true;
+    const res = await submit(on);
+    expect(res.status).toBe(500);
+    expect(db.rows).toHaveLength(0);
   });
 });

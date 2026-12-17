@@ -161,22 +161,27 @@ export async function POST(request: NextRequest) {
       if (currencyError) return NextResponse.json({ ok: false, error: 'Could not save your currency.' }, { status: 400 });
     }
 
+    // True when a first run met a saved mute, quiet, custom or briefs-only choice and left it as it was.
+    let keptAlertChoice = false;
     if (body.alerts) {
       const timezone = validTimezone(body.timezone);
       const namesOn = body.alerts.strongSetupAlerts || body.alerts.watchlistTriggerAlerts || body.alerts.portfolioRiskAlerts;
-      // What is already saved decides what a default may be written over: a default goes in only for an account
-      // with no preferences row yet. A failed read counts as "there is something saved", so nothing is overwritten.
+      // What is already saved decides what a default may be written over. Sign-up creates this row itself
+      // (alert_mode 'balanced', frequency 'hourly'), so a row being there is NOT a choice: only a quiet, muted or
+      // custom mode, a mute, or briefs-only is. A row that cannot be read is said, never guessed at.
       const savedRow = await supabase
         .from('user_alert_preferences')
         .select('alert_mode, mute_all, frequency')
         .eq('user_id', user.id)
         .maybeSingle();
-      const isNew = !savedRow.error && !savedRow.data;
-      const readFailed = Boolean(savedRow.error);
+      if (savedRow.error) {
+        return NextResponse.json({ ok: false, error: 'Could not read your saved alert choices. Nothing was changed.' }, { status: 500 });
+      }
       const saved = (savedRow.data ?? {}) as { alert_mode?: string | null; mute_all?: boolean | null; frequency?: string | null };
-      // A first run writes the mode and its switches together, but never over a choice the reader already made
-      // (muted, quiet, custom or briefs only): a repeat first run would otherwise turn their alerts back on.
-      const choiceSaved = readFailed || saved.mute_all === true || (saved.alert_mode !== undefined && saved.alert_mode !== null && saved.alert_mode !== 'live') || saved.frequency === 'briefings_only';
+      const choiceSaved = saved.mute_all === true || saved.alert_mode === 'quiet' || saved.alert_mode === 'muted' || saved.alert_mode === 'custom' || saved.frequency === 'briefings_only';
+      // Untouched: no row, or the sign-up row (frequency null or 'hourly'). A saved 'daily' or other frequency is the reader's.
+      const untouched = !choiceSaved && (!saved.frequency || saved.frequency === 'hourly');
+      keptAlertChoice = body.firstAlerts === true && choiceSaved;
       const a = body.alerts;
       const { error: alertsError } = await supabase
         .from('user_alert_preferences')
@@ -204,12 +209,12 @@ export async function POST(request: NextRequest) {
               theme_alerts: a.themeAlerts,
               watchlist_movement_alerts: a.watchlistMovementAlerts,
               portfolio_movement_alerts: a.portfolioMovementAlerts,
-              // Only what was sent is written. A default fills a key only for an account with no row yet, and
+              // Only what was sent is written. A default fills a key only for an untouched account (no row, or the sign-up row), and
               // how often the reader hears from Lyra (frequency) and the weekly review are never this step's to change.
-              ...(typeof a.minSignalScore === 'number' ? { min_signal_score: a.minSignalScore } : isNew ? { min_signal_score: STRONG_SCORE } : {}),
-              ...(typeof a.dailyDigest === 'boolean' ? { digest_enabled: a.dailyDigest } : isNew ? { digest_enabled: false } : {}),
-              ...(typeof a.digestTime === 'string' && a.digestTime ? { digest_time: a.digestTime } : isNew ? { digest_time: '08:00' } : {}),
-              ...(isNew ? { frequency: 'daily', weekly_digest_enabled: true } : {}),
+              ...(typeof a.minSignalScore === 'number' ? { min_signal_score: a.minSignalScore } : untouched ? { min_signal_score: STRONG_SCORE } : {}),
+              ...(typeof a.dailyDigest === 'boolean' ? { digest_enabled: a.dailyDigest } : untouched ? { digest_enabled: false } : {}),
+              ...(typeof a.digestTime === 'string' && a.digestTime ? { digest_time: a.digestTime } : untouched ? { digest_time: '08:00' } : {}),
+              ...(untouched ? { frequency: 'daily', weekly_digest_enabled: true } : {}),
             }),
             updated_at: new Date().toISOString(),
           },
@@ -243,7 +248,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(keptAlertChoice ? { ok: true, keptAlertChoice: true } : { ok: true });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : 'Unknown error' },
