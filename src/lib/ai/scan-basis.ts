@@ -7,7 +7,7 @@ import { pageGuide } from './prompts/page-guide';
  */
 
 import { validTimezone } from '@/lib/timezone';
-import { calendarNothingComing } from '@/lib/ai/calendar-facts';
+import { calendarNothingComing, calendarReadNote } from '@/lib/ai/calendar-facts';
 import { CATALYSTS, CATALYSTS_CURATED_AS_OF, daysUntil, deriveCatalystRadar, type Catalyst } from '@/lib/catalysts';
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
@@ -122,9 +122,10 @@ export function removeRealTimeClaims(text: string, truth: string): { text: strin
  * "these are sample figures", "the numbers aren't real". The words alone are not enough, because they
  * describe companies and news too: "chip names made up most of the rises", "sales made up 88% of
  * revenue", "the series is fictional". "not real-time" is a different claim (the one above), and
- * "made up of" / "a sample of" are never one. Curly and straight apostrophes both count.
+ * "made up of" / "a sample of" (or "made up mostly of") are never one. Curly and straight apostrophes both count.
  */
-const UNREAL = String.raw`(?:placeholders?|illustrations?|illustrative(?:ly)?|dummy|fictional|fabricated|made[- ]up|samples?)\b(?!\s+of\b)`;
+// "made up mostly of one-off gains" and "a sample largely of chip names" describe what something consists of: up to two words may sit before "of".
+const UNREAL = String.raw`(?:placeholders?|illustrations?|illustrative(?:ly)?|dummy|fictional|fabricated|made[- ]up|samples?)\b(?!(?:\s+[a-z]+){0,2}\s+of\b)`;
 const COPULA = String.raw`(?:\b(?:is|are|was|were)|['\u2019](?:s|re))`;
 const HEDGE = String.raw`(?:\s+(?:just|only|merely|all|simply|purely|largely|an?))*`;
 /** "are made up", "'s just a placeholder", "is a sample", "aren't real", "is not real". */
@@ -288,6 +289,8 @@ export function datedCatalystAnswer(text: string, context: string, catalysts: Ca
     }, text)
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
+  // An answer from Lyra's calendar says when the calendar was read.
+  out = calendarReadNote(out, context).text;
   if (!updated) return { text: out, noted: false, corrected };
   const listed = catalysts.filter((item) => context.includes(`- ${item.title} on `));
   const datedAlready = out.includes(updated) || /\bhand[- ]kept\b/i.test(out);

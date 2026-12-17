@@ -76,7 +76,8 @@ describe('Simple Home next event for a saved name', () => {
   it('does not borrow sample events for a Solo holding', () => {
     store([], [{ symbol: 'BHP.AX' }]);
     render(<SimpleComingUp data={solo} events={[event]} source="sample" />);
-    expect(screen.getByText('No live dates just now')).toBeTruthy();
+    // Solo has no calendar read: it says so, in the same words as /calendar and the events card.
+    expect(screen.getByText('Solo does not have the calendar yet.')).toBeTruthy();
     expect(screen.queryByText(/Next:/)).toBeNull();
   });
 
