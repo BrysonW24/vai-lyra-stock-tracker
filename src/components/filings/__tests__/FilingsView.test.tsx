@@ -80,3 +80,22 @@ it('headlines the real number of filings, not the shortened list, and says how m
   expect(figure.textContent).toContain('87');
   expect(figure.textContent).toContain('Newest 2 shown');
 });
+
+it('groups filings under a weekday, shows the newest fifteen with Show older, and ends on the source line', () => {
+  const rows = Array.from({ length: 20 }, (_, i) => ({ ...filing(i), filed: i < 3 ? '2026-12-11' : '2026-12-10' }));
+  render(<FilingsView live={{ rows, read: 99, pending: 0, unavailable: false }} />);
+  expect(screen.getByRole('heading', { name: 'Friday 11 Dec' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Thursday 10 Dec' })).toBeTruthy();
+  expect(screen.queryByText('Report 19')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show older' }));
+  expect(screen.getByText('Report 19')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
+  expect(screen.getByText(/Filings: SEC EDGAR/)).toBeTruthy();
+});
+
+it('says SEC could not be read and offers Try again when SEC cannot be read', () => {
+  render(<FilingsView live={{ rows: [], read: 0, pending: 0, unavailable: true }} />);
+  expect(screen.getByText('SEC EDGAR could not be read just now.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByText(/Filings: SEC EDGAR/)).toBeNull();
+});
