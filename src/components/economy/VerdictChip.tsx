@@ -5,7 +5,7 @@ import { VERDICT_LABEL, VERDICT_TONE } from '@/components/economy/economy-format
 export function VerdictChip({ verdict, prefix }: { verdict: EconomyVerdict; prefix?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${VERDICT_TONE[verdict]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${VERDICT_TONE[verdict]}`}
     >
       {prefix && <span className="text-ink-3">{prefix}</span>}
       {VERDICT_LABEL[verdict]}
