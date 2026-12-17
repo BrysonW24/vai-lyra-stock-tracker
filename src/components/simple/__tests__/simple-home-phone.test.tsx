@@ -91,6 +91,7 @@ describe('Simple home leads with the reader’s names', () => {
     expect(customiseSheet()).toBeTruthy();
     expect(sheetButton('Add Finish setting up').className).toContain('h-11');
     fireEvent.click(sheetButton('Add Finish setting up'));
+    fireEvent.click(within(customiseSheet()).getByText('Done'));
     expect(within(container).getByText('Finish setting up')).toBeTruthy();
   });
 
