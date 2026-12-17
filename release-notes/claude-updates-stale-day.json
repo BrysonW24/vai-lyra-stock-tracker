@@ -1,0 +1,6 @@
+{
+  "title": "Updates names the day it is waiting for",
+  "highlights": [
+    "When the newest read is not out yet, Updates says which session it is waiting for and which day it shows, in amber rather than red."
+  ]
+}

@@ -100,14 +100,14 @@ describe('MarketStoryCard', () => {
       : Response.json({ ok: false, reason: 'free_pool_exhausted' }));
     vi.stubGlobal('fetch', fetchMock);
     const { container } = render(<MarketStoryCard full />);
-    const button = await screen.findByRole('button', { name: /Explain these facts with a free model/ });
+    const button = await screen.findByRole('button', { name: 'Explain these facts' });
     expect(screen.getByText(/holdings and watchlist are not sent to the model/)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fireEvent.click(button);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/ai/market-story');
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({ asked: true });
-    expect(await screen.findByText(/sourced story below is still here/)).toBeTruthy();
+    expect(await screen.findByText(/sourced story is still here/)).toBeTruthy();
     expect(container.textContent).toContain('S&P 500');
     expect(screen.getAllByRole('link', { name: /Lyra market snapshot/ }).length).toBeGreaterThan(0);
   });
@@ -119,8 +119,8 @@ describe('MarketStoryCard', () => {
       : Response.json({ ok: true, timeZone: 'Australia/Sydney', lines: [{ id: 'market', text: 'The S&P 500 rose 1.2%.', authored: true, observedAt: '2026-12-10T21:05:00Z', source: { name: 'Lyra market snapshot', url: '/economy' } }] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<MarketStoryCard full />);
-    fireEvent.click(await screen.findByRole('button', { name: /Explain these facts with a free model/ }));
-    expect(await screen.findByText('Checked model wording.')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Explain these facts' }));
+    expect(await screen.findByText('Checked explanation')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Checked model explanation' }).querySelector('a')?.getAttribute('href')).toBe('/economy');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -130,8 +130,8 @@ it('recovers a missing story on demand without requesting a model explanation', 
   const request = vi.fn().mockResolvedValueOnce(new Response('no', { status: 503 })).mockResolvedValueOnce(Response.json(base));
   vi.stubGlobal('fetch', request);
   render(<MarketStoryCard full />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry market story' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect((await screen.findAllByRole('link', { name: /Lyra market snapshot/ })).length).toBeGreaterThan(0);
   expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/market-story', '/api/market-story']);
-  expect(screen.queryByRole('button', { name: 'Retry market story' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
