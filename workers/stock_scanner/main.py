@@ -31,7 +31,7 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.message_log import log_send
 from workers.stock_scanner.telegram import build_invalidation_message, build_telegram_message, measured_state, send_telegram_message
-from workers.stock_scanner.ticker_health import unhealthy_reason
+from workers.stock_scanner.ticker_health import price_continuity_reason, unhealthy_reason
 from workers.stock_scanner.watchlist_engine import calculate_watchlist_overlays
 
 
@@ -40,6 +40,11 @@ LOGGER = get_logger()
 # A scan that scores less than this share of its universe has failed, whatever else went right: the
 # provider is blocking, throttling or broken, and the dashboard is about to serve old readings as new.
 MIN_SCAN_COVERAGE = 0.5
+
+# Held-back names are public universe symbols; their reasons are kept short and few so one bad night cannot
+# bloat the run row.
+NOT_SCORED_REASON_CHARS = 240
+NOT_SCORED_REASONS_SHOWN = 40
 
 
 @dataclass
@@ -69,7 +74,7 @@ def split_adjusted(positions, items, prices, split_history, user_id, now=None):
         adjust_watchlist_for_splits(items, split_history, moment, prices),
     )
 
-def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker) -> _TickerScan:
+def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker, split_events=None) -> _TickerScan:
     """Fetch, score and persist one ticker. Raises on failure; the caller isolates it."""
     timeframe = ticker.scan_timeframe or settings.default_timeframe
     provider_symbol = ticker.provider_symbol or ticker.symbol
@@ -86,6 +91,13 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     listing = listings.get(provider_symbol) if isinstance(listings, dict) else None
     # A recent row with no close cannot make an old price look current.
     reason = unhealthy_reason(ticker, priced_candles or candles, listing, datetime.now(timezone.utc))
+    if not reason and priced_candles:
+        # The price must follow on from the close we already hold (splits divided out). One row read.
+        reason = price_continuity_reason(
+            priced_candles,
+            repository.latest_stored_candle(ticker.symbol, timeframe),
+            (lambda: split_events(provider_symbol)) if split_events else None,
+        )
     if reason:
         # Nothing is stored: for a reused symbol these are another security's bars.
         LOGGER.warning("Not scoring %s: %s", ticker.symbol, reason)
@@ -356,13 +368,16 @@ def main() -> None:
         tickers_with_history = 0
         failed_symbols: list[str] = []
         stale_symbols: list[str] = []
+        not_scored_reasons: dict[str, str] = {}
+        # Asked only when a price is far from our last stored close; one lookup per symbol per run.
+        split_events = YahooSplits().splits
         price_only_symbols: list[str] = []
         alert_errors = 0
 
         for ticker in tickers:
             ticker_by_symbol[ticker.symbol] = ticker
             try:
-                scan = _scan_ticker(repository, provider, settings, ticker)
+                scan = _scan_ticker(repository, provider, settings, ticker, split_events)
             except Exception as exc:  # noqa: BLE001 - one ticker must never take the scan down with it
                 failed_symbols.append(ticker.symbol)
                 LOGGER.warning("Ticker %s failed: %s", ticker.symbol, describe_error(exc))
@@ -373,6 +388,7 @@ def main() -> None:
             tickers_with_history += scan.has_history
             if scan.not_scored:
                 stale_symbols.append(ticker.symbol)
+                not_scored_reasons[ticker.symbol] = scan.not_scored[:NOT_SCORED_REASON_CHARS]
             signal = scan.signal
             if signal is None:
                 if scan.has_history:
@@ -612,7 +628,8 @@ def main() -> None:
             problems.append(f"{alert_errors} alert(s) failed")
 
         if stale_symbols:
-            print(f"::warning::Not scored (stale, missing or no longer that company): {', '.join(stale_symbols)}")
+            print("::warning::Not scored (stale, missing, no longer that company or price out of line): "
+                  + "; ".join(f"{symbol} - {not_scored_reasons[symbol]}" for symbol in stale_symbols[:NOT_SCORED_REASONS_SHOWN]))
         repository.finish_run(
             run_id,
             status="failed" if problems else "success",
@@ -629,6 +646,8 @@ def main() -> None:
             payload={
                 "symbols_scanned": sorted(signal_by_symbol.keys()),
                 "symbols_not_scored": stale_symbols,
+                # Why, for each: the run record is where a held-back name is read, not only the log line.
+                "not_scored_reasons": dict(list(not_scored_reasons.items())[:NOT_SCORED_REASONS_SHOWN]),
                 "symbols_failed": sorted(failed_symbols),
                 # Versioned, same-run public-universe coverage. Readers must leave older run
                 # records without this object unknown; listed minus scored includes failed and

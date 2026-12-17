@@ -1,10 +1,12 @@
 'use client';
 
-import { compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
-import { ChannelLogo } from '@/components/notifications/ChannelLogo';
-import { BRIEFING_NOT_YET, BRIEFING_WHEN } from '@/lib/briefing-schedule';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Mail } from 'lucide-react';
+import { ArrowRight, Briefcase, ChevronLeft, DoorOpen, Mail, Send, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Action, IconTile, Notice, type TileGroup } from '@/components/ScreenKit';
+import { ChoiceList, StepHeader, TextField } from '@/components/ScreenKitForms';
+import { Sentences } from '@/components/Sentences';
+import { BRIEFING_NOT_YET, BRIEFING_WHEN } from '@/lib/briefing-schedule';
 import { MAX_HOLDINGS, SUBSCRIBE_TOPICS, normaliseHoldings, type SubscribeChannel, type SubscribeTopic } from '@/lib/subscribe';
 
 interface SubscribeFormProps {
@@ -13,6 +15,9 @@ interface SubscribeFormProps {
   /** Whether the briefing is being sent now; false promises no time. */
   live?: boolean;
 }
+
+/** Where the reader is: the opening, one of the three questions, or the email-only "tell me when it starts". */
+type Screen = 'opening' | 'holdings' | 'topics' | 'channel' | 'launch';
 
 type Stage =
   | { kind: 'form' }
@@ -30,41 +35,64 @@ interface SubscribeResponse {
 
 const POLL_MS = 3_000;
 const POLL_LIMIT_MS = 15 * 60_000;
+/** Themes shown before "more": the six the briefing leads with. */
+const THEMES_FIRST = 6;
+const HOLDINGS_ONLY_ERROR = '"Just my holdings" needs at least one holding - add a ticker or pick a topic.';
 
-const labelClass = fieldLabelClass;
-const inputClass = `${compactFieldClass} placeholder:text-[#5A6B82]`;
-// 44px tall on a phone (the touch floor); the words stay 12px.
-const chipBase = 'max-md:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded-control border px-3 py-1.5 text-sub font-medium transition';
-const chipOn = `${chipBase} border-[#1E63FF] bg-[#1E63FF] text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
-const chipOff = `${chipBase} border-[#0E1E3A]/15 bg-white/70 text-[#0E1E3A] hover:border-[#1E63FF]/50`;
-// 44px boxes, not just hit areas: these are the form's main choices and its one button (row 582).
-const channelBase = 'flex min-h-11 min-w-0 flex-1 flex-wrap items-center justify-center gap-2 rounded-control border px-2 py-2 text-sub font-medium transition';
-const channelOn = `${channelBase} border-[#1E63FF] bg-[#1E63FF]/8 text-[#0E1E3A]`;
-const channelOff = `${channelBase} border-[#0E1E3A]/15 bg-white/70 text-[#5A6B82] hover:border-[#1E63FF]/40`;
-const ctaClass =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#5674e3] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-body font-semibold text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110 disabled:opacity-50';
+/** The three promises on the opening. Their sentences sit behind How it works. */
+const PROMISES: { name: string; icon: LucideIcon; group: TileGroup; why: string[] }[] = [
+  { name: 'Source-checked', icon: ShieldCheck, group: 'research', why: ['Every figure must appear on the page it was taken from, or the item is dropped before anyone sees it.'] },
+  { name: 'Your holdings first', icon: Briefcase, group: 'desk', why: ['Items that touch what you hold lead, then the topics you chose, then the rest.'] },
+  { name: 'Easy to leave', icon: DoorOpen, group: 'learn', why: ['Reply STOP in Telegram, or tap the unsubscribe link in any email.', 'Nothing to delete.'] },
+];
+
+const SCREEN_HEADING = 'text-figure font-bold leading-[1.1] tracking-[-0.02em] text-ink outline-none';
+const CHIP = 'inline-flex min-h-11 items-center rounded-full border px-4 text-sm';
+const CHIP_ON = `${CHIP} border-transparent bg-blue-tint font-semibold text-blue-info`;
+const CHIP_OFF = `${CHIP} border-line-strong bg-panel text-ink-2`;
+/** The kit's primary block Action, drawn here because a button that waits needs aria-disabled and its reason. */
+const PRIMARY_BLOCK =
+  'flex min-h-[52px] w-full items-center justify-center gap-[6px] rounded-control bg-[image:var(--lyra-brand-gradient)] px-[16px] py-[6px] text-center text-body font-semibold leading-tight text-[color:var(--lyra-on-brand)] transition hover:brightness-105 disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
+const GROUP_LABEL = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3';
 
 /**
- * Three questions, one button. No account, no password: the API answers with either a Telegram
- * deep link (the bot learns the chat itself when they tap Start) or "check your inbox".
+ * The opening and three short questions, one POST at the end. No account, no password: the API answers
+ * with either a Telegram deep link (the bot learns the chat itself when they tap Start) or "check your
+ * inbox". The same three questions in the same order as the one long form it replaced, and the same body.
  */
 export function SubscribeForm({ telegram, email, live = false }: SubscribeFormProps) {
-  const [launchOnly, setLaunchOnly] = useState(false);
-  const launchEmail = !live && email && launchOnly;
+  const [screen, setScreen] = useState<Screen>('opening');
+  const launchEmail = !live && email && screen === 'launch';
   const [channel, setChannel] = useState<SubscribeChannel>(telegram ? 'telegram' : 'email');
   const delivery = launchEmail ? 'email' : channel;
   const [holdingsText, setHoldingsText] = useState('');
   const [topics, setTopics] = useState<SubscribeTopic[]>([]);
+  const [moreThemes, setMoreThemes] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>({ kind: 'form' });
   const pollStartedAt = useRef<number>(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
 
   const holdings = normaliseHoldings(holdingsText);
   const available = telegram || email;
 
+  // A new screen takes focus at its question, so a screen reader hears where it is; not on first load.
+  useEffect(() => {
+    if (moved.current) heading.current?.focus();
+  }, [screen, stage.kind]);
+
+  function go(next: Screen) {
+    moved.current = true;
+    setError(null);
+    setScreen(next);
+  }
+
   function toggleTopic(id: SubscribeTopic) {
+    setError(null);
     setTopics((current) => {
       if (current.includes(id)) return current.filter((topic) => topic !== id);
       // "Just my holdings" is a mode of its own: it stands alone, and picking a topic leaves it.
@@ -73,12 +101,20 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
     });
   }
 
+  function topicsDone() {
+    if (topics.includes('holdings') && holdings.length === 0) {
+      setError(HOLDINGS_ONLY_ERROR);
+      return;
+    }
+    go('channel');
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!available) return;
     setError(null);
     if (!launchEmail && topics.includes('holdings') && holdings.length === 0) {
-      setError('"Just my holdings" needs at least one holding - add a ticker or pick a topic.');
+      setError(HOLDINGS_ONLY_ERROR);
       return;
     }
     setBusy(true);
@@ -93,6 +129,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         setError(data.error || 'Could not subscribe just now - try again shortly.');
         return;
       }
+      moved.current = true;
       if (data.channel === 'telegram' && data.token && data.telegramUrl) {
         pollStartedAt.current = Date.now();
         setStage({ kind: 'telegram', token: data.token, url: data.telegramUrl, status: 'pending' });
@@ -128,155 +165,301 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
     return () => clearInterval(timer);
   }, [stage]);
 
+  const seeTheApp = (
+    <Action quiet block href="/welcome">
+      See the app
+    </Action>
+  );
+  const endHeading = (
+    <h1 ref={heading} tabIndex={-1} className="sr-only">
+      The evening AI briefing
+    </h1>
+  );
+
   if (stage.kind === 'telegram' && stage.status === 'active') {
     return (
-      <div className="rounded-2xl border border-[#43d18b]/40 bg-[#43d18b]/10 p-5">
-        <p className="flex items-center gap-2 text-base font-semibold text-[#0E1E3A]">
-          <Check size={18} className="text-[#1a9b62]" /> You&apos;re in.
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-[#5A6B82]">
-          {live ? `The first briefing arrives in Telegram ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET} Reply STOP to the bot any time to end it.
-        </p>
+      <div className="flex flex-1 flex-col gap-4">
+        {endHeading}
+        <Notice kind="good" headline="You are in." lines={[live ? `The first briefing arrives in Telegram ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET, 'Reply STOP to the bot any time to end it.']} />
+        <div className="mt-auto">{seeTheApp}</div>
       </div>
     );
   }
 
   if (stage.kind === 'telegram') {
     return (
-      <div className="space-y-4 rounded-2xl border border-[#1E63FF]/25 bg-white/70 p-5">
-        <p className="text-base font-semibold text-[#0E1E3A]">One tap left: open Telegram and press Start.</p>
-        <p className="text-sm leading-relaxed text-[#5A6B82]">
-          The button opens Lyra&apos;s bot. Pressing Start tells it which chat is yours - you never have to find or type a chat ID.
+      <div className="flex flex-1 flex-col gap-4">
+        {endHeading}
+        <Notice headline="One tap left." lines={['Open Telegram and press Start.', "Pressing Start tells Lyra's bot which chat is yours.", 'You never have to find or type a chat ID.']} />
+        <p className="flex items-center gap-2 text-xs text-ink-3" aria-live="polite">
+          <span aria-hidden className="inline-block h-2 w-2 animate-pulse rounded-full bg-blue" /> Waiting for Start... this page updates by itself.
         </p>
-        <a href={stage.url} target="_blank" rel="noopener noreferrer" className={ctaClass}>
-          <ChannelLogo channel="telegram" size={20} /> Open Telegram
-        </a>
-        <p className="flex items-center gap-2 text-xs text-[#5A6B82]" aria-live="polite">
-          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#1E63FF]" /> Waiting for Start... this page updates by itself.
-        </p>
+        <div className="mt-auto flex flex-col gap-2">
+          <Action block external href={stage.url}>
+            <Send aria-hidden size={18} /> Open Telegram
+          </Action>
+          {seeTheApp}
+        </div>
       </div>
     );
   }
 
   if (stage.kind === 'email') {
     return (
-      <div className="rounded-2xl border border-[#1E63FF]/25 bg-white/70 p-5">
-        <p className="flex items-center gap-2 text-base font-semibold text-[#0E1E3A]">
-          <Mail size={18} className="text-[#1E63FF]" /> Check your inbox.
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-[#5A6B82]">
-          We sent a confirmation link to {address.trim()}. Nothing is sent until you open it; every briefing after that carries an unsubscribe link.
-        </p>
+      <div className="flex flex-1 flex-col gap-4">
+        {endHeading}
+        <Notice
+          kind="good"
+          headline="Check your email."
+          lines={[`We sent a confirmation link to ${address.trim()}.`, 'Tap the link to confirm.', 'Nothing is sent until you open it.', 'Every briefing after that carries an unsubscribe link.']}
+        />
+        <div className="mt-auto">{seeTheApp}</div>
       </div>
     );
   }
 
-  return (
-    <form onSubmit={submit} className="space-y-4" aria-describedby="subscribe-note">
-      {!live && email && (
-        <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => setLaunchOnly(!launchOnly)}>
-          {launchEmail ? 'Choose topics and delivery' : 'Tell me when it starts'}
-        </button>
-      )}
-      <div hidden={launchEmail} className="space-y-2">
-        <label htmlFor="holdings" className={labelClass}>
-          1 · What do you hold? <span className="font-normal normal-case tracking-normal text-[#5A6B82]">(optional)</span>
-        </label>
-        <input
-          id="holdings"
-          className={inputClass}
-          value={holdingsText}
-          onChange={(event) => setHoldingsText(event.target.value)}
-          placeholder="NVDA, QQQ, CRWD"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-        />
-        <p className="text-xs text-[#5A6B82]">
-          {holdings.length ? `Flagged first: ${holdings.join(', ')}` : `Tickers, separated by commas - up to ${MAX_HOLDINGS}. Items that touch them come first.`}
-        </p>
-      </div>
+  const errorNote = error ? <Notice kind="trouble" headline={error} /> : null;
+  /** What the reader agrees to, under the button that sends the form. */
+  const note = (
+    <p id="subscribe-note" className="text-xs leading-relaxed text-ink-3">
+      <Sentences
+        plain
+        headline={live ? `Sent ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET}
+        lines={[
+          'Every item is checked against the source it links to.',
+          'Research, not advice - Lyra never recommends.',
+          <>
+            {delivery === 'telegram' ? 'Reply STOP to leave.' : 'Every email has an unsubscribe link.'}{' '}
+            {/* 44px to tap, without pushing the line apart. */}
+            <Link href="/privacy" className="-my-[calc((44px-1lh)/2)] inline-block py-[calc((44px-1lh)/2)] text-blue-info underline">
+              Privacy
+            </Link>
+          </>,
+        ]}
+      />
+    </p>
+  );
+  const offWhy = !available ? (
+    <p id="subscribe-off-why" className="text-xs text-negative-soft">
+      Subscriptions are not switched on in this environment yet.
+    </p>
+  ) : null;
+  const submitButton = (words: string) => (
+    <button
+      type="submit"
+      className={PRIMARY_BLOCK}
+      disabled={busy}
+      aria-disabled={!available}
+      aria-describedby={!available ? 'subscribe-off-why' : undefined}
+    >
+      {busy ? 'One moment...' : words} <ArrowRight aria-hidden size={16} />
+    </button>
+  );
 
-      <div hidden={launchEmail} className="space-y-2">
-        <p className={labelClass}>2 · What do you want to hear about?</p>
-        {/* The briefing's own spine: its themes (each a page in the app) and its four standing desks. */}
-        <div className="space-y-2" role="group" aria-label="Topics">
-          {(['theme', 'desk', 'holdings'] as const).map((group) => (
-            <div key={group} className="flex flex-wrap items-center gap-2">
-              {group !== 'holdings' && (
-                <span className="w-[4.5rem] shrink-0 text-xs font-semibold max-md:w-auto max-md:basis-full max-md:text-xs uppercase tracking-[0.14em] text-[#5A6B82]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
-              )}
-              {SUBSCRIBE_TOPICS.filter((topic) => topic.group === group).map((topic) => {
-                const on = topics.includes(topic.id);
-                return (
-                  <button key={topic.id} type="button" aria-pressed={on} onClick={() => toggleTopic(topic.id)} className={on ? chipOn : chipOff} title={topic.blurb}>
-                    {topic.label}
-                  </button>
-                );
-              })}
-            </div>
+  if (screen === 'opening') {
+    return (
+      <div className="flex flex-1 flex-col gap-4">
+        <div>
+          <h1 ref={heading} tabIndex={-1} className={SCREEN_HEADING}>
+            The evening AI briefing
+          </h1>
+          <p className="mt-3 text-body text-ink-2">What moved in AI for investors.</p>
+          <p className="text-body text-ink-2">Checked against the source.</p>
+        </div>
+        <ul className="terminal-panel overflow-hidden rounded-card">
+          {PROMISES.map((promise) => (
+            <li key={promise.name} className="flex min-h-[52px] items-center gap-[12px] border-b border-line px-4 last:border-b-0">
+              <IconTile icon={promise.icon} group={promise.group} row />
+              <span className="text-body font-semibold text-ink">{promise.name}</span>
+            </li>
           ))}
-        </div>
-        <p className="text-xs text-[#5A6B82]">
-          {topics.length === 0
-            ? 'Nothing picked = every theme and every desk. Your themes lead; a chosen desk is the only desk you get.'
-            : SUBSCRIBE_TOPICS.filter((topic) => topics.includes(topic.id))
-                .map((topic) => topic.blurb)
-                .join(' · ')}
-        </p>
-      </div>
-
-      <div className="space-y-2">
-        <p className={labelClass}>{launchEmail ? 'Email me when the briefing starts' : '3 · Where should it go?'}</p>
-        <div hidden={launchEmail} className={launchEmail ? 'hidden' : 'flex gap-2'} role="radiogroup" aria-label="Channel">
-          {telegram && (
-            <button type="button" role="radio" aria-checked={channel === 'telegram'} onClick={() => setChannel('telegram')} className={channel === 'telegram' ? channelOn : channelOff}>
-              <ChannelLogo channel="telegram" size={18} /> Telegram
-            </button>
-          )}
-          {email && (
-            <button type="button" role="radio" aria-checked={channel === 'email'} onClick={() => setChannel('email')} className={channel === 'email' ? channelOn : channelOff}>
-              <Mail size={15} /> Email
-            </button>
-          )}
-        </div>
-        {delivery === 'email' && email && (
-          <input
-            id="email"
-            type="email"
-            className={inputClass}
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            placeholder="you@example.com"
-            autoComplete="email"
-            required
-            aria-label="Email address"
-          />
+        </ul>
+        {!live && available && (
+          <Notice kind="caution" headline={BRIEFING_NOT_YET} />
         )}
-        {delivery === 'telegram' && telegram && <p className="text-xs text-[#5A6B82]">Next you&apos;ll tap one button to open Lyra&apos;s bot - no chat ID, no code.</p>}
+        <div className="mt-auto flex flex-col gap-2">
+          {!available ? (
+            <>
+              <button type="button" aria-disabled="true" aria-describedby="subscribe-off-why" className={PRIMARY_BLOCK}>
+                Get the briefing
+              </button>
+              {offWhy}
+            </>
+          ) : !live && email ? (
+            <>
+              <Action block onClick={() => go('launch')}>
+                Tell me when it starts
+              </Action>
+              <Action quiet block onClick={() => go('holdings')}>
+                Choose topics and delivery
+              </Action>
+            </>
+          ) : (
+            <Action block onClick={() => go('holdings')}>
+              Get the briefing
+            </Action>
+          )}
+        </div>
+        <div className="text-xs text-ink-3">
+          {live && <p>{`Sent ${BRIEFING_WHEN}.`}</p>}
+          <p>No account needed.</p>
+          <button type="button" aria-expanded={howOpen} aria-controls="subscribe-how" onClick={() => setHowOpen(!howOpen)} className="min-h-11 text-sm font-semibold text-blue-info">
+            How it works
+          </button>
+          <div id="subscribe-how" hidden={!howOpen} className="space-y-2 text-sm text-ink-2">
+            {PROMISES.map((promise) => (
+              <p key={promise.name}>
+                <Sentences headline={promise.name} headlineClassName="text-ink" lines={promise.why} />
+              </p>
+            ))}
+            <p>
+              <Sentences headline="Topics" headlineClassName="text-ink" lines={['None picked means every theme and every desk.', 'Your themes lead; a chosen desk is the only desk you get.']} />
+            </p>
+          </div>
+        </div>
       </div>
+    );
+  }
 
-      {launchEmail && <p className="text-xs text-[#5A6B82]">All themes and desks are included. Confirm your address by email.</p>}
-
-      {error && (
-        <p className="rounded-xl border border-[#f3a33a]/50 bg-[#f3a33a]/10 px-4 py-3 text-sm text-[#8a5a10]" role="alert">
-          {error}
+  if (screen === 'launch') {
+    return (
+      <form onSubmit={submit} className="flex flex-1 flex-col gap-4" aria-describedby="subscribe-note">
+        <button type="button" onClick={() => go('opening')} aria-label="Back" className="-ml-[12px] grid h-11 w-11 shrink-0 place-items-center text-ink-2">
+          <ChevronLeft aria-hidden size={20} />
+        </button>
+        <h1 ref={heading} tabIndex={-1} className={SCREEN_HEADING}>
+          Email me when the briefing starts
+        </h1>
+        <TextField label="Email address" type="email" inputMode="email" value={address} onChange={setAddress} placeholder="you@example.com" input={{ autoComplete: 'email', required: true }} />
+        <p className="text-xs text-ink-3">
+          <Sentences plain headline="All themes and desks are included." lines={['Confirm your address by email.']} />
         </p>
-      )}
+        {errorNote}
+        <div className="mt-auto flex flex-col gap-2">
+          {submitButton('Confirm by email')}
+          {offWhy}
+          {note}
+        </div>
+      </form>
+    );
+  }
 
-      <button
-        type="submit"
-        className={`${ctaClass} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
-        disabled={busy}
-        aria-disabled={!available}
-        aria-describedby={!available ? 'subscribe-off-why' : undefined}
-      >
-        {busy ? 'One moment...' : launchEmail ? 'Confirm by email' : delivery === 'telegram' ? 'Continue to Telegram' : 'Send me the briefing'} <ArrowRight size={16} />
-      </button>
-      {!available && <p id="subscribe-off-why" className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
-      <p id="subscribe-note" className="text-xs leading-relaxed text-[#5A6B82]">
-        {live ? `Sent ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET} Every item is checked against the source it links to. Research, not advice - Lyra never recommends. Stop any time: reply STOP in Telegram or use the link in any email.
-      </p>
+  if (screen === 'holdings') {
+    return (
+      <div className="flex flex-1 flex-col gap-4">
+        <StepHeader step={1} of={3} label="Sign-up" onBack={() => go('opening')} />
+        <div>
+          <h1 ref={heading} tabIndex={-1} className={SCREEN_HEADING}>
+            What do you hold?
+          </h1>
+          <p className="mt-3 text-sub text-ink-2">
+            <Sentences plain headline="Optional." lines={['News on these comes first.']} />
+          </p>
+        </div>
+        <TextField
+          label="Tickers"
+          value={holdingsText}
+          onChange={setHoldingsText}
+          placeholder="NVDA, QQQ, CRWD"
+          hint={holdings.length ? `Flagged first: ${holdings.join(', ')}` : `Separate them with commas - up to ${MAX_HOLDINGS}.`}
+          input={{ autoComplete: 'off', autoCapitalize: 'characters' }}
+        />
+        <div className="mt-auto flex flex-col gap-2">
+          <Action block onClick={() => go('topics')}>
+            Continue
+          </Action>
+          <Action
+            quiet
+            block
+            onClick={() => {
+              setHoldingsText('');
+              go('topics');
+            }}
+          >
+            Skip
+          </Action>
+        </div>
+      </div>
+    );
+  }
+
+  if (screen === 'topics') {
+    const themes = SUBSCRIBE_TOPICS.filter((topic) => topic.group === 'theme');
+    // A chosen theme is never hidden behind "more".
+    const showAll = moreThemes || themes.slice(THEMES_FIRST).some((topic) => topics.includes(topic.id));
+    const chip = (topic: (typeof SUBSCRIBE_TOPICS)[number]) => {
+      const on = topics.includes(topic.id);
+      return (
+        <button key={topic.id} type="button" aria-pressed={on} onClick={() => toggleTopic(topic.id)} className={on ? CHIP_ON : CHIP_OFF} title={topic.blurb}>
+          {topic.label}
+        </button>
+      );
+    };
+    return (
+      <div className="flex flex-1 flex-col gap-4">
+        <StepHeader step={2} of={3} label="Sign-up" onBack={() => go('holdings')} />
+        <div>
+          <h1 ref={heading} tabIndex={-1} className={SCREEN_HEADING}>
+            What do you want to hear about?
+          </h1>
+          <p className="mt-3 text-sub text-ink-2">None picked means everything.</p>
+        </div>
+        {/* The briefing's own spine: its themes (each a page in the app) and its four standing desks. */}
+        <div className="space-y-3" role="group" aria-label="Topics">
+          <p className={GROUP_LABEL}>Themes</p>
+          <div className="flex flex-wrap gap-2">
+            {(showAll ? themes : themes.slice(0, THEMES_FIRST)).map(chip)}
+            {!showAll && (
+              <button type="button" onClick={() => setMoreThemes(true)} className={CHIP_OFF}>
+                {themes.length - THEMES_FIRST} more
+              </button>
+            )}
+          </div>
+          <p className={GROUP_LABEL}>Desks</p>
+          <div className="flex flex-wrap gap-2">{SUBSCRIBE_TOPICS.filter((topic) => topic.group === 'desk').map(chip)}</div>
+          <div className="flex flex-wrap gap-2">{SUBSCRIBE_TOPICS.filter((topic) => topic.group === 'holdings').map(chip)}</div>
+        </div>
+        {topics.length > 0 && (
+          <ul className="space-y-1 text-xs text-ink-3">
+            {SUBSCRIBE_TOPICS.filter((topic) => topics.includes(topic.id)).map((topic) => (
+              <li key={topic.id}>{topic.blurb}</li>
+            ))}
+          </ul>
+        )}
+        {errorNote}
+        <div className="mt-auto">
+          <Action block onClick={topicsDone}>
+            Continue
+          </Action>
+        </div>
+      </div>
+    );
+  }
+
+  const channels = [
+    ...(telegram ? [{ value: 'telegram' as const, label: 'Telegram', second: "One tap to open Lyra's bot", icon: Send }] : []),
+    ...(email ? [{ value: 'email' as const, label: 'Email', second: 'Confirm by a link we send', icon: Mail }] : []),
+  ];
+  return (
+    <form onSubmit={submit} className="flex flex-1 flex-col gap-4" aria-describedby="subscribe-note">
+      <StepHeader step={3} of={3} label="Sign-up" onBack={() => go('topics')} />
+      <h1 ref={heading} tabIndex={-1} id="subscribe-where" className={SCREEN_HEADING}>
+        Where should it go?
+      </h1>
+      {channels.length > 0 && (
+        <div className="terminal-panel overflow-hidden rounded-card">
+          <ChoiceList label="Where should it go?" labelledBy="subscribe-where" mark="pick" choices={channels} value={channel} onChange={setChannel} />
+        </div>
+      )}
+      {delivery === 'email' && email && (
+        <TextField label="Email address" type="email" inputMode="email" value={address} onChange={setAddress} placeholder="you@example.com" input={{ autoComplete: 'email', required: true }} />
+      )}
+      {errorNote}
+      <div className="mt-auto flex flex-col gap-2">
+        {submitButton(delivery === 'telegram' ? 'Continue to Telegram' : 'Send me the briefing')}
+        {offWhy}
+        {note}
+      </div>
     </form>
   );
 }

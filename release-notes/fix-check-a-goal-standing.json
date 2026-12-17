@@ -1,0 +1,8 @@
+{
+  "title": "Goal progress no longer counts London and Toronto names as dollars",
+  "highlights": [
+    "A holding listed outside the US and the ASX, such as a London or Toronto name, is not valued in dollars in the goal line.",
+    "When any holding cannot be valued, the line says no total is compared with the goal, as it already does for an unpriced holding."
+  ],
+  "bump": "patch"
+}

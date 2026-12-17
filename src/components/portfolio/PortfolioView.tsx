@@ -42,6 +42,7 @@ import { HoldingTrades } from '@/components/portfolio/HoldingTrades';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { useTradeLogs } from '@/components/trades/useTradeLogs';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import { currencyLabel } from '@/lib/money-named';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
 // (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
@@ -440,7 +441,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     headline.push({
       tone: known && !doubted ? mood(t.pnl) : 'flat',
       figure: known ? `${sign}${formatWholeCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : noGainWords(holdings),
-      words: [known ? 'since you bought' : '', gainLines.length > 1 ? `(${t.currency})` : ''].filter(Boolean).join(' '),
+      words: [known ? 'since you bought' : '', gainLines.length > 1 && currencyLabel(t.currency) ? `(${t.currency})` : ''].filter(Boolean).join(' '),
     });
   }
   const gridStats: Array<[string, string, string]> = [

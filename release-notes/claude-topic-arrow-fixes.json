@@ -1,0 +1,7 @@
+{
+  "title": "Opening rows turn their own arrow, and a topic shows a live example only where it has a rule",
+  "highlights": [
+    "A closed row inside an open row now points down, not up: each row turns only by its own state.",
+    "A topic with no matching rule (such as free cash flow) no longer shows an unrelated share as its live example."
+  ]
+}

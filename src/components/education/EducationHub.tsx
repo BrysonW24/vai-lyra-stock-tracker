@@ -80,8 +80,8 @@ export function EducationHub({ signals }: EducationHubProps) {
     if (moduleId === 'macd' || moduleId === 'macd-histogram') return signals.find((s) => s.macdHistogram > 0 && s.histDelta > 0);
     if (moduleId === 'momentum-recovery') return signals.find((s) => s.status === 'strong_setup' && s.signalType === 'momentum_recovery');
     if (moduleId === 'overextension') return signals.find((s) => s.status === 'overextended');
-    // For other modules, return the first strong setup as a generic example
-    return signals.find((s) => s.status === 'strong_setup') || signals[0];
+    // A topic with no rule of its own shows no example: an unrelated share would mislead.
+    return null;
   }, [selectedModule, signals]);
 
   const picked = selectedModule ? names(selectedModule.title) : null;

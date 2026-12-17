@@ -1,0 +1,9 @@
+{
+  "title": "Model Lab counts agree: ranked names, and surfaced means not blocked",
+  "highlights": [
+    "The Model Lab list is now titled Ranked names, with every name in it counted.",
+    "A name the risk gates blocked is marked on its own row, with the gate that stopped it when the result carries one.",
+    "Surfaced now means not blocked in the tiles, the funnel and the weak-names note, so the counts agree."
+  ],
+  "bump": "patch"
+}

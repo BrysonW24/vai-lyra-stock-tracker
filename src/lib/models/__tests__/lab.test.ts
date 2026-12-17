@@ -151,7 +151,7 @@ describe('buildRun - EW family (Emerging Winner)', () => {
     const d = data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler'), ewr('TCNO', 3, 'Quantum Infrastructure', { stage_label: 'weak' })]) });
     const run = buildRun(cfg, d);
     expect(run.results.map((r) => r.symbol)).toEqual(['AIX', 'TCNO']);
-    expect(run.summary.notes?.join(' ')).toContain('1 of the 2 listed rate weak');
+    expect(run.summary.notes?.join(' ')).toContain('1 of the 2 surfaced rate weak');
     expect(run.summary.surfaced).toBe(2);
     const strong = data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler')]) });
     expect(buildRun(cfg, strong).summary.notes?.join(' ') ?? '').not.toContain('rate weak');

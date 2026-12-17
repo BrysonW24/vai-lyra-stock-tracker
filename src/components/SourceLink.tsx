@@ -32,8 +32,9 @@ export function SourceLink({ name, href, readAt, className = '' }: SourceLinkPro
   const url = safeSourceUrl(href);
   const when = readAt ? (
     <>
-      {' '}
-      <span className="text-ink-3">- read <LocalTime iso={readAt} /></span>
+      {/* A no-break space, so a wrapped line never opens on the dash (it stays with the name). */}
+      {'\u00a0'}
+      <span className="text-ink-3">-&nbsp;read <LocalTime iso={readAt} /></span>
     </>
   ) : null;
   const base = `inline-flex min-h-[44px] items-center gap-1.5 rounded-cell px-2 text-[11px] leading-snug ${className}`;
@@ -53,8 +54,10 @@ export function SourceLink({ name, href, readAt, className = '' }: SourceLinkPro
       aria-label={`Source: ${name}. Opens the original in a new tab.`}
       className={`${base} border border-accent-border/60 bg-accent-tint/40 font-medium text-accent transition hover:brightness-110`}
     >
-      <span>Source: {name}</span>
-      {when}
+      <span>
+        <span>Source: {name}</span>
+        {when}
+      </span>
       <ExternalLink size={12} aria-hidden="true" className="shrink-0" />
     </a>
   );

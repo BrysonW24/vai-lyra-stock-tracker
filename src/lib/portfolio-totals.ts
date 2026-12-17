@@ -1,6 +1,7 @@
 import { formatCurrency, formatPercent, toneClass } from '@/lib/format';
 import { tradeCurrency } from '@/lib/symbols';
 import type { PortfolioHolding } from '@/types/scanner';
+import { currencyWord } from '@/lib/money-named';
 
 /**
  * Book totals that survive real books: a holding with no price (NaN) is left out rather than
@@ -194,7 +195,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred: string | nul
   };
   const others = totals
     .filter((total) => total.currency !== currency && !converted.includes(total))
-    .map((total) => `${formatCurrency(total.value, total.currency)} in ${total.currency} (no exchange rate applied)`);
+    .map((total) => `${formatCurrency(total.value, total.currency)} in ${currencyWord(total.currency)} (no exchange rate applied)`);
   const usedRates = converted.map((total) => rateWords(total.currency, currency, fx as FxRates));
   const left = [...others, notPricedNote(holdings)].filter(Boolean);
   const unclear = splitUnclearNote(holdings);

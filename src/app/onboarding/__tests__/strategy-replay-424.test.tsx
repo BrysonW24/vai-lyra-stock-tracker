@@ -41,7 +41,12 @@ it('applies first-run risk, lets the reader pick a different rule and saves only
     riskComfort: 'experimental', skipped: ['strategy'], strategy: { strategyId: 'trend-continuation', overrides: { rsiMax: 47 } },
   });
   render(<OnboardingPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
+  const weekly = await screen.findByRole('button', { name: 'Weekly' });
+  expect(screen.getByText('1 of 4', { exact: false })).toBeTruthy();
+  fireEvent.click(weekly);
+  // The first-run answer (experimental -> Aggressive) is shown as picked on the risk question, and saved only once tapped.
+  expect(screen.getByRole('button', { name: 'Aggressive' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Aggressive' }));
   fireEvent.click(screen.getByRole('button', { name: 'Ride momentum' }));
   fireEvent.click(screen.getByRole('button', { name: 'Some' }));
   expect(screen.getByRole('heading', { name: 'Breakout Watch' })).toBeTruthy();
@@ -64,4 +69,30 @@ it('leaves the saved choice untouched when a reader goes back or closes', async 
   expect(screen.getByRole('button', { name: 'Weekly' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(loadOnboardingSummary()?.strategy).toEqual({ strategyId: 'trend-continuation', overrides: {} });
+});
+
+describe('four questions, one at a time', () => {
+  it('counts four, never writes an unanswered question, and saves exactly the four taps', async () => {
+    render(<OnboardingPage />);
+    await screen.findByRole('button', { name: 'Weekly' });
+    expect(screen.getByText('1 of 4', { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
+    expect(screen.getByText('2 of 4', { exact: false })).toBeTruthy();
+    // No first-run risk answer exists, so nothing is picked on the risk question.
+    for (const name of ['Cautious', 'Balanced', 'Aggressive']) expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('false');
+    for (const name of ['Balanced', 'Ride momentum', 'Some']) fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this' }));
+    await waitFor(() => expect(loadOnboardingSummary()?.strategy).toEqual({
+      strategyId: 'momentum-recovery',
+      overrides: { activity: 'weekly', risk: 'balanced', approach: 'waves', growth: 'moderate' },
+    }));
+  });
+
+  it('leaving after two answers saves nothing', async () => {
+    render(<OnboardingPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Weekly' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cautious' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(loadOnboardingSummary()?.strategy).toEqual({ strategyId: 'trend-continuation', overrides: {} });
+  });
 });

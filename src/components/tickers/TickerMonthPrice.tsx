@@ -6,7 +6,7 @@ import { SourceLink } from '@/components/SourceLink';
 import { yahooHistoryUrl } from '@/lib/source-urls';
 import { readLevel } from '@/lib/level-splits';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { DailyPriceSeries } from '@/lib/live-signals';
 
@@ -21,7 +21,7 @@ interface TickerMonthPriceProps {
 export function TickerMonthPrice({ symbol, series, solo = false, accountLevel, accountLevelNote }: TickerMonthPriceProps) {
   const [watchRule, setWatchRule] = useState<LocalWatchItem>();
   const hasSeries = Boolean(series && series.points.length >= 2);
-  const sameCurrency = series?.currency === currencyForSymbol(symbol);
+  const sameCurrency = series?.currency === tradeCurrency(symbol);
 
   useEffect(() => {
     if (!solo || !hasSeries || !sameCurrency) return;

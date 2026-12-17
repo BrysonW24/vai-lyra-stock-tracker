@@ -87,6 +87,23 @@ def test_no_total_when_a_holding_cannot_be_priced(override):
     assert line == "Your goal: A$50,000. Lyra could not price every holding this time, so no total is compared with it."
 
 
+@pytest.mark.parametrize("symbol", ["VOD.L", "SHOP.TO"])
+def test_a_suffixed_name_outside_the_us_and_asx_is_never_valued_in_dollars(symbol):
+    repo = _repo(
+        portfolio_positions=[{"user_id": "u1", "symbol": symbol, "quantity": 100, "currency": "USD", "is_active": True}],
+        stock_candles=[{"symbol": symbol, "timeframe": "1h", "close": 130.0, "candle_time": "2026-10-09T19:00:00+00:00"}],
+    )
+    assert standing(repo, "1h", "u1", NOW) == "Your goal: A$50,000. Lyra could not price every holding this time, so no total is compared with it."
+
+
+def test_an_asx_name_is_still_valued_in_australian_dollars():
+    repo = _repo(
+        portfolio_positions=[{"user_id": "u1", "symbol": "BHP.AX", "quantity": 100, "currency": "USD", "is_active": True}],
+        stock_candles=[{"symbol": "BHP.AX", "timeframe": "1h", "close": 40.0, "candle_time": "2026-10-09T19:00:00+00:00"}],
+    )
+    assert "holdings A$4,000" in standing(repo, "1h", "u1", NOW)
+
+
 def test_no_total_without_an_exchange_rate():
     assert "no total is compared" in standing(_repo(rate=None), "1h", "u1", NOW)
 

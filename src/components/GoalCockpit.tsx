@@ -1,4 +1,5 @@
 import { DataMark } from '@/components/phone/DataLabel';
+import { currencyWord } from '@/lib/money-named';
 import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import { ArrowUpRight, Target, ShieldAlert, TrendingUp, TrendingDown, Sparkles, CheckCircle2, Wallet, type LucideIcon } from 'lucide-react';
@@ -158,7 +159,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
         {totalsNote && <p className="mt-1 text-[11px] leading-snug text-accent">{totalsNote}</p>}
         {otherCurrency && (
           <p data-currency-note className="mt-1 text-[11px] leading-snug text-ink-3">
-            Shown in {baseCurrency}, the currency of these holdings. Your account currency is {accountCurrency}; this total is not converted.
+            Shown in {currencyWord(baseCurrency)}, the currency of these holdings. Your account currency is {currencyWord(accountCurrency)}; this total is not converted.
           </p>
         )}
         {canSetTarget && (

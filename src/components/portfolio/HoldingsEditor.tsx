@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { currencyLabel } from '@/lib/money-named';
 import { useRouter } from 'next/navigation';
 import { Action, EmptyState, ListCard, RowActions, SourceLine, TextAction, TickerRow } from '@/components/ScreenKit';
 import { PageHeader, TextField, compactFieldClass, fieldLabelClass } from '@/components/ScreenKitForms';
@@ -14,7 +15,7 @@ import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { TickerLogo } from '@/components/TickerLogo';
 import { formatCurrency, formatShares } from '@/lib/format';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
-import { currencyForSymbol, normaliseSymbol } from '@/lib/symbols';
+import { tradeCurrency, normaliseSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
@@ -50,7 +51,7 @@ function toNumber(text: string) {
   return Number.isFinite(n) ? n : NaN;
 }
 const shares = formatShares;
-const money = (value: number, symbol: string) => formatCurrency(value, currencyForSymbol(symbol));
+const money = (value: number, symbol: string) => formatCurrency(value, tradeCurrency(symbol));
 
 export function HoldingsEditor({ data }: { data: DashboardData }) {
   const router = useRouter();
@@ -286,7 +287,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
             )}
             <TextField compact label="Quantity" inputMode="decimal" input={{ name: 'quantity' }} value={form.quantity} onChange={(quantity) => setForm({ ...form, quantity })} />
             <label className="grid min-w-0">
-              <span className={fieldLabelClass}>Average buy price{symbol && ` (${currencyForSymbol(symbol)})`}</span>
+              <span className={fieldLabelClass}>Average buy price{symbol && currencyLabel(tradeCurrency(symbol)) && ` (${currencyLabel(tradeCurrency(symbol))})`}</span>
               <input
                 className={compactFieldClass} inputMode="decimal" name="averageBuyPrice" value={form.noCost ? '' : form.price}
                 disabled={form.noCost} onChange={(event) => setForm({ ...form, price: event.target.value })}
