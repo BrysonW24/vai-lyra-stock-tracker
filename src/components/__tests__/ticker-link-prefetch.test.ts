@@ -32,6 +32,8 @@ const OWN: Record<string, number> = {
   // Today's scan has Your list and Portfolio chips, so the same row also lists the reader's own names.
   'components/radar/RadarList.tsx': 1,
   'components/research/ResearchQueueView.tsx': 1,
+  // Your holdings in depth: the reader's own book.
+  'components/simple/SimpleHoldings.tsx': 1,
   'components/simple/SimpleSetups.tsx': 1,
   'components/simple/SimpleWatching.tsx': 1,
   'components/watchlist/WatchTriggers.tsx': 2,

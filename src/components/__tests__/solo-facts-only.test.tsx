@@ -41,11 +41,11 @@ describe('Solo home', () => {
     });
     Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage });
     // These cards are widgets the reader has added to Home (off until then since 14 Dec).
-    stored.set('lyra.commandLayout.v2', JSON.stringify({ order: ['goal-cockpit', 'next-best', 'portfolio-exposure'], hidden: [], seen: ['goal-cockpit', 'next-best', 'portfolio-exposure'] }));
+    stored.set('lyra.commandLayout.v2', JSON.stringify({ order: ['goal-cockpit', 'next-best', 'holdings'], hidden: [], seen: ['goal-cockpit', 'next-best', 'holdings'] }));
     // Bought far above today's price, so the card is past the loss line.
     addLocalHolding({ symbol: demoDashboardData.signals[0].symbol, quantity: 10, averageBuyPrice: 100000 });
     const data = buildSoloMarketDashboard(demoDashboardData, demoDashboardData.signals);
-    const sections = ['goal-cockpit', 'next-best', 'portfolio-exposure'].map((id) => ({ id, title: id, node: null }));
+    const sections = ['goal-cockpit', 'next-best', 'holdings'].map((id) => ({ id, title: id, node: null }));
     const props = { sourceData: data, market: {}, sections } as unknown as Parameters<typeof SoloCommandLayout>[0];
     const view = render(<SoloCommandLayout {...props} />);
     expect(seen.length).toBeGreaterThan(0);

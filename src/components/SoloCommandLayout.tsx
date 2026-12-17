@@ -10,10 +10,9 @@ import {
 } from '@/components/CommandLayout';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
-import { ExecutiveStrip, type StripPanel } from '@/components/ExecutiveStrip';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { GoalCockpit } from '@/components/GoalCockpit';
-import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
+import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { MetricStrip } from '@/components/MetricStrip';
 import { NextBestActions } from '@/components/NextBestActions';
 import { SignalTable } from '@/components/SignalTable';
@@ -35,7 +34,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { SKELETON } from '@/components/phone/Figure';
-import { bookTotals, currencyOf, isPriced, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { bookTotals, isPriced } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -44,15 +43,10 @@ import {
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { computeOrientation } from '@/lib/orientation';
-import {
-  formatCurrency,
-  } from '@/lib/format';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { byScoreDesc, changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type {
   DashboardData,
   PortfolioHolding,
-  SignalRow,
 } from '@/types/scanner';
 
 interface Props {
@@ -63,32 +57,6 @@ interface Props {
   afterHeader?: ReactNode;
   /** A widget a link asked for: see CommandLayout. */
   asked?: AskedWidget;
-}
-
-function buildStripPanels(
-  data: DashboardData,
-  localWatchlist: LocalWatchItem[],
-): StripPanel[] {
-  const signalBySymbol = new Map(
-    data.signals.map((signal) => [signal.symbol, signal]),
-  );
-  const bookSignals =
-    data.portfolio.length > 0
-      ? data.portfolio
-          .map((holding) => signalBySymbol.get(holding.symbol))
-          .filter((signal): signal is SignalRow => Boolean(signal))
-      : [...data.signals].sort(byScoreDesc).slice(0, 4);
-  const watchedSignals = localWatchlist
-    .map((item) => signalBySymbol.get(item.symbol))
-    .filter((signal): signal is SignalRow => Boolean(signal));
-
-  return [
-    {
-      label: data.portfolio.length > 0 ? 'Your book' : 'Top market signals',
-      signals: bookSignals,
-    },
-    { label: 'Your watchlist', signals: watchedSignals },
-  ];
 }
 
 function SoloWatchlistSection({
@@ -162,74 +130,6 @@ function SoloWatchlistSection({
         </section>
       )}
     </div>
-  );
-}
-
-function SoloPortfolioExposure({
-  holdings,
-}: {
-  holdings: PortfolioHolding[];
-}) {
-  return (
-    <section className="terminal-panel overflow-hidden rounded-panel">
-      <div className="flex items-center justify-between border-b border-line px-3 py-2">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">
-            Your device-local holdings
-          </p>
-          <p className="mt-0.5 font-mono text-[10px] text-ink-2">
-            Your quantities and cost basis, priced from the latest available scan
-          </p>
-        </div>
-        <Link
-          href="/portfolio"
-          className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink"
-        >
-          Portfolio <ArrowUpRight size={12} />
-        </Link>
-      </div>
-      {holdings.length === 0 ? (
-        <p className="px-3 py-6 text-center font-mono text-xs text-ink-3">
-          No holdings on this device yet.
-        </p>
-      ) : (
-        <div className="grid grid-cols-2 gap-px bg-line xl:grid-cols-4">
-          {holdings.slice(0, 4).map((holding) => (
-            <div className="bg-panel-deep p-2" key={holding.symbol}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-mono text-sm font-semibold text-ink">
-                    {holding.symbol}
-                  </p>
-                  <p className="font-mono text-[10px] text-ink-3">
-                    Weight {weightText(holding)}
-                  </p>
-                </div>
-                <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-accent">
-                  {holding.suggestedAction}
-                </span>
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
-                <span className="text-ink-3">Value</span>
-                <span className="text-right text-ink-title">
-                  {formatCurrency(holding.marketValue, currencyOf(holding))}
-                </span>
-                <span className="text-ink-3">P/L</span>
-                <span
-                  className={`text-right ${gainTone(holding)}`}
-                >
-                  {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))}${splitCaveat(holding)}` : NO_COST}
-                </span>
-                <span className="text-ink-3">Signal</span>
-                <span className="text-right text-ink-title">
-                  {isKnown(holding.signalScore) ? `${holding.signalScore} ${changeText(holding.scoreDelta, holding.signalScore)}` : NO_SCORE_YET}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -334,7 +234,6 @@ export function SoloCommandLayout({
     heldSymbols: holdings.map((holding) => holding.symbol),
     watchedSymbols: localWatchlist.map((item) => item.symbol),
   });
-  const stripPanels = buildStripPanels(personalData, localWatchlist);
   const allWatchItems = localWatchlist.map((item) => {
     const row = watchRows.find((candidate) => candidate.symbol === item.symbol);
     return row ?? { symbol: item.symbol };
@@ -363,7 +262,6 @@ export function SoloCommandLayout({
         accountCurrency={capital?.baseCurrency ?? null}
       /></div>,
     ],
-    ['runners', <ExecutiveStrip key="solo-runners" panels={stripPanels} />],
     [
       'metrics',
       <MetricStrip key="solo-metrics" data={personalData} soloMode />,
@@ -383,9 +281,9 @@ export function SoloCommandLayout({
       />,
     ],
     [
-      'charts',
-      <HoldingsMomentumBoard
-        key="solo-charts"
+      'holdings',
+      <SimpleHoldings
+        key="solo-holdings"
         holdings={holdings}
         signals={sourceData.signals}
         tickers={sourceData.tickers}
@@ -400,10 +298,6 @@ export function SoloCommandLayout({
         rows={watchRows}
         items={localWatchlist}
       />,
-    ],
-    [
-      'portfolio-exposure',
-      <SoloPortfolioExposure key="solo-portfolio" holdings={holdings} />,
     ],
     [
       'compact-feed',
