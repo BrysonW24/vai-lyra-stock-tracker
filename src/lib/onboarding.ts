@@ -122,7 +122,6 @@ export interface AlertPreferences {
   macroAlerts: boolean;
   themeAlerts: boolean;
   dailyDigest: boolean;
-  hourlyDigest: boolean;
   minSignalScore?: number;
   /** Local time the daily digest is delivered, "HH:MM" (24h). */
   digestTime?: string;
@@ -204,7 +203,6 @@ export const DEFAULT_ALERTS: AlertPreferences = {
   macroAlerts: false,
   themeAlerts: true,
   dailyDigest: true,
-  hourlyDigest: false,
   minSignalScore: 75,
   digestTime: '08:00',
   telegramConnected: false,

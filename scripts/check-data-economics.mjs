@@ -86,10 +86,9 @@ const MONITORED = [
   // Binding reader: outcome_job LOOKBACK_DAYS=90. Caveat for any future pruning job: never
   // delete a symbol's newest row (get_previous_signal needs it for lifecycle continuity).
   { table: 'stock_signals', ageColumn: 'created_at', horizonDays: 120, budgetMb: 40, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'signal lifecycle + 90d outcome labeling window' },
-  // KEEP: nightly component_efficacy rebuild joins FULL history of scores x outcomes by design
-  // (read caps exist only to be raised). The future lever if this ever gets heavy: persist an
-  // all-time rollup, then cap raw rows at ~365d - requires changing both unbounded readers first.
-  { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'component efficacy evidence base (engine correctness) - full history by design' },
+  // KEEP: the component_efficacy rebuild that read the full history is retired (row 285). What else
+  // needs all of it has not been audited, so check every reader before setting a horizon here.
+  { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'score evidence base - full history kept until its readers are audited' },
   // Audited: ZERO readers anywhere - write-only archive. 30d kept for incident debugging only.
   { table: 'stock_indicators', ageColumn: 'created_at', horizonDays: 30, budgetMb: 10, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'nothing reads this table (audited 2026-07-18) - debugging archive only' },
   // KEEP: public track record is an ALL-TIME aggregate computed from raw rows - no persisted
@@ -114,7 +113,7 @@ const MONITORED = [
   { table: 'ai_runs', ageColumn: 'created_at', horizonDays: null, budgetMb: 25, prunedBy: 'keep', feeds: 'AI audit trail (AI-SEC-05) + the content record and its reviews (v0.137.0)' },
   // KEEP: what readers said about each message (v0.137.0) - one row per reader per message.
   { table: 'content_feedback', ageColumn: 'created_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'reader ratings, reasons and notes per message' },
-  { table: 'component_efficacy', ageColumn: 'updated_at', horizonDays: null, budgetMb: 5, prunedBy: 'nightly full rebuild (bounded)', feeds: 'engine correctness per score component/band/horizon' },
+  { table: 'component_efficacy', ageColumn: 'updated_at', horizonDays: null, budgetMb: 5, prunedBy: 'nothing writes it since row 285', feeds: 'nothing; the table waits to be dropped' },
   // Binding reader: yearly review benchmark/AUD baselines (earliest snapshot at/after Jan 1).
   { table: 'market_context_snapshots', ageColumn: 'captured_at', horizonDays: 372, budgetMb: 10, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'macro strip latest + yearly/quarterly review benchmark baselines' },
   // Emerging Winner Engine (shadow-live). predictions is the IMMUTABLE append-only ledger (a trigger

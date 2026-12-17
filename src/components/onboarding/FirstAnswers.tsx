@@ -240,7 +240,7 @@ export function FirstAnswers({ state, update, held, busy, device, error, notice,
       strongSetupAlerts: value === 'strong', portfolioRiskAlerts: names, watchlistTriggerAlerts: names,
       signalInvalidationAlerts: false, pushEnabled: false, watchlistMovementAlerts: false,
       portfolioMovementAlerts: false, paperBotAlerts: false, orderApprovalAlerts: false, macroAlerts: false,
-      themeAlerts: false, dailyDigest: false, hourlyDigest: false,
+      themeAlerts: false, dailyDigest: false,
     } }, 'alerts', 8, false);
     if (names) move(next, 9);
     else finish(next);

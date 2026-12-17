@@ -28,8 +28,7 @@ type AlertToggleKey =
   | 'orderApprovalAlerts'
   | 'themeAlerts'
   | 'macroAlerts'
-  | 'dailyDigest'
-  | 'hourlyDigest';
+  | 'dailyDigest';
 
 const ALERT_TYPES: { key: AlertToggleKey; label: string }[] = [
   { key: 'pushEnabled', label: 'iPhone push alerts' },
@@ -44,7 +43,6 @@ const ALERT_TYPES: { key: AlertToggleKey; label: string }[] = [
   { key: 'themeAlerts', label: 'Theme alerts' },
   { key: 'macroAlerts', label: 'Macro alerts' },
   { key: 'dailyDigest', label: 'Daily digest' },
-  { key: 'hourlyDigest', label: 'Hourly digest' },
 ];
 
 function ChannelCard({ logo, name, status, on }: { logo: ReactNode; name: string; status: string; on?: boolean }) {
@@ -276,7 +274,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
           ))}
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-ink-dim">
-          Setups, risk, triggers &amp; invalidations fire with each scan, about twice an hour. Hourly digest is hourly; daily at your chosen time.
+          Setups, risk, triggers &amp; invalidations fire with each scan, about twice an hour. The daily digest comes at your chosen time.
         </p>
       </div>
 
