@@ -43,7 +43,6 @@ const OWN: Record<string, number> = {
 
 /** The same list for everyone, so a prefetch says nothing about the reader. */
 const PUBLIC: Record<string, number> = {
-  'app/page.tsx': 2,
   'components/FullSetupLink.tsx': 1,
   // The wire's rows are the universe's score changes and the news, the same for everyone.
   'components/LiveWire.tsx': 1,

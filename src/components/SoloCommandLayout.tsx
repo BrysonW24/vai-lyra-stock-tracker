@@ -11,9 +11,8 @@ import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { CurrencyNotSet } from '@/components/CurrencyNotSet';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
-import { MetricStrip } from '@/components/MetricStrip';
+import { SimpleScores } from '@/components/simple/SimpleScores';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
-import { SignalTable } from '@/components/SignalTable';
 import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import {
   loadLocalHoldings,
@@ -186,10 +185,7 @@ export function SoloCommandLayout({
         accountCurrency={capital?.baseCurrency ?? null}
       /></div>,
     ],
-    [
-      'metrics',
-      <MetricStrip key="solo-metrics" data={personalData} soloMode />,
-    ],
+    ['scores', <SimpleScores key="solo-scores" data={personalData} />],
     [
       'daily-brief',
       <DailyBriefCard key="solo-brief" data={personalData} market={market} />,
@@ -219,17 +215,6 @@ export function SoloCommandLayout({
     [
       'watchlist',
       <SimpleNearLevels key="solo-watchlist" rows={watchRows} />,
-    ],
-    [
-      'compact-feed',
-      <SignalTable
-        key="solo-compact"
-        signals={sourceData.signals.slice(0, 5)}
-        compact
-        portfolioSymbols={holdings.map((holding) => holding.symbol)}
-        watchlistSymbols={localWatchlist.map((item) => item.symbol)}
-        title="Compact ticker feed"
-      />,
     ],
   ]);
 
