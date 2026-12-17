@@ -1,8 +1,8 @@
 'use client';
 
 import { useId, type ReactNode, type Ref } from 'react';
-import type { LucideIcon } from 'lucide-react';
-import { IconTile, type TileGroup } from '@/components/ScreenKit';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ICON, IconTile, type TileGroup } from '@/components/ScreenKit';
 
 const LOOK = 'flex min-h-11 w-full items-center gap-3 py-2 text-left transition hover:bg-panel disabled:opacity-40';
 
@@ -23,6 +23,7 @@ export function ActRow({
   buttonRef,
   expanded,
   disabled,
+  chevron,
   after,
 }: {
   name: string;
@@ -38,6 +39,8 @@ export function ActRow({
   buttonRef?: Ref<HTMLButtonElement>;
   expanded?: boolean;
   disabled?: boolean;
+  /** The menu rows' chevron, for a row that opens a sheet or another screen. */
+  chevron?: boolean;
   after?: ReactNode;
 }) {
   const nameId = useId();
@@ -66,6 +69,7 @@ export function ActRow({
           {value}
         </span>
       ) : null}
+      {chevron ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
     </>
   );
   const described = [value ? valueId : null, second ? secondId : null].filter(Boolean).join(' ') || undefined;

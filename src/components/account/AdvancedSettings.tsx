@@ -13,6 +13,19 @@ import { APP_VERSION } from '@/lib/version';
 
 const inputClass = compactFieldClass;
 
+/** One sentence to a line. */
+function Lines({ lines }: { lines: string[] }) {
+  return (
+    <>
+      {lines.map((line) => (
+        <span key={line} className="block">
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /**
  * Account > Advanced as account-advanced.html draws it: the rarely used things, each one row. Device
  * lock opens a sheet with the same PIN fields, checks and words it had as a panel; the other rows go
@@ -24,8 +37,8 @@ export function AdvancedSettings() {
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
-  const [pinError, setPinError] = useState<string | null>(null);
-  const [lockNote, setLockNote] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string[] | null>(null);
+  const [lockNote, setLockNote] = useState<string[] | null>(null);
 
   useEffect(() => {
     setLock(loadLock());
@@ -41,34 +54,34 @@ export function AdvancedSettings() {
   async function enablePin() {
     setPinError(null);
     if (!/^\d{4,6}$/.test(pin)) {
-      setPinError('PIN must be 4-6 digits.');
+      setPinError(['PIN must be 4-6 digits.']);
       return;
     }
     if (pin !== pinConfirm) {
-      setPinError('PINs do not match.');
+      setPinError(['PINs do not match.']);
       return;
     }
     const pinHash = await hashPin(pin);
     const next: LockSettings = { enabled: true, pinHash };
     if (!saveLock(next)) {
-      setPinError('Could not save the PIN on this device. Check browser storage permissions.');
+      setPinError(['Could not save the PIN on this device.', 'Check browser storage permissions.']);
       return;
     }
     setLock(next);
     close();
-    setLockNote('Local lock enabled. You will be asked for this PIN when Lyra opens on this device.');
+    setLockNote(['Local lock enabled.', 'You will be asked for this PIN when Lyra opens on this device.']);
     setTimeout(() => setLockNote(null), 4000);
   }
 
   function disablePin() {
     const next: LockSettings = { enabled: false, pinHash: null };
     if (!saveLock(next)) {
-      setPinError('Could not update the local lock. Check browser storage permissions.');
+      setPinError(['Could not update the local lock.', 'Check browser storage permissions.']);
       return;
     }
     setLock(next);
     close();
-    setLockNote('Local lock removed.');
+    setLockNote(['Local lock removed.']);
     setTimeout(() => setLockNote(null), 3000);
   }
 
@@ -92,6 +105,7 @@ export function AdvancedSettings() {
           value={lock.enabled ? 'On' : 'Off'}
           second="A light lock for this browser only."
           expanded={open}
+          chevron
           onClick={() => setOpen(true)}
         />
         <PlainRow name="Scan list and strategy rules" href="/settings" icon={ListChecks} chevron />
@@ -99,14 +113,14 @@ export function AdvancedSettings() {
 
       <ListCard title="Help">
         <PlainRow name="How Lyra works" href="/account/how-it-works" icon={BookOpen} group="learn" chevron />
-        <ActRow icon={Play} group="learn" name="Take the tour" href="/" onClick={markTour} />
+        <ActRow icon={Play} group="learn" name="Take the tour" href="/" onClick={markTour} chevron />
         <PlainRow name="Change my setup" href={CHANGE_SETUP_HREF} icon={RotateCcw} group="learn" chevron />
         <PlainRow name="What's new" value={APP_VERSION} href="/whats-new" icon={Sparkles} group="learn" chevron />
       </ListCard>
 
       {lockNote && (
         <p role="status" className="terminal-panel rounded-panel border-positive/40 px-4 py-2 text-xs text-positive">
-          {lockNote}
+          <Lines lines={lockNote} />
         </p>
       )}
 
@@ -163,16 +177,17 @@ export function AdvancedSettings() {
           )}
           {pinError && (
             <p role="alert" className="text-xs text-negative">
-              {pinError}
+              <Lines lines={pinError} />
             </p>
           )}
           <details>
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-blue-info [&::-webkit-details-marker]:hidden">
               More
             </summary>
-            <p className="pb-1 text-xs leading-relaxed text-ink-2">
-              The PIN is stored as a one-way hash in this browser only. If you forget it, you can reset from the lock screen - that clears local data, it does not recover the PIN.
-            </p>
+            <div className="pb-1 text-xs leading-relaxed text-ink-2">
+              <p>The PIN is stored as a one-way hash in this browser only.</p>
+              <p>If you forget it, you can reset from the lock screen - that clears local data, it does not recover the PIN.</p>
+            </div>
           </details>
         </div>
       </Sheet>
