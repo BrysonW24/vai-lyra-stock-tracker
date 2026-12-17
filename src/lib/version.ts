@@ -23,6 +23,259 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.491.0',
+    date: '2026-12-18',
+    title: 'Home: World markets, a card you can add',
+    highlights: [
+      'World markets shows the last close of one headline index for Asia, Europe, the United States and Australia.',
+      'It is off until you add it in Customise, and only asks for the board while it is on your Home.',
+      'It shows the board Lyra already keeps, with the time it was read in Sydney time, and the date when that was an earlier day.',
+      'When the board cannot be read it says so and offers Try again, rather than looking empty.',
+    ],
+  },
+  {
+    version: '0.490.0',
+    date: '2026-12-18',
+    title: 'Home: Your goal and cash as one calm card, with the goal set inside it',
+    highlights: [
+      'Your goal and cash shows how far you are towards your goal, your book and your free cash, on a plain blue bar.',
+      'You set or change your goal in the card itself, and a link to your goal opens the card with the goal box ready.',
+      'A setup that has broken, a holding past your loss line and names past your gain mark stay listed under your goal; past three rows, the rest open in place.',
+      'The card says how your book has done against what you put in, and your pace to the goal one sentence to a line.',
+      'A goal kept in your account\'s currency, while your book shows in another, is named as set rather than read as no goal.',
+      'Saving a goal works exactly as before.',
+    ],
+  },
+  {
+    version: '0.489.1',
+    date: '2026-12-18',
+    title: 'The price chart no longer shows another company\'s chart',
+    highlights: [
+      'The chart now works out the right TradingView symbol from the name and its exchange, so an ASX name such as BHP is ASX:BHP instead of NASDAQ:BHP.AX.',
+      'A US share class such as BRK-B is drawn as BRK.B.',
+      'A name Lyra cannot place, or no longer follows, draws no chart and says so.',
+      'Both chart headings now say delayed market data.',
+    ],
+  },
+  {
+    version: '0.489.0',
+    date: '2026-12-18',
+    title: 'Ask Lyra tells the truth about its own figures',
+    highlights: [
+      'On Solo, a market question is answered from Lyra\'s own read of the last US session, the one Updates shows, or told plainly that the read is not available.',
+      'An answer that calls Lyra\'s figures a placeholder, illustrative or made up, when nothing it was given is a sample, is replaced by the plain answer about the last scan.',
+      'Every name an answer gives has a name row, or one line saying why it has none.',
+      'A next step that asks the question you just asked, in other words, is dropped for the next one.',
+    ],
+  },
+  {
+    version: '0.488.0',
+    date: '2026-12-18',
+    title: 'Full setup chips are easy to tap',
+    highlights: [
+      'The Full setup chips on the best setups board and the recent setup changes are now 12px text with a 44px tap height on touch screens, instead of 9px text on a 28px chip.',
+    ],
+  },
+  {
+    version: '0.487.0',
+    date: '2026-12-18',
+    title: 'Portfolio: one primary button',
+    highlights: [
+      'Open on an opened holding is now a quiet button, so Add holding is the page\'s one primary.',
+      'On a wide screen, Open no longer stretches across the whole card.',
+    ],
+  },
+  {
+    version: '0.486.1',
+    date: '2026-12-18',
+    title: 'Base currency says Reading... while your account is checked',
+    highlights: [
+      'While Lyra is still reading your saved currency, the box says Reading... instead of Not set.',
+      'It says Not set only once your account has answered that none is saved.',
+    ],
+  },
+  {
+    version: '0.486.0',
+    date: '2026-12-18',
+    title: 'One waiting button for the whole app',
+    highlights: [
+      'The app\'s main button can now wait while pointing to the line that says why.',
+      'It stays in reach of the keyboard and screen readers, looks muted, and a tap does nothing until it is ready.',
+      'Subscribe and the trade form now use it in place of their own copies, with no change to what they say or send.',
+    ],
+  },
+  {
+    version: '0.485.1',
+    date: '2026-12-18',
+    title: 'The news source badge no longer breaks the ticker page when it loads',
+    highlights: [
+      'The small source badge beside each news item on a ticker page was a block inside a paragraph, which a browser rebuilds differently from what the page sent.',
+      'That made the page throw a hydration error on load. The badge is now an inline element and looks the same.',
+      'A new test checks the ticker page markup the way a browser would parse it, so this cannot come back unnoticed.',
+    ],
+  },
+  {
+    version: '0.485.0',
+    date: '2026-12-18',
+    title: 'Home: one Scores card instead of three boards',
+    highlights: [
+      'Scores at a glance counts the scanned names as strong, watch or below, from the same score lines the scan uses, with the names that have no score counted apart.',
+      'It says in words when the last scan failed or is out of date, with its time, and shows no counts when the read failed.',
+      'The counts strip, the short list of scores and the strongest table are folded into it; a saved Home layout keeps the card where the first of them sat.',
+    ],
+  },
+  {
+    version: '0.484.1',
+    date: '2026-12-18',
+    title: 'Base currency says Not set until you pick one',
+    highlights: [
+      'Account and Profile no longer show AUD as if you had chosen it. Until you pick a currency they say Not set, signed in and on this device.',
+      'Saving a name no longer writes AUD behind your back. A currency already saved on this device, or on your account, stays exactly as it is.',
+      'The news card only tells you to open a row when it has rows.',
+    ],
+  },
+  {
+    version: '0.484.0',
+    date: '2026-12-18',
+    title: 'Home: the daily brief and the countdown as short cards',
+    highlights: [
+      'The daily brief shows its headline and every line of the brief as a row; a line about a name opens its setup.',
+      'The countdown shows the next three big dates soonest first, in days, and opens the calendar.',
+      'A date that is only expected or rumoured now says so, and sample dates keep their Sample mark.',
+    ],
+  },
+  {
+    version: '0.483.0',
+    date: '2026-12-18',
+    title: 'Scan list: the count first, then a search and rows',
+    highlights: [
+      'Settings opens on how many names are scored, then a search box and one row per name instead of a sortable table.',
+      'A Scored / All chip and one Sort by menu keep every name and every old sort reachable, and a search finds names that are not scored too.',
+    ],
+  },
+  {
+    version: '0.482.0',
+    date: '2026-12-18',
+    title: 'Home: backed small caps and themes as short cards; each backer in full on the company page',
+    highlights: [
+      'Small caps with government backing shows each company with its backer, the date and the first sentence of what the money is for, and each row opens the company\'s page.',
+      'When the rest of a note changes what its first sentence means, such as a cap or a step not yet taken, Home shows all of it.',
+      'A small cap\'s page now lists each government backer in full: who, what the money is for, and when.',
+      'What is running right now shows each theme with its score and stage, and each row opens that theme\'s page.',
+    ],
+  },
+  {
+    version: '0.481.0',
+    date: '2026-12-18',
+    title: 'Strategy rules on their own screen',
+    highlights: [
+      'The eight fixed strategy values moved from a card beside the scan list to their own screen, opened by one row on Settings.',
+      'Timeframe reads Hourly or Daily in words; the values and where they come from are unchanged.',
+    ],
+  },
+  {
+    version: '0.480.0',
+    date: '2026-12-18',
+    title: 'Home: one holdings card, and level distances that never round onto the level',
+    highlights: [
+      'Your holdings in depth is now one card in place of three: each holding\'s share of your book and its move today, largest first.',
+      'In a book held in two currencies, each share is ranked only against its own currency, with your book total\'s currency first.',
+      'Tap a holding to open its value, amount spent, gain or loss, setup score and risk in place, with its chart, setup and news tabs.',
+      'Every figure is in the holding\'s own currency, never converted.',
+      'If you had any of the three old holdings cards on Home, the new card is there once, where the first of them was; if you had removed all three, it stays off.',
+      'Names near your price levels says Under 1% above or below for a small gap, and At your level only when the price is exactly on it.',
+      'What to check next no longer repeats the ticker where the company name is missing.',
+      'The chart study buttons, the Chart, Setup and News tabs and the panel arrows have a 44px tap area on a phone.',
+    ],
+  },
+  {
+    version: '0.479.0',
+    date: '2026-12-18',
+    title: 'Home: Today\'s market story as a short card',
+    highlights: [
+      'Today\'s market story on Home shows its first two lines, each with its source and when it was read, and the arrow opens the whole story.',
+      'When too little is stored, or the story cannot be read, the card says so and shows no sentence; a gap in the day\'s news stays in sight.',
+      'Every part of the story, the empty parts and the optional explanation are on the full story page.',
+    ],
+  },
+  {
+    version: '0.478.1',
+    date: '2026-12-18',
+    title: 'The scanner holds back a symbol whose price no longer follows on',
+    highlights: [
+      'If a symbol\'s price is more than about three times away from the last close Lyra stored, with splits taken out, it is not scored that night and nothing is stored for it.',
+      'The reason names both prices and dates, and is kept on the scan record with the other names held back.',
+      'A real split does not trip it, and a name stays on the list: nothing is switched off automatically.',
+    ],
+  },
+  {
+    version: '0.478.0',
+    date: '2026-12-18',
+    title: 'Scout ideas you decided stay decided',
+    highlights: [
+      'When the scout finds a topic again, an idea you already planned, shipped or declined keeps its status.',
+      'Its evidence and confidence still refresh, and a new idea still starts open.',
+    ],
+  },
+  {
+    version: '0.477.0',
+    date: '2026-12-18',
+    title: 'The evening briefing sign-up is three short screens in the app\'s own look',
+    highlights: [
+      'The sign-up at /subscribe now asks one question to a screen: what you hold, what you want to hear about, and where it should go.',
+      'It follows the app\'s light and dark theme, and the topic list shows six themes first with the rest one tap away.',
+      'Nothing about what is saved or sent has changed: the same answers go to the same place, email is still confirmed by a link, and STOP or the unsubscribe link still ends it.',
+    ],
+  },
+  {
+    version: '0.476.0',
+    date: '2026-12-18',
+    title: 'Opening rows turn their own arrow, and a topic shows a live example only where it has a rule',
+    highlights: [
+      'A closed row inside an open row now points down, not up: each row turns only by its own state.',
+      'A topic with no matching rule (such as free cash flow) no longer shows an unrelated share as its live example.',
+    ],
+  },
+  {
+    version: '0.475.3',
+    date: '2026-12-18',
+    title: 'Model Lab counts agree: ranked names, and surfaced means not blocked',
+    highlights: [
+      'The Model Lab list is now titled Ranked names, with every name in it counted.',
+      'A name the risk gates blocked is marked on its own row, with the gate that stopped it when the result carries one.',
+      'Surfaced now means not blocked in the tiles, the funnel and the weak-names note, so the counts agree.',
+    ],
+  },
+  {
+    version: '0.475.2',
+    date: '2026-12-18',
+    title: 'The account list shows the currency you saved',
+    highlights: [
+      'The Account list now shows the currency saved on your account, the same one What Lyra knows about you reads, not this device\'s default.',
+      'A trade in a name whose currency Lyra cannot tell is declined in plain words and saves nothing.',
+      'A London holding quoted in pence is no longer shown as US dollars, and the words \'unknown\' never appear for a currency Lyra cannot name.',
+      'Your base currency is saved in capital letters, and only as a real three-letter code.',
+    ],
+  },
+  {
+    version: '0.475.1',
+    date: '2026-12-18',
+    title: 'Goal progress no longer counts London and Toronto names as dollars',
+    highlights: [
+      'A holding listed outside the US and the ASX, such as a London or Toronto name, is not valued in dollars in the goal line.',
+      'When any holding cannot be valued, the line says no total is compared with the goal, as it already does for an unpriced holding.',
+    ],
+  },
+  {
+    version: '0.475.0',
+    date: '2026-12-18',
+    title: 'Charts opens on a real economy chart',
+    highlights: [
+      'The Economy tab on Charts now draws growth over the year from the stored ABS figures, with a range switch.',
+      'Rows under it open the other economy charts: output per person, jobs, inflation and the cash rate, each only when its figures are stored.',
+    ],
+  },
+  {
     version: '0.474.0',
     date: '2026-12-18',
     title: 'Setup: how you pick a name asks one question at a time, all four',
