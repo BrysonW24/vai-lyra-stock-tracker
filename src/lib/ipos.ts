@@ -68,7 +68,8 @@ export interface IpoCompany {
   revenueGrowthPct?: number;
   grossMarginPct?: number;
   netIncomeUsdM?: number;
-  profitable: boolean;
+  /** null when nobody has measured it: not the same as "not profitable". */
+  profitable: boolean | null;
   employees?: number;
   products: string[];
   notableProjects: string[];
@@ -100,26 +101,29 @@ function buildEstimate(s: IpoSeed): IpoModelEstimate | undefined {
   if (!Number.isFinite(ref) || ref <= 0) return undefined;
   const growthPct = s.revenueGrowthPct ?? 0;
   const g = Math.max(-0.3, Math.min(0.6, growthPct / 100));
-  const profBonus = s.profitable ? 0.05 : 0;
+  // Profit unknown (null) is no adjustment and no sentence: only a measured true or false moves the range.
+  const profBonus = s.profitable === true ? 0.05 : 0;
 
   const basePrice = round2(ref * (1 + g * 0.5));
   const bullPrice = round2(ref * (1 + g * 0.5 + 0.25 + profBonus));
-  const bearPrice = round2(ref * (1 - 0.22 + (s.profitable ? 0.04 : -0.03)));
+  const bearPrice = round2(ref * (1 - 0.22 + (s.profitable === true ? 0.04 : s.profitable === false ? -0.03 : 0)));
 
   let confidence: IpoModelEstimate['confidence'] = 'low';
-  if (s.revenueTtmUsdM && s.profitable && Math.abs(growthPct) < 60) {
+  if (s.revenueTtmUsdM && s.profitable === true && Math.abs(growthPct) < 60) {
     confidence = 'medium';
   }
-  if (s.revenueTtmUsdM && s.profitable && growthPct > 0 && growthPct < 35 && s.status !== 'upcoming') {
+  if (s.revenueTtmUsdM && s.profitable === true && growthPct > 0 && growthPct < 35 && s.status !== 'upcoming') {
     confidence = 'high';
   }
 
   const rationale = [
     `Reference ${ref.toFixed(2)} with TTM revenue ${s.revenueTtmUsdM ? `$${s.revenueTtmUsdM}M` : 'not disclosed'}` +
       `${s.revenueGrowthPct !== undefined ? ` growing ${s.revenueGrowthPct}% YoY` : ''}.`,
-    s.profitable
-      ? 'Profitable on a TTM basis, which narrows the modelled downside.'
-      : 'Not yet profitable, so the model widens the bear case.',
+    ...(s.profitable === true
+      ? ['Profitable on a TTM basis, which narrows the modelled downside.']
+      : s.profitable === false
+        ? ['Not yet profitable, so the model widens the bear case.']
+        : []),
     `${Number.isFinite(s.valuationUsdM) && s.valuationUsdM > 0 ? `Implied valuation at IPO ≈ $${(s.valuationUsdM / 1000).toFixed(1)}B` : 'Implied IPO valuation not tracked'}; ${s.employees ? `${s.employees.toLocaleString()} staff.` : 'headcount undisclosed.'}`,
     'Bear/base/bull is a deterministic research range over ~12 months - not a forecast, target, or recommendation.',
   ];

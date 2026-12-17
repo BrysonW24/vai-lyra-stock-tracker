@@ -75,10 +75,8 @@ describe('calendar controls on a phone', () => {
 
   it('gives the view switch, the type filter and My names a 44px target', () => {
     view();
-    const controls = [screen.getByRole('button', { name: 'Month View' }), screen.getByRole('combobox', { name: 'Show event type' }), screen.getByRole('button', { name: 'My names' })];
+    const controls = [screen.getByRole('button', { name: 'Month View' }), screen.getByRole('button', { name: 'More' }), screen.getByRole('button', { name: 'My names' })];
     for (const control of controls) expect(classesOf(control)).toContain('max-md:min-h-11');
-    // 16px while typing or choosing, so iOS does not zoom the page.
-    expect(classesOf(controls[1])).toContain('max-md:text-base');
   });
 
   it('gives each agenda row and the month arrows a 44px target', () => {
@@ -173,5 +171,40 @@ describe('the week strip and local announcement times', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Wed 16 Dec, events' }));
     expect(screen.getByText('Fed decision')).toBeTruthy();
     expect(screen.queryByText('NVDA Earnings')).toBeNull();
+  });
+});
+
+describe('the event types sheet', () => {
+  it('opens from More, lists every type, and filters to the one chosen', () => {
+    render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-10" ownSymbols={['NVDA']} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    for (const name of ['All event types', 'Earnings', 'Economy', 'Conferences', 'Product launches', 'Investor days', 'Options expiry', 'Listings']) {
+      expect(screen.getByLabelText(name)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByLabelText('Earnings'));
+    expect(screen.queryByText('FOMC Interest Rate Decision')).toBeNull();
+    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
+  });
+
+  it('names the type when it has nothing but other types have events', () => {
+    const only = events.filter((e) => e.type === 'earnings');
+    render(<CalendarView signals={signals} events={only} source="live" todayIso="2026-12-10" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Economy' }));
+    expect(screen.getByText('No economy in the next 30 days')).toBeTruthy();
+    expect(screen.queryByText('Nothing in the next 30 days')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show all events' })).toBeTruthy();
+  });
+
+  it('says Nothing on this date for a chosen day that has no events left', () => {
+    const { rerender } = render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-10" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fri 11 Dec, events' }));
+    rerender(<CalendarView signals={signals} events={events.filter((e) => e.id !== 'e1')} source="live" todayIso="2026-12-10" />);
+    expect(screen.getByText('Nothing on this date')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show all events' })).toBeTruthy();
+  });
+
+  it('keeps Nothing in the next 30 days for a window with no events at all', () => {
+    render(<CalendarView signals={signals} events={[]} source="live" todayIso="2026-12-10" />);
+    expect(screen.getByText('Nothing in the next 30 days')).toBeTruthy();
   });
 });
