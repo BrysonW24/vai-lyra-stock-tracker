@@ -34,6 +34,15 @@ describe('SmartMoneyCard', () => {
     expect(container.querySelectorAll('[data-example-mark]').length).toBe(0);
   });
 
+  it('says to open a row only when there are rows', () => {
+    const { rerender } = render(<SmartMoneyCard items={SMART_MONEY.slice(0, 1)} live />);
+    expect(screen.getByText(/^Open a row to check the Finnhub source/)).toBeTruthy();
+    rerender(<SmartMoneyCard items={[]} live />);
+    expect(screen.queryByText(/Open a row/)).toBeNull();
+    rerender(<SmartMoneyCard items={[]} />);
+    expect(screen.queryByText(/^These rows are examples/)).toBeNull();
+  });
+
   it('drops the sample badge for live rows', () => {
     render(<SmartMoneyCard items={SMART_MONEY.slice(0, 1)} live />);
     expect(screen.getByText('From the latest headlines')).toBeTruthy();

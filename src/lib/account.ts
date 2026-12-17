@@ -65,7 +65,10 @@ export const DEFAULT_PROFILE: AccountProfile = {
   displayName: '',
   avatarEmoji: '🦎',
   email: '',
-  baseCurrency: 'AUD',
+  // Empty means never chosen. It was 'AUD', which read as a choice everywhere it was shown and was written
+  // back on every save of a name. A currency already stored on a device stays as it is: AUD there may be a
+  // choice or the old default, and this cannot tell which.
+  baseCurrency: '',
   region: 'Australia',
 };
 

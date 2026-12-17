@@ -267,6 +267,11 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
     setProfile({ ...profile, avatarEmoji: last });
   }
 
+  // What the box shows. Signed in, it is the account's own currency (or none, until the reader picks one);
+  // the device's copy never stands in for it. In Solo the device's copy is all there is.
+  const deviceOnly = !isSupabaseConfigured() || signedIn === false;
+  const shownCurrency = deviceOnly || touched.current.has('baseCurrency') || /^[A-Z]{3}$/.test(savedCurrency) ? profile.baseCurrency : '';
+
   function commitProfile() {
     setProfileSaveError(null);
     // Nothing is saved, and no tick shows, while a box holds something that cannot be right.
@@ -422,13 +427,15 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 <select
                   id="acct-currency"
                   className={inputClass}
-                  value={profile.baseCurrency}
+                  value={shownCurrency}
                   disabled={savedCurrency === 'unreadable'}
                   onChange={(event) => {
+                    if (!event.target.value) return;
                     touched.current.add('baseCurrency');
                     setProfile({ ...profile, baseCurrency: event.target.value });
                   }}
                 >
+                  {shownCurrency === '' ? <option value="" disabled className="bg-panel">{savedCurrency === 'unreadable' ? 'Could not be read' : 'Not set'}</option> : null}
                   {[...(CURRENCIES as readonly string[]), ...(/^[A-Z]{3}$/.test(savedCurrency) && !(CURRENCIES as readonly string[]).includes(savedCurrency) ? [savedCurrency] : [])].map((code) => (
                     <option key={code} value={code} className="bg-panel">{code}</option>
                   ))}
