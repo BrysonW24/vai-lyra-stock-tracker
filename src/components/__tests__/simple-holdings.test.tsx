@@ -47,6 +47,21 @@ describe('Your holdings in depth', () => {
     expect(rows[1]).toContain('-0.4% today');
   });
 
+  it('ranks a share only against its own currency, the book total\'s currency first, and says when a move was not read', () => {
+    const holdings = [
+      holding('BHP.AX', { currency: undefined, portfolioWeight: Number.NaN, currencyWeight: 100 }),
+      holding('MSFT', { currency: 'USD', portfolioWeight: Number.NaN, currencyWeight: 58 }),
+      holding('NVDA', { currency: 'USD', portfolioWeight: Number.NaN, currencyWeight: 42 }),
+    ];
+    const { container } = render(<SimpleHoldings holdings={holdings} signals={[signal('NVDA', { priceChange1d: 3.4 })]} tickers={[]} bookCurrency="USD" />);
+    expect(screen.getAllByRole('button', { name: / details$/ }).map((button) => button.textContent)).toEqual(['MSFT details', 'NVDA details', 'BHP.AX details']);
+    const rows = [...container.querySelectorAll('ul > li')].map((row) => row.textContent ?? '');
+    expect(rows[0]).toContain('58% of USD');
+    expect(rows[2]).toContain('100% of AUD');
+    expect(rows[2]).toContain('Move not read');
+    expect(rows[2]).not.toContain('today');
+  });
+
   it('opens a row in place to its money, score and risk, in the holding\'s own currency, and loads the chart only then', async () => {
     const holdings = [holding('BHP.AX', { currency: undefined, quantity: 100, averagePrice: 40, marketValue: 4_410, unrealisedPnlPercent: 10.25, portfolioWeight: 100 })];
     const { container } = render(<SimpleHoldings holdings={holdings} signals={[signal('BHP.AX')]} tickers={demoDashboardData.tickers} />);

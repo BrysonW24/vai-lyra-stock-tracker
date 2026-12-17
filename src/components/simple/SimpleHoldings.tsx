@@ -34,9 +34,16 @@ function shareOf(holding: PortfolioHolding): number {
   return own !== undefined && Number.isFinite(own) ? own : Number.isFinite(holding.portfolioWeight) ? holding.portfolioWeight : 0;
 }
 
-/** Largest share first. */
-export function holdingsByShare(holdings: PortfolioHolding[]): PortfolioHolding[] {
-  return [...holdings].sort((a, b) => shareOf(b) - shareOf(a));
+/**
+ * Largest share first, within each currency: in a book held in two currencies each share is of its own
+ * currency's total, so a share is never ranked against another currency's. The book total's currency
+ * comes first, then the others by code.
+ */
+export function holdingsByShare(holdings: PortfolioHolding[], bookCurrency?: string | null): PortfolioHolding[] {
+  const group = (holding: PortfolioHolding) => (currencyOf(holding) === bookCurrency ? 0 : 1);
+  return [...holdings].sort(
+    (a, b) => group(a) - group(b) || currencyOf(a).localeCompare(currencyOf(b)) || shareOf(b) - shareOf(a),
+  );
 }
 
 /**
@@ -168,6 +175,7 @@ export function SimpleHoldings({
   intel = null,
   pageMode = 'demo',
   sample = false,
+  bookCurrency = null,
 }: {
   holdings: PortfolioHolding[];
   signals: SignalRow[];
@@ -175,6 +183,8 @@ export function SimpleHoldings({
   intel?: HoldingIntel | null;
   pageMode?: 'demo' | 'solo' | 'supabase';
   sample?: boolean;
+  /** The currency of the book's total on Home: its holdings are listed first. */
+  bookCurrency?: string | null;
 }) {
   const [indicators, setIndicators] = useState<ChartIndicators>(DEFAULT_CHART_INDICATORS);
   useEffect(() => {
@@ -202,7 +212,7 @@ export function SimpleHoldings({
 
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
   const tickerBySymbol = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
-  const ordered = holdingsByShare(holdings);
+  const ordered = holdingsByShare(holdings, bookCurrency);
   const shown = ordered.slice(0, HOLDINGS_ON_HOME);
   const more = ordered.length - shown.length;
 
@@ -225,7 +235,7 @@ export function SimpleHoldings({
               symbol={holding.symbol}
               company={signal?.companyName || undefined}
               value={rowWeightText(holding)}
-              sub={moved ? `${formatSignedPercent(move)} today` : 'No move today'}
+              sub={moved ? `${formatSignedPercent(move)} today` : 'Move not read'}
               subTone={moved ? (move > 0 ? 'up' : move < 0 ? 'down' : 'flat') : 'flat'}
               href={`/tickers/${holding.symbol}`}
               prefetch={false}

@@ -209,6 +209,7 @@ export function SoloCommandLayout({
       <SimpleHoldings
         key="solo-holdings"
         holdings={holdings}
+        bookCurrency={book.currency}
         signals={sourceData.signals}
         tickers={sourceData.tickers}
         intel={null}
