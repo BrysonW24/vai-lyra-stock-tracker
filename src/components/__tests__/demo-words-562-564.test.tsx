@@ -4,7 +4,7 @@
  * on the home tiles, and no "Finish" button that is not the end of the tour. (/small-caps no longer shows a
  * worked-out time: its research is dated by month, in small-caps-screens.test.tsx.)
  */
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
@@ -14,10 +14,7 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 import { ActivationSequence } from '@/components/activation/ActivationSequence';
-import { MetricStrip } from '@/components/MetricStrip';
 import { TradingReadiness } from '@/components/trading/TradingReadiness';
-import { demoDashboardData } from '@/lib/demo-data';
-import type { DashboardData } from '@/types/scanner';
 import type { PreTradeReport } from '@/lib/trading/types';
 
 afterEach(() => {
@@ -45,31 +42,6 @@ describe('row 562: times and ids the reader sees', () => {
     expect(text).not.toContain('2026-12-10T14');
     expect(text).not.toContain('demo-momentum_recovery-nvda-2026-12-10');
     expect(text).not.toMatch(/intent demo/);
-  });
-});
-
-describe('row 564: plain words on the home tiles', () => {
-  const account = { ...demoDashboardData, mode: 'supabase' } as unknown as DashboardData;
-
-  function faces(data: DashboardData) {
-    vi.useFakeTimers();
-    const view = render(<MetricStrip data={data} />);
-    let seen = view.container.textContent ?? '';
-    for (let i = 0; i < 40; i++) {
-      act(() => void vi.advanceTimersByTime(1500));
-      seen += view.container.textContent ?? '';
-    }
-    return seen;
-  }
-
-  it('says holdings and watched, hourly or daily, and Lyra’s bot - not Overlay, Backend bot or 1H', () => {
-    const seen = faces(account);
-    expect(seen).not.toMatch(/Overlay \d/);
-    expect(seen).not.toContain('Backend bot');
-    expect(seen).not.toMatch(/\d · 1H/);
-    expect(seen).toMatch(/\d+ holdings, \d+ watched/);
-    expect(seen).toContain('Lyra’s bot');
-    expect(seen).toMatch(/\d+ names · (hourly|daily)/);
   });
 });
 

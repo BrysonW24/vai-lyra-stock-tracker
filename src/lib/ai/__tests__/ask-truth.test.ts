@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { removeSampleClaims, sampleClaimSentences } from '@/lib/ai/scan-basis';
-import { asksAgain, nextSteps, NO_INTERESTS, rowsNote } from '@/lib/ai/next-steps';
+import { alreadyAnswered, asksAgain, nextSteps, NO_INTERESTS, rowsNote } from '@/lib/ai/next-steps';
 import { buildGrounding } from '@/lib/ai/chat-context';
 import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -121,10 +121,28 @@ describe('an answer calling Lyra figures placeholder or made up becomes the plai
 });
 
 describe('every name in the text has a row or a reason', () => {
-  it('names the ones past the row limit, and the ones with no score', () => {
-    expect(rowsNote(['VRT'], [], 3)).toBe('The name rows show the first 3 names, so VRT has none.');
-    expect(rowsNote(['VRT', 'ADBE'], ['ZZZ'], 3)).toBe('The name rows show the first 3 names, so VRT and ADBE have none.\nZZZ has no name row because the scan has no score for it yet.');
-    expect(rowsNote([], [], 3)).toBeNull();
+  it('says in plain words which names have no row and where they are', () => {
+    const note = (strongOver: string[], otherOver: string[], unscored: string[], shown = 3, restOnRadar = true) => rowsNote({ shown, strongOver, otherOver, unscored, restOnRadar });
+    expect(note(['VRT'], [], [])).toBe('Scores are shown for the first 3. VRT is also a strong setup.');
+    expect(note(['VRT'], ['AMD', 'MSFT'], ['CRWV'])).toBe('Scores are shown for the first 3. VRT is also a strong setup; the rest are on Radar.');
+    expect(note(['VRT', 'ADBE'], [], [])).toBe('Scores are shown for the first 3. VRT and ADBE are also strong setups.');
+    expect(note([], ['AMD'], [])).toBe('Scores are shown for the first 3. The rest are on Radar.');
+    // Solo's Radar lists only the names it scored today: a name from the read that is not there is never sent to Radar.
+    expect(note(['VRT'], ['AMD'], ['CRWV'], 3, false)).toBe('Scores are shown for the first 3. VRT is also a strong setup; the others have no row here.');
+    expect(note([], ['AMD'], ['CRWV'], 3, false)).toBe('Scores are shown for the first 3. The others have no row here.');
+    // Fewer than three rows and a name with no score: not "the first 3".
+    expect(note([], [], ['ZZZ'], 2)).toBe('ZZZ has no score from the scan yet.');
+    expect(note([], [], [])).toBeNull();
+  });
+
+  it('no next step asks for what the answer just gave', () => {
+    const listed = 'Strong setups at the close were ENTG, SWKS, TSM and VRT.';
+    const steps = (answered: string) => nextSteps({ ...NO_INTERESTS, asked: ['What does the market look like today?'], answered }).map((step) => step.text);
+    expect(steps(listed)).not.toContain('Which names are strong setups right now?');
+    expect(steps('Of 62 scanned names, 43 rose, 17 fell and 2 were flat. The middle move was +1.4%.')).not.toContain('What does the market look like today?');
+    expect(steps('NVDA scores 70.')).toContain('Which names are strong setups right now?');
+    expect(alreadyAnswered({ text: 'Which names are strong setups right now?', from: 'scan' }, listed)).toBe(true);
+    expect(alreadyAnswered({ text: 'What does the score mean?', from: 'scan' }, listed)).toBe(false);
   });
 });
 

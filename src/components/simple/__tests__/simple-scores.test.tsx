@@ -80,3 +80,31 @@ describe('the card', () => {
     expect(screen.getByText('No scan yet today')).toBeTruthy();
   });
 });
+
+describe('while a scan runs (ported from the old Scan tile, row 580)', () => {
+  const finishedAt = new Date(Date.now() - 40 * 60_000).toISOString();
+  const health = (extra: Partial<DashboardData['latestRun']>) => {
+    const d = data([sig('A', 90), sig('B', 40)]);
+    const { container } = render(<SimpleScores data={{ ...d, latestRun: { ...d.latestRun, ...extra } } as DashboardData} />);
+    return container.querySelector('[data-scan-health]')?.textContent ?? '';
+  };
+
+  it('says a scan is running and keeps when the last finished one ended', () => {
+    const text = health({ status: 'success', finishedAt, tickersScanned: 99, scanning: true });
+    expect(text).toContain('A scan is running.');
+    expect(text).toMatch(/The last one finished /);
+  });
+
+  it('on the very first scan, says it is under way instead of counting 0 names', () => {
+    const startedAt = new Date(Date.now() - 60_000).toISOString();
+    const text = health({ status: 'running', startedAt, finishedAt: startedAt, tickersScanned: 0, scanning: true });
+    expect(text).toContain('The first scan is under way.');
+    expect(text).not.toMatch(/0 names/);
+  });
+
+  it('with no scan running, never says one is', () => {
+    const text = health({ status: 'success', finishedAt, tickersScanned: 99 });
+    expect(text).not.toContain('running');
+    expect(text).not.toContain('under way');
+  });
+});

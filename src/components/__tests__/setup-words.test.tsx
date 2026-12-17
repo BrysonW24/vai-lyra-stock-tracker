@@ -3,7 +3,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignalTable } from '@/components/SignalTable';
-import { MetricStrip } from '@/components/MetricStrip';
+import { SimpleScores } from '@/components/simple/SimpleScores';
 import { demoDashboardData } from '@/lib/demo-data';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
 import { SOLO_SCORED } from '@/lib/onboarding';
@@ -13,8 +13,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePa
 afterEach(cleanup);
 
 describe('setup and home words', () => {
-  it('says Lyra is in pilot once on the home screen, not under the tiles and again above the table', () => {
-    const text = render(<><MetricStrip data={demoDashboardData} /><SignalTable signals={demoDashboardData.signals} pilotLine={false} /></>).container.textContent ?? '';
+  it('says Lyra is in pilot once on the home screen, not under the Scores card and again above the table', () => {
+    const text = render(<><SimpleScores data={{ ...demoDashboardData, generatedFrom: 'supabase' }} /><SignalTable signals={demoDashboardData.signals} pilotLine={false} /></>).container.textContent ?? '';
     expect(text.split(PILOT_OPENING).length - 1).toBe(1);
   });
 

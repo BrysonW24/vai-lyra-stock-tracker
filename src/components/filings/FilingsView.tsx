@@ -23,8 +23,8 @@ function FilingsSection() {
           <FileText size={14} />
         </span>
         <div>
-          <p className="text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">What changed · filings</p>
-          <p className="mt-0.5 text-[11px] max-md:text-xs leading-snug text-ink-2">8-K / 10-Q / S-1 in plain English, with the passages{FILINGS_SAMPLE ? ' (sample)' : ' - sourced to EDGAR'}.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">What changed · filings</p>
+          <p className="mt-0.5 text-xs leading-snug text-ink-2">8-K / 10-Q / S-1 in plain English, with the passages{FILINGS_SAMPLE ? ' (sample)' : ' - sourced to EDGAR'}.</p>
         </div>
       </div>
       <div className="divide-y divide-line-strong">
@@ -32,27 +32,27 @@ function FilingsSection() {
           <div key={f.id} className="px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <TickerLogo symbol={f.symbol} companyName={f.companyName} size={14} />
-              <span className="font-mono text-[12px] font-semibold text-ink">{f.symbol}</span>
-              <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.1em] text-ink-2">{f.form}</span>
-              <span className="font-mono text-[9px] text-ink-dim">{f.filedAt}</span>
+              <span className="font-mono text-xs font-semibold text-ink">{f.symbol}</span>
+              <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-ink-2">{f.form}</span>
+              <span className="font-mono text-xs text-ink-dim">{f.filedAt}</span>
             </div>
-            <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-title">{f.whatChanged}</p>
+            <p className="mt-1 text-xs leading-snug text-ink-title">{f.whatChanged}</p>
             <div className="mt-1.5 space-y-1">
               {f.passages.map((p) => (
                 <div key={p.section} className="rounded border-l-2 border-blue-info/40 bg-chrome px-2 py-1">
-                  <p className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-dim">{p.section}</p>
-                  <p className="mt-0.5 text-[10px] max-md:text-xs leading-snug text-ink-2">{p.excerpt}</p>
+                  <p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">{p.section}</p>
+                  <p className="mt-0.5 text-xs leading-snug text-ink-2">{p.excerpt}</p>
                 </div>
               ))}
             </div>
-            <a href={f.sourceUrl} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 font-mono text-[9px] text-ink-dim transition hover:text-ink-title">
+            <a href={f.sourceUrl} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex min-h-11 items-center gap-1 font-mono text-xs text-ink-dim transition hover:text-ink-title">
               <SourceFavicon domain="sec.gov" sourceName="SEC EDGAR" /> {FILINGS_SAMPLE ? 'Sample - not a real filing. Search SEC EDGAR' : 'SEC EDGAR'}
             </a>
           </div>
         ))}
       </div>
       {FILINGS_SAMPLE && (
-        <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] max-md:text-xs text-ink-dim">
+        <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-dim">
           Illustrative sample until the live EDGAR pull wires in. Passages shown with their source + date. Research only.
         </p>
       )}
@@ -69,8 +69,8 @@ function TranscriptSection() {
           <Quote size={14} />
         </span>
         <div>
-          <p className="text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Transcript evidence</p>
-          <p className="mt-0.5 text-[11px] max-md:text-xs leading-snug text-ink-2">Earnings-call passages{TRANSCRIPTS_SAMPLE ? ' (sample)' : ''} - the quote, who said it, and the topic.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Transcript evidence</p>
+          <p className="mt-0.5 text-xs leading-snug text-ink-2">Earnings-call passages{TRANSCRIPTS_SAMPLE ? ' (sample)' : ''} - the quote, who said it, and the topic.</p>
         </div>
       </div>
       <div className="divide-y divide-line-strong">
@@ -79,19 +79,19 @@ function TranscriptSection() {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${SENTIMENT_DOT[p.sentiment]}`} />
               <TickerLogo symbol={p.symbol} companyName={p.companyName} size={14} />
-              <span className="font-mono text-[12px] font-semibold text-ink">{p.symbol}</span>
-              <span className="font-mono text-[9px] text-ink-dim">{p.quarter} · {p.topic}</span>
+              <span className="font-mono text-xs font-semibold text-ink">{p.symbol}</span>
+              <span className="font-mono text-xs text-ink-dim">{p.quarter} · {p.topic}</span>
             </div>
-            <p className="mt-1 border-l-2 border-[#3a2f55] bg-chrome px-2 py-1.5 text-[11px] max-md:text-xs italic leading-snug text-ink-title">{p.quote}</p>
-            <p className="mt-1 font-mono text-[9px] text-ink-3">{p.speaker} · {p.role}</p>
-            <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-mono text-[9px] text-ink-dim transition hover:text-ink-title">
+            <p className="mt-1 border-l-2 border-[#3a2f55] bg-chrome px-2 py-1.5 text-xs italic leading-snug text-ink-title">{p.quote}</p>
+            <p className="mt-1 font-mono text-xs text-ink-3">{p.speaker} · {p.role}</p>
+            <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-11 items-center gap-1 font-mono text-xs text-ink-dim transition hover:text-ink-title">
               <SourceFavicon domain={new URL(p.sourceUrl).hostname} sourceName="IR transcript" /> {TRANSCRIPTS_SAMPLE ? 'Sample - investor relations page' : 'IR transcript'} · {p.date}
             </a>
           </div>
         ))}
       </div>
       {TRANSCRIPTS_SAMPLE && (
-        <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] max-md:text-xs text-ink-dim">
+        <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-dim">
           Illustrative sample until the live transcript feed wires in. Research only.
         </p>
       )}
