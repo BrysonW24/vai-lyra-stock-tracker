@@ -1,0 +1,6 @@
+{
+  "title": "Trade log: a refused buy says why",
+  "highlights": [
+    "Logging a buy that costs more than the cash you have saved in Lyra now says so, instead of asking you to check the ticker."
+  ]
+}

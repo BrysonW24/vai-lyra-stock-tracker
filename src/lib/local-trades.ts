@@ -250,6 +250,9 @@ export async function addLocalTradeLog(input: {
     // holdings and log too so no surface can claim a partially-applied trade.
     saveLocalHoldings(previousHoldings);
     persist(previousLogs);
+    // Say why: the usual cause is a buy larger than the saved cash, which the form once blamed on
+    // the ticker ("Check the ticker is one Lyra can read").
+    if (side === 'buy') input.onRefused?.('This buy costs more than the cash you have saved in Lyra, so it was not logged.', 'shares');
     return null;
   }
   return log;
