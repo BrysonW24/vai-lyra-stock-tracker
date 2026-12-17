@@ -1,6 +1,0 @@
-{
-  "title": "A name added while fund filings could not be read is saved as unknown",
-  "highlights": [
-    "When the fund filings cannot be read as a name is added to the watchlist, its stage and backing are saved as unknown instead of as no fund backing, so the trading twin leaves it out of the early or late lean."
-  ]
-}

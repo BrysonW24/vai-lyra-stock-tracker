@@ -268,7 +268,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             onClick={() => setOpen(false)}
             className="flex min-h-11 items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
           >
-            <Activity size={15} className="text-ink-3" /> Your Activity
+            <Activity size={15} className="text-ink-3" /> Your activity
           </Link>
           <button
             type="button"
@@ -329,7 +329,7 @@ function GuestMenu({ daily, onClose, onTour, unseenRelease }: {
   const pages = [
     { label: 'Change my setup', icon: Target, href: CHANGE_SETUP_HREF, group: 'research' },
     { label: 'Account', icon: User, href: '/account', group: 'desk' },
-    { label: 'Your Activity', icon: Activity, href: '/usage', group: 'discover' },
+    { label: 'Your activity', icon: Activity, href: '/usage', group: 'discover' },
     { label: "What's new", icon: Sparkles, href: '/whats-new', group: 'learn' },
   ] as const;
   return (
