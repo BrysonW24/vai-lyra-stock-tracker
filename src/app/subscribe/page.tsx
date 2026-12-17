@@ -5,7 +5,7 @@ import { Action, Notice } from '@/components/ScreenKit';
 import { Sentences } from '@/components/Sentences';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
 import { BRAND_NAME } from '@/lib/brand';
-import { BRIEFING_NOT_YET, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
+import { BRIEFING_NOT_YET, BRIEFING_WHEN, subscriberBriefingIsOn } from '@/lib/briefing-schedule';
 import { subscribeAvailability } from '@/lib/subscribe-server';
 
 export const metadata: Metadata = {
@@ -30,7 +30,7 @@ function linkResult(confirmed: string | undefined, unsubscribed: string | undefi
     return {
       kind: 'good',
       headline: 'You are in.',
-      lines: [live ? 'The briefing starts on the next weekday evening.' : BRIEFING_NOT_YET, 'Every email carries an unsubscribe link.'],
+      lines: [live ? `The first briefing arrives ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET, 'Every email carries an unsubscribe link.'],
       again: false,
     };
   }

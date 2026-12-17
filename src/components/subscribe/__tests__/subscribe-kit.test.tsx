@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
+import { BRIEFING_WHEN } from '@/lib/briefing-schedule';
 
 type Call = { url: string; init?: RequestInit };
 let calls: Call[];
@@ -26,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -60,7 +62,7 @@ describe('/subscribe sends what the one long form sent', () => {
     render(<SubscribeForm telegram email live />);
     walk();
     fireEvent.click(screen.getByRole('radio', { name: 'Email' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), { target: { value: '  friend@example.com ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: '  friend@example.com ' } });
     press(/Send me the briefing/);
     await screen.findByText('Check your email.');
     expect(posted()).toEqual([oldBody('email', 'friend@example.com', [], [])]);
@@ -70,9 +72,9 @@ describe('/subscribe sends what the one long form sent', () => {
 
   it('before the briefing starts: "Tell me when it starts" sends email with no topics or holdings, as before', async () => {
     render(<SubscribeForm telegram email live={false} />);
-    expect(screen.getByText('The briefing has not started yet.')).toBeTruthy();
+    expect(screen.getByText(/not being sent yet/)).toBeTruthy();
     press('Tell me when it starts');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), { target: { value: 'friend@example.com' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'friend@example.com' } });
     press(/Confirm by email/);
     await screen.findByText('Check your email.');
     expect(posted()).toEqual([oldBody('email', 'friend@example.com', [], [])]);
@@ -102,7 +104,7 @@ describe('/subscribe still shows every error', () => {
     reply = () => new Response(JSON.stringify({ ok: false, error: 'Enter a valid email address.' }), { status: 400 });
     render(<SubscribeForm telegram={false} email live />);
     walk();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), { target: { value: 'nope' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'nope' } });
     fireEvent.submit(screen.getByRole('button', { name: /Send me the briefing/ }).closest('form') as HTMLFormElement);
     expect(words(await screen.findByRole('alert'))).toBe('Enter a valid email address.');
   });
@@ -151,6 +153,18 @@ describe('/subscribe after a link from an email', () => {
     expect(screen.getByText('Every email carries an unsubscribe link.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Subscribe again' })).toBeNull();
     expect(screen.getByRole('link', { name: 'See the app' }).getAttribute('href')).toBe('/welcome');
+  });
+
+  it('once subscribers are sent it, names the one send time and no other', async () => {
+    vi.stubEnv('FREE_BRIEFING_ENABLED', '1');
+    vi.stubEnv('SUBSCRIBER_BRIEFING_ENABLED', '1');
+    await page({ confirmed: '1' });
+    expect(words(screen.getByRole('status'))).toContain(`The first briefing arrives ${BRIEFING_WHEN}.`);
+    cleanup();
+    await page({});
+    expect(document.body.textContent).toContain(`Sent ${BRIEFING_WHEN}.`);
+    expect(document.body.textContent).not.toMatch(/weekday/i);
+    vi.unstubAllEnvs();
   });
 
   it('a confirm link that failed offers to subscribe again', async () => {

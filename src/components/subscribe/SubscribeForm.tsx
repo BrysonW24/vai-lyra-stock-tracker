@@ -275,11 +275,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
           ))}
         </ul>
         {!live && available && (
-          <Notice
-            kind="caution"
-            headline="The briefing has not started yet."
-            lines={[email ? 'Leave your email and Lyra will tell you when it does.' : 'Subscribing means you will get it when it starts.']}
-          />
+          <Notice kind="caution" headline={BRIEFING_NOT_YET} />
         )}
         <div className="mt-auto flex flex-col gap-2">
           {!available ? (
@@ -305,7 +301,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
           )}
         </div>
         <div className="text-xs text-ink-3">
-          {live && <p>Weekday evenings.</p>}
+          {live && <p>{`Sent ${BRIEFING_WHEN}.`}</p>}
           <p>No account needed.</p>
           <button type="button" aria-expanded={howOpen} aria-controls="subscribe-how" onClick={() => setHowOpen(!howOpen)} className="min-h-11 text-sm font-semibold text-blue-info">
             How it works
@@ -334,7 +330,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         <h1 ref={heading} tabIndex={-1} className={SCREEN_HEADING}>
           Email me when the briefing starts
         </h1>
-        <TextField label="Email" type="email" inputMode="email" value={address} onChange={setAddress} placeholder="you@example.com" input={{ autoComplete: 'email', required: true }} />
+        <TextField label="Email address" type="email" inputMode="email" value={address} onChange={setAddress} placeholder="you@example.com" input={{ autoComplete: 'email', required: true }} />
         <p className="text-xs text-ink-3">
           <Sentences plain headline="All themes and desks are included." lines={['Confirm your address by email.']} />
         </p>
@@ -456,7 +452,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         </div>
       )}
       {delivery === 'email' && email && (
-        <TextField label="Email" type="email" inputMode="email" value={address} onChange={setAddress} placeholder="you@example.com" input={{ autoComplete: 'email', required: true }} />
+        <TextField label="Email address" type="email" inputMode="email" value={address} onChange={setAddress} placeholder="you@example.com" input={{ autoComplete: 'email', required: true }} />
       )}
       {errorNote}
       <div className="mt-auto flex flex-col gap-2">
