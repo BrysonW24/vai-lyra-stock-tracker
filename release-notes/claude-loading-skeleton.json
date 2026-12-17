@@ -1,0 +1,7 @@
+{
+  "title": "Pages load with a calm grey outline",
+  "highlights": [
+    "While a page loads you see the outline of a card and a list in grey, under the words \"Loading the page\", instead of a pulsing logo.",
+    "If a page takes longer than usual, the message sits in a blue box with one Reload button."
+  ]
+}
