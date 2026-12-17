@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { tradeCurrency as tradeCurrencyFor } from '@/lib/symbols';
 import { env } from '@/lib/env';
 import { asksForGuide } from '@/lib/notifications/telegram-menu';
 import { type AiProvider } from '@/lib/ai/gateway';
@@ -54,7 +55,10 @@ interface ChatRequest {
 const money = (n: number, currency = 'USD', digits = 2) =>
   currency === 'USD'
     ? `$${n.toLocaleString('en-US', { maximumFractionDigits: digits })}`
-    : n.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: digits });
+    : /^[A-Z]{3}$/.test(currency)
+      ? n.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: digits })
+      : // A currency Lyra could not name is never printed as dollars.
+        n.toLocaleString('en-US', { maximumFractionDigits: digits });
 
 /**
  * Grounded chat. Mirrors /api/ai/brief: BYOK key forwarded from the browser, never logged or
@@ -288,7 +292,9 @@ export async function POST(request: NextRequest) {
         soloContext?.capital?.baseCurrency ||
         'USD'
       ).toUpperCase();
-      const tradeCurrency = (quote?.currency || 'USD').toUpperCase();
+      // The quote's own code, else only a plain US symbol is USD and .AX is AUD; anything else is 'unknown', never assumed USD.
+      const tradeCurrency = tradeCurrencyFor(explicitTrade.symbol, quote?.currency ?? null);
+      const currencyKnown = tradeCurrency !== 'unknown';
       const price = quote && quote.valid && quote.price && quote.price > 0 ? quote.price : null;
 
       const onDevice = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -296,6 +302,13 @@ export async function POST(request: NextRequest) {
       // Cross-currency guard mirrors log_buy_trade: cash is held in one base currency, so a trade
       // priced in another (e.g. a .AX name in AUD) cannot be logged yet. Decline honestly here so we
       // never present a confirm card that the server would only reject.
+      if (crossCurrency && !onDevice && !currencyKnown) {
+        return NextResponse.json({
+          ok: true,
+          text: `Lyra could not tell which currency ${explicitTrade.symbol} trades in, so it cannot log it against your ${baseCurrency} cash. For now, add this holding manually in Portfolio.`,
+          suggestions: [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio'],
+        });
+      }
       if (crossCurrency && !onDevice) {
         return NextResponse.json({
           ok: true,
@@ -313,18 +326,17 @@ export async function POST(request: NextRequest) {
           }
         : null;
       const estShares = typed ? typed.typedShares : price ? Math.round((explicitTrade.notional / price) * 100) / 100 : undefined;
-      // Across currencies the amount is in the share's own money and nothing converts it, so no
-      // cash-after figure is given. The device log still takes the number off the saved cash, and
-      // refuses a number bigger than it, so chat says that before a card that would fail.
+      // Across currencies the amount is in the share's own money, so no cash-after figure is given here.
+      // On confirm the device log converts it at the latest close it has (USD/AUD), refuses a buy that
+      // comes to more than the saved cash, and leaves the cash alone with no rate; chat says so first.
       const amountCurrency = crossCurrency ? tradeCurrency : baseCurrency;
       const estCashAfter = typeof cash === 'number' && !crossCurrency ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && !crossCurrency && explicitTrade.notional > cash;
-      const shortAcross = typeof cash === 'number' && crossCurrency && explicitTrade.notional + (typed?.typedFee ?? 0) > cash;
       const cashNote = !crossCurrency || typeof cash !== 'number'
         ? ''
-        : shortAcross
-          ? ` It will not record yet: ${money(explicitTrade.notional + (typed?.typedFee ?? 0), tradeCurrency)} is a bigger number than the ${money(cash, baseCurrency)} ${baseCurrency} cash saved here, and Lyra does not convert currencies. Update your cash first.`
-          : ` Your cash here is in ${baseCurrency} and Lyra does not convert currencies: the same number comes off it.`;
+        : !currencyKnown
+          ? ` Lyra could not tell which currency ${explicitTrade.symbol} trades in, so your saved cash will not change.`
+          : ` Your cash here is in ${baseCurrency}: on confirm Lyra converts this at its latest ${tradeCurrency} to ${baseCurrency} close, does not log it if that is over the ${money(cash, baseCurrency)} ${baseCurrency} saved here, and leaves your cash alone if it has no rate.`;
       const proposal = typed
         ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, amountCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.${cashNote}`
         : null;

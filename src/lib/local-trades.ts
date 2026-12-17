@@ -40,6 +40,11 @@ export interface LocalTradeLog {
   /** One unit of the trade's currency in the cash's currency, as used, and the trading day of that rate. */
   fx_rate?: number;
   fx_session?: string;
+  /**
+   * The holding exactly as it was before this trade (null = none held), so undo puts back exactly that:
+   * quantity, average cost, fee and purchase day. Absent on logs from before it was kept.
+   */
+  holding_before?: LocalHolding | null;
 }
 
 import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
@@ -49,8 +54,9 @@ import {
   loadLocalHoldings,
   removeLocalHolding,
   saveLocalHoldings,
+  type LocalHolding,
 } from './local-portfolio';
-import { currencyForSymbol } from './symbols';
+import { tradeCurrency } from './symbols';
 import { formatCurrency, formatSessionDay } from './format';
 import {
   loadOnboardingSummary,
@@ -221,22 +227,20 @@ async function readRate(from: string, to: string): Promise<{ rate: number; sessi
   }
 }
 
+/** Today on this device, as YYYY-MM-DD in its own zone: the day a typed trade date is measured against. */
+function deviceToday(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 /** A rate as words: at most four decimals, as the holdings show it. The sum itself uses the unrounded rate. */
 export function rateWords(rate: number): string {
   return String(Number(rate.toFixed(4)));
 }
 
-/**
- * The currency a device trade is in. A quote's own code wins. Without one, only a plainly US symbol
- * (no exchange suffix) is USD and only .AX is AUD; anything else (London .L, Toronto .TO, a unit
- * that is not a code, such as pence) is unknown, so its cash is never converted as dollars.
- */
-export function tradeCurrency(symbol: string, quoted?: string | null): string {
-  if (quoted) return /^[A-Z]{3}$/.test(quoted) ? quoted : 'unknown';
-  const upper = symbol.toUpperCase();
-  if (upper.endsWith('.AX')) return 'AUD';
-  return /^[A-Z][A-Z0-9-]*$/.test(upper) ? currencyForSymbol(upper) : 'unknown';
-}
+/** The currency a device trade is in: see tradeCurrency in ./symbols, shared with /api/ai/chat. */
+export { tradeCurrency };
 
 interface CashPlan {
   /** What goes on the log: the cash it moves, in the cash's currency, and how that was reached. */
@@ -281,7 +285,8 @@ async function planCash(cashDelta: number, tradeIn: string | undefined, tradedOn
     const amount = formatCurrency(Math.abs(moved), cashIn);
     const day = formatSessionDay(fx.session);
     // A back-dated trade still takes the latest rate Lyra has: say so, rather than imply it is that day's.
-    const which = tradedOn && tradedOn !== fx.session
+    // A trade dated today is not back-dated, even when the latest rate is yesterday's close.
+    const which = tradedOn && tradedOn < deviceToday() && tradedOn !== fx.session
       ? `the latest rate Lyra has (${day}), not the rate on ${formatSessionDay(tradedOn)}`
       : `the rate of ${day}`;
     const note = `${moved < 0 ? `Took ${amount} from` : `Added ${amount} to`} your cash at ${rate}, ${which}.`;
@@ -389,6 +394,7 @@ export async function addLocalTradeLog(input: {
     undone_at: null,
     ...(fee ? { fee } : {}),
     ...(tradedOn ? { traded_on: tradedOn } : {}),
+    holding_before: snapshotHolding(symbol),
   };
   const previousLogs = loadLocalTradeLogs();
   const previousHoldings = loadLocalHoldings();
@@ -417,10 +423,47 @@ export async function addLocalTradeLog(input: {
   return log;
 }
 
+/** The holding as it stands now, copied, or null when none is held. */
+function snapshotHolding(symbol: string): LocalHolding | null {
+  const held = loadLocalHoldings().find((h) => h.symbol === symbol);
+  return held ? { ...held } : null;
+}
+
 /**
- * Undo a locally-logged trade. Mirrors the server rule: only the newest APPLIED row for
- * that symbol may be undone, so positions unwind in reverse order.
+ * Put the holding back as it was before the trade. A log that kept the holding puts back exactly
+ * that, fee and purchase day included. An older log works back what it can: the quantity always, the
+ * average a buy moved, the fee it added. What cannot be worked back (the cost of shares a sell closed
+ * out, or a purchase day a back-dated buy moved) is said, so the reader checks it.
  */
+function restoreHolding(log: LocalTradeLog): { ok: boolean; check?: string } {
+  if (log.holding_before !== undefined) {
+    return { ok: log.holding_before === null ? removeLocalHolding(log.symbol) : addLocalHolding(log.holding_before) };
+  }
+  const existing = loadLocalHoldings().find((h) => h.symbol === log.symbol);
+  const q0 = existing?.quantity ?? 0;
+  const q1 = q0 - log.quantity_delta;
+  if (q1 <= 1e-9) return { ok: removeLocalHolding(log.symbol) };
+  const check = `This trade was logged before Lyra kept a copy of the holding, so check ${log.symbol}'s average cost.`;
+  if (log.side !== 'buy') {
+    // A sell keeps the average, so a lot still held keeps it. A lot the sell closed is gone with its
+    // cost: the shares come back with no cost saved, and the reader is asked to check it.
+    if (existing) return { ok: addLocalHolding({ ...existing, quantity: q1 }) };
+    return { ok: addLocalHolding({ symbol: log.symbol, quantity: q1, averageBuyPrice: 0 }), check };
+  }
+  const a0 = existing?.averageBuyPrice ?? 0;
+  let a1 = a0;
+  if (a0 > 0) {
+    a1 = (q0 * a0 - log.notional_value) / q1;
+    if (!Number.isFinite(a1) || a1 < 0) a1 = 0;
+  }
+  const fee = existing?.brokerageFee !== undefined && log.fee ? Math.max(0, cents(existing.brokerageFee - log.fee)) : existing?.brokerageFee;
+  const { brokerageFee: _fee, ...rest } = existing ?? { symbol: log.symbol, quantity: q1, averageBuyPrice: a1 };
+  return {
+    ok: addLocalHolding({ ...rest, quantity: q1, averageBuyPrice: a1, ...(fee ? { brokerageFee: fee } : {}) }),
+    check,
+  };
+}
+
 /**
  * Why undo must leave the cash alone, if it must: the trade moved cash saved in one currency and the
  * saved cash is now in another (or none), so giving the amount back would put it in the wrong money.
@@ -436,6 +479,10 @@ function cashCurrencyChanged(log: LocalTradeLog): string | null {
     : `Your saved cash no longer has a currency, so Lyra did not give back the ${log.cash_currency} this trade took.`;
 }
 
+/**
+ * Undo a locally-logged trade. Mirrors the server rule: only the newest APPLIED row for
+ * that symbol may be undone, so positions unwind in reverse order.
+ */
 export function undoLocalTradeLog(id: string): { ok: boolean; error?: string; note?: string } {
   const logs = loadLocalTradeLogs();
   const target = logs.find((t) => t.id === id);
@@ -451,17 +498,19 @@ export function undoLocalTradeLog(id: string): { ok: boolean; error?: string; no
   const previousHoldings = loadLocalHoldings();
   const outOfStep = 'and could not put back what it had changed, so your figures may be out of step.';
   if (!persist(nextLogs)) return { ok: false, error: 'Could not save the undo on this device.' };
-  if (!applyTradeToLocalHoldings(target, -1)) {
+  const restored = restoreHolding(target);
+  if (!restored.ok) {
     return { ok: false, error: persist(logs) ? 'Could not update holdings on this device.' : `Could not update holdings on this device, ${outOfStep}` };
   }
+  const notes: string[] = [];
   const leftAlone = cashCurrencyChanged(target);
-  if (leftAlone) return { ok: true, note: leftAlone };
-  if (target.cash_moved === null && typeof loadOnboardingSummary()?.capital?.cashAvailable === 'number') {
-    return { ok: true, note: 'Lyra did not change your cash when this was logged, so it left it alone again.' };
-  }
-  if (!applyTradeToLocalCash(target, -1)) {
+  if (leftAlone) notes.push(leftAlone);
+  else if (target.cash_moved === null && typeof loadOnboardingSummary()?.capital?.cashAvailable === 'number') {
+    notes.push('Lyra did not change your cash when this was logged, so it left it alone again.');
+  } else if (!applyTradeToLocalCash(target, -1)) {
     const putBack = saveLocalHoldings(previousHoldings) && persist(logs);
     return { ok: false, error: putBack ? 'Could not update cash on this device.' : `Could not update cash on this device, ${outOfStep}` };
   }
-  return { ok: true };
+  if (restored.check) notes.push(restored.check);
+  return notes.length ? { ok: true, note: notes.join(' ') } : { ok: true };
 }

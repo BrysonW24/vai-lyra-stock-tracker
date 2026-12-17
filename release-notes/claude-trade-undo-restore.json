@@ -1,0 +1,10 @@
+{
+  "title": "Undo puts a holding back exactly as it was",
+  "highlights": [
+    "Undoing a trade logged on this device puts the holding back exactly as it was before it: a sell that closed a holding brings the shares back at their own cost, and a buy takes back its fee and the purchase date it moved.",
+    "A trade logged before Lyra kept that copy restores what it can and asks you to check the average cost.",
+    "A second tap on Undo no longer replaces the first undo's message, and a refused undo no longer hides what the trade took from your cash.",
+    "A trade dated today is no longer described as back-dated when the latest exchange rate is the previous close.",
+    "Chat names the currency of the price it recorded, and never treats a name with no quoted currency as US dollars."
+  ]
+}
