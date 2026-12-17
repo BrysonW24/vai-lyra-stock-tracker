@@ -1,0 +1,9 @@
+{
+  "title": "Guides opens on your lesson",
+  "highlights": [
+    "Guides now opens on today's lesson, with the glossary and all topics as rows that open in place.",
+    "A Learn more link from a tip still opens straight to its topic.",
+    "Topic filters, the search clear button and the links under a topic are now easier to tap."
+  ],
+  "bump": "minor"
+}
