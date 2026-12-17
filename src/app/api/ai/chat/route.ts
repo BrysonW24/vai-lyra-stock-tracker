@@ -298,7 +298,9 @@ export async function POST(request: NextRequest) {
       const price = quote && quote.valid && quote.price && quote.price > 0 ? quote.price : null;
 
       const onDevice = !(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-      const crossCurrency = Boolean(price) && tradeCurrency !== baseCurrency;
+      // Decided from the symbol and the quote's code, never from whether a price came back: a failed
+      // quote for a .L name must still be declined or carded in its own money, not the reader's.
+      const crossCurrency = tradeCurrency !== baseCurrency;
       // Cross-currency guard mirrors log_buy_trade: cash is held in one base currency, so a trade
       // priced in another (e.g. a .AX name in AUD) cannot be logged yet. Decline honestly here so we
       // never present a confirm card that the server would only reject.

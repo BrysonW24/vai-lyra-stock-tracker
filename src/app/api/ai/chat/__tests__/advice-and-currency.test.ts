@@ -120,6 +120,26 @@ describe('logging an ASX buy with cash held in US dollars', () => {
     expect(reply.text).toContain('Lyra could not tell which currency VOD.L trades in');
   });
 
+  it('decides the currency with no price: a failed quote for a London name is still declined, never carded in dollars', async () => {
+    mocks.account = true;
+    mocks.quote = null;
+    const declined = await ask('I bought 10 shares of VOD.L at 70', cash);
+    expect(declined.action).toBeUndefined();
+    expect(declined.text).toContain('Lyra could not tell which currency VOD.L trades in');
+    mocks.account = false;
+    const carded = await ask('I bought 10 shares of VOD.L at 70', cash);
+    expect(carded.text).not.toMatch(/\$70|\$700|US\$/);
+    expect(carded.text).toContain('Lyra could not tell which currency VOD.L trades in, so your saved cash will not change.');
+  });
+
+  it('declines an ASX buy on an account deploy when its quote fails too', async () => {
+    mocks.account = true;
+    mocks.quote = null;
+    const reply = await ask('I bought 10 shares of BHP.AX at $40', cash);
+    expect(reply.action).toBeUndefined();
+    expect(reply.text).toContain("can't log a cross-currency buy");
+  });
+
   it('still declines on an account deploy, where the database refuses the same buy from the form', async () => {
     mocks.account = true;
     mocks.quote = bhp;
