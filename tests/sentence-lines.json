@@ -27,7 +27,6 @@
   "src/app/page.tsx": 2,
   "src/app/plan/page.tsx": 2,
   "src/app/subscribe/page.tsx": 9,
-  "src/app/transparency/page.tsx": 1,
   "src/app/twin/page.tsx": 1,
   "src/app/welcome/page.tsx": 5,
   "src/app/wire/MarketEvents.tsx": 1,
