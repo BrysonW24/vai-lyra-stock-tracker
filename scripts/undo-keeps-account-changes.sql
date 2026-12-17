@@ -3,9 +3,12 @@
 -- do not count, and the reader's notes stay). A lot the reader changed since keeps their changes and loses
 -- only the trade's shares; a lot opened by a first buy never loses shares added later; a lot removed since
 -- is not brought back; a lot replaced by an import loses the shares from the one that replaced it; undos
--- in a row keep matching, and an edit between two undos is kept. An undo that cannot be done cleanly (fewer
--- shares left than the buy bought, or a row from before 115) is refused with nothing changed, cash
--- included. The cash comes back with every undo that goes ahead. Runs as `authenticated` with a JWT sub.
+-- in a row keep matching, and an edit between two undos is kept. A buy into a lot the reader holds leaves
+-- their notes alone. An undo whose own lot is still active leaves the symbol's other lots alone. An undo
+-- that cannot be done cleanly (fewer shares left than the buy bought, a lot with no share count, the
+-- trade's lot gone with two or more active lots left, or a row from before 115) is refused with nothing
+-- changed, cash included. The cash comes back with every undo that goes ahead. Runs as `authenticated`
+-- with a JWT sub.
 
 set client_min_messages = warning;
 
@@ -20,7 +23,8 @@ insert into public.stock_tickers (symbol, company_name) values
   ('UKEDIT', 'Undo keeps an edit'), ('UKFIRST', 'Undo keeps shares added later'), ('UKGONE', 'Undo keeps a removal'),
   ('UKCHAIN', 'Undos in a row'), ('UKBETWEEN', 'An edit between two undos'), ('UKNOTES', 'Notes alone changed'),
   ('UKFEW', 'Fewer shares left'), ('UKZERO', 'No shares left'), ('UKREPL', 'Replaced by an import'),
-  ('UKOLD', 'A row from before 115')
+  ('UKOLD', 'A row from before 115'), ('UKKEEP', 'A buy keeps the reader''s note'), ('UKTWO', 'Two lots, own lot active'),
+  ('UKMULTI', 'Two lots, own lot gone'), ('UKNULL', 'A lot with no share count')
   on conflict (symbol) do nothing;
 
 -- Supabase grants table DML to `authenticated`; vanilla Postgres does not (see rls-tenant-fence.sql).
@@ -289,6 +293,114 @@ end $$;
 do $$ begin
   update public.operator_profiles set cash_available = cash_available + 500 where user_id = auth.uid();
 end $$;
+
+-- 11. A buy into a lot the reader holds leaves their note alone, before any undo.
+do $$ declare r jsonb; begin
+  r := public.log_buy_trade('UKKEEP', 500, 5, 100, 'chat', null, 'USD', 0, null);
+  insert into uk_ids values ('k0', (r->>'id')::uuid);
+end $$;
+do $$ begin update public.portfolio_positions set notes = 'my reason' where user_id = auth.uid() and symbol = 'UKKEEP' and is_active; end $$;
+do $$ declare r jsonb; begin
+  r := public.log_buy_trade('UKKEEP', 110, 1, 110, 'chat', null, 'USD', 0, null);
+  insert into uk_ids values ('k1', (r->>'id')::uuid);
+end $$;
+do $$ begin
+  if (pg_temp.lot('UKKEEP')).notes is distinct from 'my reason' then
+    raise exception 'a buy into a held lot replaced the reader''s note with %', (pg_temp.lot('UKKEEP')).notes;
+  end if;
+end $$;
+do $$ begin
+  if pg_temp.undo('k1') is not null then raise exception 'an unchanged lot gave a note'; end if;
+  if (pg_temp.lot('UKKEEP')).notes is distinct from 'my reason' or (pg_temp.lot('UKKEEP')).quantity <> 5 then
+    raise exception 'undo lost the note or the figures: notes %, qty %', (pg_temp.lot('UKKEEP')).notes, (pg_temp.lot('UKKEEP')).quantity;
+  end if;
+end $$;
+do $$ begin perform pg_temp.undo('k0'); end $$;
+
+-- 12. Two active lots, the trade's own still active: undo uses it and leaves the other alone.
+do $$ declare r jsonb; begin
+  r := public.log_buy_trade('UKTWO', 500, 5, 100, 'chat', null, 'USD', 0, date '2026-12-01');
+  insert into uk_ids values ('t0', (r->>'id')::uuid);
+end $$;
+do $$ begin
+  insert into public.portfolio_positions (user_id, symbol, quantity, average_buy_price, brokerage_fee, purchase_date, notes, is_active)
+    values (auth.uid(), 'UKTWO', 3, 120, 1, date '2026-09-01', 'other lot', true);
+end $$;
+do $$ declare r jsonb; begin
+  r := public.log_buy_trade('UKTWO', 110, 1, 110, 'chat', null, 'USD', 0, null);
+  insert into uk_ids values ('t1', (r->>'id')::uuid);
+end $$;
+do $$ declare note text; own public.portfolio_positions; other public.portfolio_positions; begin
+  note := pg_temp.undo('t1');
+  select * into own from public.portfolio_positions where id = (select portfolio_position_id from public.user_trade_logs where id = (select id from uk_ids where tag = 't1'));
+  select * into other from public.portfolio_positions where user_id = auth.uid() and symbol = 'UKTWO' and notes = 'other lot';
+  if note is not null or own.quantity <> 5 or own.average_buy_price <> 100 then
+    raise exception 'own lot: note %, qty %, avg %', note, own.quantity, own.average_buy_price;
+  end if;
+  if other.quantity <> 3 or other.average_buy_price <> 120 or other.brokerage_fee <> 1 or not other.is_active then
+    raise exception 'the other lot was touched: qty %, avg %, fee %, active %', other.quantity, other.average_buy_price, other.brokerage_fee, other.is_active;
+  end if;
+end $$;
+do $$ declare other public.portfolio_positions; begin
+  perform pg_temp.undo('t0');
+  select * into other from public.portfolio_positions where user_id = auth.uid() and symbol = 'UKTWO' and notes = 'other lot';
+  if other.quantity <> 3 or not other.is_active then raise exception 'the other lot was touched by the first buy''s undo'; end if;
+end $$;
+
+-- 13. The trade's lot gone and two active lots left: Lyra cannot tell which, so it refuses and changes nothing.
+do $$ declare r jsonb; begin
+  r := public.log_buy_trade('UKMULTI', 500, 5, 100, 'chat', null, 'USD', 0, null);
+  insert into uk_ids values ('multi', (r->>'id')::uuid);
+end $$;
+do $$ begin
+  update public.portfolio_positions set is_active = false where user_id = auth.uid() and symbol = 'UKMULTI';
+  insert into public.portfolio_positions (user_id, symbol, quantity, average_buy_price, brokerage_fee, purchase_date, notes, is_active)
+    values (auth.uid(), 'UKMULTI', 9, 120, 0, date '2026-10-01', 'lot b', true),
+           (auth.uid(), 'UKMULTI', 4, 130, 0, date '2026-10-02', 'lot c', true);
+end $$;
+do $$ declare msg text; cash_before numeric := pg_temp.cash(); begin
+  begin
+    perform pg_temp.undo('multi');
+  exception when others then msg := sqlerrm;
+  end;
+  if msg is distinct from 'You hold UKMULTI in more than one lot, so Lyra can''t tell which to take the shares off. Nothing was changed.' then
+    raise exception 'two lots: wrong refusal %', msg;
+  end if;
+  if (select sum(quantity) from public.portfolio_positions where user_id = auth.uid() and symbol = 'UKMULTI' and is_active) <> 13
+     or pg_temp.cash() <> cash_before
+     or (select status from public.user_trade_logs where id = (select id from uk_ids where tag = 'multi')) <> 'applied' then
+    raise exception 'a refused two-lot undo changed something';
+  end if;
+end $$;
+-- With one lot left, the undo goes ahead on it.
+do $$ begin update public.portfolio_positions set is_active = false where user_id = auth.uid() and symbol = 'UKMULTI' and notes = 'lot c'; end $$;
+do $$ begin
+  if pg_temp.undo('multi') not like 'UKMULTI was replaced after this trade%' then raise exception 'one lot left: wrong note'; end if;
+  if (select quantity from public.portfolio_positions where user_id = auth.uid() and symbol = 'UKMULTI' and notes = 'lot b') <> 4 then
+    raise exception 'one lot left: the shares did not come off lot b';
+  end if;
+end $$;
+
+-- 14. A lot with no share count: refused, nothing changed.
+do $$ declare r jsonb; begin
+  r := public.log_buy_trade('UKNULL', 500, 5, 100, 'chat', null, 'USD', 0, null);
+  insert into uk_ids values ('null', (r->>'id')::uuid);
+end $$;
+do $$ begin update public.portfolio_positions set quantity = null where user_id = auth.uid() and symbol = 'UKNULL' and is_active; end $$;
+do $$ declare msg text; cash_before numeric := pg_temp.cash(); begin
+  begin
+    perform pg_temp.undo('null');
+  exception when others then msg := sqlerrm;
+  end;
+  if msg is distinct from 'Your UKNULL holding has no share count, so Lyra can''t undo this trade. Nothing was changed.' then
+    raise exception 'no share count: wrong refusal %', msg;
+  end if;
+  if (pg_temp.lot('UKNULL')).quantity is not null or not (pg_temp.lot('UKNULL')).is_active or pg_temp.cash() <> cash_before then
+    raise exception 'a refused no-share-count undo changed something';
+  end if;
+end $$;
+do $$ begin update public.portfolio_positions set quantity = 5 where user_id = auth.uid() and symbol = 'UKNULL' and is_active; end $$;
+do $$ begin perform pg_temp.undo('null'); end $$;
 
 -- The cash came back with every undo that went ahead, whatever happened to the lots.
 do $$ begin

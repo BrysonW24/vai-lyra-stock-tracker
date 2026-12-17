@@ -53,6 +53,9 @@ interface ProposedAction {
   estPriceSource?: string;
 }
 
+/** Said when an account undo's reply is missing or unreadable: the server may have done it, so nothing is claimed. */
+const UNDO_UNCONFIRMED = ["Lyra couldn't confirm the undo.", 'Check your trade log.'].join(' ');
+
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
 /** A recorded price with its currency named: "US$180", "A$40.5", "70 GBP", or no symbol when Lyra could not tell the currency. */
 const priceIn = (n: number, currency?: string) =>
@@ -576,11 +579,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch(endpoint, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: msg.undoId }) });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { note?: unknown } } | null;
       const note = typeof data?.data?.note === 'string' ? data.data.note : undefined;
+      // "Nothing was changed" only for a refusal the server sent. A reply that is missing or unreadable
+      // may follow an undo the server did, so it says to check rather than claim nothing changed.
+      const refused = data?.ok === false;
       setMessages((m) => m.map((x, j) => (j !== i ? x : res.ok && data?.ok
         ? { ...x, actionStatus: 'undone', undoNote: note }
-        : { ...x, actionStatus: 'done', undoNote: data?.error || 'Undo failed, so nothing was changed.' })));
+        : { ...x, actionStatus: 'done', undoNote: refused ? data?.error || 'Undo failed, so nothing was changed.' : UNDO_UNCONFIRMED })));
     } catch {
-      setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'done', undoNote: 'Lyra could not reach your account, so nothing was undone.' } : x)));
+      setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'done', undoNote: UNDO_UNCONFIRMED } : x)));
     }
   };
 
