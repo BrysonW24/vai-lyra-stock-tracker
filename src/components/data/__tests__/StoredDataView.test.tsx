@@ -21,6 +21,22 @@ const live = (n: number): StoredTableData[] => [
 ];
 
 describe('Stored data as tabs and rows', () => {
+  it('says what each market-event figure measures, and opens to words not codes', () => {
+    configured = true;
+    const tables = live(0);
+    tables[0] = { spec: events, rows: [
+      move(0, { subject: 'MSFT', kind: 'drawdown', move_pct: -15.8412 }),
+      move(1, { subject: 'theme:semiconductors:us', kind: 'theme_move', move_pct: 4.2399 }),
+    ], readAt: '2026-12-12T00:00:00Z', unavailable: false };
+    render(<StoredDataView tables={tables} />);
+    expect(screen.getByText(/Below \d+-session high/)).toBeTruthy();
+    expect(screen.getByText(/Theme · United States · One day/)).toBeTruthy();
+    expect(screen.getByText('-15.84%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Semiconductors/ }));
+    expect(screen.getByText('United States', { selector: 'p' })).toBeTruthy();
+    expect(screen.queryByText(/theme:semiconductors:us/)).toBeNull();
+  });
+
   it('puts a stored time on the reader\'s own day', () => {
     configured = true;
     const tables = live(0);

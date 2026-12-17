@@ -8,7 +8,7 @@ import { Chips } from '@/components/ScreenKitForms';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink } from '@/components/SourceLink';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { subjectParts } from '@/lib/stored-subject';
+import { regionWords, subjectParts } from '@/lib/stored-subject';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
 import type { StoredRow, StoredTableData } from '@/lib/stored-tables';
 
@@ -23,25 +23,29 @@ const NEWEST: Record<string, string> = {
 const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const SHORT = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const text = (value: unknown) => (value == null || value === '' ? '-' : Array.isArray(value) ? value.join(', ') : String(value));
-const sign = (n: number) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n)}%`;
+const round = (n: number) => Number(n.toFixed(2));
+const sign = (n: number) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${round(Math.abs(n))}%`;
 
 /** What one stored row says in a line: a title, a muted line under it, and a value with its tone. */
-function line(table: StoredTableData['spec']['table'], row: StoredRow): { title: string; support: string; value: string; tone: 'up' | 'down' | 'flat' } {
+function line(spec: StoredTableData['spec'], row: StoredRow): { title: string; support: string; value: string; tone: 'up' | 'down' | 'flat' } {
+  const table = spec.table;
   if (table === 'market_events') {
     const part = subjectParts(row.subject, row.region);
+    // A fall from a high is not a day's move, so every row says which it is.
+    const measured = spec.columns.find((c) => c.key === 'kind')?.words?.[String(row.kind)];
     const move = typeof row.move_pct === 'number' ? row.move_pct : Number(row.move_pct);
     return {
       title: part.name,
-      support: [part.kind, part.region].filter(Boolean).join(' · '),
+      support: [part.kind, part.region, measured].filter(Boolean).join(' · '),
       value: Number.isFinite(move) ? sign(move) : '-',
       tone: !Number.isFinite(move) || move === 0 ? 'flat' : move > 0 ? 'up' : 'down',
     };
   }
   if (table === 'event_risks') return { title: text(row.symbol), support: 'Event risk', value: text(row.event_risk), tone: row.event_risk === 'elevated' ? 'down' : 'flat' };
   if (table === 'fundamental_snapshots') {
-    return { title: text(row.symbol), support: text(row.company_name), value: typeof row.market_cap === 'number' ? `US$${row.market_cap} bn` : '-', tone: 'flat' };
+    return { title: text(row.symbol), support: text(row.company_name), value: typeof row.market_cap === 'number' ? `US$${round(row.market_cap)} bn` : '-', tone: 'flat' };
   }
-  return { title: text(row.symbol), support: text(row.valuation_flag), value: typeof row.pe_ratio === 'number' ? `P/E ${row.pe_ratio}` : '-', tone: 'flat' };
+  return { title: text(row.symbol), support: text(row.valuation_flag), value: typeof row.pe_ratio === 'number' ? `P/E ${round(row.pe_ratio)}` : '-', tone: 'flat' };
 }
 
 /** A calendar day. Dates stored as days stay as they are; a stored time is placed on the reader's own day. */
@@ -108,7 +112,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE }: { tables: St
                   <ul className="terminal-panel rounded-panel px-4">
                     {dayRows.map((row, i) => {
                       const key = `${spec.table}:${day}:${i}`;
-                      const say = line(spec.table, row);
+                      const say = line(spec, row);
                       const isOpen = open === key;
                       return (
                         <li key={key} className="border-b border-line last:border-b-0">
@@ -124,7 +128,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE }: { tables: St
                           {isOpen && (
                             <div className="space-y-1 pb-3 text-sub text-ink-2">
                               {spec.columns.map((c) => (
-                                <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? text(row[c.key])}</p>
+                                <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? (spec.table === 'market_events' && c.key === 'subject' ? subjectParts(row.subject, row.region).name : spec.table === 'market_events' && c.key === 'region' ? regionWords(row.region) || '-' : text(row[c.key]))}</p>
                               ))}
                               {spec.rowProvenance && (
                                 <SourceLink
