@@ -265,50 +265,92 @@ def test_sample_data_never_reaches_a_live_table(module, runner, factory, monkeyp
     assert repo.written == {}
 
 
-def _run_mark(stored_symbols, named_symbols):
-    from workers.events_worker.main import _mark_missing_ipos
+class _FakeIpoTable:
+    """A table that really takes the save: select sees what was upserted, update changes status."""
 
-    calls = []
+    def __init__(self, rows):
+        self.rows = {r["symbol"]: dict(r) for r in rows}
+        self.updates = []
+        self.fail_select = False
+        self._q = None
 
-    class Q:
-        def __init__(self, data):
-            self.data = data
+    def table(self, _name):
+        self._q = {"filters": []}
+        return self
 
-        def select(self, *_a): return self
-        def in_(self, *_a): return self
-        def gte(self, *_a): return self
-        def lte(self, *_a): return self
-        def execute(self): return self
-        def update(self, *a):
-            calls.append(a)
-            return self
+    def select(self, *_a):
+        self._q["op"] = "select"
+        return self
 
-    class Client:
-        def table(self, *_a):
-            return Q([{"symbol": s, "ipo_date": "2026-08-01", "status": "upcoming"} for s in stored_symbols])
+    def in_(self, col, values):
+        self._q["filters"].append((col, set(values)))
+        return self
+
+    def gte(self, *_a): return self
+    def lte(self, *_a): return self
+
+    def upsert(self, records, on_conflict=None):
+        self._q["op"] = "upsert"
+        self._q["records"] = records
+        return self
+
+    def update(self, values):
+        self._q["op"] = "update"
+        self._q["values"] = values
+        return self
+
+    def execute(self):
+        q = self._q
+        if q["op"] == "upsert":
+            for r in q["records"]:
+                self.rows[r["symbol"]] = {"symbol": r["symbol"], "ipo_date": r["ipo_date"], "status": r["status"]}
+        elif q["op"] == "update":
+            col, values = q["filters"][0]
+            for sym in values:
+                self.rows[sym].update(q["values"])
+            self.updates.append((q["values"], values))
+        else:
+            if self.fail_select:
+                raise RuntimeError("down")
+            self._data = [dict(r) for r in self.rows.values() if r["status"] in q["filters"][0][1]]
+            return type("R", (), {"data": self._data})()
+        return type("R", (), {"data": []})()
+
+
+def _sync(stored_symbols, named_symbols, fail_select=False):
+    from workers.events_worker.main import _sync_ipos
+
+    fake = _FakeIpoTable([{"symbol": s, "ipo_date": "2026-08-01", "status": "upcoming"} for s in stored_symbols])
+    fake.fail_select = fail_select
 
     class Repo:
-        client = Client()
+        client = fake
 
     read_ipos = [events_provider.IpoCompany(s, s, "2026-08-01", "x", "pending", "upcoming", 1.0, 1.0, 0.0, 0.0) for s in named_symbols]
     read = {"complete": True, "named": len(read_ipos), "from": "2026-07-01", "to": "2026-10-15"}
-    return _mark_missing_ipos(Repo, read_ipos, read), calls
+    return _sync_ipos(Repo, read_ipos, read), fake
 
 
 def test_a_one_row_reply_marks_nothing_at_any_stored_size() -> None:
     for stored in (2, 3, 10):
-        marked, calls = _run_mark([f"S{n}" for n in range(stored)], ["S0"])
-        assert (marked, calls) == (0, []), stored
+        marked, fake = _sync([f"S{n}" for n in range(stored)], ["S0"])
+        assert marked == 0 and fake.updates == [], stored
 
 
-def test_ten_new_names_that_confirm_none_of_ours_marks_nothing() -> None:
-    marked, calls = _run_mark(["A", "B", "C"], [f"N{n}" for n in range(10)])
-    assert (marked, calls) == (0, [])
+def test_ten_new_names_that_confirm_none_of_ours_marks_nothing_even_though_the_save_runs_first() -> None:
+    marked, fake = _sync(["A", "B", "C"], [f"N{n}" for n in range(10)])
+    assert marked == 0 and fake.updates == []
+    assert {r["status"] for r in fake.rows.values()} == {"upcoming"}  # A, B, C untouched; the ten were saved
 
 
 def test_a_read_that_confirms_most_of_ours_marks_the_one_it_dropped() -> None:
-    marked, calls = _run_mark(["A", "B", "C", "D"], ["A", "B", "C"])
-    assert marked == 1 and len(calls) == 1
+    marked, fake = _sync(["A", "B", "C", "D"], ["A", "B", "C"])
+    assert marked == 1 and fake.rows["D"]["status"] == "unconfirmed"
+
+
+def test_an_unreadable_store_marks_nothing() -> None:
+    marked, fake = _sync(["A", "B", "C", "D"], ["A", "B", "C"], fail_select=True)
+    assert marked == 0 and fake.updates == []
 
 
 def test_a_row_dropped_as_malformed_makes_the_read_incomplete(monkeypatch) -> None:

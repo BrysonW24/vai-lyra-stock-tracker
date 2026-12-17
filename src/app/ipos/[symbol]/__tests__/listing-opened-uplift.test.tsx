@@ -139,5 +139,6 @@ describe('/ipos/[symbol]', () => {
     // A past date alone is not a listing: it reads "Not confirmed", never "recent" or "Listed".
     expect(screen.getAllByText('Not confirmed').length).toBeGreaterThan(0);
     expect(screen.queryByText('recent')).toBeNull();
+    expect(screen.queryByText('upcoming')).toBeNull();
   });
 });

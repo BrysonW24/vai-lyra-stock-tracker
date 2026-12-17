@@ -96,8 +96,7 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
         # empty under a green step. A persist failure must reach the outer handler and exit non-zero.
         if repo.enabled and provider.is_live:
             event_sources = _persist_events_to_supabase(repo, events)
-            _persist_ipos_to_supabase(repo, ipos)
-            _mark_missing_ipos(repo, ipos, getattr(provider, "last_ipo_read", None))
+            _sync_ipos(repo, ipos, getattr(provider, "last_ipo_read", None))
             # Event risk is derived from the events; only meaningful (and only persisted) for real ones.
             # With no earnings calendar every ticker would be written as "no event risk".
             if events:
@@ -287,29 +286,50 @@ def missing_ipo_symbols(stored: list[dict], read_symbols: set[str], window_from:
     return out
 
 
-def _mark_missing_ipos(repo: SupabaseRepository, ipos: list, read: dict | None) -> int:
-    """Stop showing a listing as upcoming when a complete, successful read covering its date no longer lists
-    it. A failed, empty or partial read marks nothing. If the listing comes back, the next upsert restores it."""
+def _load_stored_ipos(repo: SupabaseRepository, read: dict | None) -> list[dict] | None:
+    """The upcoming and priced listings stored inside the read's window, read BEFORE this run saves its own,
+    so a name the run is about to add can never count as already stored. None when it cannot be read."""
     if not repo.client or not read or not read.get("complete"):
+        return None
+    try:
+        return (
+            repo.client.table("ipos")
+            .select("symbol, ipo_date, status")
+            .in_("status", ["upcoming", "priced"])
+            .gte("ipo_date", read["from"])
+            .lte("ipo_date", read["to"])
+            .execute()
+            .data
+            or []
+        )
+    except Exception as exc:  # noqa: BLE001 - a failed read of what is stored means: mark nothing
+        logger.warning(f"Could not read the stored IPO listings, marking nothing: {exc}")
+        return None
+
+
+def _sync_ipos(repo: SupabaseRepository, ipos: list, read: dict | None) -> int:
+    """Read what is stored, save this read, then mark what the read no longer confirms - in that order."""
+    stored = _load_stored_ipos(repo, read)
+    _persist_ipos_to_supabase(repo, ipos)
+    return _mark_missing_ipos(repo, ipos, read, stored)
+
+
+def _mark_missing_ipos(repo: SupabaseRepository, ipos: list, read: dict | None, stored: list[dict] | None) -> int:
+    """Stop showing a listing as upcoming when a complete, successful read covering its date no longer lists
+    it. A failed, empty or partial read marks nothing. If the listing comes back, the next upsert restores it.
+    `stored` is what was stored before this run saved anything; None (unreadable) marks nothing."""
+    if not repo.client or not read or not read.get("complete") or stored is None:
         return 0
-    stored = (
-        repo.client.table("ipos")
-        .select("symbol, ipo_date, status")
-        .in_("status", ["upcoming", "priced"])
-        .gte("ipo_date", read["from"])
-        .lte("ipo_date", read["to"])
-        .execute()
-        .data
-        or []
-    )
-    # Overlap, at any size: how many STORED listings in the window this read also names. With none, or half or fewer
-    # of them, the read is not the same calendar (truncated, or another feed's names): mark nothing.
+    # Overlap, at any size: how many STORED listings in the window this read also names. With none, or half or
+    # fewer of them, the read is not the same calendar (truncated, or another feed's names): mark nothing.
+    # A lone stored listing is therefore never marked (1 of 1 confirmed is 1 of 1; 0 of 1 is no overlap) - fine:
+    # one listing cannot tell a thin calendar from a withdrawn one.
     named = {i.symbol for i in ipos}
     overlap = sum(1 for row in stored if row.get("symbol") in named)
-    if stored and (overlap * 2 <= len(stored)):
+    if stored and overlap * 2 <= len(stored):
         logger.warning(f"IPO read confirms {overlap} of {len(stored)} stored listings; marking nothing")
         return 0
-    gone = missing_ipo_symbols(stored, {i.symbol for i in ipos}, read["from"], read["to"])
+    gone = missing_ipo_symbols(stored, named, read["from"], read["to"])
     if gone:
         repo.client.table("ipos").update({"status": "unconfirmed", "provider_status": "missing"}).in_("symbol", gone).execute()
         logger.info(f"Marked {len(gone)} IPO listings no longer confirmed by the provider: {gone}")
