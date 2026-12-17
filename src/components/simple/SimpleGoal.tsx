@@ -134,6 +134,7 @@ export function SimpleGoal({
   cash,
   totalsNote = null,
   accountCurrency = null,
+  goalCurrency = null,
   currentTarget = null,
   canSetTarget = false,
   noTarget,
@@ -154,6 +155,8 @@ export function SimpleGoal({
   totalsNote?: string | null;
   /** The account's own currency: when the book is in another, every figure names its currency. */
   accountCurrency?: string | null;
+  /** The currency a saved goal is in: the account's. A book shown in another draws no progress toward it. */
+  goalCurrency?: string | null;
   currentTarget?: number | null;
   canSetTarget?: boolean;
   /** Why no goal can be set here: signed out it needs an account; Solo keeps none. */
@@ -168,7 +171,22 @@ export function SimpleGoal({
 }) {
   const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
   const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
+  // No goal of the reader's own in play: the milestone ladder is Lyra's rung, so no progress is drawn.
+  // A saved goal can still be behind that: no currency set, kept in another currency than the book, or reached.
   const noGoal = goal.targetIsMilestone;
+  const savedGoal = noGoal && currentTarget !== null && currentTarget > 0;
+  const goalNoCurrency = savedGoal && goalCurrency === null;
+  const goalElsewhere = savedGoal && goalCurrency !== null && goalCurrency !== currency;
+  const goalReached = savedGoal && goalCurrency === currency && currentTarget !== null && goal.equity >= currentTarget;
+  const sub = goalNoCurrency
+    ? 'Goal saved'
+    : goalElsewhere
+      ? `Goal set in ${currencyWord(goalCurrency)}`
+      : goalReached
+        ? `Goal of ${money(currentTarget)} reached`
+        : noGoal
+          ? 'No goal set'
+          : `Towards ${money(goal.target)}`;
   const bookLine = cash > 0 ? `${money(bookValue)} in your book · ${money(cash)} cash free` : `${money(bookValue)} in your book`;
 
   return (
@@ -177,7 +195,7 @@ export function SimpleGoal({
       <SimpleSection
         title="Your goal and cash"
         icon={Flag}
-        sub={noGoal ? 'No goal set' : `Towards ${money(goal.target)}`}
+        sub={sub}
         label={sample ? <DataMark kind="sample" /> : undefined}
       >
         <div className="grid gap-2 py-1">
@@ -201,6 +219,13 @@ export function SimpleGoal({
           ) : (
             <p className="text-sub text-ink-2">{bookLine}</p>
           )}
+          {goalNoCurrency ? <p className="text-xs text-ink-2">Progress shows once your currency is set.</p> : null}
+          {goalElsewhere ? (
+            <div data-goal-elsewhere className="text-xs text-ink-2">
+              <p>Your goal is in {currencyWord(goalCurrency)}, your account&apos;s currency.</p>
+              <p>Your book is shown in {currencyWord(currency)}, so no progress is drawn.</p>
+            </div>
+          ) : null}
           {!isEmptyState && !noHoldings ? <p className="text-xs text-ink-2">{goal.returnLine}</p> : null}
           {!noGoal && !isEmptyState
             ? sentences(goal.paceLine).map((line) => (

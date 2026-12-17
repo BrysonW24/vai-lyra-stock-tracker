@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeGoalProgress } from '@/lib/goal';
-import type { PortfolioAction } from '@/lib/portfolio-actions';
+import { computePortfolioActions, type PortfolioAction } from '@/lib/portfolio-actions';
+import { callsFrom } from '@/lib/calls/record';
+import { demoDashboardData } from '@/lib/demo-data';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -173,6 +175,54 @@ describe('Your goal and cash', () => {
     expect(screen.getByText('NVDA is 35% of your book')).toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it("shows every flag the owner's direct calls are recorded from, the opportunity one included", () => {
+    // A name past its gain mark, read the way page.tsx reads the book, in the direct form.
+    const base = demoDashboardData.portfolio[0];
+    const holdings = [{ ...base, riskState: 'normal' as typeof base.riskState, splitCheck: undefined, unrealisedPnlPercent: 60 }];
+    const actions = computePortfolioActions({ holdings, cashAvailable: 0, equity: 10_000, direct: true });
+    expect(actions.some((action) => action.urgency === 'opportunity')).toBe(true);
+    const recorded = callsFrom(actions, holdings);
+    expect(recorded.length).toBeGreaterThan(0);
+    render(<SimpleGoal goal={goal(100_000)} actions={actions} currency="USD" bookValue={10_000} cash={0} canSetTarget />);
+    const rows = screen.getAllByRole('listitem').map((row) => row.textContent ?? '');
+    for (const call of recorded) expect(rows.some((row) => row.includes(call.symbol))).toBe(true);
+  });
+
+  it('with four flags, shows the urgent ones and folds only the extra opportunity row', () => {
+    const actions = [flag('exit', 'W setup broken'), flag('urgent', 'X past its loss line'), flag('opportunity', 'Y past the gain mark'), flag('opportunity', 'Z extended')];
+    render(<SimpleGoal goal={goal(100_000)} actions={actions} currency="USD" bookValue={48_210} cash={0} canSetTarget />);
+    for (const title of ['W setup broken', 'X past its loss line', 'Y past the gain mark']) expect(screen.getByText(title).closest('ul')?.hidden).toBe(false);
+    expect(screen.getByText('Z extended').closest('ul')?.hidden).toBe(true);
+    expect(screen.getByRole('button', { name: '1 more' })).toBeTruthy();
+  });
+
+  it('a goal saved in the account currency, with the book in another, is never read as no goal', () => {
+    // page.tsx passes no target when the book is not in the account currency: the milestone ladder applies.
+    const { container } = render(
+      <SimpleGoal goal={goal(null)} actions={[]} currency="USD" bookValue={48_210} cash={0} currentTarget={150_000} goalCurrency="AUD" canSetTarget />,
+    );
+    expect(screen.queryByText('No goal set')).toBeNull();
+    expect(screen.getByText('Goal set in AUD')).toBeTruthy();
+    const note = container.querySelector('[data-goal-elsewhere]') as HTMLElement;
+    expect([...note.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      "Your goal is in AUD, your account's currency.",
+      'Your book is shown in USD, so no progress is drawn.',
+    ]);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Change goal' })).toBeTruthy();
+  });
+
+  it('a goal already reached says so, and a goal with no currency set says progress waits for it', () => {
+    render(<SimpleGoal goal={goal(40_000)} actions={[]} currency="USD" bookValue={48_210} cash={3_400} currentTarget={40_000} goalCurrency="USD" canSetTarget />);
+    expect(screen.getByText('Goal of $40,000 reached')).toBeTruthy();
+    expect(screen.queryByText('No goal set')).toBeNull();
+    cleanup();
+    render(<SimpleGoal goal={goal(null)} actions={[]} currency="USD" bookValue={48_210} cash={0} currentTarget={150_000} goalCurrency={null} canSetTarget />);
+    expect(screen.getByText('Goal saved')).toBeTruthy();
+    expect(screen.getByText('Progress shows once your currency is set.')).toBeTruthy();
+    expect(screen.queryByText(/reached/)).toBeNull();
   });
 
   it('names the currency of a book held in another currency than the account, and says it is not converted', () => {
