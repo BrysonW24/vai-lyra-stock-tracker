@@ -4,7 +4,7 @@
  * tile labels, the card names and the drawer figures ended in an ellipsis. This reads the rendered
  * screen: no text under 12px, nothing cut short, tiles two across, every row a 44px target.
  */
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/ipos' }));
@@ -77,9 +77,15 @@ describe('/ipos on a phone', () => {
 
   it('makes every listing a 44px row, and the open listing reads whole', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt="2026-12-09T00:00:00Z" />);
+    const notTargets = (list: Element[]) => list.filter((row) => !classesOf(row).some((cls) => TARGET.includes(cls))).map((row) => row.textContent?.slice(0, 30));
+    // The first ten listings, then every listing once Show all is pressed: the same 44px check on each.
+    const first = phoneRows(container);
+    expect(first.length).toBe(10);
+    expect(notTargets(first)).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${getIpos().length}` }));
     const rows = phoneRows(container);
     expect(rows.length).toBe(getIpos().length);
-    expect(rows.filter((row) => !classesOf(row).some((cls) => TARGET.includes(cls))).map((row) => row.textContent?.slice(0, 30))).toEqual([]);
+    expect(notTargets(rows)).toEqual([]);
     fireEvent.click(rows[0]);
     expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
     expect(textUnder12(document.body)).toEqual([]);

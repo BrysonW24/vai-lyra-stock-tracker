@@ -7,6 +7,7 @@ import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { DataMark } from '@/components/phone/DataLabel';
+import { Action } from '@/components/ScreenKit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
 import {
   compareIpoDates,
@@ -76,12 +77,16 @@ function SpacChip() {
   );
 }
 
+/** Listings shown on a phone before "Show all". */
+const PHONE_TOP = 10;
+
 export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) {
   const [statusFilter, setStatusFilter] = useState<IpoStatus | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<IpoCategory | 'all'>('all');
   const [sortKey, setSortKey] = useState<SortKey>('ipoDate');
   const { sort: headingSort, toggle: toggleHeadingSort, clear: clearHeadingSort } = useTableSort<SortKey>();
   const [selected, setSelected] = useState<IpoCompany | null>(null);
+  const [phoneAll, setPhoneAll] = useState(false);
   // The server cannot know the reader's zone: the first paint (server and client) is Sydney, the device zone replaces it after mount, so the order never hydrates differently.
   const [zone, setZone] = useState(DEFAULT_DAY_ZONE);
   useEffect(() => setZone(deviceTimezone() ?? DEFAULT_DAY_ZONE), []);
@@ -358,7 +363,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
 
         {/* Mobile cards */}
         <div className="divide-y divide-line md:hidden">
-          {rows.map((ipo) => (
+          {(phoneAll ? rows : rows.slice(0, PHONE_TOP)).map((ipo) => (
             <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
@@ -381,6 +386,13 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             </button>
           ))}
         </div>
+        {!phoneAll && rows.length > PHONE_TOP && (
+          <div className="hidden border-t border-line p-3 max-md:block">
+            <Action quiet wide onClick={() => setPhoneAll(true)}>
+              Show all {rows.length}
+            </Action>
+          </div>
+        )}
 
         {/* Honest empty-column note: on live deploys the sync doesn't compute
             return columns yet, so every Return cell is a dash. Say why, once, instead of
