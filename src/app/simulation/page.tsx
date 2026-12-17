@@ -14,7 +14,7 @@ export default async function SimulationPage() {
 
   return (
     <AppShell data={data}>
-      <div className="mb-3"><PageHeader title="What-if tests" sub="Change the example numbers to test a trade." /></div>
+      <div className="mb-3"><PageHeader title="What-if tests" /></div>
       <SimulationLab
         portfolio={data.portfolio}
         signals={data.signals}

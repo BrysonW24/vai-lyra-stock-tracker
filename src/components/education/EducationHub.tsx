@@ -106,19 +106,20 @@ export function EducationHub({ signals }: EducationHubProps) {
 
         {/* Search Box */}
         <div className="border-b border-line px-3 py-3">
-          <div className="flex items-center gap-2 rounded border border-line-strong bg-panel px-2 py-2">
+          <div className="flex min-h-11 items-center gap-2 rounded border border-line-strong bg-panel px-2">
             <Search size={14} className="text-ink-3" />
             <input
               type="text"
               placeholder="Search topics..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="min-w-0 flex-1 bg-transparent font-mono text-xs text-ink placeholder-ink-3 outline-none"
+              className="min-h-11 min-w-0 flex-1 bg-transparent font-mono text-xs text-ink placeholder-ink-3 outline-none"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="rounded hover:bg-blue-tint"
+                aria-label="Clear search"
+                className="-my-2 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded hover:bg-blue-tint"
                 title="Clear search"
               >
                 <X size={14} className="text-ink-3" />
@@ -136,7 +137,7 @@ export function EducationHub({ signals }: EducationHubProps) {
             <button
               aria-pressed={categoryFilter === null}
               onClick={() => setCategoryFilter(null)}
-              className={`rounded px-1.5 py-1 text-center font-mono text-xs leading-tight transition ${
+              className={`inline-flex min-h-11 items-center justify-center rounded px-1.5 py-1 text-center font-mono text-xs leading-tight transition ${
                 categoryFilter === null
                   ? 'border border-blue-info bg-blue-tint text-blue-info'
                   : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
@@ -149,7 +150,7 @@ export function EducationHub({ signals }: EducationHubProps) {
                 key={cat}
                 aria-pressed={categoryFilter === cat}
                 onClick={() => setCategoryFilter(cat)}
-                className={`rounded px-1.5 py-1 text-center font-mono text-xs leading-tight transition ${
+                className={`inline-flex min-h-11 items-center justify-center rounded px-1.5 py-1 text-center font-mono text-xs leading-tight transition ${
                   categoryFilter === cat
                     ? 'border border-blue-info bg-blue-tint text-blue-info'
                     : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
@@ -383,7 +384,7 @@ export function EducationHub({ signals }: EducationHubProps) {
                   </div>
                   <Link
                     href={`/tickers/${liveExampleSignal.symbol}`}
-                    className="inline-flex items-center gap-1 rounded border border-positive bg-panel px-2 py-1 font-mono text-xs text-positive transition hover:bg-blue-tint"
+                    className="inline-flex min-h-11 items-center gap-1 rounded border border-positive bg-panel px-3 py-1 font-mono text-xs text-positive transition hover:bg-blue-tint"
                   >
                     View <ArrowUpRight size={12} />
                   </Link>
@@ -399,13 +400,13 @@ export function EducationHub({ signals }: EducationHubProps) {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
                   href="/radar"
-                  className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink-title"
+                  className="inline-flex min-h-11 items-center gap-1 rounded border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:text-ink-title"
                 >
                   Go to Radar <ArrowUpRight size={12} />
                 </Link>
                 <Link
                   href="/portfolio"
-                  className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink-title"
+                  className="inline-flex min-h-11 items-center gap-1 rounded border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:text-ink-title"
                 >
                   Portfolio <ArrowUpRight size={12} />
                 </Link>

@@ -9,15 +9,18 @@ import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { MarketEvents } from './MarketEvents';
 import { readMarketEvents } from './market-events';
+import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
+import { savedZone } from '@/lib/local-day-server';
 
 export const metadata = { title: 'Latest news' };
 
 export default async function WirePage() {
-  const [data, intel, calendar, marketEvents] = await Promise.all([
+  const [data, intel, calendar, marketEvents, zone] = await Promise.all([
     getDashboardData(),
     getIntelligenceLive(),
     getCalendarEventsLive(),
     readMarketEvents(),
+    savedZone(),
   ]);
   // Sample rows render ONLY on the demo tour (standing honesty rule): a live/solo wire
   // whose news or calendar degraded to the bundled sample carries those streams empty
@@ -57,7 +60,7 @@ export default async function WirePage() {
       <div className="mb-3"><PageHeader title="Latest news" sub="Signal changes and headlines, newest first" /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
-        <LiveWire book={bookFor(data)} items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />
+        <LiveWire book={bookFor(data)} items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} zone={zone ?? DEFAULT_DAY_ZONE} todayIso={localDayIso(new Date(), zone)} />
         <MarketEvents read={marketEvents} />
       </div>
     </AppShell>

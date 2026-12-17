@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateExposureImpact, calculatePositionSizing, calculateRiskReward, type TradeInputs } from '@/lib/simulation';
+import { calculateCompoundingProjection, calculateExposureImpact, calculatePositionSizing, calculateRiskReward, type TradeInputs } from '@/lib/simulation';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /** Audit v3 D34, D35, worked by hand. Cash 5,000, buy 2,000 of a stock. */
@@ -22,5 +22,15 @@ describe('simulation weight and exposure', () => {
   it('never exceeds 100% when the trade fits in cash', () => {
     const holdings = [{ symbol: 'NVDA', marketValue: 1 }] as unknown as PortfolioHolding[];
     expect(calculateExposureImpact({ ...inputs, tradeAmount: 5000 }, holdings).totalExposureAfterTrade).toBeCloseTo(100, 6);
+  });
+});
+
+describe('compounding projection', () => {
+  it('starts at month 0 with no growth, so 12 months of 3% end at 1.03^12', () => {
+    const months = calculateCompoundingProjection(10000, 3, 12);
+    expect(months).toHaveLength(13);
+    expect(months[0].endBalance).toBe(10000);
+    expect(months[12].endBalance).toBeCloseTo(10000 * 1.03 ** 12, 6);
+    expect(Math.round(months[12].endBalance)).toBe(14258);
   });
 });

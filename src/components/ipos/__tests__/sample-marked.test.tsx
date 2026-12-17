@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Row 496: on a build with no live IPO feed, every sample row and tile says it is made up, with a banner on top. */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/ipos' }));
@@ -16,9 +16,13 @@ describe('IPO page sample marking', () => {
     const { container } = render(<IpoExplorer ipos={ipos} source="sample" updatedAt={null} />);
     expect(container.querySelector('[role="note"]')?.textContent).toContain('example figures, not real listings');
     expect(container.querySelector('h1')?.parentElement?.querySelector('[data-example-mark]')?.textContent).toContain('made-up figures');
-    const marks = container.querySelectorAll('[data-example-mark]').length;
-    // each row is drawn twice (table and phone card) and every tile is marked
-    expect(marks).toBeGreaterThanOrEqual(ipos.length * 2);
+    // Every tile is marked, and so is every phone card: the first ten before Show all, every listing after it.
+    const phoneMarks = () => container.querySelectorAll('.md\\:hidden [data-example-mark]').length;
+    expect(phoneMarks()).toBe(10);
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${ipos.length}` }));
+    expect(phoneMarks()).toBe(ipos.length);
+    // each row is also drawn in the table, so with every phone card shown the marks are at least two per listing
+    expect(container.querySelectorAll('[data-example-mark]').length).toBeGreaterThanOrEqual(ipos.length * 2);
     expect(container.textContent).toContain('Example, made-up figures');
   });
 
