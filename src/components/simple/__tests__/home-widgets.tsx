@@ -35,7 +35,9 @@ export const section = (id: string, node: ReactNode): CommandSectionNode => ({ i
  * attributes, not by role: jsdom cannot compute styles inside the sheet (its safe-area padding).
  */
 export function customiseSheet(): HTMLElement {
-  return document.querySelector('[role="dialog"][aria-label="Customise Home"]') as HTMLElement;
+  // The kit Sheet is named by its heading (aria-labelledby).
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
+  return dialogs.find((d) => document.getElementById(d.getAttribute('aria-labelledby') ?? '')?.textContent === 'Customise Home') as HTMLElement;
 }
 export function sheetButton(name: string, within: ParentNode = customiseSheet()): HTMLButtonElement {
   return within.querySelector(`button[aria-label="${name}"]`) as HTMLButtonElement;
