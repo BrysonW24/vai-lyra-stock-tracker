@@ -1,13 +1,14 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { KeyRound, SlidersHorizontal } from 'lucide-react';
-import { pageTitleClass } from '@/lib/ui';
+import { KeyRound, Search, X } from 'lucide-react';
 import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
 import { scanTimeframe } from '@/lib/format';
-import { sortedTableRows, TableHeading, useTableSort } from '@/components/tables/heading';
+import { sortedTableRows, type TableSort } from '@/components/tables/heading';
+import { Action, HeadlineFigure } from '@/components/ScreenKit';
+import { Chips } from '@/components/ScreenKitForms';
 
 interface SettingsPanelProps {
   data: DashboardData;
@@ -15,13 +16,24 @@ interface SettingsPanelProps {
   navigation?: ReactNode;
 }
 
+type SortKey = 'symbol' | 'companyName' | 'sector' | 'industry' | 'exchange';
+const SORTS: { value: string; label: string; sort: TableSort<SortKey> }[] = [
+  { value: 'default', label: 'Default order', sort: null },
+  ...([['symbol', 'Ticker'], ['companyName', 'Company'], ['sector', 'Sector'], ['industry', 'Industry'], ['exchange', 'Exchange']] as const).flatMap(([key, name]) => [
+    { value: `${key}:ascending`, label: `${name}, A to Z`, sort: { key, direction: 'ascending' as const } },
+    { value: `${key}:descending`, label: `${name}, Z to A`, sort: { key, direction: 'descending' as const } },
+  ]),
+];
+
+/** The first few names; "Show all" opens the rest. A search shows every match. */
+const FIRST = 5;
+
+const known = (value?: string | null) => (value && value.trim() && value.trim().toLowerCase() !== 'unknown' ? value.trim() : null);
+
 export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   // No database: there is no worker or scan list, only the names scored from daily prices.
   const solo = data.mode !== 'supabase';
   const scored = new Set(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol));
-  // Solo opens on the names that are scored; the long tail of names that are not is behind a fold.
-  const scoredRows = data.tickers.filter((ticker) => scored.has(ticker.symbol));
-  const unscoredRows = data.tickers.filter((ticker) => !scored.has(ticker.symbol));
   // An account says what it scans in one line; the long list is behind one fold (row 438, V4-075).
   const paused = data.tickers.filter((ticker) => !ticker.isActive).length;
   // The scan reads names that are both active and switched on for it - the count the worker reports.
@@ -40,43 +52,14 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 
   return (
     <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="terminal-panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line px-3 py-2">
-          <h2 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'What Lyra scans'}</h2>
-          <SlidersHorizontal size={16} className="text-ink-3" />
-        </div>
-        {solo ? (
-          <>
-            <p className="border-b border-line px-3 py-2 text-xs leading-5 text-ink-3">
-              Without a database this build scores the names it has daily prices for.
-              {unscoredRows.length > 0 && ` The other ${unscoredRows.length} are in the list, but are not scored here.`}
-            </p>
-            <TickerTable rows={scoredRows} solo scored={scored} />
-            {unscoredRows.length > 0 && (
-              <details className="border-t border-line">
-                <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-ink-2 hover:text-ink">
-                  Show the {unscoredRows.length} names not scored in this build
-                </summary>
-                <TickerTable rows={unscoredRows} solo scored={scored} />
-              </details>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="border-b border-line px-3 py-2 text-xs leading-5 text-ink-3" data-scan-summary>
-              Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
-              {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
-              {unscanned > 0 && ` ${unscanned} other ${unscanned === 1 ? 'name is' : 'names are'} on file but not scanned.`}
-            </p>
-            <details>
-              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-ink-2 hover:text-ink">
-                Show all {data.tickers.length} names
-              </summary>
-              <TickerTable rows={data.tickers} solo={false} scored={scored} />
-            </details>
-          </>
-        )}
-      </div>
+      <ScanList
+        solo={solo}
+        rows={data.tickers}
+        scored={scored}
+        enabled={enabled}
+        paused={paused}
+        unscanned={unscanned}
+      />
 
       {/* Row 438: on a phone the way to Appearance comes first, so "Settings" does not open on a ticker list. */}
       <aside className="space-y-3 max-lg:order-first">
@@ -120,63 +103,128 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
 }
 
 /**
- * A sector, industry or exchange cell. A value the data does not have ("Unknown", or nothing) is
- * a dash in the table and left out of the phone card, never the word Unknown (row 438, V4-075).
+ * The scan list as the account-scan-list render draws it: the count first, then a search, a filter, and
+ * rows. Nothing the old sortable table did is gone: every name is a row, the sort is one menu, and the
+ * state of each name (scored daily or not, scanned, paused, not scanned) is on its row.
  */
-function FactCell({ value, dot = false }: { value?: string | null; dot?: boolean }) {
-  const known = value && value.trim() && value.trim().toLowerCase() !== 'unknown' ? value : null;
-  const phone = known ? `max-md:order-4 max-md:p-0 max-md:text-ink-3${dot ? " max-md:before:content-['·_']" : ''}` : 'max-md:hidden';
-  return (
-    <td className={`px-3 py-2 ${phone}`} data-fact={known ? undefined : 'missing'}>
-      {known ?? <span className="text-ink-3" aria-label="Not known">-</span>}
-    </td>
-  );
-}
+function ScanList({ solo, rows, scored, enabled, paused, unscanned }: {
+  solo: boolean;
+  rows: TickerSetting[];
+  scored: Set<string>;
+  enabled: number;
+  paused: number;
+  unscanned: number;
+}) {
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<'in' | 'all'>('in');
+  const [sortId, setSortId] = useState('default');
+  const [openAll, setOpenAll] = useState(false);
 
-/** The ticker list. Under 768px each row is a card: same cells, no second copy. */
-function TickerTable({ rows, solo, scored }: { rows: TickerSetting[]; solo: boolean; scored: Set<string> }) {
-  type SortKey = 'symbol' | 'companyName' | 'sector' | 'industry' | 'exchange';
-  const { sort, toggle } = useTableSort<SortKey>();
-  const ordered = sortedTableRows(rows, sort, (ticker, key) => {
-    const value = ticker[key];
-    return value && value.trim().toLowerCase() !== 'unknown' ? value : null;
-  });
+  const isIn = (ticker: TickerSetting) => (solo ? scored.has(ticker.symbol) : ticker.isActive && ticker.scanEnabled !== false);
+  const inRows = rows.filter(isIn);
+  const outside = rows.length - inRows.length;
+  const status = (ticker: TickerSetting) => (solo ? (scored.has(ticker.symbol) ? 'Daily' : 'Not scored') : !ticker.isActive ? 'Paused' : ticker.scanEnabled === false ? 'Not scanned' : 'Scanned');
+
+  const sort = SORTS.find((item) => item.value === sortId)?.sort ?? null;
+  const needle = query.trim().toLowerCase();
+  const shown = useMemo(() => {
+    // A search reaches every name, so none is hidden behind the chip.
+    const pool = view === 'in' && outside > 0 && !needle ? inRows : rows;
+    const matched = needle ? pool.filter((ticker) => `${ticker.symbol} ${ticker.companyName}`.toLowerCase().includes(needle)) : pool;
+    return sortedTableRows(matched, sort, (ticker, key) => known(ticker[key]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, view, needle, sortId, outside]);
+  const visible = needle || openAll ? shown : shown.slice(0, FIRST);
+  // The sector is worth a place on a row only once the list spans more than one.
+  const manySectors = new Set(rows.map((ticker) => known(ticker.sector)).filter(Boolean)).size > 1;
+
+  const inWord = solo ? 'Scored' : 'Scanned';
+  const mute = solo
+    ? `Without a database this build scores the names it has daily prices for.${outside > 0 ? ` The other ${outside} are in the list, but are not scored here.` : ''}`
+    : null;
+
   return (
-    <div className="overflow-x-auto">
-      {/* Under 768px each row is a card: same cells, no second copy. */}
-      <table className="min-w-full text-left text-xs max-md:block">
-        <thead className="bg-chrome font-mono uppercase text-ink-3 max-md:hidden">
-          <tr>
-            <TableHeading label="Ticker" help="Ticker symbol in this build's name list." className="px-3 py-2" sortKey="symbol" sort={sort} onSort={toggle} />
-            <TableHeading label="Company" help="Company name supplied with the ticker." className="px-3 py-2" sortKey="companyName" sort={sort} onSort={toggle} />
-            <TableHeading label="Sector" help="Known sector; missing sectors sort last." className="px-3 py-2" sortKey="sector" sort={sort} onSort={toggle} />
-            <TableHeading label="Industry" help="Known industry; missing industries sort last." className="px-3 py-2" sortKey="industry" sort={sort} onSort={toggle} />
-            <TableHeading label="Exchange" help="Known listing exchange; missing exchanges sort last." className="px-3 py-2" sortKey="exchange" sort={sort} onSort={toggle} />
-            <TableHeading label={solo ? 'Scored' : 'Scan'} help={solo ? 'Daily means this build scores the name; not scored means it is listed only.' : 'Enabled names are scanned; paused names are not scanned.'} className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line max-md:block">
-          {ordered.map((ticker) => (
-            <tr className="font-mono text-ink-title hover:bg-panel max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:px-3 max-md:py-2" key={ticker.symbol}>
-              <td className="px-3 py-2 font-semibold text-ink max-md:p-0">
-                <span className="inline-flex items-center gap-1.5">
-                  <TickerLogo symbol={ticker.symbol} companyName={ticker.companyName} size={16} />
-                  {ticker.symbol}
-                </span>
-              </td>
-              <td className="px-3 py-2 max-md:order-3 max-md:basis-full max-md:p-0">{ticker.companyName}</td>
-              <FactCell value={ticker.sector} />
-              <FactCell value={ticker.industry} dot />
-              <FactCell value={ticker.exchange} dot />
-              {solo ? (
-                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
-              ) : (
-                <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive && ticker.scanEnabled !== false ? 'text-positive' : 'text-ink-3'}`}>{!ticker.isActive ? 'paused' : ticker.scanEnabled === false ? 'not scanned' : 'scanned'}</td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-3">
+      <section className="terminal-panel rounded-panel p-4" aria-label="Scan list">
+        <h2 className="sr-only">{solo ? `${inRows.length} names scored daily` : 'What Lyra scans'}</h2>
+        <HeadlineFigure
+          label={solo ? 'Scored every day' : 'What Lyra scans'}
+          value={String(solo ? inRows.length : enabled)}
+          unit={(solo ? inRows.length : enabled) === 1 ? 'name' : 'names'}
+        />
+        {solo ? (
+          <p className="mt-2 text-xs leading-5 text-ink-3">{mute}</p>
+        ) : (
+          <p className="mt-2 text-xs leading-5 text-ink-3" data-scan-summary>
+            Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
+            {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
+            {unscanned > 0 && ` ${unscanned} other ${unscanned === 1 ? 'name is' : 'names are'} on file but not scanned.`}
+          </p>
+        )}
+      </section>
+
+      <div className="flex min-h-11 items-center gap-2 rounded border border-line-strong bg-panel px-2">
+        <Search size={14} className="text-ink-3" aria-hidden />
+        <input
+          type="text"
+          placeholder="Find a name"
+          aria-label="Find a name"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-sub text-ink placeholder-ink-3 outline-none"
+        />
+        {query && (
+          <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="-my-2 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded hover:bg-blue-tint">
+            <X size={14} className="text-ink-3" aria-hidden />
+          </button>
+        )}
+      </div>
+
+      {outside > 0 && (
+        <Chips
+          label="Which names"
+          value={view}
+          onChange={(next) => { setView(next); setOpenAll(false); }}
+          options={[{ value: 'in', label: inWord }, { value: 'all', label: `All ${rows.length}` }]}
+        />
+      )}
+
+      <label className="flex items-center gap-2 text-xs text-ink-3">
+        <span>Sort by</span>
+        <select
+          value={sortId}
+          onChange={(event) => setSortId(event.target.value)}
+          className="min-h-11 rounded border border-line-strong bg-panel px-2 text-sub text-ink lg:min-h-8"
+        >
+          {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </select>
+      </label>
+
+      {shown.length === 0 ? (
+        <p className="px-1 py-4 text-center text-sub text-ink-3">{needle ? `No names match "${query.trim()}".` : 'No names to show right now.'}</p>
+      ) : (
+        <section aria-label="Names" className="terminal-panel rounded-panel px-4">
+          <ul>
+            {visible.map((ticker) => {
+              // A sector, industry or exchange the data does not have is left out, never the word Unknown.
+              const facts = [manySectors ? known(ticker.sector) : null, known(ticker.industry), known(ticker.exchange)].filter(Boolean);
+              const state = status(ticker);
+              return (
+                <li key={ticker.symbol} className="flex min-h-[52px] items-center gap-3 border-b border-line py-2 last:border-b-0" data-name={ticker.symbol}>
+                  <TickerLogo symbol={ticker.symbol} companyName={ticker.companyName} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-body font-semibold text-ink">{ticker.symbol}</span>
+                    <span className="block truncate text-xs text-ink-3">{ticker.companyName}</span>
+                    {facts.length > 0 && <span className="block truncate text-xs text-ink-3">{facts.join(' · ')}</span>}
+                  </span>
+                  <span className={`shrink-0 text-sub ${isIn(ticker) ? 'text-positive' : 'text-ink-3'}`} data-status>{state}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      {!needle && !openAll && shown.length > FIRST && <Action quiet wide onClick={() => setOpenAll(true)}>{`Show all ${shown.length}`}</Action>}
     </div>
   );
 }

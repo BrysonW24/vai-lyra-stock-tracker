@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Settings counts the names the scan reads: a name on file but not switched on is not one of them. */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -16,8 +16,10 @@ describe('the scanned-name count', () => {
     expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(
       `Lyra scans ${tickers.length - 4} names. 4 other names are on file but not scanned.`,
     );
-    const cells = [...container.querySelectorAll('td')].map((cell) => cell.textContent);
-    expect(cells.filter((text) => text === 'not scanned')).toHaveLength(4);
-    expect(cells.filter((text) => text === 'scanned')).toHaveLength(tickers.length - 4);
+    fireEvent.click(screen.getByRole('button', { name: `All ${tickers.length}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${tickers.length}` }));
+    const cells = [...container.querySelectorAll('[data-status]')].map((cell) => cell.textContent);
+    expect(cells.filter((text) => text === 'Not scanned')).toHaveLength(4);
+    expect(cells.filter((text) => text === 'Scanned')).toHaveLength(tickers.length - 4);
   });
 });

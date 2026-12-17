@@ -4,7 +4,7 @@
  * headed "What Lyra scans", says in one line how many names are scanned and how many are paused,
  * and keeps the list behind one fold with a 44px summary.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { demoDashboardData } from '@/lib/demo-data';
@@ -23,9 +23,12 @@ describe('What Lyra scans, on an account (row 438)', () => {
     const { container } = render(<SettingsPanel data={data} />);
     expect(screen.getByRole('heading', { level: 2, name: 'What Lyra scans' })).toBeTruthy();
     expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`Lyra scans ${data.tickers.length} names.`);
-    const summary = container.querySelector('details > summary') as HTMLElement;
-    expect(summary.textContent).toBe(`Show all ${data.tickers.length} names`);
-    expect(summary.className).toContain('min-h-11');
+    // Rows, not a table (account-scan-list.html): the first few, then one button for the rest.
+    expect(container.querySelectorAll('li[data-name]')).toHaveLength(5);
+    const more = screen.getByRole('button', { name: `Show all ${data.tickers.length}` });
+    expect(more.className).toContain('min-h-11');
+    fireEvent.click(more);
+    expect(container.querySelectorAll('li[data-name]')).toHaveLength(data.tickers.length);
     expect(screen.queryByText('Ticker universe')).toBeNull();
   });
 
@@ -33,6 +36,8 @@ describe('What Lyra scans, on an account (row 438)', () => {
     const tickers = demoDashboardData.tickers.map((ticker, i) => (i < 2 ? { ...ticker, isActive: false } : ticker));
     const { container } = render(<SettingsPanel data={account(tickers)} />);
     expect(container.querySelector('[data-scan-summary]')?.textContent).toBe(`Lyra scans ${tickers.length - 2} names, and 2 are paused.`);
-    expect(container.querySelectorAll('tbody tr')).toHaveLength(tickers.length);
+    fireEvent.click(screen.getByRole('button', { name: `All ${tickers.length}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Show all ${tickers.length}` }));
+    expect(container.querySelectorAll('li[data-name]')).toHaveLength(tickers.length);
   });
 });
