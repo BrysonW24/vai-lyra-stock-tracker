@@ -6,7 +6,7 @@ import { Action, HeadlineFigure, Notice } from '@/components/ScreenKit';
 import type { BriefingBook } from '@/lib/updates/book';
 import { DataMark } from '@/components/phone/DataLabel';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -38,7 +38,20 @@ function ExampleChip() {
 /** Events shown before "Show older". */
 const PAGE = 10;
 
-export function SmartMoneyCard({ items = SMART_MONEY, live = false, book }: { items?: SmartMoneyItem[]; live?: boolean; book?: BriefingBook }) {
+/** Exact repeats (same ticker, backer and catalyst) count once, and the newest event by its feed date comes first. */
+function tidy(items: SmartMoneyItem[]): SmartMoneyItem[] {
+  const seen = new Set<string>();
+  const once = items.filter((item) => {
+    const key = `${item.ticker}|${item.backerName}|${item.catalyst}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return once.sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || 0);
+}
+
+export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book }: { items?: SmartMoneyItem[]; live?: boolean; book?: BriefingBook }) {
+  const items = useMemo(() => tidy(given), [given]);
   const ago = useRelativeTime();
   const [selected, setSelected] = useState<SmartMoneyItem | null>(null);
 
@@ -60,7 +73,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false, book }: { it
   return (
     <section className="space-y-3">
       <HeadlineFigure label="Backing events" value={String(items.length)}
-        tags={live ? <span className="text-xs text-ink-3">As of last scan</span> : <DataMark kind="sample" />}
+        tags={live ? <span className="text-xs text-ink-3">From the latest headlines</span> : <DataMark kind="sample" />}
         note={groups.map((g) => `${g.count} ${g.label}`).join(' · ')} />
       {filters.length > 2 && <Chips label="Backing" value={active} onChange={setChoice} options={filters} />}
       {!!items.length && !visible.length && <p role="status" className="py-3 text-sub text-ink-2">No backing events for your names in this read.</p>}
