@@ -31,6 +31,7 @@ export function AlertStatusBadge() {
   const status = alertStatus({
     briefsOnly: prefs.briefsOnly === true,
     muted: isMuted && !tempMuted,
+    snoozed: tempMuted,
     stockAlertsOff: prefs.stockAlertsOff === true,
     modeChosen: prefs.modeChosen,
     quietHoursEnabled: prefs.quietHoursEnabled,
@@ -178,7 +179,7 @@ export function AlertStatusBadge() {
     const label = tempMuted ? statusLabel.replace(/^Muted/, 'Alerts off') : 'Alerts off';
     return (
       <span className="relative">
-        <button type="button" onClick={open} title={`${label} - tap to turn them on`} className={`${pill} ${quiet}`}>
+        <button type="button" onClick={open} title={`${label}${status.briefsOnly ? ', briefs stopped too' : ''} - tap to turn them on`} className={`${pill} ${quiet}`}>
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
           {/* Row 471: under 360px the word yields its room to the header search; the dot stays, and screen readers still hear it. */}
           <span className="max-[359px]:sr-only">{label}</span>

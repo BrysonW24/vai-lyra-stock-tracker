@@ -17,8 +17,10 @@ export function AlertModeChoice({
 }: {
   choice: AlertsChoice | null;
   /**
-   * The shared word (src/lib/alert-status.ts). Briefs only, or an account whose alerts switch is off,
-   * sends no stock alert whatever the choice, so no choice shows as pressed and the line says why.
+   * The shared word (src/lib/alert-status.ts). An account whose alerts switch is off sends no stock
+   * alert whatever the choice, so no choice shows as pressed and the line names the switch that does.
+   * Under briefs only the choice still applies to the briefs (send-edition reads the mute and quiet
+   * hours), so it stays pressed and the line says it never starts stock alerts.
    */
   status?: AlertStatus;
   /** When a running snooze ends. A choice leaves it running. */
@@ -28,20 +30,25 @@ export function AlertModeChoice({
 }) {
   const snoozeEnds = snoozedUntil ? snoozeEndLabel(snoozedUntil) : null;
   const muted = choice === 'muted';
-  const held = status?.word === 'Briefs only' || (status?.word === 'Alerts off' && !muted);
+  const briefsOnly = status?.briefsOnly === true;
+  const held = !briefsOnly && status?.word === 'Alerts off' && !muted && !snoozeEnds;
   const pressed = held ? null : choice;
   // One sentence a line.
-  const lines = status?.word === 'Briefs only'
-    ? ['Briefs only.', 'Your scheduled briefs arrive, with no alerts about a single stock.']
-    : held
-      ? ['Alerts off.', 'Alerts about a single stock are switched off for your account.']
-      : snoozeEnds
-    ? [`Snoozed until ${snoozeEnds}.`, 'Your choice here keeps the snooze.']
-    : muted
-      ? ['Your alerts are muted.', 'Tap On or Quiet hours to turn them back on.']
-      : choice === null
-        ? ['Alerts about a single stock are off until you choose On or Quiet hours.', 'Levels you set yourself still arrive.']
-        : [];
+  const lines = briefsOnly && muted
+    ? ['Your alerts are muted, and your scheduled briefs are stopped too.', 'Tap On or Quiet hours to get your briefs again.']
+    : briefsOnly && snoozeEnds
+      ? [`Snoozed until ${snoozeEnds}.`, 'Your scheduled briefs are not sent until then.', 'Your choice here keeps the snooze.']
+      : briefsOnly
+        ? ['Briefs only.', 'Your scheduled briefs arrive, with no alerts about a single stock.', 'On and Quiet hours apply to your briefs, and neither starts stock alerts.']
+        : held
+          ? ['Alerts off.', 'Alerts about a single stock are switched off for your account.', 'Turn on Instant alerts under More alerts to get them again.']
+          : snoozeEnds
+            ? [`Snoozed until ${snoozeEnds}.`, 'Your choice here keeps the snooze.']
+            : muted
+              ? ['Your alerts are muted.', 'Tap On or Quiet hours to turn them back on.']
+              : choice === null
+                ? ['Alerts about a single stock are off until you choose On or Quiet hours.', 'Levels you set yourself still arrive.']
+                : [];
   return (
     <section className="terminal-panel space-y-2 rounded-panel px-4 py-3" aria-labelledby="alert-mode-heading">
       <h2 id="alert-mode-heading" className={kitLabelClass}>

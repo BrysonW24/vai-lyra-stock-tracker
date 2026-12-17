@@ -18,12 +18,13 @@ const on: AlertStatusFacts = {
 };
 
 describe('one word for alerts', () => {
-  it('follows the sender: briefings only, then a mute, then the switch, then no mode chosen', () => {
-    expect(alertStatus({ ...on, briefsOnly: true, muted: true, stockAlertsOff: true }).word).toBe('Briefs only');
+  it('follows the senders: a lasting mute, then briefings only, then the switch, then no mode chosen', () => {
+    expect(alertStatus({ ...on, briefsOnly: true, muted: true, stockAlertsOff: true }).word).toBe('Alerts off');
+    expect(alertStatus({ ...on, briefsOnly: true, stockAlertsOff: true }).word).toBe('Briefs only');
     expect(alertStatus({ ...on, muted: true, modeChosen: false }).word).toBe('Alerts off');
     expect(alertStatus({ ...on, stockAlertsOff: true }).word).toBe('Alerts off');
     expect(alertStatus({ ...on, modeChosen: false }).word).toBe('Not set');
-    expect(alertStatus(on)).toEqual({ word: 'Alerts on', on: true, title: 'Alerts on' });
+    expect(alertStatus(on)).toEqual({ word: 'Alerts on', on: true, title: 'Alerts on', briefsOnly: false });
   });
 
   it('gives the saved quiet times without saying quiet hours are on now', () => {
@@ -52,13 +53,12 @@ describe('Home and Notifications say the same word', () => {
     expect(rows).toEqual(['AlertsBriefs only', 'Daily summaryOn', 'Weekly reviewOff']);
   });
 
-  it('Notifications presses no choice and says why when briefs only', () => {
+  it('Notifications presses no choice and names the switch when the alerts switch is off', () => {
     const html = renderToStaticMarkup(
-      <AlertModeChoice choice="on" busy={false} onChoose={() => {}} status={alertStatus({ ...on, briefsOnly: true })} />,
+      <AlertModeChoice choice="on" busy={false} onChoose={() => {}} status={alertStatus({ ...on, stockAlertsOff: true })} />,
     );
     expect(html).not.toContain('aria-pressed="true"');
-    expect(html).toContain('Briefs only.');
-    expect(html).toContain('Your scheduled briefs arrive, with no alerts about a single stock.');
+    expect(html).toContain('Turn on Instant alerts under More alerts to get them again.');
   });
 
   it('Notifications still presses On when alerts go out', () => {

@@ -1,7 +1,7 @@
 {
   "title": "Alerts say the same thing everywhere",
   "highlights": [
-    "The header, Home and Notifications now use one shared word for your alerts: Alerts on, Alerts off, Not set, or Briefs only when only the scheduled briefs arrive.",
+    "The header, Home and Notifications now use one shared word for your alerts: Alerts on, Alerts off, Not set, or Briefs only when only the scheduled briefs arrive. A mute or a running snooze reads Alerts off even on briefs only, because it stops the briefs too.",
     "The header's tooltip gives your saved quiet times, such as Alerts on, quiet 23:00 to 06:00, instead of a bare Quiet hours.",
     "Finish setting up counts only its steps, under a Steps label, so the count matches the rows.",
     "Notifications, Messages and What Lyra knows show loading rows until your settings arrive, never a guessed state.",

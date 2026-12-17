@@ -350,6 +350,7 @@ export function PushNotificationSetup() {
         <AlertModeChoice choice={choice} snoozedUntil={snoozedUntil} busy={waiting} status={alertStatus({
           briefsOnly: account.briefingsOnly === true,
           muted: choice === 'muted',
+          snoozed: snoozedUntil !== null,
           stockAlertsOff: prefs.instantAlerts === false,
           modeChosen: choice !== null,
           quietHoursEnabled: prefs.quietHoursEnabled,
