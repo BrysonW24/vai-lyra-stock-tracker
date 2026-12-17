@@ -35,6 +35,11 @@ test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', asy
   await page.addInitScript(() =>
     window.localStorage.setItem('lyra.commandLayout.v2', JSON.stringify({ order: ['holdings'], hidden: [], seen: ['holdings'] })),
   );
+  // The card lists only what the reader holds; with nothing saved it is the empty "Add what you own"
+  // card, which has no tabs. Save one holding the demo scan scores, so its opened row draws them.
+  await page.addInitScript(() =>
+    window.localStorage.setItem('lyra.portfolio.holdings', JSON.stringify([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }])),
+  );
   await page.goto('/');
 
   // The card's rows start closed: the Chart / Setup / News tabs sit inside an opened row, so open one.
