@@ -128,10 +128,9 @@ export function SupplyChainGraph({ initialSlug }: { initialSlug?: string } = {})
           <HeadlineFigure label="Tightness" value={String(opened.node.bottleneck)} note={`${SET_BY_HAND} - ${opened.tier}${opened.node.id === tightest?.id ? ', the tightest link in this chain' : ''}`} />
           {openedCompanies.length > 0 && (
             <ListCard label="Companies at this link">
+              {/* TickerRow draws its own <li>: a second one around it is invalid nesting and breaks hydration. */}
               {openedCompanies.map((c) => (
-                <li key={c.symbol}>
-                  <TickerRow symbol={c.symbol} company={c.name} sub={EXPOSURE_WORD[c.exposure]} href={`/tickers/${c.symbol}`} prefetch={false} />
-                </li>
+                <TickerRow key={c.symbol} symbol={c.symbol} company={c.name} sub={EXPOSURE_WORD[c.exposure]} href={`/tickers/${c.symbol}`} prefetch={false} />
               ))}
             </ListCard>
           )}

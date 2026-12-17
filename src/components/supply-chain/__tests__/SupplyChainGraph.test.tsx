@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The map shown must belong to the theme picked, including what would prove the thesis wrong. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SupplyChainGraph } from '@/components/supply-chain/SupplyChainGraph';
 import { getNodesForTheme, getThemes } from '@/lib/world-radar';
 
@@ -49,4 +49,14 @@ it('opens on the tightest link, names its companies, and opens another link on a
   fireEvent.click(screen.getByRole('button', { name: new RegExp(other.name) }));
   expect(screen.getByRole('button', { name: new RegExp(other.name) }).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('button', { name: new RegExp(tightest.name) }).getAttribute('aria-pressed')).toBe('false');
+});
+
+it('draws valid HTML: no list item inside a list item, and React reports no nesting problem', () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { container } = render(<SupplyChainGraph initialSlug={first.slug} />);
+  expect(container.querySelectorAll('li li')).toHaveLength(0);
+  expect(container.querySelectorAll('p div, p ul, p section, p h2')).toHaveLength(0);
+  const nesting = errors.mock.calls.filter((call) => /cannot be a descendant|cannot contain|validateDOMNesting|hydrat/i.test(String(call[0])));
+  errors.mockRestore();
+  expect(nesting).toEqual([]);
 });
