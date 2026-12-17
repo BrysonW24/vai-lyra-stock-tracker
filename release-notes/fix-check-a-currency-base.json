@@ -1,0 +1,8 @@
+{
+  "title": "The account list shows the currency you saved",
+  "highlights": [
+    "The Account list now shows the currency saved on your account, the same one What Lyra knows about you reads, not this device's default.",
+    "A trade in a name whose currency Lyra cannot tell is declined in plain words and saves nothing."
+  ],
+  "bump": "patch"
+}
