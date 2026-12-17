@@ -34,7 +34,7 @@ const open = async () => {
   render(<AccountSettings section="profile" />);
   return screen.getByLabelText('Base currency') as HTMLSelectElement;
 };
-const device = () => JSON.parse(window.localStorage.getItem('lyra.account.profile') ?? 'null') as { baseCurrency?: string } | null;
+const device = () => JSON.parse(window.localStorage.getItem('lyra.account.profile') ?? 'null') as { baseCurrency?: string; displayName?: string } | null;
 const saveName = () => {
   fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Sam' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
@@ -84,7 +84,7 @@ describe('Solo', () => {
     const select = await open();
     await waitFor(() => expect(select.value).toBe('AUD'));
     saveName();
-    await waitFor(() => expect(device()?.displayName ?? (device() as { displayName?: string }).displayName).toBe('Sam'));
+    await waitFor(() => expect(device()?.displayName).toBe('Sam'));
     expect(device()?.baseCurrency).toBe('AUD');
   });
 
