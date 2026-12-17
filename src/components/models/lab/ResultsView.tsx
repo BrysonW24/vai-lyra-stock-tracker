@@ -161,11 +161,11 @@ export function ResultsView({
           {/* Provenance + scope - honest about what this run was */}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {run.summary.illustrative ? (
-              <span className="rounded-full bg-blue-tint px-2 py-0.5 text-[10px] font-medium text-blue-info ring-1 ring-blue-info/30">
+              <span className="rounded-full bg-blue-tint px-2 py-0.5 text-small font-medium text-blue-info ring-1 ring-blue-info/30">
                 illustrative
               </span>
             ) : (
-              <span className="rounded-full bg-positive-tint px-2 py-0.5 text-[10px] font-medium text-positive ring-1 ring-positive/30">
+              <span className="rounded-full bg-positive-tint px-2 py-0.5 text-small font-medium text-positive ring-1 ring-positive/30">
                 real
               </span>
             )}
@@ -255,7 +255,7 @@ export function ResultsView({
 function ScopeChip({ k, v, tone }: { k: string; v: string; tone?: 'sky' }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ${
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-small ${
         tone === 'sky' ? 'border-blue-info/30 bg-blue-tint text-blue-info' : 'border-ink/12 bg-ink/[0.03] text-ink-2'
       }`}
     >

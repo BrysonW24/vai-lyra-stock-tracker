@@ -47,11 +47,11 @@ describe('/usage (row 438)', () => {
     const record = { ...emptyUsage(NOW), sessions: 2, bySurface: { '/onboarding': { visits: 3, ms: 60_000 }, '/portfolio': { visits: 1, ms: 5_000 } } };
     window.localStorage.setItem('lyra.usage.v1', JSON.stringify(record));
     render(<UsageDashboard />);
-    expect(screen.getByRole('heading', { name: 'Pages you use' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Most-used pages' })).toBeTruthy();
+    // One list since account-usage.html (17 Dec): the heat grid and the second list said the same thing.
+    expect(screen.getByRole('heading', { name: 'Pages you use most' })).toBeTruthy();
     const body = document.body.textContent ?? '';
     expect(body).not.toMatch(/surface/i);
     expect(body).not.toContain('/onboarding');
-    expect(within(screen.getByRole('heading', { name: 'Most-used pages' }).parentElement as HTMLElement).getByText('Setup')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Pages you use most' })).getByText('Setup')).toBeTruthy();
   });
 });
