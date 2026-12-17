@@ -298,6 +298,8 @@ function formatFieldLabel(field: keyof SignalRow): string {
   const labels: Record<keyof SignalRow, string> = {
     symbol: 'Ticker',
     companyName: 'Company',
+    exchange: 'Exchange',
+    tickerActive: 'On the followed list',
     score: 'Signal Score',
     scoreDelta: 'Score Δ',
     status: 'Status',

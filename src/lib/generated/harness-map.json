@@ -440,6 +440,7 @@
         "src/lib/market/",
         "src/lib/generated/",
         "src/lib/symbols.ts",
+        "src/lib/tradingview-symbol.ts",
         "src/lib/fx.ts",
         "src/lib/retired-symbols.ts",
         "src/lib/portfolio-totals.ts",

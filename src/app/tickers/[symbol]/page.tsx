@@ -75,7 +75,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
 
   const insiderFilings = await getInsiderFilings(signal.symbol);
   const ticker = data.tickers.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
-  const exchange = ticker?.exchange === 'NYSE' ? 'NYSE' : 'NASDAQ';
   const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
 
   return (
@@ -104,7 +103,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               />
               <TickerChartView
                 symbol={signal.symbol}
-                exchange={exchange}
+                exchange={ticker?.exchange ?? null}
+                active={ticker?.isActive}
                 companyName={signal.companyName}
                 fullSetup={view === 'setup'}
               />

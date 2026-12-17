@@ -140,7 +140,8 @@ function Opened({
                     node: (
                       <TradingViewChart
                         symbol={signal.symbol}
-                        exchange={ticker?.exchange === 'NYSE' ? 'NYSE' : 'NASDAQ'}
+                        exchange={ticker?.exchange ?? null}
+                        active={ticker?.isActive}
                         companyName={signal.companyName}
                         height={300}
                         compact
