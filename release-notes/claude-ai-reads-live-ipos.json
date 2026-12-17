@@ -1,0 +1,8 @@
+{
+  "title": "The AI can read the stored IPO listings again, never the samples",
+  "highlights": [
+    "Chat and the search tool read listings from the same stored table /ipos uses: each fact carries its source and the day it was read, and holds only the offer price and date (no current price or return).",
+    "A listing whose date has passed is said to be not confirmed; withdrawn ones are left out; a failed read says listings couldn't be read, never that there are none.",
+    "On Solo, where there is no stored table, the AI is told nothing about listings."
+  ]
+}

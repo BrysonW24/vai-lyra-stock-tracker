@@ -1,0 +1,9 @@
+{
+  "title": "Saving your profile no longer changes other saved settings",
+  "highlights": [
+    "Saving your name no longer rewrites your saved currency, timezone, theme or timeframe.",
+    "The profile screen shows the currency saved on your account and sends one only when you change it.",
+    "A blank or invalid currency or timezone saves nothing."
+  ],
+  "bump": "patch"
+}
