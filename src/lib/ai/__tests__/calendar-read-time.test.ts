@@ -18,6 +18,9 @@ const NOW = new Date('2026-12-17T22:37:00Z');
 const READ_AT = '2026-12-17T22:10:00Z';
 const rba: CalendarEvent = { id: 'rba', date: '2026-12-22', type: 'macro', ticker: null, title: 'RBA Board Minutes', importance: 'medium' };
 const calendar: CalendarDataset = { events: [rba], source: 'live', updatedAt: READ_AT };
+// A signed-in deploy with a live scan. The demo rows alone are grounded as "every signal and price here is an
+// illustrative SAMPLE", where calling the figures made up is true, so the check rightly lets it stand there.
+const LIVE = { ...demoDashboardData, mode: 'supabase' as const, generatedFrom: 'supabase' as const };
 
 describe('when the calendar was read, in the reader\'s own clock', () => {
   it('says the time and today, yesterday or the day', () => {
@@ -69,7 +72,7 @@ describe('an answer from the calendar says when it was read', () => {
   });
 
   it('through the chat check, on the walk of 18 Dec', () => {
-    const dashboard = buildGrounding({ ...demoDashboardData, mode: 'supabase' }, NOW, undefined, { timeZone: SYDNEY, calendarRead: calendar });
+    const dashboard = buildGrounding(LIVE, NOW, undefined, { timeZone: SYDNEY, calendarRead: calendar });
     const input = { conversation: [{ role: 'user' as const, content: "what's coming up this week?" }], actionsEnabled: false, tone: '', limits: '', dashboard, card: '', deviceBook: '', history: '', docs: '' };
     const checked = CHAT_ANSWER.check(`${ANSWER}\nFOLLOW_UPS: What does the score mean?`, input, CHAT_ANSWER.render(input));
     expect(checked.value?.text).toBe(`${ANSWER}\n\nLyra's calendar was last read 9:10am today.`);
@@ -77,26 +80,36 @@ describe('an answer from the calendar says when it was read', () => {
 });
 
 describe('"made up mostly of" is not a claim that figures are not real', () => {
-  const ask = (answer: string) => {
-    const dashboard = buildGrounding({ ...demoDashboardData, mode: 'supabase' }, NOW, undefined, { timeZone: SYDNEY });
+  const ground = (data: typeof LIVE | typeof demoDashboardData) => buildGrounding(data, NOW, undefined, { timeZone: SYDNEY });
+  const ask = (answer: string, dashboard = ground(LIVE)) => {
     const input = { conversation: [{ role: 'user' as const, content: 'How did the scan do?' }], actionsEnabled: false, tone: '', limits: '', dashboard, card: '', deviceBook: '', history: '', docs: '' };
     return CHAT_ANSWER.check(`${answer}\nFOLLOW_UPS: What does the score mean?`, input, CHAT_ANSWER.render(input));
   };
 
-  it('keeps a sentence about what results consisted of', () => {
-    const said = 'These results were made up mostly of one-off gains.';
+  it('is asked against a live scan, not the demo', () => {
+    expect(ground(LIVE)).toContain("It is not a sample.");
+    expect(ground(LIVE)).not.toContain('illustrative SAMPLE');
+  });
+
+  it.each([
+    'These results were made up mostly of one-off gains.',
+    'These results were made up largely of one-off gains.',
+    'The rise was made up almost entirely of chip names.',
+  ])('keeps a sentence about what something consisted of: %s', (said) => {
     expect(ask(said).value?.text).toBe(said);
   });
 
-  it('also keeps the other words of proportion', () => {
-    for (const said of ['These results were made up largely of one-off gains.', 'The rise was made up almost entirely of chip names.']) {
-      expect(ask(said).value?.text).toBe(said);
-    }
+  it.each([
+    'These results are made up.',
+    'These are sample figures instead of real ones.',
+    'These are placeholders for some of the numbers.',
+  ])('catches figures called made up, sample or placeholders, whatever words sit before "of": %s', (said) => {
+    const text = ask(said).value?.text ?? '';
+    expect(text).not.toContain(said);
+    expect(text).toMatch(/last scan/i);
   });
 
-  it('still catches figures called made up, sample or placeholders, whatever words sit before "of"', () => {
-    for (const said of ['These results are made up.', 'These are sample figures instead of real ones.', 'These are placeholders for some of the numbers.']) {
-      expect(ask(said).value?.text).not.toBe(said);
-    }
+  it('in the demo, where every figure is said to be a sample, the same sentence is true and stands', () => {
+    expect(ask('These results are made up.', ground(demoDashboardData)).value?.text).toBe('These results are made up.');
   });
 });
