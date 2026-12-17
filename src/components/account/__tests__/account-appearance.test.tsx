@@ -144,11 +144,14 @@ describe("the ways in", () => {
     const rows = within(more).getAllByRole("link");
     expect(rows.map((row) => row.getAttribute("href"))).toEqual([
       "/account/appearance",
+      "/settings/rules",
       "/data",
     ]);
     expect(screen.queryByRole("group", { name: "Theme" })).toBeNull();
+    // The rules panel moved to its own screen (account-strategy-rules.html); one row opens it.
     expect(
-      screen.getByRole("heading", { name: "Strategy rules" }),
-    ).toBeTruthy();
+      within(more).getByRole("link", { name: /Strategy rules/ }).getAttribute("href"),
+    ).toBe("/settings/rules");
+    expect(screen.queryByRole("heading", { name: "Strategy rules" })).toBeNull();
   });
 });
