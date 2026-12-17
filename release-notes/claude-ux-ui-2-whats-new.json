@@ -1,9 +1,0 @@
-{
-  "title": "What's New is a plain list of releases",
-  "highlights": [
-    "What's New opens on its title and three chips: Updates, Ideas and Scout.",
-    "Each release is a row with its title, version and date; its notes are folded under Details.",
-    "The tagline and the second version badge in the header are gone, and the newest release is marked Current."
-  ],
-  "bump": "minor"
-}

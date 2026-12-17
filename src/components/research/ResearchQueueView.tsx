@@ -18,6 +18,9 @@ export interface CurrentSnapshot {
   close: number;
   /** When the close was read. A split is counted only if it took effect by that session. */
   closeAt?: string;
+  /** The exchange's session day (YYYY-MM-DD) of that close and whether the session had finished: the day every page names it by. */
+  priceDay?: string | null;
+  priceFinal?: boolean;
   companyName: string;
   group?: string;
   status: string;
@@ -96,7 +99,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
     return { item, cur, scoreSince };
   });
   // The scores shown come from one scan; the source line names its close when every shown name shares it.
-  const closeDay = sharedCloseDay(rows.filter(({ cur }) => cur?.closeAt).map(({ item, cur }) => ({ stamp: cur?.closeAt, symbol: item.symbol })));
+  const closeDay = sharedCloseDay(rows.filter(({ cur }) => cur?.closeAt).map(({ item, cur }) => ({ stamp: cur?.closeAt, symbol: item.symbol, priceDay: cur?.priceDay, priceFinal: cur?.priceFinal })));
   // Never advertise a partial count when a saved score or the corresponding scan is missing.
   const improved = rows.every(({ scoreSince }) => scoreSince !== null)
     ? rows.filter(({ scoreSince }) => scoreSince !== null && scoreSince > 0).length
@@ -135,7 +138,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
               opened={
                 <>
                   <Snapshot label={`When saved, ${day}`} symbol={item.symbol} score={item.savedScore} price={item.savedPrice} />
-                  <Snapshot label={cur?.closeAt ? `Scan, ${shortDay(cur.closeAt)}` : 'Now'} symbol={item.symbol} score={cur?.score} price={cur?.close} />
+                  <Snapshot label={rowDay(item.symbol, cur)} symbol={item.symbol} score={cur?.score} price={cur?.close} />
                   {priceNotChecked && <p className="text-xs text-ink-3">Split history unavailable. A split could explain a difference between these two prices.</p>}
                   {history && history.length > 0 && priceSince != null && <p className="text-xs text-ink-3">The change accounts for share splits. Prices are shown as recorded.</p>}
                   <label className="my-1 min-w-0">
@@ -161,6 +164,14 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
       <SourceLine words={`Saved on this device · ${closeDay ? `Scores at the last close, ${closeDay}.` : 'Scores from the latest available scan.'}`} />
     </>
   );
+}
+
+/** The close a saved row's current figures are from, named by the same day every other page uses; "Now" when it is not a finished close. */
+function rowDay(symbol: string, cur?: CurrentSnapshot): string {
+  if (!cur?.closeAt) return 'Now';
+  // One name's close by the same rule as the line under the list (a single price shares its own day).
+  const day = sharedCloseDay([{ stamp: cur.closeAt, symbol, priceDay: cur.priceDay, priceFinal: cur.priceFinal }]);
+  return day ? `Scan, ${day}` : 'Now';
 }
 
 function shortDay(stamp: string) {

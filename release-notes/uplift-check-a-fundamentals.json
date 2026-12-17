@@ -1,0 +1,8 @@
+{
+  "title": "Company figures: Show all and a clearer failed read",
+  "highlights": [
+    "On a phone the list opens on ten companies, with Show all for the rest.",
+    "A failed read keeps the page title and shows the shared unavailable notice with Try again."
+  ],
+  "bump": "patch"
+}

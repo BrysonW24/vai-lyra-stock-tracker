@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_DAY_ZONE, writtenDay } from '@/lib/local-day';
 import { todayHere } from '@/lib/today-here';
 import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -128,9 +128,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   }, [rows, headingSort]);
 
   // Listed means trading. A priced deal has its terms set and has not traded, so it waits with Upcoming.
-  const phoneRows = useMemo(() => sortedAll.filter((i) => (tab === 'upcoming' ? i.status !== 'recent' : i.status === 'recent')), [sortedAll, tab]);
-  // Recent is the last 90 days; older listings sit behind Show all, each with its date on the row.
+  // Recent is the last 90 days; older listings sit behind Show all. They are grouped first (last 90 days, then Earlier),
+  // and the chosen sort and blank-check shells last keep their order inside each group, so Earlier is one block with nothing recent under it.
   const windowStart = useMemo(() => new Date(Date.parse(`${todayHere(new Date(), zone)}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10), [zone]);
+  const phoneRows = useMemo(() => {
+    if (tab === 'upcoming') return sortedAll.filter((i) => i.status !== 'recent');
+    const traded = sortedAll.filter((i) => i.status === 'recent');
+    return [...traded.filter((i) => i.ipoDate >= windowStart), ...traded.filter((i) => i.ipoDate < windowStart)];
+  }, [sortedAll, tab, windowStart]);
   const phoneHead = tab === 'recent' ? phoneRows.filter((i) => i.ipoDate >= windowStart) : phoneRows;
   const phoneShown = phoneAll ? phoneRows : phoneHead.slice(0, PHONE_TOP);
 
@@ -185,7 +190,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
       faces: [
         { label: 'Upcoming', value: upcomingIpos.length.toString(), detail: 'On the runway', tone: 'text-pending' },
         nextUp
-          ? { label: 'Next up', value: nextUp.symbol, detail: `IPO ${nextUp.ipoDate}`, tone: 'text-pending' }
+          ? { label: 'Next up', value: nextUp.symbol, detail: `IPO ${writtenDay(nextUp.ipoDate)}`, tone: 'text-pending' }
           : { label: 'Next up', value: '-', detail: 'Nothing scheduled', tone: 'text-ink-3' },
         biggestUpcoming
           ? { label: 'Biggest ahead', value: biggestUpcoming.symbol, detail: `${billions(biggestUpcoming.valuationUsdM)} estimated`, tone: 'text-ink' }
@@ -408,7 +413,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                       </div>
                     </div>
                   </td>
-                  <td className="px-2 py-2 xl:px-3">{ipo.ipoDate}</td>
+                  <td className="px-2 py-2 xl:px-3">{writtenDay(ipo.ipoDate)}</td>
                   <td className="px-2 py-2 xl:px-3"><span className={`rounded-full border px-2 py-0.5 text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
                   <td className="px-2 py-2 xl:px-3">{offerPriceLabel(ipo, formatCurrency)}</td>
                   <td className="px-2 py-2 xl:px-3">{billions(ipo.proceedsUsdM)}</td>
@@ -426,14 +431,19 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
 
         {/* Mobile cards */}
         <div className="divide-y divide-line md:hidden">
-          {phoneShown.map((ipo) => (
-            <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
+          {phoneShown.map((ipo, at) => (
+            <Fragment key={ipo.symbol}>
+            {/* After Show all, the listings older than the 90 days above sit under their own heading, so the count at the top matches what is under it. */}
+            {tab === 'recent' && phoneAll && ipo.ipoDate < windowStart && (at === 0 || phoneShown[at - 1]!.ipoDate >= windowStart) && (
+              <p className="px-3 pt-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Earlier</p>
+            )}
+            <button onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
                   <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                   <div className="min-w-0">
                     <p className="md:truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
-                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
+                    <p className="font-mono text-xs text-ink-3">{ipo.symbol} · {writtenDay(ipo.ipoDate)}</p>
                     {isSpacUnit(ipo) && <SpacChip />}
                     {source === 'sample' && <ExampleChip />}
                   </div>
@@ -454,6 +464,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                 );
               })()}
             </button>
+            </Fragment>
           ))}
         </div>
         {!phoneAll && phoneRows.length > phoneShown.length && (

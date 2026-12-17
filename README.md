@@ -290,6 +290,24 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.425.0  2026-12-17  An opened IPO listing reads at a glance
+0.424.0  2026-12-17  Investor Radar opens short
+0.423.0  2026-12-17  Appearance has its own page
+0.422.0  2026-12-17  Calendar: pick an event type from a sheet
+0.421.0  2026-12-17  Smart Money: Show older and clearer empty states
+0.420.0  2026-12-17  New listings: Recent and Upcoming tabs on a phone
+0.419.0  2026-12-17  Small taps made whole
+0.418.0  2026-12-17  Test a rule: the seven rule sets as a list, one opens at a time
+0.417.0  2026-12-17  Calculators say it once; Home's practice strip marked as practice
+0.416.0  2026-12-17  Message times, a card for each time
+0.415.0  2026-12-17  Plan a trade says what to change when nothing fits
+0.414.0  2026-12-17  Your activity, on one card at a time
+0.413.0  2026-12-17  A failed read looks the same everywhere
+0.412.1  2026-12-17  Model Lab: Back returns to the question
+0.412.0  2026-12-17  Gov Awards, closer to its design
+0.411.1  2026-12-17  The version link on Welcome is easier to tap
+0.411.0  2026-12-17  What's New is a plain list of releases
+0.410.0  2026-12-17  How you trade: the attention shares say what they rest on
 0.409.0  2026-12-17  Saved: scores dated, each name one tap away
 0.408.0  2026-12-17  Pages load with a calm grey outline
 0.407.0  2026-12-17  Compare names, redrawn
@@ -881,7 +899,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(590 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(608 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
