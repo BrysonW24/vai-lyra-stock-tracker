@@ -1,8 +1,0 @@
-{
-  "title": "The 28px buttons are really 28px with a mouse",
-  "highlights": [
-    "Small controls meant to be 28px tall with a mouse were painting at 26px. They are now 28px.",
-    "Touch sizes stay 44px."
-  ],
-  "bump": "patch"
-}

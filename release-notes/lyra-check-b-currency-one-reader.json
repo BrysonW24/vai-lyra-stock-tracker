@@ -1,0 +1,9 @@
+{
+  "title": "Home and Portfolio use the currency you chose in your profile",
+  "highlights": [
+    "If you picked a base currency in your profile on this device, Home and Portfolio no longer say your currency isn't set.",
+    "If you chose one in Your money too, Your money wins.",
+    "Your money now starts on your profile's choice. Nothing already saved is changed."
+  ],
+  "bump": "patch"
+}
