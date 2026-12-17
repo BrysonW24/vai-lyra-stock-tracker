@@ -1,11 +1,12 @@
 'use client';
 
-import { Action, ListCard, Notice, Tag } from '@/components/ScreenKit';
+import { Action, ListCard, Notice, Tag, TextAction } from '@/components/ScreenKit';
+import { SimpleSection } from '@/components/simple/SimpleSection';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowUpRight, ChevronRight, RotateCw, Sparkles } from 'lucide-react';
-import { composeStory, sourcesLine } from '@/lib/market-story/compose';
-import { formatInZone } from '@/lib/market-story/zone';
+import { ChevronRight, Newspaper, RotateCw, Sparkles } from 'lucide-react';
+import { composeStory } from '@/lib/market-story/compose';
+import { formatInZone, formatSessionDay } from '@/lib/market-story/zone';
 import type { StoryPayload } from '@/lib/market-story/load';
 import type { Beat, Fact, FactSource, Story } from '@/lib/market-story/types';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
@@ -29,64 +30,6 @@ const EMPTY_BY_BEAT: Record<Beat, string> = {
 };
 
 const isWeb = (url: string): boolean => /^https?:\/\//i.test(url);
-
-/** A highlighted link back to the origin, as big as a thumb. In-app paths stay in the app. */
-function SourceLink({ source }: { source: FactSource }) {
-  const cls = 'inline-flex min-h-[44px] items-center gap-1 rounded px-1 text-xs font-semibold text-accent underline underline-offset-2 hover:bg-accent/10';
-  if (!source.url) return <span className="inline-flex min-h-[44px] items-center px-1 text-xs text-ink-2">{source.name}</span>;
-  if (isWeb(source.url)) {
-    return (
-      <a href={source.url} target="_blank" rel="noopener noreferrer" className={cls}>
-        {source.name} <ArrowUpRight size={12} aria-hidden />
-      </a>
-    );
-  }
-  return (
-    <Link href={source.url} className={cls}>
-      {source.name} <ArrowUpRight size={12} aria-hidden />
-    </Link>
-  );
-}
-
-function FactLine({ fact, timeZone }: { fact: Fact & { authored?: boolean }; timeZone: string }) {
-  const sources = [fact.source, ...(fact.moreSources ?? [])];
-  return (
-    <li className="border-t border-line py-2 first:border-t-0">
-      <p className="text-sm leading-relaxed text-ink">{fact.text}</p>
-      <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-ink-3">
-        {fact.authored && <span>Checked model wording.</span>}
-        <span>Source:</span>
-        {sources.map((s) => (
-          <span key={`${s.name}|${s.url ?? ''}`} className="inline-flex max-w-full flex-wrap items-center gap-x-1">
-            <SourceLink source={s} />
-            {s.publishedAt && <span>Published {formatInZone(s.publishedAt, timeZone)}</span>}
-            {s.readAt && <span>Read {formatInZone(s.readAt, timeZone)}</span>}
-          </span>
-        ))}
-        {!sources.some((s) => s.readAt) && <span>Read {formatInZone(fact.observedAt, timeZone)}</span>}
-      </p>
-    </li>
-  );
-}
-
-function BeatBlock({ beat, story }: { beat: Story['beats'][number]; story: Story }) {
-  return (
-    <section aria-labelledby={`story-${beat.beat}`} className="rounded-cell border border-line px-3 py-2">
-      <h3 id={`story-${beat.beat}`} className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-2">
-        {BEAT_TITLES[beat.beat]}
-      </h3>
-      {beat.facts.length === 0 ? (
-        <p className="py-2 text-sm text-ink-3">{beat.beat === 'agree' ? beat.emptyNote : EMPTY_BY_BEAT[beat.beat]}</p>
-      ) : (
-        <ul>
-          {beat.facts.map((fact) => (
-            <FactLine key={fact.id} fact={fact} timeZone={story.timeZone} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 /* ---------------------------------------------------------------------------
  * The full page, as market-story.html draws it: one card per part, one row per fact, the fact first
@@ -173,6 +116,15 @@ function BeatCard({ beat, story }: { beat: Story['beats'][number]; story: Story 
       )}
     </ListCard>
   );
+}
+
+/** Lines of the story on Home: the first in the story's own order, the rest on /story. */
+export const STORY_LINES_ON_HOME = 2;
+
+/** The day the newest fact on Home was read, in the reader's zone: the card never passes old words as today's. */
+function readOn(facts: Fact[], timeZone: string): string {
+  const newest = facts.map((fact) => fact.source.readAt ?? fact.observedAt).sort().at(-1);
+  return newest ? `Read ${formatSessionDay(newest, timeZone)}` : '';
 }
 
 type Loaded = { state: 'loading' } | { state: 'error' } | { state: 'ready'; payload: StoryPayload; timeZone: string; held: string[]; watched: string[] };
@@ -312,38 +264,42 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
     );
   }
 
+  // Home, as home-widgets-markets.html draws it: two sourced lines and the arrow to the full story.
+  // Every beat, empty-beat note, the explanation and the time zone are on /story.
+  const retry = () => {
+    setLoaded({ state: 'loading' });
+    setAttempt((value) => value + 1);
+  };
+  const lines = story && story.enough ? story.beats.flatMap((beat) => beat.facts).slice(0, STORY_LINES_ON_HOME) : [];
+  const sub =
+    loaded.state === 'loading'
+      ? 'Reading what Lyra has stored'
+      : loaded.state === 'error'
+        ? 'The story could not be read just now'
+        : story && !story.enough
+          ? 'Not enough stored yet to tell the day'
+          : story
+            ? readOn(lines, story.timeZone)
+            : undefined;
   return (
-    <section aria-labelledby="market-story-title" className="terminal-panel rounded-panel p-4">
-      <h2 id="market-story-title" className="text-body font-semibold text-ink">
-        Today in the market
-      </h2>
-      <p className="mt-0.5 text-xs text-ink-3">Every default line is a stored fact with its source. The optional explanation uses only checked facts.</p>
-
-      {loaded.state === 'loading' && <p className="py-3 text-sm text-ink-3">Reading what Lyra has stored...</p>}
-      {loaded.state === 'error' && (
-        <div role="status">
-          <p className="py-3 text-sm text-ink-3">The story could not be read just now. Nothing is shown rather than a guess.</p>
-          <Action quiet wide onClick={() => { setLoaded({ state: 'loading' }); setAttempt((value) => value + 1); }}>Retry market story</Action>
+    <SimpleSection title="Today's market story" icon={Newspaper} group="discover" sub={sub} href="/story" linkLabel="Open the full story" rows>
+      {loaded.state === 'error' ? (
+        <div role="status" className="py-[6px]">
+          <TextAction label="Try again" onClick={retry} />
         </div>
-      )}
-
-      {story && (
-        <div className="mt-2 space-y-2">
-          {!story.enough && <p className="text-sm text-ink-2">Not enough is stored yet to tell the day as a story. What is there, and what is missing:</p>}
-          {story.beats.map((beat) => (
-            <BeatBlock key={beat.beat} beat={beat} story={story} />
+      ) : null}
+      {lines.length > 0 && story ? (
+        <ul>
+          {lines.map((fact) => (
+            <FactRow key={fact.id} fact={fact} timeZone={story.timeZone} />
           ))}
-          {story.notes.map((note) => (
-            <p key={note} className="text-xs text-ink-2">{note}</p>
-          ))}
-          {story.sourceCount > 0 && <p className="text-xs text-ink-3">{sourcesLine(story)}</p>}
-          <p className="text-xs text-ink-3">Times are in your time zone ({story.timeZone}).</p>
-        </div>
-      )}
-
-      <Link href="/story" className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2">
-        Open the full story <ArrowUpRight size={12} aria-hidden />
-      </Link>
-    </section>
+        </ul>
+      ) : null}
+      {story?.notes.map((note) => (
+        <p key={note} className="py-[10px] text-xs text-ink-2">
+          {note}
+        </p>
+      ))}
+    </SimpleSection>
   );
 }
