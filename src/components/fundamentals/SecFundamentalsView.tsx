@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SourceLink } from '@/components/SourceLink';
-import { LocalDay } from '@/components/LocalTime';
+import { FALLBACK_ZONE, LocalDay, formatDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TableHeading } from '@/components/tables/heading';
 import { formatSignedPercent } from '@/lib/format';
@@ -73,7 +73,8 @@ const sourceOf = (row: Ok, pageRead: string | null) => (
     name="SEC EDGAR"
     href={secFilingsUrl(row.symbol)}
     // The page says once when it read SEC; a row says its own read time only when that is another day.
-    readAt={pageRead && new Date(row.readAt).toDateString() === new Date(pageRead).toDateString() ? null : row.readAt}
+    // Days are compared in one fixed zone (Sydney, the first-paint zone), so server and browser always agree.
+    readAt={pageRead && formatDay(row.readAt, FALLBACK_ZONE) === formatDay(pageRead, FALLBACK_ZONE) ? null : row.readAt}
     className="-ml-2 max-w-full flex-wrap !text-xs"
   />
 );

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-const FALLBACK_ZONE = 'Australia/Sydney';
+export const FALLBACK_ZONE = 'Australia/Sydney';
 
 /** "Sydney time", "New York time": the zone by its place name, never a fixed offset or a bare UTC stamp. */
 export function zoneLabel(zone: string): string {
@@ -19,7 +19,7 @@ function formatTime(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone }).format(at);
 }
 
-function formatDay(iso: string, timeZone: string): string {
+export function formatDay(iso: string, timeZone: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
   return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(at);
