@@ -59,6 +59,12 @@ function Reflection({ twin }: { twin: TwinReflection }) {
             </li>
           ))}
           {!twin.topThemes.length && <li className="py-3 text-sub text-ink-3">No one theme stands out yet</li>}
+          {/* What the shares rest on: they can come from as few as a handful of actions. */}
+          {twin.topThemes.length > 0 && (
+            <li className="py-[10px] text-xs text-ink-3">
+              From {twin.interactions} {twin.interactions === 1 ? 'thing' : 'things'} you watched or practised, recent ones counting more.
+            </li>
+          )}
         </ListCard>
         <ListCard title="Signals you act on">
           {twin.stageLean && <PlainRow name="Company stage" second={STAGE[twin.stageLean]} />}
