@@ -23,6 +23,97 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.377.0',
+    date: '2026-12-17',
+    title: 'Reliable touch targets for switches',
+    highlights: [
+      'Compact switches keep a 28-pixel track inside a 44-pixel touch target. Setup switches respond to taps above and below the track.',
+    ],
+  },
+  {
+    version: '0.376.0',
+    date: '2026-12-17',
+    title: 'The scout lists only its free sources, and memory limits hold everywhere',
+    highlights: [
+      'The scout now lists 37 free sources. The 63 that needed a paid key or X access, and were never read, are gone, and How Lyra works counts the feeds from that list.',
+      'The limit of 40 remembered facts, and their one-year life, are now held by the database as well as the app.',
+      'The "Hourly digest" alert switch is gone: nothing ever sent an hourly digest. The daily digest is unchanged.',
+      'The nightly job no longer builds a score-component table that no screen or message read.',
+    ],
+  },
+  {
+    version: '0.375.0',
+    date: '2026-12-17',
+    title: 'Setup answers we cannot be sure of, asked once',
+    highlights: [
+      'If your saved setup answers are exactly the five that used to arrive already picked, Lyra asks them once more with nothing picked. Save or skip and it will not ask again. Any other set of answers is left alone.',
+    ],
+  },
+  {
+    version: '0.374.0',
+    date: '2026-12-17',
+    title: 'A pull request that cannot run its checks is no longer read as clean',
+    highlights: [
+      'A one-line readiness check (npm run pr-ready -- <number>) reports whether a pull request conflicts with main, which commit it is at, and every CI job result, and fails when a job is missing, unfinished or red.',
+    ],
+  },
+  {
+    version: '0.373.0',
+    date: '2026-12-17',
+    title: 'The pilot gates page now covers all five gates',
+    highlights: [
+      'The operator page shows what is on record for gates four and five, and marks what is checked by hand',
+    ],
+  },
+  {
+    version: '0.372.0',
+    date: '2026-12-17',
+    title: 'The operator can see where the pilot gates stand',
+    highlights: [
+      'A page for the operator shows the current numbers behind the first three pilot gates, or says there is not enough data yet',
+      'People used for testing can be marked so they are not counted as pilot readers',
+    ],
+  },
+  {
+    version: '0.371.0',
+    date: '2026-12-17',
+    title: 'Penny stocks have their own tick: shares under US$5',
+    highlights: [
+      'Where you choose company sizes, in setup and when joining the Telegram circle, there is now a separate "Penny (under US$5 a share)" tick. It reads the share price, not the company value. "Micro" is now its own tick for companies worth under US$300 million. If you ticked the old "Penny / micro", you now have Micro only.',
+      'If you tick it, the radar opens with the shares under US$5 first and marks them, and your circle reads list the scanned names under US$5. When none are, the read says so.',
+      'The screen covers the names Lyra scans, and ASX prices are turned into US dollars at the day\'s rate. The briefing page is not ordered by it yet.',
+    ],
+  },
+  {
+    version: '0.370.0',
+    date: '2026-12-17',
+    title: 'A record of how calls turn out, for the owner',
+    highlights: [
+      'Lyra now keeps each exit, trim or wait call its home screen shows the owner of this deployment, with the price at the time, and measures the price move 5, 20 and 60 trading days later.',
+      'The record is for the owner only, on the AI Ops page. Nothing changes for anyone else: no new screen, message or wording.',
+    ],
+  },
+  {
+    version: '0.369.0',
+    date: '2026-12-17',
+    title: 'Stored data says how each move was measured',
+    highlights: [
+      'The market events table has a Measured column, so a name 15% under its 20-session high no longer reads as a 15% fall in one day.',
+    ],
+  },
+  {
+    version: '0.368.0',
+    date: '2026-12-17',
+    title: 'Lyra keeps what you open, search and ask, with a switch to turn it off',
+    highlights: [
+      'With an account, Lyra now keeps the pages you open, your searches and your chat messages to make suggestions, unless you had switched that off. On Solo it keeps the tickers you open and search, in your browser.',
+      'A new switch under Account, Data and privacy turns it off at once, with a button to delete what was kept. You can also export it.',
+      'Tickers opened and searched are kept small: the newest 100, for up to 90 days.',
+      'Chat messages are capped too: your newest 200, and after 90 days only the newest 8.',
+      'Lyra now has plain words for what every scanned company does, such as chips, payments or cybersecurity, ready for the chat and screens to show.',
+    ],
+  },
+  {
     version: '0.367.0',
     date: '2026-12-16',
     title: 'A clearer view on your phone',
