@@ -155,8 +155,8 @@ def test_a_failed_or_empty_read_marks_nothing() -> None:
     class Repo:
         client = _Client()
 
-    assert _mark_missing_ipos(Repo, [], None) == 0
-    assert _mark_missing_ipos(Repo, [], {"complete": False, "from": "a", "to": "b"}) == 0
+    assert _mark_missing_ipos(Repo, [], None, []) == 0
+    assert _mark_missing_ipos(Repo, [], {"complete": False, "from": "a", "to": "b"}, []) == 0
     assert Repo.client.touched is False
 
 
