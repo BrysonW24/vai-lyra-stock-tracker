@@ -21,6 +21,31 @@ const live = (n: number): StoredTableData[] => [
 ];
 
 describe('Stored data as tabs and rows', () => {
+  it('orders day headings newest first, rounds opened rows, and says Direction in words', () => {
+    configured = true;
+    const tables = live(0);
+    tables[0] = { spec: events, rows: [
+      move(0, { session_date: '2026-12-09', subject: 'NAMEA', direction: 'down', move_pct: -0.001 }),
+      move(1, { session_date: '2026-12-11', subject: 'NAMEB', direction: 'up', move_pct: 3.14159 }),
+    ], readAt: '2026-12-12T00:00:00Z', unavailable: false };
+    tables[3] = { spec: valuation, rows: [{ symbol: 'NVDA', pe_ratio: 30.123456, price_to_sales: 12.98765, rule_of_40: 61.5555, valuation_flag: 'fair', computed_at: '2026-12-11T01:00:00Z' }], readAt: null, unavailable: false };
+    const { unmount } = render(<StoredDataView tables={tables} zone="UTC" />);
+    const heads = screen.getAllByRole('heading').map((h) => h.textContent);
+    expect(heads.indexOf('Friday 11 Dec')).toBeLessThan(heads.indexOf('Wednesday 9 Dec'));
+    expect(screen.getByText('0%')).toBeTruthy();
+    expect(screen.queryByText('-0%')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /NAMEB/ }));
+    expect(screen.getByText('Up')).toBeTruthy();
+    expect(screen.getByText('3.14')).toBeTruthy();
+    unmount();
+    render(<StoredDataView tables={tables} zone="UTC" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Valuation figures' }));
+    fireEvent.click(screen.getByRole('button', { name: /NVDA/ }));
+    expect(screen.getByText('30.12')).toBeTruthy();
+    expect(screen.getByText('12.99')).toBeTruthy();
+    expect(screen.getByText('61.56')).toBeTruthy();
+  });
+
   it('says what each market-event figure measures, and opens to words not codes', () => {
     configured = true;
     const tables = live(0);

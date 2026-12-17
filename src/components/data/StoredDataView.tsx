@@ -24,7 +24,18 @@ const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', 
 const SHORT = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const text = (value: unknown) => (value == null || value === '' ? '-' : Array.isArray(value) ? value.join(', ') : String(value));
 const round = (n: number) => Number(n.toFixed(2));
-const sign = (n: number) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${round(Math.abs(n))}%`;
+// The sign comes from the rounded figure, so -0.001 reads 0%, never "-0%".
+const sign = (n: number) => { const r = round(n); return `${r > 0 ? '+' : r < 0 ? '-' : ''}${Math.abs(r)}%`; };
+const DIRECTION: Record<string, string> = { up: 'Up', down: 'Down', flat: 'Flat', rise: 'Up', fall: 'Down' };
+const NUMBERS = new Set(['move_pct', 'market_cap', 'revenue_growth_yoy', 'gross_margin', 'pe_ratio', 'price_to_sales', 'rule_of_40']);
+/** One stored value as the opened row says it: codes in words, numbers rounded like the row above. */
+function cell(table: StoredTableData['spec']['table'], key: string, value: unknown, region: unknown, subject: unknown): string {
+  if (table === 'market_events' && key === 'subject') return subjectParts(subject, region).name;
+  if (table === 'market_events' && key === 'region') return regionWords(region) || '-';
+  if (key === 'direction' && typeof value === 'string') return DIRECTION[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/[_-]+/g, ' ');
+  if (NUMBERS.has(key) && typeof value === 'number') return String(round(value) + 0);
+  return text(value);
+}
 
 /** What one stored row says in a line: a title, a muted line under it, and a value with its tone. */
 function line(spec: StoredTableData['spec'], row: StoredRow): { title: string; support: string; value: string; tone: 'up' | 'down' | 'flat' } {
@@ -74,6 +85,8 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE }: { tables: St
     const key = dayOf(spec, row, zone);
     days.set(key, [...(days.get(key) ?? []), row]);
   }
+  // Newest day first, whatever order the rows arrived in; rows keep their order within a day.
+  const orderedDays = [...days].sort(([a], [b]) => b.localeCompare(a));
   const newestDay = rows.map((row) => dayOf(spec, row, zone)).filter(Boolean).sort().pop();
 
   return (
@@ -106,7 +119,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE }: { tables: St
                 <HeadlineFigure label={NEWEST[spec.table]} value={newestDay ? SHORT.format(new Date(`${newestDay}T12:00:00Z`)) : '-'} />
                 {readAt && <p className="mt-1 text-xs text-ink-3">Read <LocalTime iso={readAt} /></p>}
               </section>
-              {Array.from(days, ([day, dayRows]) => (
+              {orderedDays.map(([day, dayRows]) => (
                 <section key={day || 'undated'} className="space-y-2" aria-label={day ? DAY.format(new Date(`${day}T12:00:00Z`)) : 'Undated'}>
                   {day && <GroupLabel>{DAY.format(new Date(`${day}T12:00:00Z`))}</GroupLabel>}
                   <ul className="terminal-panel rounded-panel px-4">
@@ -128,7 +141,7 @@ export function StoredDataView({ tables, zone = DEFAULT_DAY_ZONE }: { tables: St
                           {isOpen && (
                             <div className="space-y-1 pb-3 text-sub text-ink-2">
                               {spec.columns.map((c) => (
-                                <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? (spec.table === 'market_events' && c.key === 'subject' ? subjectParts(row.subject, row.region).name : spec.table === 'market_events' && c.key === 'region' ? regionWords(row.region) || '-' : text(row[c.key]))}</p>
+                                <p key={c.key}><span className="text-ink-3">{c.label}: </span>{c.words?.[String(row[c.key])] ?? cell(spec.table, c.key, row[c.key], row.region, row.subject)}</p>
                               ))}
                               {spec.rowProvenance && (
                                 <SourceLink
