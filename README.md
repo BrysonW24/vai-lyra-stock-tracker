@@ -290,6 +290,12 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.503.0  2026-12-18  Easier to read and tap: economy, price chart, figure sources, the Simple and Full switch, and more
+0.502.0  2026-12-18  Home: Tip, Ask Lyra, date and weather and practice trading as short cards
+0.501.0  2026-12-18  Model Lab: the run, results and verdict are easier to read and tap
+0.500.1  2026-12-18  Home and Portfolio use the currency you chose in your profile
+0.500.0  2026-12-18  Setup: the strategy, watchlist and alerts steps are easier to read and tap
+0.499.0  2026-12-18  Home: World markets shows the recorded closes when no fresh board is stored
 0.498.0  2026-12-18  Small text and taps: signal drawer, prime help, scan change, tips, lessons
 0.497.2  2026-12-18  The 28px buttons are really 28px with a mouse
 0.497.1  2026-12-18  Plan fields on Portfolio are a full 44px on touch
@@ -995,7 +1001,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(704 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(710 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
