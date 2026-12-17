@@ -1,8 +1,0 @@
-{
-  "title": "One waiting button for the whole app",
-  "highlights": [
-    "The app's main button can now wait while pointing to the line that says why.",
-    "It stays in reach of the keyboard and screen readers, looks muted, and a tap does nothing until it is ready.",
-    "Subscribe and the trade form now use it in place of their own copies, with no change to what they say or send."
-  ]
-}

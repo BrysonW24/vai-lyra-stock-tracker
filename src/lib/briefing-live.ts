@@ -32,40 +32,59 @@ export async function getBriefings(limit = 7): Promise<BriefingDataset> {
 
 /** The free briefing's evenings from the updates store; an unconfigured or unreachable store is simply none. */
 async function freeBriefings(limit: number): Promise<Briefing[]> {
+  return freeBriefingsOrThrow(limit).catch(() => []);
+}
+
+/** The free briefing's evenings; an unconfigured store is none, and a store that does not answer throws. */
+async function freeBriefingsOrThrow(limit: number): Promise<Briefing[]> {
   if (!updatesAvailable()) return [];
-  try {
-    const stored = await loadRecentBriefings(limit);
-    return stored.map((entry) => briefingFromRow({ payload: entry.payload, finished_at: entry.publishedAt })).filter((briefing): briefing is Briefing => briefing !== null);
-  } catch {
-    return [];
-  }
+  const stored = await loadRecentBriefings(limit);
+  return stored.map((entry) => briefingFromRow({ payload: entry.payload, finished_at: entry.publishedAt })).filter((briefing): briefing is Briefing => briefing !== null);
 }
 
 async function paidBriefings(limit: number): Promise<Briefing[]> {
-  const none: Briefing[] = [];
-  try {
-    const supabase = await createSupabaseServerClient();
-    if (!supabase) return none;
-    const { data, error } = await supabase
-      .from('stock_scanner_runs')
-      .select('started_at, finished_at, payload')
-      .eq('job_name', 'ai_briefing')
-      .eq('status', 'success')
-      .order('started_at', { ascending: false })
-      // A "no briefing tonight" run is a success row with no items; over-fetch so `limit` is briefings.
-      .limit(limit * 3);
-    if (error || !data) return none;
-    const seen = new Set<string>();
-    const briefings: Briefing[] = [];
-    for (const row of data as BriefingRunRow[]) {
-      const briefing = briefingFromRow(row);
-      if (!briefing || seen.has(briefing.date)) continue;
-      seen.add(briefing.date);
-      briefings.push(briefing);
-      if (briefings.length >= limit) break;
-    }
-    return briefings;
-  } catch {
-    return none;
+  return paidBriefingsOrThrow(limit).catch(() => []);
+}
+
+/** The paid briefing's rows; no database is none, and a read that fails throws. */
+async function paidBriefingsOrThrow(limit: number): Promise<Briefing[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('stock_scanner_runs')
+    .select('started_at, finished_at, payload')
+    .eq('job_name', 'ai_briefing')
+    .eq('status', 'success')
+    .order('started_at', { ascending: false })
+    // A "no briefing tonight" run is a success row with no items; over-fetch so `limit` is briefings.
+    .limit(limit * 3);
+  if (error) throw new Error(error.message);
+  if (!data) return [];
+  const seen = new Set<string>();
+  const briefings: Briefing[] = [];
+  for (const row of data as BriefingRunRow[]) {
+    const briefing = briefingFromRow(row);
+    if (!briefing || seen.has(briefing.date)) continue;
+    seen.add(briefing.date);
+    briefings.push(briefing);
+    if (briefings.length >= limit) break;
   }
+  return briefings;
+}
+
+/** The newest briefing either source holds, or why there is none to show. */
+export type LatestBriefing = { status: 'stored'; briefing: Briefing } | { status: 'empty' } | { status: 'failed' };
+
+/**
+ * The newest briefing, for a card that only shows what is stored (Home's Evening briefing). Unlike
+ * getBriefings it keeps "nothing stored" apart from "could not look": a source that did not answer,
+ * with nothing found in the other, is 'failed', never 'empty'. A date with both keeps the paid one.
+ */
+export async function readLatestBriefing(): Promise<LatestBriefing> {
+  const [paid, free] = await Promise.allSettled([paidBriefingsOrThrow(1), freeBriefingsOrThrow(1)]);
+  const found = [...(paid.status === 'fulfilled' ? paid.value : []), ...(free.status === 'fulfilled' ? free.value : [])];
+  // Stable sort: on the same date the paid briefing, listed first, stays first.
+  const newest = found.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0];
+  if (newest) return { status: 'stored', briefing: newest };
+  return paid.status === 'rejected' || free.status === 'rejected' ? { status: 'failed' } : { status: 'empty' };
 }

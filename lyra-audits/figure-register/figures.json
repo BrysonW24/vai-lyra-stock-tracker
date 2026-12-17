@@ -486,22 +486,6 @@
    ]
   },
   {
-   "id": "A27",
-   "screen": "HOME SignalEventsPanel \"Closest to triggering\"",
-   "component": "src/components/SignalEventsPanel.tsx:52-57,93-98",
-   "loader_or_api": "getDashboardData signals (client)",
-   "writer": "live recompute",
-   "outside_source": "Yahoo daily",
-   "unit_currency": "RSI points; MACD hist in dollars",
-   "max_age_and_labelled": "No age.",
-   "missing_stale_failed_behaviour": "NaN rsi/hist sort unpredictably; toFixed prints NaN.",
-   "status": "READ-ONLY-CHECKED",
-   "evidence": "\"nearest a cross\" picks the smallest |MACD histogram| in raw dollars across names priced from about $10 to $450+, so a cheap stock always looks \"nearest\"; not a like-for-like measure. \"(N from oversold)\" clamps to 0 below 30.",
-   "files": [
-    "src/components/SignalEventsPanel.tsx"
-   ]
-  },
-  {
    "id": "A28",
    "screen": "HOME Strongest setups table and mobile cards",
    "component": "src/app/page.tsx:175-183,320-382",

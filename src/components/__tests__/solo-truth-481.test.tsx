@@ -54,7 +54,7 @@ describe('V5B-036 one wording for the score lines', () => {
 
 describe('V5B-040 what the price is as of', () => {
   it('calls the chart delayed, not live', () => {
-    const { container } = render(<TradingViewChart symbol="NVDA" />);
+    const { container } = render(<TradingViewChart symbol="NVDA" exchange="NASDAQ" />);
     expect(container.textContent).toContain('delayed market data');
     expect(container.textContent).not.toContain('live market data');
   });

@@ -12,50 +12,13 @@ import { SourceFavicon } from '@/components/SourceFavicon';
 import { TickerInsightsPanel } from '@/components/tickers/TickerInsightsPanel';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoIntelligenceFeed } from '@/lib/intelligence';
+import { expectParsesBack, nestingDifferences } from '../../../tests/setup/markup-nesting';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => '/tickers/NVDA', useSearchParams: () => new URLSearchParams() }));
 
-const VOID = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
-
-/** Parents of every element as written (the markup is well formed), in document order. */
-function written(html: string): Array<[string, string]> {
-  const out: Array<[string, string]> = [];
-  const stack: string[] = [];
-  for (const m of html.matchAll(/<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(\/?)>/g)) {
-    if (m[0].startsWith('<!--')) continue;
-    const tag = m[2].toLowerCase();
-    if (m[1]) {
-      const at = stack.lastIndexOf(tag);
-      if (at >= 0) stack.length = at;
-      continue;
-    }
-    out.push([stack[stack.length - 1] ?? 'root', tag]);
-    if (!VOID.has(tag) && !m[3]) stack.push(tag);
-  }
-  return out;
-}
-
-/** Parents of every element after a browser's parser has had its way. */
-function parsed(html: string): Array<[string, string]> {
-  const host = document.createElement('div');
-  host.innerHTML = html;
-  const out: Array<[string, string]> = [];
-  const walk = (el: Element, parent: string) => {
-    for (const child of Array.from(el.children)) {
-      const tag = child.tagName.toLowerCase();
-      out.push([parent, tag]);
-      walk(child, tag);
-    }
-  };
-  walk(host, 'root');
-  return out;
-}
-
-const same = (html: string) => expect(parsed(html)).toEqual(written(html));
-
 describe('markup the browser parses back unchanged', () => {
   it('the source badge sits in a paragraph without being re-parented', () => {
-    same(renderToString(<p><SourceFavicon domain="finance.yahoo.com" sourceName="Yahoo" /> Yahoo</p>));
+    expectParsesBack(renderToString(<p><SourceFavicon domain="finance.yahoo.com" sourceName="Yahoo" /> Yahoo</p>));
   });
 
   const signal = { ...demoDashboardData.signals[0], symbol: 'NVDA' };
@@ -66,10 +29,20 @@ describe('markup the browser parses back unchanged', () => {
     ['sample news on the demo tour', 'sample', 'demo'],
     ['news unavailable', 'unavailable', 'solo'],
   ] as const)('the ticker insights panel with %s', (_name, source, mode) => {
-    same(renderToString(<TickerInsightsPanel signal={signal} news={news} newsSource={source} events={[]} eventsSource={source} pageMode={mode} />));
+    expectParsesBack(renderToString(<TickerInsightsPanel signal={signal} news={news} newsSource={source} events={[]} eventsSource={source} pageMode={mode} />));
   });
 
-  it('the checker itself sees a div inside a p', () => {
-    expect(parsed('<p><div>x</div></p>')).not.toEqual(written('<p><div>x</div></p>'));
+  it('the checker itself sees a div inside a p, and a row straight inside a table', () => {
+    expect(nestingDifferences('<p><div>x</div></p>')).toContain('p>div written 1, parsed 0');
+    expect(nestingDifferences('<table><tr><td>x</td></tr></table>')).toContain('table>tr written 1, parsed 0');
+    expect(nestingDifferences('<table><tbody><tr><td>x</td></tr></tbody></table><p><span>x</span></p>')).toEqual([]);
+  });
+
+  it('an svg title or a style tag is skipped on both sides', () => {
+    expectParsesBack('<p><svg><title>icon</title><path d="M0 0"></path></svg></p><style>p{}</style>');
+  });
+
+  it("React's hidden stream wrappers for late table rows are not flagged", () => {
+    expect(nestingDifferences('<table><tbody><tr><td>x</td></tr></tbody></table><table hidden><tr id="S:4"><td>y</td></tr></table>')).toEqual([]);
   });
 });

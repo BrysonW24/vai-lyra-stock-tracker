@@ -1,5 +1,6 @@
 'use client';
 
+import { NO_CHART_TEXT, tradingViewSymbol } from '@/lib/tradingview-symbol';
 import { useEffect, useRef, useState } from 'react';
 
 /** Independently-toggleable studies. BB overlays price; RSI + MACD are sub-panes. */
@@ -20,7 +21,10 @@ const STUDY_ID: Record<keyof ChartIndicators, string> = {
 
 interface TradingViewChartProps {
   symbol: string;
-  exchange?: string;
+  /** The exchange Lyra holds for the name, as stored. With none, only an exchange suffix (.AX) can place it. */
+  exchange?: string | null;
+  /** False for a name Lyra no longer follows: no chart, since its stored exchange may be out of date. */
+  active?: boolean;
   companyName?: string;
   height?: number;
   /**
@@ -124,7 +128,8 @@ function TvWidget({ config, height }: { config: Record<string, unknown>; height:
 
 export function TradingViewChart({
   symbol,
-  exchange = 'NASDAQ',
+  exchange = null,
+  active,
   companyName,
   height,
   compact = false,
@@ -134,7 +139,7 @@ export function TradingViewChart({
   // The drawing toolbar is for a trader who wants it; a new reader meets the price first (row 426, V4-026).
   const [drawing, setDrawing] = useState(false);
 
-  const tvSymbol = `${exchange}:${symbol}`.toUpperCase();
+  const tvSymbol = tradingViewSymbol(symbol, exchange, { active });
 
   const activeStudies = (Object.keys(STUDY_ID) as (keyof ChartIndicators)[]).filter((k) => indicators[k]);
   const studyLabel = activeStudies.length
@@ -144,6 +149,10 @@ export function TradingViewChart({
   // RSI + MACD each open a sub-pane below price; grow the frame so they are legible.
   const subPanes = (indicators.rsi ? 1 : 0) + (indicators.macd ? 1 : 0);
   const frameHeight = (height ?? (compact ? 340 : 480)) + subPanes * (compact ? 70 : 96);
+
+  if (!tvSymbol) {
+    return <p className="rounded-cell border border-line bg-panel-deep px-3 py-3 text-sm text-ink-2">{NO_CHART_TEXT}</p>;
+  }
 
   const config: Record<string, unknown> = {
     autosize: false,
@@ -190,13 +199,13 @@ export function TradingViewChart({
       <div className="overflow-hidden rounded-cell border border-line bg-panel-deep">
         <div className="flex items-center justify-between gap-2 border-b border-line px-2 py-1.5">
           <p className="truncate font-mono text-[10px] max-md:text-xs uppercase tracking-[0.14em] text-ink-3">
-            {tvSymbol} · live · {studyLabel}
+            {tvSymbol} · {studyLabel} · delayed
           </p>
           {intervalButtons}
         </div>
         <TvWidget config={config} height={frameHeight} />
         <p className="border-t border-line px-2 py-1 text-[9px] max-md:text-xs leading-3 text-ink-dim">
-          Live TradingView chart · research only - not financial advice.
+          TradingView chart, delayed market data · research only - not financial advice.
         </p>
       </div>
     );
@@ -229,7 +238,7 @@ export function TradingViewChart({
       <TvWidget config={config} height={frameHeight} />
       <div className="border-t border-line px-3 py-2">
         <p className="text-[10px] max-md:text-xs leading-4 text-ink-3">
-          Live chart by TradingView for visual analysis. The signal score, RSI/MACD states and action state below come
+          Chart by TradingView for visual analysis, with delayed market data. The signal score, RSI/MACD states and action state below come
           from Lyra&apos;s own fixed rules, not from this chart, so the two can differ. Research only - not financial advice.
         </p>
       </div>

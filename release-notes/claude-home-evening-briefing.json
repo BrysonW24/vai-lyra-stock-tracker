@@ -1,0 +1,9 @@
+{
+  "title": "Home: Evening briefing, a card you can add",
+  "highlights": [
+    "Evening briefing shows the first headlines of the latest briefing, each checked against its source, with when it was published in Sydney time.",
+    "It is off until you add it in Customise, and only asks for the briefing while it is on your Home.",
+    "It shows the briefing Lyra already keeps; it writes nothing and sends nothing.",
+    "When the briefing cannot be read it says so and offers Try again, rather than looking empty."
+  ]
+}

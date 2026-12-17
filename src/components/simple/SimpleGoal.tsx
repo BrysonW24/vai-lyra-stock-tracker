@@ -1,0 +1,261 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { Flag } from 'lucide-react';
+import type { GoalProgress } from '@/lib/goal';
+import type { PortfolioAction } from '@/lib/portfolio-actions';
+import { Action, RowActions, TextAction, kitLabelClass } from '@/components/ScreenKit';
+import { TextField } from '@/components/ScreenKitForms';
+import { SimpleSection } from '@/components/simple/SimpleSection';
+import { DataMark } from '@/components/phone/DataLabel';
+import { useGoalTarget } from '@/components/GoalTargetEditor';
+import { formatWholeCurrency } from '@/lib/format';
+import { currencyWord, moneyNamed } from '@/lib/money-named';
+
+const PROTECT = new Set(['exit', 'urgent']);
+
+/** A line of words, one sentence to a line on the screen. */
+function sentences(text: string): string[] {
+  return text.split(/(?<=[.!?])\s+/).filter(Boolean);
+}
+
+/** Rows in sight before the rest of the opportunity flags fold under "N more". */
+export const FLAGS_IN_SIGHT = 3;
+
+/**
+ * Which flags on the book the card lists, in order: every exit and urgent flag, then the opportunity
+ * flags, then "Nothing flagged yet" (weights and loss lines not checked - never an all-clear). The idle
+ * cash and behind-pace notes and the true all-clear are left out. `folded` are the opportunity rows past
+ * the first three rows in all; exit and urgent rows never fold.
+ */
+export function goalFlags(actions: PortfolioAction[]): { shown: PortfolioAction[]; folded: PortfolioAction[] } {
+  const protect = actions.filter((action) => PROTECT.has(action.urgency));
+  const chances = actions.filter((action) => action.urgency === 'opportunity');
+  const unchecked = actions.filter((action) => action.id === 'splits-unchecked');
+  const room = Math.max(0, FLAGS_IN_SIGHT - protect.length);
+  return { shown: [...protect, ...chances.slice(0, room), ...unchecked], folded: chances.slice(room) };
+}
+
+function FlagRow({ flag }: { flag: PortfolioAction }) {
+  const body = (
+    <>
+      <span className="block text-sub font-semibold text-ink">{flag.title}</span>
+      <span className="block text-xs text-ink-2">{flag.detail}</span>
+    </>
+  );
+  return (
+    <li className="border-b border-line py-2 last:border-b-0">
+      {flag.href ? (
+        <Link prefetch={false} href={flag.href} className="block min-h-11 hover:underline">
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
+    </li>
+  );
+}
+
+function Flags({ actions }: { actions: PortfolioAction[] }) {
+  const [open, setOpen] = useState(false);
+  const { shown, folded } = goalFlags(actions);
+  if (shown.length === 0 && folded.length === 0) return null;
+  return (
+    <div className="border-t border-line pt-2">
+      <p className={kitLabelClass}>Flagged on your book</p>
+      <ul>
+        {shown.map((flag) => (
+          <FlagRow key={flag.id} flag={flag} />
+        ))}
+      </ul>
+      {folded.length > 0 ? (
+        <>
+          <ul id="goal-more-flags" hidden={!open}>
+            {folded.map((flag) => (
+              <FlagRow key={flag.id} flag={flag} />
+            ))}
+          </ul>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="goal-more-flags"
+            onClick={() => setOpen((was) => !was)}
+            className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline"
+          >
+            {open ? 'Show fewer' : `${folded.length} more`}
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function GoalEditor({ currentTarget, startOpen }: { currentTarget: number | null; startOpen: boolean }) {
+  const { open, setOpen, value, edit, saving, error, submit } = useGoalTarget(currentTarget, startOpen);
+  if (!open) {
+    return (
+      <RowActions>
+        <TextAction label={currentTarget ? 'Change goal' : 'Set a goal'} onClick={() => setOpen(true)} />
+      </RowActions>
+    );
+  }
+  return (
+    <form
+      className="mt-1 grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit(false);
+      }}
+    >
+      <TextField label="Your goal amount" value={value} onChange={edit} inputMode="decimal" placeholder="e.g. 50000" error={error ?? undefined} compact />
+      <RowActions>
+        <Action type="submit" disabled={saving}>
+          {saving ? 'Saving' : 'Save'}
+        </Action>
+        {currentTarget ? <TextAction label="Clear goal" onClick={() => void submit(true)} disabled={saving} /> : null}
+        <TextAction label="Cancel" onClick={() => setOpen(false)} disabled={saving} />
+      </RowActions>
+    </form>
+  );
+}
+
+/**
+ * "Your goal and cash" on Home, as home-widgets-money.html draws it: how far the book is towards the
+ * reader's own goal, the book and the cash free, and a blue bar (progress is neither up nor down).
+ * The goal is set and changed in the card itself, so the card has no arrow; "/?goal=1" opens it with
+ * the editor open. A broken setup or a holding past its loss line stays listed under it.
+ */
+export function SimpleGoal({
+  goal,
+  actions,
+  currency,
+  bookValue,
+  cash,
+  totalsNote = null,
+  accountCurrency = null,
+  goalCurrency = null,
+  currentTarget = null,
+  canSetTarget = false,
+  noTarget,
+  isEmptyState = false,
+  noHoldings = false,
+  editing = false,
+  sample = false,
+}: {
+  goal: GoalProgress;
+  actions: PortfolioAction[];
+  /** The currency the book total is in. */
+  currency: string;
+  /** The book's holdings, priced, in `currency`; cash not included. */
+  bookValue: number;
+  /** Cash the reader saved as free, in `currency`. */
+  cash: number;
+  /** What the totals leave out (other currencies, unpriced holdings). */
+  totalsNote?: string | null;
+  /** The account's own currency: when the book is in another, every figure names its currency. */
+  accountCurrency?: string | null;
+  /** The currency a saved goal is in: the account's. A book shown in another draws no progress toward it. */
+  goalCurrency?: string | null;
+  currentTarget?: number | null;
+  canSetTarget?: boolean;
+  /** Why no goal can be set here: signed out it needs an account; Solo keeps none. */
+  noTarget?: 'signed-out' | 'solo';
+  /** Nothing saved yet: no holdings and no cash. */
+  isEmptyState?: boolean;
+  /** No holdings saved: there is no return to speak of. */
+  noHoldings?: boolean;
+  /** Asked for by "/?goal=1": the editor starts open. */
+  editing?: boolean;
+  sample?: boolean;
+}) {
+  const otherCurrency = accountCurrency !== null && accountCurrency !== currency;
+  const money = (value: number) => (otherCurrency ? moneyNamed(value, currency) : formatWholeCurrency(value, currency));
+  // No goal of the reader's own in play: the milestone ladder is Lyra's rung, so no progress is drawn.
+  // A saved goal can still be behind that: no currency set, kept in another currency than the book, or reached.
+  const noGoal = goal.targetIsMilestone;
+  const savedGoal = noGoal && currentTarget !== null && currentTarget > 0;
+  const goalNoCurrency = savedGoal && goalCurrency === null;
+  const goalElsewhere = savedGoal && goalCurrency !== null && goalCurrency !== currency;
+  const goalReached = savedGoal && goalCurrency === currency && currentTarget !== null && goal.equity >= currentTarget;
+  const sub = goalNoCurrency
+    ? 'Goal saved'
+    : goalElsewhere
+      ? `Goal set in ${currencyWord(goalCurrency)}`
+      : goalReached
+        ? `Goal of ${money(currentTarget)} reached`
+        : noGoal
+          ? 'No goal set'
+          : `Towards ${money(goal.target)}`;
+  const bookLine = cash > 0 ? `${money(bookValue)} in your book · ${money(cash)} cash free` : `${money(bookValue)} in your book`;
+
+  return (
+    // id="goal": where the goal-pace action and the /goal reply on Telegram send a reader ("/?goal=1#goal").
+    <div id="goal" className="scroll-mt-20">
+      <SimpleSection
+        title="Your goal and cash"
+        icon={Flag}
+        sub={sub}
+        label={sample ? <DataMark kind="sample" /> : undefined}
+      >
+        <div className="grid gap-2 py-1">
+          {!noGoal && !isEmptyState ? (
+            <>
+              <p className="text-[28px] font-semibold leading-none tabular-nums text-ink">{goal.progressPct}%</p>
+              <div
+                role="progressbar"
+                aria-label="Towards your goal"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={goal.progressPct}
+                className="h-2 overflow-hidden rounded-full bg-well"
+              >
+                <div className="h-full rounded-full bg-blue" style={{ width: `${Math.min(100, Math.max(0, goal.progressPct))}%` }} />
+              </div>
+            </>
+          ) : null}
+          {isEmptyState ? (
+            <p className="text-sub text-ink-2">Nothing saved yet.</p>
+          ) : (
+            <p className="text-sub text-ink-2">{bookLine}</p>
+          )}
+          {goalNoCurrency ? <p className="text-xs text-ink-2">Progress shows once your currency is set.</p> : null}
+          {goalElsewhere ? (
+            <div data-goal-elsewhere className="text-xs text-ink-2">
+              <p>Your goal is in {currencyWord(goalCurrency)}, your account&apos;s currency.</p>
+              <p>Your book is shown in {currencyWord(currency)}, so no progress is drawn.</p>
+            </div>
+          ) : null}
+          {!isEmptyState && !noHoldings ? <p className="text-xs text-ink-2">{goal.returnLine}</p> : null}
+          {!noGoal && !isEmptyState
+            ? sentences(goal.paceLine).map((line) => (
+                <p key={line} className="text-xs text-ink-2">
+                  {line}
+                </p>
+              ))
+            : null}
+          {totalsNote ? <p className="text-xs text-ink-2">{totalsNote}</p> : null}
+          {otherCurrency ? (
+            <div data-currency-note className="text-xs text-ink-2">
+              <p>Shown in {currencyWord(currency)}, the currency of these holdings.</p>
+              <p>Your account currency is {currencyWord(accountCurrency)}; this total is not converted.</p>
+            </div>
+          ) : null}
+          {canSetTarget ? <GoalEditor currentTarget={currentTarget} startOpen={editing} /> : null}
+          {!canSetTarget && noTarget === 'signed-out' ? (
+            <RowActions>
+              <TextAction label="Sign in to set a goal" href="/auth/login" />
+            </RowActions>
+          ) : null}
+          {!canSetTarget && noTarget === 'solo' ? <p data-no-target className="text-xs text-ink-2">Solo keeps no goal.</p> : null}
+          {isEmptyState ? (
+            <RowActions>
+              <TextAction label="Add holdings and cash" href="/onboarding?replay=1" />
+            </RowActions>
+          ) : null}
+        </div>
+        <Flags actions={actions} />
+      </SimpleSection>
+    </div>
+  );
+}

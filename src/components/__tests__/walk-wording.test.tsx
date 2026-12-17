@@ -26,7 +26,7 @@ describe('the sample note on the wire', () => {
 
 describe('the note under the price chart', () => {
   it('does not claim a backend computed the figures', () => {
-    const { container } = render(<TradingViewChart symbol="NVDA" />);
+    const { container } = render(<TradingViewChart symbol="NVDA" exchange="NASDAQ" />);
     expect(container.textContent).toContain("Lyra's own fixed rules, not from this chart");
     expect(container.textContent).not.toContain('backend');
   });

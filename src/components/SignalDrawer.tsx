@@ -354,6 +354,8 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
         <div className="overflow-hidden rounded-cell border border-line-strong">
           <TradingViewChart
             symbol={signal.symbol}
+            exchange={signal.exchange ?? null}
+            active={signal.tickerActive}
             companyName={signal.companyName}
             compact
             indicators={{ bb: true, rsi: true, macd: true }}
