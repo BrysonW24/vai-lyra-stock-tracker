@@ -43,6 +43,7 @@ import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { useTradeLogs } from '@/components/trades/useTradeLogs';
 import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import { currencyLabel } from '@/lib/money-named';
+import { TAP_INLINE } from '@/lib/tap';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
 // (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
@@ -585,7 +586,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           </div>
 
           {removeError && (
-            <p className="border-b border-negative/40 bg-negative/10 px-3 py-2 font-mono text-[11px] max-md:text-xs text-negative">
+            <p className="border-b border-negative/40 bg-negative/10 px-3 py-2 font-mono text-xs text-negative">
               {removeError}
             </p>
           )}
@@ -619,12 +620,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                     {tableHoldings.map((holding) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
                         <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
-                          <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
+                          <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="inline-flex min-h-7 items-center gap-1.5 [@media(pointer:coarse)]:min-h-11">
                             <TickerLogo symbol={holding.symbol} size={16} />
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
                           {alerts.bell(holding.symbol)}
-                          {holding.splitNote && <p className="mt-1 max-w-xs whitespace-normal font-sans text-[11px] font-normal leading-4 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
+                          {holding.splitNote && <p className="mt-1 max-w-xs whitespace-normal font-sans text-xs font-normal leading-4 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                         </td>
                         <td className="px-3 py-2 text-ink-2">
                           {/* The plan cell opens the holding's plan: with no plans section, this is where a wide screen writes one. */}
@@ -635,7 +636,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                               type="button"
                               aria-label={`${statusFor(holding).text}. Open your plan for ${holding.symbol}`}
                               onClick={() => openPlan(holding.symbol)}
-                              className={`rounded-cell text-left underline-offset-2 hover:underline ${statusFor(holding).due ? 'font-semibold text-accent underline hover:brightness-110' : ''}`}
+                              className={`inline-flex min-h-7 items-center rounded-cell text-left underline-offset-2 hover:underline [@media(pointer:coarse)]:min-h-11 ${statusFor(holding).due ? 'font-semibold text-accent underline hover:brightness-110' : ''}`}
                             >
                               {statusFor(holding).text}
                             </button>
@@ -664,12 +665,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             return (
                               <>
                                 <span
-                                  className={`inline-block rounded border px-1.5 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
+                                  className={`inline-block rounded border px-1.5 py-0.5 text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
                                   title="Australian CGT applies a 50% discount to gains on assets held over 12 months. Date math from your records. General information, not tax advice."
                                 >
                                   {cgt.label}
                                 </span>
-                                {words && <span data-cgt-words className="mt-1 block whitespace-normal font-sans text-[11px] leading-snug text-ink-3">{words}</span>}
+                                {words && <span data-cgt-words className="mt-1 block whitespace-normal font-sans text-xs leading-snug text-ink-3">{words}</span>}
                               </>
                             );
                           })()}
@@ -679,7 +680,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                             those rows say "not scanned" instead (2026-08-11 audit). */}
                         {holding.scanned === false ? (
                           <>
-                            <td className={`${cell('signal')} text-ink-dim`}>- <span className="text-[10px] max-md:text-xs">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
+                            <td className={`${cell('signal')} text-ink-dim`}>- <span className="text-xs">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
                             <td className={`${cell('rsi')} text-ink-dim`}>-</td>
                           </>
                         ) : (
@@ -828,7 +829,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
       )}
       {loggedIn && (
         <p role="status" className="px-1 text-sm text-ink-2">
-          Trade logged in {loggedIn}, in your <Link href="/trades" className="text-blue-info underline underline-offset-2">trade log</Link>
+          Trade logged in {loggedIn}, in your <Link href="/trades" className={`text-blue-info underline underline-offset-2 ${TAP_INLINE}`}>trade log</Link>
         </p>
       )}
       {/* The plans are read here for every row's tag, and shown only for the holding a row asks about. */}

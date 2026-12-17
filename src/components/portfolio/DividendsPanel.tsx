@@ -71,14 +71,14 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
         <p className="text-xs text-ink-muted">Dividends and splits: data unavailable.</p>
       ) : (
         <>
-          <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-3">
+          <p className="text-xs leading-relaxed text-ink-3">
             {sourceLabels.join(' and ') || 'Dividend and split history'}
             {readAt ? `, read ${stored ? readDay(readAt) : clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
           </p>
           {Object.values(loaded).some((entry) => entry?.splitsKnown === false) && (
-            <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-muted">Splits could not be read this time, so a recent split may not be shown.</p>
+            <p className="text-xs leading-relaxed text-ink-muted">Splits could not be read this time, so a recent split may not be shown.</p>
           )}
-          <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-muted">
+          <p className="text-xs leading-relaxed text-ink-muted">
             {Object.values(loaded).some((entry) => entry?.dividends.some((d) => d.exDate > today))
               ? 'This source does not list every upcoming dividend date. Those it has are marked Upcoming.'
               : 'Upcoming dividend dates are not available from this source. A dividend appears here from its ex-date.'}
