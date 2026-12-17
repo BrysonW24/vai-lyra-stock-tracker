@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { writtenDay } from '@/lib/local-day';
-import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, ipoStatusLabel, offerPriceLabel, type IpoCompany } from '@/lib/ipos';
+import { effectiveIpoStatus, ipoCategoryLabel, ipoStatusClass, ipoStatusLabel, offerPriceLabel, noScenarioWords, SCENARIO_BAND_WORDS, usdMillionsWords, type IpoCompany } from '@/lib/ipos';
 import type { IpoSource } from '@/lib/ipos-live';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
@@ -88,7 +88,7 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
           <span className="text-ink-3">Gross margin</span>
           <span className="text-right text-ink-title">{ipo.grossMarginPct !== undefined ? formatPercent(ipo.grossMarginPct) : 'n/a'}</span>
           <span className="text-ink-3">Net income</span>
-          <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? formatCurrency(ipo.netIncomeUsdM) + 'M' : 'n/a'}</span>
+          <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? usdMillionsWords(ipo.netIncomeUsdM) : 'n/a'}</span>
           <span className="text-ink-3">Profitable</span>
           <span className={`text-right ${profitable ? 'text-positive' : profitKnown ? 'text-accent' : 'text-ink-title'}`}>{profitable ? 'Yes' : profitKnown ? 'Not yet' : 'n/a'}</span>
           <span className="text-ink-3">Employees</span>
@@ -128,7 +128,7 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
       {est ? (
         <div className="rounded-cell border border-pending/40 bg-pending/10 p-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pending">Model scenario · 12m</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pending">Price band</p>
             <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center font-mono text-xs">
@@ -136,11 +136,12 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
             <div><p className="text-xs uppercase text-ink-3">Base</p><p className="text-ink-title">{formatCurrency(est.basePrice)}</p></div>
             <div><p className="text-xs uppercase text-ink-3">Bull</p><p className="text-positive">{formatCurrency(est.bullPrice)}</p></div>
           </div>
+          <p data-testid="band-words" className="mt-2 text-xs leading-4 text-ink-2">{SCENARIO_BAND_WORDS}</p>
           <p className="mt-2 text-xs leading-4 text-ink-3">Research scenario only - a deterministic range, not a forecast, price target, or recommendation. Not financial advice.</p>
         </div>
       ) : (
         <p className="rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs text-ink-dim">
-          No model scenario - this listing has no tracked reference price yet, so no range is modelled.
+          {noScenarioWords(ipo)}
         </p>
       )}
 

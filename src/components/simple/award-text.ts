@@ -123,5 +123,6 @@ export function awardAmount(award: Pick<GovAward, 'amount' | 'region'>): string 
 export function awardDate(iso: string): string | null {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  // Fixed month names: some ICU versions write September as "Sept" in en-AU, beside "Aug" and "Nov".
+  return `${at.getUTCDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][at.getUTCMonth()]} ${at.getUTCFullYear()}`;
 }

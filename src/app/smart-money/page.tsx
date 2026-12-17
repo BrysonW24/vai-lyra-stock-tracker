@@ -1,6 +1,7 @@
 import { bookFor } from '@/lib/updates/book';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { DataUnavailable } from '@/components/DataUnavailable';
+import { Notice } from '@/components/ScreenKit';
 import { AppShell } from '@/components/AppShell';
 import { LocalTime } from '@/components/LocalTime';
 import { SourceLink, safeSourceUrl } from '@/components/SourceLink';
@@ -37,7 +38,9 @@ export default async function SmartMoneyPage() {
             </ul>
           </section>
         )}
-        {read.status === 'unavailable' && <DataUnavailable what="the latest headlines" />}
+        {read.status === 'unavailable' && (data.mode === 'solo'
+          ? <Notice kind="caution" headline="Solo has no headlines feed" lines={['This copy of Lyra does not read market news, so there is nothing to load or retry.']} />
+          : <DataUnavailable what="the latest headlines" />)}
       </div>
     </AppShell>
   );

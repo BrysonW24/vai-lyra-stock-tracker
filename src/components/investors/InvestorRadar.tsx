@@ -12,6 +12,8 @@ interface InvestorRadarProps {
   investors: Investor[];
   themesBySlug: Record<string, { name: string; emoji: string }>;
   smallCapSymbols: string[];
+  /** False when no filing database is connected (Solo): the counts would be zeros that mean "not read", not "none found". */
+  filingsConnected?: boolean;
 }
 
 /** Colour-coded chip tones per disclosed action. Accumulation greens, distribution amber/red. */
@@ -64,7 +66,7 @@ const MANAGERS_TOP = 5;
  * a manager with a real research budget showing up in a small name is the signal.
  * All filing data is delayed and incomplete - research context, never copy-trading.
  */
-export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: InvestorRadarProps) {
+export function InvestorRadar({ investors, themesBySlug, smallCapSymbols, filingsConnected = true }: InvestorRadarProps) {
   const [view, setView] = useState<'manager' | 'shared'>('manager');
   const [allManagers, setAllManagers] = useState(false);
   const smallCapSet = new Set(smallCapSymbols);
@@ -118,6 +120,11 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
 
       <Notice kind="caution" icon={Clock} headline="Filings run up to 45 days late" lines={['Each shows a quarter end, not today.']} />
 
+      {!filingsConnected ? (
+        <Notice kind="caution" headline="Solo does not read filings" lines={['The managers below are typed by hand, so there are no filing counts to show.']} />
+      ) : null}
+
+      {filingsConnected ? (
       <div className="grid grid-cols-3 gap-1.5">
         {([
           ['Filings read', official.length, 'text-ink'],
@@ -130,8 +137,9 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
           </div>
         ))}
       </div>
+      ) : null}
 
-      {official.length > 0 && smallCapMoves === 0 && (
+      {filingsConnected && official.length > 0 && smallCapMoves === 0 && (
         <p className="text-xs leading-snug text-ink-2">
           None of the filings read disclosed a small cap, so there is no overlap to show yet. The count is zero, not missing.
         </p>
@@ -147,6 +155,9 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                 <span className="block text-body font-semibold text-ink">{inv.name}</span>
                 <span className="block text-sub text-ink-3">{inv.firm}</span>
                 <span className="block text-xs text-ink-3">{inv.filingType} · {inv.periodEnd} · {inv.source === 'sec' ? 'SEC' : `Entered by hand, ${monthYear(inv.periodEnd)}`}</span>
+                {inv.source === 'sec' && quarter && inv.periodEnd < quarter ? (
+                  <span data-testid="old-filing" className="block text-xs font-semibold text-accent">Old filing: the others are for {dayWritten(quarter)}, this one is for {dayWritten(inv.periodEnd)}</span>
+                ) : null}
               </span>
               <ChevronDown size={18} aria-hidden className="shrink-0 text-ink-3 group-open:rotate-180" />
             </summary>
