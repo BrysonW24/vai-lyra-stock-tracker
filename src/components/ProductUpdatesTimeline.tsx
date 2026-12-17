@@ -20,13 +20,23 @@ const LATEST = 5;
 /** How many more each press of "Older releases" adds, and how many a search shows at first. */
 const STEP = 25;
 
-/** "2026-12-13" reads "13 Dec"; anything else is shown as it is. */
-function shortDate(date: string): string {
+/**
+ * "2026-12-13" reads "13 Dec". A release from an earlier year than the newest one carries its year
+ * ("13 Dec 2026"), so a list that spans New Year never mixes two Decembers without saying so.
+ * Anything that is not a plain date is shown as it is.
+ */
+export function shortDate(date: string, newestYear: number): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!match) return date;
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${Number(match[3])} ${months[Number(match[2]) - 1] ?? ''}`.trim();
+  const year = Number(match[1]);
+  const day = `${Number(match[3])} ${months[Number(match[2]) - 1] ?? ''}`.trim();
+  return year < newestYear ? `${day} ${year}` : day;
 }
+
+/** The year of the newest release, or 0 when its date is not a plain date. */
+const NEWEST = READER_RELEASES[0];
+const NEWEST_YEAR = Number(/^(\d{4})-/.exec(NEWEST?.date ?? '')?.[1] ?? 0);
 
 export function ProductUpdatesTimeline() {
   const [query, setQuery] = useState('');
@@ -76,11 +86,12 @@ export function ProductUpdatesTimeline() {
                     {current ? <Tag kind="good">Current</Tag> : null}
                   </div>
                   <p className="mt-0.5 font-mono text-small text-ink-3">
-                    v{rel.version} · {shortDate(rel.date)}
+                    v{rel.version} · {shortDate(rel.date, NEWEST_YEAR)}
                   </p>
                   {/* Audit V4-077: the title is the plain summary; the notes sit in a fold under it. */}
                   {rel.highlights.length > 0 && (
-                    <details className="group mt-1" data-release-details>
+                    // The newest release opens on its notes, as drawn; every other starts folded.
+                    <details className="group mt-1" data-release-details open={rel.version === NEWEST?.version}>
                       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sub font-medium text-blue-info [&::-webkit-details-marker]:hidden">
                         Details ({rel.highlights.length})
                         <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" />

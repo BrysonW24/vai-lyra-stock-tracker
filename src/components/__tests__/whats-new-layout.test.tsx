@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { WhatsNewClient } from '@/components/WhatsNewClient';
+import { shortDate } from '@/components/ProductUpdatesTimeline';
 import { APP_VERSION, RELEASES } from '@/lib/version';
 
 let query = '';
@@ -60,5 +61,27 @@ describe("What's New", () => {
     expect(screen.getByText('Features readers want Lyra to build.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Updates' }));
     expect(screen.getByLabelText('Search updates')).toBeTruthy();
+  });
+});
+
+describe('release dates across New Year', () => {
+  it('gives a release from an earlier year than the newest its year, and this year\'s none', () => {
+    // Newest release in 2027: a December 2026 release says so, a January 2027 one does not.
+    const releases = ['2027-01-04', '2026-12-17', '2026-12-13'];
+    expect(releases.map((date) => shortDate(date, 2027))).toEqual(['4 Jan', '17 Dec 2026', '13 Dec 2026']);
+    // All in one year: no year anywhere.
+    expect(['2026-12-17', '2026-11-02'].map((date) => shortDate(date, 2026))).toEqual(['17 Dec', '2 Nov']);
+  });
+
+  it('shows a date that is not a plain date as it is', () => {
+    expect(shortDate('Dec 2026', 2026)).toBe('Dec 2026');
+  });
+
+  it('opens the newest release on its notes and leaves the rest folded', () => {
+    render(<WhatsNewClient />);
+    const folds = Array.from(screen.getByRole('region', { name: 'Releases' }).querySelectorAll('[data-release-details]')) as HTMLDetailsElement[];
+    expect(folds[0]!.open).toBe(true);
+    expect(folds.slice(1).every((fold) => !fold.open)).toBe(true);
+    expect(folds[0]!.querySelector('summary')!.textContent).toBe(`Details (${RELEASES[0]!.highlights.length})`);
   });
 });
