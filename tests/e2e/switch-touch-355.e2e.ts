@@ -6,6 +6,8 @@ test('the compact setup switch has a 44px touch target and turns on from its out
   await page.goto('/onboarding?beat=capital&only=1', { waitUntil: 'domcontentloaded' });
   const toggle = page.getByRole('switch', { name: 'Enable portfolio simulations' });
   const amount = page.getByRole('textbox', { name: 'Default trade amount' });
+  // The money question is two steps; the switch is on the second.
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(toggle).toBeVisible();
   if (await toggle.getAttribute('aria-checked') === 'true') await toggle.tap();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
