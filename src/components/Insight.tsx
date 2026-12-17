@@ -127,7 +127,7 @@ export function Insight() {
             Learn more →
           </Link>
         ) : (
-          <span className="ml-auto font-mono text-[9px] text-ink-dim">tap for another</span>
+          <span className="ml-auto font-mono text-xs text-ink-3">tap for another</span>
         )}
         <button type="button" onClick={toggle} aria-label="Switch insight view" title="Switch view" className={`inline-flex h-11 w-11 items-center justify-center text-ink-dim transition hover:text-ink-2 ml-2 max-sm:min-w-[28px] ${TAP}`}>
           <Settings2 size={12} />

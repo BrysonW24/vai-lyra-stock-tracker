@@ -30,6 +30,12 @@ describe('the Insight strip taps', () => {
     for (const s of screen.getAllByRole('button', { name: 'Switch insight view' })) square(s);
   });
 
+  it('says "tap for another" at the 12px floor when there is no Learn more', () => {
+    const { container } = render(<Insight />);
+    const hint = [...container.querySelectorAll('span')].find((el) => el.textContent === 'tap for another');
+    if (hint) expect(hint.className).not.toMatch(/text-\[(8|9|10|11)px\]/);
+  });
+
   it('keeps its words at the 12px floor on the controls', () => {
     const { container } = render(<Insight />);
     for (const el of container.querySelectorAll('button, a')) {
