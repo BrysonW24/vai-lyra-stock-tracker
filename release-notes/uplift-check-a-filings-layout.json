@@ -1,9 +1,0 @@
-{
-  "title": "Filings: the new layout",
-  "highlights": [
-    "Filings sit under their weekday, the newest fifteen first, with Show older for the rest.",
-    "A failed read says so in one red notice with a Try again button.",
-    "The page ends on its source line."
-  ],
-  "bump": "minor"
-}

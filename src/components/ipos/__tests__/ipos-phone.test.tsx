@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getIpos } from '@/lib/ipos';
+import { todayHere } from '@/lib/today-here';
 
 afterEach(cleanup);
 
@@ -78,15 +79,27 @@ describe('/ipos on a phone', () => {
   it('makes every listing a 44px row, and the open listing reads whole', () => {
     const { container } = render(<IpoExplorer ipos={getIpos()} source="live" updatedAt="2026-12-09T00:00:00Z" />);
     const notTargets = (list: Element[]) => list.filter((row) => !classesOf(row).some((cls) => TARGET.includes(cls))).map((row) => row.textContent?.slice(0, 30));
-    // The first ten listings, then every listing once Show all is pressed: the same 44px check on each.
+    // Recent is what traded in the last 90 days: its first five, then every listing that has traded after Show all.
+    // Upcoming holds what has not traded, priced deals included. Each list gets the same 44px check, and between them every listing is there.
+    const windowStart = new Date(Date.parse(`${todayHere(new Date())}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
+    const traded = getIpos().filter((i) => i.status === 'recent');
+    const notTraded = getIpos().filter((i) => i.status !== 'recent');
+    const showAll = (n: number) => { const more = screen.queryByRole('button', { name: `Show all ${n}` }); if (more) fireEvent.click(more); };
     const first = phoneRows(container);
-    expect(first.length).toBe(10);
+    expect(first.length).toBe(Math.min(5, traded.filter((i) => i.ipoDate >= windowStart).length));
     expect(notTargets(first)).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: `Show all ${getIpos().length}` }));
-    const rows = phoneRows(container);
-    expect(rows.length).toBe(getIpos().length);
-    expect(notTargets(rows)).toEqual([]);
-    fireEvent.click(rows[0]);
+    showAll(traded.length);
+    expect(phoneRows(container).length).toBe(traded.length);
+    expect(notTargets(phoneRows(container))).toEqual([]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
+    expect(phoneRows(container).length).toBe(Math.min(5, notTraded.length));
+    showAll(notTraded.length);
+    expect(phoneRows(container).length).toBe(notTraded.length);
+    expect(notTargets(phoneRows(container))).toEqual([]);
+    expect(traded.length + notTraded.length).toBe(getIpos().length);
+    fireEvent.click(screen.getByRole('radio', { name: 'Recent' }));
+    showAll(traded.length);
+    fireEvent.click(phoneRows(container)[0]);
     expect(document.body.querySelector('[role="dialog"]')).toBeTruthy();
     expect(textUnder12(document.body)).toEqual([]);
     expect(cutShort(document.body)).toEqual([]);

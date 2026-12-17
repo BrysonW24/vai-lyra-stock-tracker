@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getIpos } from '@/lib/ipos';
+import { todayHere } from '@/lib/today-here';
 
 afterEach(cleanup);
 
@@ -16,13 +17,21 @@ describe('IPO page sample marking', () => {
     const { container } = render(<IpoExplorer ipos={ipos} source="sample" updatedAt={null} />);
     expect(container.querySelector('[role="note"]')?.textContent).toContain('example figures, not real listings');
     expect(container.querySelector('h1')?.parentElement?.querySelector('[data-example-mark]')?.textContent).toContain('made-up figures');
-    // Every tile is marked, and so is every phone card: the first ten before Show all, every listing after it.
+    // Every phone card is marked: Recent's first five (the last 90 days), all that have traded after Show all, then every Upcoming card.
     const phoneMarks = () => container.querySelectorAll('.md\\:hidden [data-example-mark]').length;
-    expect(phoneMarks()).toBe(10);
-    fireEvent.click(screen.getByRole('button', { name: `Show all ${ipos.length}` }));
-    expect(phoneMarks()).toBe(ipos.length);
-    // each row is also drawn in the table, so with every phone card shown the marks are at least two per listing
-    expect(container.querySelectorAll('[data-example-mark]').length).toBeGreaterThanOrEqual(ipos.length * 2);
+    const windowStart = new Date(Date.parse(`${todayHere(new Date())}T12:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
+    const traded = ipos.filter((i) => i.status === 'recent');
+    const notTraded = ipos.filter((i) => i.status !== 'recent');
+    const showAll = (n: number) => { const more = screen.queryByRole('button', { name: `Show all ${n}` }); if (more) fireEvent.click(more); };
+    expect(phoneMarks()).toBe(Math.min(5, traded.filter((i) => i.ipoDate >= windowStart).length));
+    showAll(traded.length);
+    expect(phoneMarks()).toBe(traded.length);
+    fireEvent.click(screen.getByRole('radio', { name: 'Upcoming' }));
+    expect(phoneMarks()).toBe(Math.min(5, notTraded.length));
+    showAll(notTraded.length);
+    expect(phoneMarks()).toBe(notTraded.length);
+    // every listing is also marked in the table, whichever tab the phone shows
+    expect(container.querySelectorAll('[data-ipo-table] [data-example-mark]').length).toBeGreaterThanOrEqual(ipos.length);
     expect(container.textContent).toContain('Example, made-up figures');
   });
 

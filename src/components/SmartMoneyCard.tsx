@@ -2,11 +2,11 @@
 
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import { Chips } from '@/components/ScreenKitForms';
-import { HeadlineFigure } from '@/components/ScreenKit';
+import { Action, HeadlineFigure, Notice } from '@/components/ScreenKit';
 import type { BriefingBook } from '@/lib/updates/book';
 import { DataMark } from '@/components/phone/DataLabel';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -35,12 +35,29 @@ function ExampleChip() {
   );
 }
 
-export function SmartMoneyCard({ items = SMART_MONEY, live = false, book }: { items?: SmartMoneyItem[]; live?: boolean; book?: BriefingBook }) {
+/** Events shown before "Show older". */
+const PAGE = 10;
+
+/** Exact repeats (same ticker, backer and catalyst) count once, and the newest event by its feed date comes first. */
+function tidy(items: SmartMoneyItem[]): SmartMoneyItem[] {
+  const seen = new Set<string>();
+  const once = items.filter((item) => {
+    const key = `${item.ticker}|${item.backerName}|${item.catalyst}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return once.sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || 0);
+}
+
+export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book }: { items?: SmartMoneyItem[]; live?: boolean; book?: BriefingBook }) {
+  const items = useMemo(() => tidy(given), [given]);
   const ago = useRelativeTime();
   const [selected, setSelected] = useState<SmartMoneyItem | null>(null);
 
   const names = useBookSymbols(book);
   const [choice, setChoice] = useState('all');
+  const [limit, setLimit] = useState(PAGE);
   const groups = (Object.keys(BACKER_KIND) as Backer[]).map((value) => ({
     value, label: value === 'government' ? 'Government' : BACKER_KIND[value],
     count: items.filter((item) => item.backer === value).length,
@@ -56,14 +73,14 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false, book }: { it
   return (
     <section className="space-y-3">
       <HeadlineFigure label="Backing events" value={String(items.length)}
-        tags={live ? <span className="text-xs text-ink-3">As of last scan</span> : <DataMark kind="sample" />}
+        tags={live ? <span className="text-xs text-ink-3">From the latest headlines</span> : <DataMark kind="sample" />}
         note={groups.map((g) => `${g.count} ${g.label}`).join(' · ')} />
       {filters.length > 2 && <Chips label="Backing" value={active} onChange={setChoice} options={filters} />}
       {!!items.length && !visible.length && <p role="status" className="py-3 text-sub text-ink-2">No backing events for your names in this read.</p>}
-      {items.length === 0 && <p className="px-3 py-3 text-xs text-ink-2">No small-cap backing events in the latest headlines Lyra read.</p>}
+      {items.length === 0 && <Notice headline="Nothing found" lines={['Lyra read the latest headlines and found no small-cap backing events.']} />}
       {visible.length > 0 && (
         <div className="terminal-panel divide-y divide-line rounded-panel px-4">
-          {visible.map((item) => (
+          {visible.slice(0, limit).map((item) => (
             <button
               type="button"
               key={`${item.ticker}-${item.backerName}-${item.date}-${item.catalyst}`}
@@ -80,6 +97,11 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false, book }: { it
             </button>
           ))}
         </div>
+      )}
+      {visible.length > limit && (
+        <Action quiet wide onClick={() => setLimit((n) => n + PAGE)}>
+          Show older
+        </Action>
       )}
       <p className="border-t border-line px-3 py-1.5 font-mono text-xs text-ink-3">
         {live

@@ -23,6 +23,258 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.409.0',
+    date: '2026-12-17',
+    title: 'Saved: scores dated, each name one tap away',
+    highlights: [
+      'The line under the list names the close the scores are from, as Watchlist and Portfolio do.',
+      '"Since you saved it" reads score then price, and a price Lyra could not check says "price not checked".',
+      'An opened saved name links straight to its page, beside Open Watchlist and Remove.',
+    ],
+  },
+  {
+    version: '0.408.0',
+    date: '2026-12-17',
+    title: 'Pages load with a calm grey outline',
+    highlights: [
+      'While a page loads you see the outline of a card and a list in grey, under the words "Loading the page", instead of a pulsing logo.',
+      'If a page takes longer than usual, the message sits in a blue box with one Reload button.',
+      'Grey loading bars across the app now pulse twice and then hold still, and stay still if you have reduced motion turned on.',
+    ],
+  },
+  {
+    version: '0.407.0',
+    date: '2026-12-17',
+    title: 'Compare names, redrawn',
+    highlights: [
+      'Compare names now lists your chosen names with their company and industry, each with a Remove button.',
+      'A card shows which name has the higher score.',
+      'One table puts the names side by side, with every figure a row.',
+      'Tap a figure\'s name to sort the names by it, and tap again to turn the order round.',
+      'The field finds a name by its ticker or its company, and says plainly when a name is not in the latest scan.',
+    ],
+  },
+  {
+    version: '0.406.0',
+    date: '2026-12-17',
+    title: 'Insiders and expansion, redrawn',
+    highlights: [
+      'Insider trades are grouped into this week and earlier.',
+      'Each trade says whether an insider bought or sold, and names the company and its industry where the scan knows them.',
+      'The count sits in a card, and the source line names SEC Form 4 and when Lyra scanned it.',
+      'When the records do not load, the page says so in red, with a full-width Try again button.',
+    ],
+  },
+  {
+    version: '0.405.1',
+    date: '2026-12-17',
+    title: 'Model Lab domain names show in full',
+    highlights: [
+      'In a run\'s Average domain profile, Domain scorecard and contribution bars, each name now sits on its own line above its bar, so a long one like Technical structure wraps instead of being cut.',
+      'Their numbers and coverage words are now at least 12px.',
+    ],
+  },
+  {
+    version: '0.405.0',
+    date: '2026-12-17',
+    title: 'Charts: the new layout',
+    highlights: [
+      'Charts tabs are chips: Economy, Your book, Markets, Commodities.',
+      'A failed read says so in one red notice with a Try again button.',
+      'Tabs with no live charts end on a line saying nothing is drawn until it is real data.',
+    ],
+  },
+  {
+    version: '0.404.1',
+    date: '2026-12-17',
+    title: 'Filings: a centred reading column',
+    highlights: [
+      'On a wide screen the filings list sits in a centred column, like Story, so lines stay short.',
+    ],
+  },
+  {
+    version: '0.404.0',
+    date: '2026-12-17',
+    title: 'What moves the score, on a ticker page',
+    highlights: [
+      'Under the score, three short lines say where the name stands: its band, its momentum and how far it sits from its 60-day low.',
+      'A new What moves the score card lists RSI, MACD, the distance from the 60-day low and the trend, each from Lyra\'s engine.',
+    ],
+  },
+  {
+    version: '0.403.1',
+    date: '2026-12-17',
+    title: 'Stored data: subjects in plain words',
+    highlights: [
+      'On Stored data, a subject such as theme:semiconductors:us now reads Semiconductors (theme, US).',
+    ],
+  },
+  {
+    version: '0.403.0',
+    date: '2026-12-17',
+    title: 'Stored data: the new layout',
+    highlights: [
+      'Four tabs, one table at a time, each with its newest row as a headline figure.',
+      'Rows read as events under their day, with signed percentages and Show older; a row opens to every column and its source.',
+      'Solo says it stores no data, and a failed read says so with a Try again button.',
+    ],
+  },
+  {
+    version: '0.402.0',
+    date: '2026-12-17',
+    title: 'Intelligence: the new layout',
+    highlights: [
+      'A card shows how many stories are in the read, with All, Your names and Most talked about under it.',
+      'Most talked about leads with the top three names; stories sit under their day, one line each, and open to the names in them and a button to read the original.',
+      'Show older loads more; the filters stay under a Filters button, and a stale read says when it was last read.',
+    ],
+  },
+  {
+    version: '0.401.0',
+    date: '2026-12-17',
+    title: 'AI Briefing: the new layout',
+    highlights: [
+      'A card counts the items in the edition, each checked against its source, with chips for the sections that have items.',
+      'Each item is a row that opens to what happened, why it matters, the risks, what was not disclosed and its sources.',
+      'Earlier editions are one row each, with Show older for the rest.',
+    ],
+  },
+  {
+    version: '0.400.0',
+    date: '2026-12-17',
+    title: 'Practice account: figures marked as practice, command line as a plain row',
+    highlights: [
+      'The paper account figure carries a Practice tag, and shows three dots while it loads instead of a dash.',
+      'The command line opens from a plain row under Position alerts, with 44px taps for the input, run button and quick commands.',
+      'Every word on the practice account\'s charts, alerts and How it works is at least 12px.',
+      'Closed-trade results show a win rate, averages and expectancy only after 20 closed trades, here and on the home strip; under that, the count and "too few to read yet".',
+    ],
+  },
+  {
+    version: '0.399.0',
+    date: '2026-12-17',
+    title: 'How past signals did: one figure first, each holding period as a row',
+    highlights: [
+      'How past signals did leads with the 20-day figure and how many signals it rests on, with the dates they span.',
+      'Each holding period is a row with its win rate and count; a period no setup has reached says Not measured yet.',
+      'How a result is counted sits behind one row, and the page ends on one source line.',
+      'With no history the page says Not measured yet and shows no figure.',
+    ],
+  },
+  {
+    version: '0.398.0',
+    date: '2026-12-17',
+    title: 'Commodities, redrawn',
+    highlights: [
+      'Commodities shows five materials first, with a Show all button for the rest.',
+      'Each material opens in place to its note, marked as a sample, and says when it is tied to the AI build-out.',
+      'A notice at the top says the commentary is a sample and Lyra has no prices yet.',
+    ],
+  },
+  {
+    version: '0.397.1',
+    date: '2026-12-17',
+    title: 'Economy: source links are easier to hit',
+    highlights: [
+      'The ABS and RBA source links in the figures list are at least 28px tall on a desktop.',
+    ],
+  },
+  {
+    version: '0.397.0',
+    date: '2026-12-17',
+    title: 'Watchlist and Portfolio buttons are easier to tap',
+    highlights: [
+      'Watchlist\'s More button next to the add form is a full-size tap target.',
+      'In the Full view Portfolio table, the columns button, each remove button and the sort headings are full-size tap targets.',
+      'The columns button\'s text is larger and easier to read.',
+    ],
+  },
+  {
+    version: '0.396.0',
+    date: '2026-12-17',
+    title: 'The Model Lab asks its question in five rows',
+    highlights: [
+      'AI models opens on what the engine is today: built, not switched on, and not scanning the market.',
+      'The question is five rows - Model, Outcome, Theme, Universe and Data sources - and each opens a sheet with every choice it had before.',
+      'One Run button, and no empty result panels before a run.',
+      'Previous runs, Models and methods, and Why this model? are rows; the training-data caveats sit behind How it works, kept whole.',
+    ],
+  },
+  {
+    version: '0.395.0',
+    date: '2026-12-17',
+    title: 'Calculators: pick one from the list, and it opens on its own',
+    highlights: [
+      'Calculators opens on a list of the six, each saying what it works out.',
+      'A calculator opens on its own step, and Back returns to the list.',
+      'The extra headings and repeated notes are gone: one line at the foot says the figures are estimates.',
+      'The Rule of 72 and breakeven explanations are one tap away, under How it works.',
+      'The compounding choice and the reinvest box are easier to tap.',
+    ],
+  },
+  {
+    version: '0.394.0',
+    date: '2026-12-17',
+    title: 'Filings: the new layout',
+    highlights: [
+      'Filings sit under their weekday, the newest fifteen first, with Show older for the rest.',
+      'A failed read says so in one red notice with a Try again button.',
+      'The page ends on its source line.',
+    ],
+  },
+  {
+    version: '0.393.0',
+    date: '2026-12-17',
+    title: 'A ticker page loads in its own shape',
+    highlights: [
+      'While a ticker page loads, its cards appear as grey bars in the places the figures will fill, so nothing jumps when they arrive.',
+    ],
+  },
+  {
+    version: '0.392.0',
+    date: '2026-12-17',
+    title: 'New listings opens on ten on a phone',
+    highlights: [
+      'New listings shows the ten newest on a phone, with Show all for the rest.',
+    ],
+  },
+  {
+    version: '0.391.0',
+    date: '2026-12-17',
+    title: 'Shorter first screens on Latest news, Rising names and New listings',
+    highlights: [
+      'Latest news opens on the newest 30 items, grouped by your day, with Show older for the rest.',
+      'Rising names opens on the top six, with Show all for the full ranked list and the names the risk gates held back.',
+      'A listing with no figures yet no longer carries a line of dashes on a phone.',
+    ],
+  },
+  {
+    version: '0.390.0',
+    date: '2026-12-17',
+    title: 'Today in the market reads in a column, and the sample strip is easier to read',
+    highlights: [
+      'On a laptop, Today in the market now sits in a reading column instead of running the full width of the screen.',
+      'The strip that says the figures are samples is now 12px, up from 11px.',
+    ],
+  },
+  {
+    version: '0.389.0',
+    date: '2026-12-17',
+    title: 'The looking-around note can be put away',
+    highlights: [
+      'While looking around, the set-up note at the top of each page has Not now, which puts it away for the session; Home still offers Set up.',
+      'The Markets tape fades at both edges, so a figure is never cut through beside its label.',
+    ],
+  },
+  {
+    version: '0.388.1',
+    date: '2026-12-17',
+    title: 'AI models: easier to tap on a phone',
+    highlights: [
+      'Why this model?, the model, outcome and universe pickers, the theme chips, Refine and clear are now easier to tap.',
+    ],
+  },
+  {
     version: '0.388.0',
     date: '2026-12-17',
     title: 'What-if tests lead with what a trade makes or loses',

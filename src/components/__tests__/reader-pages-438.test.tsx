@@ -21,7 +21,11 @@ describe("What's new (V4-077)", () => {
     const first = container.querySelector('ol > li') as HTMLElement;
     expect(within(first).getByText(RELEASES[0]!.title)).toBeTruthy();
     const details = first.querySelector('[data-release-details]') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
+    // learn-whats-new.html: the newest opens on its notes; every other release starts folded.
+    expect(details.open).toBe(true);
+    const others = Array.from(container.querySelectorAll('ol > li [data-release-details]')).slice(1) as HTMLDetailsElement[];
+    expect(others.length).toBeGreaterThan(0);
+    others.forEach((other) => expect(other.open).toBe(false));
     expect(details.querySelector('summary')?.textContent).toBe(`Details (${RELEASES[0]!.highlights.length})`);
     // The title is not inside the fold.
     expect(details.textContent).not.toContain(RELEASES[0]!.title);
@@ -31,8 +35,8 @@ describe("What's new (V4-077)", () => {
 describe('Your activity (V4-076)', () => {
   it('sits under Account, with a link back to it', () => {
     render(<UsageDashboard />);
-    const crumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(crumb).getByRole('link', { name: 'Account' }).getAttribute('href')).toBe('/account');
-    expect(screen.getByRole('heading', { level: 1, name: 'Your Activity' })).toBeTruthy();
+    // The breadcrumb became the kit's back arrow (account-usage.html, 17 Dec); it still goes to Account.
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account');
+    expect(screen.getByRole('heading', { level: 1, name: 'Your activity' })).toBeTruthy();
   });
 });

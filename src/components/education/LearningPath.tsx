@@ -156,7 +156,7 @@ const PATH: Record<Level, { blurb: string; topics: Topic[] }> = {
         summary: 'Prove an edge before you trust real money to it.',
         def: 'Backtesting runs a rule over historical data to estimate its win rate, average return and drawdown.',
         why: 'It separates a real edge from a story - and shows the drawdowns you would have had to sit through.',
-        console: "Lyra's Strategy Lab backtests momentum rules and shows win rate, returns, drawdown and sample size (research only).",
+        console: "Lyra's Test a rule page (Strategy Lab) lists the names that match each of seven rule sets now, and does not yet measure how a rule has done (research only).",
         example: 'A 60% win rate with a small average loss can be very profitable - but only if you survive the drawdown.',
       },
     ],

@@ -59,6 +59,12 @@ function Reflection({ twin }: { twin: TwinReflection }) {
             </li>
           ))}
           {!twin.topThemes.length && <li className="py-3 text-sub text-ink-3">No one theme stands out yet</li>}
+          {/* What the shares rest on: they can come from as few as a handful of actions. */}
+          {twin.topThemes.length > 0 && (
+            <li className="py-[10px] text-xs text-ink-3">
+              From {twin.interactions} {twin.interactions === 1 ? 'thing' : 'things'} you watched or practised, recent ones counting more.
+            </li>
+          )}
         </ListCard>
         <ListCard title="Signals you act on">
           {twin.stageLean && <PlainRow name="Company stage" second={STAGE[twin.stageLean]} />}
@@ -83,7 +89,7 @@ export default async function TwinPage() {
   return (
     <AppShell data={data}>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 text-ink xl:pb-6">
-        <PageHeader title="How you trade" sub={twin ? 'Learned from what you watch and practise' : 'Watchlist and practice trades'} backHref="/" />
+        <PageHeader title="How you trade" sub="Learned from what you watch and practise" backHref="/" />
         {twin?.hasEnoughData ? <Reflection twin={twin} /> : (
           <section className="terminal-panel rounded-panel">
             <EmptyState

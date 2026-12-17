@@ -9,7 +9,7 @@ import { Action, HeadlineFigure, IconTile, ListCard } from '@/components/ScreenK
 import { Chips } from '@/components/ScreenKitForms';
 import { safeSourceUrl } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
-import { awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
+import { awardDate, firstSentence, nameCase, sentenceCase } from '@/components/simple/award-text';
 import type { GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 
@@ -40,11 +40,34 @@ function started(award: GovAward) {
   return award.date === '1970-01-01' ? null : awardDate(award.date);
 }
 
-function AwardDetail({ award, theme, readAt, close }: { award: GovAward; theme: string; readAt: string; close: () => void }) {
+/** Words from the company names Lyra knows for this award, so the agency's capitals never lower them. */
+function namesFor(award: GovAward, companies: Record<string, string>): string[] {
+  return [award.recipient, ...award.tickers.map((t) => companies[t]).filter(Boolean)];
+}
+
+/** The award's own words in sentence case; the company's name where the record gave none. */
+function readable(award: GovAward, companies: Record<string, string>): string {
+  const name = (award.tickers[0] && companies[award.tickers[0]]) || nameCase(award.recipient);
+  return award.summary.trim() ? sentenceCase(award.summary, namesFor(award, companies)) : name;
+}
+
+/** The award's own words as a title: its first sentence (explore-awards.html "An award opened"). */
+function awardTitle(award: GovAward, companies: Record<string, string>): string {
+  return award.summary.trim() ? firstSentence(readable(award, companies)) : readable(award, companies);
+}
+
+/** Ticker, company and industry, as the render's row and opened award read: "AMSC · American Superconductor · Power". */
+function whoLine(award: GovAward, companies: Record<string, string>, industries: Record<string, string>, theme: string): string {
+  const symbol = award.tickers[0];
+  const name = (symbol && companies[symbol]) || nameCase(award.recipient);
+  return [symbol || award.agency, name, (symbol && industries[symbol]) || theme].filter(Boolean).join(' · ');
+}
+
+function AwardDetail({ award, title, theme, who, readAt, close }: { award: GovAward; title: string; theme: string; who: string; readAt: string; close: () => void }) {
   const url = safeSourceUrl(award.source.url);
   const date = started(award);
   return (
-    <DetailDrawer open title={nameCase(award.recipient)} subtitle={award.tickers.join(' · ')} onClose={close}>
+    <DetailDrawer open title={title} subtitle={who} onClose={close}>
       <div className="terminal-panel rounded-card p-[16px]">
         <HeadlineFigure label="Award" value={amountWithCode(award)}
           note={`${award.kind === 'grant' ? 'Grant' : 'Contract'} · ${date ?? 'Start date unavailable'}`} />
@@ -71,10 +94,12 @@ function AwardDetail({ award, theme, readAt, close }: { award: GovAward; theme: 
 type ReadStatus = 'complete' | 'partial' | 'failed';
 
 export function GovAwardsView({
-  awards, companies = {}, themes = {}, fetchedAt = '', readStatus, recipientsSucceeded = 0, recipientsQueried = 0,
+  awards, companies = {}, industries = {}, themes = {}, fetchedAt = '', readStatus, recipientsSucceeded = 0, recipientsQueried = 0,
 }: {
   awards?: GovAward[];
   companies?: Record<string, string>;
+  /** Industry by ticker, from the scan list, for the row's third part. */
+  industries?: Record<string, string>;
   themes?: Record<string, string>;
   source?: GovAwardsProvenance;
   fetchedAt?: string;
@@ -95,13 +120,14 @@ export function GovAwardsView({
       : readStatus === 'partial' ? `${coverage}, with no matches in those results. Some searches failed.` : 'No award records are available.';
     return (
       <div data-testid="awards-empty" className="grid gap-[12px]">
-        <div role={failed ? 'alert' : 'status'} className={failed ? 'rounded-card bg-negative-tint p-[16px]' : 'rounded-card bg-blue-tint p-[16px]'}>
+        {/* The kit notice's look: red for a failed read, blue for something to know; one sentence to a line. */}
+        <div role={failed ? 'alert' : 'status'} className={`rounded-card px-[16px] py-[12px] ${failed ? 'bg-negative-tint' : 'bg-blue-tint'}`}>
           <h2 className="text-body font-semibold text-ink">{failed ? 'Awards could not be checked' : 'No live awards yet'}</h2>
-          <p className="text-sub text-ink-2">{outcome}</p>
+          <p className="mt-0.5 text-sub text-ink-2">{outcome}</p>
         </div>
         <p className="text-sub text-ink-2">US contracts come from USAspending.gov.<br />AusTender and GrantConnect are not connected yet.</p>
         {fetchedAt && <p className="text-xs text-ink-3">{readStatus === 'complete' ? 'Last checked' : 'Last attempted'} <LocalTime iso={fetchedAt} /></p>}
-        {readStatus !== 'complete' && <Action quiet onClick={() => window.location.reload()}>Try again</Action>}
+        {readStatus !== 'complete' && <Action quiet wide onClick={() => window.location.reload()}>Try again</Action>}
       </div>
     );
   }
@@ -115,7 +141,7 @@ export function GovAwardsView({
         <HeadlineFigure label="Awards on record" value={String(live.length)} note="Live: United States, from USAspending" />
       </div>
       {readStatus === 'partial' && <p role="status" className="rounded-card bg-accent-tint px-[16px] py-[12px] text-sub text-ink">{coverage}, so some awards may be missing.</p>}
-      <div className="flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
+      <div className="no-scrollbar flex min-w-0 items-center gap-[6px] overflow-x-auto pb-1 [&>div]:shrink-0 [&>div]:flex-nowrap">
         <Chips<'largest' | 'newest'> label="Order awards" options={[{ value: 'largest', label: 'Largest' }, { value: 'newest', label: 'Newest' }]}
           value={order} onChange={(next) => { setOrder(next); setAll(false); }} />
         {groups.map((group) => (
@@ -130,15 +156,16 @@ export function GovAwardsView({
         {ordered.slice(0, all ? undefined : first).map((award) => {
           const symbol = award.tickers[0];
           const name = (symbol && companies[symbol]) || nameCase(award.recipient);
+          const theme = themes[award.theme] ?? award.theme;
           return (
             <li key={award.id} className="border-b border-line last:border-0">
               <button type="button" aria-haspopup="dialog" onClick={() => setOpened(award)}
                 className="flex min-h-11 w-full items-center gap-[10px] py-[12px] text-left hover:bg-well">
                 {symbol ? <TickerLogo symbol={symbol} companyName={name} size={36} drawn /> : <IconTile icon={Landmark} group="discover" row />}
                 <span className="min-w-0 flex-1 break-words">
-                  <span className="line-clamp-2 text-body font-semibold leading-tight text-ink">{sentenceCase(award.summary)}</span>
+                  <span className="line-clamp-2 text-body font-semibold leading-tight text-ink">{readable(award, companies)}</span>
                   <span className="mt-1 block text-xs text-ink-3">
-                    {[symbol || award.agency, name, themes[award.theme] ?? award.theme].join(' · ')}
+                    {whoLine(award, companies, industries, theme)}
                   </span>
                 </span>
                 <span className="max-w-[36%] break-words text-right">
@@ -151,10 +178,14 @@ export function GovAwardsView({
         })}
       </ListCard>
       {ordered.length > first && <Action quiet wide onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${ordered.length}`}</Action>}
-      <p className="text-xs leading-relaxed text-ink-3">Awards from USAspending{fetchedAt && <>, read <LocalTime iso={fetchedAt} /></>} ·{' '}
-        <Link href="/account/how-it-works" className="inline-flex min-h-11 items-center text-blue-info underline underline-offset-2">How it works</Link>
+      {/* The kit's source line: its link reaches 44px by padding, with the margin taken back so the line does not move. */}
+      <p className="text-xs leading-relaxed text-ink-3">Awards: USAspending{fetchedAt && <>, read <LocalTime iso={fetchedAt} /></>} ·{' '}
+        <Link href="/account/how-it-works" className="inline-block -my-[calc((44px-1lh)/2)] py-[calc((44px-1lh)/2)] text-blue-info underline underline-offset-2 hover:text-ink">How it works</Link>
       </p>
-      {opened && <AwardDetail award={opened} theme={themes[opened.theme] ?? opened.theme} readAt={fetchedAt} close={() => setOpened(null)} />}
+      {opened && (
+        <AwardDetail award={opened} title={awardTitle(opened, companies)} theme={themes[opened.theme] ?? opened.theme}
+          who={whoLine(opened, companies, industries, themes[opened.theme] ?? opened.theme)} readAt={fetchedAt} close={() => setOpened(null)} />
+      )}
     </section>
   );
 }

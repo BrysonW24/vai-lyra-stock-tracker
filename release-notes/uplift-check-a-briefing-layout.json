@@ -1,9 +1,0 @@
-{
-  "title": "AI Briefing: the new layout",
-  "highlights": [
-    "A card counts the items in the edition, each checked against its source, with chips for the sections that have items.",
-    "Each item is a row that opens to what happened, why it matters, the risks, what was not disclosed and its sources.",
-    "Earlier editions are one row each, with Show older for the rest."
-  ],
-  "bump": "minor"
-}

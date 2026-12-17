@@ -47,7 +47,7 @@ describe('Calculators uplift', () => {
     expect(window.history.state?.calculator).toBe('position');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Position size');
     expect(screen.queryByRole('list', { name: 'The six calculators' })).toBeNull();
-    expect(screen.getByText(/An estimate from what you typed\./)).toBeTruthy();
+    expect(screen.getByText('An estimate from what you typed, not advice.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.getByRole('list', { name: 'The six calculators' })).toBeTruthy());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Calculators');
@@ -124,5 +124,25 @@ describe('Calculators uplift', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dollar-cost averaging');
     restore({ __NA: true });
     expect(screen.getByRole('list', { name: 'The six calculators' })).toBeTruthy();
+  });
+
+  it('inside a calculator says it once: the not-advice line, then only the How it works link', () => {
+    render(<CalculatorsView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Position size' }));
+    expect(screen.getAllByText(/An estimate from what you typed/)).toHaveLength(1);
+    const how = screen.getByRole('link', { name: 'How it works' });
+    expect(how.getAttribute('href')).toBe('/account/how-it-works');
+    expect(how.parentElement?.textContent).toBe('How it works');
+    // The list keeps its own source line.
+    fireEvent.popState(window, { state: null });
+    expect(screen.getByText(/Estimates from what you type\./)).toBeTruthy();
+  });
+
+  it('ends the Trade Plan callout in the kit chevron, not a typed arrow', () => {
+    render(<CalculatorsView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Position size' }));
+    const callout = screen.getByRole('link', { name: /Take this to the Trade Plan/ });
+    expect(callout.textContent).not.toContain('->');
+    expect(callout.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
   });
 });

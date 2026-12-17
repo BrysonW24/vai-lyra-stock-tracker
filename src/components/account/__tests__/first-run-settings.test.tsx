@@ -42,10 +42,11 @@ describe('V4-073: the schedule names its time zone beside the times', () => {
   it('says which zone the times are in right under the morning and evening note', async () => {
     render(<SchedulePicker />);
     const zone = await screen.findByTestId('schedule-zone');
-    expect(zone.textContent).toMatch(/^Times are in .+, this device's time zone\.$/);
-    const heading = screen.getByRole('heading', { name: 'Morning and evening' });
+    // account-schedule.html (17 Dec): the zone is the muted line under the times, as "Sydney time."
+    expect(zone.textContent).toMatch(/^[A-Z][A-Za-z ]+ time\./);
+    const heading = screen.getByRole('heading', { name: 'Evening' });
     expect(heading.compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByLabelText('Morning').compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.getByLabelText('Morning').compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
