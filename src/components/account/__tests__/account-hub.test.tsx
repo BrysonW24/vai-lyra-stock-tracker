@@ -54,6 +54,47 @@ describe('the Account list', () => {
     expect(container.querySelector('a[href="/account/profile"]')?.textContent).not.toContain('AUD');
   });
 
+  describe('an account\'s currency on the Profile row', () => {
+    const row = (container: HTMLElement) => container.querySelector('a[href="/account/profile"]')?.textContent ?? '';
+    const answer = (body: unknown, init?: ResponseInit) => vi.fn(async (_url: string, _init?: RequestInit) => Response.json(body, init));
+
+    it('shows a saved AUD, never the device\'s copy', async () => {
+      vi.stubGlobal('fetch', answer({ ok: true, account: { profile: { base_currency: 'AUD' } } }));
+      window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'USD' }));
+      const { container } = render(<AccountHub />);
+      await vi.waitFor(() => expect(row(container)).toContain('AUD'));
+      expect(row(container)).not.toContain('USD');
+    });
+
+    it('says Not set when the account has none saved, not a guess', async () => {
+      vi.stubGlobal('fetch', answer({ ok: true, account: { profile: { base_currency: null } } }));
+      window.localStorage.setItem('lyra.account.profile', JSON.stringify({ baseCurrency: 'AUD' }));
+      const { container } = render(<AccountHub />);
+      await vi.waitFor(() => expect(row(container)).toContain('Not set'));
+      expect(row(container)).not.toMatch(/AUD|USD/);
+    });
+
+    it('says Could not be read when the read fails, and when it cannot reach the server', async () => {
+      vi.stubGlobal('fetch', answer({ ok: false, error: 'down' }, { status: 500 }));
+      const { container, unmount } = render(<AccountHub />);
+      await vi.waitFor(() => expect(row(container)).toContain('Could not be read'));
+      expect(row(container)).not.toMatch(/AUD|USD|Not set/);
+      unmount();
+      vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
+      const again = render(<AccountHub />);
+      await vi.waitFor(() => expect(row(again.container)).toContain('Could not be read'));
+    });
+
+    it('only reads on load: opening Account writes no currency', async () => {
+      const fetchSpy = answer({ ok: true, account: { profile: { base_currency: null } } });
+      vi.stubGlobal('fetch', fetchSpy);
+      const { container } = render(<AccountHub />);
+      await vi.waitFor(() => expect(row(container)).toContain('Not set'));
+      expect(fetchSpy).toHaveBeenCalled();
+      for (const [, init] of fetchSpy.mock.calls) expect((init?.method ?? 'GET').toUpperCase()).toBe('GET');
+    });
+  });
+
   it('offers a visitor with no session an account, not sign out', async () => {
     session = null;
     render(<AccountHub />);

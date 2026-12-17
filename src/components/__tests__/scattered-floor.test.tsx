@@ -39,13 +39,25 @@ const shortControls = (root: ParentNode) =>
     .map((el) => el.getAttribute('aria-label') ?? el.textContent);
 
 describe('the economy report', () => {
-  it('draws its figures, sources and verdicts at 12px or more, and each release link at 44px at every width', () => {
+  it('draws its figures, sources and verdicts at 12px or more; source-list release links 28px with a mouse, every other outside link 44px at every width', () => {
     const { container } = render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
     for (const summary of Array.from(container.querySelectorAll('summary'))) fireEvent.click(summary);
     const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]'));
-    expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(link.className.split(' ')).toContain('min-h-11');
-    expect(links.filter((link) => ONLY_SOME_WIDTHS.test(link.className))).toEqual([]);
+    // The compact release links in the sources list (shrink-0, ink-2) were 28px with a mouse before, so
+    // they keep that on a laptop and are 44px on a phone and with touch.
+    const compact = links.filter((link) => link.className.split(' ').includes('shrink-0'));
+    expect(compact.length).toBeGreaterThan(0);
+    for (const link of compact) {
+      expect(link.className.split(' ')).toEqual(expect.arrayContaining(['min-h-11', 'md:min-h-7', 'md:[@media(pointer:coarse)]:min-h-11']));
+    }
+    // The other outside links (the RBA PDF, each indicator's release, the statistics sites) were always
+    // 44px at every width, and stay so.
+    const others = links.filter((link) => !compact.includes(link));
+    expect(others.length).toBeGreaterThan(0);
+    for (const link of others) {
+      expect(link.className.split(' ')).toContain('min-h-11');
+      expect(link.className).not.toMatch(/(^|\s)md:min-h-/);
+    }
     expect(under(container)).toEqual([]);
   });
 
@@ -93,10 +105,10 @@ describe('the controls', () => {
     }
   });
 
-  it('the all-columns button is 44px', () => {
-    const { container } = render(<AllColumnsButton all={false} hidden={3} onChange={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Show 3 more columns' })).toBeTruthy();
-    expect(shortControls(container)).toEqual([]);
+  it('the all-columns button (laptop only) is 32px with a mouse and 44px on touch', () => {
+    render(<AllColumnsButton all={false} hidden={3} onChange={() => {}} />);
+    const button = screen.getByRole('button', { name: 'Show 3 more columns' });
+    expect(button.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'md:flex', 'h-8', '[@media(pointer:coarse)]:h-11']));
   });
 
   it('the Model Lab picker and its badge are 12px or more, with a 44px box', () => {

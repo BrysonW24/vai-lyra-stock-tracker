@@ -205,7 +205,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Holdings momentum</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Holdings momentum</p>
           <p className="mt-1 text-xs text-ink-2">{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
                 aria-pressed={indicators[key]}
                 title={`Toggle ${label} on the live charts`}
                 className={[
-                  'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition sm:min-h-0',
+                  'min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 rounded-cell border px-1.5 py-1 font-mono text-xs transition',
                   indicators[key]
                     ? 'border-accent bg-accent-tint/80 text-accent'
                     : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
@@ -236,20 +236,20 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
             type="button"
             onClick={toggleAll}
             title={allCollapsed ? 'Expand every holding' : 'Collapse every holding'}
-            className="min-h-[44px] rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink sm:min-h-0"
+            className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink"
           >
             {allCollapsed ? 'Expand all' : 'Collapse all'}
           </button>
           <button
             type="button"
             onClick={resetSlots}
-            className="min-h-[44px] rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink sm:min-h-0"
+            className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink"
           >
             Reset
           </button>
           <Link
             href="/portfolio"
-            className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink"
+            className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink"
           >
             Portfolio <ArrowUpRight size={12} />
           </Link>
@@ -269,13 +269,13 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
             <div className="bg-panel-deep p-3" key={`${index}-${symbol}`}>
               {/* Header: identity + slot picker + collapse */}
               <div className="flex items-start justify-between gap-2">
-                <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="flex min-w-0 items-center gap-2">
+                <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 min-w-0 items-center gap-2">
                   <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={26} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1 font-mono text-sm font-semibold text-ink">
                       {signal.symbol} <ArrowUpRight size={11} className="text-ink-3" />
                     </span>
-                    <span className="block max-w-[120px] truncate text-[11px] text-ink-3 sm:max-w-[180px]">{signal.companyName}</span>
+                    <span className="block max-w-[120px] truncate text-xs text-ink-3 sm:max-w-[180px]">{signal.companyName}</span>
                   </span>
                 </Link>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -284,7 +284,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
                     <select
                       value={symbol}
                       onChange={(event) => changeSlot(index, event.target.value)}
-                      className="min-h-[44px] max-w-[92px] rounded-cell border border-line-strong bg-panel px-1.5 py-1 font-mono text-[11px] text-ink-2 outline-none transition focus:ring-1 focus:ring-accent/40 sm:min-h-0"
+                      className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 max-w-[92px] rounded-cell border border-line-strong bg-panel px-1.5 py-1 font-mono text-xs text-ink-2 outline-none transition focus:ring-1 focus:ring-accent/40"
                       aria-label="Choose ticker for this panel"
                     >
                       {options.map((option) => (
@@ -300,7 +300,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
                     aria-expanded={!isCollapsed}
                     aria-label={isCollapsed ? `Expand ${signal.symbol}` : `Collapse ${signal.symbol}`}
                     title={isCollapsed ? `Expand ${signal.symbol}` : `Collapse ${signal.symbol}`}
-                    className="grid h-7 w-7 place-items-center max-sm:min-w-[28px] rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:text-ink"
+                    className="grid h-11 w-11 place-items-center md:h-7 md:w-7 md:[@media(pointer:coarse)]:h-11 md:[@media(pointer:coarse)]:w-11 rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:text-ink"
                   >
                     <ChevronDown size={14} className={`transition-transform ${isCollapsed ? '' : 'rotate-180'}`} />
                   </button>
@@ -308,7 +308,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
               </div>
 
               {/* Money / radar context + setup chips - compact values to fit one line */}
-              <div className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[10px]">
+              <div className="mt-2 flex flex-wrap items-center gap-1 font-mono text-xs">
                 {owned && holding ? (
                   <>
                     <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-title" title={formatCurrency(holding.marketValue, currencyOf(holding))}>
@@ -382,7 +382,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
               </div>
               )}
 
-              <p className="mt-1 text-[11px] leading-snug text-ink-2">{readLine(signal.scoreDelta, signal.histDelta, sinceRead(signal, pageMode === 'solo'))}</p>
+              <p className="mt-1 text-xs leading-snug text-ink-2">{readLine(signal.scoreDelta, signal.histDelta, sinceRead(signal, pageMode === 'solo'))}</p>
             </div>
           );
         })}

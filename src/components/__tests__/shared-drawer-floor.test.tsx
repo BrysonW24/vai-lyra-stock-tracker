@@ -50,9 +50,10 @@ describe('HelpDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'How themes work' }));
     const dialog = dialogEl();
     expect(classesUnder(dialog)).toEqual([]);
-    expect(screen.getByText('What the terms mean').className).toMatch(/\btext-xs\b/);
+    // The title is the only "what the terms mean" line; there is no second label above the terms.
+    expect(screen.queryByText('What the terms mean')).toBeNull();
     expect(screen.getByText('Theme').className).toMatch(/\btext-xs\b/);
-    expect(screen.getByText('Names that move on the same story.').className).toMatch(/\btext-xs\b/);
+    expect(screen.getByText('Names that move on the same story.').className).toMatch(/\btext-(xs|sub)\b/);
     const learn = Array.from(dialog.querySelectorAll('a')).find((a) => a.textContent?.includes('Learn more')) as HTMLElement;
     expect(learn.className).toMatch(/\bmin-h-11\b/);
   });

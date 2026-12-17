@@ -54,7 +54,12 @@ export interface SessionFacts {
   computedAt: string;
 }
 
-export type SessionFactsResult = { ok: true; facts: SessionFacts } | { ok: false; reason: 'no_prices' | 'thin'; covered: number; listed: number };
+/**
+ * `waiting`: names with a price whose newest close is still a session before this one, so their closes are still
+ * coming in. Beside the facts, not in them: the writer's facts contract is unchanged. Solo pins no read while any
+ * name is waiting (18 Dec).
+ */
+export type SessionFactsResult = { ok: true; facts: SessionFacts; waiting?: string[] } | { ok: false; reason: 'no_prices' | 'thin'; covered: number; listed: number };
 
 /** Below this share of the listed names on one session, there is no read (mirrors the worker's coverage rule). */
 export const MIN_COVERAGE = 0.6;
@@ -119,7 +124,8 @@ export function assembleFacts(computed: Array<{ name: ListedName; live: LiveSess
     .map((item) => rowFor(item.live, item.name.category))
     .sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
   if (rows.length / listed < MIN_COVERAGE) return { ok: false, reason: 'thin', covered: rows.length, listed };
-  return { ok: true, facts: { session, listed, rows, hash: hashRows(rows), computedAt } };
+  const waiting = live.filter((item) => sessionOf(item.live) < session).map((item) => item.name.symbol).sort();
+  return { ok: true, facts: { session, listed, rows, hash: hashRows(rows), computedAt }, ...(waiting.length ? { waiting } : {}) };
 }
 
 /** Compute every listed name's last completed session, a bounded number at a time, inside one deadline. */
