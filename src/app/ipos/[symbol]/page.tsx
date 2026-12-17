@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { SourceFavicon } from '@/components/SourceFavicon';
+import { Action, HeadlineFigure, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
 import { ipoCategoryLabel, ipoStatusClass, offerPriceLabel } from '@/lib/ipos';
@@ -62,23 +63,39 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           <p className="mt-3 max-w-3xl text-sm leading-6 text-ink-2">{ipo.description}</p>
         </section>
 
-        <section className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-          {[
-            ['Valuation', billions(ipo.valuationUsdM)],
-            ['Raised', billions(ipo.proceedsUsdM)],
-            ['Offer price', offerPriceLabel(ipo, formatCurrency)],
-            [ipo.currentPrice ? 'Current price' : 'Est. reference', formatCurrency(ref)],
-            ['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`],
-            // "not tracked" beats a bare dash: live-synced rows don't carry this column
-            // yet, and an unexplained '-' reads as "flat" rather than "missing".
-            ['First-day close', ipo.firstDayClosePct !== undefined ? formatSignedPercent(ipo.firstDayClosePct) : 'not tracked'],
-          ].map(([k, v]) => (
-            <div className="terminal-panel min-w-0 rounded-panel p-2.5 [overflow-wrap:anywhere]" key={k}>
-              <p className="text-xs font-medium text-ink-3">{k}</p>
-              <p className="mt-1 text-body font-semibold tabular-nums text-ink">{v}</p>
-            </div>
-          ))}
+        {/* The mockup's opened listing (explore-ipos.html): the return since listing, then the listing's own rows, then one way on. */}
+        <section className="terminal-panel rounded-panel p-4" aria-label="Since listing">
+          {ipo.returnSinceIpoPct !== undefined ? (
+            <HeadlineFigure
+              label="Since listing"
+              value={formatSignedPercent(ipo.returnSinceIpoPct)}
+              tone={ipo.returnSinceIpoPct > 0 ? 'up' : ipo.returnSinceIpoPct < 0 ? 'down' : 'flat'}
+              change={ipo.currentPrice ? `${formatCurrency(ipo.currentPrice)} now` : undefined}
+              note={`Listed ${ipo.ipoDate}${Number.isFinite(ipo.offerPrice) ? ` at ${offerPriceLabel(ipo, formatCurrency)}` : ''}`}
+            />
+          ) : (
+            <HeadlineFigure label="Since listing" value="Not tracked yet" note={`Listed ${ipo.ipoDate}`} />
+          )}
         </section>
+
+        <ListCard title="The listing">
+          <PlainRow name="Raised" value={billions(ipo.proceedsUsdM)} />
+          <PlainRow name="Value at listing" value={billions(ipo.valuationUsdM)} />
+          <PlainRow name="Offer price" value={offerPriceLabel(ipo, formatCurrency)} />
+          <PlainRow name={ipo.currentPrice ? 'Current price' : 'Est. reference'} value={formatCurrency(ref)} />
+          <PlainRow name="Shares offered" value={`${formatNumber(ipo.sharesOfferedM, 1)}M`} />
+          {/* "not tracked" beats a bare dash: live-synced rows don't carry this column yet, and an unexplained '-' reads as "flat" rather than "missing". */}
+          <PlainRow name="First-day close" value={ipo.firstDayClosePct !== undefined ? formatSignedPercent(ipo.firstDayClosePct) : 'not tracked'} />
+          <PlainRow name="Revenue growth" value={ipo.revenueGrowthPct !== undefined ? `${formatPercent(ipo.revenueGrowthPct)} a year` : 'not tracked'} />
+          <PlainRow name="Profit" value={ipo.profitable ? 'Profitable' : 'Not yet'} />
+          <PlainRow name="Exchange" value={ipo.exchange} />
+        </ListCard>
+
+        <Action wide href={`/tickers/${encodeURIComponent(ipo.symbol)}`}>
+          Open {ipo.symbol}
+        </Action>
+        <SourceLine source={source === 'sample' ? 'Finnhub IPO calendar · Figures are examples' : 'Finnhub IPO calendar'} />
+
 
         <section className="grid gap-3 xl:grid-cols-[1fr_1fr]">
           <div className="terminal-panel rounded-panel p-4">
