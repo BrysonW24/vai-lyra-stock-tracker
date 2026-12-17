@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Action } from '@/components/ScreenKit';
 import { ChevronDown, Info, FlaskConical, ArrowRight } from 'lucide-react';
 import type {
   EmergingWinnerQueue,
@@ -492,9 +493,20 @@ export function TrainedOnPanel({ demo }: { demo: boolean }) {
   );
 }
 
+/** Names shown before "Show all": the first screen is a short ranked list, not 40 open cards (uplift, mockup explore-emerging-winners). */
+const TOP = 6;
+
 export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
-  const surfaced = queue.queue.filter((r) => r.surfaced);
-  const blocked = queue.queue.filter((r) => !r.surfaced);
+  const ranked = [...queue.queue.filter((r) => r.surfaced), ...queue.queue.filter((r) => !r.surfaced)];
+  const [all, setAll] = useState(false);
+  // The names the risk gates held back come after every ranked name, so they show only when the whole list does:
+  // the heading then counts all of them, never just the few that fit.
+  const passed = ranked.filter((r) => r.surfaced).length;
+  // With nobody past the gates the held-back names are the whole list, so they show straight away.
+  const fits = all || ranked.length <= TOP || passed === 0;
+  const shown = fits ? ranked : ranked.filter((r) => r.surfaced).slice(0, TOP);
+  const surfaced = shown.filter((r) => r.surfaced);
+  const blocked = shown.filter((r) => !r.surfaced);
 
   return (
     <div className="mx-auto max-w-3xl pb-28 xl:pb-6">
@@ -522,8 +534,12 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
 
       <TrainedOnPanel demo={queue.demo} />
 
-      {surfaced.length === 0 && blocked.length === 0 && (
-        <p className="text-sm text-ink-3">No candidates in the current run.</p>
+      {ranked.length === 0 && <p className="text-sm text-ink-3">No candidates in the current run.</p>}
+      {ranked.length > 0 && passed === 0 && (
+        <div className="mb-3 text-sm text-ink-3">
+          <p>No name passed the risk gates in this run.</p>
+          <p>The {ranked.length === 1 ? 'name' : `${ranked.length} names`} held back {ranked.length === 1 ? 'is' : 'are'} below.</p>
+        </div>
       )}
 
       <div className="space-y-3">
@@ -543,6 +559,14 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
             ))}
           </div>
         </>
+      )}
+
+      {!fits && (
+        <div className="mt-3">
+          <Action quiet wide onClick={() => setAll(true)}>
+            Show all {ranked.length}
+          </Action>
+        </div>
       )}
 
       {queue.engine_version && (

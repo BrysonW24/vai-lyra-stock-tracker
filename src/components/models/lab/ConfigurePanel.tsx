@@ -168,7 +168,7 @@ export function ConfigurePanel({
               type="button"
               onClick={() => setAboutOpen((v) => !v)}
               aria-expanded={aboutOpen}
-              className="rounded-md border border-ink/10 bg-ink/[0.03] px-2 py-0.5 text-[10px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+              className="inline-flex min-h-11 items-center rounded-md border border-ink/10 bg-ink/[0.03] px-3 py-0.5 text-[10px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
             >
               Why this model?
             </button>
@@ -194,7 +194,7 @@ export function ConfigurePanel({
               {isEw ? 'Archetype / Vertical' : 'Sectors'}
             </span>
             {config.verticals.length ? (
-              <button type="button" onClick={() => onChange({ verticals: [] })} className="text-[10px] text-ink-3 hover:text-blue-info">
+              <button type="button" onClick={() => onChange({ verticals: [] })} className="-my-3 inline-flex min-h-11 min-w-11 items-center justify-center text-[10px] text-ink-3 hover:text-blue-info">
                 clear
               </button>
             ) : null}
@@ -211,7 +211,7 @@ export function ConfigurePanel({
                     type="button"
                     onClick={() => toggleVertical(v.label)}
                     aria-pressed={active}
-                    className={`rounded-full border px-2.5 py-1 text-[12px] transition-all duration-200 ${
+                    className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-[12px] transition-all duration-200 ${
                       active
                         ? 'border-blue-info/60 bg-blue-info/25 text-ink-title shadow-[0_0_12px_rgba(56,189,248,0.15)]'
                         : 'border-ink/12 bg-transparent text-ink-2 hover:border-ink/30 hover:text-ink-title'
@@ -304,7 +304,7 @@ export function ConfigurePanel({
                         onClick={() => onChange({ capBand: c.key })}
                         aria-pressed={active}
                         title={c.hint}
-                        className={`rounded-full border px-2.5 py-1 text-[12px] transition-all duration-200 ${
+                        className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-[12px] transition-all duration-200 ${
                           active
                             ? 'border-blue-info/60 bg-blue-info/25 text-ink-title'
                             : 'border-ink/12 bg-transparent text-ink-2 hover:border-ink/30'
@@ -327,7 +327,7 @@ export function ConfigurePanel({
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Focus domains</span>
                   {focus.length ? (
-                    <button type="button" onClick={() => onChange({ domainFocus: [] })} className="text-[10px] text-ink-3 hover:text-blue-info">
+                    <button type="button" onClick={() => onChange({ domainFocus: [] })} className="-my-3 inline-flex min-h-11 min-w-11 items-center justify-center text-[10px] text-ink-3 hover:text-blue-info">
                       clear
                     </button>
                   ) : null}
@@ -341,7 +341,7 @@ export function ConfigurePanel({
                         type="button"
                         onClick={() => toggleFocus(d.key)}
                         aria-pressed={active}
-                        className={`rounded-full border px-2.5 py-1 text-[12px] transition-all duration-200 ${
+                        className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-[12px] transition-all duration-200 ${
                           active
                             ? 'border-blue-info/60 bg-blue-info/25 text-ink-title'
                             : 'border-ink/12 bg-transparent text-ink-2 hover:border-ink/30'
@@ -459,7 +459,7 @@ function Collapsible({
 }) {
   return (
     <div className="rounded-xl border border-ink/10 bg-ink/[0.03]">
-      <button type="button" onClick={onToggle} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
+      <button type="button" onClick={onToggle} className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left">
         {icon}
         <span className="text-[13px] font-medium text-ink-title">{title}</span>
         {subtitle && !open ? <span className="min-w-0 flex-1 break-words text-[11px] text-ink-3">{subtitle}</span> : <span className="flex-1" />}
