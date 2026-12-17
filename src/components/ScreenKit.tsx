@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Search, User, type LucideIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { RowOpener } from '@/components/ScreenKitOpen';
@@ -759,7 +759,7 @@ export function GroupLabel({ children, id }: { children: string; id?: string }) 
  * A headline in a list, as ticker.html draws its news: up to two lines at 16px, its source and age
  * small below, and a chevron when it opens the story. The line under a row sits on the row itself.
  */
-export function HeadlineRow({ title, meta, href, symbol }: { title: string; meta?: string; href?: string; symbol?: string }) {
+export function HeadlineRow({ title, meta, href, symbol, external = false }: { title: string; meta?: ReactNode; href?: string; symbol?: string; /** The link leaves Lyra for the story's own site: it opens in a new tab and shows the arrow out. */ external?: boolean }) {
   const inside = (
     <>
       {symbol ? <TickerLogo symbol={symbol} size={36} drawn /> : null}
@@ -767,14 +767,18 @@ export function HeadlineRow({ title, meta, href, symbol }: { title: string; meta
         <span className="line-clamp-2 text-body font-semibold leading-[1.3] text-ink">{title}</span>
         {meta ? <span className="block truncate text-xs text-ink-3">{meta}</span> : null}
       </span>
-      {href ? <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : null}
+      {href ? (external ? <ArrowUpRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" /> : <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />) : null}
     </>
   );
   // The render's two-line row: 8px above and below; a one-line row keeps the 52px floor.
   const look = 'flex min-h-[52px] items-center gap-[12px] py-[8px]';
   return (
     <li className="border-b border-line last:border-b-0">
-      {href ? (
+      {href && external ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className={`${look} transition hover:bg-panel`}>
+          {inside}
+        </a>
+      ) : href ? (
         <Link href={href} className={`${look} transition hover:bg-panel`}>
           {inside}
         </Link>

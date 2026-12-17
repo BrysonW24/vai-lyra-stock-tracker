@@ -71,6 +71,8 @@ interface Reply {
   figuresOnly?: boolean;
   answeredBy?: string;
   action?: { type: string; symbol: string };
+  doStep?: { type: string; symbol: string; label: string };
+  goStep?: { label: string; href: string };
 }
 
 const ask = async (question: string, extra: Record<string, unknown> = {}): Promise<Reply> => {
@@ -167,6 +169,51 @@ describe('POST /api/ai/chat with the free pool', () => {
     mocks.answerWith.mockResolvedValue({ ok: true, text: 'ABCD, SEED, ZZZZZ, ABCD.', provider: 'groq', model: 'test', via: 'free_pool' });
     const reply = await ask('Tell me about ABCD.');
     expect(reply.rows).toEqual([{ symbol: 'ABCD', company: 'Real Co', score: 78 }]);
+  });
+
+  it('builds the Do and Go steps by code from the name the answer was about, never a buy and never a name it did not mention', async () => {
+    const live = { ...demoDashboardData.signals[0]!, symbol: 'ABCD', companyName: 'Real Co', sample: false, score: 78 };
+    mocks.data = { ...demoDashboardData, mode: 'solo', signals: [live], watchlist: [] };
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'ABCD scores 78 on the scan.', provider: 'groq', model: 'test', via: 'free_pool' });
+
+    const on = await ask('Tell me about ABCD.', { agentActions: true });
+    expect(on.doStep).toEqual({ type: 'add_watchlist', symbol: 'ABCD', label: 'Add ABCD to my watchlist' });
+    expect(on.goStep).toEqual({ label: 'Open ABCD', href: '/tickers/ABCD' });
+
+    // Actions off: nothing to confirm, so no Do step; Go still opens the page.
+    const off = await ask('Tell me about ABCD.');
+    expect(off.doStep).toBeUndefined();
+    expect(off.goStep?.href).toBe('/tickers/ABCD');
+
+    // Already watched (the device's list, sent with the book): no Do step.
+    const watched = await ask('Tell me about ABCD.', { agentActions: true, soloContext: { holdings: [], watchlist: [{ symbol: 'ABCD' }] } });
+    expect(watched.doStep).toBeUndefined();
+
+    // An answer that names no scored name gets neither.
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'The scan runs twice an hour.', provider: 'groq', model: 'test', via: 'free_pool' });
+    const none = await ask('How often does the scan run?', { agentActions: true });
+    expect(none.doStep).toBeUndefined();
+    expect(none.goStep).toBeUndefined();
+  });
+
+  it('gives a figures-only answer the same Do and Go steps when no model can answer', async () => {
+    const live = { ...demoDashboardData.signals[0]!, symbol: 'AMD', companyName: 'Advanced Micro Devices', sample: false, score: 78 };
+    mocks.data = { ...demoDashboardData, mode: 'solo', signals: [live], watchlist: [] };
+    mocks.poolAvailable = false;
+    try {
+      const on = await ask('How does the scan read AMD?', { agentActions: true });
+      expect(on).toMatchObject({ ok: true, figuresOnly: true });
+      expect(on.rows?.map(({ symbol }) => symbol)).toEqual(['AMD']);
+      expect(on.doStep).toEqual({ type: 'add_watchlist', symbol: 'AMD', label: 'Add AMD to my watchlist' });
+      expect(on.goStep).toEqual({ label: 'Open AMD', href: '/tickers/AMD' });
+
+      const off = await ask('How does the scan read AMD?');
+      expect(off.doStep).toBeUndefined();
+      expect(off.goStep?.href).toBe('/tickers/AMD');
+      expect(mocks.answerWith).not.toHaveBeenCalled();
+    } finally {
+      mocks.poolAvailable = true;
+    }
   });
 
   it('answers an anonymous reader from the pool and says who answered', async () => {
@@ -389,7 +436,9 @@ describe('POST /api/ai/chat with the free pool', () => {
 
     const asked = await ask('add NVDA to my watchlist', { agentActions: true });
     expect(asked.text).toBe('I can add NVDA to your watchlist. Confirm below and it is done - you can undo it.');
-    expect(asked.action).toEqual({ type: 'add_watchlist', symbol: 'NVDA' });
+    // The same offer, now carrying the card's name row (company and the scan's score).
+    expect(asked.action).toMatchObject({ type: 'add_watchlist', symbol: 'NVDA', company: 'Nvidia · AI infrastructure', score: 54 });
+    expect(Object.keys(asked.action ?? {}).sort()).toEqual(['company', 'score', 'symbol', 'type']);
 
     // The reader did not ask for it: the refusal stands, and no card is offered.
     const unasked = await ask('What is the score for NVDA?', { agentActions: true });
@@ -419,6 +468,16 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(reply.action).toBeUndefined();
     expect(reply.text).toContain("Your currency isn't set");
     expect(reply.link).toEqual({ href: '/onboarding?beat=capital&only=1', label: 'Set your currency' });
+  });
+
+  it('a buy declined for no currency offers only Set your currency, never a Do or Go for the scored name', async () => {
+    mocks.constraints = { baseCurrency: null };
+    expect((mocks.data as DashboardData).signals.some((signal) => signal.symbol === 'NVDA' && typeof signal.score === 'number')).toBe(true);
+    const reply = await ask('I bought 10 shares of NVDA at $180', { agentActions: true });
+    mocks.constraints = null;
+    expect(reply.link?.label).toBe('Set your currency');
+    expect(reply.goStep).toBeUndefined();
+    expect(reply.doStep).toBeUndefined();
   });
 
   it('puts the typed share count and price on the card, whatever the quote says', async () => {

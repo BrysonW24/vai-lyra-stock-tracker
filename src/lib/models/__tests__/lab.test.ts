@@ -147,6 +147,21 @@ describe('buildRun - EW family (Emerging Winner)', () => {
     expect(run.summary.reviewed).toBe(2);
   });
 
+  it('says "surfaced" is not a quality bar when weak names are listed (TCNO at 3)', () => {
+    const d = data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler'), ewr('TCNO', 3, 'Quantum Infrastructure', { stage_label: 'weak' })]) });
+    const run = buildRun(cfg, d);
+    expect(run.results.map((r) => r.symbol)).toEqual(['AIX', 'TCNO']);
+    expect(run.summary.notes?.join(' ')).toContain('1 of the 2 listed rate weak');
+    expect(run.summary.surfaced).toBe(2);
+    const strong = data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler')]) });
+    expect(buildRun(cfg, strong).summary.notes?.join(' ') ?? '').not.toContain('rate weak');
+  });
+
+  it('names the six steps in plain words, with no model codes', () => {
+    const run = buildRun(cfg, data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler')]) }));
+    expect(run.stages.map((s) => s.label)).toEqual(['Domain scores', 'Winner classifier', 'Past look-alikes', 'Type and ranking', 'Risk gates', 'Timing and network']);
+  });
+
   it('states the real-v1 training truth in the M2 stage, with the survivor-biased caveat', () => {
     const d = data({ ew: queue([ewr('AIX', 88, 'AI Infrastructure Enabler')]) });
     const run = buildRun(cfg, d);

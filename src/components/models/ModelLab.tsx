@@ -22,6 +22,7 @@ import {
 import { saveRun, newRunId } from '@/lib/models/lab-history';
 import type { DashboardData } from '@/types/scanner';
 import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
+import { sydneyDay } from '@/lib/models/lab-time';
 
 /**
  * Model Lab - the /models experience, as learn-model-lab.html draws it: the engine's state first,
@@ -204,7 +205,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
   // companies here; none means built, not switched on; a failed read says only that it could not be read.
   // It shows on the sub-pages too, as the old banner sat above every tab.
   const engineRan = !ew.demo && !ew.unavailable && !ew.empty;
-  const lastRun = ew.generated_at ? new Date(ew.generated_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+  const lastRun = ew.generated_at ? sydneyDay(ew.generated_at) : null;
   const notice = ew.unavailable ? (
     <Notice kind="caution" headline="The engine's runs could not be read" lines={[engineNote]} />
   ) : engineRan ? (

@@ -34,6 +34,7 @@ import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import type { EmergingWinnerResult, EWDomain } from '@/lib/emerging-winner/types';
 import { DomainRadar } from '@/components/models/lab/viz/DomainRadar';
 import { fmtCap } from '@/components/models/lab/viz/scale';
+import { sydneyDayTime } from '@/lib/models/lab-time';
 import { isKnown } from '@/lib/score-words';
 
 /**
@@ -203,9 +204,9 @@ export function ResultsView({
                   return (
                     <li key={r.symbol}>
                       {expanded ? (
-                        <CandidateCard result={r} rank={rank} focus={focus} />
+                        <CandidateCard result={r} rank={rank} focus={focus} sample={run?.summary.illustrative ?? false} />
                       ) : (
-                        <CollapsedRow result={r} rank={rank} onSelect={() => onSelectSymbol?.(r.symbol)} />
+                        <CollapsedRow result={r} rank={rank} sample={run?.summary.illustrative ?? false} onSelect={() => onSelectSymbol?.(r.symbol)} />
                       )}
                     </li>
                   );
@@ -358,7 +359,7 @@ function GhostDisabled({ icon, label, title }: { icon: React.ReactNode; label: s
   );
 }
 
-function CollapsedRow({ result, rank, onSelect }: { result: LabResult; rank: number; onSelect: () => void }) {
+function CollapsedRow({ result, rank, sample, onSelect }: { result: LabResult; rank: number; sample: boolean; onSelect: () => void }) {
   const r = result;
   return (
     <button
@@ -374,6 +375,7 @@ function CollapsedRow({ result, rank, onSelect }: { result: LabResult; rank: num
           {r.companyName !== r.symbol ? <span className="truncate text-[11px] text-ink-3">{r.companyName}</span> : null}
         </span>
         <span className="mt-0.5 flex flex-wrap gap-1">
+          {sample ? <TagPill>Sample</TagPill> : null}
           <TagPill>{r.group}</TagPill>
           {capTier(r.marketCap) ? <TagPill>{capTier(r.marketCap)}</TagPill> : null}
         </span>
@@ -396,7 +398,7 @@ function CollapsedRow({ result, rank, onSelect }: { result: LabResult; rank: num
   );
 }
 
-function CandidateCard({ result, rank, focus }: { result: LabResult; rank: number; focus: string[] }) {
+function CandidateCard({ result, rank, focus, sample }: { result: LabResult; rank: number; focus: string[]; sample: boolean }) {
   const [detailOpen, setDetailOpen] = useState(false);
   const r = result;
   const ew = r.ew;
@@ -427,6 +429,7 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
 
       {/* Tags */}
       <div className="mt-2 flex flex-wrap gap-1">
+        {sample ? <TagPill>Sample</TagPill> : null}
         <TagPill>{r.group}</TagPill>
         {tier ? <TagPill>{tier}</TagPill> : null}
         {r.marketCap != null ? <TagPill>{fmtCap(r.marketCap)}</TagPill> : null}
@@ -785,7 +788,7 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       <Section title="Provenance">
         <p className="text-[11px] leading-relaxed text-ink-3">{r.analogues.provenance}</p>
         <p className="mt-1 text-[10px] text-ink-dim">
-          {r.engine_version} · {Number.isNaN(new Date(r.generated_at).getTime()) ? r.generated_at : new Date(r.generated_at).toLocaleString()}
+          {r.engine_version} · {sydneyDayTime(r.generated_at)}
         </p>
         <Link href="/emerging-winners" className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
           Open the full card in Emerging Winners <ArrowRight size={12} />
