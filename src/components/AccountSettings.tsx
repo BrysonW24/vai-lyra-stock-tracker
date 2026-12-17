@@ -270,7 +270,10 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   // What the box shows. Signed in, it is the account's own currency (or none, until the reader picks one);
   // the device's copy never stands in for it. In Solo the device's copy is all there is.
   const deviceOnly = !isSupabaseConfigured() || signedIn === false;
-  const shownCurrency = deviceOnly || touched.current.has('baseCurrency') || /^[A-Z]{3}$/.test(savedCurrency) ? profile.baseCurrency : '';
+  // An AUD stored with no pick behind it may be the old default, so it shows as not set: picking AUD is then a
+  // real pick. Nothing is written until they pick; saving without touching it leaves the stored value as it is.
+  const unmarkedAud = deviceOnly && profile.baseCurrency === 'AUD' && !profile.baseCurrencyChosen;
+  const shownCurrency = unmarkedAud ? '' : deviceOnly || touched.current.has('baseCurrency') || /^[A-Z]{3}$/.test(savedCurrency) ? profile.baseCurrency : '';
 
   // Until the account has answered, "Not set" would be a claim nobody has checked.
   const currencyWord = savedCurrency === 'unreadable' ? 'Could not be read' : (isSupabaseConfigured() && signedIn === null) || savedCurrency === 'reading' ? 'Reading...' : 'Not set';
