@@ -139,7 +139,8 @@ async function readFilingRows(managerIds: string[], deadline: number): Promise<F
  * The roster with each manager's newest read filing, whether the read failed, and whether a database is connected at all.
  * A failed read is told apart from "nothing synced yet": the first is an error to show, the second falls back to the
  * hand-typed roster. One query for every manager, kept five minutes and shared by every page and the AI; a failure is
- * never kept, and a read that takes over eight seconds counts as failed.
+ * never kept (it is remembered for 15 seconds so an outage does not stall every page), and a read that outlasts its budget
+ * counts as failed: 3 seconds for a page (PAGE_READ_MS), 8 for the chat and the AI tools (CHAT_READ_MS).
  */
 export async function getInvestorsRead(budgetMs: number = PAGE_READ_MS): Promise<{ investors: Investor[]; failed: boolean; connected: boolean }> {
   const roster = getInvestors();

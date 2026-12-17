@@ -1,0 +1,9 @@
+{
+  "title": "Alert badge says it is checking; findings carry their day",
+  "highlights": [
+    "The header alert badge says Checking your alert settings while the first read is still going, and keeps the failure words for a read that really failed.",
+    "Each finding says the day it was found.",
+    "When a later finding on the same name replaces an earlier one of the same kind, the earlier one says it was replaced and when; findings of different kinds on one name stay as they are."
+  ],
+  "bump": "patch"
+}

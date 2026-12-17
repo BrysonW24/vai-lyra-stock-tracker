@@ -4,7 +4,7 @@
  * one button) and the reason prompt in an opened trade ("Why did you buy it?"). Undo's confirm and the
  * Log a trade sheet are covered in trade-log-undo-648.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
@@ -145,5 +145,20 @@ describe('the Trade log, as drawn', () => {
     fireEvent.click(submit);
     await screen.findByText(/Logged: bought 1 NVDA/);
     expect(loadLocalTradeLogs()).toHaveLength(1);
+  });
+
+  it('keeps the first undo\'s message for a double tap on Undo trade, never "Already undone."', async () => {
+    withRate(null);
+    render(<TradeLogView />);
+    await logBuy('1');
+    await screen.findByText(/Logged: bought 1 NVDA/);
+    const row = screen.getByRole('button', { name: /BUY NVDA/ }).closest('tr')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Undo' }));
+    const confirm = screen.getByRole('button', { name: 'Undo trade' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await screen.findByText(/Trade undone for NVDA/);
+    expect(screen.queryByText('Already undone.')).toBeNull();
+    expect(loadLocalTradeLogs()[0]!.status).toBe('undone');
   });
 });

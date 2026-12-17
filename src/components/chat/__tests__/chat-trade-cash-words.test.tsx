@@ -6,7 +6,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { loadLocalTradeLogs } from '@/lib/local-trades';
+import { addLocalTradeLog, loadLocalTradeLogs } from '@/lib/local-trades';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { parseTradeLogIntent } from '@/lib/trading/trade-intent';
 
@@ -54,7 +54,7 @@ async function confirmBuy(taps = 1) {
   fireEvent.click(screen.getByLabelText('Send'));
   const confirm = await screen.findByText('Confirm', { selector: 'button' });
   for (let t = 0; t < taps; t += 1) fireEvent.click(confirm);
-  return (await screen.findByText(/Recorded 10 shares at \$180\./)).textContent!.replace(/\s+/g, ' ');
+  return (await screen.findByText(/Recorded 10 shares at US\$180\./)).textContent!.replace(/\s+/g, ' ');
 }
 
 it('names the amount taken, the rate and its day', async () => {
@@ -85,4 +85,20 @@ it('says on undo that the cash was left alone once the saved cash changed curren
 it('logs one trade for a double tap on Confirm', async () => {
   await confirmBuy(2);
   expect(loadLocalTradeLogs()).toHaveLength(1);
+});
+
+it('keeps the logged line when an undo is refused, and says the refusal on its own', async () => {
+  await confirmBuy();
+  // A newer NVDA trade is logged after this card, so this card's trade cannot be undone first.
+  await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 0, shares: 1, price: 180 });
+  fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
+  const line = (await screen.findByText(/Undo NVDA trades in reverse order/)).textContent!.replace(/\s+/g, ' ');
+  expect(line).toContain('Took A$2,779.20 from your cash at 1.544 AUD per USD, the rate of Fri 17 Jul.');
+  expect(line).toContain('Recorded 10 shares at US$180.');
+});
+
+it('names the currency of the recorded price', async () => {
+  const line = await confirmBuy();
+  expect(line).toContain('Recorded 10 shares at US$180.');
+  expect(line).not.toMatch(/at \$180/);
 });

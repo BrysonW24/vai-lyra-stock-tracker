@@ -6,7 +6,7 @@ import { BookOpen } from 'lucide-react';
 import { Action, IconTile, Tag, TextAction } from '@/components/ScreenKit';
 import { ConfirmSheet, Sheet } from '@/components/ScreenKitForms';
 import { TickerLogo } from '@/components/TickerLogo';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { formatCurrency, formatNumber, formatSessionDay, formatShares } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
@@ -132,8 +132,13 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
     return () => window.removeEventListener(TRADES_CHANGED_EVENT, load);
   }, [load]);
 
+  // A ref, not busyId: a second tap before the re-render would still read busyId as empty, and its
+  // "Already undone." would replace the first undo's message.
+  const undoing = useRef(false);
   const undo = useCallback(
     async ({ id, symbol }: TradeLog) => {
+      if (undoing.current) return;
+      undoing.current = true;
       setBusyId(id);
       setReversed(null);
       setError(null);
@@ -163,6 +168,7 @@ export function TradeLogView({ solo = false, names = {} }: { solo?: boolean; nam
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Undo failed.');
       } finally {
+        undoing.current = false;
         setBusyId(null);
       }
     },
