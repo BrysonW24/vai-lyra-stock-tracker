@@ -7,6 +7,7 @@ import { pageGuide } from './prompts/page-guide';
  */
 
 import { validTimezone } from '@/lib/timezone';
+import { calendarNothingComing } from '@/lib/ai/calendar-facts';
 import { CATALYSTS, CATALYSTS_CURATED_AS_OF, daysUntil, deriveCatalystRadar, type Catalyst } from '@/lib/catalysts';
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
@@ -267,12 +268,27 @@ function usesItem(answer: string, item: Catalyst): boolean {
  */
 export function datedCatalystAnswer(text: string, context: string, catalysts: Catalyst[] = CATALYSTS): { text: string; noted: boolean; corrected: boolean } {
   const updated = /hand-kept catalyst list[^\n]*?last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(context)?.[1];
-  if (!updated) return { text, noted: false, corrected: false };
-  const truth = `Lyra's catalyst list is kept by hand and was last updated ${updated}, so it cannot show that nothing is coming.`;
-  // Put right in place, so the answer keeps its lines; the true sentence is said once.
-  const wrong = splitSentences(text).filter((sentence) => NOTHING_COMING.test(sentence));
-  const corrected = wrong.length > 0;
-  let out = wrong.reduce((rest, sentence, index) => rest.replace(sentence.trim(), index === 0 ? truth : ''), text).replace(/[ \t]{2,}/g, ' ').trim();
+  const listTruth = updated ? `Lyra's catalyst list is kept by hand and was last updated ${updated}, so it cannot show that nothing is coming.` : null;
+  // The stored calendar, when the model was given it, decides first: a sentence it makes true is left alone.
+  const fixes = splitSentences(text)
+    .filter((sentence) => NOTHING_COMING.test(sentence))
+    .flatMap((sentence) => {
+      const byCalendar = calendarNothingComing(sentence, context);
+      const truth = byCalendar === undefined ? listTruth : byCalendar;
+      return truth ? [{ sentence: sentence.trim(), truth }] : [];
+    });
+  const corrected = fixes.length > 0;
+  // Put right in place, so the answer keeps its lines; each true sentence is said once.
+  const said = new Set<string>();
+  let out = fixes
+    .reduce((rest, { sentence, truth }) => {
+      const first = !said.has(truth);
+      said.add(truth);
+      return rest.replace(sentence, first ? truth : '');
+    }, text)
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  if (!updated) return { text: out, noted: false, corrected };
   const listed = catalysts.filter((item) => context.includes(`- ${item.title} on `));
   const datedAlready = out.includes(updated) || /\bhand[- ]kept\b/i.test(out);
   const noted = !datedAlready && listed.some((item) => usesItem(out, item));
