@@ -1,9 +1,10 @@
 'use client';
 
-import { Action, ListCard, PlainRow } from '@/components/ScreenKit';
+import { Action, IconTile, ListCard, PlainRow, Tag } from '@/components/ScreenKit';
+import { Toggle } from '@/components/Toggle';
 import { ActRow } from '@/components/account/ActRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Check, ClipboardPaste, Database, Download, Eye, Trash2, UserRound, UserX } from 'lucide-react';
+import { BrainCircuit, Check, ChevronDown, ClipboardPaste, Database, Download, Eye, Trash2, UserRound, UserX } from 'lucide-react';
 import {
   CURRENCIES,
   DEFAULT_AI,
@@ -352,8 +353,8 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   }
 
   return (
-    // Data and privacy is a list screen, so it takes the Account hub's centred column.
-    <div className={section === 'data' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
+    // Data and privacy and AI are list screens, so they take the Account hub's centred column.
+    <div className={section === 'data' || section === 'ai' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
       <PageHeader title={sectionHeader.title}
         sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
@@ -453,35 +454,65 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
 
 
         {section === 'ai' && !canChangeAiSettings && (
-          <Panel icon={BrainCircuit} title="AI assistance" subtitle="">
-            {signedIn === null ? (
-              <p role="status" className="text-sm text-ink-2">Checking your sign-in…</p>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-sm text-ink-2">Sign in to change AI settings on this site.</p>
-                <Action href="/auth/login" wide>Sign in</Action>
-              </div>
-            )}
-          </Panel>
+          <ListCard title="AI assistance">
+            <li className="py-2.5">
+              {signedIn === null ? (
+                <p role="status" className="text-sm text-ink-2">Checking your sign-in…</p>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-ink-2">Sign in to change AI settings on this site.</p>
+                  <Action href="/auth/login" wide>Sign in</Action>
+                </div>
+              )}
+            </li>
+          </ListCard>
         )}
 
         {section === 'ai' && canChangeAiSettings && (
         <div id="ai-settings" className="scroll-mt-4">
-          <Panel
-            icon={BrainCircuit}
-            title="AI assistance"
-            subtitle={statusSettled ? aiHosting.panelSubtitle : ''}
-          >
-            <div className="space-y-2.5">
-              {statusSettled && (
-                <p className="text-xs leading-relaxed text-ink-2" data-testid="ai-plain-line">
-                  Lyra explains in plain English.{' '}
-                  {freeAnswers ? 'A key of your own is optional.' : effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+          {/* account-ai.html: who answers first, then the one real switch, then the own-key form
+              behind one row. The form stays in the page (a fold, not a sheet) so it is always there. */}
+          <ListCard title="AI assistance">
+            {statusSettled && (
+              <li className="flex items-start gap-3 border-b border-line py-2.5">
+                <IconTile icon={BrainCircuit} group="learn" row />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-medium text-ink" data-testid="ai-plain-line">
+                    <span className="block">Lyra explains in plain English.</span>
+                    <span className="block">
+                      {freeAnswers ? 'A key of your own is optional.' : effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">{aiHosting.panelSubtitle}</span>
+                </span>
+              </li>
+            )}
+
+            {/* The kit's switch row, with two muted lines where SwitchRow keeps one. */}
+            <li className="flex min-h-[52px] items-center gap-3 border-b border-line py-2">
+              <div className="min-w-0 flex-1 text-xs leading-snug text-ink-3">
+                <p className="text-body font-medium text-ink">AI actions (confirm-to-act)</p>
+                <p>
+                  When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one.
                 </p>
-              )}
-              <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
-                <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
-                <div className="mt-2.5 space-y-2.5">
+                {/* Undo is refused when the holding has since changed too much to put back (#1120). */}
+                <p>Lyra never changes your data on its own, and never trades.</p>
+                <p>{"You can undo what you confirm, unless you've since changed that holding too much to put it back."}</p>
+              </div>
+              <Toggle checked={agentActions} onChange={toggleAgentActions} label="AI actions (confirm-to-act)" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+            </li>
+
+            <li>
+              <details className="group" open={!effectiveHosted || undefined}>
+                <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3 py-2 [&::-webkit-details-marker]:hidden">
+                  <IconTile icon={KeyRound} group="desk" row />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-semibold leading-6 text-ink">Advanced</span>
+                    <span className="block text-xs text-ink-3">Choose a different AI or use your own key.</span>
+                  </span>
+                  <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 transition group-open:rotate-180" />
+                </summary>
+                <div className="space-y-2.5 pb-3">
               <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                 <div className="min-w-0">
                   <label className={labelClass} htmlFor="acct-provider">Model</label>
@@ -591,44 +622,30 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                     : `Your key stays in this browser and is only used for ${PROVIDER_META[ai.provider].label} requests - never committed or stored by Lyra.`}
               </p>
 
-              <label className="flex cursor-pointer items-start gap-2 rounded-cell border border-line bg-chrome p-2.5">
-                <input
-                  type="checkbox"
-                  checked={botInterest}
-                  onChange={(event) => toggleBotInterest(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-blue-focus"
-                />
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-[12px] font-semibold text-ink-title">Trading bot (paper)</span>
-                    <span className="rounded-full border border-pending/30 bg-blue-tint px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.1em] text-pending">Coming soon</span>
+              <div className="flex min-h-[52px] items-center gap-3 border-t border-line pt-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-body font-medium text-ink">Trading bot (paper)</span>
+                    <Tag>Coming soon</Tag>
                   </span>
-                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">
-                    {soloMode
-                      ? 'Remember this preference on this device. Solo does not submit it or enrol an account in a beta.'
-                      : 'Let Lyra paper-trade your portfolio behind an approval gate - never live. Tick to register interest and join the beta.'}
-                  </span>
+                  {soloMode ? (
+                    <>
+                      <span className="block text-xs leading-snug text-ink-3">Remember this preference on this device.</span>
+                      <span className="block text-xs leading-snug text-ink-3">Solo does not submit it or enrol an account in a beta.</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="block text-xs leading-snug text-ink-3">Let Lyra paper-trade your portfolio behind an approval gate - never live.</span>
+                      <span className="block text-xs leading-snug text-ink-3">Switch it on to register interest and join the beta.</span>
+                    </>
+                  )}
                 </span>
-              </label>
+                <Toggle checked={botInterest} onChange={toggleBotInterest} label="Trading bot (paper)" largeTarget onClassName="bg-blue" offClassName="bg-line-strong" />
+              </div>
                 </div>
               </details>
-
-              <label className="flex cursor-pointer items-start gap-2 rounded-cell border border-line bg-chrome p-2.5">
-                <input
-                  type="checkbox"
-                  checked={agentActions}
-                  onChange={(event) => toggleAgentActions(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-blue-focus"
-                />
-                <span className="min-w-0">
-                  <span className="text-[12px] font-semibold text-ink-title">AI actions (confirm-to-act)</span>
-                  <span className="mt-0.5 block text-xs leading-snug text-ink-3">
-                    When on, Lyra can <span className="text-ink-2">propose</span> reversible actions in chat - like adding a stock to your watchlist, portfolio, or trade log - and you confirm each one. Lyra never changes your data on its own, never trades, and every action can be undone.
-                  </span>
-                </span>
-              </label>
-            </div>
-          </Panel>
+            </li>
+          </ListCard>
         </div>
         )}
 
