@@ -31,14 +31,14 @@ const since = () => screen.getByText(/Since you saved it:/).textContent;
 describe('ResearchQueueView', () => {
   it('says the queue is empty before anything is saved', () => {
     render(<ResearchQueueView current={now} />);
-    expect(screen.getByText('Nothing saved yet')).toBeTruthy();
+    expect(screen.getByText('Nothing saved yet.')).toBeTruthy();
   });
 
   it('shows the score and price move since the name was saved', async () => {
     save('AAA');
     render(<ResearchQueueView current={now} />);
     await waitFor(() => expect(since()).toContain('price'));
-    expect(since()).toBe('Since you saved it: score +12 · +10.0% price');
+    expect(since()).toBe('Since you saved it: score +12 · price +10.0%');
   });
 
   it('shows no price words while the split history is still being read', () => {
@@ -59,9 +59,9 @@ describe('ResearchQueueView', () => {
     render(<ResearchQueueView current={now} />);
     await waitFor(() => expect(since()).toContain('not checked'));
     // Said in words, with no figure that might be a split.
-    expect(since()).toBe('Since you saved it: score +12 · price change not checked');
+    expect(since()).toBe('Since you saved it: score +12 · price not checked');
     expect(since()).not.toMatch(/%/);
-    expect(screen.getByText('price change not checked').getAttribute('title')).toMatch(/share-split history/);
+    expect(screen.getByText('price not checked').getAttribute('title')).toMatch(/share-split history/);
   });
 
   it('says n/a for a saved name that is not in the current scan', () => {
@@ -83,6 +83,6 @@ describe('ResearchQueueView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove AAA' }));
     expect(loadQueue()).toEqual([]);
-    expect(screen.getByText('Nothing saved yet')).toBeTruthy();
+    expect(screen.getByText('Nothing saved yet.')).toBeTruthy();
   });
 });
