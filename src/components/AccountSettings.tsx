@@ -398,22 +398,24 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
   }
 
   return (
-    // Data and privacy is a list screen, so it takes the Account hub's centred column.
-    <div className={section === 'data' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
+    // Data and privacy, and the Profile form, take the Account hub's centred column.
+    <div className={section === 'data' || section === 'profile' ? 'mx-auto max-w-xl space-y-2.5' : 'space-y-2.5'}>
       <PageHeader title={sectionHeader.title}
         sub={section !== 'ai' || (statusSettled && canChangeAiSettings) ? sectionHeader.subtitle : undefined} />
 
       <div className="space-y-2.5">
         {section === 'profile' && (
-        <Panel icon={UserRound} title="Profile" subtitle="Choose how you appear in Lyra.">
+        // account-profile.html: the form alone in one card, the page title above it, one primary button.
+        <section aria-label="Profile" className="terminal-panel rounded-panel p-4">
+          <p className="mb-3 text-sub text-ink-2">Choose how you appear in Lyra.</p>
           <div className="space-y-2.5">
             <div>
               <label className={labelClass}>Your icon</label>
-              <div className="mt-0.5 flex items-center gap-2.5">
+              <div className="mt-1 flex flex-col items-center gap-1.5 text-center">
                 {/* The circle IS the picker: a <label> wraps a real (transparent) input so a tap
                     natively focuses it and opens the device keyboard - no text box to type into.
                     A <label> is the most reliable keyboard trigger on iOS. */}
-                <label className="relative grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-2xl">
+                <label className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-panel text-3xl">
                   <span aria-hidden>{profile.avatarEmoji || '🦎'}</span>
                   <input
                     ref={emojiInputRef}
@@ -488,13 +490,13 @@ function PersonalSettings({ section }: { section: Exclude<SettingsSection, 'noti
                 </select>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="grid gap-1 pt-1">
               <Action block onClick={commitProfile}>Save profile</Action>
               <SavedTick show={profileSaved} />
             </div>
             {profileSaveError && <p role="alert" className="text-xs text-negative-soft">{profileSaveError}</p>}
           </div>
-        </Panel>
+        </section>
         )}
 
         {section === 'advanced' && (
