@@ -35,17 +35,29 @@ test('the Log a trade form keeps 44px boxes at 768px, where the touch tab bar st
 
 // Row 497 (#437): at tablet widths the 1,100px matches table made the whole /strategy-lab page slide
 // sideways (1,121px of page in a 760px window at 768). Measured: the page is no wider than the window.
-for (const width of [768, 820]) {
-  test(`/strategy-lab is no wider than the window at ${width}px`, async ({ page }) => {
+// The matches table sits inside a rule set, so the test opens the first one as a reader would (under
+// 1024px the list comes first; at 1280 it opens beside the list). 1280 added 2026-12-17: the fit there
+// had never been measured. The table's own box width is logged and annotated, not asserted.
+for (const width of [768, 820, 1280]) {
+  test(`/strategy-lab is no wider than the window at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1024 });
     await asReturningVisitor(page);
     await page.goto('/strategy-lab');
     await expect(page.locator('main')).toBeVisible();
-    await expect(page.locator('main table').first()).toBeVisible();
+    await page.getByRole('list', { name: 'Rule sets' }).getByRole('button').first().click();
+    const table = page.locator('main table').first();
+    await expect(table).toBeVisible();
     const { scroll, client } = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
     }));
+    const box = await table.evaluate((el) => {
+      const parent = el.parentElement as HTMLElement;
+      return { table: Math.round(el.getBoundingClientRect().width), boxScroll: parent.scrollWidth, boxClient: parent.clientWidth };
+    });
+    const note = `at ${width}px: table ${box.table}px, its box ${box.boxScroll}px of content in ${box.boxClient}px${box.boxScroll > box.boxClient ? ' (scrolls sideways)' : ''}`;
+    testInfo.annotations.push({ type: 'strategy-lab table box', description: note });
+    console.log(note);
     expect(scroll, `page is ${scroll}px wide in a ${client}px window`).toBeLessThanOrEqual(client);
   });
 }
