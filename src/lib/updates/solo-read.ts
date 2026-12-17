@@ -107,13 +107,21 @@ export function composeSoloRead(facts: SessionFacts): SoloRead {
 
 let working: Promise<SoloRead | null> | null = null;
 
+const keyFor = (session: string) => `solo-read:v3:${session}`;
+
+/** The read kept for `session` while it was the newest one, if there is one. */
+async function keptFor(session: string): Promise<SoloRead | null> {
+  const kept = await cacheGet<SoloRead | { failed: true } | { behind: SoloRead }>(keyFor(session));
+  return kept && !('failed' in kept) && !('behind' in kept) && kept.session === session && kept.view ? kept : null;
+}
+
 async function work(): Promise<SoloRead | null> {
   const session = await currentSession();
   if (!session) return null;
   // v2: the figures' wording changed (a flat band, the word "flat"). A read kept under v1 carries
   // the old count and would otherwise be shown until its session is replaced.
   // v3: the read carries its close setups for Ask Lyra (row 560); a v2 read has none.
-  const key = `solo-read:v3:${session}`;
+  const key = keyFor(session);
   const kept = await cacheGet<SoloRead | { failed: true } | { behind: SoloRead }>(key);
   // A kept read is only good if it is for the session it is kept under. One that is not (kept by an
   // older build, or written while prices were behind) is worked out again, not shown for days.
@@ -127,8 +135,13 @@ async function work(): Promise<SoloRead | null> {
   // because Yahoo had briefly served old bars for most names. A read the names did not agree on the
   // newest session for is shown (its date is on it) but asked again in minutes, never pinned.
   const current = read !== null && read.session === session;
-  await cacheSet(key, read === null ? { failed: true } : current ? read : { behind: read }, current ? TTL : RETRY_AFTER);
-  return read;
+  // A closed session's figures never change. While the newest session's closes are still coming in, a
+  // read worked out again for the session before counts only the names not yet on the newer one: on 18 Dec
+  // Wed 16 Dec read 62 names and 4 strong setups at 03:08, then 51 names and 3 at 09:28, SWKS gone, as
+  // Thursday's closes landed name by name. The read kept for that session when it was the newest is shown.
+  const shown = read !== null && !current ? ((await keptFor(read.session)) ?? read) : read;
+  await cacheSet(key, shown === null ? { failed: true } : current ? shown : { behind: shown }, current ? TTL : RETRY_AFTER);
+  return shown;
 }
 
 /** The read of the newest completed US session, or null when its prices cannot be read. */
