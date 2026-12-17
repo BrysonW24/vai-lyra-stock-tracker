@@ -13,6 +13,10 @@
 --   - log_buy_trade with no saved currency logs the trade, leaves the cash exactly as it is, records a
 --     cash_delta of 0 (so undo gives back nothing it did not take) and returns cashKept true with a
 --     reason the form can show. With a saved currency it behaves as 115 does.
+--   - undo_trade_log (built on 115's) gives cash back and says "The cash it took is back" only when the
+--     trade took cash. A trade logged with the cash left alone is undone with the cash untouched. Every
+--     other behaviour, the signature, security invoker, search_path and grants are 115's.
+--   - log_buy_trade asks for available cash only when the trade will take it.
 --   - Every reader of the column already treats null as "not set" (CurrencyNotSet, the AI context,
 --     /api/onboarding, goal_standing.py), so a null shows as not set, never as a guess.
 --
@@ -20,10 +24,15 @@
 -- NOT APPLIED: drafted for review. Idempotent: alter ... drop default, create or replace with the same
 -- signature and grants as 093/115.
 --
--- To reverse: alter table public.profiles alter column base_currency set default 'USD'; then re-run
--- 115's create or replace function public.log_buy_trade and its revoke/grant. Neither step touches a row.
+-- To reverse: alter table public.profiles alter column base_currency set default 'USD'; then re-run 115's
+-- create or replace of public.log_buy_trade and public.undo_trade_log with their revoke/grant lines. None of
+-- this touches a row. (Rows logged under 116 with cash_delta 0 then undo through 115's code, which gives back
+-- 0 and leaves an empty cash at 0; its "removed" note would wrongly say cash came back.)
 
+-- Nullable in every migration since 002; drop not null too, so no drift on the live table can make a new
+-- sign-up fail once the default is gone. Both are no-ops when already so.
 alter table public.profiles alter column base_currency drop default;
+alter table public.profiles alter column base_currency drop not null;
 
 create or replace function public.log_buy_trade(
   p_symbol text,
@@ -92,10 +101,6 @@ begin
     where user_id = v_user
     for update;
 
-  if v_cash is null then
-    raise exception 'Set available cash in onboarding before logging trades.';
-  end if;
-
   -- Base currency lives in profiles (profiles.id = auth user id), written only when the reader picks one.
   -- None saved is not read as US dollars: the cash is in a currency nobody named, so it is left alone.
   select nullif(upper(trim(coalesce(base_currency, ''))), '')
@@ -103,6 +108,11 @@ begin
     from public.profiles
     where id = v_user;
   v_cash_kept := v_base_currency is null;
+
+  -- Cash is needed only when the trade takes it. A trade that leaves it alone does not ask for it.
+  if v_cash is null and not v_cash_kept then
+    raise exception 'Set available cash in onboarding before logging trades.';
+  end if;
 
   -- Cross-currency guard: cash is held in the base currency; logging a trade priced in another
   -- currency would corrupt the cash pool + average cost. Reject clearly until FX conversion exists.
@@ -203,5 +213,184 @@ $$;
 revoke all on function public.log_buy_trade(text, numeric, numeric, numeric, text, text, text, numeric, date) from public, anon;
 grant execute on function public.log_buy_trade(text, numeric, numeric, numeric, text, text, text, numeric, date) to authenticated;
 
-revoke all on function public.log_buy_trade(text, numeric, numeric, numeric, text, text, text, numeric, date) from public, anon;
-grant execute on function public.log_buy_trade(text, numeric, numeric, numeric, text, text, text, numeric, date) to authenticated;
+create or replace function public.undo_trade_log(p_log_id uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_log record;
+  v_pos record;
+  v_current_cash numeric;
+  v_restored_cash numeric;
+  v_left numeric;
+  v_note text;
+  v_replaced boolean := false;
+  v_lot_found boolean;
+  v_why text;
+  -- 116: a trade logged with no currency saved took no cash (cash_delta 0), so undo gives none back and
+  -- does not say it did. Every other trade (cash_delta below 0) is undone exactly as 115 does.
+  v_cash_given boolean;
+begin
+  if v_user is null then
+    raise exception 'Sign in to undo trades.';
+  end if;
+
+  select *
+    into v_log
+    from public.user_trade_logs
+    where id = p_log_id
+      and user_id = v_user
+    for update;
+
+  if not found then
+    raise exception 'Trade log is not undoable.';
+  end if;
+
+  if v_log.status <> 'applied' then
+    raise exception 'Trade log is not undoable.';
+  end if;
+
+  if exists (
+    select 1
+      from public.user_trade_logs nl
+      where nl.user_id = v_user
+        and nl.symbol = v_log.symbol
+        and nl.status = 'applied'
+        and (nl.created_at > v_log.created_at or (nl.created_at = v_log.created_at and nl.id <> v_log.id and nl.id > v_log.id))
+  ) then
+    raise exception 'Undo trades in reverse order - there is a newer applied trade on % to undo first.', v_log.symbol;
+  end if;
+
+  select cash_available
+    into v_current_cash
+    from public.operator_profiles
+    where user_id = v_user
+    for update;
+
+  v_cash_given := v_log.cash_delta <> 0;
+  v_restored_cash := case when v_cash_given then round(coalesce(v_current_cash, 0) - v_log.cash_delta, 4) else v_current_cash end;
+
+  -- Nothing is derived for a row from before this migration: it has no after copy to check against.
+  if v_log.after_quantity is null then
+    raise exception 'This trade was logged before Lyra kept a copy of the holding, so Lyra can''t undo it here. Nothing was changed.';
+  end if;
+
+  -- The lot is read and changed under its row lock, so nothing can change it between the check and the write.
+  select id, quantity, average_buy_price, brokerage_fee, purchase_date, is_active
+    into v_pos
+    from public.portfolio_positions
+    where id = v_log.portfolio_position_id
+      and user_id = v_user
+    for update;
+  v_lot_found := found and v_pos.is_active;
+
+  if not v_lot_found then
+    -- The trade's lot is closed or gone. An import replaces lots, so an active lot of the symbol is the
+    -- reader's holding now: the changed rule applies to it. With two or more, Lyra cannot tell which.
+    if (select count(*) from public.portfolio_positions
+          where user_id = v_user and symbol = v_log.symbol and is_active = true) > 1 then
+      raise exception 'You hold % in more than one lot, so Lyra can''t tell which to take the shares off. Nothing was changed.', v_log.symbol;
+    end if;
+    select id, quantity, average_buy_price, brokerage_fee, purchase_date, is_active
+      into v_pos
+      from public.portfolio_positions
+      where user_id = v_user
+        and symbol = v_log.symbol
+        and is_active = true
+      order by created_at
+      limit 1
+      for update;
+    v_lot_found := found;
+    v_replaced := found;
+  end if;
+
+  if v_lot_found and v_pos.quantity is null then
+    raise exception 'Your % holding has no share count, so Lyra can''t undo this trade. Nothing was changed.', v_log.symbol;
+  end if;
+
+  if not v_lot_found then
+    -- Removed since: never brought back. The cash still comes back below, when the trade took any.
+    v_note := case when v_cash_given
+      then format('You removed %s after this trade, so Lyra did not bring it back. The cash it took is back in your available cash.', v_log.symbol)
+      else format('You removed %s after this trade, so Lyra did not bring it back.', v_log.symbol)
+    end;
+  elsif not v_replaced
+    and v_pos.quantity = v_log.after_quantity
+    and v_pos.average_buy_price is not distinct from v_log.after_average_buy_price
+    and coalesce(v_pos.brokerage_fee, 0) = coalesce(v_log.after_brokerage_fee, 0)
+    and v_pos.purchase_date is not distinct from v_log.after_purchase_date then
+    -- Every figure is still as the buy left it (notes do not count): put the figures back exactly, and
+    -- leave the reader's notes as they are.
+    if v_log.previous_quantity is null or v_log.previous_quantity <= 0 then
+      update public.portfolio_positions
+        set is_active = false,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
+    else
+      update public.portfolio_positions
+        set quantity = v_log.previous_quantity,
+            average_buy_price = v_log.previous_average_buy_price,
+            -- A lot with no fee before the buy (NULL) goes back to 0, not left carrying this buy's fee.
+            brokerage_fee = coalesce(v_log.previous_brokerage_fee, 0),
+            purchase_date = v_log.previous_purchase_date,
+            is_active = true,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
+    end if;
+  else
+    -- Changed or replaced since: only the trade's own shares come off, and the reader's average, fee,
+    -- day and notes stay. Fewer shares than the buy bought is refused; the exception changes nothing.
+    v_left := round(v_pos.quantity - v_log.quantity_delta, 6);
+    if v_left < 0 then
+      raise exception 'You now hold fewer % shares than this trade bought, so Lyra can''t undo it. Nothing was changed.', v_log.symbol;
+    end if;
+    v_why := case
+      when v_replaced then format('%s was replaced after this trade, so Lyra only took the trade''s shares off the holding that replaced it. Check its average cost.', v_log.symbol)
+      else format('You changed %s after this trade, so Lyra only took the trade''s shares off. Check its average cost.', v_log.symbol)
+    end;
+    if v_left = 0 then
+      update public.portfolio_positions
+        set is_active = false,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
+      v_note := v_why || format(' That left no %s shares, so Lyra removed %s.', v_log.symbol, v_log.symbol);
+    else
+      update public.portfolio_positions
+        set quantity = v_left,
+            updated_at = now()
+        where id = v_pos.id
+          and user_id = v_user;
+      v_note := v_why;
+    end if;
+  end if;
+
+  if v_cash_given then
+    update public.operator_profiles
+      set cash_available = v_restored_cash,
+          updated_at = now()
+      where user_id = v_user;
+  end if;
+
+  update public.user_trade_logs
+    set status = 'undone',
+        undone_at = now()
+    where id = v_log.id
+      and user_id = v_user;
+
+  return jsonb_build_object(
+    'id', v_log.id,
+    'symbol', v_log.symbol,
+    'cashAvailable', v_restored_cash,
+    'note', v_note
+  );
+end;
+$$;
+
+revoke all on function public.undo_trade_log(uuid) from public, anon;
+grant execute on function public.undo_trade_log(uuid) to authenticated;
