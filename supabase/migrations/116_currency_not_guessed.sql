@@ -6,8 +6,8 @@
 -- After this migration:
 --   - profiles.base_currency has no default. It has allowed null since 002, with no check constraint
 --     (live checked 18 Dec), so nothing else changes on it. A new account starts with none until the
---     reader picks one. The sign-up trigger (handle_new_user, 017/018) never named a currency, so it now leaves it empty with no
---     change of its own. The account API writes one only when one is sent (src/app/api/account).
+--     reader picks one. The sign-up trigger (handle_new_user, 017/018) never named a currency, so it now
+--     leaves it empty with no change of its own. The account API writes one only when one is sent.
 --   - log_buy_trade refuses a trade whose own currency is not given (p_currency now defaults to null; the
 --     trades route already refuses an unknown one before calling).
 --   - log_buy_trade refuses a trade when the account has no currency saved, as /api/trades already does
