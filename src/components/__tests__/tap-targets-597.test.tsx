@@ -5,7 +5,7 @@
  * controls and the links inside sentences reach 44px on a coarse pointer (TAP / TAP_INLINE); the skip
  * link is 44px when it shows; the CSV input on /portfolio is no longer a 1px box.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import tailwindConfig from '../../../tailwind.config';
@@ -80,6 +80,7 @@ describe('help buttons are 44px boxes', () => {
   it('/models: What does the ticker list do?', () => {
     const data = { signals: [], tickers: [], ew: DEMO_QUEUE, watchlist: [], portfolio: [], generatedFrom: 'demo' } as unknown as Parameters<typeof ConfigurePanel>[0]['data'];
     render(<ConfigurePanel config={RECOMMENDED_CONFIG} data={data} onChange={() => {}} onRun={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Universe/ }));
     hasAll(screen.getByRole('button', { name: 'What does the ticker list do?' }), 'h-11 w-11 -m-[15.5px]');
   });
 });
