@@ -30,7 +30,7 @@ export function PineExportButton({ symbol }: { symbol: string }) {
       onClick={onClick}
       title={`Copy ${symbol}'s Lyra strategy as a TradingView Pine script. Paste into Pine editor then Add to chart to backtest.`}
       className={[
-        'inline-flex min-h-[44px] items-center gap-1 rounded-cell border px-1.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition sm:min-h-0',
+        'inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded-cell border px-1.5 py-1 font-mono text-xs font-semibold uppercase tracking-[0.08em] transition',
         copied
           ? 'border-positive/50 bg-positive-tint text-positive'
           : 'border-line-strong bg-panel text-ink-3 hover:border-line-hair hover:text-ink',

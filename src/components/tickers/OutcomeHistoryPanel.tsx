@@ -17,14 +17,14 @@ export function OutcomeHistoryPanel({ signalType, signalStatus }: OutcomeHistory
 
   return (
     <section className="terminal-panel rounded-panel p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">Past similar setups</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Past similar setups</p>
       <p className="mt-2 text-sm leading-5 text-ink-2">
         How past &quot;{label}&quot; signals actually turned out - win rate and median and average return after 1, 5, 20 and 60 days - is measured from real labelled outcomes.
       </p>
       <Link href="/track-record" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent underline underline-offset-2">
         See the measured results
       </Link>
-      <p className="mt-3 text-[10px] text-ink-dim">Research data only. Past performance is not future results.</p>
+      <p className="mt-3 text-xs text-ink-dim">Research data only. Past performance is not future results.</p>
     </section>
   );
 }

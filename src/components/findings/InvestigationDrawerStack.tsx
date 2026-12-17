@@ -336,7 +336,7 @@ function EvidenceBody({ finding, evidenceId, onPush }: { finding: Finding; evide
               .map((id) => finding.entities.find((e) => e.id === id))
               .filter((e): e is NonNullable<typeof e> => Boolean(e))
               .map((e) => (
-                <button key={e.id} type="button" onClick={() => onPush({ type: drawerTypeForEntity(e.type), id: e.id, title: e.name })} className="rounded-cell bg-well px-2 py-0.5 text-xs text-blue-focus hover:underline">
+                <button key={e.id} type="button" onClick={() => onPush({ type: drawerTypeForEntity(e.type), id: e.id, title: e.name })} className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center rounded-cell bg-well px-2 py-0.5 text-xs text-blue-focus hover:underline">
                   {e.name}
                 </button>
               ))}
@@ -344,7 +344,7 @@ function EvidenceBody({ finding, evidenceId, onPush }: { finding: Finding; evide
         </Section>
       )}
       {ev.rawPayload && (
-        <button type="button" onClick={() => onPush({ type: 'source_record', id: ev.id, title: 'Source record' })} className="w-full rounded-cell border border-line px-2.5 py-1.5 text-xs text-ink-2 transition hover:border-line-strong">
+        <button type="button" onClick={() => onPush({ type: 'source_record', id: ev.id, title: 'Source record' })} className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 w-full rounded-cell border border-line px-2.5 py-1.5 text-xs text-ink-2 transition hover:border-line-strong">
           Open source record -&gt;
         </button>
       )}
@@ -377,7 +377,7 @@ function SourceRecordBody({ finding, evidenceId }: { finding: Finding; evidenceI
         <p className="text-xs leading-relaxed text-accent">{ev.whatItDoesNotProve}</p>
       </Section>
       {ev.sourceUrl && (
-        <a href={ev.sourceUrl} target="_blank" rel="noreferrer" className="block w-full rounded-cell border border-line px-2.5 py-1.5 text-center text-xs text-blue-focus transition hover:border-line-strong">
+        <a href={ev.sourceUrl} target="_blank" rel="noreferrer" className="flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 w-full items-center justify-center rounded-cell border border-line px-2.5 py-1.5 text-center text-xs text-blue-focus transition hover:border-line-strong">
           View original source -&gt;
         </a>
       )}
@@ -427,7 +427,7 @@ function EntityBody({ finding, entityId, onPush }: { finding: Finding; entityId:
                 key={ev.id}
                 type="button"
                 onClick={() => onPush({ type: 'evidence', id: ev.id, title: ev.sourceName })}
-                className="flex w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong"
+                className="flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong"
               >
                 <span className="min-w-0 truncate text-xs text-ink-title">{ev.sourceName}</span>
                 <span className={`shrink-0 text-xs uppercase ${confidenceTone[ev.confidence]}`}>{ev.confidence} -&gt;</span>
@@ -440,7 +440,7 @@ function EntityBody({ finding, entityId, onPush }: { finding: Finding; entityId:
         <Section title="Connected">
           <div className="space-y-1">
             {connections.map((c, i) => (
-              <button key={i} type="button" onClick={() => onPush({ type: drawerTypeForEntity(c.other.type), id: c.other.id, title: c.other.name })} className="flex w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong">
+              <button key={i} type="button" onClick={() => onPush({ type: drawerTypeForEntity(c.other.type), id: c.other.id, title: c.other.name })} className="flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong">
                 <span className="text-xs text-ink-title">{c.other.name}</span>
                 <span className="text-xs uppercase tracking-[0.08em] text-ink-3">{c.rel.replace(/_/g, ' ')} -&gt;</span>
               </button>
@@ -516,7 +516,7 @@ function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?:
             type="button"
             disabled={pending !== null}
             onClick={() => post({ state: st }, st)}
-            className={`rounded-cell border px-2 py-1 text-xs transition disabled:opacity-50 ${
+            className={`min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 rounded-cell border px-2 py-1 text-xs transition disabled:opacity-50 ${
               finding.state === st ? 'border-blue-focus text-ink' : 'border-line text-ink-2 hover:border-line-strong'
             }`}
           >
@@ -527,7 +527,7 @@ function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?:
           type="button"
           disabled={pending !== null}
           onClick={() => post({ dismiss: true }, 'dismiss')}
-          className="rounded-cell border border-negative/40 px-2 py-1 text-xs text-negative transition hover:border-negative/70 disabled:opacity-50"
+          className="min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 rounded-cell border border-negative/40 px-2 py-1 text-xs text-negative transition hover:border-negative/70 disabled:opacity-50"
         >
           {pending === 'dismiss' ? 'Saving...' : 'Dismiss as noise'}
         </button>
@@ -622,7 +622,7 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
                     key={ev.id}
                     type="button"
                     onClick={() => onPush({ type: 'evidence', id: ev.id, title: ev.sourceName })}
-                    className="flex w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong"
+                    className="flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 w-full items-center justify-between rounded-cell border border-line px-2 py-1 text-left transition hover:border-line-strong"
                   >
                     <span className="min-w-0 truncate text-xs text-ink-title">{ev.sourceName}</span>
                     <span className="shrink-0 text-xs uppercase text-ink-3">{ev.freshness} -&gt;</span>
