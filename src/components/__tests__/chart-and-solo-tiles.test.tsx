@@ -15,7 +15,7 @@ const sent = (el: HTMLElement) => JSON.parse(el.querySelector('script')?.textCon
 
 describe('the price chart', () => {
   it('opens without the drawing toolbar, and shows it when asked', async () => {
-    const { container } = render(<TradingViewChart symbol="NVDA" />);
+    const { container } = render(<TradingViewChart symbol="NVDA" exchange="NASDAQ" />);
     await waitFor(() => expect(sent(container).hide_side_toolbar).toBe(true));
     const button = screen.getByRole('button', { name: 'Drawing tools' });
     expect(button.getAttribute('aria-pressed')).toBe('false');
@@ -25,7 +25,7 @@ describe('the price chart', () => {
   });
 
   it('keeps the compact chart bare, with no toolbar button', async () => {
-    const { container } = render(<TradingViewChart symbol="NVDA" compact />);
+    const { container } = render(<TradingViewChart symbol="NVDA" exchange="NASDAQ" compact />);
     await waitFor(() => expect(sent(container).hide_side_toolbar).toBe(true));
     expect(screen.queryByRole('button', { name: 'Drawing tools' })).toBeNull();
   });

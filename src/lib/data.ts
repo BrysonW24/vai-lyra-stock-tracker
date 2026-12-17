@@ -208,6 +208,7 @@ function explanationFromPayload(payload: Record<string, unknown> | null, action:
 
 export function latestSignals(records: SignalRecord[], tickers: TickerSetting[]): SignalRow[] {
   const companies = new Map(tickers.map((ticker) => [ticker.symbol, ticker.companyName]));
+  const listings = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
   const seen = new Set<string>();
   const rows: SignalRow[] = [];
 
@@ -236,6 +237,9 @@ export function latestSignals(records: SignalRecord[], tickers: TickerSetting[])
     rows.push({
       symbol: record.symbol,
       companyName: companies.get(record.symbol) ?? record.symbol,
+      ...(listings.has(record.symbol)
+        ? { exchange: listings.get(record.symbol)!.exchange, tickerActive: listings.get(record.symbol)!.isActive }
+        : {}),
       score: scored ? Math.round(rawScore as number) : null,
       scoreDelta: scored ? knownDelta : null,
       status: record.signal_status,

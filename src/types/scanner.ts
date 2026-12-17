@@ -31,6 +31,10 @@ export interface ScoreBreakdown {
 export interface SignalRow {
   symbol: string;
   companyName: string;
+  /** The exchange Lyra holds for the name, as stored. Absent when the row was not built from the ticker list. */
+  exchange?: string | null;
+  /** False when the ticker list marks the name inactive. Absent when unknown. */
+  tickerActive?: boolean;
   /** null = the engine stored no score: say "no score yet", never 0. */
   score: number | null;
   /** null = nothing to compare with (a first scan, or no score): say "first scan", never "+0" or "flat". */
