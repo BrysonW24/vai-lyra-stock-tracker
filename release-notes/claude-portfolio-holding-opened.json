@@ -1,0 +1,9 @@
+{
+  "title": "An opened holding on Portfolio shows its money moves and its own trades",
+  "highlights": [
+    "Opening a holding shows what it made today and since you bought, in money as well as percent.",
+    "A Trades row lists the trades you logged in that holding, with undone ones marked, and links to the trade log.",
+    "Open SYM takes you to the name's page.",
+    "On Solo, Log a trade opens the trade sheet with the ticker already filled in."
+  ]
+}

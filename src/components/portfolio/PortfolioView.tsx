@@ -32,12 +32,15 @@ import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { Action, EmptyState, HeadlineFigure, KeyValueLine, RowActions, SourceLine, Tag, TextAction, TickerRow, kitLabelClass, type Fact, type FigureLine } from '@/components/ScreenKit';
 import { bookDayChange } from '@/components/simple/SimpleBook';
 import { useBookAlerts } from '@/components/watchlist/BookAlerts';
-import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
+import { OpeningRow, PageHeader, Sheet } from '@/components/ScreenKitForms';
 import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, FIXED_KEY_HEAD, FIXED_KEY_CELL, FIXED_ACTION_HEAD, FIXED_ACTION_CELL, type ShowFrom } from '@/components/tables/fit';
 import { TableHeading, sortedTableRows, useTableSort } from '@/components/tables/heading';
+import { HoldingTrades } from '@/components/portfolio/HoldingTrades';
+import { LogTradeForm } from '@/components/trades/LogTradeForm';
+import { useTradeLogs } from '@/components/trades/useTradeLogs';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
 // (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
@@ -216,6 +219,12 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
 
   const quotes = useSoloQuotes(data.signals, soloMode);
   const deviceCurrency = useDeviceCurrency(soloMode);
+  // The trade log, read once for every opened holding's Trades row.
+  const tradeRead = useTradeLogs(soloMode, bookRead && holdings.length > 0);
+  // Log a trade from an opened holding: the ticker it was opened for. Device only, as on /trades.
+  const [logFor, setLogFor] = useState<string | null>(null);
+  const [logSaving, setLogSaving] = useState(false);
+  const [loggedIn, setLoggedIn] = useState<string | null>(null);
   // Each row's second line: the company, then its industry group where the worker has one; never a guess.
   const { nameLines, companies } = useMemo(() => {
     const groups = groupsBySymbol(data.tickers ?? []);
@@ -370,6 +379,22 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
     return typeof move === 'number' && Number.isFinite(move) && move > -100 ? move : null;
   }
   const mood = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat';
+  /**
+   * The opened holding's money lines the row head does not carry: today's and since-bought moves in
+   * money as well as percent. Only what is known is drawn; a split still unclear draws neither.
+   */
+  function openedWorth(holding: PortfolioHolding, dayMove: number | null): [string, string][] {
+    const lines: [string, string][] = [];
+    if (holding.splitCheck || holding.splitUnclear) return lines;
+    const signed = (money: number, pct: number) => `${money < 0 ? '-' : '+'}${formatWholeCurrency(Math.abs(money), holding.currency)} (${formatSignedPercent(pct)})`;
+    if (dayMove !== null && Number.isFinite(holding.marketValue)) {
+      lines.push(['Today', signed(holding.marketValue - holding.marketValue / (1 + dayMove / 100), dayMove)]);
+    }
+    if (hasCost(holding) && Number.isFinite(holding.unrealisedPnl) && Number.isFinite(holding.unrealisedPnlPercent)) {
+      lines.push(['Since you bought', signed(holding.unrealisedPnl, holding.unrealisedPnlPercent)]);
+    }
+    return lines;
+  }
   const headline: FigureLine[] = [];
   const dayBasis = totals.length === 1 ? totals[0] : convertedTotal;
   if (dayBasis && holdings.every((holding) => sessionMove(holding) !== null)) {
@@ -676,6 +701,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                   const planLabel = hasPlan ? 'Edit plan' : planRead.state === 'ready' ? 'Add plan' : 'Your plan';
                   const paid = hasCost(holding) && !holding.splitUnclear ? costOf(holding) : Number.NaN;
                   const dayMove = sessionMove(holding);
+                  const worthLines = openedWorth(holding, dayMove);
                   const facts: Fact[] = [];
                   if (waitingFor(holding)) facts.push({ text: 'Reading price', tone: 'muted' });
                   else {
@@ -715,6 +741,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                       }
                       opened={
                         <>
+                          {worthLines.map(([label, value]) => <KeyValueLine key={label} label={label} value={value} />)}
                           <KeyValueLine label="You hold" value={`${formatQuantity(holding.quantity)}${hasCost(holding) ? ` at ${formatCurrency(holding.averagePrice, holding.currency)}` : ''}`} />
                           {Number.isFinite(paid) && <KeyValueLine label="Paid" value={formatWholeCurrency(paid, holding.currency)} />}
                           {Number.isFinite(holding.currentPrice) && (
@@ -725,8 +752,11 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                           {holding.splitNote && <p className="text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                           {words && <p data-cgt-words className="text-ink-3">{words}</p>}
                           {!holding.retired && holding.scanned === false && <p className="text-ink-3">priced, not scored</p>}
+                          <HoldingTrades symbol={holding.symbol} read={tradeRead} />
+                          <Action wide href={`/tickers/${holding.symbol}`}>Open {holding.symbol}</Action>
                           <RowActions>
                             <TextAction ariaLabel={`${planLabel} for ${holding.symbol}`} label={planLabel} onClick={() => openPlan(holding.symbol)} />
+                            {soloMode && <TextAction ariaLabel={`Log a trade in ${holding.symbol}`} label="Log a trade" onClick={() => setLogFor(holding.symbol)} />}
                             <TextAction href="/holdings" label="Edit" />
                             <TextAction label="Remove" ariaLabel={`Remove ${holding.symbol}`} danger disabled={removing === holding.symbol} onClick={() => handleRemove(holding)} />
                           </RowActions>
@@ -755,6 +785,27 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
           </ul>
         </section>
       </section>
+      {soloMode && (
+        <Sheet open={logFor !== null} title="Log a trade" onClose={() => { if (!logSaving) setLogFor(null); }}>
+          {logFor && (
+            <LogTradeForm
+              key={logFor}
+              symbol={logFor}
+              names={{ [logFor]: nameLines(logFor) ?? '' }}
+              onBusy={setLogSaving}
+              onLogged={() => {
+                setLoggedIn(logFor);
+                setLogFor(null);
+              }}
+            />
+          )}
+        </Sheet>
+      )}
+      {loggedIn && (
+        <p role="status" className="px-1 text-sm text-ink-2">
+          Trade logged in {loggedIn}, in your <Link href="/trades" className="text-blue-info underline underline-offset-2">trade log</Link>
+        </p>
+      )}
       {/* The plans are read here for every row's tag, and shown only for the holding a row asks about. */}
       {bookRead && holdings.length > 0 && (
         <div data-card="plans" hidden={!planFor || adding} className="space-y-2">
