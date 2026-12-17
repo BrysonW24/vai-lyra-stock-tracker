@@ -20,15 +20,16 @@ describe('a build with no database', () => {
     const scored = demoDashboardData.signals[0];
     const html = renderToStaticMarkup(<SettingsPanel data={{ ...demoDashboardData, mode: 'solo', signals: [scored] }} />);
     expect(html).not.toMatch(/stored in Supabase|>enabled</);
-    expect(html.match(/>daily</g)).toHaveLength(1);
-    expect(html).toContain('not scored');
+    // The scored names are the rows on open; the names not scored are one chip away.
+    expect(html.match(/>Daily</g)).toHaveLength(1);
+    expect(html).toContain('All ');
   });
 
   it('settings on a database keep the scan column', () => {
     const html = renderToStaticMarkup(<SettingsPanel data={{ ...demoDashboardData, mode: 'supabase' }} />);
     expect(html).toContain('worked out by Lyra');
     expect(html).not.toContain('Supabase');
-    expect(html).toContain('>scanned<');
+    expect(html).toContain('>Scanned<');
   });
 });
 
