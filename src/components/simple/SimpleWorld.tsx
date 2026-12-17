@@ -4,10 +4,18 @@ import { useEffect, useState } from 'react';
 import { Globe } from 'lucide-react';
 import { PlainRow, TextAction } from '@/components/ScreenKit';
 import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
-import { sydneyReadTime, worldRowLine, type WorldCard } from '@/lib/world/text';
+import { sydneyReadTime, worldRowLine, type RecordedWorldCard, type WorldCard, type WorldCardRow } from '@/lib/world/text';
 
-/** The four states the card tells apart: still asking, nothing stored, could not read, and the board. */
-export type WorldRead = { status: 'loading' } | { status: 'empty' } | { status: 'failed' } | { status: 'stored'; card: WorldCard };
+/**
+ * The states the card tells apart: still asking, nothing stored or recorded, could not read, the board
+ * as read, and (when no board is stored) each region's recorded close.
+ */
+export type WorldRead =
+  | { status: 'loading' }
+  | { status: 'empty' }
+  | { status: 'failed' }
+  | { status: 'stored'; card: WorldCard }
+  | { status: 'recorded'; card: RecordedWorldCard };
 
 /** The regions a stored board has, so the loading card holds the same height. */
 const PLACEHOLDER_ROWS = 4;
@@ -17,6 +25,10 @@ function isCard(value: unknown): value is WorldCard {
   if (!value || typeof value !== 'object') return false;
   const card = value as Partial<WorldCard>;
   return typeof card.asOf === 'string' && typeof card.freshUntil === 'string' && Array.isArray(card.rows);
+}
+
+function isRecordedCard(value: unknown): value is RecordedWorldCard {
+  return Boolean(value) && typeof value === 'object' && Array.isArray((value as Partial<RecordedWorldCard>).rows);
 }
 
 /**
@@ -43,6 +55,7 @@ export function HomeWorld() {
         if (controller.signal.aborted) return;
         if (body.ok === true && body.status === 'empty') setRead({ status: 'empty' });
         else if (body.ok === true && body.status === 'stored' && isCard(body.card)) setRead({ status: 'stored', card: body.card });
+        else if (body.ok === true && body.status === 'recorded' && isRecordedCard(body.card)) setRead({ status: 'recorded', card: body.card });
         else throw new Error('Unexpected world board answer');
       } catch {
         if (!controller.signal.aborted) setRead({ status: 'failed' });
@@ -70,8 +83,21 @@ export function HomeWorld() {
 
 const FOOT = '-mx-4 border-t border-line px-4 py-2 text-xs text-ink-3';
 
+function Rows({ rows, line }: { rows: WorldCardRow[]; line: (row: WorldCardRow) => string }) {
+  return rows.length === 0 ? (
+    <SimpleEmpty>The stored board has no market regions.</SimpleEmpty>
+  ) : (
+    <ul>
+      {rows.map((row) => (
+        <PlainRow key={row.region} name={row.label} value={row.change ?? undefined} tone={row.tone} second={line(row)} />
+      ))}
+    </ul>
+  );
+}
+
 export function SimpleWorld({ read, onRetry, nowMs }: { read: WorldRead; onRetry?: () => void; nowMs?: number }) {
   const stored = read.status === 'stored' ? read.card : null;
+  const recorded = read.status === 'recorded' ? read.card : null;
   const loading = read.status === 'loading';
   const now = nowMs ?? Date.now();
   return (
@@ -82,7 +108,7 @@ export function SimpleWorld({ read, onRetry, nowMs }: { read: WorldRead; onRetry
       sub="Daily closes from Yahoo"
       href="/updates"
       linkLabel="Open Updates"
-      rows={stored !== null || loading}
+      rows={stored !== null || recorded !== null || loading}
     >
       {loading ? (
         // The same rows and foot as the board, blank, so Home does not jump when it arrives.
@@ -105,29 +131,21 @@ export function SimpleWorld({ read, onRetry, nowMs }: { read: WorldRead; onRetry
           <p aria-hidden className={FOOT}>{' '}</p>
         </>
       ) : read.status === 'empty' ? (
-        <SimpleEmpty>No closes read yet.</SimpleEmpty>
+        <SimpleEmpty>No closes stored or recorded yet.</SimpleEmpty>
       ) : read.status === 'failed' ? (
         <div className="space-y-1">
           <SimpleEmpty>Could not read the stored world board.</SimpleEmpty>
           {onRetry ? <TextAction label="Try again" onClick={onRetry} /> : null}
         </div>
+      ) : recorded ? (
+        // Finished sessions only: each row says its own close day, and there is no read time to give.
+        <>
+          <Rows rows={recorded.rows} line={(row) => (row.index ? `${row.index} · ${row.day}` : row.day)} />
+          <p className={FOOT}>Recorded closes, each on its own day.</p>
+        </>
       ) : stored ? (
         <>
-          {stored.rows.length === 0 ? (
-            <SimpleEmpty>The stored board has no market regions.</SimpleEmpty>
-          ) : (
-            <ul>
-              {stored.rows.map((row) => (
-                <PlainRow
-                  key={row.region}
-                  name={row.label}
-                  value={row.change ?? undefined}
-                  tone={row.tone}
-                  second={worldRowLine(row, stored.freshUntil, now)}
-                />
-              ))}
-            </ul>
-          )}
+          <Rows rows={stored.rows} line={(row) => worldRowLine(row, stored.freshUntil, now)} />
           <p className={FOOT}>
             Board read <time dateTime={stored.asOf}>{sydneyReadTime(stored.asOf, now)}</time> Sydney time.
           </p>

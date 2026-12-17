@@ -5,6 +5,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
 import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
+import { kitLabelClass } from '@/components/ScreenKit';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 interface WatchlistBuilderProps {
@@ -41,7 +42,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
 
   return (
     <div data-setup-form className="space-y-3">
-      <p className="text-[11px] leading-snug text-ink-2">
+      <p className="text-xs leading-snug text-ink-2">
         Add the companies you want to watch closely - type any ticker (US or ASX) and we&apos;ll pull it live. Targets
         and signal rules can come later.
       </p>
@@ -50,7 +51,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
 
       {watchlist.length > 0 ? (
         <div className="space-y-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Watchlist ({watchlist.length})</p>
+          <p className={kitLabelClass}>Watchlist ({watchlist.length})</p>
           <div className="grid gap-1.5">
             {watchlist.map((item) => {
               const alerts = item.alertPcts ?? [];
@@ -70,7 +71,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                     <TickerLogo symbol={item.symbol} size={18} />
                     <p className="truncate font-mono text-[13px] font-semibold text-ink">
                       {displaySymbol(item.symbol)}
-                      {item.name && <span className="ml-1.5 font-sans text-[11px] font-normal text-ink-3">{item.name}</span>}
+                      {item.name && <span className="ml-1.5 font-sans text-xs font-normal text-ink-3">{item.name}</span>}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -84,7 +85,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                       type="button"
                       onClick={() => remove(item.symbol)}
                       aria-label={`Remove ${item.symbol}`}
-                      className="-m-2 p-2 text-ink-3 transition hover:text-negative"
+                      className="-m-2 grid h-11 w-11 place-items-center text-ink-3 transition hover:text-negative"
                     >
                       <X size={15} />
                     </button>
@@ -94,7 +95,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                 {/* Price-move alert thresholds */}
                 {canNotify && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">Notify</span>
+                    <span className={`mr-0.5 ${kitLabelClass}`}>Notify</span>
                     {DEFAULT_WATCHLIST_ALERT_PCTS.map((pct) => {
                       const active = alerts.includes(pct);
                       const up = pct >= 0;
@@ -103,7 +104,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                           key={pct}
                           type="button"
                           onClick={() => toggleAlert(pct)}
-                          className={`rounded-cell px-2 py-1 font-mono text-[11px] font-semibold tabular-nums transition ${
+                          className={`min-h-11 min-w-11 rounded-cell px-2 py-1 font-mono text-xs font-semibold tabular-nums transition ${
                             active
                               ? up
                                 ? 'border border-positive/40 bg-positive-tint text-positive'
@@ -119,7 +120,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                 )}
 
                 {canNotify && alerts.length > 0 && item.lastPrice != null && (
-                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px]">
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs">
                     <span className="text-ink-dim">Notify at</span>
                     {alerts.map((pct) => (
                       <span key={pct} className={pct >= 0 ? 'text-positive' : 'text-negative'}>
@@ -135,7 +136,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
           </div>
         </div>
       ) : (
-        <p className="text-[11px] text-ink-dim">No tickers yet - add a few you care about, or skip and add them later.</p>
+        <p className="text-xs text-ink-dim">No tickers yet - add a few you care about, or skip and add them later.</p>
       )}
 
       {!hideContinue && (

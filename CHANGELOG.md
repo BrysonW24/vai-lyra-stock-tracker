@@ -6,6 +6,114 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.498.0] - 2026-12-18
+
+Small text and taps: signal drawer, prime help, scan change, tips, lessons.
+
+### Changed
+
+- Text in the signal drawer, the prime setups help, the scan-change panel, the tip, the lesson carousel and the tile labels is now 12px or larger on every screen size, not only on phones.
+- The lesson carousel's Back, Next and slide dots are 44px to tap on a phone, and the dots drop to their own row so nothing overflows.
+
+## [0.497.2] - 2026-12-18
+
+The 28px buttons are really 28px with a mouse.
+
+### Changed
+
+- Small controls meant to be 28px tall with a mouse were painting at 26px. They are now 28px.
+- Touch sizes stay 44px.
+
+## [0.497.1] - 2026-12-18
+
+Plan fields on Portfolio are a full 44px on touch.
+
+### Changed
+
+- The text boxes and buttons in a holding's plan now reach 44px on a phone or a touch tablet.
+- With a mouse they stay compact at 28px.
+
+## [0.497.0] - 2026-12-18
+
+Explore: the side panels and source lines are easier to read and tap.
+
+### Changed
+
+- The panel that opens from a row, used on Awards, Calendar, Economy, IPOs, Smart money, Supply chain and Themes, has its line under the title at full size and a full-size close button on a laptop too.
+- The help panel on Themes and Supply chain shows its terms, definitions and note at full size, and Learn more is a full-size link.
+- Source lines under Explore cards are no longer in small print.
+
+## [0.496.0] - 2026-12-18
+
+Ask Lyra reads Lyra's calendar.
+
+### Changed
+
+- Ask Lyra answers what is coming up from Lyra's stored calendar for the next 14 days: your held and watched names first, then the scanned names, then market-wide dates.
+- Each event says where it came from and the day it was read.
+- If the calendar could not be read, Ask Lyra says so, and an empty calendar only ever means nothing is on it in those 14 days.
+
+## [0.495.0] - 2026-12-18
+
+Home: Recent setup changes and Events as short cards.
+
+### Changed
+
+- Recent setup changes lists the three names whose score moved most at the last scan, with the change in points; a failed read says so and shows nothing.
+- Events that could move a name lists the dated events in the next seven days for the scanned names, your own names first, read from the stored calendar. An unreadable calendar says so, and an empty week says nothing is on the calendar.
+- The Signals and Catalyst radar boards on Home are replaced by these two cards; the Full setup chips are no longer on Home's change list.
+
+## [0.494.2] - 2026-12-18
+
+Charts page text is easier to read on a phone.
+
+### Changed
+
+- Every label on the Portfolio charts - headings, the book line, sector shares, composition legend and the score factor cards - is now at least 12px.
+- The score factor bars keep their letters readable without clipping.
+
+## [0.494.1] - 2026-12-18
+
+Portfolio text and taps are big enough to read and press.
+
+### Changed
+
+- Small notes on Portfolio, the split note, the tax-discount badge, the dividend source lines and the price-read error, are now at least 12px on every screen.
+- The ticker link, the plan link and the trade-log link on Portfolio now have a full 44px tap on a phone, and 28px with a mouse.
+- Nothing else changes: every figure and word stays as it was.
+
+## [0.494.0] - 2026-12-18
+
+Home: Customise opens as a sheet, and works by keyboard.
+
+### Changed
+
+- On a phone Customise opens from the bottom of the screen; on a wider screen it sits down the right side with Home in view, so you see cards move as you change them.
+- Moving, removing or adding a card keeps your place: focus stays on the card you moved, or goes to the next one.
+- Up and down are quiet buttons; remove and add are boxed, so they read as the action.
+- Opening and closing Customise never changes your saved layout.
+
+## [0.493.0] - 2026-12-18
+
+Ask Lyra dates its catalyst list.
+
+### Changed
+
+- Ask Lyra is told its list of upcoming catalysts is kept by hand, when it was last updated and how old that is, and each event carries its own date.
+- An answer that uses an event from that list says where it came from.
+- When nothing on the list is dated ahead, Ask Lyra says the list has not been updated, never that nothing is coming.
+
+## [0.492.0] - 2026-12-18
+
+Home: Evening briefing, a card you can add.
+
+### Changed
+
+- Evening briefing shows the first headlines of the latest briefing, each checked against its source, with when it was published in Sydney time.
+- It is off until you add it in Customise, and only asks for the briefing while it is on your Home.
+- It shows the briefing Lyra already keeps; it writes nothing and sends nothing.
+- When the briefing cannot be read it says so and offers Try again, rather than looking empty.
+
 ## [0.491.0] - 2026-12-18
 
 Home: World markets, a card you can add.
@@ -7360,7 +7468,18 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.491.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.498.0...HEAD
+[0.498.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.497.2...v0.498.0
+[0.497.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.497.1...v0.497.2
+[0.497.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.497.0...v0.497.1
+[0.497.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.496.0...v0.497.0
+[0.496.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.495.0...v0.496.0
+[0.495.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.494.2...v0.495.0
+[0.494.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.494.1...v0.494.2
+[0.494.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.494.0...v0.494.1
+[0.494.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.493.0...v0.494.0
+[0.493.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.492.0...v0.493.0
+[0.492.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.491.0...v0.492.0
 [0.491.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.490.0...v0.491.0
 [0.490.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.489.1...v0.490.0
 [0.489.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.489.0...v0.489.1

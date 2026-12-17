@@ -130,3 +130,53 @@ export function isCurrent(instrument: WorldInstrument, latest: string, nowMs: nu
   }
   return latest === day.toISOString().slice(0, 10);
 }
+
+/** What a read of recorded closes found: none configured (Solo has no database), a failed read, or the series. */
+export type RecordedCloses = { status: 'unconfigured' } | { status: 'failed' } | { status: 'ok'; series: Map<string, StoredSeries> };
+
+/** Two weeks of calendar days: at least two recorded sessions for every market, holidays included. */
+const RECORDED_WINDOW_DAYS = 14;
+
+let recordedMemo: { at: number; key: string; series: Map<string, StoredSeries> } | null = null;
+
+export function resetRecordedClosesForTests(): void {
+  recordedMemo = null;
+}
+
+/**
+ * The last fortnight of recorded closes for a few symbols (Home's World markets card asks for each
+ * region's indices), in one small read. Unlike readStoredSessions it says when the read failed, so
+ * the card can say "could not be read" rather than "nothing recorded". Read-only: it never asks the
+ * live source and never writes. A good read is kept for fifteen minutes per server instance.
+ */
+export async function readRecordedCloses(
+  symbols: readonly string[],
+  nowMs: number = Date.now(),
+  fetchImpl: typeof fetch = fetch,
+  url: string | undefined = env.NEXT_PUBLIC_SUPABASE_URL,
+  key: string | undefined = env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+): Promise<RecordedCloses> {
+  if (!url || !key) return { status: 'unconfigured' };
+  const memoKey = symbols.join(',');
+  if (recordedMemo && recordedMemo.key === memoKey && nowMs - recordedMemo.at >= 0 && nowMs - recordedMemo.at < MEMO_MS) {
+    return { status: 'ok', series: recordedMemo.series };
+  }
+  const since = new Date(nowMs - RECORDED_WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const list = encodeURIComponent(`(${symbols.map((symbol) => `"${symbol}"`).join(',')})`);
+  const query = `select=symbol,session_date,close&symbol=in.${list}&session_date=gte.${since}&order=symbol,session_date&limit=${PAGE}`;
+  try {
+    const res = await fetchImpl(`${url}/rest/v1/world_sessions?${query}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) return { status: 'failed' };
+    const rows = (await res.json()) as unknown;
+    if (!Array.isArray(rows)) return { status: 'failed' };
+    const series = toSeries(rows as Row[]);
+    recordedMemo = { at: nowMs, key: memoKey, series };
+    return { status: 'ok', series };
+  } catch {
+    return { status: 'failed' };
+  }
+}
