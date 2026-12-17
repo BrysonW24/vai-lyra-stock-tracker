@@ -16,6 +16,7 @@ import { ThemeRadar } from '@/components/themes/ThemeRadar';
 import { demoDashboardData } from '@/lib/demo-data';
 import { MATURITY_TONE, getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+import { knownScores } from '@/lib/score-words';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => '/themes', useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/link', () => ({
@@ -98,7 +99,7 @@ function worstRatio(el: Element, theme: Theme): number {
   );
 }
 
-const momentum = Object.fromEntries(demoDashboardData.signals.map((s) => [s.symbol, s.score]));
+const momentum = knownScores(demoDashboardData.signals);
 const TONES = Object.entries(MATURITY_TONE);
 
 /** The maturity pills a render shows, each with the maturity its colours belong to. */

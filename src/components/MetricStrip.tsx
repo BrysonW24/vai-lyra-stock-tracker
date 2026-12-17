@@ -14,6 +14,7 @@ import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabas
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
+import { changeText, isKnown, NO_SCORE_YET, scorePhrase } from '@/lib/score-words';
 
 interface MetricStripProps {
   data: DashboardData;
@@ -92,10 +93,12 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const closingCount = closing.closingInTotal;
   const invalidations = data.signals.filter((s) => s.status === 'invalidated' || s.status === 'weakening').length;
 
-  const bySignal = [...data.signals].sort((a, b) => b.score - a.score);
+  // Only a name with a score can be the best setup, and only a name with a change can be the worst:
+  // a missing score is never a 0, and a first scan is never "+0".
+  const bySignal = data.signals.flatMap((s) => (isKnown(s.score) ? [{ ...s, score: s.score }] : [])).sort((a, b) => b.score - a.score);
   const bestSetup = bySignal[0];
   const runnerUp = bySignal[1];
-  const byDelta = [...data.signals].sort((a, b) => a.scoreDelta - b.scoreDelta);
+  const byDelta = data.signals.flatMap((s) => (isKnown(s.score) && isKnown(s.scoreDelta) ? [{ ...s, scoreDelta: s.scoreDelta }] : [])).sort((a, b) => a.scoreDelta - b.scoreDelta);
   const highestRisk = byDelta[0];
   const secondRisk = byDelta[1];
 
@@ -146,11 +149,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
         { label: 'Strong', value: strong.toString(), detail: `${closingCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
         // "Top riser" only for a name whose score is really rising; a closing-in name that is not rising yet is said as that.
         nearTrigger
-          ? nearTrigger.scoreDelta > 0
-            ? { label: 'Top riser', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
-            : { label: 'Closing in', value: nearTrigger.symbol, detail: `score ${nearTrigger.score}, not rising yet`, tone: 'text-accent' }
+          ? isKnown(nearTrigger.scoreDelta) && nearTrigger.scoreDelta > 0
+            ? { label: 'Top riser', value: nearTrigger.symbol, detail: scorePhrase(nearTrigger.score, nearTrigger.scoreDelta), tone: 'text-accent' }
+            : { label: 'Closing in', value: nearTrigger.symbol, detail: isKnown(nearTrigger.score) ? `score ${nearTrigger.score}, not rising yet` : NO_SCORE_YET, tone: 'text-accent' }
           : { label: 'Top riser', value: '-', detail: 'None rising', tone: 'text-ink-3' },
-        { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${formatSignedNumber(highestRisk.scoreDelta, 0)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
+        { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${changeText(highestRisk.scoreDelta, highestRisk.score)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
       ],
     },
     {
@@ -176,7 +179,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: Radar,
       faces: [
         bestSetup
-          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${stateLabel(bestSetup.actionState, direct)} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
+          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${stateLabel(bestSetup.actionState, direct)} ${changeText(bestSetup.scoreDelta, bestSetup.score)}`, tone: 'text-accent' }
           : { label: 'Setup', value: 'N/A', detail: 'No signal', tone: 'text-ink-3' },
         bestSetup
           ? { label: 'Read', value: `RSI ${formatNumber(bestSetup.rsi, 0)}`, detail: `hist ${formatSignedNumber(bestSetup.macdHistogram, 2)}`, tone: 'text-blue-info' }
@@ -191,13 +194,13 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: TrendingDown,
       faces: [
         highestRisk
-          ? { label: 'Worst', value: highestRisk.symbol, detail: `${highestRisk.status.replaceAll('_', ' ')} ${formatSignedNumber(highestRisk.scoreDelta, 0)}`, tone: highestRisk.scoreDelta < 0 ? 'text-negative' : 'text-ink-3' }
+          ? { label: 'Worst', value: highestRisk.symbol, detail: `${highestRisk.status.replaceAll('_', ' ')} ${changeText(highestRisk.scoreDelta, highestRisk.score)}`, tone: highestRisk.scoreDelta < 0 ? 'text-negative' : 'text-ink-3' }
           : { label: 'Worst', value: 'N/A', detail: 'No risk', tone: 'text-ink-3' },
         highestRisk
           ? { label: 'Read', value: `RSI ${formatNumber(highestRisk.rsi, 0)}`, detail: `hist Δ ${formatSignedNumber(highestRisk.histDelta, 2)}`, tone: 'text-negative-soft' }
           : { label: 'Read', value: '-', detail: 'No risk', tone: 'text-ink-3' },
         secondRisk
-          ? { label: 'Watch', value: secondRisk.symbol, detail: `${secondRisk.status.replaceAll('_', ' ')} ${formatSignedNumber(secondRisk.scoreDelta, 0)}`, tone: 'text-ink-2' }
+          ? { label: 'Watch', value: secondRisk.symbol, detail: `${secondRisk.status.replaceAll('_', ' ')} ${changeText(secondRisk.scoreDelta, secondRisk.score)}`, tone: 'text-ink-2' }
           : { label: 'Watch', value: '-', detail: 'Nothing', tone: 'text-ink-3' },
       ],
     },

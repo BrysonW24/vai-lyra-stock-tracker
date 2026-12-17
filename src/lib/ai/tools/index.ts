@@ -18,6 +18,7 @@ import { CHAT_READ_MS, getFundMovesRead } from '@/lib/investor-filings';
 import { fundStatusWords } from '@/lib/world-radar';
 import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
+import { byScoreDesc, changeText, isKnown, knownScores, NO_SCORE_YET } from '@/lib/score-words';
 
 /** Matches the agent registry's evidenceItemSchema: { id, text }. */
 export interface EvidenceItem {
@@ -76,11 +77,13 @@ export async function readSignals(symbol?: string) {
   const data = await getDashboardData();
   const signals = symbol
     ? data.signals.filter((s) => s.symbol === symbol.toUpperCase())
-    : [...data.signals].sort((a, b) => b.score - a.score).slice(0, 10);
+    : [...data.signals].sort(byScoreDesc).slice(0, 10);
+  // Words, never a bare null: a model reads null as anything it likes (0, flat, missing). These are the
+  // same words chat's context grounds on.
   return signals.map((s) => ({
     symbol: s.symbol,
-    score: s.score,
-    scoreDelta: s.scoreDelta,
+    score: isKnown(s.score) ? s.score : NO_SCORE_YET,
+    scoreChange: changeText(s.scoreDelta, s.score),
     rsi: Math.round(s.rsi),
     macdState: s.macdState,
     volumeRatio: Number(s.volumeRatio.toFixed(2)),
@@ -101,7 +104,7 @@ export async function readSignals(symbol?: string) {
  */
 export async function readConvergence(limit = 6, minKinds = 2) {
   const data = await getDashboardData();
-  const momentumBySymbol = Object.fromEntries(data.signals.map((s) => [s.symbol, s.score]));
+  const momentumBySymbol = knownScores(data.signals);
   const funds = await getFundMovesRead(CHAT_READ_MS);
   const intel = buildSignalIntelligence(momentumBySymbol, undefined, funds.moves);
   const top = topConvergence(intel, limit, minKinds);
@@ -218,7 +221,11 @@ export async function readTradePlan(args: {
   const company = getThemeCompanies().find((c) => c.symbol.toUpperCase() === symbol);
   const funds = await getFundMovesRead(CHAT_READ_MS);
   const liquidity = company?.liquidity;
-  const lifecycleStage = company ? stageFor(company, backingFor(company.symbol, undefined, funds.moves), sig?.score ?? 50) : undefined;
+  // The stage reads the score as momentum. No score means no score: nothing stands in for it (a 50
+  // would place the name as if it had a middling one), so the stage is left out and that is said.
+  const score = sig?.score;
+  const lifecycleStage = company && isKnown(score) ? stageFor(company, backingFor(company.symbol, undefined, funds.moves), score) : undefined;
+  const missingScore = company && !isKnown(score) ? `${symbol} has no score yet, so its lifecycle stage was not worked out and is left out of the plan.` : null;
 
   const dist = sig ? getOutcomeDistribution('momentum_recovery_v1', String(sig.status)) : null;
   const outcome = expectancyFromOutcome(dist);
@@ -262,6 +269,7 @@ export async function readTradePlan(args: {
   return {
     hasPlan: true,
     ...(noFunds ? { fundFilings: `${noFunds}, so the lifecycle stage may leave out fund backing (unknown, not absent)` } : {}),
+    ...(missingScore ? { missing: missingScore } : {}),
     // The text below already says "not enough history yet"; the object must not carry the number.
     plan: withMeasuredExpectancyOnly(plan),
     currency: baseCurrency,

@@ -23,6 +23,161 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.458.0',
+    date: '2026-12-17',
+    title: 'Home says when nothing is on it',
+    highlights: [
+      'Take every widget off Home and it shows "Nothing is on Home." with an Add a widget button that opens Customise.',
+      'With every widget on Home, Customise keeps its Add a widget heading and says "Everything is on Home."',
+    ],
+  },
+  {
+    version: '0.457.0',
+    date: '2026-12-17',
+    title: 'Time on Lyra counts only time you are reading',
+    highlights: [
+      'Time while the tab is hidden no longer counts, and the clock starts again when you come back.',
+      'Time stops counting two minutes after your last tap, key or scroll, so a tab left open does not add up.',
+      'Thirty minutes away starts a new session, so one long-open tab is no longer one long session.',
+      'Your activity keeps your earlier counts, and says times before the change may be too long.',
+    ],
+  },
+  {
+    version: '0.456.1',
+    date: '2026-12-17',
+    title: 'A holding without a saved currency is read from its listing',
+    highlights: [
+      'A holding saved with no currency now takes the one its listing implies - an ASX name is Australian dollars - rather than being counted as US dollars.',
+      'The price under the watch-rule box names the quote\'s own currency, and shows a plain number when Lyra cannot tell.',
+    ],
+  },
+  {
+    version: '0.456.0',
+    date: '2026-12-17',
+    title: 'New listings on a phone: no old calendar card header, sector in the Sort sheet',
+    highlights: [
+      'On a phone the old \'IPO calendar\' card heading, the dash note and the sector menu are gone from the list; the sector choice sits in the Sort sheet with the sort order.',
+      'The table at desktop width is unchanged.',
+    ],
+  },
+  {
+    version: '0.455.0',
+    date: '2026-12-17',
+    title: 'A missing score or a first scan is never shown as 0 or +0',
+    highlights: [
+      'A name with no score yet says "no score yet" on Home, the radar, the ticker page, holdings, watchlist and charts, instead of a 0.',
+      'A first scan says "first scan" instead of "+0" or "flat", and a real no-change says "no change".',
+      'Sorting by score change puts first scans after every real rise and fall, and names with no score go last when sorting by score.',
+      'What the AI copilot is told about your holdings, watchlist and the top names uses the same words, so it no longer reads a first scan as "+0". Its signal and trade-plan tools say the same.',
+      'The strategy once called Earnings Caution is now called High score, flat momentum, which is what it checks: Lyra has no earnings dates for these names.',
+      'On Solo, a name opened on Today\'s scan says its score changed since the previous trading day, since Solo reads daily prices and keeps no scan. A sample name gives no change at all.',
+      'The paper bot stops at a name with no score yet and says why, without asking the AI. A trade plan for one leaves out its lifecycle stage and says the score is missing, rather than assuming a middling score.',
+      'A watchlist name with no score never meets its score rule. WhatsApp alerts say the change is not known instead of "+0".',
+    ],
+  },
+  {
+    version: '0.454.0',
+    date: '2026-12-17',
+    title: 'The trade form names the currency and says what comes off your saved cash before you log',
+    highlights: [
+      'On the Trade log\'s form, the price says which currency the name trades in, such as US dollars (US$) for AMD.',
+      'The preview shows the trade in its own currency and, before you confirm, what will come off your saved cash once converted, with the rate and its day.',
+      'If nothing will come off, the form says why first: no cash saved, or no rate. A buy bigger than your saved cash is said before you tap Log trade.',
+      'The logged line names the currency, such as bought 10 AMD at US$100.00, and a trade that left your cash alone says why in the log.',
+    ],
+  },
+  {
+    version: '0.453.0',
+    date: '2026-12-17',
+    title: 'Setup asks "What you want most" once',
+    highlights: [
+      'On the money step of setup, a screen reader now hears "What you want most" once: the heading on screen names the list of outcomes.',
+    ],
+  },
+  {
+    version: '0.452.0',
+    date: '2026-12-17',
+    title: 'Profile, the form alone',
+    highlights: [
+      'Account > Profile is one card: your icon, name, email, currency, region and one Save.',
+      'The icon picker is larger and centred, and the screen sits in the Account hub\'s centred column.',
+    ],
+  },
+  {
+    version: '0.451.0',
+    date: '2026-12-17',
+    title: 'AI settings as one card',
+    highlights: [
+      'Account > AI shows who answers first, then the confirm-to-act switch, then your own key behind one Advanced row.',
+      'The confirm-to-act choice is a switch now; it saves exactly as before.',
+      'The paper trading bot switch is gone, because it turned nothing on; a Practice account row opens the practice account instead.',
+      'The confirm-to-act note now says an undo is refused once you have changed that holding too much to put it back.',
+    ],
+  },
+  {
+    version: '0.450.0',
+    date: '2026-12-17',
+    title: 'Advanced settings, one row each',
+    highlights: [
+      'Account > Advanced lists each rarely used setting as one row, with Device lock showing whether it is on.',
+      'Device lock opens a sheet with the same PIN fields, checks and words, and the forgotten-PIN warning stays in sight above Enable.',
+      'A Help card gathers How Lyra works, Take the tour, Change my setup and What\'s new with the version.',
+    ],
+  },
+  {
+    version: '0.449.2',
+    date: '2026-12-17',
+    title: 'No more US dollars when your currency isn\'t set',
+    highlights: [
+      'If you have not saved a currency, Home, Today, the trade plan, what-if tests and the AI now say so and link to Your money, instead of showing US dollars.',
+      'Your cash is left out of those totals until the currency is set, and company prices stay in the currency the company trades in.',
+    ],
+  },
+  {
+    version: '0.449.1',
+    date: '2026-12-17',
+    title: 'Setting your currency is one tap away',
+    highlights: [
+      'When a trade cannot be logged because no currency is saved, the chat now says so and gives a Set your currency link.',
+      'Scenario rows say nothing instead of between them when no stop or target is set.',
+    ],
+  },
+  {
+    version: '0.449.0',
+    date: '2026-12-17',
+    title: 'Rising names show the priority they are ranked by; clearer story counts',
+    highlights: [
+      'Rising names: the big number on each row is now the priority the list is ranked by, with likeness to past winners named beside it, and one line says what the ranking takes into account.',
+      'An unassigned type is said once for the list instead of on every row.',
+      'Where the model is not switched on, the page no longer offers a run log that does not exist.',
+      'Intelligence: each name\'s count says it is stories over 7 days, and the story total says the days it covers.',
+      'Rising names: a plain caution about the model sits above the ranking, and wording that sounded like a forecast is softer (Rough scenarios, real scores).',
+    ],
+  },
+  {
+    version: '0.448.0',
+    date: '2026-12-17',
+    title: 'Undo on an account keeps the changes you made since',
+    highlights: [
+      'Logging a buy into a holding you already have no longer replaces your notes on it.',
+      'Undoing a trade on an account puts the holding\'s figures back exactly only while they are still as the trade left it. Your notes are never touched.',
+      'If you changed the holding after the trade, undo keeps your average, fee, day and notes, takes off only the trade\'s own shares, and says so in the trade log.',
+      'A holding you removed after the trade is not brought back, and undo says the cash came back. If an import replaced the holding, the shares come off the one that replaced it.',
+      'Undo is refused, with nothing changed and cash included, when you now hold fewer shares than the trade bought, when the holding has no share count, or when the symbol is held in more than one lot and Lyra can\'t tell which.',
+      'In chat, an undo whose reply never arrives says Lyra couldn\'t confirm it and to check the trade log, rather than that nothing changed.',
+    ],
+  },
+  {
+    version: '0.447.0',
+    date: '2026-12-17',
+    title: 'Your activity shows whole minutes',
+    highlights: [
+      'Your activity shows the average session in whole minutes, such as 14 min, and Under 1 min for a session shorter than half a minute.',
+      'The account menu and the page list say Your activity, as the page does.',
+      'The feedback form no longer asks about a trading bot, because the practice account already exists.',
+    ],
+  },
+  {
     version: '0.446.0',
     date: '2026-12-17',
     title: 'Messages: the new layout',

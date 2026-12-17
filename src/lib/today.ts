@@ -9,9 +9,10 @@ import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
 import { bookTotals, isPriced, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
-import { currencyForSymbol } from '@/lib/symbols';
+import { tradeCurrency } from '@/lib/symbols';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
+import { isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 export interface TodayLine {
   id: 'market' | 'changed' | 'levels' | 'ahead' | 'overseas' | 'needs';
@@ -144,7 +145,7 @@ function levelsLine(input: TodayInput): TodayLine {
   const day = row.priceBarDay ?? row.priceSessionDate ?? sydneyDate(new Date(row.priceAsOf as string));
   return {
     ...base,
-    text: `${row.symbol} is ${Math.abs(gap).toFixed(1)}% ${gap > 0 ? 'above' : gap < 0 ? 'below' : 'at'} your ${formatCurrency(row.targetBuyZone as number, currencyForSymbol(row.symbol))} level.`,
+    text: `${row.symbol} is ${Math.abs(gap).toFixed(1)}% ${gap > 0 ? 'above' : gap < 0 ? 'below' : 'at'} your ${formatCurrency(row.targetBuyZone as number, tradeCurrency(row.symbol))} level.`,
     note: `Price session ${shortDate(day)}. Closest of ${plural(checked.length, 'comparable level')}.`,
   };
 }
@@ -155,7 +156,7 @@ export function reachedFacts(input: TodayInput): string[] {
   const levels = input.watchlist
     .filter((w) => !w.levelUnchecked && w.targetBuyZone != null && current(w.priceAsOf, input.now) && Number.isFinite(w.currentPrice) && w.currentPrice <= w.targetBuyZone)
     .map((w) => {
-      const cur = currencyForSymbol(w.symbol);
+      const cur = tradeCurrency(w.symbol);
       return `${w.symbol} is ${formatCurrency(w.currentPrice, cur)}, at or below the ${formatCurrency(w.targetBuyZone as number, cur)} level you set.`;
     });
   const holdings = input.holdings.flatMap((h) => {
@@ -180,7 +181,7 @@ function needsLine(input: TodayInput, at: Date | null): TodayLine {
 
   const unread = input.mode !== 'demo' && [...input.holdings, ...input.watchlist].some((row) => !current(row.priceAsOf, input.now));
   // Weights are unknown across two currencies, so the size limit was never checked.
-  const mixed = new Set(input.holdings.filter(isPriced).map((h) => h.currency ?? 'USD')).size > 1;
+  const mixed = new Set(input.holdings.filter(isPriced).map((h) => tradeCurrency(h.symbol, h.currency))).size > 1;
   const gaps = [
     unpricedNote(input.holdings),
     mixed ? 'The size limit is not checked across two currencies' : null,
@@ -220,13 +221,15 @@ export function reportPortfolioActions(
     const h = a.symbol ? bySymbol.get(a.symbol) : undefined;
     const move = h ? `${formatSignedPercent(h.unrealisedPnlPercent)} against cost` : '';
     const say = (title: string, detail: string) => ({ ...a, title, detail });
+    // "score 72", or "no score yet" - never "score null".
+    const score = h && isKnown(h.signalScore) ? `score ${h.signalScore}` : NO_SCORE_YET;
     switch (a.kind) {
       case 'exit_invalidated':
-        return say(`${a.symbol}: the setup has broken`, `${move}, score ${h?.signalScore}.`);
+        return say(`${a.symbol}: the setup has broken`, `${move}, ${score}.`);
       case 'cut_loss':
         return say(`${a.symbol} is past the loss line`, `${move}. The line for this risk setting is ${t.cutLossPct}%.`);
       case 'reduce_risk':
-        return say(`${a.symbol}: Lyra reads rising risk`, `${move}, score ${h?.signalScore}.`);
+        return say(`${a.symbol}: Lyra reads rising risk`, `${move}, ${score}.`);
       case 'take_profit':
         return say(
           `${a.symbol} is ${move}`,
@@ -235,7 +238,7 @@ export function reportPortfolioActions(
       case 'trim_concentration':
         return say(`${a.symbol} is ${Math.round(h?.portfolioWeight ?? 0)}% of your holdings`, `Above the ${t.maxPositionPct}% single-name limit.`);
       case 'add_opportunity':
-        return say(`${a.symbol} is setting up again`, `A name you hold. ${move}, score ${h?.signalScore}.`);
+        return say(`${a.symbol} is setting up again`, `A name you hold. ${move}, ${score}.`);
       case 'deploy_cash':
         return say(a.title, 'Cash you entered, as a share of your account.');
       case 'goal_behind':

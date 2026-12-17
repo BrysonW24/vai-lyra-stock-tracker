@@ -12,6 +12,7 @@ vi.mock('next/link', () => ({
 import { SimpleNearLevels, nearLevelRows } from '@/components/simple/SimpleNearLevels';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { WatchlistTriggerBoard } from '@/components/WatchlistTriggerBoard';
+import { formatCompactCurrency } from '@/lib/format';
 
 const base = demoDashboardData.watchlist[0];
 const row = (symbol: string, over: Partial<WatchlistRow>): WatchlistRow => ({ ...base, symbol, companyName: symbol, ...over });
@@ -69,16 +70,30 @@ describe('a level in its listing currency', () => {
     expect(html).toContain('$170.00');
   });
 
-  it('the old board on /today names the level the same way', () => {
+  it('the old board on /today names the level and the price now the same way', () => {
     const html = renderToStaticMarkup(
       <WatchlistTriggerBoard rows={[
-        row('BHP.AX', { targetBuyZone: 45, distanceToTarget: 1, triggerState: 'approaching' }),
-        row('VOD.L', { targetBuyZone: 72.5, distanceToTarget: 2, triggerState: 'approaching' }),
+        row('BHP.AX', { targetBuyZone: 45, currentPrice: 44.1, distanceToTarget: 1, triggerState: 'approaching' }),
+        row('VOD.L', { targetBuyZone: 72.5, currentPrice: 71.25, distanceToTarget: 2, triggerState: 'approaching' }),
       ]} />,
     );
     expect(html).toContain('your A$45.00 buy zone');
+    expect(html).toContain('A$44.10');
+    expect(html).not.toMatch(/[^A]\$44\.10/);
     expect(html).toContain('your 72.5 buy zone');
+    expect(html).toContain('71.25');
     expect(html).not.toContain('$72.5');
+    expect(html).not.toContain('$71.25');
+  });
+});
+
+describe('compact money in its own currency', () => {
+  it('keeps $ for a US holding, A$ for an ASX one, and no sign when the currency is unknown', () => {
+    expect(formatCompactCurrency(12_340)).toBe('$12.3K');
+    expect(formatCompactCurrency(12_340, 'AUD')).toBe('A$12.3K');
+    expect(formatCompactCurrency(2_500_000, 'AUD')).toBe('A$2.5M');
+    expect(formatCompactCurrency(12_340, 'unknown')).toBe('12.3K');
+    expect(formatCompactCurrency(450, 'AUD')).toBe('A$450.00');
   });
 });
 

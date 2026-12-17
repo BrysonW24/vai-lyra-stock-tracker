@@ -2,8 +2,8 @@ import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { WatchlistRow } from '@/types/scanner';
-import { formatCurrency, formatSignedNumber, formatVolumeRatio } from '@/lib/format';
-import { tradeCurrency } from '@/lib/symbols';
+import { formatListingPrice, formatVolumeRatio } from '@/lib/format';
+import { changeText, FIRST_SCAN, isKnown } from '@/lib/score-words';
 
 /**
  * Watchlist trigger board - the meaningful version. A watchlist name only "triggers"
@@ -20,12 +20,6 @@ const STATE_CHIP: Record<WatchlistRow['triggerState'], string> = {
   invalidated: 'border-negative/50 bg-negative/10 text-negative',
 };
 
-/** A level in its listing's currency: BHP.AX in A$, a US name in $, any other a plain number. */
-function levelMoney(value: number, symbol: string): string {
-  const currency = tradeCurrency(symbol);
-  return formatCurrency(value, currency === 'unknown' ? '' : currency);
-}
-
 function read(item: WatchlistRow): string {
   // A level that cannot be read across a share split makes no claim about price.
   if (item.levelUnchecked) return item.levelNote ?? 'Your level is not being checked.';
@@ -34,10 +28,13 @@ function read(item: WatchlistRow): string {
 }
 
 function reading(item: WatchlistRow): string {
+  // No score yet: the signal gate has nothing to check, and no figure is said as 0.
+  if (!isKnown(item.signalScore)) return 'No score yet, so the signal gate cannot be checked.';
   const dist = Math.abs(item.distanceToTarget);
   const scoreGap = item.targetSignalScore - item.signalScore;
-  const momentum = item.scoreDelta > 0 ? 'building' : item.scoreDelta < 0 ? 'fading' : 'flat';
-  const momentumTail = item.scoreDelta === 0 ? '' : ` and ${momentum}`;
+  // A first scan has no move yet, so it is never "flat".
+  const momentum = !isKnown(item.scoreDelta) ? `on its ${FIRST_SCAN}` : item.scoreDelta > 0 ? 'building' : item.scoreDelta < 0 ? 'fading' : 'flat';
+  const momentumTail = !isKnown(item.scoreDelta) || item.scoreDelta === 0 ? '' : ` and ${momentum}`;
   // No explicit price target => this rule watches on signal score alone. Never describe the
   // current price as "your buy zone" (the 2026-07-27 audit V4 fix); phrase around the score.
   if (item.targetBuyZone === null) {
@@ -47,13 +44,13 @@ function reading(item: WatchlistRow): string {
       case 'approaching':
         return `Warming up - signal at ${item.signalScore}${momentumTail}, ${scoreGap > 0 ? `${scoreGap} short of your ${item.targetSignalScore} target` : `holding your ${item.targetSignalScore} target`}.`;
       case 'invalidated':
-        return `Thesis weakening - the signal rolled over (${item.signalScore}, ${formatSignedNumber(item.scoreDelta, 0)}) below your ${item.targetSignalScore} target.`;
+        return `Thesis weakening - the signal rolled over (${item.signalScore}, ${changeText(item.scoreDelta, item.signalScore)}) below your ${item.targetSignalScore} target.`;
       case 'not_ready':
       default:
         return `On the bench - watching on signal only; still soft at ${item.signalScore} of a ${item.targetSignalScore} target. Add a buy price to also gate on price.`;
     }
   }
-  const zone = levelMoney(item.targetBuyZone, item.symbol);
+  const zone = formatListingPrice(item.targetBuyZone, item.symbol);
   switch (item.triggerState) {
     case 'triggered':
       return `Both gates met - price is in your ${zone} buy zone and the signal has confirmed at ${item.signalScore}. Your move.`;
@@ -62,7 +59,7 @@ function reading(item: WatchlistRow): string {
     case 'missed':
       return `Ran without you - cleared your ${zone} zone before the signal confirmed. Wait for a pullback or re-set the target.`;
     case 'invalidated':
-      return `Thesis weakening - the signal rolled over (${item.signalScore}, ${formatSignedNumber(item.scoreDelta, 0)}) below your ${item.targetSignalScore} target.`;
+      return `Thesis weakening - the signal rolled over (${item.signalScore}, ${changeText(item.scoreDelta, item.signalScore)}) below your ${item.targetSignalScore} target.`;
     case 'not_ready':
     default:
       return `On the bench - ${dist.toFixed(1)}% from your ${zone} buy zone and the signal is still soft at ${item.signalScore} of a ${item.targetSignalScore} target.`;
@@ -105,8 +102,9 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
             const scanned = item.scanned !== false;
             const dist = Math.abs(item.distanceToTarget);
             const priceProgress = scanned && !item.levelUnchecked ? 100 - dist * 12 : 0; // at the zone = full; ~8% away = near empty
-            const signalProgress = scanned ? (item.signalScore / Math.max(1, item.targetSignalScore)) * 100 : 0;
-            const signalConfirmed = scanned && item.signalScore >= item.targetSignalScore;
+            const scored = scanned && isKnown(item.signalScore);
+            const signalProgress = scored ? ((item.signalScore ?? 0) / Math.max(1, item.targetSignalScore)) * 100 : 0;
+            const signalConfirmed = scored && (item.signalScore ?? 0) >= item.targetSignalScore;
             return (
               <div className="px-3 py-2.5" key={item.symbol}>
                 <div className="flex items-center gap-2">
@@ -123,14 +121,14 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                 <div className="mt-2 grid grid-cols-2 gap-3">
                   <Gate
                     label="Price into zone"
-                    current={formatCurrency(item.currentPrice)}
-                    target={item.levelUnchecked ? 'not checked' : item.targetBuyZone === null ? 'any' : levelMoney(item.targetBuyZone, item.symbol)}
+                    current={formatListingPrice(item.currentPrice, item.symbol)}
+                    target={item.levelUnchecked ? 'not checked' : item.targetBuyZone === null ? 'any' : formatListingPrice(item.targetBuyZone, item.symbol)}
                     pct={item.targetBuyZone === null ? 100 : priceProgress}
                     tone="bg-blue-info"
                   />
                   <Gate
                     label="Signal confirm"
-                    current={scanned ? item.signalScore.toString() : '-'}
+                    current={scored ? String(item.signalScore) : '-'}
                     target={item.targetSignalScore.toString()}
                     pct={signalProgress}
                     tone={signalConfirmed ? 'bg-positive' : 'bg-accent'}
@@ -138,8 +136,8 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                 </div>
                 {scanned ? (
                   <p className="mt-1.5 font-mono text-[10px] text-ink-3">
-                    RSI {Math.round(item.rsi)} · MACD hist {item.macdHistogram.toFixed(2)} · Vol {formatVolumeRatio(item.volumeRatio)} · score{' '}
-                    {formatSignedNumber(item.scoreDelta, 0)} since scan <AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} />
+                    RSI {Math.round(item.rsi)} · MACD hist {item.macdHistogram.toFixed(2)} · Vol {formatVolumeRatio(item.volumeRatio)} ·{' '}
+                    {isKnown(item.signalScore) && isKnown(item.scoreDelta) ? `score ${changeText(item.scoreDelta, item.signalScore)} since scan` : changeText(item.scoreDelta, item.signalScore)} <AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} />
                   </p>
                 ) : (
                   <p className="mt-1.5 font-mono text-[10px] text-ink-dim">

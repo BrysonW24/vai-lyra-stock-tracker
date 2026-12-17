@@ -17,7 +17,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
 import { loadAi } from '@/lib/account';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
-import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
+import { formatNumber, formatPercent, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { postSymbol } from '@/lib/request-signal';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { actionStateFacts } from '@/lib/action-state-facts';
@@ -26,6 +26,7 @@ import { RsiFigureSource } from '@/components/RsiFigureSource';
 import { SignalFigureSource } from '@/components/SignalFigureSource';
 import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 
 // Plain-English "what is this" for the metrics that drive the score.
 const HELP = {
@@ -35,12 +36,12 @@ const HELP = {
   volume: 'Volume vs its own average. Above 1x means heavier-than-usual participation confirming the move.',
 };
 
-function Bar({ label, value, max, pct }: { label: string; value: number; max: number; pct: number }) {
+function Bar({ label, value, max, pct }: { label: string; value: number | null; max: number; pct: number }) {
   return (
     <div>
       <div className="flex items-center justify-between font-mono text-[10px] max-md:text-xs text-ink-3">
         <span>{label}</span>
-        <span className="text-ink-title">{value}/{max}</span>
+        <span className="text-ink-title">{value ?? '-'}/{max}</span>
       </div>
       <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-line">
         <div className="h-full rounded-full bg-gradient-to-r from-blue-deep to-positive" style={{ width: `${pct}%` }} />
@@ -205,13 +206,13 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
     <DetailDrawer
       open={!!signal}
       onClose={onClose}
-      title={`${signal.symbol} · ${signal.score}/100`}
+      title={`${signal.symbol} · ${isKnown(signal.score) ? `${signal.score}/100` : NO_SCORE_YET}`}
       subtitle={signal.companyName}
       badge={
         <span className="mb-1 inline-flex flex-wrap items-center gap-1.5">
           <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
           <StatusBadge status={signal.status} signal={signal} />
-          <span className={`font-mono text-[11px] max-md:text-xs ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
+          <span className={`font-mono text-[11px] max-md:text-xs ${toneClass(signal.scoreDelta)}`}>{changeText(signal.scoreDelta, signal.score)}</span>
           <AsOfMark open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
           <SignalFigureSource id="A25" signal={signal} solo={solo} />
         </span>
@@ -237,7 +238,9 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
       <div className="space-y-2 rounded-cell border border-line-strong bg-panel p-3">
         <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">What makes the score</p>
         <p className="-mt-1 text-[10px] max-md:text-xs leading-snug text-ink-dim">
-          Points each factor added, out of its max - they sum to the {signal.score} score. RSI, MACD and volume are below.
+          {isKnown(signal.score)
+            ? `Points each factor added, out of its max - they sum to the ${signal.score} score. RSI, MACD and volume are below.`
+            : 'No score yet - RSI, MACD and volume are below.'}
         </p>
         {buildScoreBreakdown(b).map((c) => (
           <Bar key={c.label} label={c.label} value={c.value} max={c.max} pct={c.pct} />

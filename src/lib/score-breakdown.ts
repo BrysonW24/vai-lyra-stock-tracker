@@ -24,15 +24,17 @@ export const SCORE_COMPONENTS: ScoreComponent[] = [
 export const SCORE_MAX_TOTAL = SCORE_COMPONENTS.reduce((sum, c) => sum + c.max, 0); // 100
 
 export interface ScoreComponentValue extends ScoreComponent {
-  value: number;
-  /** value / max as a 0-100 percentage, for the progress-bar fill. */
+  /** null = the engine did not store this part: draw no bar and never print it as 0. */
+  value: number | null;
+  /** value / max as a 0-100 percentage, for the progress-bar fill (0 for a missing part). */
   pct: number;
 }
 
 /** Resolve a signal's raw breakdown into render-ready rows (value, max, fill %). */
 export function buildScoreBreakdown(breakdown: ScoreBreakdown): ScoreComponentValue[] {
   return SCORE_COMPONENTS.map((component) => {
-    const value = breakdown[component.key] ?? 0;
-    return { ...component, value, pct: Math.min(100, Math.max(0, (value / component.max) * 100)) };
+    const stored = breakdown[component.key];
+    const value = typeof stored === 'number' && Number.isFinite(stored) ? stored : null;
+    return { ...component, value, pct: value === null ? 0 : Math.min(100, Math.max(0, (value / component.max) * 100)) };
   });
 }

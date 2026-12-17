@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { signalChangeLabel, changeInterval } from '@/lib/updates/signal-change-words';
 import { buildLiveWire } from '@/lib/feed';
@@ -49,9 +49,10 @@ describe('wire score rows', () => {
       false,
     );
     render(<LiveWire items={items} intelligenceIsSample={false} hasLiveSignalChanges />);
-    const link = screen.getByRole('link', { name: 'MU' });
-    expect(link.getAttribute('href')).toBe('/tickers/MU');
-    expect(link.parentElement?.textContent).toContain('score rose to 55 since the previous trading day - not yet a setup (+42)');
+    const row = screen.getByRole('button', { name: /^MU score rose to 55/ });
+    expect(row.textContent).toContain('score rose to 55 since the previous trading day - not yet a setup (+42)');
+    fireEvent.click(row);
+    expect(screen.getByRole('link', { name: 'Open MU' }).getAttribute('href')).toBe('/tickers/MU');
   });
 });
 

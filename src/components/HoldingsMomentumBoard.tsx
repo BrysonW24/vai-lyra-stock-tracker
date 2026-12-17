@@ -1,6 +1,6 @@
 'use client';
 
-import { NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { NO_COST, currencyOf, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
@@ -10,9 +10,10 @@ import { TradingViewChart, DEFAULT_CHART_INDICATORS, type ChartIndicators } from
 import { PanelCarousel } from '@/components/PanelCarousel';
 import { HoldingSetupSlide } from '@/components/HoldingSetupSlide';
 import { HoldingIntelSlide, type HoldingIntel } from '@/components/HoldingIntelSlide';
-import { formatCompactCurrency, formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { formatCompactCurrency, formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { SAMPLE_READ_NOTE, sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import { byScoreDesc, changeText, isKnown } from '@/lib/score-words';
 
 interface HoldingsMomentumBoardProps {
   holdings: PortfolioHolding[];
@@ -36,8 +37,10 @@ function amountSpent(holding: PortfolioHolding): number {
  * previous trading day for a daily read, the last scan only for a stored hourly scan. An empty
  * `since` is a sample row, which compares nothing: the line says that and describes no change.
  */
-export function readLine(scoreDelta: number, histDelta: number, since: string): string {
+export function readLine(scoreDelta: number | null, histDelta: number, since: string): string {
   if (!since) return SAMPLE_READ_NOTE;
+  // A first scan has nothing to compare with, so it is never "holding steady".
+  if (scoreDelta === null) return 'First scan - no earlier score to compare with yet.';
   const pressureFading = histDelta > 0;
   if (scoreDelta >= 3 && pressureFading) return `Strengthening - score rising and downward pressure easing ${since}.`;
   if (scoreDelta >= 3) return `Setup score grinding higher ${since}.`;
@@ -126,7 +129,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
     const ownedSet = new Set(owned);
     const radar = [...signals]
       .filter((s) => !ownedSet.has(s.symbol))
-      .sort((a, b) => b.score - a.score)
+      .sort(byScoreDesc)
       .map((s) => s.symbol);
     const merged = [...owned, ...radar];
     // Pad defensively so we always have SLOT_COUNT entries.
@@ -169,7 +172,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
     const ownedSet = new Set(owned);
     const radar = [...signals]
       .filter((s) => !ownedSet.has(s.symbol))
-      .sort((a, b) => b.score - a.score)
+      .sort(byScoreDesc)
       .map((s) => s.symbol);
     setSlots([...owned, ...radar].slice(0, SLOT_COUNT));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -312,13 +315,13 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
               <div className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[10px]">
                 {owned && holding ? (
                   <>
-                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-title" title={formatCurrency(holding.marketValue)}>
-                      {formatCompactCurrency(holding.marketValue)}
+                    <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-title" title={formatCurrency(holding.marketValue, currencyOf(holding))}>
+                      {formatCompactCurrency(holding.marketValue, currencyOf(holding))}
                     </span>
                     {hasCost(holding) ? (
                       <>
-                        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-3" title={`Spent ${formatCurrency(amountSpent(holding))}`}>
-                          Spent {formatCompactCurrency(amountSpent(holding))}
+                        <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-ink-3" title={`Spent ${formatCurrency(amountSpent(holding), currencyOf(holding))}`}>
+                          Spent {formatCompactCurrency(amountSpent(holding), currencyOf(holding))}
                         </span>
                         <span className={`rounded border border-line-strong bg-panel px-1.5 py-0.5 ${gainTone(holding)}`}>
                           {formatSignedPercent(holding.unrealisedPnlPercent)}{splitCaveat(holding)}
@@ -334,7 +337,11 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
                   </span>
                 )}
                 <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 text-accent">
-                  Setup {signal.score} <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
+                  {isKnown(signal.score) ? (
+                    <>Setup {signal.score} <span className={toneClass(signal.scoreDelta)}>{changeText(signal.scoreDelta, signal.score)}</span></>
+                  ) : (
+                    'No score yet'
+                  )}
                 </span>
               </div>
 

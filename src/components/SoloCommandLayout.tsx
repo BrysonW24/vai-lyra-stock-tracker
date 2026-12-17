@@ -35,7 +35,7 @@ import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
 import { SKELETON } from '@/components/phone/Figure';
-import { bookTotals, isPriced, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { bookTotals, currencyOf, isPriced, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -46,9 +46,9 @@ import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { computeOrientation } from '@/lib/orientation';
 import {
   formatCurrency,
-  formatSignedNumber,
   } from '@/lib/format';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { byScoreDesc, changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
 import type {
   DashboardData,
   PortfolioHolding,
@@ -77,7 +77,7 @@ function buildStripPanels(
       ? data.portfolio
           .map((holding) => signalBySymbol.get(holding.symbol))
           .filter((signal): signal is SignalRow => Boolean(signal))
-      : [...data.signals].sort((a, b) => b.score - a.score).slice(0, 4);
+      : [...data.signals].sort(byScoreDesc).slice(0, 4);
   const watchedSignals = localWatchlist
     .map((item) => signalBySymbol.get(item.symbol))
     .filter((signal): signal is SignalRow => Boolean(signal));
@@ -138,18 +138,17 @@ function SoloPortfolioExposure({
               <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                 <span className="text-ink-3">Value</span>
                 <span className="text-right text-ink-title">
-                  {formatCurrency(holding.marketValue, holding.currency)}
+                  {formatCurrency(holding.marketValue, currencyOf(holding))}
                 </span>
                 <span className="text-ink-3">P/L</span>
                 <span
                   className={`text-right ${gainTone(holding)}`}
                 >
-                  {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)}${splitCaveat(holding)}` : NO_COST}
+                  {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, currencyOf(holding))}${splitCaveat(holding)}` : NO_COST}
                 </span>
                 <span className="text-ink-3">Signal</span>
                 <span className="text-right text-ink-title">
-                  {holding.signalScore}{' '}
-                  {formatSignedNumber(holding.scoreDelta, 0)}
+                  {isKnown(holding.signalScore) ? `${holding.signalScore} ${changeText(holding.scoreDelta, holding.signalScore)}` : NO_SCORE_YET}
                 </span>
               </div>
             </div>

@@ -10,13 +10,14 @@ import { Notice, TickerRow } from '@/components/ScreenKit';
 import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine, latestSession } from '@/lib/home-words';
+import { byScoreDesc, isKnown } from '@/lib/score-words';
 
 /** Strong setups on names the reader does not already watch, highest score first. */
 export function newSetups(data: DashboardData, watched: string[]) {
   const have = new Set(watched);
   return data.signals
-    .filter((signal) => !signal.sample && isStrongSetup(signal.status) && Number.isFinite(signal.score) && !have.has(signal.symbol))
-    .sort((a, b) => b.score - a.score)
+    .filter((signal) => !signal.sample && isStrongSetup(signal.status) && isKnown(signal.score) && !have.has(signal.symbol))
+    .sort(byScoreDesc)
     .slice(0, 3);
 }
 

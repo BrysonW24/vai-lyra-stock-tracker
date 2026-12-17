@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The positions are typed in by hand, and the tiles must count what is actually listed. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { InvestorRadar } from '@/components/investors/InvestorRadar';
 import { getInvestors, type Investor } from '@/lib/world-radar';
@@ -18,7 +18,10 @@ const manager = (id: string, moves: Investor['moves']): Investor => ({
 /** A manager whose 13F was read, for the quarter to 30 Sep 2026. */
 const read = (id: string, moves: Investor['moves'], periodEnd = '2026-09-30'): Investor => ({ ...manager(id, moves), source: 'sec', periodEnd });
 
-const tile = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+/** The one count line under the notices: "2 filings read · 1 new position · 1 small cap held". */
+const counts = () => screen.getByTestId('filing-counts').textContent;
+/** A manager is opened in a sheet: open it by name before reading its moves. */
+const open = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(typeof name === 'string' ? name : name.source) }));
 
 describe('InvestorRadar', () => {
   it('says the positions were entered by hand and the filings are delayed', () => {
@@ -36,11 +39,10 @@ describe('InvestorRadar', () => {
       read('b', [{ symbol: 'AAA', name: 'Triple A', action: 'exit' }]),
     ];
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={['BBB']} />);
-    expect(tile('Filings read')).toBe('2');
-    expect(tile('New positions')).toBe('1');
-    expect(tile('Small caps held')).toBe('1');
+    expect(counts()).toBe('2 filings read · 1 new position · 1 small cap held');
     expect(screen.getByText('2 of 2')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Held by several' })).toBeTruthy();
+    open('Manager a');
     expect(screen.getAllByText('SMALL CAP')).toHaveLength(1);
   });
 
@@ -59,6 +61,7 @@ describe('InvestorRadar - read from the filing', () => {
     };
     render(<InvestorRadar investors={[sec]} themesBySlug={{}} smallCapSymbols={[]} />);
     expect(screen.queryByRole('note')).toBeNull();
+    open('Manager s');
     expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
     expect(screen.getByText(/Option lines - not counted in any weight/)).toBeTruthy();
     expect(screen.getByText(/BE calls over shares worth 73\.1% of the share book/)).toBeTruthy();
@@ -73,6 +76,7 @@ describe('InvestorRadar - read from the filing', () => {
       ]),
     ];
     render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
+    open('Manager c');
     const chips = screen.getAllByTestId('move-chip');
     const long = chips.find((c) => /SHARES SOLD/.test(c.textContent ?? ''));
     expect(long?.textContent).toBe('SHARES SOLD; CALLS AND PUTS STILL HELD');
@@ -92,11 +96,13 @@ describe('InvestorRadar - a line that is not common shares', () => {
       source: 'sec',
     };
     render(<InvestorRadar investors={[inv]} themesBySlug={{}} smallCapSymbols={[]} />);
+    open(inv.name);
     expect(screen.getByTestId('share-class').textContent).toContain("BRKR is the issuer's ticker: this line is not common shares (OpenFIGI lists this CUSIP as a bond or note).");
   });
 
   it('shows nothing extra for an ordinary common-share line', () => {
     render(<InvestorRadar investors={[{ ...manager('c', [{ symbol: 'AAPL', name: 'Apple', action: 'new' }]), source: 'sec' }]} themesBySlug={{}} smallCapSymbols={[]} />);
+    open('Manager c');
     expect(screen.queryByTestId('share-class')).toBeNull();
   });
 });
@@ -107,6 +113,7 @@ describe('InvestorRadar - the filing link', () => {
   it('makes "read from the SEC filing" a 44px link to the filing', () => {
     const url = 'https://www.sec.gov/Archives/edgar/data/1067983/000095012325011557/0000950123-25-011557-index.htm';
     render(<InvestorRadar investors={[sec({ filingUrl: url })]} themesBySlug={{}} smallCapSymbols={[]} />);
+    open(/Manager/);
     const link = screen.getByTestId('filing-link');
     expect(link.getAttribute('href')).toBe(url);
     expect(link.getAttribute('rel')).toContain('noopener');
@@ -116,6 +123,7 @@ describe('InvestorRadar - the filing link', () => {
 
   it('keeps the plain words, and no link, when the filing has no usable accession', () => {
     render(<InvestorRadar investors={[sec({})]} themesBySlug={{}} smallCapSymbols={[]} />);
+    open(/Manager/);
     expect(screen.queryByTestId('filing-link')).toBeNull();
     expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
   });
@@ -181,7 +189,22 @@ describe('InvestorRadar - Held by several counts only filings read for the same 
   it('counts the tiles from official filings only, never from hand-typed entries', () => {
     const typed = { ...manager('typed', [{ symbol: 'ZZZ', name: 'Z', action: 'new' }]), source: 'hand-typed' as const };
     rows([read('a', [{ symbol: 'AAA', name: 'A', action: 'new' }]), typed]);
-    expect(tile('Filings read')).toBe('1');
-    expect(tile('New positions')).toBe('1');
+    expect(counts()).toBe('1 filing read · 1 new position · 0 small caps held');
+  });
+});
+
+describe('InvestorRadar - an opened manager', () => {
+  it('is a row that opens a sheet of moves, with no stat tiles on the page', () => {
+    render(<InvestorRadar investors={[read('a', [{ symbol: 'AAA', name: 'Triple A', action: 'new', weightPct: 2.1 }, { symbol: 'BBB', name: 'Triple B', action: 'hold', weightPct: 1.5 }])]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Filings read')).toBeNull();
+    expect(screen.getByRole('button', { name: /Manager a/ }).textContent).toContain('2 positions listed');
+    open('Manager a');
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getByText('Positions listed')).toBeTruthy();
+    expect(sheet.getByText('AAA')).toBeTruthy();
+    expect(sheet.getByText('2.1% of shares reported')).toBeTruthy();
+    expect(sheet.getByText('NEW')).toBeTruthy();
+    expect(sheet.getByText('HELD')).toBeTruthy();
   });
 });
