@@ -43,7 +43,7 @@ describe('Customise Home at its ends', () => {
     // Queried by selector: the time-zone stub above stops getByRole from reading styles in jsdom.
     fireEvent.click(empty.querySelector('button') as HTMLButtonElement);
     expect(empty.querySelector('button')!.textContent?.trim()).toBe('Add a widget');
-    expect(dialog()?.getAttribute('aria-label')).toBe('Customise Home');
+    expect(document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Customise Home');
     press('Add Your book');
     expect(document.querySelector('[data-home-empty]')).toBeNull();
   });

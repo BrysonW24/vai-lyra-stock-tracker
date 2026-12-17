@@ -100,7 +100,19 @@ describe('the portfolio screen on a phone', () => {
     await screen.findAllByText('Add plan');
     expect(textUnder12(container)).toEqual([]);
     // The screen does carry the small labels this is about, so an empty list is not an empty page.
-    expect(container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(5);
+    expect(container.querySelectorAll('.text-xs').length).toBeGreaterThan(5);
+  });
+
+  it('has no text under 12px at any width: no pixel size under 12 and no phone-only size to rely on', async () => {
+    const { container } = render(
+      <>
+        <PortfolioView data={book} />
+        <DividendsPanel data={book} />
+      </>,
+    );
+    await screen.findAllByText('Add plan');
+    const under = [...container.querySelectorAll('*')].flatMap((el) => classesOf(el).filter((cls) => /^text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]$/.test(cls) || /^max-md:text-\[/.test(cls)));
+    expect(under).toEqual([]);
   });
 
   it('has no text under 12px on an empty book', () => {
