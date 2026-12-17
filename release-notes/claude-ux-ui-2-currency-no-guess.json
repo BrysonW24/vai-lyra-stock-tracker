@@ -1,0 +1,9 @@
+{
+  "title": "No currency is guessed as US dollars",
+  "highlights": [
+    "Account's Profile row shows the currency your account has saved, says Not set when there is none, and says Could not be read when the read fails. Opening Account writes nothing.",
+    "Chat no longer calls your cash US dollars when no currency could be read.",
+    "Migration 116 (applied separately) drops the US dollar default for new accounts. A trade logged with no currency saved leaves your cash alone, and chat says so. No existing account's currency changes."
+  ],
+  "bump": "patch"
+}
