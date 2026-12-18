@@ -1,8 +1,0 @@
-{
-  "title": "Economy: the next ABS release date on inflation, jobs, wages and growth tiles",
-  "highlights": [
-    "Opening a tile for inflation, unemployment, wages, GDP or household saving now shows the ABS's next release date, with a link to the ABS calendar.",
-    "The dates are hand-checked against the ABS calendar and show nothing beyond the months checked."
-  ],
-  "bump": "patch"
-}

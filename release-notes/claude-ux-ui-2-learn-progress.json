@@ -1,9 +1,0 @@
-{
-  "title": "Your progress in Learn",
-  "highlights": [
-    "Your progress shows the lessons you have learned, the days this week you finished one, each track and the next lesson.",
-    "Learn's lesson of the day is the next one you have not done, the track page marks each lesson Done or Next, and the Tracks card counts what you have finished.",
-    "Progress is kept on this device only, written when you finish a lesson, and Clear this device removes it."
-  ],
-  "bump": "minor"
-}

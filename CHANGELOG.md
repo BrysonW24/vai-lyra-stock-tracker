@@ -6,6 +6,229 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.542.1] - 2026-12-18
+
+Your week, as dots.
+
+### Changed
+
+- Your progress shows this week as seven day dots: a filled dot on each day you finished a lesson, and today marked. No streak, nothing to lose.
+
+## [0.542.0] - 2026-12-18
+
+Practice in Learn.
+
+### Changed
+
+- Practice is a new page in Learn: Study a past setup shows a real past chart from Lyra's scan history, then Lyra's own reading of it and why.
+- What would you do? shows one past case at a time, in date order whatever happened next, lets you choose, then shows the measured move 1, 5 and 20 days after the signal.
+- Try it with fake money opens the Paper Bot, and Reflect asks two quick questions about your latest logged trade, kept on this device only.
+
+## [0.541.1] - 2026-12-18
+
+A truer line on exits.
+
+### Changed
+
+- The Risk comes first lesson now says that a price can jump past an exit, so a loss can be bigger than planned.
+
+## [0.541.0] - 2026-12-18
+
+Your progress in Learn.
+
+### Changed
+
+- Your progress shows the lessons you have learned, the days this week you finished one, each track and the next lesson.
+- Learn's lesson of the day is the next one you have not done, the track page marks each lesson Done or Next, and the Tracks card counts what you have finished.
+- Progress is kept on this device only, written when you finish a lesson, and Clear this device removes it.
+
+## [0.540.0] - 2026-12-18
+
+Lessons: the first track.
+
+### Changed
+
+- Learn has its first track, Lyra itself: six short lessons on what a share is, price and momentum, RSI, MACD, risk and how Lyra helps.
+- Each lesson is a few cards with one idea each, one question that shows why each answer is right or not, then a win with the next lesson.
+- Learn lists the track, the track page lists its lessons, and the beginner Start the first lesson opens lesson 1.
+- Every example is a made-up name or shape, and no lesson says to buy or sell.
+
+## [0.539.0] - 2026-12-18
+
+Account has a list of the changes Lyra made for you.
+
+### Changed
+
+- Changes Lyra made, under Your data in Account, lists every trade you confirmed in Ask, newest first.
+- From this release on, it also lists each name Ask adds to your watchlist or portfolio once you confirm it.
+- Each one you can still undo has Undo, asked once, saying what goes back. An undone change stays in the list, marked Undone.
+- When a change can no longer be undone, for example because you removed the name yourself, the row says why.
+- On Solo the list is kept in this browser, like your watchlist and holdings.
+
+## [0.538.0] - 2026-12-18
+
+Countdowns count calendar days, and US dates last through New York's day.
+
+### Changed
+
+- The Home countdown says Today, Tomorrow, then days: Friday to Monday reads 3 days at any hour.
+- A US report dated Friday stays on Home and the calendar until Friday ends in New York, and reads Today in New York on a Sydney Saturday morning.
+- The countdown says it covers the whole calendar, not only your names, and names each ticker once.
+- On the calendar, an empty filter under My names says it is empty for your names and offers Show all names.
+- Month-grid events are at least 28px tall with a mouse.
+
+## [0.537.0] - 2026-12-18
+
+Economy: the RBA Chart Pack as its own page, drawn by Lyra.
+
+### Changed
+
+- A new Chart Pack page lists all 17 sections and 110 charts of the RBA's December pack, says how many Lyra draws itself, and opens each section.
+- Lyra redraws a chart only from ABS and RBA figures it already reads, with the source under it; a chart it does not draw is listed with the reason.
+
+## [0.536.1] - 2026-12-18
+
+Economy: the next decision date shows on the cash rate tile only, and the dollar shows four places.
+
+### Changed
+
+- The RBA's next decision date had been repeating on every tile; it now shows only on the cash rate.
+- The dollar shows four decimal places so a small daily move no longer reads as no change.
+
+## [0.536.0] - 2026-12-18
+
+Needs you waits for your holdings before it answers.
+
+### Changed
+
+- While Lyra is still reading the split history for a holding, the Needs you card says it is still checking. It no longer says a size limit is reached or that nothing is.
+- If a holding is left out because its split history could not be read or its share count is unclear after a split, the card says the size limit and loss line left it out, instead of saying nothing was reached.
+
+## [0.535.0] - 2026-12-18
+
+Scores: the Watch band reads "60 to under 75".
+
+### Changed
+
+- On Home's Scores at a glance and the radar's band note, the Watch band now says "60 to under 75" instead of "60 to 74", because scores can have decimals: a score of 74.5 is in Watch, and the words now say so.
+
+## [0.534.0] - 2026-12-18
+
+Kit: the week of dots for Learn's progress page.
+
+### Changed
+
+- A new kit piece draws "This week" as seven day letters, with a filled dot on each day you finished a lesson and today outlined. A screen reader hears it in words, such as "2 days this week: Monday, Wednesday". No streaks and no warnings. Learn's progress page will use it next.
+
+## [0.533.1] - 2026-12-18
+
+The glossary has its own page.
+
+### Changed
+
+- Glossary is its own page under Guides: Score, Band, Level and Reading, each with its meaning in one line under it.
+- The walkthrough's Open the glossary link and older links to the glossary land on that page.
+
+## [0.533.0] - 2026-12-18
+
+Every topic has its own page.
+
+### Changed
+
+- All topics is its own page under Guides, with the search, the category chips and one row per topic.
+- Each topic opens on its own page: its idea first, then Definition, Why it matters, How Lyra uses it and Where to see it as rows that open to the full text.
+- A topic that can show a scanned name shows one when the latest scan holds a fit, and says No live example right now when it does not.
+- Every Learn more link now opens the topic's page, and older topic links still land there.
+
+## [0.532.2] - 2026-12-18
+
+Economy: the next ABS release date on inflation, jobs, wages and growth tiles.
+
+### Changed
+
+- Opening a tile for inflation, unemployment, wages, GDP or household saving now shows the ABS's next release date, with a link to the ABS calendar.
+- The dates are hand-checked against the ABS calendar and show nothing beyond the months checked.
+
+## [0.532.1] - 2026-12-18
+
+Checked summaries of new SEC filings, stored for the opened filing.
+
+### Changed
+
+- A nightly job writes a short summary of each new SEC filing from the companies Lyra scans, on open models only: at most 12 a night, no backfill.
+- Every line carries the exact passage it came from, and is kept only if that passage is in the filing, its numbers are in the passage, it is not advice, and a second model agrees.
+- Stored in a new table (migration 117); until it is applied the job stops with a notice. The screen that shows them comes next.
+
+## [0.532.0] - 2026-12-18
+
+Economy: seven new tiles - the dollar, bond yields, trade and credit.
+
+### Changed
+
+- Australia's economy now shows the dollar against the US dollar, the 10-year bond yield, the standard home loan rate, credit growth, commodity prices, the terms of trade and the current account.
+- Each tile names its period and links to the RBA; a figure that does not load shows Not available, never an old number.
+
+## [0.531.0] - 2026-12-18
+
+Home: each score band opens its names on the radar, and Setups says why it is empty.
+
+### Changed
+
+- On Scores at a glance, a tap on Strong, Watch or Below opens the radar showing only the names in that band, and the list is exactly as long as the count you tapped. A note on the radar says which band it is showing, with Show every score to clear it.
+- Setups turning up no longer disappears when it has nothing to add: it says "No strong setups today" (or the day of the last session), or "All on your watchlist" when you already watch every strong setup.
+
+## [0.530.1] - 2026-12-18
+
+Economy: the next RBA decision date on the cash rate.
+
+### Changed
+
+- Opening the cash rate tile now shows Next figures: the RBA's next decision day, with a link to the RBA's own schedule.
+- Tiles with no official schedule Lyra can read show no date rather than a guess.
+
+## [0.530.0] - 2026-12-18
+
+Home: your names and holdings show three at a time, strongest name first.
+
+### Changed
+
+- Names you watch shows three names on Home, highest Lyra score first; a name Lyra does not score comes after the scored ones. The rest are on your watchlist.
+- Your holdings in depth shows your three largest holdings on Home, with the rest a tap away on Portfolio.
+
+## [0.529.1] - 2026-12-18
+
+Open a filing to read its checked AI summary.
+
+### Changed
+
+- A new filing with a stored summary now opens in Lyra: a few plain lines, each opening the exact passage of the filing it came from.
+- It is marked as an AI summary, says which open model wrote it and whether a second model checked it, and shows when the filing was read and the read time.
+- Every filing still opens on SEC EDGAR, and a filing without a summary says so plainly.
+
+## [0.529.0] - 2026-12-18
+
+What's new: the scout's story links are a full-size tap.
+
+### Changed
+
+- On the Scout tab, each story under "What the scout saw" now links with a tap about 44px tall on a phone, a tablet and with a mouse. The text and spacing look the same.
+
+## [0.528.0] - 2026-12-18
+
+The Telegram page greets a signed-in reader as one.
+
+### Changed
+
+- Signed in, /telegram now opens with "Get your Lyra messages in a private chat." instead of saying you need no Lyra account. Guests and Solo keep the line they had.
+
+## [0.527.0] - 2026-12-18
+
+Charts: the link to the Economy page is a full-size tap.
+
+### Changed
+
+- Under the economy charts on /charts, "Open the Economy page" is now about 44px tall to tap on a phone, a tablet and with a mouse, like the other Economy links on that page. The sentence around it does not move.
+
 ## [0.526.0] - 2026-12-18
 
 The 5-day follow-up says research, not advice once.
@@ -7811,7 +8034,31 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.526.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.542.1...HEAD
+[0.542.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.542.0...v0.542.1
+[0.542.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.541.1...v0.542.0
+[0.541.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.541.0...v0.541.1
+[0.541.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.540.0...v0.541.0
+[0.540.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.539.0...v0.540.0
+[0.539.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.538.0...v0.539.0
+[0.538.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.537.0...v0.538.0
+[0.537.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.536.1...v0.537.0
+[0.536.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.536.0...v0.536.1
+[0.536.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.535.0...v0.536.0
+[0.535.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.534.0...v0.535.0
+[0.534.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.533.1...v0.534.0
+[0.533.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.533.0...v0.533.1
+[0.533.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.532.2...v0.533.0
+[0.532.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.532.1...v0.532.2
+[0.532.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.532.0...v0.532.1
+[0.532.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.531.0...v0.532.0
+[0.531.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.530.1...v0.531.0
+[0.530.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.530.0...v0.530.1
+[0.530.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.529.1...v0.530.0
+[0.529.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.529.0...v0.529.1
+[0.529.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.528.0...v0.529.0
+[0.528.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.527.0...v0.528.0
+[0.527.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.526.0...v0.527.0
 [0.526.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.525.1...v0.526.0
 [0.525.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.525.0...v0.525.1
 [0.525.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.524.0...v0.525.0

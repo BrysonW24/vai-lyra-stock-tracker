@@ -290,6 +290,30 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.542.1  2026-12-18  Your week, as dots
+0.542.0  2026-12-18  Practice in Learn
+0.541.1  2026-12-18  A truer line on exits
+0.541.0  2026-12-18  Your progress in Learn
+0.540.0  2026-12-18  Lessons: the first track
+0.539.0  2026-12-18  Account has a list of the changes Lyra made for you
+0.538.0  2026-12-18  Countdowns count calendar days, and US dates last through New York's day
+0.537.0  2026-12-18  Economy: the RBA Chart Pack as its own page, drawn by Lyra
+0.536.1  2026-12-18  Economy: the next decision date shows on the cash rate tile only, and the dollar shows four places
+0.536.0  2026-12-18  Needs you waits for your holdings before it answers
+0.535.0  2026-12-18  Scores: the Watch band reads "60 to under 75"
+0.534.0  2026-12-18  Kit: the week of dots for Learn's progress page
+0.533.1  2026-12-18  The glossary has its own page
+0.533.0  2026-12-18  Every topic has its own page
+0.532.2  2026-12-18  Economy: the next ABS release date on inflation, jobs, wages and growth tiles
+0.532.1  2026-12-18  Checked summaries of new SEC filings, stored for the opened filing
+0.532.0  2026-12-18  Economy: seven new tiles - the dollar, bond yields, trade and credit
+0.531.0  2026-12-18  Home: each score band opens its names on the radar, and Setups says why it is empty
+0.530.1  2026-12-18  Economy: the next RBA decision date on the cash rate
+0.530.0  2026-12-18  Home: your names and holdings show three at a time, strongest name first
+0.529.1  2026-12-18  Open a filing to read its checked AI summary
+0.529.0  2026-12-18  What's new: the scout's story links are a full-size tap
+0.528.0  2026-12-18  The Telegram page greets a signed-in reader as one
+0.527.0  2026-12-18  Charts: the link to the Economy page is a full-size tap
 0.526.0  2026-12-18  The 5-day follow-up says research, not advice once
 0.525.1  2026-12-18  Shopify is listed on Nasdaq
 0.525.0  2026-12-18  The Telegram page shows your own connection
@@ -1030,7 +1054,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(739 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(763 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
