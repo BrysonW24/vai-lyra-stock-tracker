@@ -71,7 +71,7 @@ describe('the wire carries each row\'s stored source', () => {
 });
 
 describe('the ticker page links its prices to the original', () => {
-  const INTEL = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'solo' as const };
+  const INTEL = { news: [], newsSource: 'sample' as const, pageMode: 'solo' as const };
 
   it('links the price to the symbol\'s Yahoo Finance quote page with the read time', () => {
     const signal = { ...demoDashboardData.signals[0], symbol: 'BHP.AX', sample: false, lastUpdated: '2026-12-12T06:10:00Z' };

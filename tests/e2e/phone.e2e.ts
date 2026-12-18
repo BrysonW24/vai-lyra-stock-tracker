@@ -13,7 +13,9 @@ const TEXT_GUARD_PX = 11;
 const KNOWN: Record<string, string> = {};
 
 const DYNAMIC: Record<string, string> = {
+  '/small-caps/[symbol]': '/small-caps/POWL',
   '/tickers/[symbol]': '/tickers/NVDA',
+  '/tickers/[symbol]/more': '/tickers/NVDA/more',
   '/ipos/[symbol]': '/ipos/FIGR',
   '/themes/[slug]': '/themes/agi-infrastructure',
 };

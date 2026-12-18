@@ -9,7 +9,7 @@ import { LineChart } from 'lucide-react';
 export function FullSetupLink({ symbol, compact = true }: { symbol: string; compact?: boolean }) {
   return (
     <Link
-      href={`/tickers/${symbol}?view=setup`}
+      href={`/tickers/${symbol}/more?view=setup`}
       title={`Open ${symbol} full setup - Bollinger, RSI, MACD`}
       aria-label={`Open ${symbol} full setup`}
       className={[

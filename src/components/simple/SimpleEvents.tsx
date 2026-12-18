@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
-import { SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE, type CalendarEvent } from '@/lib/calendar';
+import { CALENDAR_NOT_READ, calendarLastReadLine, SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE, type CalendarEvent } from '@/lib/calendar';
 import type { DashboardData } from '@/types/scanner';
 import { DataMark } from '@/components/phone/DataLabel';
 import { Notice, PlainRow, TickerRow } from '@/components/ScreenKit';
@@ -19,8 +19,8 @@ const CONFIDENCE = { confirmed: '', expected: 'date expected', rumored: 'date ru
  * "Events that could move a name" on Home (home-widgets-extras.html): dated events in the next seven days for the
  * scanned names, read from the stored calendar. The reader's own names come first, then the other scanned names, three
  * at most. Market-wide dates (rate decisions) are the countdown card's. The calendar is live, or sample on the demo tour
- * only, marked as such; an unreadable calendar says so rather than reading as an empty week, and Solo, which has no
- * calendar read, says that in one sentence. A row from the hand-kept
+ * only, marked as such; an unreadable calendar says so rather than reading as an empty week (on Solo, with when it was
+ * last read from main), and a keyless copy with no calendar read says that in one sentence. A row from the hand-kept
  * list says how old that list is.
  */
 export function SimpleEvents({
@@ -28,12 +28,15 @@ export function SimpleEvents({
   events,
   source,
   unavailable = false,
+  lastReadAt = null,
 }: {
   data: DashboardData;
   events: CalendarEvent[];
   source: 'live' | 'sample';
   /** The live read failed: said as such, never drawn as an empty week. */
   unavailable?: boolean;
+  /** On Solo, when the calendar was last loaded from main, said under a failed read in the reader's own clock. */
+  lastReadAt?: string | null;
 }) {
   const [localNames, setLocalNames] = useState<string[] | null>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -55,11 +58,14 @@ export function SimpleEvents({
     </SimpleSection>
   );
   if (data.unavailable) return frame(undefined, <Notice kind="trouble" headline="Events are unavailable just now." />);
-  if (unavailable) return frame(undefined, <Notice kind="trouble" headline="The calendar could not be read just now." />);
-  // Solo has no calendar read at all: one true sentence, not a fault.
+  if (unavailable) {
+    const last = now ? calendarLastReadLine(lastReadAt, now, Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
+    return frame(undefined, <Notice kind="trouble" headline={CALENDAR_NOT_READ} lines={last ? [last] : undefined} />);
+  }
+  // A keyless copy with no calendar read at all (not the Solo site, which reads main's): one true sentence, not a fault.
   if (source === 'sample' && data.mode === 'solo') return frame(undefined, <Notice headline={SOLO_NO_CALENDAR} lines={[SOLO_NO_CALENDAR_LINE]} />);
   // Stored sample dates are invented: they may show on the demo tour, marked, and nowhere else.
-  if (source === 'sample' && data.mode !== 'demo') return frame(undefined, <Notice kind="trouble" headline="The calendar could not be read just now." />);
+  if (source === 'sample' && data.mode !== 'demo') return frame(undefined, <Notice kind="trouble" headline={CALENDAR_NOT_READ} />);
   const names = data.mode === 'supabase' ? [...data.portfolio.map((item) => item.symbol), ...data.watchlist.map((item) => item.symbol)] : localNames;
   if (!now || !names) return frame(undefined);
 

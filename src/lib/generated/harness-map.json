@@ -471,6 +471,8 @@
       "paths": [
         "src/lib/calendar.ts",
         "src/lib/calendar-live.ts",
+        "src/lib/calendar-public.ts",
+        "src/app/api/calendar",
         "src/lib/local-day.ts",
         "src/lib/local-day-server.ts",
         "src/lib/capex-events.ts",

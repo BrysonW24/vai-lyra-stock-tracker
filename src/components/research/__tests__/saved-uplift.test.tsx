@@ -59,7 +59,7 @@ describe('Saved uplift', () => {
     save('AAA');
     render(<ResearchQueueView current={now} />);
     fireEvent.click(screen.getByRole('button', { name: 'AAA details' }));
-    expect(screen.getByRole('link', { name: 'Open AAA' }).getAttribute('href')).toBe('/tickers/AAA?view=setup');
+    expect(screen.getByRole('link', { name: 'Open AAA' }).getAttribute('href')).toBe('/tickers/AAA/more?view=setup');
     expect(screen.getByRole('link', { name: 'Open Watchlist' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove AAA' })).toBeTruthy();
   });

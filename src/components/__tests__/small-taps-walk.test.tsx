@@ -35,8 +35,8 @@ describe('small taps from the 0.388.0 walk', () => {
   });
 
   it('keeps the More detail row 44px tall on a phone and at least 28px for a mouse', () => {
-    const intel = { news: [], newsSource: 'live' as const, events: [], eventsSource: 'live' as const, pageMode: 'supabase' as const };
-    const { container } = render(<TickerDetail signal={demoDashboardData.signals[0]!} intel={intel} chart={<div />} book={<div />} />);
+    const intel = { news: [], newsSource: 'live' as const, pageMode: 'supabase' as const };
+    const { container } = render(<TickerDetail signal={demoDashboardData.signals[0]!} intel={intel} book={<div />} />);
     const classes = container.querySelector('[data-testid="ticker-more"] > summary')!.className.split(/\s+/);
     expect(classes).toContain('min-h-[44px]');
     expect(classes).toContain('sm:min-h-[28px]');
