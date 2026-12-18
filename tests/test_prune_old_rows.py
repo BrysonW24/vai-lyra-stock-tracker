@@ -8,13 +8,30 @@ SQL = (ROOT / "scripts" / "prune-old-rows.sql").read_text()
 WORKFLOW = (ROOT / ".github" / "workflows" / "nightly-maintenance.yml").read_text()
 
 
-def test_it_deletes_only_from_the_eight_audited_tables() -> None:
+def test_it_deletes_only_from_the_nine_audited_tables() -> None:
     # Six audited before; stock_signal_scores and ticker_news_map added on purpose after the 18 Dec 2026
-    # storage audit (no reader of the scores on main; the news map is read for under a day of headlines).
+    # storage audit (no reader of the scores on main; the news map is read for under a day of headlines);
+    # news_items added on purpose by the 18 Dec growth audit (read 30 hours back at most, DATA-ECONOMICS.md 12).
     assert sorted(re.findall(r"delete from public\.(\w+)", SQL)) == [
-        "market_context_snapshots", "market_events", "stock_alerts", "stock_candles", "stock_indicators", "stock_signal_scores",
-        "stock_signals", "ticker_news_map",
+        "market_context_snapshots", "market_events", "news_items", "stock_alerts", "stock_candles", "stock_indicators",
+        "stock_signal_scores", "stock_signals", "ticker_news_map",
     ]
+
+
+def test_the_signal_split_and_news_rule_sit_under_the_held_switch() -> None:
+    # Growth audit, 18 Dec 2026 (DATA-ECONOMICS.md section 12): setups 125 days (outcome_job LOOKBACK_DAYS),
+    # other statuses 8 days (digest's 7-day snapshot), each symbol's newest 8 rows kept (daily_read
+    # SIGNALS_PER_TICKER), news 10 days (past the 7-day fetch). Under PRUNE_OLD_ROWS, not PRUNE_SCORES_NEWS.
+    view = SQL.split("create temp view prune_stock_signals as", 1)[1].split(";", 1)[0]
+    assert "partition by s.symbol, s.timeframe order by s.candle_time desc" in view and "r.newest > 8" in view
+    assert "('strong_setup', 'watchlist_setup') and r.created_at < now() - interval '125 days'" in view
+    assert "not in ('strong_setup', 'watchlist_setup') and r.created_at < now() - interval '8 days'" in view
+    assert "news_items where published_at < now() - interval '10 days'" in SQL
+    # the held block runs from \\if :apply to the trim block (it nests the \\if :blocked refusal)
+    apply = SQL.split("\\if :apply\n", 1)[1].split("\\if :apply_trim\n", 1)[0]
+    assert "delete from public.stock_signals" in apply and "delete from public.news_items" in apply
+    trim = SQL.split("\\if :apply_trim\n", 1)[1].split("\\endif", 1)[0]
+    assert "stock_signals" not in trim and "news_items" not in trim
 
 
 def test_the_two_audited_trims_have_their_own_switch_and_horizons() -> None:

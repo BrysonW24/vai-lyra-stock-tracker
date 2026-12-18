@@ -146,7 +146,7 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 |---|---|---|---|---|
 | `stock_candles` | **Yearly portfolio review baseline** (`first_close_at_or_after`, `review_job.py` - Jan 1 close read up to 5 grace days into the next year ~371d). Indicators/charts NEVER read this table (scanner fetches yfinance live; frontend synthesizes candles) | **380 days** | 0 rows (oldest bar is ~295d; first prunable ~Oct 2026) | **~66 MB** (~181k bars at 467 bars/day) |
 | `stock_alerts` | 30-day price-move threshold dedupe (`recently_alerted` cooldown 24*30h) - prune younger and sent alerts re-fire | **31 days** | ~400 rows (~0.9 MB) | ~7 MB |
-| `stock_signals` | `outcome_job` LOOKBACK_DAYS=90. Caveat: any prune must keep each symbol's newest row (lifecycle continuity) | **120 days** (90 + margin) | 0 rows | ~20 MB |
+| `stock_signals` | Outcome labelling reads setups 125 days back (`outcome_job.py:41`); everything else reads each symbol's newest 8 rows at most, or 7 days (section 12) | **setups 125 days, other statuses 8 days, each symbol's newest 8 rows kept** | 1,811 rows on 18 Dec (~4.0 MiB), no setups | ~63 MiB steady |
 | `stock_indicators` | The reader context card (`src/lib/ai/context-card.ts`, used by chat): newest close per holding, 5 days old at most | 30 days | ~400 rows (~0.2 MB) | ~1 MB |
 | `stock_signal_scores` | **Audited 2026-12-18: no reader on main.** Only the writer (`supabase_repo.py:306`) touches it; no view, function or foreign key depends on it. The `component_efficacy` rebuild that read it is retired (row 285) | **30 days** (a month for a re-audit or retune) | 41,013 rows, ~39.7 MiB on 18 Dec | ~15 MiB steady |
 | `ticker_news_map` | Tags for the newest 120 `news_items` only (`intelligence-live.ts:143,151`) - under a day of headlines. The nightly fetch reads 7 days (`intelligence_worker/main.py:60`) with ignore-duplicates, so the horizon must be past 7 days | **10 days** on `published_at` | 0 rows on 18 Dec; the 8-11 Dec backfill (~53,200 rows, ~18.7 MiB) passes it by 21-22 Dec | ~4,500 rows, ~1.6 MiB steady |
@@ -159,7 +159,8 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `ai_runs` | The [AI-SEC-05] audit trail, and since v0.137.0 the content record the nightly review reads back (`content_judge.py`) - what a reader was sent is the evidence for their feedback | **keep** | - | ~12 MB/yr |
 | `content_feedback` | Readers' ratings, reasons and notes per message - the evidence the reviews are calibrated against | **keep** | - | small |
 | `ipos` | The /ipos explorer deliberately shows historical listings (full-table read) | keep | - | small |
-| `news_items`, `hype_scores` | Zero code readers today (write-only; hype holds one row per ticker) | budget-guarded only | - | small |
+| `news_items` | Read 30 hours back (`send-edition.ts:111`), from the previous US close (`market-story/server-load.ts:30`) and as the newest 120 (`intelligence-live.ts:143`). The nightly fetch reads 7 days with ignore-duplicates | **10 days** on `published_at` | 2,560 rows on 18 Dec (~2.0 MiB) | ~2.4 MiB steady |
+| `hype_scores` | Zero code readers today (one row per ticker) | budget-guarded only | - | small |
 | `event_risks`, `valuation_metrics` | The /data page shows their newest rows (row 543) | budget-guarded only | - | small |
 
 **The free-forever math.** With the audited horizons enforced, the bounded tables plateau at
@@ -300,3 +301,82 @@ growth rate.
   `scripts/reclaim-scores-news.sql`, run by hand after the founder's yes.
 - After the trims the database still grows about 5.4 MiB a scan day: the larger retention design is
   the next audit.
+
+## 12. The growth audit, 18 Dec 2026 - the lossless rules
+
+Read-only audit (Lyra-space, 18 Dec 2026; full design in the shared notes). Two rules join the held
+`PRUNE_OLD_ROWS` switch, not `PRUNE_SCORES_NEWS`: that switch is the founder's yes for two tables
+nothing reads, and must not cover a third. Both stay unset; merging deletes nothing.
+
+### `stock_signals`: setups 125 days, other statuses 8 days, each symbol's newest 8 rows kept
+
+Every reader on main, with the age and statuses it reads (setups are `strong_setup` and `watchlist_setup`):
+
+| Reader | Reads | Age | Statuses |
+|---|---|---|---|
+| Outcome labelling, `supabase_repo.py:756` via `outcome_job.py:41` | setups with candle_time in the window | **125 days** (`LOOKBACK_DAYS`) | setups |
+| Outcome backfill by hand, `outcome-backfill.yml` (`OUTCOME_LOOKBACK_DAYS=365`) | the same query over 365 days, skipping setups already labelled (`supabase_repo.py:771`) | 365 days | setups |
+| Crossover, `crossover/main.py:70,105` | rows since the baseline | **81 days** (`BASELINE_DAYS` + 1) | setups |
+| Digest, `supabase_repo.py:920` via `digest_job.py:216,221` | latest per symbol since a cut-off | **24 hours and 7 days** | all |
+| Daily read, `daily_read.py:1116-1125` | each ticker's newest rows | newest **8** (`SIGNALS_PER_TICKER`, `daily_read.py:1111`); 1 at `:1138` | all |
+| Scanner, `supabase_repo.py:347` (`get_previous_signal`) and `:367` (`get_latest_signal_time`) | the newest row before or at a bar | newest 1 | all |
+| Dashboard, `data.ts:623-628` (embedded) and `data.ts:689` (fallback) | newest row per ticker; fallback newest max(200, 2 x tickers) | newest | all |
+| Sydney editions, `circle/send-edition.ts:82,92` | the newest 1h bar, then every row at that bar | newest bar | all |
+| Events worker, `events_worker/main.py:432` | every row, newest first, keeping each symbol's latest | newest per symbol | all |
+| Updates, `updates/facts.ts`, `session-view.ts`, `solo-read.ts` | the session and prior bar handed over by the daily read | newest 2 | all |
+| `scripts/check-app-columns.mjs`, `dashboard-columns.json`, `summary_columns.json` | column names only | - | - |
+
+`stock_alerts.signal_id` points here `on delete set null`, and no code reads it. No view or function
+depends on the table, and `signal_outcomes` has no foreign key to it: an outcome outlives its signal row.
+
+**The 365-day backfill.** It labels setups older than the nightly 125 days that have no outcome yet. The
+rule cannot take one of those first: the unmeasured-setup block, unchanged, refuses every delete while a
+setup older than 120 days could be measured and is not. So any setup the rule deletes already has its
+outcome row, which stays. What the backfill can no longer do is relabel a setup older than 125 days
+from its signal row, for example after a change to the labelling, because the row is gone. Today it skips
+labelled setups anyway (`supabase_repo.py:771`), so nothing it does now is lost.
+
+**What it would delete today (SELECT only, 18 Dec):**
+
+| Status | Rows | Would delete | MiB |
+|---|---|---|---|
+| `strong_setup` | 5,520 | 0 | 0 |
+| `watchlist_setup` | 8,504 | 0 | 0 |
+| `no_signal` | 2,674 | 1,250 | 2.8 |
+| `weakening` | 1,266 | 323 | 0.7 |
+| `invalidated` | 413 | 238 | 0.5 |
+
+No setup is old enough yet (the oldest row is from 16 Jun). The table levels off near 63 MiB, against
+about 136 MiB under the 120-day rule over every status that this replaces. The 40 MiB budget is a gate
+threshold and is left as it is.
+
+### `news_items`: 10 days on `published_at`
+
+Readers: `circle/send-edition.ts:111` (30 hours, limit 100), `market-story/server-load.ts:30` (since the
+previous US close less a margin, `market-story/load.ts:101`), `intelligence-live.ts:143` (newest 120). The
+nightly fetch reads 7 days and inserts with ignore-duplicates (`intelligence_worker/main.py:60,272`), so 10
+days stays past a straight refetch. `ticker_news_map.news_id` cascades, so a deleted story takes its tags.
+Today: 2,560 of 8,340 rows, about 2.0 MiB; steady about 2.4 MiB. No row has a null `published_at`.
+
+### `stock_scanner_runs`: traced, rule proposed, not written
+
+| Reader | Window |
+|---|---|
+| Daily-read budget ledger, `daily_read.py:1154` via `:1290` | since the 1st of the month or 7 days back, whichever is earlier |
+| Briefing budget ledger, `ai_briefing.py:584` via `:734` | since the 1st or 8 days back (`COVERED_DAYS` + 1), limit 80 |
+| Judge budget ledger, `content_judge.py:396` via `:431` | since the 1st, limit 200 |
+| Morning guide, `morning_guide.py:591` via `:660` | 8 days, limit 60 |
+| Schedule watch, `schedule_watch.py:142` | 168 hours, limit 500 |
+| Briefing page, `briefing-live.ts:54` (`/briefing` and `/updates`) | newest `ai_briefing` successes, 3 x limit: **21** for the page |
+| Latest run, `data.ts:799`, `api/health/route.ts:21` | newest |
+
+Proposed: **62 days, keeping each job's newest 30 runs**. A flat 62 days would empty the briefing page:
+its five paid briefings are all from October or earlier (the newest 24 Oct). Today that rule would take
+3,156 of 5,173 rows (9.6 MiB in all). It gets a manifest line now; the rule waits for its own go-ahead.
+
+### Proved against real rows
+
+`tests/sql/prune-signals-news.sql` runs `prune-old-rows.sql` in its dry-run mode against the
+migrations-from-zero database in CI. It shows an old measured setup and an old `no_signal` row selected,
+a newer setup, a fresh row, a symbol's newest rows and a 5-day `weakening` row kept, the unmeasured setup
+caught by the block, and only the old news story selected.
