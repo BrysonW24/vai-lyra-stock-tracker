@@ -19,6 +19,7 @@
     "circle_note": { "runs": "app", "mode": "open", "allows": ["open"], "what": "The note on a circle read, shared or written for one member" },
     "daily_read": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The evening read of the last US session" },
     "evening_briefing": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The evening briefing" },
-    "content_review": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The nightly review of what the workers sent" }
+    "content_review": { "runs": "worker", "mode": "open", "allows": ["open", "paid"], "what": "The nightly review of what the workers sent" },
+    "filing_summary": { "runs": "worker", "mode": "open", "allows": ["open"], "what": "The checked summary of a new SEC filing, shown when a filing is opened" }
   }
 }

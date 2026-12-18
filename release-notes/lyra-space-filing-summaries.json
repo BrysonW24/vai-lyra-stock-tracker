@@ -1,0 +1,9 @@
+{
+  "title": "Checked summaries of new SEC filings, stored for the opened filing",
+  "highlights": [
+    "A nightly job writes a short summary of each new SEC filing from the companies Lyra scans, on open models only: at most 12 a night, no backfill.",
+    "Every line carries the exact passage it came from, and is kept only if that passage is in the filing, its numbers are in the passage, it is not advice, and a second model agrees.",
+    "Stored in a new table (migration 117); until it is applied the job stops with a notice. The screen that shows them comes next."
+  ],
+  "bump": "patch"
+}

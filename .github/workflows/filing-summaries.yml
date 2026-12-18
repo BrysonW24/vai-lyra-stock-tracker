@@ -1,0 +1,59 @@
+name: Filing Summaries
+
+# Writes a short, checked summary of each new SEC filing from the companies Lyra scans into
+# filing_summaries (migration 117), for the opened filing on /filings. Open models only (component
+# filing_summary in src/lib/ai/ai-components.json allows nothing else); no key Lyra pays for is used.
+# At most 12 new filings a night, none older than 7 days, no backfill. Until migration 117 is applied
+# the job prints a notice and stops green. Logs are public: they carry symbols, forms, labels and
+# counts only, never filing text, passages or summary lines.
+#
+# Which model. FILING_SUMMARY_CHAIN (a repository variable), else OPEN_MODEL_CHAIN, names the models in
+# order; the default is two different hosted models, so the judge is never the writer. GROQ_API_KEY and
+# the CLOUDFLARE_* secrets are the ones the free briefing already uses.
+
+on:
+  schedule:
+    - cron: '50 11 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: filing-summaries
+  cancel-in-progress: false
+
+jobs:
+  summarise:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      FILING_SUMMARY_CHAIN: ${{ vars.FILING_SUMMARY_CHAIN || vars.OPEN_MODEL_CHAIN || 'groq:openai/gpt-oss-120b,cloudflare:@cf/google/gemma-4-26b-a4b-it' }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Summarise new filings
+        run: python -m workers.filing_summaries.filing_summary
+
+  notify:
+    needs: [summarise]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra filing summaries FAILED
+          detail: summarise=${{ needs.summarise.result }} - more than half the companies could not be read from SEC EDGAR, or the job crashed.
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
