@@ -6,7 +6,10 @@ import { DataMark } from '@/components/phone/DataLabel';
 import { PlainRow } from '@/components/ScreenKit';
 import { SimpleEmpty, SimpleSection } from '@/components/simple/SimpleSection';
 import { CATALYSTS, scoreCatalyst, type CatalystCategory, type DateConfidence, type ScoredCatalyst } from '@/lib/catalysts';
-import { macroEventMeta, type CalendarEvent } from '@/lib/calendar';
+import { macroEventMeta, marketDays, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent } from '@/lib/calendar';
+import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { daysUntilInZone } from '@/lib/market-story/zone';
+import { validTimezone } from '@/lib/timezone';
 import { formatSessionDay } from '@/lib/format';
 
 /**
@@ -53,6 +56,10 @@ interface LiveMoment {
   /** Curated moments only: whether the date is confirmed, expected or rumoured. Calendar rows are dated. */
   confidence: DateConfidence;
   targetMs: number;
+  /** A scheduled announcement with its own instant; otherwise the row is a date with no time. */
+  timed: boolean;
+  /** The row's type and ticker, for the market whose day dates it ("Today in New York"). */
+  marketRow?: Pick<CalendarEvent, 'type' | 'ticker'>;
   /** Sort weight: curated moments carry the blended 0-100 heat score; calendar rows a fixed
    *  importance mapping. It picks which three show; it is never drawn. */
   heat: number;
@@ -61,33 +68,44 @@ interface LiveMoment {
 }
 
 /**
- * Live calendar events -> countdown moments. Seeded macro events count down to their
- * actual announcement instant; date-only events (IPOs, earnings) target local midnight,
- * which is the honest reading of a date-only calendar row. Heat is a fixed mapping of
- * the row's importance - no inference.
+ * Live calendar events -> countdown moments. Seeded macro events count down to their actual
+ * announcement instant and go once it has passed. A date-only earnings or listing row stays until
+ * its own market's day has ended: a US report dated Friday is still to come on Saturday morning in
+ * Sydney. Any other date-only row stays through the reader's day. Heat is a fixed mapping of the
+ * row's importance - no inference.
  */
-function liveMoments(events: CalendarEvent[], nowMs: number): LiveMoment[] {
+function liveMoments(events: CalendarEvent[], nowMs: number, zone: string): LiveMoment[] {
+  const now = new Date(nowMs);
+  const markets = marketDays(now);
   return events
     .filter((event) => event.type === 'macro' || event.type === 'ipo' || event.type === 'earnings')
     .map((event) => {
       const instant = MACRO_INSTANT.find(({ prefix }) => event.id.startsWith(prefix));
-      const targetMs = instant
-        ? zonedTimeToMs(event.date, instant.hour, instant.minute, instant.timeZone)
-        : new Date(`${event.date}T00:00:00`).getTime();
       const category: CatalystCategory =
         event.type === 'ipo' ? 'ipo' : event.type === 'earnings' ? 'earnings' : 'macro';
+      const keep = instant
+        ? zonedTimeToMs(event.date, instant.hour, instant.minute, instant.timeZone) > nowMs
+        : stillOnItsMarketDay(event, markets) || daysUntilInZone(event.date, now, zone) >= 0;
       return {
-        id: event.id,
-        title: macroEventMeta(event) ? event.title : event.ticker ? `${event.ticker}: ${event.title}` : event.title,
-        category,
-        date: event.date,
-        confidence: 'confirmed' as const,
-        targetMs,
-        heat: event.importance === 'high' ? 88 : event.importance === 'medium' ? 68 : 50,
-        href: '/calendar',
+        keep,
+        moment: {
+          id: event.id,
+          title: macroEventMeta(event) ? event.title : event.ticker ? `${event.ticker}: ${event.title}` : event.title,
+          category,
+          date: event.date,
+          confidence: 'confirmed' as const,
+          targetMs: instant
+            ? zonedTimeToMs(event.date, instant.hour, instant.minute, instant.timeZone)
+            : zonedTimeToMs(event.date, 0, 0, zone),
+          timed: Boolean(instant),
+          marketRow: { type: event.type, ticker: event.ticker },
+          heat: event.importance === 'high' ? 88 : event.importance === 'medium' ? 68 : 50,
+          href: '/calendar',
+        },
       };
     })
-    .filter((moment) => moment.targetMs > nowMs);
+    .filter(({ keep }) => keep)
+    .map(({ moment }) => moment);
 }
 
 const CATEGORY_WORD: Record<CatalystCategory, string> = {
@@ -110,6 +128,30 @@ export function untilWords(targetMs: number, nowMs: number): string {
   return 'Under an hour';
 }
 
+/**
+ * How long until a moment, in the unit a reader plans by. A date counts calendar days from the
+ * reader's today: "Today", "Tomorrow", then "3 days" (Friday to Monday is three days, whatever the
+ * hour). A row the reader's day has passed and its market's has not is "Today in New York". A timed
+ * announcement under a day away counts hours.
+ */
+export function countdownWords(
+  moment: { date: string; targetMs: number; timed: boolean; marketRow?: Pick<CalendarEvent, 'type' | 'ticker'> },
+  nowMs: number,
+  zone: string,
+): string {
+  if (moment.timed && moment.targetMs - nowMs < 86_400_000) return untilWords(moment.targetMs, nowMs);
+  const date = moment.timed ? localDay(moment.targetMs, zone) : moment.date;
+  const days = daysUntilInZone(date, new Date(nowMs), zone);
+  if (days < 0) return moment.marketRow ? todayInMarketWords(moment.marketRow) : 'Today';
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return `${days} days`;
+}
+
+function localDay(ms: number, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+}
+
 /** The second line: the day, what kind of date it is, and how sure the date is when it is not confirmed. */
 function whenLine(moment: LiveMoment): string {
   const day = formatSessionDay(moment.date) || moment.date;
@@ -128,12 +170,15 @@ export function CatalystCountdown({
   events = [],
   calendarSource = 'sample',
   pageMode = 'demo',
+  zone,
 }: {
   events?: CalendarEvent[];
   /** Provenance of the calendar rows - sample seeds carry re-anchored, invented dates. */
   calendarSource?: 'live' | 'sample';
   /** The page's data mode - sample dates may only show on the demo tour. */
   pageMode?: 'demo' | 'solo' | 'supabase';
+  /** The reader's zone; the browser's own when not given. Days are counted on the reader's calendar. */
+  zone?: string;
 }) {
   const [nowMs, setNowMs] = useState<number | null>(null);
   // Honesty rule (2026-08-11 audit): a countdown is a trade-around instant, so calendar
@@ -154,20 +199,22 @@ export function CatalystCountdown({
   // The same frame while the clock starts: no shimmer, nothing that jumps.
   if (nowMs === null) return <SimpleSection {...frame} />;
 
+  const readerZone = validTimezone(zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone) ?? DEFAULT_DAY_ZONE;
   // Two sources, one card: the hand-curated catalyst list plus the LIVE calendar
   // (seeded RBA/FOMC macro events, IPO listings, earnings).
   const curated: LiveMoment[] = CATALYSTS.map((catalyst) => scoreCatalyst(catalyst, new Date(nowMs)))
-    .filter((catalyst: ScoredCatalyst) => catalyst.daysUntil >= 0)
+    .filter((catalyst: ScoredCatalyst) => daysUntilInZone(catalyst.date, new Date(nowMs), readerZone) >= 0)
     .map((catalyst) => ({
       id: catalyst.id,
       title: catalyst.title,
       category: catalyst.category,
       date: catalyst.date,
       confidence: catalyst.dateConfidence,
-      targetMs: new Date(`${catalyst.date}T00:00:00`).getTime(),
+      targetMs: zonedTimeToMs(catalyst.date, 0, 0, readerZone),
+      timed: false,
       heat: catalyst.heat,
     }));
-  const featured: LiveMoment[] = [...curated, ...(useCalendar ? liveMoments(events, nowMs) : [])]
+  const featured: LiveMoment[] = [...curated, ...(useCalendar ? liveMoments(events, nowMs, readerZone) : [])]
     .sort((a, b) => (b.heat !== a.heat ? b.heat - a.heat : a.targetMs - b.targetMs))
     .slice(0, 3)
     .sort((a, b) => a.targetMs - b.targetMs);
@@ -186,7 +233,7 @@ export function CatalystCountdown({
     <SimpleSection {...frame} chip={calendarIsSample ? <DataMark kind="sample" /> : undefined} rows>
       <ul>
         {featured.map((moment) => (
-          <PlainRow key={moment.id} name={moment.title} second={whenLine(moment)} value={untilWords(moment.targetMs, nowMs)} href={moment.href} />
+          <PlainRow key={moment.id} name={moment.title} second={whenLine(moment)} value={countdownWords(moment, nowMs, readerZone)} href={moment.href} />
         ))}
       </ul>
     </SimpleSection>

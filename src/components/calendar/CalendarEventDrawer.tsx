@@ -7,17 +7,19 @@ import { SourceLink } from '@/components/SourceLink';
 import { ListCard, PlainRow, Tag } from '@/components/ScreenKit';
 import { DataMark } from '@/components/phone/DataLabel';
 import { dayLabel, localDayIso } from '@/lib/local-day';
-import { daysUntil, eventTypeLabel, eventRiskForTicker, macroEventMeta, type CalendarEvent } from '@/lib/calendar';
+import { daysUntil, eventTypeLabel, eventRiskForTicker, macroEventMeta, stillOnItsMarketDay, todayInMarketWords, type CalendarEvent, type MarketDays } from '@/lib/calendar';
 import type { SignalRow } from '@/types/scanner';
 
 export function CalendarEventDrawer({
-  event, signals, events, source = 'sample', todayIso, time, held, watched, onClose,
+  event, signals, events, source = 'sample', todayIso, marketToday, time, held, watched, onClose,
 }: {
   event: CalendarEvent | null;
   signals: SignalRow[];
   events?: CalendarEvent[];
   source?: 'live' | 'sample';
   todayIso?: string;
+  /** Each market's own today: a row the reader's day has passed but its market's has not reads "Today in New York". */
+  marketToday?: MarketDays;
   time?: string | null;
   held?: boolean;
   watched?: boolean;
@@ -32,7 +34,9 @@ export function CalendarEventDrawer({
   const type = event.type === 'macro' ? 'Economy' : eventTypeLabel(event.type);
   const company = [event.ticker, signal?.companyName].filter(Boolean).join(' · ');
   const date = `${dayLabel(event.date)} ${event.date.slice(0, 4)}`;
-  const label = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 0 ? `${Math.abs(days)}d ago` : `in ${days}d`;
+  const label = days === 0 ? 'Today' : days === 1 ? 'Tomorrow'
+    : days < 0 ? (marketToday && stillOnItsMarketDay(event, marketToday) ? todayInMarketWords(event) : `${Math.abs(days)}d ago`)
+    : `in ${days}d`;
   return (
     <DetailDrawer open onClose={onClose} title={event.title} subtitle={company || type}
       badge={source === 'sample' ? <DataMark kind="sample" /> : <Tag>{type}</Tag>}>

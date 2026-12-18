@@ -13,7 +13,9 @@ import {
   importanceClass,
   eventRiskClass,
   groupEventsByDate,
+  stillOnItsMarketDay,
   type CalendarEvent,
+  type MarketDays,
   type EventType,
 } from '@/lib/calendar';
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
@@ -41,6 +43,8 @@ interface CalendarViewProps {
   updatedAt?: string | null;
   /** Server-computed ISO day so SSR and hydration agree on what "today" is. */
   todayIso: string;
+  /** Each market's own today, server-computed with todayIso: a date-only US row stays until New York's day ends. */
+  marketToday?: MarketDays;
 }
 
 const TYPES: Record<EventType, string> = {
@@ -88,7 +92,7 @@ function WeekStrip({ today, events, selected, onSelect }: {
   );
 }
 
-export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
+export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, marketToday, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
   const [month, setMonth] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
   const [filterType, setFilterType] = useState<string>('');
@@ -126,15 +130,19 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
     const placed = allEvents.map((event) => eventInZone(event, zone ?? DEFAULT_DAY_ZONE));
     return { events: placed.map((item) => item.event), times: new Map(placed.map(({ event, time }) => [event.id, time])) };
   }, [allEvents, zone]);
+  // The next 30 days from the reader's today, plus a date-only row whose own market's day has not ended yet.
+  const inWindow = (event: CalendarEvent) => {
+    const days = daysUntil(event.date, today);
+    return (days >= 0 || Boolean(marketToday && stillOnItsMarketDay(event, marketToday))) && days < 30;
+  };
   const filtered = events.filter((event) => {
     if (filterType && event.type !== filterType) return false;
     if (showPortfolioOnly && event.ticker && !mine.has(event.ticker.toUpperCase())) return false;
-    const days = daysUntil(event.date, today);
-    return days >= 0 && days < 30;
+    return inWindow(event);
   });
   const shown = selectedDay ? filtered.filter((event) => event.date === selectedDay) : filtered;
   // "Nothing in the next 30 days" is only true of the whole window. A type, a day or My names with nothing says so about itself.
-  const windowHasEvents = events.some((event) => { const days = daysUntil(event.date, today); return days >= 0 && days < 30; });
+  const windowHasEvents = events.some(inWindow);
   const emptyLine = selectedDay
     ? 'Nothing on this date'
     : filterType && windowHasEvents && !showPortfolioOnly
@@ -240,7 +248,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
         </div>
       </div>
       <SourceLine words={source === 'sample' ? 'Sample set - not live events' : sourceTime ? `Latest event source read ${sourceTime}` : 'Event source read time not recorded'} />
-      <CalendarEventDrawer event={selectedEvent} signals={signals} events={events} source={source} todayIso={todayIso}
+      <CalendarEventDrawer event={selectedEvent} signals={signals} events={events} source={source} todayIso={todayIso} marketToday={marketToday}
         time={selectedEvent && times.get(selectedEvent.id)} held={!!active && held.includes(active)} watched={!!active && watched.includes(active)}
         onClose={() => setSelectedEvent(null)} />
     </div>
