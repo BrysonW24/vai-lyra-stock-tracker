@@ -34,10 +34,13 @@ export function scoreBandOf(score: number | null | undefined, edges: BandEdges):
   return 'below';
 }
 
-/** "75 and over", "60 to 74", "Under 60": each band's edges in words. */
+/**
+ * "75 and over", "60 to under 75", "Under 60": each band's edges in words. Scores are stored with
+ * decimals, so the watch band is "to under" the strong line: a 74.5 is in it, and the words say so.
+ */
 export function scoreBandEdge(band: ScoreBand, edges: BandEdges): string {
   if (band === 'strong') return `${edges.alert} and over`;
-  if (band === 'watch') return `${edges.watchlist} to ${edges.alert - 1}`;
+  if (band === 'watch') return `${edges.watchlist} to under ${edges.alert}`;
   return `Under ${edges.watchlist}`;
 }
 
