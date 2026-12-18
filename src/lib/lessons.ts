@@ -176,8 +176,8 @@ export const TRACKS: Track[] = [
           {
             kind: 'idea',
             label: 'The idea',
-            line: 'Decide your exit before you go in.',
-            lines: ['Any idea can go wrong, however good it looks.', 'Knowing your exit first keeps one mistake small.'],
+            line: 'An exit chosen before going in keeps a mistake small.',
+            lines: ['Any idea can go wrong, however good it looks.', 'Choosing the exit first means deciding while calm, not in the moment.'],
           },
           {
             kind: 'idea',
