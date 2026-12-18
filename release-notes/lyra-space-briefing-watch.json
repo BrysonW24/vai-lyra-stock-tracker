@@ -1,9 +1,0 @@
-{
-  "title": "The nightly check watches the scheduled briefings, not the guide they replaced",
-  "highlights": [
-    "When the morning guide's chat gets scheduled briefings, the guide now records that it stopped on purpose, so the nightly check no longer reports it as missed.",
-    "The nightly check now watches the three Sydney briefings each day (08:00, 12:00 and 18:00) and fails when one that is due was never recorded, so a real stop is still caught.",
-    "The storage check now says the Sydney briefings read recent headlines. No budget changed, and nothing sent to anyone changed."
-  ],
-  "bump": "patch"
-}

@@ -89,7 +89,7 @@ export function TelegramSetup({ bot, solo, signedIn = false, framed = false, pre
           <p className="mt-1 text-sm leading-5 text-ink-2">
             {commands ? 'Find a command, then type it in your private chat with Lyra.' : invite ? 'Join a private circle for market reads and questions without a Lyra account.'
               : alerts ? 'Connect your own Lyra account to get personal alerts.'
-                : 'Get market updates in a private chat without a Lyra account.'}
+                : signedIn ? 'Get your Lyra messages in a private chat.' : 'Get market updates in a private chat without a Lyra account.'}
           </p>
           {!invite && !solo && (signedIn ? <TelegramStatusCard /> : <TelegramSignInLine />)}
           {!invite && <nav aria-label="Setup type" className="mt-4 flex rounded-control border border-line bg-well p-1">

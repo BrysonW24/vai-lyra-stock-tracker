@@ -23,6 +23,115 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.526.0',
+    date: '2026-12-18',
+    title: 'The 5-day follow-up says research, not advice once',
+    highlights: [
+      'The follow-up on a setup five trading days later ended its figures with the research line and then got it again at the foot, so readers saw it twice. It now appears once, at the end, on Telegram, Slack, push and in Messages.',
+    ],
+  },
+  {
+    version: '0.525.1',
+    date: '2026-12-18',
+    title: 'Shopify is listed on Nasdaq',
+    highlights: [
+      'Shopify (SHOP) now shows its Nasdaq listing everywhere the scanner\'s own list is used.',
+      'It had been filed under NYSE in the starting list.',
+    ],
+  },
+  {
+    version: '0.525.0',
+    date: '2026-12-18',
+    title: 'The Telegram page shows your own connection',
+    highlights: [
+      'Signed in, /telegram opens with your Telegram connection, using the same card and words as Notifications: connect with a 10-minute link, a Waiting tag while Telegram confirms, and a plain line when the link runs out.',
+      'Once connected, the card shows the morning and evening read, message times, Reconnect and how to stop, and says so when your newest message did not reach Telegram, with a link to it in Messages.',
+      'Signed out, the page offers a sign-in for alerts on your names. In Solo it explains that Telegram messages come from a Lyra account, so setup continues there.',
+      'On a wide screen, an example of what reaches you sits beside the guide: a level alert and the daily digest, drawn by the real Telegram renderer with made-up names and prices.',
+    ],
+  },
+  {
+    version: '0.524.0',
+    date: '2026-12-18',
+    title: 'Stock pages are shorter, with the rest on More about',
+    highlights: [
+      'The stock page now ends with news, the setup read and More detail; Save and Share, the chart, the month of prices, next earnings, past setups, company figures, insider trades and the research summary are one tap away on More about.',
+      'Old full-setup links open More about with the chart showing every study.',
+    ],
+  },
+  {
+    version: '0.523.0',
+    date: '2026-12-18',
+    title: 'Solo has the real calendar',
+    highlights: [
+      'Solo now shows Lyra\'s real calendar: earnings dates, economic releases and IPOs, read from the main site\'s public calendar.',
+      'If the calendar cannot be loaded, Solo says so and says when it was last read, and shows no dates in its place.',
+      'Only public event dates cross over: nothing about anyone\'s account, watchlist or holdings, and Solo sends nothing about its reader.',
+    ],
+  },
+  {
+    version: '0.522.0',
+    date: '2026-12-18',
+    title: 'AI Ops on the kit',
+    highlights: [
+      'AI Ops, the owner\'s page, leads with the share of runs answered, then How the AI did, Speed and Cost, in plain words at 12px and up.',
+      'A paused provider is said in a red notice before anything else.',
+      'By helper, Why it refused, every call by feature and model, the free model pool, the call record, the messaging exam, providers and the recovery model each open at the same address, and Back returns to the dashboard. On a wide screen the figures stay on the left and the opened page shows on the right.',
+      'Pilot gates is on the kit too, with a way back to AI Ops. Anyone but the owner sees who may open the page and nothing else.',
+    ],
+  },
+  {
+    version: '0.521.0',
+    date: '2026-12-18',
+    title: 'Needs you is on Home, and Today now opens Home',
+    highlights: [
+      'Home shows a Needs you card by default: a price level you set that was reached, a holding past your loss line or over your size limit, a setup that broke, or rising risk. One row per name, each opens the name.',
+      'With nothing reached the card takes no room. If some prices are old or a limit could not be checked, it says so in one quiet line, and shows your closest saved level.',
+      'The Today page now opens Home, where those facts live. The Telegram /today command is unchanged.',
+    ],
+  },
+  {
+    version: '0.520.0',
+    date: '2026-12-18',
+    title: 'The top bar fits a tablet screen again when you are signed in',
+    highlights: [
+      'Signed in on a tablet or a narrow window, the top bar ran past the edge of the screen and the whole page slid sideways. It now fits from 640px up.',
+      'Below 768px the Latest news shortcut moves into the account menu, and below 1024px What\'s new and Change my setup stay in the account menu, where all three already were.',
+    ],
+  },
+  {
+    version: '0.519.0',
+    date: '2026-12-18',
+    title: 'Clearer daily digest and level alerts',
+    highlights: [
+      'Each message now says "Research, not advice." once, at the end, instead of twice in the daily digest and the reviews.',
+      'The digest title reads as a sentence, such as "2 strong setups and 1 to watch today", and every count agrees with its number ("1 alert sent").',
+      'The digest\'s Why line names the day in words, such as Thursday 17 December, as the other scheduled messages do.',
+      'A level alert shows A$ for an ASX name and US$ for a US name, so the price says which dollar it is.',
+    ],
+  },
+  {
+    version: '0.518.0',
+    date: '2026-12-18',
+    title: 'Easier taps on the last short links: Smart Money, calculators, findings, Emerging Winners, settings and ticker pages',
+    highlights: [
+      'Links and buttons on Smart Money, the calculators, the findings and graph drawers, Emerging Winners, settings and the ticker page are full-size targets on a phone and with touch, and stay compact with a mouse on a laptop.',
+      'Strategy Lab\'s table keeps its laptop density; its ticker links grow only on touch.',
+      'The ticker page\'s company figures, past setups, Pine and Save buttons and the not-scanned list no longer use small print.',
+      'Setup\'s limits question now reads "The most in one holding?", since it asks for the most of the portfolio in one name.',
+    ],
+  },
+  {
+    version: '0.517.1',
+    date: '2026-12-18',
+    title: 'The nightly check watches the scheduled briefings, not the guide they replaced',
+    highlights: [
+      'When the morning guide\'s chat gets scheduled briefings, the guide now records that it stopped on purpose, so the nightly check no longer reports it as missed.',
+      'The nightly check now watches the three Sydney briefings each day (08:00, 12:00 and 18:00) and fails when one that is due was never recorded, so a real stop is still caught.',
+      'The storage check now says the Sydney briefings read recent headlines. No budget changed, and nothing sent to anyone changed.',
+    ],
+  },
+  {
     version: '0.517.0',
     date: '2026-12-18',
     title: 'Coming up in Solo says Solo has no calendar yet; Ask says when the calendar was read',

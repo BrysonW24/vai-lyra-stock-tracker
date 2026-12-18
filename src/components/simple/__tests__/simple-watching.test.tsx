@@ -85,12 +85,29 @@ describe('Names you watch, in Solo', () => {
 describe('Names you watch, on an account', () => {
   const watched = (symbol: string): WatchlistRow => ({ ...demoDashboardData.watchlist[0]!, symbol, companyName: symbol });
 
-  it('shows the account names as the server sent them, five at most, with no sample label', () => {
+  it('shows the account names, three at most, with no sample label', () => {
     const symbols = ['NVDA', 'AAA', 'BBB', 'CCC', 'DDD', 'EEE'];
     const { container } = render(<SimpleWatching data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', watchlist: symbols.map(watched) }} />);
-    expect(container.querySelectorAll('li')).toHaveLength(5);
-    expect(screen.getByText('+1 more on your watchlist')).toBeTruthy();
+    expect(container.querySelectorAll('li')).toHaveLength(3);
+    expect(screen.getByText('+3 more on your watchlist')).toBeTruthy();
     expect(container.textContent).not.toMatch(/Example/);
+  });
+
+  it('puts the strongest first, and a name Lyra does not score after every scored one', () => {
+    const symbols = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'];
+    const signals = [
+      signal({ symbol: 'BBB', companyName: 'BBB', score: 40 }),
+      signal({ symbol: 'CCC', companyName: 'CCC', score: 91 }),
+      signal({ symbol: 'DDD', companyName: 'DDD', score: 67 }),
+      signal({ symbol: 'EEE', companyName: 'EEE', score: 99, sample: true }),
+    ];
+    const { container } = render(
+      <SimpleWatching data={{ ...solo, mode: 'supabase', generatedFrom: 'supabase', watchlist: symbols.map(watched), signals }} />,
+    );
+    const order = [...container.querySelectorAll('li')].map((li) => li.querySelector('a')?.getAttribute('href')?.replace('/tickers/', ''));
+    // AAA has no score and EEE's is a sample, so both go after the three real scores.
+    expect(order).toEqual(['CCC', 'DDD', 'BBB']);
+    expect(screen.getByText('+2 more on your watchlist')).toBeTruthy();
   });
 
   it('a list that did not load is not called empty', () => {
