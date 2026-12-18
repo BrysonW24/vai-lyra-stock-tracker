@@ -4,7 +4,7 @@ import { Action, ListCard, Notice } from '@/components/ScreenKit';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import {
@@ -18,6 +18,7 @@ import {
   type ScoredCompany,
   type SupplyChainNode,
   type Theme,
+  type ThemeResearchPlace,
   scoreTone,
 } from '@/lib/world-radar';
 
@@ -58,6 +59,37 @@ function SectionTitle({ title, meta }: { title: string; meta?: string }) {
       <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-title">{title}</h2>
       {meta ? <span className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">{meta}</span> : null}
     </div>
+  );
+}
+
+/** Where to research the theme: outside links from the theme's own content, in the economy report's source-list look. */
+export function ResearchPlaces({ places }: { places: ThemeResearchPlace[] }) {
+  if (places.length === 0) return null;
+  return (
+    <section className="terminal-panel rounded-panel p-3" aria-labelledby="theme-research-title">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="theme-research-title" className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-title">Where to research this theme</h2>
+        <span className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">{places.length}</span>
+      </div>
+      <p className="mt-1 text-xs leading-snug text-ink-3">Outside sources, free to read.</p>
+      <p className="text-xs leading-snug text-ink-3">Places to read, not reasons to buy or sell.</p>
+      <ul className="mt-2 space-y-2">
+        {places.map((place) => (
+          <li key={place.url} className="text-xs leading-snug text-ink-3">
+            <a
+              href={place.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-0.5 font-medium text-ink-2 underline-offset-2 hover:text-accent hover:underline min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
+            >
+              {place.name} <ArrowUpRight aria-hidden size={11} />
+            </a>
+            <p>{place.what}</p>
+            <p>{place.limit}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -420,6 +452,9 @@ export function ThemeDossier({ theme, nodes, companies, events, investors: allIn
           ))}
         </ul>
       </section>
+
+      {/* j) Where to research this theme: shown only when the theme carries a list */}
+      <ResearchPlaces places={theme.research ?? []} />
     </div>
   );
 }
