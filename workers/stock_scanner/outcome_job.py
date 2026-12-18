@@ -148,7 +148,11 @@ def build_followup_body(
     outcome: OutcomeResult,
     distribution: OutcomeDistribution | None,
 ) -> str:
-    """Engine-owned follow-up copy: realised returns plus the cohort baseline."""
+    """Engine-owned follow-up copy: realised returns plus the cohort baseline.
+
+    The research line closes the body on a line of its own, so every renderer that adds its own
+    closing line drops this one whole and the reader sees it once.
+    """
     signal_day = outcome.signal_candle_time.date().isoformat()
     status_label = outcome.signal_status.replace("_", " ")
     parts = [
@@ -164,8 +168,7 @@ def build_followup_body(
             f" median 5d {_format_pct(distribution.return_5d_median)},"
             f" win rate {distribution.return_5d_win_rate:.0f}%."
         )
-    parts.append("Research, not advice.")
-    return " ".join(parts)
+    return " ".join(parts) + "\nResearch, not advice."
 
 
 def send_followups(

@@ -129,7 +129,12 @@ def test_followup_body_is_engine_owned_and_carries_the_cohort_baseline() -> None
     assert "+7.0% after 5 trading days" in body
     assert "median 5d +3.2%" in body
     assert "win rate 63%" in body
-    assert "Research, not advice." in body
+    # The research line closes the body on a line of its own, so each renderer that adds its own
+    # drops this one whole and the reader sees it once.
+    figures, research = body.split("\n")
+    assert research == "Research, not advice."
+    assert "Research" not in figures
+    assert figures.endswith("win rate 63%.")
 
 
 def test_compose_digest_summarises_engine_rows() -> None:
