@@ -1,0 +1,8 @@
+{
+  "title": "Ask Lyra never shows its follow-up list as an answer",
+  "highlights": [
+    "When you ask Ask Lyra to add a stock to your watchlist and the model writes nothing but its suggested follow-up questions, you now get a plain offer to add it instead of that raw list.",
+    "The add-to-watchlist card shows the stock once, with its name and score, instead of a second row for the same stock above it."
+  ],
+  "bump": "patch"
+}

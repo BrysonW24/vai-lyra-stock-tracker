@@ -121,6 +121,13 @@ describe('Your holdings in depth', () => {
     expect(screen.getByRole('link', { name: '2 more holdings on Portfolio' }).getAttribute('href')).toBe('/portfolio');
   });
 
+  it('with one holding, even one left out of the totals for a split, still draws the card and its row', () => {
+    const one = [holding('NVDA', { splitUnclear: true, marketValue: Number.NaN, unrealisedPnl: Number.NaN, unrealisedPnlPercent: Number.NaN, portfolioWeight: Number.NaN })];
+    render(<SimpleHoldings holdings={one} signals={[signal('NVDA', { priceChange1d: 1.9 })]} tickers={demoDashboardData.tickers} />);
+    expect(screen.getByRole('heading', { name: 'Your holdings in depth' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'NVDA details' }).length).toBe(1);
+  });
+
   it('with nothing held, is one line that opens Portfolio', () => {
     render(<SimpleHoldings holdings={[]} signals={[]} tickers={[]} />);
     expect(screen.getByText('Add what you own')).toBeTruthy();
