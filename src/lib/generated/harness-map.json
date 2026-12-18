@@ -820,6 +820,7 @@
         "src/lib/home-account.ts",
         "src/lib/home-words.ts",
         "src/lib/education.ts",
+        "src/lib/lessons.ts",
         "src/lib/flags.ts",
         "src/lib/focus-trap.ts",
         "src/lib/format.ts",
