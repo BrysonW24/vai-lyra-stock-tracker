@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
-import type { CalendarEvent } from '@/lib/calendar';
+import { SOLO_NO_CALENDAR, type CalendarEvent } from '@/lib/calendar';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import type { DashboardData } from '@/types/scanner';
@@ -36,10 +36,12 @@ export function comingUpLine(names: string[], events: CalendarEvent[], today: st
 }
 
 /** Only a dated event for a name the reader actually saved can be called "coming up". */
-export function SimpleComingUp({ data, events, source }: {
+export function SimpleComingUp({ data, events, source, unavailable = false }: {
   data: DashboardData;
   events: CalendarEvent[];
   source: 'live' | 'sample';
+  /** The live read failed: said as such, never as "nothing coming" for the reader's names. */
+  unavailable?: boolean;
 }) {
   const [localNames, setLocalNames] = useState<string[] | null>(null);
   useEffect(() => {
@@ -59,15 +61,21 @@ export function SimpleComingUp({ data, events, source }: {
   const names = data.mode === 'supabase'
     ? [...data.portfolio.map((item) => item.symbol), ...data.watchlist.map((item) => item.symbol)]
     : localNames;
+  // Solo has no calendar read at all: the same sentence as /calendar and the events card, not a fault.
+  const soloNoCalendar = source === 'sample' && data.mode === 'solo';
   // Bundled calendar rows may appear only in the explicitly labelled demo tour.
-  const unreadable = source === 'sample' && data.mode !== 'demo' && Boolean(names?.length);
+  const unreadable = !soloNoCalendar && source === 'sample' && data.mode !== 'demo' && Boolean(names?.length);
   const today = newYorkDay(Date.now() / 1000);
-  const nextDates = !data.unavailable && names && !unreadable ? datesFor(names, events, today).slice(0, 3) : [];
+  const nextDates = !data.unavailable && !unavailable && !soloNoCalendar && names && !unreadable ? datesFor(names, events, today).slice(0, 3) : [];
   const line = !names
     ? 'Checking events for your names'
-    : unreadable
-      ? 'No live dates just now'
-      : comingUpLine(names, events, today);
+    : soloNoCalendar
+      ? SOLO_NO_CALENDAR
+      : unavailable
+        ? 'The calendar could not be read just now.'
+        : unreadable
+          ? 'No live dates just now'
+          : comingUpLine(names, events, today);
 
   return (
     <SimpleSection

@@ -161,7 +161,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
           <SimpleEconomyLoader />
         </Suspense>
       ),
-      comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} />,
+      comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} unavailable={!calendar || Boolean(calendar.unavailable)} />,
     }).map((widget) => [widget.id, widget]),
   );
   const calmWidget = (id: string): CommandSectionNode => calm.get(id) ?? { id, node: null };
