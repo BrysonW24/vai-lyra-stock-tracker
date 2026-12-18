@@ -66,7 +66,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
           </p>
           <p className="mt-2 text-xs leading-5 text-ink-3">
             Your name, AI key and notifications are in{' '}
-            <Link href="/account" className="inline-flex items-center font-medium text-accent underline-offset-2 hover:underline max-md:min-h-11">
+            <Link href="/account" className="inline-flex items-center font-medium text-accent underline-offset-2 hover:underline min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11">
               Account settings
             </Link>
             .

@@ -75,7 +75,7 @@ export function Action({ children, quiet = false, wide = false, block = false, c
 
 const TONE = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink-2' } as const;
 
-/** The kit's small capitals label: 12px, the floor. The older statLabelClass is 11px and stays for old screens. */
+/** The kit's small capitals label: 12px, the floor. The older statLabelClass keeps its wider letter spacing for old screens. */
 export const kitLabelClass = 'text-xs font-semibold uppercase tracking-[0.08em] text-ink-3';
 
 /** Label, big number, change and one muted line. The caller formats every figure. */

@@ -487,7 +487,7 @@ export function CalculatorsView() {
               <div className="border-t border-line px-3 py-2.5">
                 <Link
                   href="/plan"
-                  className="flex items-center justify-between gap-2 rounded-cell border border-blue-focus/30 bg-blue-tint px-2.5 py-2 text-xs text-blue-info transition hover:border-blue-focus/60"
+                  className="flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center justify-between gap-2 rounded-cell border border-blue-focus/30 bg-blue-tint px-2.5 py-2 text-xs text-blue-info transition hover:border-blue-focus/60"
                 >
                   <span>
                     Take this to the <span className="font-semibold">Trade Plan</span> - sizes against a real name and your own
