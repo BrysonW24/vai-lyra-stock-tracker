@@ -143,11 +143,16 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
   const shown = selectedDay ? filtered.filter((event) => event.date === selectedDay) : filtered;
   // "Nothing in the next 30 days" is only true of the whole window. A type, a day or My names with nothing says so about itself.
   const windowHasEvents = events.some(inWindow);
+  const typeWord = filterType ? (TYPES[filterType as EventType] ?? 'events').toLowerCase() : 'events';
+  // My names with nothing, while other names have dates of the same kind: empty for the reader's names, not for the market.
+  const othersHave = showPortfolioOnly && events.some((event) => (!filterType || event.type === filterType) && inWindow(event));
   const emptyLine = selectedDay
     ? 'Nothing on this date'
-    : filterType && windowHasEvents && !showPortfolioOnly
-      ? `No ${(TYPES[filterType as EventType] ?? 'events').toLowerCase()} in the next 30 days`
-      : 'Nothing in the next 30 days';
+    : othersHave
+      ? `No ${typeWord} for your names in the next 30 days`
+      : filterType && windowHasEvents && !showPortfolioOnly
+        ? `No ${typeWord} in the next 30 days`
+        : 'Nothing in the next 30 days';
   const byName = new Map(signals.map((signal) => [signal.symbol, signal]));
   // Warnings use only visible, confirmed events. A made-up date cannot raise a warning.
   const risks = (source === 'sample' ? [] : signals).flatMap((signal) => {
@@ -216,8 +221,10 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
         <div className={`min-w-0 space-y-[12px] ${month ? 'max-xl:hidden' : ''}`}>
           {!shown.length && (
             <EmptyState line={emptyLine}
-              second={selectedDay ? undefined : showPortfolioOnly ? 'No matching events for your names or the wider market.' : filterType ? 'Other event types have events in this window.' : undefined}
-              action={(showPortfolioOnly || filterType || selectedDay) && <Action quiet onClick={clear}>Show all events</Action>} />
+              second={selectedDay ? undefined : othersHave ? `Other names have ${typeWord} in this window.` : showPortfolioOnly ? 'No matching events for your names or the wider market.' : filterType ? 'Other event types have events in this window.' : undefined}
+              action={!selectedDay && othersHave
+                ? <Action quiet onClick={() => setShowPortfolioOnly(false)}>Show all names</Action>
+                : (showPortfolioOnly || filterType || selectedDay) && <Action quiet onClick={clear}>Show all events</Action>} />
           )}
           {groupEventsByDate(shown).map(({ date, events: dayEvents }) => (
             <ListCard key={date} title={dayLabel(date)} titleLook="label">
@@ -386,7 +393,7 @@ function MonthCalendar({
                                     type="button"
                                     key={event.id}
                                     onClick={() => onSelectEvent(event)}
-                                    className={`flex w-full items-center gap-1 break-all rounded border px-1 py-0.5 text-left text-xs font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11 ${eventTypeClass(event.type)}`}
+                                    className={`flex min-h-7 w-full items-center gap-1 break-all rounded border px-1 py-0.5 text-left text-xs font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11 ${eventTypeClass(event.type)}`}
                                     title={`${event.title} - ${eventTypeLabel(event.type)}`}
                                   >
                                     <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${eventTypeDot(event.type)}`} />
@@ -398,7 +405,7 @@ function MonthCalendar({
                                     type="button"
                                     aria-expanded={openDay === dateStr}
                                     onClick={() => setOpenDay(openDay === dateStr ? null : dateStr)}
-                                    className="flex w-full items-center rounded px-1 text-left text-xs text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
+                                    className="flex min-h-7 w-full items-center rounded px-1 text-left text-xs text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
                                   >
                                     {openDay === dateStr ? 'Show fewer' : `+${dayEvents.length - 2} more`}
                                   </button>

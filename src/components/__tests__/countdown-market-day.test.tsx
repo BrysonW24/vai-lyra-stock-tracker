@@ -7,7 +7,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CatalystCountdown, countdownWords } from '@/components/CatalystCountdown';
+import { CatalystCountdown, countdownWords, EVERY_NAME } from '@/components/CatalystCountdown';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { marketDays, stillOnItsMarketDay, type CalendarEvent } from '@/lib/calendar';
 
@@ -39,17 +39,17 @@ describe('the countdown counts calendar days', () => {
   it('reads Friday to Monday as 3 days, with Today and Tomorrow before it, on a Friday afternoon in Sydney', () => {
     const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AAA', '2026-12-18'), earnings('BBB', '2026-12-19'), earnings('CCC', '2026-12-21')]);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toContain('AAA: AAA Earnings');
+    expect(rows[0]).toContain('AAA Earnings');
     expect(rows[0]).toMatch(/Today$/);
-    expect(rows[1]).toContain('BBB: BBB Earnings');
+    expect(rows[1]).toContain('BBB Earnings');
     expect(rows[1]).toMatch(/Tomorrow$/);
-    expect(rows[2]).toContain('CCC: CCC Earnings');
+    expect(rows[2]).toContain('CCC Earnings');
     expect(rows[2]).toMatch(/3 days$/);
   });
 
   it('keeps a Friday US report on Saturday morning in Sydney, as today in New York', () => {
     const rows = countdownAt(SATURDAY_MORNING_SYDNEY, [earnings('AAA', '2026-12-18'), earnings('CCC', '2026-12-21')]);
-    expect(rows[0]).toContain('AAA: AAA Earnings');
+    expect(rows[0]).toContain('AAA Earnings');
     expect(rows[0]).toContain('Fri 18 Dec');
     expect(rows[0]).toMatch(/Today in New York$/);
     expect(rows[1]).toMatch(/2 days$/);
@@ -115,5 +115,61 @@ describe('the calendar page keeps the same rows', () => {
     const { container } = view(marketDays(new Date(SATURDAY_PAST_NEW_YORK_MIDNIGHT)));
     expect(container.textContent).not.toContain('AAA Earnings');
     expect(container.textContent).toContain('CCC Earnings');
+  });
+});
+
+describe('what the countdown and the calendar say about whose dates they are', () => {
+  it('names the ticker once in a countdown row', () => {
+    const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AIMUF', '2026-12-21')]);
+    expect(rows[0]).toContain('AIMUF Earnings');
+    expect(rows[0]).not.toContain('AIMUF: AIMUF');
+  });
+
+  it('says the countdown covers the whole calendar when it shows a company date, and not for economy dates alone', () => {
+    countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AIMUF', '2026-12-21')]);
+    expect(document.body.textContent).toContain(EVERY_NAME);
+    cleanup();
+    countdownAt(FRIDAY_AFTERNOON_SYDNEY, [{ id: 'rba-minutes-2026-12-22', date: '2026-12-22', type: 'macro', ticker: null, title: 'RBA Board Minutes (11:30am Sydney)', importance: 'high' }]);
+    expect(document.body.textContent).not.toContain(EVERY_NAME);
+  });
+
+  const mixed: CalendarEvent[] = [
+    earnings('AIMUF', '2026-12-21'),
+    { id: 'rba-minutes-2026-12-22', date: '2026-12-22', type: 'macro', ticker: null, title: 'RBA Board Minutes (11:30am Sydney)', importance: 'medium' },
+  ];
+  const mine = () => render(<CalendarView signals={[]} events={mixed} source="live" todayIso="2026-12-18" ownSymbols={['NVDA']} zone={SYDNEY} />);
+
+  it('says an empty Earnings filter is empty for the reader\'s names, and Show all names keeps the filter', () => {
+    mine();
+    expect(screen.getByRole('button', { name: 'My names' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
+    expect(screen.getByText('No earnings for your names in the next 30 days')).toBeTruthy();
+    expect(screen.getByText('Other names have earnings in this window.')).toBeTruthy();
+    expect(screen.queryByText('Nothing in the next 30 days')).toBeNull();
+    expect(screen.queryByText(/wider market/)).toBeNull();
+    const all = screen.getByRole('button', { name: 'Show all names' });
+    expect(all.getAttribute('class')).toMatch(/\bmin-h-11\b/);
+    fireEvent.click(all);
+    expect(screen.getByText('AIMUF Earnings')).toBeTruthy();
+    expect(screen.queryByText('RBA Board Minutes')).toBeNull();
+    expect(screen.getByRole('button', { name: 'My names' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('keeps the old words when no name has a date of that kind', () => {
+    render(<CalendarView signals={[]} events={[mixed[1]]} source="live" todayIso="2026-12-18" ownSymbols={['NVDA']} zone={SYDNEY} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
+    expect(screen.queryByRole('button', { name: 'Show all names' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show all events' })).toBeTruthy();
+  });
+
+  it('gives each month-grid event a 28px mouse target and 44px on touch', () => {
+    render(<CalendarView signals={[]} events={mixed} source="live" todayIso="2026-12-18" zone={SYDNEY} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    const chips = [...document.querySelectorAll('button[title]')].filter((b) => / - /.test(b.getAttribute('title') ?? ''));
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) {
+      expect(chip.getAttribute('class')).toMatch(/(^|\s)min-h-7(\s|$)/);
+      expect(chip.getAttribute('class')).toMatch(/pointer-coarse:min-h-11/);
+    }
   });
 });

@@ -90,7 +90,7 @@ function liveMoments(events: CalendarEvent[], nowMs: number, zone: string): Live
         keep,
         moment: {
           id: event.id,
-          title: macroEventMeta(event) ? event.title : event.ticker ? `${event.ticker}: ${event.title}` : event.title,
+          title: rowTitle(event),
           category,
           date: event.date,
           confidence: 'confirmed' as const,
@@ -106,6 +106,12 @@ function liveMoments(events: CalendarEvent[], nowMs: number, zone: string): Live
     })
     .filter(({ keep }) => keep)
     .map(({ moment }) => moment);
+}
+
+/** The row's name: the ticker once. "AIMUF Earnings" already names it, so it is not read "AIMUF: AIMUF Earnings". */
+export function rowTitle(event: CalendarEvent): string {
+  if (macroEventMeta(event) || !event.ticker) return event.title;
+  return event.title.toUpperCase().includes(event.ticker.toUpperCase()) ? event.title : `${event.ticker}: ${event.title}`;
 }
 
 const CATEGORY_WORD: Record<CatalystCategory, string> = {
@@ -160,6 +166,8 @@ function whenLine(moment: LiveMoment): string {
 }
 
 const TITLE = 'Countdown to big dates';
+/** Said when a company's date is shown: the card reads the whole calendar, not the reader's names (that is Coming up). */
+export const EVERY_NAME = 'Across the whole calendar, not only your names';
 
 /**
  * The next big dates - central bank decisions, listings, earnings and the hand-curated moments - as
@@ -230,7 +238,7 @@ export function CatalystCountdown({
   }
 
   return (
-    <SimpleSection {...frame} chip={calendarIsSample ? <DataMark kind="sample" /> : undefined} rows>
+    <SimpleSection {...frame} sub={featured.some((moment) => moment.marketRow?.ticker) ? EVERY_NAME : undefined} chip={calendarIsSample ? <DataMark kind="sample" /> : undefined} rows>
       <ul>
         {featured.map((moment) => (
           <PlainRow key={moment.id} name={moment.title} second={whenLine(moment)} value={countdownWords(moment, nowMs, readerZone)} href={moment.href} />
