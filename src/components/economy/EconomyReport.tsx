@@ -10,7 +10,8 @@ import {
   ChartPack, GROUPS, IndicatorChart, PACK_HOME, PACK_PDF, amount, available,
   companion, externalClass, labelOf, matchingSection, observation, when,
 } from './IndicatorCharts';
-import { ArrowUpRight } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { periodLabel } from '@/lib/economy/period';
 import { nextFigures } from '@/lib/economy/release-dates';
 import { THRESHOLDS } from '@/lib/economy/read';
@@ -262,6 +263,7 @@ function PackCard({ indicators, open, dated }: { indicators: EconomyIndicator[];
       {dated && <p className="mt-1 text-sub text-ink-2">Released 9 Dec 2026 · 110 charts</p>}
       <div className="my-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         <Action quiet onClick={open}>Read in Lyra</Action>
+        <Link href="/economy/chart-pack" className={externalClass}>All sections <ChevronRight size={14} /></Link>
         <a href={PACK_PDF} className={externalClass} target="_blank" rel="noopener noreferrer">Open the RBA PDF <ArrowUpRight size={14} /></a>
       </div>
       {dated && <p className="text-xs text-ink-3">Next pack due 10 Feb 2027.</p>}

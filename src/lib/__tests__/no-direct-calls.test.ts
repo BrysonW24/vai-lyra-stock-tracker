@@ -29,7 +29,9 @@ const SKIP = /__tests__|\.test\.|version\.ts$|generated\/|portfolio-actions\.ts$
 const LESSONS = /education/;
 
 /** Sentences that use the words without telling anyone to act on a holding. */
-const NOT_A_CALL = [/Buy Review \/ Watch \/ Do Not Add/, /We do not sell your data/, /never tell them to buy, sell, hold/];
+// /Australian Bank Profits/ is the RBA Chart Pack's own chart title (a bank-sector chart, not an instruction);
+// allowed by the founder, 18 Dec 2026. Nothing wider.
+const NOT_A_CALL = [/Buy Review \/ Watch \/ Do Not Add/, /We do not sell your data/, /never tell them to buy, sell, hold/, /Australian Bank Profits/];
 
 const filesUnder = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
