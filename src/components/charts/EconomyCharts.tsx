@@ -53,7 +53,11 @@ export function EconomyCharts({ indicators }: { indicators: EconomyIndicator[] }
 
       <p className="text-xs text-ink-3">
         Figures: ABS and RBA, as stored ·{' '}
-        <Link href="/economy" className="font-semibold text-accent underline underline-offset-2">Open the Economy page</Link>
+        {/* The same tap as ChartsTabs' Economy links: 15px of padding on an inline box makes it about 44px
+            tall without moving the line, at every width and with a mouse or touch. */}
+        <Link href="/economy" className="inline py-[15px] font-semibold text-accent underline underline-offset-2 [box-decoration-break:clone]">
+          Open the Economy page
+        </Link>
       </p>
     </div>
   );
