@@ -1,9 +1,10 @@
 /**
  * Practice (learn-practice.html): past setups from Lyra's own scan history, read as they are stored.
  * A past setup is a strong_setup signal from signal_outcomes with its measured returns, and the stored
- * closes before it from stock_candles. Nothing here is made up and nothing is scored: the right answer
- * to "Spot the pattern" is the engine's own reading on that day, and "What would you do?" is never
- * graded. Reads only; no model call.
+ * closes before it from stock_candles. Nothing here is made up and nothing is scored: "Study a past
+ * setup" shows the engine's own reading, and "What would you do?" is never graded. Cases are picked by a
+ * fixed, blind rule (the newest complete case per name, shown in date order), never by what happened
+ * next, so losses show as often as they happened. Reads only; no model call.
  */
 
 /** One stored outcome row, as read for Practice. */

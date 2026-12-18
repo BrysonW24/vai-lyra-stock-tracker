@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Action, ListCard, Notice, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { LessonCard, LineChart } from '@/components/ScreenKitCards';
-import { Chips, LessonAnswers, PageHeader, fieldLabelClass } from '@/components/ScreenKitForms';
+import { Chips, PageHeader, fieldLabelClass } from '@/components/ScreenKitForms';
+import { STRONG_SCORE } from '@/lib/score-bands';
 import { tradeDay, tradeWords, useTradeLogs, type HoldingTrade } from '@/components/trades/useTradeLogs';
 import { formatSignedPercent } from '@/lib/format';
 import type { PastSetup, PracticeRead } from '@/lib/practice';
@@ -12,7 +13,7 @@ import { OpenRow } from '@/app/ai-ops/OpenRow';
 
 type View = 'pattern' | 'setup' | 'reflect';
 const VIEWS: readonly View[] = ['pattern', 'setup', 'reflect'];
-const TITLES: Record<View, string> = { pattern: 'Spot the pattern', setup: 'What would you do?', reflect: 'Reflect' };
+const TITLES: Record<View, string> = { pattern: 'Study a past setup', setup: 'What would you do?', reflect: 'Reflect' };
 
 function viewIn(state: unknown): View | null {
   const asked = (state as { practiceView?: unknown } | null)?.practiceView;
@@ -24,6 +25,8 @@ const toTop = () => {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 const dates = (setup: PastSetup) => `${day(setup.from)} to ${day(setup.to)}`;
+/** The fixed, blind order cases are shown in: by signal date, oldest first, whatever happened next. */
+const inDateOrder = (setups: PastSetup[]) => [...setups].sort((a, b) => a.signalTime.localeCompare(b.signalTime));
 const name = (setup: PastSetup) => (setup.company ? `${setup.symbol} · ${setup.company}` : setup.symbol);
 
 /** A past chart: the stored closes before the engine's reading, labelled as past data with its dates. */
@@ -51,31 +54,48 @@ function NoSetups({ read }: { read: Exclude<PracticeRead, { state: 'ready' }> })
   );
 }
 
-const PATTERN_ANSWERS = [
-  { value: 'turning', label: 'Fallen and starting to turn', why: "This is the setup Lyra scores: Lyra's engine read it as a strong setup at the end of this chart." },
-  { value: 'breakout', label: 'Breaking out to new highs', why: "Lyra's engine read a fall starting to turn here, not a climb past earlier highs." },
-  { value: 'falling', label: 'Still falling', why: "Lyra's engine read the fall as starting to turn by the last close shown." },
-];
-
-function SpotThePattern({ setups }: { setups: PastSetup[] }) {
+/**
+ * Study a past setup: the chart first, then the engine's own reading and why. Not a quiz: the engine's
+ * readings come from its score, and only a strong setup maps truthfully onto "fallen and starting to
+ * turn" (no status means "still falling" or "breaking out"), so a quiz would always have one answer.
+ */
+function StudyPastSetup({ setups }: { setups: PastSetup[] }) {
   const [at, setAt] = useState(0);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   const setup = setups[at % setups.length]!;
   return (
     <div className="space-y-3">
-      <LessonCard label={name(setup)} line="This chart is..." picture={<PastChart setup={setup} />}>
-        <LessonAnswers label="This chart is..." answers={PATTERN_ANSWERS} right="turning" picked={picked} onPick={setPicked} />
-      </LessonCard>
+      <LessonCard label={name(setup)} line="What is this chart doing?" picture={<PastChart setup={setup} />} />
+      {shown ? (
+        <>
+          <ListCard title="Lyra's reading">
+            <PlainRow name="Strong setup" value={`Score ${setup.score}`} tone="up" second={`At the last close shown, ${day(setup.signalTime)}`} />
+          </ListCard>
+          <Notice
+            headline="Fallen and starting to turn: the setup Lyra scores."
+            lines={[
+              `A score of ${STRONG_SCORE} or more means the data closely fit what Lyra looks for.`,
+              'It looks for RSI between 35 and 50 and rising, MACD bars below zero and rising, and a price near its recent low.',
+              'A reading is not a promise of what comes next.',
+            ]}
+          />
+        </>
+      ) : (
+        <Action block onClick={() => setShown(true)}>
+          Show Lyra&apos;s reading
+        </Action>
+      )}
       {setups.length > 1 ? (
         <Action
-          block
+          quiet
+          wide
           onClick={() => {
             setAt((n) => n + 1);
-            setPicked(null);
+            setShown(false);
             toTop();
           }}
         >
-          Next chart
+          Next setup
         </Action>
       ) : null}
     </div>
@@ -96,7 +116,7 @@ function WhatWouldYouDo({ setups }: { setups: PastSetup[] }) {
   const tone = (value: number | null) => (value === null || value === 0 ? 'flat' : value > 0 ? 'up' : 'down');
   return (
     <div className="space-y-3">
-      <LessonCard label={`A past setup · ${day(setup.signalTime)}`} line={`${name(setup)} scored ${setup.score}.`} picture={<PastChart setup={setup} />}>
+      <LessonCard label={`One past case · signal on ${day(setup.signalTime)}`} line={`${name(setup)} scored ${setup.score}.`} picture={<PastChart setup={setup} />}>
         <div className="px-[16px] pb-[16px]">
           <Chips label="What would you do?" value={choice} onChange={setChoice} options={CHOICES} />
         </div>
@@ -104,11 +124,11 @@ function WhatWouldYouDo({ setups }: { setups: PastSetup[] }) {
       {choice ? (
         <>
           <ListCard title="What happened">
-            <PlainRow name="1 day later" value={move(setup.returns.d1)} tone={tone(setup.returns.d1)} />
-            <PlainRow name="5 days later" value={move(setup.returns.d5)} tone={tone(setup.returns.d5)} />
-            <PlainRow name="20 days later" value={move(setup.returns.d20)} tone={tone(setup.returns.d20)} second="As Lyra measured it after the signal" />
+            <PlainRow name="1 day after the signal" value={move(setup.returns.d1)} tone={tone(setup.returns.d1)} />
+            <PlainRow name="5 days after the signal" value={move(setup.returns.d5)} tone={tone(setup.returns.d5)} />
+            <PlainRow name="20 days after the signal" value={move(setup.returns.d20)} tone={tone(setup.returns.d20)} second={`From the signal on ${day(setup.signalTime)}, as Lyra measured it`} />
           </ListCard>
-          <Notice headline="There is no right answer here." lines={['What happened is one past result, not a guide to the next.']} />
+          <Notice headline="There is no right answer here." lines={['This is one past case, not a forecast.', 'Cases come in date order, whatever happened next.']} />
         </>
       ) : null}
       {setups.length > 1 ? (
@@ -164,8 +184,8 @@ function Reflect({ trade }: { trade: HoldingTrade }) {
 }
 
 /**
- * Practice (learn-practice.html): learning joined to the rest of Lyra. Spot the pattern and What would
- * you do? show past setups from Lyra's own scan history; the Paper Bot is linked; Reflect appears once
+ * Practice (learn-practice.html): learning joined to the rest of Lyra. Study a past setup and What would
+ * you do? show past setups from Lyra's own scan history, in date order; the Paper Bot is linked; Reflect appears once
  * the reader has logged a trade. Each opens at the same address as a history entry.
  */
 export function PracticeView({ read, solo }: { read: PracticeRead; solo: boolean }) {
@@ -216,23 +236,23 @@ export function PracticeView({ read, solo }: { read: PracticeRead; solo: boolean
         ) : read.state !== 'ready' ? (
           <NoSetups read={read} />
         ) : view === 'pattern' ? (
-          <SpotThePattern setups={read.setups} />
+          <StudyPastSetup setups={inDateOrder(read.setups)} />
         ) : (
-          <WhatWouldYouDo setups={read.setups} />
+          <WhatWouldYouDo setups={inDateOrder(read.setups)} />
         )}
       </div>
     );
   }
 
-  const first = read.state === 'ready' ? read.setups[0] : undefined;
+  const first = read.state === 'ready' ? inDateOrder(read.setups)[0] : undefined;
   return (
     <div className="space-y-3">
       <PageHeader title="Practice" backHref="/education" />
       {first ? (
-        <LessonCard label="Spot the pattern · 1 minute" line="What is this chart doing?" picture={<PastChart setup={first} />}>
+        <LessonCard label="Study a past setup · 1 minute" line="What is this chart doing?" picture={<PastChart setup={first} />}>
           <div className="px-[16px] pb-[16px]">
             <Action block onClick={() => open('pattern')}>
-              Have a go
+              Have a look
             </Action>
           </div>
         </LessonCard>

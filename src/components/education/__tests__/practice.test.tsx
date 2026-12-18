@@ -110,28 +110,41 @@ describe('the Practice page', () => {
     expect(screen.getByText('After you log one')).toBeTruthy();
   });
 
-  it('labels the chart as past data with its dates, and the engine reading is the right answer', () => {
+  it('shows a past setup to study, then the engine\'s own reading and why: not a quiz', () => {
     render(<PracticeView read={ready} solo />);
     expect(screen.getAllByText(/Hourly closes · past data/)[0]).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Have a go' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Have a look' }));
     expect((window.history.state as { practiceView?: string }).practiceView).toBe('pattern');
-    expect(screen.getByRole('heading', { level: 1, name: 'Spot the pattern' })).toBeTruthy();
-    expect(screen.getByText('AAA · AAA Corp')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Still falling' }));
-    expect(screen.getByText(/read the fall as starting to turn/)).toBeTruthy();
-    expect(screen.getByText('Yes')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Next chart' }));
-    expect(screen.getByText('BBB · BBB Corp')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Study a past setup' })).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
+    expect(screen.queryByRole('region', { name: "Lyra's reading" })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: "Show Lyra's reading" }));
+    const reading = screen.getByRole('region', { name: "Lyra's reading" });
+    expect(within(reading).getByText('Strong setup')).toBeTruthy();
+    expect(within(reading).getByText('Score 81')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/not\s+a\s+promise/);
+  });
+
+  it('shows cases in date order, oldest first, whatever happened next', () => {
+    const older = setup('OLD', { signalTime: '2026-06-01T15:00:00.000Z', returns: { d1: -2, d5: -4, d20: -9.5 } });
+    const newer = setup('NEW', { signalTime: '2026-07-01T15:00:00.000Z', returns: { d1: 1, d5: 3, d20: 12 } });
+    render(<PracticeView read={{ state: 'ready', setups: [newer, older] }} solo />);
+    fireEvent.click(screen.getByRole('button', { name: 'Have a look' }));
+    expect(screen.getByText('OLD · OLD Corp')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next setup' }));
+    expect(screen.getByText('NEW · NEW Corp')).toBeTruthy();
   });
 
   it('never grades What would you do?, and shows what happened only after a choice', () => {
     render(<PracticeView read={ready} solo />);
     fireEvent.click(screen.getByRole('button', { name: /What would you do\?/ }));
     expect(screen.queryByRole('region', { name: 'What happened' })).toBeNull();
+    expect(screen.getByText(/One past case · signal on/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Skip it' }));
     const happened = screen.getByRole('region', { name: 'What happened' });
     expect(within(happened).getByText('+6.2%')).toBeTruthy();
-    expect(screen.getByText(/There is no right answer here\./)).toBeTruthy();
+    expect(within(happened).getByText('20 days after the signal')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/one\s+past\s+case,\s+not\s+a\s+forecast/);
     expect(screen.queryByText('Yes')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next setup' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wait and watch' }));
