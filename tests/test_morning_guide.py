@@ -193,6 +193,21 @@ def test_guide_skips_only_the_confirmed_summary_destination(harness):
     assert mg.run(now=MORNING, quote_fn=harness.quote, earnings_fn=harness.earnings) == 0
     assert harness.sent == []
     assert not mg.scheduled_chat(_FakeClient(harness.db), "user-1", "another-chat")
+    # The deliberate stop is on the record: one skipped run row, with no date, so it never reads as a sent guide.
+    skipped = [r for r in harness.db["stock_scanner_runs"] if r.get("status") == "skipped"]
+    assert len(skipped) == 1 and skipped[0]["job_name"] == "morning_guide"
+    assert skipped[0]["payload"] == {"skipped": "scheduled_briefings"} and skipped[0]["started_at"] == MORNING.isoformat()
+
+
+def test_the_skipped_row_keeps_the_schedule_watch_green(harness):
+    from workers.stock_scanner import schedule_watch as sw
+
+    harness.db["user_alert_preferences"] = [{"user_id": "user-1", "frequency": "briefings_only"}]
+    harness.db["telegram_chat_proofs"] = [{"user_id": "user-1", "chat_id": "chat-1"}]
+    mg.run(now=MORNING, quote_fn=harness.quote, earnings_fn=harness.earnings)
+    started = datetime.fromisoformat(harness.db["stock_scanner_runs"][-1]["started_at"])
+    check = MORNING + timedelta(minutes=35)
+    assert [line for line in sw.overdue({"hourly_stock_scanner": check, "morning_guide": started}, check) if "morning_guide" in line] == []
 
 
 def test_run_sends_one_guide_a_morning_on_the_record_with_buttons(harness):

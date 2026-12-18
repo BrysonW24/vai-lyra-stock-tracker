@@ -6,6 +6,56 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.517.0] - 2026-12-18
+
+Coming up in Solo says Solo has no calendar yet; Ask says when the calendar was read.
+
+### Changed
+
+- Home's Coming up card in Solo says Solo does not have the calendar yet, the same words as the Calendar page and the events card, and says so when a calendar read fails.
+- An Ask Lyra answer that names an event from Lyra's calendar says when the calendar was read, such as 9:10am today.
+
+## [0.516.0] - 2026-12-18
+
+Prime setups on Home in the new look.
+
+### Changed
+
+- Prime setups shows the top three names, prime first, each with its tag, how many of the 4 checks agree and the plain reasons.
+- The words under the title count every name, and See all opens the radar already on its new Setups list with exactly those names.
+- When nothing is prime the card says so and still lists the names closing in; a stale or example scan is labelled.
+
+## [0.515.0] - 2026-12-18
+
+More about a stock, one tap from its page.
+
+### Changed
+
+- Tap the name at the top of a stock page to open More about it: next earnings, company figures, insider trades, the research summary, the chart with indicators, the month of prices and how similar setups turned out.
+- Each row opens its own panel only when you ask, so nothing loads until you open it.
+- A name Lyra lists but does not score shows what is stored about it and the names Lyra does score.
+- A panel that could not load says so and is never shown as empty.
+
+## [0.514.1] - 2026-12-18
+
+Ideas and Scout in the new look.
+
+### Changed
+
+- The Ideas and Scout tabs on What's New now use the same cards, tags and buttons as the rest of Lyra, in light and dark.
+- A read that fails now says so, instead of looking like an empty list.
+- When the scout has not run for days, the notice says how long ago it last ran.
+- Votes, posting ideas and the AI read work as before.
+
+## [0.514.0] - 2026-12-18
+
+The account menu's rows and snooze buttons are easier to tap on a tablet.
+
+### Changed
+
+- Every row in the account menu, the alert choices and the mute and unmute buttons are full-size targets on a phone, on a tablet and with touch, and stay compact with a mouse on a laptop.
+- The menu's small print, the left rail's labels, the header's scan status, the data-unavailable notice and the footers are set at the 12px floor in the code itself, not only by the app-wide minimum.
+
 ## [0.513.0] - 2026-12-18
 
 Models: the model list, run charts and saved runs are easier to read and tap.
@@ -7652,7 +7702,12 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.513.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.517.0...HEAD
+[0.517.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.516.0...v0.517.0
+[0.516.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.515.0...v0.516.0
+[0.515.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.514.1...v0.515.0
+[0.514.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.514.0...v0.514.1
+[0.514.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.513.0...v0.514.0
 [0.513.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.512.0...v0.513.0
 [0.512.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.511.0...v0.512.0
 [0.511.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.510.0...v0.511.0

@@ -35,9 +35,9 @@ export const panelSoftClass = 'terminal-panel-soft rounded-panel';
 /** Inset stat cell: label over value on a dark well. Grids of 2-4. */
 export const statCellClass = 'rounded-cell bg-well px-3 py-2';
 
-/** Tiny uppercase label above a stat value. */
+/** Small uppercase label above a stat value, at the 12px floor. */
 export const statLabelClass =
-  'text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3';
+  'text-xs font-semibold uppercase tracking-[0.14em] text-ink-3';
 
 /** Stat value - tabular digits so columns align. A queued/absent value renders "-", never a fake 0. */
 export const statValueClass = 'font-mono text-ink tabular-nums';

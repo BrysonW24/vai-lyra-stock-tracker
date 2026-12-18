@@ -70,14 +70,14 @@ export function FundamentalsPanel({ symbol, read }: { symbol: string; read: Fund
           <div key={line.label} className={statCellClass}>
             <dt className={statLabelClass}>{line.label}</dt>
             <dd className={`${statValueClass} text-sm`}>{line.value}</dd>
-            <dd className="mt-0.5 text-[11px] leading-snug text-ink-3">{line.hint}</dd>
+            <dd className="mt-0.5 text-xs leading-snug text-ink-3">{line.hint}</dd>
           </div>
         ))}
       </dl>
-      <p className="break-words text-[11px] leading-snug text-ink-3" data-testid="fundamentals-source">
+      <p className="break-words text-xs leading-snug text-ink-3" data-testid="fundamentals-source">
         Source:{' '}
         {f.source?.url ? (
-          <a href={f.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+          <a href={f.source.url} target="_blank" rel="noopener noreferrer" className="inline-block py-[calc((44px-1lh)/2)] -my-[calc((44px-1lh)/2)] underline">
             {f.source.name}
           </a>
         ) : (
