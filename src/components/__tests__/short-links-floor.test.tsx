@@ -37,9 +37,10 @@ describe('/smart-money', () => {
     const item = { ...SMART_MONEY[0]!, url: 'https://example.com/story' };
     const { container } = render(<SmartMoneyCard items={[item]} live />);
     fireEvent.click(container.querySelector('button.w-full')!);
-    // Found without getByRole: its accessible-name walk asks jsdom for computed styles, which crash
-    // on this row (resolveLengthInPixels).
-    const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href]'));
+    // The opened row is a DetailDrawer, portalled to document.body, so it is searched there. Found
+    // without getByRole: its accessible-name walk asks jsdom for computed styles, which crash on this
+    // row (resolveLengthInPixels).
+    const links = Array.from(document.body.querySelectorAll<HTMLAnchorElement>('a[href]'));
     const source = links.find((a) => a.getAttribute('href') === item.url);
     expect(source?.textContent).toContain(item.source);
     expect(classes(source!)).toEqual(expect.arrayContaining(TOUCH_44));
