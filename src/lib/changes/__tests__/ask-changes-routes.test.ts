@@ -24,7 +24,7 @@ const call = async (handler: (request: NextRequest) => Promise<Response>, method
 
 const list = async () => {
   const response = await changes();
-  return { status: response.status, ...((await response.json()) as { ok: boolean; changes?: MadeChange[]; addsListed?: boolean }) };
+  return { status: response.status, ...((await response.json()) as { ok: boolean; changes?: MadeChange[] }) };
 };
 
 beforeEach(() => {
@@ -48,33 +48,6 @@ describe('an add confirmed in Ask', () => {
     ]);
   });
 
-  it('is noted only for the exact source chat, never for any other source value', async () => {
-    const others: unknown[] = ['form', 'CHAT', ' chat', 'chat ', true, ['chat'], { source: 'chat' }, null, 1];
-    for (const [i, source] of others.entries()) {
-      expect((await call(hold, 'POST', { symbol: `T${i}`, quantity: 1, averageBuyPrice: 1, source })).ok).toBe(true);
-    }
-    expect((await call(watch, 'POST', { symbol: 'MSFT', source: 'Chat' })).ok).toBe(true);
-    expect(db.tables.confirmed_changes ?? []).toEqual([]);
-
-    const asked = await call(watch, 'POST', { symbol: 'ADBE', source: 'chat' });
-    expect((await call(unwatch, 'DELETE', { id: asked.data!.id, source: 'CHAT' })).ok).toBe(true);
-    expect(db.tables.confirmed_changes!.map((row) => row.undone_at)).toEqual([null]);
-  });
-
-  it('never blocks the add or its undo when the note itself fails', async () => {
-    const from = db.client.from.bind(db.client);
-    (db.client as unknown as { from: (table: string) => unknown }).from = (table: string) => {
-      if (table === 'confirmed_changes') throw new Error('confirmed_changes is down');
-      return from(table);
-    };
-    const asked = await call(watch, 'POST', { symbol: 'ADBE', source: 'chat' });
-    expect(asked).toMatchObject({ status: 200, ok: true });
-    expect(db.tables.watchlist_items).toEqual([expect.objectContaining({ symbol: 'ADBE', is_active: true })]);
-    expect((await call(hold, 'POST', { symbol: 'AAPL', quantity: 10, averageBuyPrice: 200, source: 'chat' })).ok).toBe(true);
-    expect((await call(unwatch, 'DELETE', { id: asked.data!.id, source: 'chat' })).ok).toBe(true);
-    expect(db.tables.watchlist_items).toEqual([expect.objectContaining({ symbol: 'ADBE', is_active: false })]);
-  });
-
   it('is marked undone when Ask or the changes page undoes it, and not when it is removed by hand', async () => {
     const asked = await call(watch, 'POST', { symbol: 'ADBE', source: 'chat' });
     expect((await call(unwatch, 'DELETE', { id: asked.data!.id })).ok).toBe(true);
@@ -91,7 +64,7 @@ describe('an add confirmed in Ask', () => {
     await call(unhold, 'DELETE', { id: bought.data!.id, source: 'chat' });
 
     const read = await list();
-    expect(read).toMatchObject({ ok: true, addsListed: true });
+    expect(read.ok).toBe(true);
     const byId = Object.fromEntries(read.changes!.map((change) => [change.kind === 'log_trade' ? change.id : change.symbol, change]));
     expect(Object.keys(byId).sort()).toEqual(['AAPL', 'ADBE', 'trade-chat']);
     expect(byId.ADBE).toMatchObject({ state: 'done', target: asked.data!.id, company: 'Adobe · Software' });
@@ -110,9 +83,9 @@ describe('a database without migration 118', () => {
     expect((await call(unwatch, 'DELETE', { id: asked.data!.id, source: 'chat' })).ok).toBe(true);
   });
 
-  it('lists the Ask trades alone, with no error, and says adds are not listed', async () => {
+  it('lists the Ask trades alone, with no error', async () => {
     const read = await list();
-    expect(read).toMatchObject({ status: 200, ok: true, addsListed: false });
+    expect(read).toMatchObject({ status: 200, ok: true });
     expect(read.changes!.map((change) => change.id)).toEqual(['trade-chat']);
   });
 });

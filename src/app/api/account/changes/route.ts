@@ -11,8 +11,7 @@ export async function GET() {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.json({ ok: false }, { status: 401 });
   try {
-    const { changes, addsListed } = await readMadeChanges(supabase, data.user.id);
-    return NextResponse.json({ ok: true, changes, addsListed });
+    return NextResponse.json({ ok: true, changes: await readMadeChanges(supabase, data.user.id) });
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }

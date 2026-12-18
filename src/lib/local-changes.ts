@@ -68,34 +68,23 @@ function save(changes: LocalChange[]): boolean {
   }
 }
 
-/**
- * Note an add the reader confirmed in Ask. Returns it, or null when it could not be kept. Never throws:
- * Ask calls it after the add itself is saved, and a note that fails must never undo or block that add.
- */
+/** Note an add the reader confirmed in Ask. Returns it, or null when it could not be kept. */
 export function noteLocalChange(input: { kind: LocalChange['kind']; symbol: string; quantity?: number; price?: number }): LocalChange | null {
-  try {
-    const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `change-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const change = normalise({ ...input, id, at: new Date().toISOString() });
-    if (!change) return null;
-    return save([change, ...loadLocalChanges()]) ? change : null;
-  } catch {
-    return null;
-  }
+  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `change-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const change = normalise({ ...input, id, at: new Date().toISOString() });
+  if (!change) return null;
+  return save([change, ...loadLocalChanges()]) ? change : null;
 }
 
-/** Mark the newest open add of this name as undone (Ask's own Undo, or Undo on the changes page). Never throws. */
+/** Mark the newest open add of this name as undone (Ask's own Undo, or Undo on the changes page). */
 export function markLocalChangeUndone(kind: LocalChange['kind'], symbol: string): void {
-  try {
-    const upper = symbol.toUpperCase().trim();
-    const changes = loadLocalChanges();
-    const newest = changes
-      .filter((change) => change.kind === kind && change.symbol === upper && !change.undoneAt)
-      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-    if (!newest) return;
-    save(changes.map((change) => (change.id === newest.id ? { ...change, undoneAt: new Date().toISOString() } : change)));
-  } catch {
-    // The list keeps the change as done; the page then says the name is no longer there.
-  }
+  const upper = symbol.toUpperCase().trim();
+  const changes = loadLocalChanges();
+  const newest = changes
+    .filter((change) => change.kind === kind && change.symbol === upper && !change.undoneAt)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  if (!newest) return;
+  save(changes.map((change) => (change.id === newest.id ? { ...change, undoneAt: new Date().toISOString() } : change)));
 }
 
 /** This browser's changes, by the same rules as an account. Solo rows are keyed by symbol. */

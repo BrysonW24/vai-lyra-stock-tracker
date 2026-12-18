@@ -77,15 +77,15 @@ describe('Changes Lyra made on Solo', () => {
     expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
   });
 
-  it('says Lyra has changed nothing, and opens Ask', async () => {
+  it('says no trades were logged, says only what the page lists, and opens Ask', async () => {
     const opened: string[] = [];
     const listen = (event: Event) => opened.push(String((event as CustomEvent<string>).detail));
     window.addEventListener(OPEN_LAUNCHER_EVENT, listen);
     render(<ChangesView />);
 
-    expect(await screen.findByText('Lyra has changed nothing.')).toBeTruthy();
+    expect(await screen.findByText('Lyra has logged no trades for you.')).toBeTruthy();
     expect(screen.getByText('It only acts when you confirm.')).toBeTruthy();
-    expect(screen.getByText('Changes you confirm in Ask are listed here.')).toBeTruthy();
+    expect(screen.getByText('Trades you confirm in Ask are listed here.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra' }));
     expect(opened).toEqual(['chat']);
     window.removeEventListener(OPEN_LAUNCHER_EVENT, listen);
@@ -133,25 +133,6 @@ describe('Changes Lyra made with an account', () => {
     expect(screen.getByRole('button', { name: /^Undo: Logged/ })).toBeTruthy();
   });
 
-  it('says only trades are listed while the account cannot list adds yet', async () => {
-    accounts();
-    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, changes: [], addsListed: false })));
-    render(<ChangesView />);
-
-    expect(await screen.findByText('Lyra has logged no trades for you.')).toBeTruthy();
-    expect(screen.getByText('Trades you confirm in Ask are listed here.')).toBeTruthy();
-    expect(screen.queryByText('Lyra has changed nothing.')).toBeNull();
-  });
-
-  it('says Lyra has changed nothing once the account lists adds too', async () => {
-    accounts();
-    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, changes: [], addsListed: true })));
-    render(<ChangesView />);
-
-    expect(await screen.findByText('Lyra has changed nothing.')).toBeTruthy();
-    expect(screen.getByText('Changes you confirm in Ask are listed here.')).toBeTruthy();
-  });
-
   it('asks a signed-out visitor to sign in', async () => {
     accounts();
     vi.stubGlobal('fetch', async () => new Response('{"ok":false}', { status: 401 }));
@@ -168,6 +149,5 @@ describe('Changes Lyra made with an account', () => {
 
     expect(words(await screen.findByRole('alert'))).toContain('Changes Lyra made: data unavailable');
     expect(screen.queryByText('Lyra has logged no trades for you.')).toBeNull();
-    expect(screen.queryByText('Lyra has changed nothing.')).toBeNull();
   });
 });

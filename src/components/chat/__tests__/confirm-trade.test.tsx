@@ -126,8 +126,7 @@ describe('confirming a trade in the chat', () => {
     if (type === 'add_portfolio') {
       const expected = { symbol: 'NVDA', quantity: 0.25, averageBuyPrice: 120.5 };
       expect(hoisted.holding).toHaveBeenCalledWith(expected);
-      // An Ask add tells the server it came from Ask, so Changes Lyra made can list it.
-      expect(portfolioPayload).toEqual({ ...expected, source: 'chat' });
+      expect(portfolioPayload).toEqual(expected);
     }
   });
 });

@@ -42,7 +42,7 @@ test('the empty page is readable and tappable at 375', async ({ page }) => {
   await page.goto('/account/changes');
 
   const main = page.getByRole('main');
-  await expect(main.getByText('Lyra has changed nothing.')).toBeVisible();
+  await expect(main.getByText('Lyra has logged no trades for you.')).toBeVisible();
   await expect(main.getByRole('button', { name: 'Ask Lyra' })).toBeVisible();
   const empty = await page.evaluate(measureMobile, { ...floors, selector: 'main' });
   expect.soft(empty.smallCount, `text under 12px: ${empty.small.join(' | ')}`).toBe(0);

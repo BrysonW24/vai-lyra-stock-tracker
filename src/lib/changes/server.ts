@@ -22,14 +22,8 @@ type AddRow = {
   target_id: string; created_at: string; undone_at: string | null;
 };
 
-export interface MadeChangesRead {
-  changes: MadeChange[];
-  /** False while migration 118 is not applied: only the Ask trades can be listed. */
-  addsListed: boolean;
-}
-
 /** The signed-in reader's changes, newest first. Throws ChangesUnavailable when a read fails. */
-export async function readMadeChanges(supabase: SupabaseClient, userId: string): Promise<MadeChangesRead> {
+export async function readMadeChanges(supabase: SupabaseClient, userId: string): Promise<MadeChange[]> {
   const [trades, adds] = await Promise.all([
     supabase
       .from('user_trade_logs')
@@ -78,7 +72,7 @@ export async function readMadeChanges(supabase: SupabaseClient, userId: string):
     targets,
   });
   const companies = await companyLines(supabase, changes.map((change) => change.symbol));
-  return { changes: changes.map((change) => ({ ...change, company: companies.get(change.symbol) ?? null })), addsListed: !adds.error };
+  return changes.map((change) => ({ ...change, company: companies.get(change.symbol) ?? null }));
 }
 
 /** Each name's company and group, for the row's second line. A failed read only leaves the names off. */
