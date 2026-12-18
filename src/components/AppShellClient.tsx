@@ -373,7 +373,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-3 py-2.5 outline-none md:px-5 md:py-4">
           {children}
         </main>
-        <footer className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
+        <footer className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-xs text-ink-dim md:px-5">
           <span>Research only - not financial advice. Lyra never trades for you.</span>
           <LegalLinks className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 transition hover:text-ink" />
         </footer>
@@ -413,7 +413,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 }`}
               >
                 <item.icon size={18} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-                <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{item.short}</span>
+                <span data-rail-label className="max-w-full truncate text-xs leading-none">{item.short}</span>
               </Link>
             ))}
             {short && (
@@ -425,7 +425,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 className="group relative flex min-h-11 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-cell py-1 text-ink-2 transition hover:bg-panel"
               >
                 <Sparkles size={18} className="text-pending opacity-75 transition group-hover:opacity-100" />
-                <span data-rail-label className="max-w-full truncate text-[11px] leading-none">Ask</span>
+                <span data-rail-label className="max-w-full truncate text-xs leading-none">Ask</span>
               </button>
             )}
             <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
@@ -440,7 +440,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               }`}
             >
               <LayoutGrid size={18} className={exploreActive ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{short ? exploreName : 'Explore'}</span>
+              <span data-rail-label className="max-w-full truncate text-xs leading-none">{short ? exploreName : 'Explore'}</span>
             </button>
           </nav>
         </aside>
@@ -484,7 +484,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {signedOut ? null : data.generatedFrom === 'demo' && soloMode ? null : data.generatedFrom === 'demo' ? (
               <span
                 title="Demo data - illustrative sample signals, not a live market scan"
-                className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
+                className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-xs font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
                 DEMO <DataMark kind="sample" />
@@ -492,7 +492,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             ) : data.unavailable ? (
               <span
                 title="Live data could not be loaded"
-                className="hidden items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-2 py-1.5 text-[11px] font-medium text-negative sm:flex"
+                className="hidden items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-2 py-1.5 text-xs font-medium text-negative sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-negative" />
                 Unavailable
@@ -509,7 +509,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                         ? `Last scan ${data.latestRun.status} - data may be incomplete (${ago(data.latestRun.finishedAt)})`
                         : `Stale - last scan ${ago(data.latestRun.finishedAt)}, older than the ${STALE_AFTER_HOURS}h freshness window`
                     }
-                    className={`hidden items-center gap-1.5 rounded-cell border px-2 py-1.5 text-[11px] font-medium sm:flex ${
+                    className={`hidden items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium sm:flex ${
                       failed
                         ? 'border-negative/40 bg-negative/10 text-negative'
                         : 'border-accent-border/60 bg-accent-tint text-accent'
@@ -528,7 +528,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               return (
                 <span
                   title={`Alert scan finished ${ago(data.latestRun.finishedAt)}. Prices show their own source read times. ${ACCOUNT_BARS_NOTE} Scans about every 30 minutes.`}
-                  className="hidden items-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1.5 text-[11px] font-medium text-positive sm:flex"
+                  className="hidden items-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1.5 text-xs font-medium text-positive sm:flex"
                 >
                   <span className="inline-flex h-2 w-2 rounded-full bg-positive" />
                   <span className="sm:max-lg:hidden">Scanned</span>
@@ -623,7 +623,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         )}
 
         {data.unavailable && (
-          <div className="border-b border-negative/40 bg-negative/10 px-3 py-1.5 text-center text-[11px] text-negative md:px-5">
+          <div className="border-b border-negative/40 bg-negative/10 px-3 py-1.5 text-center text-xs text-negative md:px-5">
             <Sentences headline="Live data is unavailable right now." lines={['Anything missing here is not an empty book.']} />
           </div>
         )}
@@ -635,7 +635,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 
-        <footer className="flex flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
+        <footer className="flex flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-xs text-ink-dim md:px-5">
           <span>Research only - not financial advice. Lyra never trades for you.</span>
           <LegalLinks className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 transition hover:text-ink" />
         </footer>
