@@ -6,6 +6,130 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.513.0] - 2026-12-18
+
+Models: the model list, run charts and saved runs are easier to read and tap.
+
+### Changed
+
+- The model list, the run charts and the saved runs no longer use small print, and chart labels draw at full size on a phone.
+- The domain radar has room for its side labels, which were cut off before.
+- The heatmap rows and each model's page link are full-size targets on a phone and with touch, and stay compact with a mouse on a laptop.
+
+## [0.512.0] - 2026-12-18
+
+Clean-up: twelve unused screen parts and their animations removed.
+
+### Changed
+
+- Removed twelve screen parts that no page showed, the example-trades data only one of them used, and the animations only they used.
+- Nothing you see or save changes.
+
+## [0.511.0] - 2026-12-18
+
+Home: the holdings board, goal target and alert controls are easier to read and tap.
+
+### Changed
+
+- The holdings board, its setup and news slides and the goal target no longer use small print.
+- Their buttons, ticker pickers and links, the panel switcher, the signal drawer's two links and the turn-alerts-back-on button are full-size targets on a phone and with touch, and stay compact with a mouse on a laptop.
+- An unused help button that no page showed is removed.
+
+## [0.510.0] - 2026-12-18
+
+Solo's read of a closed session no longer shrinks.
+
+### Changed
+
+- While the next US session's closes are still coming in, Solo's Updates, Home and Ask Lyra keep the figures first published for the session before, instead of a smaller count that drops the names already on the new day.
+- A new session's read is kept for days only once its names have stopped arriving, so it is never fixed with part of the market.
+- When neither session has enough names yet, Solo shows the last published read with its date instead of nothing.
+
+## [0.509.1] - 2026-12-18
+
+No currency is guessed as US dollars.
+
+### Changed
+
+- Account's Profile row shows the currency your account has saved, says Not set when there is none, and says Could not be read when the read fails. Opening Account writes nothing.
+- Chat no longer calls your cash US dollars when no currency could be read.
+- Migration 116 (applied separately) drops the US dollar default for new accounts, and a trade on an account with no currency saved is refused with nothing changed. No existing account's currency changes.
+
+## [0.509.0] - 2026-12-18
+
+Setup: the market, holdings, capital, ticker search and finishing screens are easier to read and tap.
+
+### Changed
+
+- The rest of the setup screens no longer use small print: every label, note and figure is full size.
+- The holdings boxes and remove button and the ticker suggestions are full-size targets on a phone and with touch, and stay compact with a mouse on a laptop.
+- With a mouse on a laptop, the all-columns button and the economy source links are compact again; on touch they stay full size.
+
+## [0.508.0] - 2026-12-18
+
+The help panel in the new look.
+
+### Changed
+
+- The ? help on Home, World Radar and Supply chain opens as a sheet from the bottom on a phone and down the right side on a laptop, with the page still in view.
+- The same terms and lesson links as before, with the title shown once and a plainer footnote.
+- Escape or Close shuts it and puts you back on the ? you pressed.
+
+## [0.507.0] - 2026-12-18
+
+Solo says it does not have the calendar yet.
+
+### Changed
+
+- On Solo, the Calendar page and Home's events card now say Solo does not have the calendar yet, instead of "No upcoming events yet" or "could not be read just now".
+- "Could not be read just now" now means only a real failed read, and Home's events card says it when the calendar read fails, instead of showing an empty week.
+
+## [0.506.0] - 2026-12-18
+
+Ask Lyra's count of risers and fallers matches the read.
+
+### Changed
+
+- When Ask Lyra says all, most or none of the names rose or fell, it has to match Lyra's own count of the session, or Lyra puts the true count in its place.
+- Falls are written with a plain minus sign, so every figure is checked the same way.
+
+## [0.505.0] - 2026-12-18
+
+Ask Lyra's name rows follow the scores.
+
+### Changed
+
+- Under an answer, strong setups come first in score order, then watch setups, the same order Updates uses.
+- One plain line says which named stocks have no row and where to find them.
+- A next step never asks for what the answer just listed.
+
+## [0.504.0] - 2026-12-18
+
+Old Home boards removed.
+
+### Changed
+
+- Nothing changes on screen: the old Home tiles, AI offer card and paper strip were already replaced by the short cards, and their code is now gone.
+
+## [0.503.2] - 2026-12-18
+
+Filings page text is easier to read on a phone.
+
+### Changed
+
+- Form types, dates, section names, excerpts, quotes and speaker lines on the filings page are all at least 12px.
+- The source links under each filing and each transcript passage are now full-size tap targets.
+
+## [0.503.1] - 2026-12-18
+
+Setup answer chips reach their size floor, and Evening briefing gets its own icon.
+
+### Changed
+
+- The answer chips in the setup check, and in setup, are 28px tall with a mouse and 44px on touch and on phones.
+- In Customise Home, the Evening briefing and World markets rows show the icons their Home cards use, not a plus that looked like an add button.
+- The small question labels above the chips are now 12px.
+
 ## [0.503.0] - 2026-12-18
 
 Easier to read and tap: economy, price chart, figure sources, the Simple and Full switch, and more.
@@ -7528,7 +7652,20 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.503.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.513.0...HEAD
+[0.513.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.512.0...v0.513.0
+[0.512.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.511.0...v0.512.0
+[0.511.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.510.0...v0.511.0
+[0.510.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.509.1...v0.510.0
+[0.509.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.509.0...v0.509.1
+[0.509.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.508.0...v0.509.0
+[0.508.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.507.0...v0.508.0
+[0.507.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.506.0...v0.507.0
+[0.506.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.505.0...v0.506.0
+[0.505.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.504.0...v0.505.0
+[0.504.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.503.2...v0.504.0
+[0.503.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.503.1...v0.503.2
+[0.503.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.503.0...v0.503.1
 [0.503.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.502.0...v0.503.0
 [0.502.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.501.0...v0.502.0
 [0.501.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.500.1...v0.501.0
