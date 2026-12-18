@@ -17,8 +17,8 @@ afterEach(() => {
 });
 
 describe('Your holdings in depth, switched on in Solo', () => {
-  for (const symbol of ['NVDA', 'ZZQX']) {
-    it(`draws the card with one holding (${symbol})`, async () => {
+  for (const symbols of [['NVDA'], ['ZZQX'], ['NVDA', 'MSFT', 'AMD', 'CRM', 'CRWD']]) {
+    it(`draws the card with ${symbols.length} holding(s) (${symbols.join(', ')}), splits not yet read`, async () => {
       const stored = new Map<string, string>();
       vi.stubGlobal('localStorage', {
         getItem: (key: string) => stored.get(key) ?? null,
@@ -28,7 +28,7 @@ describe('Your holdings in depth, switched on in Solo', () => {
       Object.defineProperty(window, 'localStorage', { configurable: true, value: localStorage });
       stored.set('lyra.commandLayout.v2', JSON.stringify({ order: ['holdings'], hidden: [], seen: ['holdings'] }));
       vi.stubGlobal('fetch', async () => new Response('{}'));
-      addLocalHolding({ symbol, quantity: 10, averageBuyPrice: 50 });
+      for (const symbol of symbols) addLocalHolding({ symbol, quantity: 5, averageBuyPrice: 50 });
       const data = buildSoloMarketDashboard(demoDashboardData, demoDashboardData.signals);
       const props = { sourceData: data, market: {}, sections: [{ id: 'holdings', title: 'holdings', node: null }] } as unknown as Parameters<typeof SoloCommandLayout>[0];
       const view = render(<SoloCommandLayout {...props} />);
