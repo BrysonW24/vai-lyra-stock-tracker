@@ -1,7 +1,0 @@
-{
-  "title": "The top bar fits a tablet screen again when you are signed in",
-  "highlights": [
-    "Signed in on a tablet or a narrow window, the top bar ran past the edge of the screen and the whole page slid sideways. It now fits from 640px up.",
-    "Below 768px the Latest news shortcut moves into the account menu, and below 1024px What's new and Change my setup stay in the account menu, where all three already were."
-  ]
-}

@@ -290,6 +290,17 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.526.0  2026-12-18  The 5-day follow-up says research, not advice once
+0.525.1  2026-12-18  Shopify is listed on Nasdaq
+0.525.0  2026-12-18  The Telegram page shows your own connection
+0.524.0  2026-12-18  Stock pages are shorter, with the rest on More about
+0.523.0  2026-12-18  Solo has the real calendar
+0.522.0  2026-12-18  AI Ops on the kit
+0.521.0  2026-12-18  Needs you is on Home, and Today now opens Home
+0.520.0  2026-12-18  The top bar fits a tablet screen again when you are signed in
+0.519.0  2026-12-18  Clearer daily digest and level alerts
+0.518.0  2026-12-18  Easier taps on the last short links: Smart Money, calculators, findings, Emerging Winners, settings and ticker pages
+0.517.1  2026-12-18  The nightly check watches the scheduled briefings, not the guide they replaced
 0.517.0  2026-12-18  Coming up in Solo says Solo has no calendar yet; Ask says when the calendar was read
 0.516.0  2026-12-18  Prime setups on Home in the new look
 0.515.0  2026-12-18  More about a stock, one tap from its page
@@ -1019,7 +1030,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(728 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(739 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
