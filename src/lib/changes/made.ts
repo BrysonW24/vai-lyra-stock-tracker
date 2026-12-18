@@ -151,14 +151,15 @@ export function changeFigures(change: MadeChange): string | null {
 }
 
 /**
- * What Undo puts back for an add, said in the sheet before the reader agrees. A trade has none here:
- * the sheet uses the trade log's own words, which know when a holding changed since.
+ * What Undo puts back for an add, said in the sheet before the reader agrees, one sentence a part so
+ * each sits on its own line. A trade has none here: the sheet uses the trade log's own words, which
+ * know when a holding changed since.
  */
-export function undoLine(change: MadeChange): string | null {
-  if (change.kind === 'add_watchlist') return `${change.symbol} comes off your watchlist. Its price level and note go with it.`;
+export function undoParts(change: MadeChange): string[] | null {
+  if (change.kind === 'add_watchlist') return [`${change.symbol} comes off your watchlist.`, 'Its price level and note go with it.'];
   if (change.kind === 'add_portfolio') {
     const figures = changeFigures(change);
-    return figures ? `${change.symbol} comes off your portfolio: ${figures}.` : `${change.symbol} comes off your portfolio.`;
+    return [figures ? `${change.symbol} comes off your portfolio: ${figures}.` : `${change.symbol} comes off your portfolio.`];
   }
   return null;
 }

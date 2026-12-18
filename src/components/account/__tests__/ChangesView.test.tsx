@@ -49,7 +49,9 @@ describe('Changes Lyra made on Solo', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Undo: Added ADBE to your watchlist' }));
     const sheet = screen.getByRole('dialog', { name: 'Undo this change?' });
     expect(words(sheet)).toContain('Added ADBE to your watchlist, today at');
-    expect(words(sheet)).toContain('ADBE comes off your watchlist. Its price level and note go with it.');
+    // One sentence to a line: each part is its own paragraph.
+    expect(within(sheet).getByText('ADBE comes off your watchlist.').tagName).toBe('P');
+    expect(within(sheet).getByText('Its price level and note go with it.').tagName).toBe('P');
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText('ADBE is off your watchlist.')).toBeTruthy();

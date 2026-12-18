@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { changeFigures, changeTitle, undoLine, undoneLine, type MadeChange } from '@/lib/changes/made';
+import { changeFigures, changeTitle, undoneLine, undoParts, type MadeChange } from '@/lib/changes/made';
 import { soloMadeChanges, undoSoloChange } from '@/lib/local-changes';
 import { openLauncher } from '@/lib/launcher-events';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -78,8 +78,8 @@ function whenWords(at: string): string {
 
 /** What goes back, in the sheet: an add's own line, or the trade log's words for a trade. */
 function sheetLines(change: MadeChange): string[] {
-  const line = undoLine(change);
-  if (line) return [line];
+  const parts = undoParts(change);
+  if (parts) return parts;
   return tradeUndoLines({ id: change.id, symbol: change.symbol, side: 'buy', quantity_delta: change.shares ?? 0 });
 }
 

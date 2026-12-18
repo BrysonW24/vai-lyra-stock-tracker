@@ -1,6 +1,6 @@
 /** What Changes Lyra made lists, and when it offers Undo. */
 import { describe, expect, it } from 'vitest';
-import { buildChanges, changeFigures, changeTitle, undoLine, type AddRecord, type TargetNow, type TradeRecord } from '../made';
+import { buildChanges, changeFigures, changeTitle, undoParts, type AddRecord, type TargetNow, type TradeRecord } from '../made';
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 8, 10, 0) + minutes * 60_000).toISOString();
 
@@ -75,7 +75,7 @@ describe('the changes Lyra made', () => {
 
   it('says in plain words what each Undo puts back', () => {
     const [watch] = buildChanges({ adds: [add()], trades: [], targets: targets([['w1', { active: true }]]) });
-    expect(undoLine(watch!)).toBe('ADBE comes off your watchlist. Its price level and note go with it.');
+    expect(undoParts(watch!)).toEqual(['ADBE comes off your watchlist.', 'Its price level and note go with it.']);
     const [held] = buildChanges({
       adds: [add({ kind: 'add_portfolio', symbol: 'MSFT', target: 'p1', quantity: 10, price: 400 })],
       trades: [],
@@ -83,8 +83,8 @@ describe('the changes Lyra made', () => {
     });
     expect(changeTitle(held!)).toBe('Added MSFT to your portfolio');
     expect(changeFigures(held!)).toBe('10 at $400.00');
-    expect(undoLine(held!)).toBe('MSFT comes off your portfolio: 10 at $400.00.');
+    expect(undoParts(held!)).toEqual(['MSFT comes off your portfolio: 10 at $400.00.']);
     const [bought] = buildChanges({ adds: [], trades: [trade()], targets: targets([]) });
-    expect(undoLine(bought!)).toBeNull();
+    expect(undoParts(bought!)).toBeNull();
   });
 });
