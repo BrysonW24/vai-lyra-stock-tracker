@@ -313,7 +313,9 @@
         "src/lib/saved-prompts.ts",
         "content/",
         "src/lib/market-story/",
-        "src/lib/data-source-words.ts"
+        "src/lib/data-source-words.ts",
+        "src/lib/changes/",
+        "src/lib/local-changes.ts"
       ],
       "chains": [
         "ai-quality"

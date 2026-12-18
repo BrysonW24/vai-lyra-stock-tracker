@@ -8,8 +8,8 @@
 -- a name by hand or replacing the book also switch a row off - which would read as an undo.
 --
 -- Small on purpose: written only when an Ask card is confirmed (a handful a reader a month, ~150 bytes
--- a row). Owner-only RLS; every row goes when the account is deleted. scripts/prune-old-rows.sql drops
--- rows older than 90 days once PRUNE_OLD_ROWS is set, and skips the table while it does not exist.
+-- a row). Owner-only RLS; every row goes when the account is deleted. Kept with no time limit: at this
+-- size a retention rule is not needed yet.
 --
 -- Until this is applied the app writes nothing here (each write is best-effort) and the page lists the
 -- Ask trades alone. Idempotent + additive.
