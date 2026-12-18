@@ -7,10 +7,9 @@
  * read with nothing in the window may say exactly that - never that nothing is coming beyond the window.
  * Listings are left to the LISTINGS block (ipo-facts.ts), so a listing is never stated twice.
  */
-import type { CalendarEvent, EventType } from '@/lib/calendar';
+import { calendarReadWords, type CalendarEvent, type EventType } from '@/lib/calendar';
 import type { CalendarDataset } from '@/lib/calendar-live';
-import { dayLabel, DEFAULT_DAY_ZONE, localDayIso, writtenDay } from '@/lib/local-day';
-import { clockIn } from '@/lib/timezone';
+import { dayLabel, localDayIso, writtenDay } from '@/lib/local-day';
 
 /** How far ahead the chat reads the calendar: today and the next thirteen days. */
 export const ASK_CALENDAR_DAYS = 14;
@@ -47,18 +46,7 @@ function addDays(day: string, days: number): string {
 }
 
 const readDay = (iso: string | null | undefined): string | null => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? writtenDay(iso.slice(0, 10)) : null);
-/**
- * When the calendar was read, as the reader's clock shows it: "9:10am today", "9:10am yesterday", "9:10am on Wed 16 Dec".
- * Null when the read time is not recorded.
- */
-export function calendarReadWords(updatedAt: string | null | undefined, now: Date, zone?: string | null): string | null {
-  const at = updatedAt ? new Date(updatedAt) : null;
-  if (!at || Number.isNaN(at.getTime()) || !/T\d{2}:\d{2}/.test(updatedAt ?? '')) return null;
-  const tz = zone || DEFAULT_DAY_ZONE;
-  const day = localDayIso(at, tz);
-  const days = daysBetween(day, localDayIso(now, tz));
-  return `${clockIn(at, tz)} ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `on ${dayLabel(day)}`}`;
-}
+export { calendarReadWords };
 
 const soon = (days: number): string => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`);
 

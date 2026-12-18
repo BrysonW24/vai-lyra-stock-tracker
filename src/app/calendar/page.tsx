@@ -3,7 +3,7 @@ import { Notice } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
-import { SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE } from '@/lib/calendar';
+import { CALENDAR_NOT_READ, calendarLastReadLine, SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE } from '@/lib/calendar';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
@@ -23,7 +23,12 @@ export default async function CalendarPage() {
     <AppShell data={data}>
       <div className="grid min-w-0 grid-cols-1 gap-[12px] pb-28 xl:pb-6">
         <PageHeader title="Calendar" sub="What is coming, by date" />
-        {calendar.unavailable ? (
+        {calendar.unavailable && calendarLastReadLine(calendar.lastReadAt, now, zone) ? (
+          // Solo could not load main's calendar: said as a failed read, with when it last loaded. No dates stand in.
+          <section aria-label="Calendar" className="mx-auto w-full max-w-xl" data-calendar-unread>
+            <Notice kind="trouble" headline={CALENDAR_NOT_READ} lines={[calendarLastReadLine(calendar.lastReadAt, now, zone)!]} />
+          </section>
+        ) : calendar.unavailable ? (
           // The shared stand-in carries its own full-width Try again, so the page adds none.
           <DataUnavailable what="the calendar" />
         ) : calendar.source === 'sample' && data.mode === 'solo' ? (
