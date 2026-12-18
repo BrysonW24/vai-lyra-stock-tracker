@@ -79,5 +79,5 @@ test('desktop money setup keeps an invalid amount and its error above Continue',
   await cash.fill('5000');
   await expect(error).toHaveCount(0);
   await action.click();
-  await expect(main.getByRole('heading', { name: /The most in one share/ })).toBeVisible();
+  await expect(main.getByRole('heading', { name: /The most in one holding/ })).toBeVisible();
 });

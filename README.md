@@ -290,6 +290,11 @@ Generated from [release entries](src/lib/version.ts). See the [changelog](CHANGE
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.517.0  2026-12-18  Coming up in Solo says Solo has no calendar yet; Ask says when the calendar was read
+0.516.0  2026-12-18  Prime setups on Home in the new look
+0.515.0  2026-12-18  More about a stock, one tap from its page
+0.514.1  2026-12-18  Ideas and Scout in the new look
+0.514.0  2026-12-18  The account menu's rows and snooze buttons are easier to tap on a tablet
 0.513.0  2026-12-18  Models: the model list, run charts and saved runs are easier to read and tap
 0.512.0  2026-12-18  Clean-up: twelve unused screen parts and their animations removed
 0.511.0  2026-12-18  Home: the holdings board, goal target and alert controls are easier to read and tap
@@ -1014,7 +1019,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(723 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(728 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

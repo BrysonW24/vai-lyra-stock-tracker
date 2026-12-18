@@ -93,7 +93,7 @@ export function TickerNotScanned({
 
         {examples.length > 0 && (
           <div className="mt-6 text-left">
-            <p className="text-[10px] uppercase tracking-[0.14em] text-ink-3">
+            <p className="text-xs uppercase tracking-[0.14em] text-ink-3">
               Names Lyra is scanning now
             </p>
             <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -101,7 +101,7 @@ export function TickerNotScanned({
                 <Link
                   key={t.symbol}
                   href={`/tickers/${t.symbol}`}
-                  className="flex min-h-11 items-center gap-2 rounded-cell border border-line bg-panel px-2.5 py-1.5 transition-colors sm:min-h-0 hover:border-line-strong hover:bg-line/30"
+                  className="flex min-h-11 items-center gap-2 rounded-cell border border-line bg-panel px-2.5 py-1.5 transition-colors md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 hover:border-line-strong hover:bg-line/30"
                 >
                   <TickerLogo symbol={t.symbol} companyName={t.companyName} size={18} />
                   <span className="truncate font-mono text-[12px] font-semibold text-ink-title">

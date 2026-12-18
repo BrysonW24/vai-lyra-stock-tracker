@@ -18,6 +18,13 @@ second-newest expected slot - one missed or quiet day, or one holiday the table 
 it, while a two-day stop does. A Friday holiday weekend (last row Thursday, check Monday night) and a Monday
 holiday are both green.
 
+When the morning guide's chat is on scheduled briefings it stops early on purpose and writes a "skipped" run row
+(reason scheduled_briefings), so its silence is on the record and stays green here. The briefings themselves are
+then the thing to watch: a Vercel cron sends one edition at 08:00, 12:00 and 18:00 Sydney every day and records
+each as a notification_events row (type market_read, dedupe_key sydney-read/<Sydney date>/<morning|noon|evening>).
+While any reader is on briefings_only, each of the last three slots that are past their grace must have its row;
+a missing one is a real stop and fails the run.
+
 Run: python -m workers.stock_scanner.schedule_watch   (.github/workflows/nightly-maintenance.yml)
 """
 
@@ -43,6 +50,13 @@ GUIDE_MARGIN = timedelta(hours=1)
 
 LOOKBACK = timedelta(hours=168)
 
+SYDNEY = ZoneInfo("Australia/Sydney")
+# src/lib/circle/briefing-edition.ts: the edition slots, in Sydney time, every day of the week.
+BRIEFING_SLOTS = ((8, "morning"), (12, "noon"), (18, "evening"))
+BRIEFING_GRACE = timedelta(hours=1)  # the cron tries at :00 and :10; the row lands within the first minute
+BRIEFING_WATCHED = 3  # one day of editions
+BRIEFING_PREFIX = "sydney-read/"
+
 
 def guide_slots(now: datetime, count: int = 2) -> list[datetime]:
     """The newest `count` morning-guide slots that are due (past their retries) as of `now`: Mon-Fri,
@@ -57,6 +71,31 @@ def guide_slots(now: datetime, count: int = 2) -> list[datetime]:
                 break
         day -= timedelta(days=1)
     return out
+
+
+def briefing_slots(now: datetime, count: int = BRIEFING_WATCHED) -> list[tuple[str, datetime]]:
+    """The newest `count` briefing slots that are past their grace as of `now`, newest first, as
+    (dedupe_key, slot time). The key is the one send-edition.ts writes for that slot."""
+    out: list[tuple[str, datetime]] = []
+    day = now.astimezone(SYDNEY).date()
+    for _ in range(4):
+        for hour, name in reversed(BRIEFING_SLOTS):
+            slot = datetime(day.year, day.month, day.day, hour, tzinfo=SYDNEY)
+            if slot + BRIEFING_GRACE <= now:
+                out.append((f"{BRIEFING_PREFIX}{day.isoformat()}/{name}", slot))
+                if len(out) == count:
+                    return out
+        day -= timedelta(days=1)
+    return out
+
+
+def missing_briefings(sent_keys: set[str], now: datetime) -> list[str]:
+    """One line per due briefing slot with no recorded edition; empty when all are there."""
+    return [
+        f"scheduled briefing: no {key.rsplit('/', 1)[1]} edition recorded for {_sydney(slot)}"
+        for key, slot in briefing_slots(now)
+        if key not in sent_keys
+    ]
 
 
 def _sydney(moment: datetime) -> str:
@@ -117,9 +156,27 @@ def run(now: datetime | None = None) -> int:
         if started and (last.get(job) is None or started > last[job]):  # type: ignore[operator]
             last[job] = started
     problems = overdue(last, now, guide_enabled)
+    watched = 2 if guide_enabled else 1
+    briefings_on = bool(
+        client.table("user_alert_preferences").select("user_id").eq("frequency", "briefings_only").limit(1).execute().data
+    )
+    if briefings_on:
+        watched += 1
+        events = (
+            client.table("notification_events")
+            .select("dedupe_key")
+            .eq("type", "market_read")
+            .like("dedupe_key", f"{BRIEFING_PREFIX}%")
+            .gte("created_at", (now - timedelta(days=3)).isoformat())
+            .limit(50)
+            .execute()
+            .data
+            or []
+        )
+        problems += missing_briefings({str(row.get("dedupe_key")) for row in events}, now)
     for line in problems:
         LOGGER.error("schedule watch: %s", line)
-    LOGGER.info("schedule watch: watched=%d overdue=%d", 2 if guide_enabled else 1, len(problems))
+    LOGGER.info("schedule watch: watched=%d overdue=%d", watched, len(problems))
     return 1 if problems else 0
 
 
