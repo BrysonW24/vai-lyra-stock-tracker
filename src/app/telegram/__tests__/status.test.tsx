@@ -211,6 +211,25 @@ describe('signed out, Solo and a failed read', () => {
   });
 });
 
+describe('the opening line', () => {
+  it('speaks to a signed-in reader as someone with an account', async () => {
+    serve({ 'GET /api/notifications': { body: account } });
+    open();
+    expect(screen.getByText('Get your Lyra messages in a private chat.')).toBeTruthy();
+    expect(screen.queryByText(/without a Lyra account/)).toBeNull();
+    await screen.findByRole('button', { name: 'Connect Telegram' });
+  });
+
+  it('keeps the guest line, on the plain page and in Solo', () => {
+    serve({});
+    open({ signedIn: false });
+    expect(screen.getByText('Get market updates in a private chat without a Lyra account.')).toBeTruthy();
+    cleanup();
+    open({ signedIn: false, solo: true, bot: null });
+    expect(screen.getByText('Get market updates in a private chat without a Lyra account.')).toBeTruthy();
+  });
+});
+
 describe('the page around the card', () => {
   it('draws the example beside the guide, never on an invite, and lets the app frame own the main landmark', async () => {
     serve({ 'GET /api/notifications': { body: account } });
