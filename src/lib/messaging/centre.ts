@@ -105,6 +105,15 @@ export function toMessages(events: EventRow[], deliveries: DeliveryRow[], opened
   });
 }
 
+/**
+ * The newest message that went to Telegram, when Telegram refused it: the same rows and outcome Messages
+ * shows. Null when the newest Telegram message arrived, or none is on record.
+ */
+export function lastTelegramFailure(messages: readonly SentMessage[]): SentMessage | null {
+  const latest = messages.find((message) => message.channels.includes('telegram'));
+  return latest?.outcome === 'failed' ? latest : null;
+}
+
 export const MESSAGE_LIMIT = 100;
 
 interface Result<T> {
