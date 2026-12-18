@@ -14,10 +14,9 @@ const TOP = 8;
 
 /**
  * All topics (learn-topic.html, the list): a search, the category chips, and one row per topic that
- * opens its own page. Eight first, then "Show all". `signals` is not read: the live example moved to the
- * topic's page. It stays optional only while chip-contrast.test.tsx still passes it (asked to drop it).
+ * opens its own page. Eight first, then "Show all".
  */
-export function EducationHub(_props: { signals?: readonly SignalRow[] } = {}) {
+export function EducationHub() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [showAll, setShowAll] = useState(false);
