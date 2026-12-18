@@ -306,7 +306,7 @@ values
 ('SNOW','SNOW','Snowflake','Technology','Data Cloud','cloud_data','NYSE','US','USD','1h',true,true),
 ('NOW','NOW','ServiceNow','Technology','Workflow Software','enterprise_software','NYSE','US','USD','1h',true,true),
 ('CRM','CRM','Salesforce','Technology','CRM Software','enterprise_software','NYSE','US','USD','1h',true,true),
-('SHOP','SHOP','Shopify','Technology','Commerce Platform','software','NYSE','US','USD','1h',true,true),
+('SHOP','SHOP','Shopify','Technology','Commerce Platform','software','NASDAQ','US','USD','1h',true,true),
 ('UBER','UBER','Uber','Technology','Mobility Platform','consumer_internet','NYSE','US','USD','1h',true,true)
 on conflict (symbol) do update
 set
