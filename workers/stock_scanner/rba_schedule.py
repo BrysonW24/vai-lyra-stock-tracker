@@ -22,6 +22,10 @@ SYDNEY = ZoneInfo("Australia/Sydney")
 DECISION_TIME = time(hour=14, minute=30)
 
 # Decision-announcement dates = meeting day 2. Verified 2026-12-07 from the RBA's published schedule.
+# The page they were checked against, and the day: every seeded RBA row names both as its source
+# (macro_calendar.py). Move the day only when the dates are checked again.
+RBA_SCHEDULE_URL = "https://www.rba.gov.au/schedules-events/board-meeting-schedules.html"
+RBA_SCHEDULE_CHECKED_ON = "2026-12-07"
 RBA_DECISION_DATES: tuple[str, ...] = (
     "2026-02-03", "2026-03-17", "2026-05-05", "2026-06-16",
     "2026-08-11", "2026-09-29", "2026-11-03", "2026-12-08",

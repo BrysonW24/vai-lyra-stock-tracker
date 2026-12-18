@@ -49,7 +49,10 @@ class TestMacroCalendarSeeds:
         # 16 RBA decisions x 3 rows (decision + minutes + chart pack) + 8 FOMC.
         assert len(rows) == len(RBA_DECISION_DATES) * 3 + len(FOMC_DECISION_DATES)
         for row in rows:
-            assert set(row) == {"event_id", "event_date", "event_type", "title", "description", "importance"}
+            assert set(row) == {
+                "event_id", "event_date", "event_type", "title", "description", "importance",
+                "source_name", "source_url", "read_at",  # migration 119: the schedule page and the day it was checked
+            }
             assert row["event_type"] == "economic_release"  # renders as 'macro' via the alias
             assert row["importance"] in {"high", "medium"}
             date.fromisoformat(row["event_date"])  # every date parses

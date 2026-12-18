@@ -35,6 +35,6 @@ def upsert_with_provenance(client: Any, table: str, rows: Any, on_conflict: str)
         if not _missing_provenance_column(exc):
             raise
         if not _warned:
-            LOGGER.warning("Provenance columns are not on %s yet (migration 095 not applied): writing without them.", table)
+            LOGGER.warning("Provenance columns are not on %s yet (its migration is not applied): writing without them.", table)
             _warned = True
         client.table(table).upsert(_strip(rows), on_conflict=on_conflict).execute()
