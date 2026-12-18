@@ -12,10 +12,11 @@ export const PACK_PDF = `${PACK_HOME}pdf/chart-pack.pdf`;
 export const externalClass = 'inline-flex min-h-11 items-center gap-1 text-sub font-medium text-blue-info underline underline-offset-2';
 
 export const GROUPS = [
-  { title: 'Rates and prices', ids: ['cashRate', 'cpi'] },
-  { title: 'Growth', ids: ['gdp', 'gdpPerCapita', 'productivity'] },
+  { title: 'Rates and prices', ids: ['cashRate', 'cpi', 'bondYield10', 'homeLoanRate'] },
+  { title: 'Growth', ids: ['gdp', 'gdpPerCapita', 'productivity', 'creditGrowth'] },
   { title: 'Jobs and pay', ids: ['unemployment', 'hoursWorked', 'wages', 'realWages', 'underemployment', 'participation'] },
   { title: 'Households', ids: ['savingRatio', 'incomePerCapita'] },
+  { title: 'Trade and the dollar', ids: ['dollar', 'commodityPrices', 'termsOfTrade', 'currentAccount'] },
   { title: 'Contributions to GDP growth', ids: ['contribHousehold', 'contribGovernment', 'contribPublicInvestment', 'contribPrivateInvestment', 'contribExports'] },
 ];
 
@@ -49,7 +50,7 @@ export function amount(i: EconomyIndicator) {
 }
 
 export function when(i: EconomyIndicator) {
-  const yearly = annual(i) || ['cpi', 'cpiTrimmed', 'wages', 'realWages', 'population'].includes(i.id);
+  const yearly = annual(i) || i.unit === 'yearChange' || ['cpi', 'cpiTrimmed', 'wages', 'realWages', 'population'].includes(i.id);
   const short = periodLabel(i.period).replace(/^(\w{3})\w+/, '$1').replace('quarter', 'qtr');
   return yearly ? `Year to ${short}` : short;
 }
@@ -92,7 +93,7 @@ export function IndicatorChart({ indicator: i, tiny = false }: { indicator: Econ
   if (shown.length < 2) return <p className="text-sub text-ink-3">Not enough readings for this range.</p>;
   const first = shown[0];
   const values = shown.map((point) => point.value);
-  const basis = i.unit === 'percentChange' ? 'Quarterly change' : i.unit === 'points' ? 'Contribution in percentage points' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i);
+  const basis = i.unit === 'yearChange' ? 'Change over the year' : i.unit === 'percentChange' ? 'Quarterly change' : i.unit === 'points' ? 'Contribution in percentage points' : i.id === 'cashRate' ? 'Monthly average' : labelOf(i);
   const label = `${basis} from ${observation(i, first.value)} in ${periodLabel(first.period)} to ${observation(i, last.value)} in ${periodLabel(last.period)}`;
   if (tiny) return <span aria-hidden className="block w-full [&>svg]:h-[22px] [&_polyline]:stroke-[1.6px]"><LineChart values={values} label={label} /></span>;
   return (
@@ -124,7 +125,7 @@ export function IndicatorChart({ indicator: i, tiny = false }: { indicator: Econ
 // The reviewed Chart Pack index is a guide to matching series, not a claim
 // that we have fetched a particular edition or can reproduce every line.
 const PACK = [
-  { section: 'Australian Growth', ids: ['gdp', ...GROUPS[4].ids], match: 'GDP Growth and Contributions to GDP Growth' },
+  { section: 'Australian Growth', ids: ['gdp', ...(GROUPS.find((g) => g.title === 'Contributions to GDP growth')?.ids ?? [])], match: 'GDP Growth and Contributions to GDP Growth' },
   { section: 'Australian Inflation', ids: ['cpi', 'cpiTrimmed'], match: 'Consumer Price Inflation and Measures of Underlying Inflation' },
   { section: 'Household Sector', ids: ['savingRatio'], match: 'Household Income and Consumption' },
   { section: 'Labour Market', ids: ['wages', 'participation', 'hoursWorked', 'unemployment', 'underemployment'], match: 'Wage Price Index Growth, employment, participation and labour underutilisation' },

@@ -22,6 +22,7 @@ import type { CapTier } from '@/lib/preferences/profile';
 import { useCompanyTiers } from '@/lib/use-company-tiers';
 import type { SignalRow } from '@/types/scanner';
 import { byChangeDesc, byScoreDesc, isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import { scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/lib/score-bands';
 
 /**
  * Today's scan (/radar), drawn to its render (mockups/explore-radar.html): every scanned name by score,
@@ -116,8 +117,9 @@ function useOwnNames(solo: boolean, portfolioSymbols: string[], watchlistSymbols
   return useMemo(() => ({ held: new Set(held), saved: new Set(saved) }), [held, saved]);
 }
 
-function noMatchLine(show: Show, only: Only): string {
-  if (only !== 'any') return "Nothing in today's scan fits these choices.";
+function noMatchLine(show: Show, only: Only, band: string | null): string {
+  if (only !== 'any' || (band && show !== 'all')) return "Nothing in today's scan fits these choices.";
+  if (band) return `No name in today's scan scores ${band}.`;
   if (show === 'portfolio') return "Nothing in your portfolio is in today's scan.";
   if (show === 'your_list') return "Nothing on your list is in today's scan.";
   if (show === 'strong') return "No name in today's scan is strong.";
@@ -135,6 +137,8 @@ export function RadarList({
   readAt,
   readToday,
   initialShow,
+  initialBand,
+  bandEdges,
 }: {
   signals: SignalRow[];
   /** Each scanned name's group from the scan list, by its group name. A name without one shows its company alone. */
@@ -151,13 +155,19 @@ export function RadarList({
   readToday: boolean;
   /** Home's "See all" on Prime setups opens the list already on Setups. */
   initialShow?: 'setups';
+  /** Home's "Scores at a glance" row: the list opens on that band's names alone. */
+  initialBand?: ScoreBand;
+  /** The scan's lines, the same ones Home counts its bands with. */
+  bandEdges?: BandEdges;
 }) {
   const router = useRouter();
   const [show, setShow] = useState<Show>(initialShow ?? 'all');
   const [only, setOnly] = useState<Only>('any');
   const [sort, setSort] = useState<Sort>('score');
+  // A score band from Home. It applies on top of "Which names" (both must hold) and has its own clear.
+  const [band, setBand] = useState<ScoreBand | null>(bandEdges ? initialBand ?? null : null);
   // Opened from Home's total, the whole list is out, so the count it opened with is the count in front of the reader.
-  const [all, setAll] = useState(initialShow === 'setups');
+  const [all, setAll] = useState(initialShow === 'setups' || Boolean(bandEdges && initialBand));
   const inSetups = useMemo(() => setupSymbols(signals), [signals]);
   const [sheetOpen, setSheetOpen] = useState(false);
   // How names with the same status did before: read once, when the first name is opened, never on load.
@@ -195,6 +205,7 @@ export function RadarList({
       if (show === 'setups' && !inSetups.has(signal.symbol)) return false;
       if (show === 'your_list' && !saved.has(signal.symbol)) return false;
       if (show === 'portfolio' && !held.has(signal.symbol)) return false;
+      if (band && bandEdges && scoreBandOf(signal.score, bandEdges) !== band) return false;
       return KEEPS[only](signal);
     });
     const sorted = shown.sort((a, b) => {
@@ -207,7 +218,7 @@ export function RadarList({
       return byScoreDesc(a, b);
     });
     return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
-  }, [chosenSizes, held, inSetups, only, saved, show, signals, sort, tiers, usdPer]);
+  }, [band, bandEdges, chosenSizes, held, inSetups, only, saved, show, signals, sort, tiers, usdPer]);
 
   const header = <PageHeader title="Today's scan" sub="Every scanned name, by score" backHref="/" />;
 
@@ -231,8 +242,10 @@ export function RadarList({
   const showEverything = () => {
     setShow('all');
     setOnly('any');
+    setBand(null);
     setAll(true);
   };
+  const bandWords = band && bandEdges ? scoreBandEdge(band, bandEdges) : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:max-w-none xl:pb-6">
@@ -250,9 +263,23 @@ export function RadarList({
       ) : (
         <>
           <Chips label="Which names" value={show} onChange={setShow} options={SHOW} />
+          {bandWords ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm text-ink-2" data-band-note>
+              <p>
+                Scores {bandWords.toLowerCase()}, from Home: {formatNumber(rows.length, 0)} {rows.length === 1 ? 'name' : 'names'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setBand(null)}
+                className="inline-flex min-h-11 items-center font-medium text-blue-info underline underline-offset-2 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
+              >
+                Show every score
+              </button>
+            </div>
+          ) : null}
           {rows.length === 0 ? (
             <>
-              <Notice headline="No names match" lines={[noMatchLine(show, only)]} />
+              <Notice headline="No names match" lines={[noMatchLine(show, only, bandWords?.toLowerCase() ?? null)]} />
               <Action quiet wide onClick={showEverything}>
                 Show all {total}
               </Action>

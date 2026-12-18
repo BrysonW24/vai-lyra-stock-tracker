@@ -3,11 +3,11 @@
  * 2026-11-18 - the release behind the founder's "2.1% GDP but 0.7% per person" video - so the
  * regression case is the real one, not an invented economy.
  */
-import { ECONOMY_SERIES, seriesKeyLabel } from '../series';
+import { economySeriesById, seriesKeyLabel } from '../series';
 import type { EconomyIndicator, EconomyObservation } from '../types';
 
 export function indicator(id: string, over: Partial<EconomyIndicator> = {}): EconomyIndicator {
-  const def = ECONOMY_SERIES.find((d) => d.id === id);
+  const def = economySeriesById(id);
   return {
     id,
     label: def?.label ?? id,

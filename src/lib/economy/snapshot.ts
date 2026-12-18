@@ -14,7 +14,7 @@ import { cacheGet, cacheSet } from '@/lib/cache';
 import { absSeriesUrl, fetchAbsSeries, type FetchImpl } from './abs';
 import { yearEarlier, periodEndMonth } from './period';
 import { fetchRbaSeries, rbaTableUrl } from './rba';
-import { ECONOMY_SERIES, seriesKeyLabel, type EconomySeriesDef, type EconomySourceSpec } from './series';
+import { CONTEXT_SERIES, ECONOMY_SERIES, seriesKeyLabel, type EconomySeriesDef, type EconomySourceSpec } from './series';
 import type { EconomyDirection, EconomyIndicator, EconomyObservation } from './types';
 
 export const ECONOMY_CACHE_TTL_SECONDS = 6 * 60 * 60;
@@ -164,7 +164,7 @@ export interface EconomySnapshot {
 /** Fetch every series in parallel and shape the snapshot. Never throws. */
 export async function getEconomySnapshot(options: EconomySnapshotOptions = {}): Promise<EconomySnapshot> {
   const loaded = await Promise.all(
-    ECONOMY_SERIES.map(async (def) => {
+    [...ECONOMY_SERIES, ...CONTEXT_SERIES].map(async (def) => {
       const [series, levels] = await Promise.all([
         loadSeries(def.source, options),
         def.levels ? loadSeries(def.levels, options) : Promise.resolve([] as EconomyObservation[]),

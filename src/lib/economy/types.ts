@@ -32,7 +32,11 @@ export type EconomyProvenance = 'live' | 'unavailable';
 export type EconomyDirection = 'up' | 'down' | 'flat';
 
 /** How a value should be rendered. Drives formatting only, never meaning. */
-export type EconomyUnit = 'percent' | 'percentChange' | 'index' | 'ratio' | 'points';
+export type EconomyUnit = 'percent' | 'percentChange' | 'index' | 'ratio' | 'points'
+  /** US dollars per Australian dollar. */
+  | 'usd'
+  /** A change over a year, computed from a published level (a signed percent). */
+  | 'yearChange';
 
 /** A verdict over a group of indicators. 'unknown' when too much is missing to say. */
 export type EconomyVerdict = 'improving' | 'mixed' | 'under-pressure' | 'unknown';
@@ -115,6 +119,11 @@ export interface EconomyRead {
   /** The most recent period across every live indicator, as published. */
   asOf: string;
   questions: EconomyQuestion[];
+  /**
+   * Figures shown as tiles that feed no verdict: official context (the dollar, bond yields, trade).
+   * Kept out of `questions` so a new series can never move a verdict.
+   */
+  context: EconomyIndicator[];
   /** Labels of indicators that could not be fetched. Shown, never hidden. */
   missing: string[];
   /** True when nothing at all could be fetched - the page says so rather than guessing. */

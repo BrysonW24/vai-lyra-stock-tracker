@@ -15,6 +15,9 @@ const signed = (v: number, dp?: number) => {
   return `${r > 0 ? '+' : r < 0 ? '-' : ''}${Math.abs(v).toFixed(places)}`;
 };
 
+/** Rates quoted to two places, as the RBA quotes them. */
+const TWO_PLACES = new Set(['cashRate', 'bondYield10', 'homeLoanRate']);
+
 /** The figure a reader should see first: the change over a year when we have it, else the latest. */
 export function primaryFigure(i: EconomyIndicator): string {
   if (i.provenance !== 'live' || !Number.isFinite(i.value)) return 'Not available';
@@ -26,9 +29,13 @@ export function primaryFigure(i: EconomyIndicator): string {
       return `${signed(i.value)} pts`;
     case 'index':
       return i.value.toFixed(1);
+    case 'usd':
+      return `US$${i.value.toFixed(2)}`;
+    case 'yearChange':
+      return `${signed(i.value)}%`;
     default:
       // The cash rate is quoted to two places everywhere; the rest to one.
-      return `${i.value.toFixed(i.id === 'cashRate' ? 2 : 1)}%`;
+      return `${i.value.toFixed(TWO_PLACES.has(i.id) ? 2 : 1)}%`;
   }
 }
 
@@ -39,7 +46,7 @@ export function secondaryFigure(i: EconomyIndicator): string {
   if (Number.isFinite(i.annual)) return `${signed(i.value)}% in the ${when}`;
   if (i.unit === 'percentChange' || i.unit === 'points') return when;
   if (!Number.isFinite(i.previous)) return when;
-  const dp = i.id === 'cashRate' ? 2 : 1;
+  const dp = TWO_PLACES.has(i.id) ? 2 : 1;
   return `${when} - was ${i.previous.toFixed(dp)}%`;
 }
 

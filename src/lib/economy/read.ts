@@ -17,6 +17,7 @@
  * - It describes; it never advises. No "buy", no "time to", no forecast of RBA decisions.
  */
 import { periodLabel, latestPeriod } from './period';
+import { CONTEXT_IDS } from './series';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead, EconomyVerdict } from './types';
 
 /**
@@ -453,7 +454,8 @@ export function readEconomy(indicators: EconomyIndicator[]): EconomyRead {
   const living = readLiving(indicators);
   const jobs = readJobs(indicators);
   const prices = readPrices(indicators);
-  const liveOnes = indicators.filter((i) => i.provenance === 'live');
+  // Context tiles feed no verdict and do not set the read's as-of date or its empty state.
+  const liveOnes = indicators.filter((i) => i.provenance === 'live' && !CONTEXT_IDS.has(i.id));
 
   return {
     country: 'Australia',
@@ -462,6 +464,7 @@ export function readEconomy(indicators: EconomyIndicator[]): EconomyRead {
     livingStandards: living.verdict,
     asOf: latestPeriod(liveOnes.map((i) => i.period)),
     questions: [growth, living, jobs, prices],
+    context: indicators.filter((i) => CONTEXT_IDS.has(i.id)),
     missing: indicators.filter((i) => i.provenance !== 'live').map((i) => i.label),
     empty: liveOnes.length === 0,
   };

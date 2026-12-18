@@ -3,7 +3,7 @@ import { cacheGet, resetCacheForTests } from '@/lib/cache';
 import type { FetchImpl } from '../abs';
 import { absSeriesUrl } from '../abs';
 import { deriveRealWages, getEconomySnapshot } from '../snapshot';
-import { ECONOMY_SERIES } from '../series';
+import { CONTEXT_SERIES, ECONOMY_SERIES } from '../series';
 import { indicator } from './fixtures';
 
 const noSleep = async () => {};
@@ -91,7 +91,7 @@ describe('getEconomySnapshot', () => {
   it('marks every series it could not fetch unavailable, with NaN - and still returns', async () => {
     const snap = await getEconomySnapshot({ useCache: false, sleep: noSleep, fetchImpl: router({}) });
     // Every registry row plus the derived real-wage figure.
-    expect(snap.indicators).toHaveLength(ECONOMY_SERIES.length + 1);
+    expect(snap.indicators).toHaveLength(ECONOMY_SERIES.length + CONTEXT_SERIES.length + 1);
     for (const i of snap.indicators) {
       expect(i.provenance).toBe('unavailable');
       expect(Number.isNaN(i.value)).toBe(true);
