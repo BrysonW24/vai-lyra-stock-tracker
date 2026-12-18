@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.545.0] - 2026-12-18
+
+Each theme page lists where to research it.
+
+### Changed
+
+- Every theme page now ends with a short list of outside places to research that theme: the agencies, data bodies and research groups that publish the figures.
+- Each place says what it is and what it does not show, and opens the original in a new tab.
+- They are places to read, never reasons to buy or sell, and Lyra fetches nothing from them.
+
 ## [0.544.4] - 2026-12-18
 
 Ask Lyra never shows its follow-up list as an answer.
@@ -8105,7 +8115,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.545.0...HEAD
+[0.545.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.4...v0.545.0
 [0.544.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.3...v0.544.4
 [0.544.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.2...v0.544.3
 [0.544.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.1...v0.544.2
