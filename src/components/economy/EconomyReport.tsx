@@ -224,7 +224,7 @@ function EconomyTile({ indicator: i, indicators, open, decision }: {
         {line && <span className={`mt-1 text-xs tabular-nums ${comparisonTone(i)}`}>{line}</span>}
         <span className="mt-auto w-full pt-[6px]"><IndicatorChart indicator={i} tiny /></span>
         <span className="mt-1 text-xs text-ink-3">{when(i)}</span>
-        {decision && <span className="mt-1 text-xs text-ink-2">Next decision {decision}</span>}
+        {i.id === 'cashRate' && decision && <span className="mt-1 text-xs text-ink-2">Next decision {decision}</span>}
       </> : <Unavailable indicator={i} />}
     </button>
   );

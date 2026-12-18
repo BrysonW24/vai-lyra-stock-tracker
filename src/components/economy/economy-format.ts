@@ -30,7 +30,7 @@ export function primaryFigure(i: EconomyIndicator): string {
     case 'index':
       return i.value.toFixed(1);
     case 'usd':
-      return `US$${i.value.toFixed(2)}`;
+      return `US$${i.value.toFixed(4)}`;
     case 'yearChange':
       return `${signed(i.value)}%`;
     default:
