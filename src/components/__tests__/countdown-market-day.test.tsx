@@ -32,38 +32,44 @@ function countdownAt(instant: string, events: CalendarEvent[]) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(instant));
   const { container } = render(<CatalystCountdown events={events} calendarSource="live" pageMode="supabase" zone={SYDNEY} />);
-  return [...container.querySelectorAll('li')].map((row) => row.textContent ?? '');
+  return [...container.querySelectorAll('li')];
+}
+
+/** The row's countdown, read from its own label: the one element whose whole text is those words. */
+function expectCountdown(row: HTMLElement, words: string) {
+  const label = within(row).getByText(words, { exact: true });
+  expect(label.textContent).toBe(words);
 }
 
 describe('the countdown counts calendar days', () => {
   it('reads Friday to Monday as 3 days, with Today and Tomorrow before it, on a Friday afternoon in Sydney', () => {
     const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AAA', '2026-12-18'), earnings('BBB', '2026-12-19'), earnings('CCC', '2026-12-21')]);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toContain('AAA Earnings');
-    expect(rows[0]).toMatch(/Today$/);
-    expect(rows[1]).toContain('BBB Earnings');
-    expect(rows[1]).toMatch(/Tomorrow$/);
-    expect(rows[2]).toContain('CCC Earnings');
-    expect(rows[2]).toMatch(/3 days$/);
+    expect(rows[0].textContent).toContain('AAA Earnings');
+    expectCountdown(rows[0], 'Today');
+    expect(rows[1].textContent).toContain('BBB Earnings');
+    expectCountdown(rows[1], 'Tomorrow');
+    expect(rows[2].textContent).toContain('CCC Earnings');
+    expectCountdown(rows[2], '3 days');
   });
 
   it('keeps a Friday US report on Saturday morning in Sydney, as today in New York', () => {
     const rows = countdownAt(SATURDAY_MORNING_SYDNEY, [earnings('AAA', '2026-12-18'), earnings('CCC', '2026-12-21')]);
-    expect(rows[0]).toContain('AAA Earnings');
-    expect(rows[0]).toContain('Fri 18 Dec');
-    expect(rows[0]).toMatch(/Today in New York$/);
-    expect(rows[1]).toMatch(/2 days$/);
+    expect(rows[0].textContent).toContain('AAA Earnings');
+    expect(rows[0].textContent).toContain('Fri 18 Dec');
+    expectCountdown(rows[0], 'Today in New York');
+    expectCountdown(rows[1], '2 days');
   });
 
   it('drops a Friday ASX report at Sydney midnight, its own market day', () => {
     const rows = countdownAt(SATURDAY_MORNING_SYDNEY, [earnings('XYZ.AX', '2026-12-18'), earnings('CCC', '2026-12-21')]);
-    expect(rows.join(' ')).not.toContain('XYZ.AX');
+    expect(rows.map((row) => row.textContent).join(' ')).not.toContain('XYZ.AX');
   });
 
   it('drops the Friday US report once New York has reached Saturday', () => {
     const rows = countdownAt(SATURDAY_PAST_NEW_YORK_MIDNIGHT, [earnings('AAA', '2026-12-18'), earnings('CCC', '2026-12-21')]);
-    expect(rows.join(' ')).not.toContain('AAA');
-    expect(rows[0]).toMatch(/2 days$/);
+    expect(rows.map((row) => row.textContent).join(' ')).not.toContain('AAA');
+    expectCountdown(rows[0], '2 days');
   });
 
   it('counts a timed announcement under a day away in hours, and one further off in days', () => {
@@ -121,8 +127,8 @@ describe('the calendar page keeps the same rows', () => {
 describe('what the countdown and the calendar say about whose dates they are', () => {
   it('names the ticker once in a countdown row', () => {
     const rows = countdownAt(FRIDAY_AFTERNOON_SYDNEY, [earnings('AIMUF', '2026-12-21')]);
-    expect(rows[0]).toContain('AIMUF Earnings');
-    expect(rows[0]).not.toContain('AIMUF: AIMUF');
+    expect(rows[0].textContent).toContain('AIMUF Earnings');
+    expect(rows[0].textContent).not.toContain('AIMUF: AIMUF');
   });
 
   it('says the countdown covers the whole calendar when it shows a company date, and not for economy dates alone', () => {
