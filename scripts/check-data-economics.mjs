@@ -87,9 +87,11 @@ const MONITORED = [
   // Binding reader: 30-day price-move threshold dedupe cooldown (recently_alerted) - prune
   // younger and already-sent portfolio/watchlist alerts re-fire.
   { table: 'stock_alerts', ageColumn: 'created_at', horizonDays: 31, budgetMb: 30, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'alert feed + digest (7d) + 30d threshold-dedupe memory' },
-  // Binding reader: outcome_job LOOKBACK_DAYS=90. Caveat for any future pruning job: never
-  // delete a symbol's newest row (get_previous_signal needs it for lifecycle continuity).
-  { table: 'stock_signals', ageColumn: 'created_at', horizonDays: 120, budgetMb: 40, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'signal lifecycle + 90d outcome labeling window' },
+  // Split by status (growth audit 18 Dec 2026, DATA-ECONOMICS.md section 12): setups 125 days (outcome
+  // labelling), other statuses 8 days (digest's 7-day snapshot), each symbol's newest 8 rows always kept.
+  // horizonDays is the setup horizon, the longest the rule keeps a row. Steady state is about 63 MiB, over
+  // this 40 MiB budget: the budget is a gate threshold and stays for Lyra-comms and the founder to set.
+  { table: 'stock_signals', ageColumn: 'created_at', horizonDays: 125, budgetMb: 40, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'outcome labelling (setups, 125d) + crossover (setups, 81d) + digest (7d) + each symbol\'s newest rows' },
   // KEEP: the component_efficacy rebuild that read the full history is retired (row 285). What else
   // needs all of it has not been audited, so check every reader before setting a horizon here.
   { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: 30, budgetMb: 60, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_SCORES_NEWS is set)', feeds: 'nothing on main (audited 2026-12-18: writer only, no view, function or foreign key) - a month kept for a re-audit or signal-quality retune' },
@@ -107,7 +109,11 @@ const MONITORED = [
   { table: 'notification_engagements', ageColumn: 'engaged_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'personalization - which alerts actually get acted on' },
   // Audited: no code reader today (worker computes hype from fresh provider fetches). Budget
   // guard only; ~25 tiny rows/night once migration 049 is applied.
-  { table: 'news_items', ageColumn: 'created_at', horizonDays: null, budgetMb: 20, prunedBy: 'none', feeds: 'the Sydney briefings (send-edition.ts reads recent headlines) + future ticker news surfaces' },
+  { table: 'news_items', ageColumn: 'published_at', horizonDays: 10, budgetMb: 20, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'the Sydney briefings (30 hours) + market story (since the last US close) + newest 120 headlines - 10 days stays past the 7-day fetch' },
+  // Audited 18 Dec 2026 (DATA-ECONOMICS.md section 12): readers look back at most a calendar month plus 7
+  // days (the AI budget ledgers) or a fixed count of runs (the briefing page's newest 21). Proposed, not
+  // written: 62 days keeping each job's newest 30 runs - a flat 62 days would delete every paid briefing.
+  { table: 'stock_scanner_runs', ageColumn: 'started_at', horizonDays: null, budgetMb: 20, prunedBy: 'none (rule proposed, not written)', feeds: 'monthly AI budget ledgers + latest run + briefing pages (newest 21) + schedule watch (7d) + morning guide (8d)' },
   { table: 'ticker_news_map', ageColumn: 'published_at', horizonDays: 10, budgetMb: 25, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_SCORES_NEWS is set)', feeds: 'ticker tags for the newest 120 headlines (intelligence-live.ts) - 10 days stays past the 7-day news fetch, so a deleted link cannot come straight back' },
   // Capped by migration 112's trigger. The newest 8 are kept whatever their age (a returning user must
   // not be a cold start), so no age horizon is counted here. Gap-miner needs only 30d.
