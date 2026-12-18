@@ -35,6 +35,10 @@ export interface RbaSeriesSpec {
   table: string;
   /** Column series id, e.g. "FIRMMCRT". */
   seriesId: string;
+  /** How the table dates its rows. Default monthly (period yyyy-mm). Daily keeps the day; quarterly gives yyyy-Qn. */
+  frequency?: 'daily' | 'quarterly';
+  /** The column is a level: show its change over the year (computed from the same table, matched by period). */
+  yearChange?: boolean;
 }
 
 export type EconomySourceSpec = AbsSeriesSpec | RbaSeriesSpec;
@@ -270,7 +274,7 @@ export const ECONOMY_SERIES: EconomySeriesDef[] = [
 
 /** Look a definition up by id. Returns undefined for an unknown id - callers must handle it. */
 export function economySeriesById(id: string): EconomySeriesDef | undefined {
-  return ECONOMY_SERIES.find((s) => s.id === id);
+  return ECONOMY_SERIES.find((s) => s.id === id) ?? CONTEXT_SERIES.find((s) => s.id === id);
 }
 
 /** Human label for an agency series key, for the "where this came from" line. */
@@ -279,3 +283,71 @@ export function seriesKeyLabel(def: EconomySeriesDef): string {
     ? `ABS ${def.source.dataflow} ${def.source.key}`
     : `RBA ${def.source.table} ${def.source.seriesId}`;
 }
+
+/**
+ * Official context tiles, all RBA statistical tables read live and keyless (nothing stored).
+ * They feed no verdict: `readEconomy` carries them as `context`. Columns were checked against
+ * the published CSVs on 18 Dec 2026, including that each still has 2026 data (the RBA's
+ * "Credit; Total" column DGFAC12 stopped in 2019; the live total is DGFACNW12).
+ */
+const RBA_STATS = 'https://www.rba.gov.au/statistics/';
+export const CONTEXT_SERIES: EconomySeriesDef[] = [
+  {
+    id: 'bondYield10',
+    label: '10-year bond yield',
+    unit: 'percent',
+    measures: 'What the government pays to borrow for ten years, which sets the tone for fixed home loan rates.',
+    sourceUrl: `${RBA_STATS}tables/`,
+    source: { agency: 'RBA', table: 'f2.1', seriesId: 'FCMYGBAG10' },
+  },
+  {
+    id: 'homeLoanRate',
+    label: 'Home loan rate',
+    unit: 'percent',
+    measures: "The standard variable rate banks advertise to owner-occupiers, before the discounts most people get.",
+    sourceUrl: `${RBA_STATS}tables/`,
+    source: { agency: 'RBA', table: 'f5', seriesId: 'FILRHLBVS' },
+  },
+  {
+    id: 'creditGrowth',
+    label: 'Credit growth',
+    unit: 'yearChange',
+    measures: 'How fast total lending to households and businesses grew over the past year.',
+    sourceUrl: `${RBA_STATS}tables/`,
+    source: { agency: 'RBA', table: 'd1', seriesId: 'DGFACNW12' },
+  },
+  {
+    id: 'dollar',
+    label: 'The dollar',
+    unit: 'usd',
+    measures: 'What one Australian dollar buys in US dollars, as an indicative daily rate.',
+    sourceUrl: `${RBA_STATS}tables/`,
+    source: { agency: 'RBA', table: 'f11.1', seriesId: 'FXRUSD', frequency: 'daily' },
+  },
+  {
+    id: 'commodityPrices',
+    label: 'Commodity prices',
+    unit: 'yearChange',
+    measures: "The RBA's index of what Australia's exports sell for, in Australian dollars, against a year ago.",
+    sourceUrl: `${RBA_STATS}tables/`,
+    source: { agency: 'RBA', table: 'i2', seriesId: 'GRCPAIAD', yearChange: true },
+  },
+  {
+    id: 'termsOfTrade',
+    label: 'Terms of trade',
+    unit: 'yearChange',
+    measures: 'Export prices against import prices, against a year ago; higher means exports buy more imports.',
+    sourceUrl: `${RBA_STATS}tables/`,
+    source: { agency: 'RBA', table: 'h1', seriesId: 'GOPITT', frequency: 'quarterly', yearChange: true },
+  },
+  {
+    id: 'currentAccount',
+    label: 'Current account',
+    unit: 'percent',
+    measures: "The country's trade and income with the world as a share of the economy; below zero, Australia is spending more abroad than it earns.",
+    sourceUrl: `${RBA_STATS}tables/`,
+    source: { agency: 'RBA', table: 'i1', seriesId: 'HCAGSCPGDP', frequency: 'quarterly' },
+  },
+];
+
+export const CONTEXT_IDS: ReadonlySet<string> = new Set(CONTEXT_SERIES.map((s) => s.id));

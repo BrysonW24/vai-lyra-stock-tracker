@@ -286,7 +286,8 @@ function PackCard({ indicators, open, dated }: { indicators: EconomyIndicator[];
 
 function TileDetail({ indicator: i, question, openPack, ask, today }: {
   indicator: EconomyIndicator;
-  question: EconomyQuestion;
+  /** Absent for a context tile: it feeds no verdict, so there is no answer or related list to show. */
+  question?: EconomyQuestion;
   openPack: (section: string) => void;
   ask: () => void;
   today?: string;
@@ -296,7 +297,7 @@ function TileDetail({ indicator: i, question, openPack, ask, today }: {
   return (
     <>
       {available(i) ? <>
-        <HeadlineFigure label={when(i)} value={amount(i)} note={companion(i, question.indicators)} />
+        <HeadlineFigure label={when(i)} value={amount(i)} note={companion(i, question?.indicators ?? [i])} />
         {i.id === 'cpi' && <p className="text-sub text-ink-2">The RBA aims for {THRESHOLDS.targetLow} to {THRESHOLDS.targetHigh}% inflation.</p>}
         <IndicatorChart indicator={i} />
       </> : <div className="flex flex-col"><Unavailable indicator={i} /></div>}
@@ -306,7 +307,7 @@ function TileDetail({ indicator: i, question, openPack, ask, today }: {
         {next && <p className="mt-2 text-sub text-ink-2"><span className="font-semibold text-ink">Next figures</span> · {next.agency} · {next.date} <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>RBA schedule <ArrowUpRight size={14} /></a></p>}
         {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
       </div>
-      <div className="space-y-2">
+      {question && <div className="space-y-2">
         <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />
         <p className="text-sub leading-relaxed text-ink-2">{question.answer}</p>
         <details className="border-y border-line">
@@ -314,7 +315,7 @@ function TileDetail({ indicator: i, question, openPack, ask, today }: {
           <ul className="divide-y divide-line">{question.indicators.map((item) => <IndicatorRow key={item.id} indicator={item} />)}</ul>
         </details>
         <SourceList indicators={question.indicators} />
-      </div>
+      </div>}
       {match && <Action quiet wide onClick={() => openPack(match)}>In the Chart Pack · {match}</Action>}
       <Action wide onClick={ask}>Ask Lyra</Action>
     </>
@@ -330,7 +331,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   const [opened, setOpened] = useState<string | null>(null);
   const [pack, setPack] = useState<string | null>(null);
   const close = useCallback(() => { setOpened(null); setPack(null); }, []);
-  const indicators = read.questions.flatMap((q) => q.indicators);
+  const indicators = [...read.questions.flatMap((q) => q.indicators), ...read.context];
   const selected = indicators.find((i) => i.id === opened);
   const question = read.questions.find((q) => q.indicators.some((i) => i.id === opened));
   // The dated edition and meeting are from the reviewed December 2026 RBA calendar.
@@ -401,7 +402,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
           {selected && <Action quiet onClick={() => setPack(null)}>Back to {labelOf(selected)}</Action>}
           <a href={PACK_HOME} className={externalClass} target="_blank" rel="noopener noreferrer">RBA Chart Pack site <ArrowUpRight size={14} /></a>
           <ChartPack indicators={indicators} initial={pack} />
-        </> : selected && question ? <TileDetail indicator={selected} question={question} openPack={setPack} ask={() => { close(); openLauncher('chat'); }} today={today} /> : null}
+        </> : selected ? <TileDetail indicator={selected} question={question} openPack={setPack} ask={() => { close(); openLauncher('chat'); }} today={today} /> : null}
       </DetailDrawer>
     </div>
   );
