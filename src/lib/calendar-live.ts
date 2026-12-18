@@ -61,8 +61,11 @@ function mapEventType(raw: string | undefined): EventType | null {
   return null;
 }
 
-/** Map a table row to the frontend shape; null when required fields are missing/invalid. */
-export function mapEventRow(row: EventRow): CalendarEvent | null {
+/**
+ * Map a table row to the frontend shape; null when required fields are missing/invalid. A seeded macro row
+ * (market_calendar_events) records the day its schedule was checked, not a time, so its source is day-only.
+ */
+export function mapEventRow(row: EventRow, { dayOnly = false }: { dayOnly?: boolean } = {}): CalendarEvent | null {
   const type = mapEventType(row.event_type);
   if (!row.event_id || !row.title || !type) return null;
   if (!row.event_date || !ISO_DATE_RE.test(row.event_date)) return null;
@@ -74,7 +77,7 @@ export function mapEventRow(row: EventRow): CalendarEvent | null {
     title: row.title,
     importance: (IMPORTANCE.has(row.importance ?? '') ? row.importance : 'medium') as EventImportance,
     description: row.description ?? null,
-    ...(storedSource(row) ? { source: storedSource(row) } : {}),
+    ...(storedSource(row) ? { source: { ...storedSource(row)!, ...(dayOnly ? { dayOnly: true } : {}) } } : {}),
   };
 }
 
@@ -146,7 +149,7 @@ async function onSoloHost(): Promise<boolean> {
   }
 }
 
-async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, now: Date): Promise<CalendarDataset> {
+export async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, now: Date): Promise<CalendarDataset> {
   // With Supabase configured the sample never stands in: empty is empty, a failure says so.
   const unavailable: CalendarDataset = { events: [], source: 'live', updatedAt: null, unavailable: true };
 
@@ -162,15 +165,18 @@ async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, now: Dat
     ]);
     if (company.error || market.error) return unavailable;
 
-    const rows = [...((company.data ?? []) as EventRow[]), ...((market.data ?? []) as EventRow[])];
-    const mapped = rows.map(mapEventRow).filter((e): e is CalendarEvent => e !== null);
+    const mapped = [
+      ...((company.data ?? []) as EventRow[]).map((row) => mapEventRow(row)),
+      ...((market.data ?? []) as EventRow[]).map((row) => mapEventRow(row, { dayOnly: true })),
+    ].filter((e): e is CalendarEvent => e !== null);
     // IPO read failure only loses the IPO class, never the whole live board.
     const ipoEvents = ipos.error
       ? []
       : ((ipos.data ?? []) as IpoEventRow[]).filter((row) => !isDemoIpoRow(row)).map(mapIpoEventRow).filter((e): e is CalendarEvent => e !== null);
     const deduped = [...new Map([...mapped, ...ipoEvents].map((e) => [e.id, e])).values()];
+    // The newest real read. A day-only schedule check has no time of day, so it never stands as "read at".
     const latestRead = deduped.reduce((latest, event) => {
-      const readAt = Date.parse(event.source?.readAt ?? '');
+      const readAt = event.source?.dayOnly ? NaN : Date.parse(event.source?.readAt ?? '');
       return Number.isFinite(readAt) ? Math.max(latest, readAt) : latest;
     }, -Infinity);
     const updatedAt = Number.isFinite(latestRead) ? new Date(latestRead).toISOString() : null;

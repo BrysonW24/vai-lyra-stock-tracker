@@ -39,7 +39,7 @@ from typing import Any
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification, log_dispatch_outcome
-from workers.stock_scanner.rba_schedule import RBA_DECISION_DATES, SYDNEY
+from workers.stock_scanner.rba_schedule import RBA_DECISION_DATES, RBA_SCHEDULE_CHECKED_ON, RBA_SCHEDULE_URL, SYDNEY
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.macro_calendar")
@@ -53,6 +53,10 @@ FOMC_DECISION_DATES: tuple[str, ...] = (
     "2027-07-28", "2027-09-15", "2027-11-17",
     "2028-01-26",
 )
+# The page the FOMC dates were checked against, and the day (read 2026-12-07, page updated 2026-11-18).
+# Every seeded FOMC row names both as its source. Move the day only when the dates are checked again.
+FOMC_SCHEDULE_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+FOMC_SCHEDULE_CHECKED_ON = "2026-12-07"
 
 RBA_MINUTES_DELAY_DAYS = 14
 RBA_CHART_PACK_DELAY_DAYS = 1
@@ -68,6 +72,17 @@ def rba_minutes_date(decision: date) -> date:
 
 def rba_chart_pack_date(decision: date) -> date:
     return decision + timedelta(days=RBA_CHART_PACK_DELAY_DAYS)
+
+
+def schedule_source(name: str, url: str, checked_on: str) -> dict[str, str]:
+    """Where a seeded row came from (migration 119). read_at is the day the schedule was checked against the
+    publisher's page, at midnight UTC: the day only, never the time of the nightly run that re-seeds it."""
+    date.fromisoformat(checked_on)  # a bad constant fails loudly here, not as a wrong date on screen
+    return {"source_name": name, "source_url": url, "read_at": f"{checked_on}T00:00:00+00:00"}
+
+
+RBA_SOURCE = schedule_source("RBA board meeting schedule", RBA_SCHEDULE_URL, RBA_SCHEDULE_CHECKED_ON)
+FOMC_SOURCE = schedule_source("Federal Reserve FOMC calendar", FOMC_SCHEDULE_URL, FOMC_SCHEDULE_CHECKED_ON)
 
 
 def macro_calendar_rows() -> list[dict[str, Any]]:
@@ -89,6 +104,7 @@ def macro_calendar_rows() -> list[dict[str, Any]]:
                     "Statement: rba.gov.au/media-releases. Source: RBA published schedule."
                 ),
                 "importance": "high",
+                **RBA_SOURCE,
             }
         )
         minutes = rba_minutes_date(decision)
@@ -104,6 +120,7 @@ def macro_calendar_rows() -> list[dict[str, Any]]:
                     "rba.gov.au/monetary-policy/rba-board-minutes. Source: RBA published schedule."
                 ),
                 "importance": "medium",
+                **RBA_SOURCE,
             }
         )
         chart_pack = rba_chart_pack_date(decision)
@@ -119,6 +136,7 @@ def macro_calendar_rows() -> list[dict[str, Any]]:
                     "Source: RBA published schedule."
                 ),
                 "importance": "medium",
+                **RBA_SOURCE,
             }
         )
     for iso_day in FOMC_DECISION_DATES:
@@ -134,6 +152,7 @@ def macro_calendar_rows() -> list[dict[str, Any]]:
                     "federalreserve.gov. Source: Federal Reserve published schedule."
                 ),
                 "importance": "high",
+                **FOMC_SOURCE,
             }
         )
     return rows
