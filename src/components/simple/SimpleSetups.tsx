@@ -21,7 +21,11 @@ export function newSetups(data: DashboardData, watched: string[]) {
     .slice(0, 3);
 }
 
-/** "Setups turning up" on Home. Left out when there is none to add to what the reader watches. */
+/**
+ * "Setups turning up" on Home. With none to add, it says which (home-widgets-extras.html): no strong
+ * setup in the latest session, or every one already on the reader's watchlist. Left out only when no
+ * real scored row exists yet (examples only, or no scan), where neither line would be true.
+ */
 export function SimpleSetups({ data }: { data: DashboardData }) {
   const solo = data.mode === 'solo';
   const [local, setLocal] = useState<string[] | null>(null);
@@ -43,9 +47,15 @@ export function SimpleSetups({ data }: { data: DashboardData }) {
   if (data.unavailable) return card(undefined, <Notice kind="trouble" headline="Scores are unavailable just now." />);
 
   const setups = newSetups(data, watched);
-  if (setups.length === 0) return null;
   const session = latestSession(data);
-  const count = watched.length === 0 && session ? `${setups.length} strong ${session.open ? 'today' : `on ${session.day}`}` : undefined;
+  // The same day words as the count: "today" while the session is open, else "on Friday".
+  const day = session ? (session.open ? 'today' : `on ${session.day}`) : null;
+  if (setups.length === 0) {
+    if (!data.signals.some((signal) => !signal.sample && isKnown(signal.score))) return null;
+    const anyStrong = newSetups(data, []).length > 0;
+    return card(anyStrong ? 'All on your watchlist' : day ? `No strong setups ${day}` : 'No strong setups in the last scan', null);
+  }
+  const count = watched.length === 0 && day ? `${setups.length} strong ${day}` : undefined;
   return card(count, (
     <>
       {data.mode === 'demo' && <DataLabel kind="sample" phrase="Some scores are examples, not today's" />}

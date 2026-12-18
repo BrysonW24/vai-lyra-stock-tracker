@@ -2,14 +2,15 @@ import { AppShell } from '@/components/AppShell';
 import { RadarList } from '@/components/radar/RadarList';
 import { getDashboardData } from '@/lib/data';
 import { groupName } from '@/lib/group-names';
+import { parseScoreBand } from '@/lib/score-bands';
 
 export const metadata = { title: "Today's scan" };
 
 /** The calendar day of an instant in Sydney, for "Scanned today". */
 const sydneyDay = (at: Date) => at.toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
 
-export default async function RadarPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const { show } = await searchParams;
+export default async function RadarPage({ searchParams }: { searchParams: Promise<{ show?: string; band?: string }> }) {
+  const { show, band } = await searchParams;
   const data = await getDashboardData();
   const scanned = new Set(data.signals.map((signal) => signal.symbol));
   // The scan's own group names (the same as Updates); a name with no group shows its company alone.
@@ -32,6 +33,9 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
         readAt={readAt}
         readToday={readToday}
         initialShow={show === 'setups' ? 'setups' : undefined}
+        // Home's "Scores at a glance" rows open one band; an unknown value is ignored.
+        initialBand={parseScoreBand(band) ?? undefined}
+        bandEdges={data.thresholds}
       />
     </AppShell>
   );
