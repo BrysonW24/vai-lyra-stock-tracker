@@ -11,26 +11,29 @@ import { SettingsLoading } from '@/components/account/SettingsLoading';
 import { undoLines as tradeUndoLines } from '@/components/trades/TradeLogView';
 
 /**
- * What this page lists today. Ask does not yet mark the watchlist and portfolio adds it makes, so
- * only trades confirmed in Ask can appear; saying "Lyra has changed nothing" would be untrue for a
- * reader who added a name through Ask. When Ask marks its adds, this says "Changes".
+ * An account lists Ask's watchlist and portfolio adds only once migration 118 is applied; until then
+ * it lists the Ask trades alone, and "Lyra has changed nothing" would be untrue for a reader who added
+ * a name through Ask. So the empty page says only what this list can hold. Solo lists both.
  */
-const LISTED = 'Trades you confirm in Ask are listed here.';
+const EMPTY = {
+  all: { line: 'Lyra has changed nothing.', listed: 'Changes you confirm in Ask are listed here.' },
+  trades: { line: 'Lyra has logged no trades for you.', listed: 'Trades you confirm in Ask are listed here.' },
+} as const;
 
 type Loaded =
-  | { status: 'ready'; signedIn: boolean; changes: MadeChange[] }
+  | { status: 'ready'; signedIn: boolean; changes: MadeChange[]; addsListed: boolean }
   | { status: 'unavailable' }
   | null;
 
 async function read(accounts: boolean): Promise<Loaded> {
-  if (!accounts) return { status: 'ready', signedIn: true, changes: soloMadeChanges() };
+  if (!accounts) return { status: 'ready', signedIn: true, changes: soloMadeChanges(), addsListed: true };
   try {
     const response = await fetch('/api/account/changes', { cache: 'no-store' });
-    const body = (await response.json()) as { ok?: boolean; demo?: boolean; changes?: MadeChange[] };
-    if (response.status === 401) return { status: 'ready', signedIn: false, changes: [] };
-    if (body.demo) return { status: 'ready', signedIn: true, changes: soloMadeChanges() };
+    const body = (await response.json()) as { ok?: boolean; demo?: boolean; changes?: MadeChange[]; addsListed?: boolean };
+    if (response.status === 401) return { status: 'ready', signedIn: false, changes: [], addsListed: false };
+    if (body.demo) return { status: 'ready', signedIn: true, changes: soloMadeChanges(), addsListed: true };
     if (!response.ok || !body.ok || !body.changes) return { status: 'unavailable' };
-    return { status: 'ready', signedIn: true, changes: body.changes };
+    return { status: 'ready', signedIn: true, changes: body.changes, addsListed: body.addsListed === true };
   } catch {
     return { status: 'unavailable' };
   }
@@ -144,6 +147,7 @@ export function ChangesView({ names = {} }: { names?: Record<string, string> }) 
 
   const changes = loaded?.status === 'ready' ? loaded.changes : [];
   const count = thisMonth(changes);
+  const empty = EMPTY[loaded?.status === 'ready' && loaded.addsListed ? 'all' : 'trades'];
 
   return (
     <div className="mx-auto max-w-xl space-y-3">
@@ -166,7 +170,6 @@ export function ChangesView({ names = {} }: { names?: Record<string, string> }) 
         <section className="terminal-panel rounded-panel">
           <EmptyState
             line="Sign in to see the changes Lyra made."
-            second={LISTED}
             action={<Action quiet href="/auth/login">Sign in</Action>}
           />
         </section>
@@ -175,11 +178,11 @@ export function ChangesView({ names = {} }: { names?: Record<string, string> }) 
       {loaded?.status === 'ready' && loaded.signedIn && changes.length === 0 && (
         <section className="terminal-panel rounded-panel">
           <EmptyState
-            line="Lyra has logged no trades for you."
+            line={empty.line}
             second="It only acts when you confirm."
             action={<Action quiet onClick={() => openLauncher('chat')}>Ask Lyra</Action>}
           />
-          <p className="px-4 pb-4 text-center text-xs text-ink-3">{LISTED}</p>
+          <p className="px-4 pb-4 text-center text-xs text-ink-3">{empty.listed}</p>
         </section>
       )}
 
