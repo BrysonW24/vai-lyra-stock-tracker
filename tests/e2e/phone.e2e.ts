@@ -16,7 +16,6 @@ const DYNAMIC: Record<string, string> = {
   '/small-caps/[symbol]': '/small-caps/POWL',
   '/tickers/[symbol]': '/tickers/NVDA',
   '/tickers/[symbol]/more': '/tickers/NVDA/more',
-  '/tickers/[symbol]/more': '/tickers/NVDA/more',
   '/ipos/[symbol]': '/ipos/FIGR',
   '/themes/[slug]': '/themes/agi-infrastructure',
 };
