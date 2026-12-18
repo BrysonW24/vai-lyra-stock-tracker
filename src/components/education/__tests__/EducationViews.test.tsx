@@ -43,10 +43,19 @@ describe('LearningPath', () => {
     render(<><EducationCarousel /><LyraGlossary /></>);
     const finalSlide = screen.getAllByRole('button', { name: /^Go to slide / }).at(-1)!;
     fireEvent.click(finalSlide);
-    expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('#glossary');
+    expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('/education/glossary');
     const glossary = screen.getByRole('region', { name: 'Lyra glossary' });
-    expect(Array.from(glossary.querySelectorAll('dt'), (term) => term.textContent)).toEqual(['Score', 'Band', 'Level', 'Reading']);
-    expect(glossary.textContent).toContain('60 or more is worth watching, 75 or more is a strong setup.');
+    const rows = within(glossary).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('span span')?.textContent)).toEqual(['Score', 'Band', 'Level', 'Reading']);
+    expect(glossary.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
+  });
+
+  it('puts each meaning on one line under its term: one sentence each', () => {
+    render(<LyraGlossary />);
+    for (const row of within(screen.getByRole('region', { name: 'Lyra glossary' })).getAllByRole('listitem')) {
+      const meaning = row.querySelector('span.block')?.textContent ?? '';
+      expect(meaning.split(/[.!?](?=\s)/).length, meaning).toBe(1);
+    }
   });
 });
 

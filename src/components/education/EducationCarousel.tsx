@@ -198,7 +198,7 @@ export function EducationCarousel() {
         </div>
 
         {atEnd ? (
-          <a href="#glossary" className="inline-flex min-h-11 items-center rounded-md border border-line-strong bg-panel px-3 py-2 text-sm font-semibold text-accent underline-offset-2 hover:underline">
+          <a href="/education/glossary" className="inline-flex min-h-11 items-center rounded-md border border-line-strong bg-panel px-3 py-2 text-sm font-semibold text-accent underline-offset-2 hover:underline">
             Open the glossary
           </a>
         ) : (
