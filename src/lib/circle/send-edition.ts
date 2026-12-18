@@ -6,16 +6,17 @@ import type { sendTelegramMessage } from '@/lib/notifications/telegram';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import type { MarketQuote } from '@/lib/market/quote';
 import type { LiveFiling } from '@/lib/sec/filings-live';
-import type { InstrumentMove } from '@/lib/world/compute';
+import type { WorldSnapshot } from '@/lib/world/compute';
 import type { Headline } from '@/lib/world/news';
-import { composeEdition, currentEdition, type Inputs, type Scan } from './briefing-edition';
+import { currentEdition, type Inputs, type Scan } from './briefing-edition';
+import { composeRead, MESSAGE_CHARS, visibleLength } from './daily-read';
 
 interface IO {
   client: SupabaseLike;
   now: () => number;
   send: typeof sendTelegramMessage;
   headlines: (ms: number) => Promise<Headline[]>;
-  moves: (ms: number) => Promise<InstrumentMove[]>;
+  world: (ms: number) => Promise<WorldSnapshot>;
   filings: (ms: number) => Promise<LiveFiling[]>;
   asx: (ms: number) => Promise<MarketQuote[]>;
   app: string;
@@ -76,13 +77,14 @@ async function optedIn(client: SupabaseLike, ms: number) {
   return proven.length === 1 && chat && /^[1-9]\d+$/.test(chat) ? { pref, chat } : null;
 }
 
-async function recentScan(client: SupabaseLike, ms: number): Promise<Scan[]> {
+/** Every scanned name at one hourly bar: the newest before `before`. */
+async function scanAt(client: SupabaseLike, before: number): Promise<Scan[]> {
   const [bar] = await rows<{ candle_time: string }>(
     client
       .from('stock_signals')
       .select('candle_time')
       .eq('timeframe', '1h')
-      .lt('candle_time', new Date(ms).toISOString())
+      .lt('candle_time', new Date(before).toISOString())
       .order('candle_time', { ascending: false })
       .limit(1),
   );
@@ -90,56 +92,128 @@ async function recentScan(client: SupabaseLike, ms: number): Promise<Scan[]> {
   return rows<Scan>(
     client
       .from('stock_signals')
-      .select('symbol,candle_time,signal_status,raw_payload')
+      .select('symbol,candle_time,signal_status,signal_score,raw_payload')
       .eq('timeframe', '1h')
       .eq('candle_time', bar.candle_time)
       .limit(500),
   );
 }
 
-async function sources(io: IO, ms: number, slot: 'morning' | 'noon' | 'evening'): Promise<Omit<Inputs, 'previous'>> {
+/**
+ * The latest bar, and the last bar of the session before it: a US session's hourly bars span six and a
+ * half hours, so the newest bar at least twelve hours older is the previous session's close.
+ */
+async function recentScan(client: SupabaseLike, ms: number): Promise<{ scans: Scan[]; prior: Scan[] }> {
+  const scans = await scanAt(client, ms);
+  const last = scans[0]?.candle_time;
+  const prior = last ? await scanAt(client, Date.parse(last) - 12 * 3_600_000) : [];
+  return { scans, prior };
+}
+
+const sydneyDate = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: SYDNEY });
+const plusDays = (ms: number, n: number) => sydneyDate(ms + n * 86_400_000);
+
+async function sources(io: IO, ms: number, slot: 'morning' | 'noon' | 'evening', user: string): Promise<Omit<Inputs, 'previous'>> {
   const noon = slot === 'noon';
   const { client } = io;
-  const [asx, moves, headlines, stored, reports, scans, filings, awards] = await Promise.all([
+  const optional = <T>(query: PromiseLike<{ data: T[] | null; error: unknown }>) => rows<T>(query).catch(() => [] as T[]);
+  const today = sydneyDate(ms);
+  const [asx, world, headlines, stored, reports, scan, filings, awards, holdings, watched, companies, events, earnings, calendar, ipos, mood] = await Promise.all([
     slot === 'evening' ? io.asx(ms).catch(() => []) : [],
-    io.moves(ms).catch(() => []),
-    noon ? [] : io.headlines(ms).catch(() => []),
-    noon
-      ? []
-      : rows<{ title: string; source: string; url: string; published_at: string }>(
-          client
-            .from('news_items')
-            .select('title,source,url,published_at')
-            .gte('published_at', new Date(ms - 30 * 3_600_000).toISOString())
-            .order('published_at', { ascending: false })
-            .limit(100),
-        ).catch(() => []),
+    io.world(ms).catch(() => null),
+    io.headlines(ms).catch(() => []),
+    optional<{ title: string; source: string; url: string; published_at: string }>(
+      client
+        .from('news_items')
+        .select('title,source,url,published_at')
+        .gte('published_at', new Date(ms - (noon ? 6 : 30) * 3_600_000).toISOString())
+        .order('published_at', { ascending: false })
+        .limit(100),
+    ),
     io.filings(ms).catch(() => []),
-    noon ? recentScan(client, ms) : [],
-    rows<Inputs['filings'][number]>(
+    recentScan(client, ms).catch(() => ({ scans: [], prior: [] })),
+    optional<Inputs['filings'][number]>(
       client
         .from('investor_filings')
         .select('manager_id,period_end,filing_date,form,cik,accession,positions')
         .order('filing_date', { ascending: false })
         .limit(32),
-    ).catch(() => []),
-    rows<Inputs['awards'][number]>(
+    ),
+    optional<Inputs['awards'][number]>(
       client
         .from('gov_awards')
         .select('agency,recipient,tickers,award_date,amount_text,source_url')
         .order('award_date', { ascending: false })
         .limit(40),
-    ).catch(() => []),
+    ),
+    // The reader's own names: symbols and the level they set, nothing about their size.
+    optional<{ symbol: string }>(client.from('portfolio_positions').select('symbol').eq('user_id', user).eq('is_active', true).limit(50)),
+    optional<{ symbol: string; target_price: number | null }>(
+      client.from('watchlist_items').select('symbol,target_price').eq('user_id', user).eq('is_active', true).limit(50),
+    ),
+    optional<NonNullable<Inputs['companies']>[number]>(client.from('stock_tickers').select('symbol,company_name,industry').eq('is_active', true).limit(500)),
+    optional<NonNullable<Inputs['events']>[number]>(
+      client
+        .from('market_events')
+        .select('id,kind,subject,session_date,direction,move_pct,thread_day')
+        .gte('detected_at', new Date(ms - 36 * 3_600_000).toISOString())
+        .limit(100),
+    ),
+    optional<{ symbol: string | null; ticker: string | null; event_date: string | null; source_name: string | null }>(
+      client
+        .from('company_events')
+        .select('symbol,ticker,event_date,source_name')
+        .eq('event_type', 'earnings')
+        .gte('event_date', today)
+        .lte('event_date', plusDays(ms, 14))
+        .limit(500),
+    ),
+    optional<NonNullable<Inputs['calendar']>[number]>(
+      client
+        .from('market_calendar_events')
+        .select('event_date,title,importance,source_name')
+        .gte('event_date', today)
+        .lte('event_date', plusDays(ms, 15))
+        .limit(100),
+    ),
+    optional<NonNullable<Inputs['ipos']>[number]>(
+      client
+        .from('ipos')
+        .select('symbol,company_name,ipo_date,exchange,status,offer_price')
+        .gte('ipo_date', plusDays(ms, -7))
+        .lte('ipo_date', plusDays(ms, 14))
+        .limit(40),
+    ),
+    optional<{ fear_greed: number | null; payload: { fear_greed_label?: string } | null }>(
+      client
+        .from('market_context_snapshots')
+        .select('fear_greed,payload')
+        .gte('captured_at', new Date(ms - 36 * 3_600_000).toISOString())
+        .order('captured_at', { ascending: false })
+        .limit(1),
+    ),
   ]);
   return {
     asx,
-    moves,
+    world,
     reports,
-    scans,
+    scans: scan.scans,
+    prior: scan.prior,
     filings,
     awards,
+    holdings: holdings.flatMap((r) => (r.symbol ? [r.symbol.toUpperCase()] : [])),
+    watched: watched.flatMap((r) => (r.symbol ? [{ symbol: r.symbol.toUpperCase(), target_price: r.target_price }] : [])),
+    companies,
+    events,
+    earnings: earnings.flatMap((r) => {
+      const symbol = (r.symbol || r.ticker || '').toUpperCase();
+      return symbol && r.event_date ? [{ symbol, date: r.event_date.slice(0, 10), source: r.source_name }] : [];
+    }),
+    calendar,
+    ipos,
+    mood: mood[0] ? { fear_greed: mood[0].fear_greed, label: mood[0].payload?.fear_greed_label ?? null } : null,
     headlines: [
-      ...headlines,
+      ...(noon ? [] : headlines),
       ...stored.map((r) => ({
         headline: r.title,
         source: r.source,
@@ -171,7 +245,7 @@ export async function sendEdition(io: IO) {
   );
   if (recent.some((r) => r.dedupe_key === key)) return 'already_claimed';
   const previous = new Set(recent.flatMap((r) => r.payload?.editionKeys ?? []));
-  const data = await sources(io, ms, window.slot);
+  const data = await sources(io, ms, window.slot, user);
   const confirmed = await optedIn(client, io.now());
   if (
     !confirmed ||
@@ -180,17 +254,18 @@ export async function sendEdition(io: IO) {
     currentEdition(io.now())?.slot !== window.slot
   )
     return 'paused';
-  const edition = composeEdition(
+  const edition = composeRead(
     window,
     ms,
     { ...data, previous, mutedSymbols: confirmed.pref.muted_symbols ?? [], mutedThemes: confirmed.pref.muted_themes ?? [] },
     io.app,
   );
-  if (!edition || edition.html.length > 3800) return 'unavailable';
+  if (!edition || edition.parts.some((part) => visibleLength(part) > MESSAGE_CHARS)) return 'unavailable';
 
   // The unique (user_id, dedupe_key) index is the cross-instance claim. Never
   // release it on a timeout: Telegram may already have delivered the message.
-  const body = edition.html
+  const body = edition.parts
+    .join('\n\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -215,23 +290,36 @@ export async function sendEdition(io: IO) {
     .single();
   if (error?.code === '23505') return 'already_claimed';
   if (error || !event?.id) throw new Error('claim_failed');
-  const sent = await io.send(confirmed.chat, edition.html, event.id + ':telegram', {
-    userId: user,
-    eventId: event.id,
-    parseMode: 'HTML',
-    replyMarkup: {
-      inline_keyboard: [
-        [
-          {
-            text: window.slot === 'noon' ? 'Open Radar' : 'Explore themes',
-            url: io.app + (window.slot === 'noon' ? '/radar' : '/themes'),
-          },
-          { text: 'Manage', url: io.app + '/account/notifications' },
-        ],
-      ],
-    },
-  });
-  const ok = sent.status === 'sent';
+  // A long read goes as consecutive messages; the buttons sit under the last one. A part that fails
+  // stops the rest, so a reader never gets a second half without the first.
+  let ok = true;
+  for (const [index, part] of edition.parts.entries()) {
+    const last = index === edition.parts.length - 1;
+    const sent = await io.send(confirmed.chat, part, event.id + ':telegram' + (index ? `:${index + 1}` : ''), {
+      userId: user,
+      eventId: event.id,
+      parseMode: 'HTML',
+      ...(last
+        ? {
+            replyMarkup: {
+              inline_keyboard: [
+                [
+                  {
+                    text: window.slot === 'noon' ? 'Open Radar' : 'Explore themes',
+                    url: io.app + (window.slot === 'noon' ? '/radar' : '/themes'),
+                  },
+                  { text: 'Manage', url: io.app + '/account/notifications' },
+                ],
+              ],
+            },
+          }
+        : {}),
+    });
+    if (sent.status !== 'sent') {
+      ok = false;
+      break;
+    }
+  }
   const { error: logError } = await client.from('notification_deliveries').insert({
     event_id: event.id,
     user_id: user,
