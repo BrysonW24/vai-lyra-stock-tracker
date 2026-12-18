@@ -1,0 +1,8 @@
+{
+  "title": "Learn: one name per lesson, and a way to clear progress",
+  "highlights": [
+    "Each lesson has one name everywhere: the beginner path's steps now use the lessons' own titles, such as What a share is and Price and momentum.",
+    "Your progress has a Clear my progress button that asks first, forgets only the lessons marked done on this device, and leaves everything else alone."
+  ],
+  "bump": "patch"
+}
