@@ -1,0 +1,10 @@
+{
+  "title": "Countdowns count calendar days, and US dates last through New York's day",
+  "highlights": [
+    "The Home countdown says Today, Tomorrow, then days: Friday to Monday reads 3 days at any hour.",
+    "A US report dated Friday stays on Home and the calendar until Friday ends in New York, and reads Today in New York on a Sydney Saturday morning.",
+    "The countdown says it covers the whole calendar, not only your names, and names each ticker once.",
+    "On the calendar, an empty filter under My names says it is empty for your names and offers Show all names.",
+    "Month-grid events are at least 28px tall with a mouse."
+  ]
+}

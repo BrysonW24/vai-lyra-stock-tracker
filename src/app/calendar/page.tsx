@@ -3,7 +3,7 @@ import { Notice } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
-import { CALENDAR_NOT_READ, calendarLastReadLine, SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE } from '@/lib/calendar';
+import { CALENDAR_NOT_READ, calendarLastReadLine, SOLO_NO_CALENDAR, SOLO_NO_CALENDAR_LINE, marketDays } from '@/lib/calendar';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
@@ -51,6 +51,7 @@ export default async function CalendarPage() {
             source={calendar.source}
             updatedAt={calendar.updatedAt}
             todayIso={localDayIso(now, zone)}
+            marketToday={marketDays(now)}
           />
         )}
       </div>

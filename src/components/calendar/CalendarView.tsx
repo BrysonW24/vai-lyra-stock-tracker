@@ -13,7 +13,9 @@ import {
   importanceClass,
   eventRiskClass,
   groupEventsByDate,
+  stillOnItsMarketDay,
   type CalendarEvent,
+  type MarketDays,
   type EventType,
 } from '@/lib/calendar';
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
@@ -41,6 +43,8 @@ interface CalendarViewProps {
   updatedAt?: string | null;
   /** Server-computed ISO day so SSR and hydration agree on what "today" is. */
   todayIso: string;
+  /** Each market's own today, server-computed with todayIso: a date-only US row stays until New York's day ends. */
+  marketToday?: MarketDays;
 }
 
 const TYPES: Record<EventType, string> = {
@@ -88,7 +92,7 @@ function WeekStrip({ today, events, selected, onSelect }: {
   );
 }
 
-export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
+export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso, marketToday, ownSymbols, solo, zone, holdingSymbols, watchSymbols }: CalendarViewProps) {
   const [month, setMonth] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
   const [filterType, setFilterType] = useState<string>('');
@@ -126,20 +130,29 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
     const placed = allEvents.map((event) => eventInZone(event, zone ?? DEFAULT_DAY_ZONE));
     return { events: placed.map((item) => item.event), times: new Map(placed.map(({ event, time }) => [event.id, time])) };
   }, [allEvents, zone]);
+  // The next 30 days from the reader's today, plus a date-only row whose own market's day has not ended yet.
+  const inWindow = (event: CalendarEvent) => {
+    const days = daysUntil(event.date, today);
+    return (days >= 0 || Boolean(marketToday && stillOnItsMarketDay(event, marketToday))) && days < 30;
+  };
   const filtered = events.filter((event) => {
     if (filterType && event.type !== filterType) return false;
     if (showPortfolioOnly && event.ticker && !mine.has(event.ticker.toUpperCase())) return false;
-    const days = daysUntil(event.date, today);
-    return days >= 0 && days < 30;
+    return inWindow(event);
   });
   const shown = selectedDay ? filtered.filter((event) => event.date === selectedDay) : filtered;
   // "Nothing in the next 30 days" is only true of the whole window. A type, a day or My names with nothing says so about itself.
-  const windowHasEvents = events.some((event) => { const days = daysUntil(event.date, today); return days >= 0 && days < 30; });
+  const windowHasEvents = events.some(inWindow);
+  const typeWord = filterType ? (TYPES[filterType as EventType] ?? 'events').toLowerCase() : 'events';
+  // My names with nothing, while other names have dates of the same kind: empty for the reader's names, not for the market.
+  const othersHave = showPortfolioOnly && events.some((event) => (!filterType || event.type === filterType) && inWindow(event));
   const emptyLine = selectedDay
     ? 'Nothing on this date'
-    : filterType && windowHasEvents && !showPortfolioOnly
-      ? `No ${(TYPES[filterType as EventType] ?? 'events').toLowerCase()} in the next 30 days`
-      : 'Nothing in the next 30 days';
+    : othersHave
+      ? `No ${typeWord} for your names in the next 30 days`
+      : filterType && windowHasEvents && !showPortfolioOnly
+        ? `No ${typeWord} in the next 30 days`
+        : 'Nothing in the next 30 days';
   const byName = new Map(signals.map((signal) => [signal.symbol, signal]));
   // Warnings use only visible, confirmed events. A made-up date cannot raise a warning.
   const risks = (source === 'sample' ? [] : signals).flatMap((signal) => {
@@ -208,8 +221,10 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
         <div className={`min-w-0 space-y-[12px] ${month ? 'max-xl:hidden' : ''}`}>
           {!shown.length && (
             <EmptyState line={emptyLine}
-              second={selectedDay ? undefined : showPortfolioOnly ? 'No matching events for your names or the wider market.' : filterType ? 'Other event types have events in this window.' : undefined}
-              action={(showPortfolioOnly || filterType || selectedDay) && <Action quiet onClick={clear}>Show all events</Action>} />
+              second={selectedDay ? undefined : othersHave ? `Other names have ${typeWord} in this window.` : showPortfolioOnly ? 'No matching events for your names or the wider market.' : filterType ? 'Other event types have events in this window.' : undefined}
+              action={!selectedDay && othersHave
+                ? <Action quiet onClick={() => setShowPortfolioOnly(false)}>Show all names</Action>
+                : (showPortfolioOnly || filterType || selectedDay) && <Action quiet onClick={clear}>Show all events</Action>} />
           )}
           {groupEventsByDate(shown).map(({ date, events: dayEvents }) => (
             <ListCard key={date} title={dayLabel(date)} titleLook="label">
@@ -240,7 +255,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
         </div>
       </div>
       <SourceLine words={source === 'sample' ? 'Sample set - not live events' : sourceTime ? `Latest event source read ${sourceTime}` : 'Event source read time not recorded'} />
-      <CalendarEventDrawer event={selectedEvent} signals={signals} events={events} source={source} todayIso={todayIso}
+      <CalendarEventDrawer event={selectedEvent} signals={signals} events={events} source={source} todayIso={todayIso} marketToday={marketToday}
         time={selectedEvent && times.get(selectedEvent.id)} held={!!active && held.includes(active)} watched={!!active && watched.includes(active)}
         onClose={() => setSelectedEvent(null)} />
     </div>
@@ -378,7 +393,7 @@ function MonthCalendar({
                                     type="button"
                                     key={event.id}
                                     onClick={() => onSelectEvent(event)}
-                                    className={`flex w-full items-center gap-1 break-all rounded border px-1 py-0.5 text-left text-xs font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11 ${eventTypeClass(event.type)}`}
+                                    className={`flex min-h-7 w-full items-center gap-1 break-all rounded border px-1 py-0.5 text-left text-xs font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11 ${eventTypeClass(event.type)}`}
                                     title={`${event.title} - ${eventTypeLabel(event.type)}`}
                                   >
                                     <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${eventTypeDot(event.type)}`} />
@@ -390,7 +405,7 @@ function MonthCalendar({
                                     type="button"
                                     aria-expanded={openDay === dateStr}
                                     onClick={() => setOpenDay(openDay === dateStr ? null : dateStr)}
-                                    className="flex w-full items-center rounded px-1 text-left text-xs text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
+                                    className="flex min-h-7 w-full items-center rounded px-1 text-left text-xs text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs pointer-coarse:min-h-11"
                                   >
                                     {openDay === dateStr ? 'Show fewer' : `+${dayEvents.length - 2} more`}
                                   </button>

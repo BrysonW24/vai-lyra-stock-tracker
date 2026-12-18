@@ -384,6 +384,39 @@ export function daysUntil(isoDate: string, today: Date = new Date()): number {
 }
 
 /**
+ * The market whose own trading day dates a date-only row. Earnings and listings are published on the
+ * company's market day: New York for US names, Sydney for ASX names (.AX). Other rows have none: a timed
+ * announcement has its instant, and the rest are read on the reader's day.
+ */
+export const MARKET_DAY_ZONE = { us: 'America/New_York', au: 'Australia/Sydney' } as const;
+export type DayMarket = keyof typeof MARKET_DAY_ZONE;
+/** Today's date (YYYY-MM-DD) on each market's own clock. */
+export type MarketDays = Record<DayMarket, string>;
+
+export function marketDays(now: Date): MarketDays {
+  return { us: localDayIso(now, MARKET_DAY_ZONE.us), au: localDayIso(now, MARKET_DAY_ZONE.au) };
+}
+
+export function dayMarketOf(event: Pick<CalendarEvent, 'type' | 'ticker'>): DayMarket | null {
+  if (event.type !== 'earnings' && event.type !== 'ipo') return null;
+  return event.ticker && /\.AX$/i.test(event.ticker) ? 'au' : 'us';
+}
+
+/**
+ * A date-only earnings or listing row stays until its own market's day has ended. A US report dated
+ * Friday is still to come on Saturday morning in Sydney, because it is still Friday in New York.
+ */
+export function stillOnItsMarketDay(event: Pick<CalendarEvent, 'type' | 'ticker' | 'date'>, days: MarketDays): boolean {
+  const market = dayMarketOf(event);
+  return market !== null && event.date >= days[market];
+}
+
+/** "Today in New York": said of a row the reader's day has passed and its market's day has not. */
+export function todayInMarketWords(event: Pick<CalendarEvent, 'type' | 'ticker'>): string {
+  return dayMarketOf(event) === 'au' ? 'Today in Sydney' : 'Today in New York';
+}
+
+/**
  * Determine event risk level for a ticker.
  * Rule: "elevated" when the ticker has a strong_setup or watchlist_setup signal
  * AND a high-importance event is within 7 days.
