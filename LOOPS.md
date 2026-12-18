@@ -943,7 +943,8 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
                        store: new bars only -> indicator_days; the summary -> indicator_summaries
                        prune: indicator_days older than 35 days, indicator_summaries older than 400
                        under 90 current charts: stored anyway, then the run fails -> failure pager
-                     -> workers/indicators/indicator_read.py (same job, next step, runs even then)
+                     -> workers/indicators/indicator_read.py (same job, next step, runs even then;
+                        OFF until ENABLE_INDICATOR_READ is 'true': the coverage standard comes first)
                        the day's summary -> numbered facts, written by code    read_guard.py
                        open models only (INDICATOR_READ_CHAIN / OPEN_MODEL_CHAIN), each sentence citing facts
                        guard: a name, number or direction not in its cited facts, a forecast, advice, a
@@ -992,7 +993,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
-| `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then writes the day's checked read (open models only); prints a notice and writes nothing until migration 120 is applied |
+| `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/notifications/briefings` | 3g | Opted-in Telegram briefs at 08, 12 and 18 Sydney, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |

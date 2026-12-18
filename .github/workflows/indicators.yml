@@ -6,7 +6,7 @@ name: Indicators
 # indicator_days and indicator_summaries (migration 120), then pruned to 35 and 400 days. No candle is
 # stored, and the compile calls no model. Until migration 120 is applied the job prints a notice and stops green.
 #
-# Then the day's read (workers/indicators/indicator_read.py): a few sentences written from that summary only,
+# Then, once switched on (ENABLE_INDICATOR_READ, below), the day's read (workers/indicators/indicator_read.py): a few sentences written from that summary only,
 # by open models only (component indicator_read in src/lib/ai/ai-components.json allows nothing else), each
 # sentence checked by code against the facts it cites, the last line written by code. Under 90 current
 # charts, or when no model's read passes, code writes "No read today" instead. INDICATOR_READ_CHAIN (a
@@ -45,10 +45,13 @@ jobs:
       - name: Compile the day's indicators
         run: python -m workers.indicators.main
 
-      # Runs after a failed compile too: under 90 current charts the compile stores the summary and fails,
-      # and this step writes that day's "No read today". A summary that already has a read is left alone.
+      # OFF until the repository variable ENABLE_INDICATOR_READ is 'true'. The founder's rule (18 Dec 2026):
+      # no read is written until every domain in lyra-harness/METHOD.md meets its coverage standard; the
+      # compile runs and stores regardless. Once on, it runs after a failed compile too: under 90 current
+      # charts the compile stores the summary and fails, and this step writes that day's "No read today".
+      # A summary that already has a read is left alone.
       - name: Write the day's read
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && vars.ENABLE_INDICATOR_READ == 'true' }}
         env:
           INDICATOR_READ_CHAIN: ${{ vars.INDICATOR_READ_CHAIN || vars.OPEN_MODEL_CHAIN || 'groq:openai/gpt-oss-120b,cloudflare:@cf/google/gemma-4-26b-a4b-it' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
