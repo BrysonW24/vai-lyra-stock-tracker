@@ -6,8 +6,7 @@ import { LookSomethingUp } from '@/components/education/LookSomethingUp';
 import { GLOSSARY_TERM_COUNT } from '@/components/education/LyraGlossary';
 import { getDashboardData } from '@/lib/data';
 import { EDUCATION_MODULES, getModuleHref } from '@/lib/education';
-import { TRACKS, trackHref } from '@/lib/lessons';
-import { ListCard, PlainRow } from '@/components/ScreenKit';
+import { TracksCard } from '@/components/education/LearnProgressViews';
 
 export const metadata = { title: 'Guides' };
 
@@ -30,11 +29,7 @@ export default async function EducationPage({ searchParams }: Props) {
       <div className="mb-3"><PageHeader title="Guides" sub="Continue a lesson or look up a term." /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         <LearningPath />
-        <ListCard title="Tracks">
-          {TRACKS.map((track) => (
-            <PlainRow key={track.id} name={track.title} second={`${track.lessons.length} ${track.lessons.length === 1 ? 'lesson' : 'lessons'}`} href={trackHref(track.id)} chevron />
-          ))}
-        </ListCard>
+        <TracksCard />
         <LookSomethingUp glossaryCount={GLOSSARY_TERM_COUNT} topicCount={EDUCATION_MODULES.length} />
       </div>
     </AppShell>

@@ -823,6 +823,7 @@
         "src/lib/home-words.ts",
         "src/lib/education.ts",
         "src/lib/lessons.ts",
+        "src/lib/learn-progress.ts",
         "src/lib/flags.ts",
         "src/lib/focus-trap.ts",
         "src/lib/format.ts",

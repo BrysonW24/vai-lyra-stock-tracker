@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Action } from '@/components/ScreenKit';
 import { LessonCard, LessonDots, LineChart, WinCard } from '@/components/ScreenKitCards';
 import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
 import { getModule, getModuleHref, topicNames } from '@/lib/education';
-import { lessonHref, trackHref, type Lesson } from '@/lib/lessons';
+import { getTrack, lessonHref, trackHref, type Lesson } from '@/lib/lessons';
+import { doneInTrack, markLessonDone } from '@/lib/learn-progress';
 
 /** A made-up picture on a card, labelled so nobody takes it for a real share. */
 function Picture({ values, label, level }: { values: number[]; label: string; level?: number }) {
@@ -44,6 +45,15 @@ export function LessonPlayer({
   const card = lesson.cards[at];
   const topic = lesson.topic ? getModule(lesson.topic) : undefined;
   const toTop = () => document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
+  // The one write of progress: reaching the win card marks this lesson finished on this device.
+  const [doneCount, setDoneCount] = useState(n);
+  const won = at === lesson.cards.length;
+  useEffect(() => {
+    if (!won) return;
+    const progress = markLessonDone(trackId, n);
+    const track = getTrack(trackId);
+    if (track) setDoneCount(doneInTrack(progress, track));
+  }, [won, trackId, n]);
   const go = (to: number) => {
     setAt(to);
     toTop();
@@ -67,7 +77,7 @@ export function LessonPlayer({
           </LessonCard>
         )
       ) : (
-        <WinCard line={lesson.learned} track={{ label: trackTitle, done: n, of: trackLength }} />
+        <WinCard line={lesson.learned} track={{ label: trackTitle, done: doneCount, of: trackLength }} />
       )}
       {card ? (
         <Action block onClick={() => go(at + 1)}>
