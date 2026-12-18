@@ -115,7 +115,8 @@ describe('what reads it', () => {
     seed({ 'lyra-itself/1': '2026-12-16' });
     render(<LearningPath />);
     expect((await screen.findByRole('link', { name: 'Start lesson 2' })).getAttribute('href')).toBe('/education/lesson/lyra-itself/2');
-    expect(screen.getByText('Price and momentum')).toBeTruthy();
+    // Today's lesson and its step on the path, under the one name.
+    expect(screen.getAllByText('Price and momentum')).toHaveLength(2);
   });
 
   it('Your progress starts gently, says where it is kept, and has no switches', async () => {
@@ -140,6 +141,39 @@ describe('what reads it', () => {
     expect(week.getAttribute('aria-label')).toMatch(/Today is/);
     expect(within(screen.getByRole('region', { name: 'Tracks' })).getByText('2 of 6 lessons')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Next' })).getByRole('link', { name: /RSI in plain words/ }).getAttribute('href')).toBe('/education/lesson/lyra-itself/3');
+  });
+});
+
+describe('clearing progress', () => {
+  it('Your progress clears only the lesson progress, after asking, and shows the fresh start', async () => {
+    seed({ 'lyra-itself/1': '2026-12-16' });
+    window.localStorage.setItem('lyra.portfolio.holdings', '[]');
+    render(<ProgressScreen />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear my progress' }));
+    const sheet = screen.getByRole('dialog', { name: 'Clear your lesson progress?' });
+    expect(within(sheet).getByRole('alert').textContent).toMatch(/lessons\s+marked\s+done/);
+    expect(stored()).not.toBeNull();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Clear my progress' }));
+    expect(stored()).toBeNull();
+    expect(window.localStorage.getItem('lyra.portfolio.holdings')).toBe('[]');
+    expect(await screen.findByText('Three minutes is enough to start.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clear my progress' })).toBeNull();
+  });
+
+  it('offers no clear when nothing is done', async () => {
+    render(<ProgressScreen />);
+    await screen.findByText('Learned so far');
+    expect(screen.queryByRole('button', { name: 'Clear my progress' })).toBeNull();
+  });
+});
+
+describe('one name for each lesson', () => {
+  it('the beginner path calls its six steps by their lessons\' titles', async () => {
+    render(<LearningPath />);
+    await screen.findByRole('link', { name: 'Start the first lesson' });
+    for (const lesson of track.lessons) expect(screen.getAllByText(lesson.title).length, lesson.title).toBeGreaterThan(0);
+    expect(screen.queryByText('What a share actually is')).toBeNull();
+    expect(screen.queryByText('Price vs momentum')).toBeNull();
   });
 });
 
