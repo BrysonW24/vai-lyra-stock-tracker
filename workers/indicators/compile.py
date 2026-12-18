@@ -27,6 +27,10 @@ BIGGEST_MOVES = 3
 WEEK = 5  # sessions in "this week"
 BREADTH = {"US above200": f.share_above_200, "US hilo": f.highs_minus_lows, "ASX sectors above200": f.count_above_200}
 FUND_GROUPS = {"US": "us", "AU": "asx"}
+# Classes whose charts point opposite ways (a rising yield is a falling bond price; a rising VIX is more
+# risk, a rising share of names above their average is less), so a count by direction would mislead:
+# each chart's own facts are listed by name instead, beside the counts.
+NAMED_CLASSES = ("bonds_rates", "volatility_internals")
 
 
 def expected_session(exchange: str | None, contract: dict[str, Any], now: datetime, settle_minutes: int) -> date:
@@ -109,7 +113,8 @@ def chart_state(entry: dict[str, Any], series: Series | None, pair: tuple[Series
     return {"why": why, "row": row, "new": new, "week": week}
 
 
-def _group(entries: list[dict[str, Any]], states: dict[str, dict[str, Any]], names: dict[str, str]) -> dict[str, Any]:
+def _group(entries: list[dict[str, Any]], states: dict[str, dict[str, Any]], names: dict[str, str],
+           named: bool = False) -> dict[str, Any]:
     current = [e for e in entries if states[e["id"]]["why"] is None]
     rows = [states[e["id"]]["row"] for e in current]
     by_id = {row["chart_id"]: row for row in rows}
@@ -118,7 +123,7 @@ def _group(entries: list[dict[str, Any]], states: dict[str, dict[str, Any]], nam
                    key=lambda r: -abs(r["chg20"]))
     turned = {way: sorted({names[e["id"]] for e in current if f"weekly_trend_{way}" in states[e["id"]]["week"]})
               for way in ("up", "down")}
-    return {
+    group = {
         "charts": len(entries),
         "current": len(current),
         "weekly_trend": {way: sum(r["trend_w"] == way for r in rows) for way in ("up", "flat", "down")},
@@ -132,6 +137,10 @@ def _group(entries: list[dict[str, Any]], states: dict[str, dict[str, Any]], nam
         "diverging": [f"{name(r)} against {names[r['divergence']['with']]}" for r in by_id.values()
                       if r["divergence"] and r["divergence"]["diverging"]],
     }
+    if named:
+        group["by_chart"] = {name(r): {"weekly_trend": r["trend_w"], "vs_200d": r["vs200"], "extreme": r["extreme"]}
+                             for r in rows}
+    return group
 
 
 def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[str],
@@ -173,7 +182,12 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
         "enough_for_a_read": current >= CURRENT_FOR_A_READ,
         "not_current": [{"chart": names[c["id"]], "why": states[c["id"]]["why"]} for c in charts
                         if states[c["id"]]["why"] is not None],
-        "classes": {cls: _group([c for c in charts if c["class"] == cls], states, names) for cls in registry["classes"]},
+        "classes": {cls: _group([c for c in charts if c["class"] == cls], states, names, cls in NAMED_CLASSES)
+                    for cls in registry["classes"]},
+        # The breadth charts' own levels: percent of the US list above its 200 day, new highs minus new
+        # lows on the US list, and how many of the 11 ASX sectors are above their 200 day.
+        "breadth": {names[c["id"]]: round(states[c["id"]]["row"]["close"], 1) for c in charts
+                    if c["source"] == "breadth" and states[c["id"]]["why"] is None},
         "funds": {label: _group([e for e in funds if e["exchange"] == exchange], states, names)
                   for exchange, label in FUND_GROUPS.items()},
         "quotable_today": quotable[:QUOTABLE_LIMIT],

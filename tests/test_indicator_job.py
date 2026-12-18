@@ -149,6 +149,12 @@ def test_a_fresh_day_compiles_every_chart_and_one_summary():
     assert shares["charts"] == 2 and shares["current"] == 2
     assert sum(shares["weekly_trend"].values()) == 2
     assert summary["funds"]["us"]["charts"] == 2  # the fund covered by a chart counts in its group
+    # Bonds and volatility mix directions (yields against bond prices, the VIX against breadth), so
+    # their charts are also listed by name with their own facts; shares are not.
+    assert set(summary["classes"]["bonds_rates"]["by_chart"]) == {"Ten year", "Two year", "Curve"}
+    assert summary["classes"]["bonds_rates"]["by_chart"]["Curve"]["weekly_trend"] == by_id["B3"]["trend_w"]
+    assert "by_chart" not in shares
+    assert summary["breadth"] == {"List above 200 day": round(by_id["V1"]["close"], 1)}
 
 
 def test_a_chart_behind_is_named_not_counted_and_reports_no_changes():
