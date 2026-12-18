@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Row 520 (audit v5 A8, A9). On a phone the top bar is logo, search and account: the alert pill and
- * the Live Wire bell leave the bar below 640px and the account menu lists Live Wire instead. The
+ * Row 520 (audit v5 A8, A9). On a phone the top bar is logo, search and account: the alert pill
+ * leaves the bar below 640px, the Live Wire bell below 768px (signed in, the bar ran past a 640px
+ * screen with it), and the account menu lists Live Wire instead. The
  * reader-facing words drop the leftovers the 13 Dec walk found: "MACD Hist", "this console" and the
  * "Buy Review / Watch / Do Not Add" line on /transparency.
  */
@@ -20,16 +21,23 @@ vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => nul
 
 const data = { generatedFrom: 'supabase', latestRun: { finishedAt: null, status: 'success', timeframe: '1h' } } as unknown as DashboardData;
 
+const BREAKPOINTS = { sm: 640, md: 768, lg: 1024, xl: 1280 } as const;
+const SHOWN = /^(?:flex|grid|inline-flex|inline|block|contents)$/;
+
 /** Shown at `width` px: false when an ancestor is display:none at that width by its Tailwind classes. */
 function shownAt(el: HTMLElement, width: number): boolean {
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const classes = node.className && typeof node.className === 'string' ? node.className.split(/\s+/) : [];
-    const hiddenBase = classes.includes('hidden');
-    const shownFromSm = classes.some((c) => /^sm:(?:flex|grid|inline-flex|inline|block|contents)$/.test(c));
-    const hiddenFromSm = classes.includes('sm:hidden');
-    if (width < 640 && hiddenBase) return false;
-    if (width >= 640 && hiddenBase && !shownFromSm) return false;
-    if (width >= 640 && hiddenFromSm) return false;
+    let shown = !classes.includes('hidden');
+    for (const [bp, min] of Object.entries(BREAKPOINTS)) {
+      if (width < min) continue;
+      if (classes.includes(`${bp}:hidden`)) shown = false;
+      if (classes.some((c) => c.startsWith(`${bp}:`) && SHOWN.test(c.slice(bp.length + 1)))) shown = true;
+      for (const [to, max] of Object.entries(BREAKPOINTS)) {
+        if (width < max && classes.includes(`${bp}:max-${to}:hidden`)) shown = false;
+      }
+    }
+    if (!shown) return false;
   }
   return true;
 }
@@ -50,7 +58,7 @@ afterEach(() => {
 });
 
 describe('the phone top bar is logo, search and account (A8)', () => {
-  it('keeps the alert pill and Live Wire bell out of the bar below 640px and in it from 640px', () => {
+  it('keeps the Live Wire bell out of the bar below 768px and in it from 768px', () => {
     render(
       <AppShellClient data={data} viewMode="simple" shortNav={false}>
         <p>page</p>
@@ -59,6 +67,7 @@ describe('the phone top bar is logo, search and account (A8)', () => {
     const header = document.querySelector('header')!;
     const wire = header.querySelector<HTMLElement>('[aria-label="Latest news"]')!;
     expect(shownAt(wire, 375)).toBe(false);
+    expect(shownAt(wire, 700)).toBe(false);
     expect(shownAt(wire, 768)).toBe(true);
 
     const shownOnPhone = [...header.querySelectorAll<HTMLElement>('a, button, input')]
@@ -69,12 +78,13 @@ describe('the phone top bar is logo, search and account (A8)', () => {
     expect(shownOnPhone.some((label) => /^Alerts|^Solo/.test(label ?? ''))).toBe(false);
   });
 
-  it('lists Live Wire in the account menu on a phone only', () => {
+  it('lists Live Wire in the account menu below 768px only', () => {
     render(<AccountMenu />);
     fireEvent.click(screen.getByRole('button', { name: /Account menu/ }));
     const wire = screen.getByRole('menuitem', { name: /Latest news/ });
     expect(wire.getAttribute('href')).toBe('/wire');
     expect(shownAt(wire, 375)).toBe(true);
+    expect(shownAt(wire, 700)).toBe(true);
     expect(shownAt(wire, 768)).toBe(false);
   });
 });
