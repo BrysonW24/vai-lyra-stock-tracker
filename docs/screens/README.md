@@ -37,6 +37,10 @@ The Solo watchlist starts empty on a new device. The ticker view in the read-onl
 
 ## Telegram updates
 
+<a href="telegram-three-reads.png"><img src="telegram-three-reads.png" width="100%" alt="Three sample Telegram reads side by side: the morning read (two messages), the new midday read and the evening read, each with its time and length, covering markets, tech, Asia, Australia, macro, your names, setups and the news"></a>
+
+The figures and company names are made up. This is the design for the three daily reads: the morning and evening reads send today in a shorter shape, and the midday read is being built.
+
 The Circle sends invited members a morning and evening market summary. These renders use [Lyra's message templates](../../src/lib/circle/reads.ts) with sample data. Times are approximate and follow Sydney local time.
 
 <p align="center">
