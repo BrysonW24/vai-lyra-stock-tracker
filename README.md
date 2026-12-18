@@ -50,14 +50,14 @@ To try it, choose **Look around first** in Solo or **Try the read-only demo** in
 
 <p align="center">
   <a href="docs/screens/telegram-morning.png"><img src="docs/screens/telegram-morning.png" width="318" alt="Sample Telegram morning read with the US close and the outlook for Australia"></a>
-  <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts showing Adobe’s score rising from 64 to 78 and Texas Instruments crossing below a $170 watch level"></a>
+  <a href="docs/screens/telegram-alerts.png"><img src="docs/screens/telegram-alerts.png" width="318" alt="Sample personal alerts for two made-up companies: Tallow’s score rising from 64 to 78 and Kestrel Micro closing below a $170 watch level"></a>
 </p>
 
 These previews use Lyra’s Telegram templates with sample figures.
 
 **Market summaries** go to invited Circle members. The morning read covers the overnight markets. The evening read follows the Australian close and looks ahead to the US session.
 
-**Personal alerts** follow the rules you set in your account. In this example, Adobe’s recovery score rose to **78**, while Texas Instruments fell below a **$170** watch level. You can follow a change in the score, a move in the price or both.
+**Personal alerts** follow the rules you set in your account. In this example, with made-up companies, Tallow’s recovery score rose to **78**, while Kestrel Micro fell below a **$170** watch level. You can follow a change in the score, a move in the price or both.
 
 [Compare morning and evening reads](docs/screens/README.md#telegram-updates) · [Set up personal alerts](docs/integrations/telegram.md)
 
@@ -96,7 +96,7 @@ Check the source and time beside a market move. Then open Calendar to see which 
 
 ## Models and evidence
 
-What made Adobe score 78 in the sample alert? And how well does a model pick out companies that later double in price? Lyra uses a different method for each question.
+What made Tallow score 78 in the sample alert? And how well does a model pick out companies that later double in price? Lyra uses a different method for each question.
 
 <p align="center">
   <a href="docs/screens/recovery-score.png"><img src="docs/screens/recovery-score.png" width="318" alt="Worked example of a 78-point recovery score. RSI contributes 25, MACD 8, price 15, trend 15 and volume 15."></a>
