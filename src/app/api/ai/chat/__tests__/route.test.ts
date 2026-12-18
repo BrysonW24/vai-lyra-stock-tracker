@@ -450,6 +450,53 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(off.action).toBeUndefined();
   });
 
+  describe('a FOLLOW_UPS line never reaches the reader (walk of 0.542.1, Solo, free open model, actions on)', () => {
+    const CHIPS = "FOLLOW_UPS: What does AMD's current score and indicators show? || How does AMD compare to other watchlist setups? || Are there any upcoming catalysts for AMD?";
+    const reply = (text: string) =>
+      mocks.answerWith.mockResolvedValue({ ok: true, text, provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+    const noMarker = (said: Reply) => {
+      expect(said.text ?? '').not.toMatch(/FOLLOW[\s_-]?UPS/i);
+      expect(said.text ?? '').not.toContain('||');
+      expect(said.text ?? '').not.toMatch(/ACTION\s*:/);
+    };
+
+    it.each([
+      ['an ACTION line and the FOLLOW_UPS line only', `ACTION: add_watchlist || AMD\n${CHIPS}`],
+      ['the FOLLOW_UPS line first, then the ACTION line', `${CHIPS}\nACTION: add_watchlist || AMD`],
+      ['a bold marker with nothing before it', `ACTION: add_watchlist || AMD\n**FOLLOW_UPS:** What is AMD's score? || Compare AMD`],
+    ])('the reply was %s: the offer is said in code and AMD shows once, on the card', async (_, text) => {
+      reply(text);
+      const said = await ask('Add AMD to my watchlist', { agentActions: true });
+      noMarker(said);
+      expect(said.text).toBe('I can add AMD to your watchlist. Confirm below and it is done - you can undo it.');
+      expect(said.action).toMatchObject({ type: 'add_watchlist', symbol: 'AMD' });
+      expect((said.rows ?? []).map((row) => row.symbol)).not.toContain('AMD');
+    });
+
+    it('a real answer above the card keeps its words, loses the marker, and gives no second AMD row', async () => {
+      reply(`AMD scores 82 on the latest scan.\nACTION: add_watchlist || AMD\n${CHIPS}`);
+      const said = await ask('Add AMD to my watchlist', { agentActions: true });
+      noMarker(said);
+      expect(said.text).toContain('AMD scores 82 on the latest scan.');
+      expect(said.action).toMatchObject({ type: 'add_watchlist', symbol: 'AMD' });
+      expect((said.rows ?? []).map((row) => row.symbol)).not.toContain('AMD');
+    });
+
+    it('with actions off, a reply that is only the marker line is never shown as the answer', async () => {
+      reply(CHIPS);
+      const said = await ask('Tell me about AMD');
+      noMarker(said);
+      expect(said.action).toBeUndefined();
+    });
+
+    it('with no card, a named ticker keeps its answer row', async () => {
+      reply(`AMD scores ${(demoDashboardData.signals.find((row) => row.symbol === 'AMD') as SignalRow).score} on the latest scan.\n${CHIPS}`);
+      const said = await ask('Tell me about AMD');
+      noMarker(said);
+      expect((said.rows ?? []).map((row) => row.symbol)).toContain('AMD');
+    });
+  });
+
   it.each([
     ['I bought 10 shares of NVDA at $180', 'I can log 10 shares of NVDA at $180, your price, for $1,800 in all.'],
     ['I bought NVDA at $180', 'How much did you buy?'],
