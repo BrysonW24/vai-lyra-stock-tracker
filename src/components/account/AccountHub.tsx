@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Clock, Eye, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
+import { Bell, Clock, Eye, History, Mail, ShieldCheck, SlidersHorizontal, Sparkles, Sun, User, type LucideIcon } from 'lucide-react';
 import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { WhoCard } from '@/components/ScreenKitCards';
 import { PageHeader } from '@/components/ScreenKitForms';
@@ -134,6 +134,7 @@ export function AccountHub() {
         rows={[
           { name: 'Data and privacy', href: '/account/data', icon: ShieldCheck },
           { name: 'What Lyra knows', href: '/account/knows', icon: Eye },
+          { name: 'Changes Lyra made', href: '/account/changes', icon: History },
           { name: 'Messages', href: '/account/messages', icon: Mail },
         ]}
       />

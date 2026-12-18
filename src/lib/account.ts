@@ -214,6 +214,7 @@ const LOCAL_COPY_KEYS: Readonly<Record<string, 'all' | readonly string[]>> = {
   'lyra.holding.plans': 'all',
   'lyra.trades.logs': 'all',
   'lyra.trade.reasons': 'all',
+  'lyra.changes': 'all',
   'lyra.recent.tickers.v1': 'all',
   'lyra.recent.off': 'all',
   [KEYS.profile]: 'all',

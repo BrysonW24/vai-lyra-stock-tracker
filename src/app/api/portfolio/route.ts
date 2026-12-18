@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureTickerExists } from '@/lib/supabase/ticker';
+import { markConfirmedAddUndone, recordConfirmedAdd } from '@/lib/changes/server';
 
 /**
  * Portfolio write API. Uses the cookie-aware (RLS-enforced) Supabase client and the
@@ -18,6 +19,8 @@ interface AddPortfolioRequest {
   brokerageFee?: number | string;
   purchaseDate?: string;
   notes?: string;
+  /** 'chat' when an Ask confirm card sent it, so Changes Lyra made can list it (and its undo). */
+  source?: string;
 }
 
 interface ReplacePortfolioRequest {
@@ -34,6 +37,8 @@ interface ReplacePortfolioRequest {
 
 interface DeletePortfolioRequest {
   id: string;
+  /** 'chat' when an Ask confirm card sent it, so Changes Lyra made can list it (and its undo). */
+  source?: string;
 }
 
 const demoResponse = () =>
@@ -123,6 +128,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: friendlyError }, { status: 400 });
     }
 
+    if (body.source === 'chat' && data?.id) {
+      await recordConfirmedAdd(supabase, user.id, { kind: 'add_portfolio', symbol, targetId: data.id, quantity, price: averageBuyPrice });
+    }
     return NextResponse.json({ ok: true, data });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
@@ -360,6 +368,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ ok: false, error: error.message || 'Failed to remove position' }, { status: 400 });
     }
 
+    if (body.source === 'chat') await markConfirmedAddUndone(supabase, user.id, 'add_portfolio', body.id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });

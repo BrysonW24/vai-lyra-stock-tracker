@@ -40,6 +40,8 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'watchlist_items', 'watchlist_signal_overlay',
     // Written before their migrations are on main or applied (067, 068, 077, 081 to 083); a missing table is skipped.
     'holding_plans', 'trade_reasons', 'person_facts', 'send_queue', 'message_log', 'message_events',
+    // Migration 118 (Changes Lyra made), applied by hand; a missing table is skipped.
+    'confirmed_changes',
   ),
   // Migration 069, not applied yet; a missing table is skipped.
   { table: 'people', column: 'auth_user_id', erase: 'cascade' },
