@@ -7,7 +7,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { mapEventRow, readCalendarRows } from '@/lib/calendar-live';
+import { isScheduleCheckDay, mapEventRow, readCalendarRows } from '@/lib/calendar-live';
 import { publicCalendarSchema, toPublicEvent } from '@/lib/calendar-public';
 import { SourceLink } from '@/components/SourceLink';
 
@@ -49,7 +49,7 @@ function client(tables: Record<string, unknown[]>): Pick<SupabaseClient, 'from'>
 afterEach(cleanup);
 
 describe('a seeded macro row names its schedule, checked on a day', () => {
-  it('maps a market_calendar_events row as day-only and a company row as a real read', async () => {
+  it('maps a seeded RBA row as day-only and a company row as a real read', async () => {
     const read = await readCalendarRows(client({ company_events: [EARNINGS_ROW], market_calendar_events: [RBA_ROW] }), new Date('2026-12-18T02:30:00Z'));
     const rba = read.events.find((event) => event.id === RBA_ROW.event_id)!;
     const ccl = read.events.find((event) => event.id === EARNINGS_ROW.event_id)!;
@@ -64,13 +64,32 @@ describe('a seeded macro row names its schedule, checked on a day', () => {
     expect(read.updatedAt).toBeNull();
   });
 
+  it('counts a market_calendar_events row with a real timed read for freshness', async () => {
+    const timed = { ...RBA_ROW, event_id: 'cpi-au-2026-12-22', title: 'Australian CPI', read_at: '2026-12-17T23:05:00Z' };
+    const read = await readCalendarRows(client({ market_calendar_events: [timed, RBA_ROW] }), new Date('2026-12-18T02:30:00Z'));
+    const cpi = read.events.find((event) => event.id === timed.event_id)!;
+    expect(cpi.source?.dayOnly).toBeUndefined();
+    expect(read.updatedAt).toBe('2026-12-17T23:05:00.000Z');
+  });
+
+  it('marks only a seeded schedule row read at midnight UTC as a check day', () => {
+    expect(isScheduleCheckDay(RBA_ROW)).toBe(true);
+    expect(isScheduleCheckDay({ event_id: 'fomc-decision-2027-01-27', read_at: '2026-12-07T00:00:00Z' })).toBe(true);
+    // A seeded row the worker ever reads at a real time is a real read.
+    expect(isScheduleCheckDay({ ...RBA_ROW, read_at: '2026-12-07T04:12:09Z' })).toBe(false);
+    // Any other row read at midnight UTC is still a real read.
+    expect(isScheduleCheckDay({ event_id: 'earnings-CCL-2026-12-18', read_at: '2026-12-18T00:00:00Z' })).toBe(false);
+    expect(isScheduleCheckDay({ event_id: 'rba-minutes-later', read_at: '2026-12-07T00:00:00Z' })).toBe(false);
+    expect(isScheduleCheckDay({ ...RBA_ROW, read_at: null })).toBe(false);
+  });
+
   it('leaves a row from before migration 119 without a source', () => {
     const bare = { ...RBA_ROW, source_name: null, source_url: null, read_at: null };
-    expect(mapEventRow(bare, { dayOnly: true })?.source).toBeUndefined();
+    expect(mapEventRow(bare)?.source).toBeUndefined();
   });
 
   it('keeps the day-only mark on the way to Solo', () => {
-    const event = mapEventRow(RBA_ROW, { dayOnly: true })!;
+    const event = mapEventRow(RBA_ROW)!;
     const served = { ok: true, updatedAt: null, events: [toPublicEvent(event)] };
     const parsed = publicCalendarSchema.parse(JSON.parse(JSON.stringify(served)));
     expect(parsed.events[0].source).toEqual({ name: 'RBA board meeting schedule', url: RBA_ROW.source_url, readAt: RBA_ROW.read_at, dayOnly: true });

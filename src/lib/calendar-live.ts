@@ -61,11 +61,26 @@ function mapEventType(raw: string | undefined): EventType | null {
   return null;
 }
 
+/** The event ids the nightly seed gives its RBA and Fed rows (workers/stock_scanner/macro_calendar.py). */
+const SEEDED_SCHEDULE_ID = /^(rba-decision|rba-minutes|rba-chart-pack|fomc-decision)-\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
 /**
- * Map a table row to the frontend shape; null when required fields are missing/invalid. A seeded macro row
- * (market_calendar_events) records the day its schedule was checked, not a time, so its source is day-only.
+ * Is this row's read a schedule check day rather than a real read? Only a seeded RBA or Fed row, whose read_at
+ * is the day its list was checked, stored at midnight UTC (migration 119). Any other row, in any table, and a
+ * seeded row with a real timed read, is a read at that moment and counts for the calendar's freshness.
  */
-export function mapEventRow(row: EventRow, { dayOnly = false }: { dayOnly?: boolean } = {}): CalendarEvent | null {
+export function isScheduleCheckDay(row: Pick<EventRow, 'event_id' | 'read_at'>): boolean {
+  if (!row.event_id || !SEEDED_SCHEDULE_ID.test(row.event_id)) return false;
+  const at = Date.parse(row.read_at ?? '');
+  return Number.isFinite(at) && at % DAY_MS === 0;
+}
+
+/**
+ * Map a table row to the frontend shape; null when required fields are missing/invalid. A seeded RBA or Fed
+ * row records the day its schedule was checked, not a time, so its source is day-only.
+ */
+export function mapEventRow(row: EventRow): CalendarEvent | null {
   const type = mapEventType(row.event_type);
   if (!row.event_id || !row.title || !type) return null;
   if (!row.event_date || !ISO_DATE_RE.test(row.event_date)) return null;
@@ -77,7 +92,7 @@ export function mapEventRow(row: EventRow, { dayOnly = false }: { dayOnly?: bool
     title: row.title,
     importance: (IMPORTANCE.has(row.importance ?? '') ? row.importance : 'medium') as EventImportance,
     description: row.description ?? null,
-    ...(storedSource(row) ? { source: { ...storedSource(row)!, ...(dayOnly ? { dayOnly: true } : {}) } } : {}),
+    ...(storedSource(row) ? { source: { ...storedSource(row)!, ...(isScheduleCheckDay(row) ? { dayOnly: true } : {}) } } : {}),
   };
 }
 
@@ -165,10 +180,8 @@ export async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, n
     ]);
     if (company.error || market.error) return unavailable;
 
-    const mapped = [
-      ...((company.data ?? []) as EventRow[]).map((row) => mapEventRow(row)),
-      ...((market.data ?? []) as EventRow[]).map((row) => mapEventRow(row, { dayOnly: true })),
-    ].filter((e): e is CalendarEvent => e !== null);
+    const rows = [...((company.data ?? []) as EventRow[]), ...((market.data ?? []) as EventRow[])];
+    const mapped = rows.map(mapEventRow).filter((e): e is CalendarEvent => e !== null);
     // IPO read failure only loses the IPO class, never the whole live board.
     const ipoEvents = ipos.error
       ? []
