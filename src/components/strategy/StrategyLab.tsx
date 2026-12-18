@@ -225,7 +225,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     tableMatches.map((signal) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={signal.symbol}>
                         <td className={`px-3 py-2 font-semibold text-ink ${FIXED_KEY_CELL}`}>
-                          <Link href={`/tickers/${signal.symbol}`} className="inline-flex items-center gap-1">
+                          <Link href={`/tickers/${signal.symbol}`} className="inline-flex items-center gap-1 [@media(pointer:coarse)]:min-h-11">
                             {signal.symbol} <ArrowUpRight size={11} />
                           </Link>
                           {/* A sample row says so, as on Radar: the Solo banner promises samples are labelled. */}
