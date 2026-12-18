@@ -4,9 +4,15 @@
  * demo fallback. Same shape as ipos-live.ts and kept out of calendar.ts so that module
  * stays importable from client components.
  *
- * Fallback contract: unconfigured, empty tables, or any error degrades to the sample
- * set - never a throw to the page.
+ * Fallback contract: never a throw to the page. With a database, a failed read says so (`unavailable`) and an empty
+ * one is empty. With none, the public Solo site reads main's public rows (calendar-public.ts), and any other keyless
+ * copy shows the sample set, which only the demo tour draws.
  */
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { headers } from 'next/headers';
+import { unstable_rethrow } from 'next/navigation';
+import { isSoloHost, readCalendarFromMain } from '@/lib/calendar-public';
+import { env } from '@/lib/env';
 import { isDemoIpoRow } from '@/lib/ipos-demo-rows';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { CALENDAR_AHEAD_DAYS, getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
@@ -18,6 +24,8 @@ export interface CalendarDataset {
   updatedAt: string | null;
   /** The live read failed - different from a calendar with nothing on it. */
   unavailable?: boolean;
+  /** On Solo, when a read failed: when the calendar was last loaded from main, if it ever was. */
+  lastReadAt?: string | null;
 }
 
 interface EventRow {
@@ -107,10 +115,38 @@ function mapIpoEventRow(row: IpoEventRow): CalendarEvent | null {
  * set has. Rows are deduped by id across the three sources.
  */
 export async function getCalendarEventsLive(now: Date = new Date()): Promise<CalendarDataset> {
-  const sample: CalendarDataset = { events: getDemoCalendarEvents(now), source: 'sample', updatedAt: null };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return sample;
+  if (supabase) return readCalendarRows(supabase, now);
+  // No database: the public Solo site reads main's public rows; a local copy keeps the demo tour's sample.
+  if (await onSoloHost()) return readCalendarFromMain(fetch, now);
+  return { events: getDemoCalendarEvents(now), source: 'sample', updatedAt: null };
+}
 
+/**
+ * The public rows for GET /api/calendar/public: the same read with a cookieless anon client, so no session is ever
+ * read and every caller gets the same answer. Null when this deploy has no database (Solo, a local copy).
+ */
+export async function readPublicCalendarRows(now: Date = new Date()): Promise<CalendarDataset | null> {
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return readCalendarRows(createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }), now);
+}
+
+/** Is this request for the public Solo site? Read from the request's own host, so no setting is needed. */
+async function onSoloHost(): Promise<boolean> {
+  try {
+    const requested = await headers();
+    return isSoloHost(requested.get('x-forwarded-host') ?? requested.get('host'));
+  } catch (error) {
+    // Next marks a page that reads the request as rendered per request by throwing; that must reach it.
+    unstable_rethrow(error);
+    // Outside a request (a script, a test): not the Solo site.
+    return false;
+  }
+}
+
+async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, now: Date): Promise<CalendarDataset> {
   // With Supabase configured the sample never stands in: empty is empty, a failure says so.
   const unavailable: CalendarDataset = { events: [], source: 'live', updatedAt: null, unavailable: true };
 

@@ -69,3 +69,38 @@ describe("Home's Events that could move a name", () => {
     expect(screen.queryByText(SOLO)).toBeNull();
   });
 });
+
+describe("Solo with main's calendar (founder, 18 Dec: \"Yes, show it\")", () => {
+  it('loaded: Home shows the dates for the reader\'s names, and no Solo or failure sentence', async () => {
+    const { findByText } = render(<SimpleEvents data={{ ...dashboard('solo'), signals: demoDashboardData.signals }} events={[{ ...sampleEvent, ticker: demoDashboardData.signals[0]!.symbol, date: new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10) }]} source="live" />);
+    expect(await findByText('This week')).toBeTruthy();
+    expect(screen.queryByText(SOLO)).toBeNull();
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('failed: Home says it could not be read and when it was last read, with no dates', async () => {
+    const lastReadAt = new Date(Date.now() - 60 * 60_000).toISOString();
+    const { findByText } = render(<SimpleEvents data={dashboard('solo')} events={[]} source="live" unavailable lastReadAt={lastReadAt} />);
+    expect(screen.getByText(FAILED)).toBeTruthy();
+    expect(await findByText(/^It was last read \d{1,2}(?::\d{2})?[ap]m (?:today|yesterday)\.$/)).toBeTruthy();
+    expect(screen.queryByText(SOLO)).toBeNull();
+  });
+
+  it('failed: /calendar says it could not be read and when it was last read, with no dates', async () => {
+    reads.data.mockResolvedValue(dashboard('solo'));
+    reads.calendar.mockResolvedValue({ events: [], source: 'live', updatedAt: null, unavailable: true, lastReadAt: new Date(Date.now() - 60 * 60_000).toISOString() });
+    render(await CalendarPage());
+    expect(screen.getByText(FAILED)).toBeTruthy();
+    expect(screen.getByText(/^It was last read /)).toBeTruthy();
+    expect(screen.queryByText(SOLO)).toBeNull();
+    expect(screen.queryByText('NVDA Earnings')).toBeNull();
+  });
+
+  it('failed with no good load yet: the plain failed read, never sample dates', async () => {
+    reads.data.mockResolvedValue(dashboard('solo'));
+    reads.calendar.mockResolvedValue({ events: [], source: 'live', updatedAt: null, unavailable: true, lastReadAt: null });
+    render(await CalendarPage());
+    expect(screen.getByText('Lyra could not load the calendar just now.')).toBeTruthy();
+    expect(screen.queryByText('NVDA Earnings')).toBeNull();
+  });
+});
