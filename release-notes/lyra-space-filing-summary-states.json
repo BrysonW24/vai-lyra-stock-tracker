@@ -1,0 +1,8 @@
+{
+  "title": "An opened filing says plainly when it has no summary",
+  "highlights": [
+    "A recent filing without a summary says none is ready yet, and that new filings are summarised overnight when every line checks out.",
+    "A filing older than a week says Lyra has not summarised it and points to SEC EDGAR."
+  ],
+  "bump": "patch"
+}
