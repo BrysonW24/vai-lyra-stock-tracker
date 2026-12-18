@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 41,
+    "sections": 42,
     "chains": 16,
     "gates": 11,
     "layers": 5
@@ -609,6 +609,21 @@
         "src/lib/investor-filings.ts"
       ],
       "chains": [
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Filing summaries (new SEC filings summarised nightly on open models, each line checked against its passage; the opened filing on /filings)",
+      "paths": [
+        "workers/filing_summaries/",
+        ".github/workflows/filing-summaries.yml",
+        "supabase/migrations/117_filing_summaries.sql",
+        "src/lib/sec/filing-summaries.ts",
+        "src/lib/sec/filing-accession.ts",
+        "src/app/filings/[accession]/"
+      ],
+      "chains": [
+        "ai-quality",
         "data-integrity"
       ]
     },

@@ -305,9 +305,47 @@ export function getModule(id: string): EducationModule | undefined {
   return EDUCATION_MODULES.find((m) => m.id === id);
 }
 
-/** Deep-link into the academy for a given module - the citation/link the AI points users back to. */
+/** One topic's own page - the citation/link the AI and every "Learn more" point readers to. */
 export function getModuleHref(id: string): string {
-  return `/education?module=${encodeURIComponent(id)}`;
+  return `/education/topics/${encodeURIComponent(id)}`;
+}
+
+/** "RSI (Relative Strength Index)" is the name "RSI" with its long form; a title with no brackets is its own name. */
+export function topicNames(title: string): { short: string; long: string | null } {
+  const m = /^(.*?)\s*\(([^)]+)\)\s*$/.exec(title);
+  return m ? { short: m[1]!, long: m[2]! } : { short: title, long: null };
+}
+
+/** The first sentence of a text: a topic's idea, or the short line of a row whose full text opens. */
+export function firstSentence(text: string): string {
+  const m = /^.*?[.!?](?=\s|$)/.exec(text);
+  return m ? m[0] : text;
+}
+
+/** Signals a live example is picked from: only the fields each topic's rule reads. */
+type ExampleSignal = { rsi: number; macdHistogram: number; histDelta: number; status: string; signalType: string };
+
+/**
+ * The topics that can show a scanned name as a live example, and the rule each one uses. A topic with
+ * no rule shows none: an unrelated share would mislead.
+ */
+const LIVE_EXAMPLE_RULES: Record<string, (s: ExampleSignal) => boolean> = {
+  rsi: (s) => s.rsi < 35,
+  macd: (s) => s.macdHistogram > 0 && s.histDelta > 0,
+  'macd-histogram': (s) => s.macdHistogram > 0 && s.histDelta > 0,
+  'momentum-recovery': (s) => s.status === 'strong_setup' && s.signalType === 'momentum_recovery',
+  overextension: (s) => s.status === 'overextended',
+};
+
+/** Whether a topic ever shows a live example. */
+export function hasLiveExample(id: string): boolean {
+  return id in LIVE_EXAMPLE_RULES;
+}
+
+/** The first scanned name that fits a topic's rule, or null when none does or the topic has no rule. */
+export function liveExampleFor<T extends ExampleSignal>(id: string, signals: readonly T[]): T | null {
+  const rule = LIVE_EXAMPLE_RULES[id];
+  return rule ? (signals.find(rule) ?? null) : null;
 }
 
 /**
