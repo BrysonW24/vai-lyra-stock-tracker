@@ -6,7 +6,6 @@ test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
 const routes = [
   ['/', 'Home'],
-  ['/today', 'Today'],
   ['/portfolio', 'Portfolio'],
   ['/watchlist', 'Watchlist'],
   ['/radar', "Today's scan"],
@@ -55,3 +54,12 @@ for (const [route, heading] of routes) {
     }
   });
 }
+
+// /today moved to Home (founder, 18 Dec): the old address still works and lands there.
+test('/today redirects to Home', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.addInitScript(() => localStorage.setItem('lyra.tourSeen', 'true'));
+  await page.goto('/today');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Home', exact: true })).toBeVisible();
+});
