@@ -34,9 +34,11 @@ create table if not exists public.indicator_days (
   chg20 numeric,
   -- {"with": pair id, "corr", "z", "pair_z", "diverging"}; null when the chart has no pair or too little history.
   divergence jsonb,
-  -- [{"event", "dir", "on", "record": {"n", "right", "rate", "usual", "verdict"}}]: changes on this bar,
-  -- written once, by the first run that saw it. verdict is better_than_usual or worse_than_usual only with
-  -- 30 or more cases and a gap of two standard errors; otherwise no_better_than_usual or too_few_cases.
+  -- [{"event", "dir", "on", "record": {"n", "right", "rate", "usual", "verdict"}, "confirmed_by": [names],
+  -- "not_confirmed_by": [names]}]: changes on this bar, written once, by the first run that saw it. verdict
+  -- is better_than_usual or worse_than_usual only with 30 or more cases and a gap of two standard errors;
+  -- otherwise no_better_than_usual or too_few_cases. A partner (the chart's pair, or a chart naming it as
+  -- theirs) confirms when its weekly trend points the way their one-year correlation says it should.
   changed_today jsonb not null default '[]'::jsonb check (jsonb_typeof(changed_today) = 'array'),
   -- Why this bar was already not current when written ('behind', 'not_updating'), else null.
   stale text check (stale in ('behind', 'not_updating')),

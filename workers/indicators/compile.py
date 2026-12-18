@@ -31,6 +31,9 @@ FUND_GROUPS = {"US": "us", "AU": "asx"}
 # risk, a rising share of names above their average is less), so a count by direction would mislead:
 # each chart's own facts are listed by name instead, beside the counts.
 NAMED_CLASSES = ("bonds_rates", "volatility_internals")
+# A partner whose one-year correlation with a chart is weaker than this either way has no usual link to it
+# and says nothing about its change (the same line facts.divergence draws).
+LINK = 0.3
 
 
 def expected_session(exchange: str | None, contract: dict[str, Any], now: datetime, settle_minutes: int) -> date:
@@ -143,6 +146,46 @@ def _group(entries: list[dict[str, Any]], states: dict[str, dict[str, Any]], nam
     return group
 
 
+def partners(charts: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Each chart's usual partners: its own pair, and every chart that names it as theirs."""
+    out: dict[str, list[str]] = {c["id"]: [] for c in charts}
+    for chart in charts:
+        if chart.get("pair"):
+            out[chart["id"]].append(chart["pair"])
+            out[chart["pair"]].append(chart["id"])
+    return {cid: sorted(set(ids)) for cid, ids in out.items()}
+
+
+def _link(a: str, b: str, states: dict[str, dict[str, Any]]) -> tuple[float | None, bool]:
+    """The one-year correlation of a and b, and whether they are moving apart, from whichever row carries it."""
+    for one, other in ((a, b), (b, a)):
+        row = states[one]["row"]
+        if row and row["divergence"] and row["divergence"]["with"] == other:
+            return row["divergence"]["corr"], row["divergence"]["diverging"]
+    return None, False
+
+
+def confirmation(chart_id: str, direction: str, links: dict[str, list[str]], states: dict[str, dict[str, Any]],
+                 names: dict[str, str]) -> dict[str, list[str]]:
+    """Which current partners agree with a change, and which do not. A partner agrees when its weekly trend
+    points the way their correlation says it should: the same way when they usually move together, the
+    other way when they usually move apart (a falling yield agrees with long Treasuries rising). A partner
+    that is flat, points the other way, or is moving against their usual link does not agree. A partner
+    with no usual link, or that is not current, is left out."""
+    agree: list[str] = []
+    disagree: list[str] = []
+    for partner in links.get(chart_id, []):
+        state = states[partner]
+        if state["why"] is not None or state["row"] is None:
+            continue
+        corr, diverging = _link(chart_id, partner, states)
+        if corr is None or abs(corr) < LINK:
+            continue
+        wanted = direction if corr > 0 else {"up": "down", "down": "up"}[direction]
+        (agree if state["row"]["trend_w"] == wanted and not diverging else disagree).append(names[partner])
+    return {"confirmed_by": agree, "not_confirmed_by": disagree}
+
+
 def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[str],
                 contract: dict[str, Any], now: datetime, settle_minutes: int,
                 last_stored: dict[str, str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -166,11 +209,18 @@ def compile_day(registry: dict[str, Any], raw: dict[str, Series], members: list[
         expected = expected_session(etf["exchange"], contract, now, settle_minutes)
         states[etf["id"]] = chart_state(etf, built[etf["id"]], None, expected, last_stored.get(etf["id"]))
 
+    links = partners(charts)
+    for chart in charts:
+        row = states[chart["id"]]["row"]
+        for change in row["changed_today"] if row else []:
+            change.update(confirmation(chart["id"], change["dir"], links, states, names))
+
     rows = [s["row"] for cid, s in states.items() if s["new"] and s["row"] is not None]
     changes = [(names[cid], change) for cid, s in states.items() if s["row"] and cid in units
                for change in s["row"]["changed_today"]]
     quotable = [
-        {"chart": chart_name, "event": change["event"], **{k: change["record"][k] for k in ("n", "right", "rate", "usual", "verdict")}}
+        {"chart": chart_name, "event": change["event"], **{k: change["record"][k] for k in ("n", "right", "rate", "usual", "verdict")},
+         "confirmed_by": change["confirmed_by"], "not_confirmed_by": change["not_confirmed_by"]}
         for chart_name, change in changes if change["record"]["verdict"] in QUOTED
     ]
     quotable.sort(key=lambda q: -abs(q["rate"] - q["usual"]))

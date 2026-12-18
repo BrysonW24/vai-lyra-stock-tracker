@@ -200,10 +200,45 @@ def test_only_a_change_that_stands_out_from_chance_is_quotable():
     change = next(c for c in {r["chart_id"]: r for r in rows}["S1"]["changed_today"] if c["event"] == "crossed_above_50d")
     assert change["record"]["n"] >= 30 and change["record"]["verdict"] in ("better_than_usual", "worse_than_usual")
     quoted = {k: change["record"][k] for k in ("n", "right", "rate", "usual", "verdict")}
+    quoted |= {"confirmed_by": change["confirmed_by"], "not_confirmed_by": change["not_confirmed_by"]}
     assert {"chart": "Share one", "event": "crossed_above_50d", **quoted} in summary["quotable_today"]
     # The random walks' changes have short or ordinary records: none of them is quoted.
     assert {q["chart"] for q in summary["quotable_today"]} == {"Share one"}
     assert all(q["verdict"] in ("better_than_usual", "worse_than_usual") for q in summary["quotable_today"])
+
+
+def _state(trend_w, *, pair=None, corr=None, diverging=False, why=None):
+    divergence = {"with": pair, "corr": corr, "diverging": diverging} if pair else None
+    return {"why": why, "row": {"trend_w": trend_w, "divergence": divergence, "changed_today": []}}
+
+
+def test_a_partner_confirms_a_change_the_way_their_link_says_it_should():
+    from workers.indicators.compile import confirmation, partners
+
+    charts = [
+        {"id": "CU", "pair": "AUD"}, {"id": "AUD", "pair": None}, {"id": "AL", "pair": "CU"},
+        {"id": "TLT", "pair": "TNX"}, {"id": "TNX", "pair": None}, {"id": "IG", "pair": "TLT"},
+        {"id": "LOOSE", "pair": "CU"}, {"id": "LATE", "pair": "CU"},
+    ]
+    names = {c["id"]: c["id"].lower() for c in charts}
+    links = partners(charts)
+    assert links["CU"] == ["AL", "AUD", "LATE", "LOOSE"]  # its own pair, and every chart naming it
+
+    states = {
+        "CU": _state("down", pair="AUD", corr=0.57),
+        "AUD": _state("down"),
+        "AL": _state("up", pair="CU", corr=0.6),       # usually with copper, still rising: not confirmed
+        "LOOSE": _state("down", pair="CU", corr=0.1),  # no usual link: says nothing
+        "LATE": _state("down", pair="CU", corr=0.8, why="behind"),  # not current: says nothing
+        "TLT": _state("up", pair="TNX", corr=-0.9),
+        "TNX": _state("down"),                          # yield falling as long Treasuries rise: confirms
+        "IG": _state("flat", pair="TLT", corr=0.7),     # flat: not confirmed
+    }
+    assert confirmation("CU", "down", links, states, names) == {"confirmed_by": ["aud"], "not_confirmed_by": ["al"]}
+    assert confirmation("TLT", "up", links, states, names) == {"confirmed_by": ["tnx"], "not_confirmed_by": ["ig"]}
+    # The same partner pointing the right way but moving against their usual link does not confirm.
+    states["CU"] = _state("down", pair="AUD", corr=0.57, diverging=True)
+    assert confirmation("CU", "down", links, states, names)["confirmed_by"] == []
 
 
 # --- store and prune -----------------------------------------------------------------------------------
