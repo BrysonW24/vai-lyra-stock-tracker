@@ -452,8 +452,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
-                compact logo, a smaller gap and the time alone in the scan chip make room for it. */}
-          <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 md:max-lg:gap-2 ${daily ? 'xl:h-[64px] xl:gap-[12px] xl:px-[16px]' : ''}`}>
+                compact logo, a smaller gap and the time alone in the scan chip make room for it. The
+                smaller gap starts at 640: signed in with touch, 640-767 had no room to spare. */}
+          <div className={`flex h-[64px] items-center gap-[12px] px-[16px] sm:h-14 sm:gap-3 sm:px-3 md:px-5 sm:max-lg:gap-2 ${daily ? 'xl:h-[64px] xl:gap-[12px] xl:px-[16px]' : ''}`}>
             <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center lg:flex ${daily ? 'xl:hidden' : ''} ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
