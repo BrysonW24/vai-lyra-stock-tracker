@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
 /**
- * Learn on the kit (UI uplift, 17 Dec; learn-home.html): today's lesson first, then the glossary and the
- * topics as rows that open in place. Nothing a reader could reach before is lost: a topic link still
- * lands on its topic, and the walkthrough's glossary link still opens the glossary.
+ * Learn on the kit (UI uplift, 17 Dec; learn-home.html): today's lesson first, then the glossary as a row
+ * that opens in place and All topics as a row to its own page (learn-topic.html). Nothing a reader could
+ * reach before is lost: an older topic link goes to its topic's page, and the walkthrough's glossary link
+ * still opens the glossary.
  */
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let params = new URLSearchParams();
+const redirect = vi.fn((to: string) => {
+  throw new Error(`redirect ${to}`);
+});
 vi.mock('next/navigation', () => ({
+  redirect: (to: string) => redirect(to),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/education',
   useSearchParams: () => params,
@@ -24,6 +29,7 @@ afterEach(() => {
   cleanup();
   params = new URLSearchParams();
   window.location.hash = '';
+  redirect.mockClear();
 });
 
 async function open(search: Record<string, string> = {}) {
@@ -34,31 +40,28 @@ async function open(search: Record<string, string> = {}) {
 const rowNamed = (name: string) => screen.getByText(name).closest('details') as HTMLDetailsElement;
 
 describe('/education', () => {
-  it('opens on the lesson, with the glossary and the topics as closed rows that say what they hold', async () => {
+  it('opens on the lesson, with the glossary as a closed row and All topics as a row to its own page', async () => {
     await open();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
     const lookUp = screen.getByRole('region', { name: 'Look something up' });
     expect(within(lookUp).getByText('4 terms')).toBeTruthy();
-    expect(within(lookUp).getByText(`${EDUCATION_MODULES.length} topics`, { selector: 'summary span span' })).toBeTruthy();
     expect(rowNamed('Glossary').open).toBe(false);
-    expect(rowNamed('All topics').open).toBe(false);
-    // Closed is not gone: the glossary and every topic are still on the page.
+    const topics = within(lookUp).getByRole('link', { name: /All topics/ });
+    expect(topics.getAttribute('href')).toBe('/education/topics');
+    expect(topics.textContent).toContain(`${EDUCATION_MODULES.length} topics`);
+    // Closed is not gone: the glossary is still on the page.
     expect(screen.getByRole('region', { name: 'Lyra glossary' })).toBeTruthy();
-    expect(screen.getByPlaceholderText('Search topics...')).toBeTruthy();
   });
 
-  it('opens the topics row on the topic a link names', async () => {
+  it('sends an older link that names a topic to that topic\'s page', async () => {
     const topic = EDUCATION_MODULES[3];
-    await open({ module: topic.id });
-    expect(rowNamed('All topics').open).toBe(true);
-    // The topic opens on its short name; the long form is the label under it.
-    expect(screen.getByRole('heading', { level: 2, name: topic.title.replace(/\s*\(.*\)$/, '') })).toBeTruthy();
-    expect(screen.getByRole('dialog').textContent).toContain(topic.category);
+    await expect(open({ module: topic.id })).rejects.toThrow(`redirect /education/topics/${topic.id}`);
   });
 
-  it('leaves the topics row closed for a name that is not a topic', async () => {
+  it('stays on Learn for a name that is not a topic', async () => {
     await open({ module: 'not-a-topic' });
-    expect(rowNamed('All topics').open).toBe(false);
+    expect(redirect).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
   });
 
   it('opens the glossary row when the address points at the glossary', async () => {

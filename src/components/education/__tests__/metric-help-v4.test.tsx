@@ -6,19 +6,19 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MetricHelp } from '@/components/education/MetricHelp';
-import { EducationHub } from '@/components/education/EducationHub';
+import { TopicView } from '@/components/education/EducationHub';
+import { getModule } from '@/lib/education';
 
 const back = vi.fn();
-let search = '';
+const push = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ back, push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(search),
+  useRouter: () => ({ back, push }),
 }));
 
 afterEach(() => {
   cleanup();
-  search = '';
   back.mockReset();
+  push.mockReset();
 });
 
 function placeAt(left: number, width: number) {
@@ -96,22 +96,28 @@ describe('the "?" is a 44px target and closes (V4-117)', () => {
 });
 
 describe('"Learn more" lands on the topic (V4-120)', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    Element.prototype.scrollIntoView = vi.fn();
+  const rsi = getModule('rsi')!;
+
+  it('links to the topic\'s own page', () => {
+    render(<MetricHelp moduleId="rsi" text="RSI is a speed gauge." />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText(/Learn more/).closest('a')!.getAttribute('href')).toBe('/education/topics/rsi');
   });
 
-  it('scrolls the named topic into view and offers a Back button', () => {
-    search = 'module=rsi';
-    render(<EducationHub signals={[]} />);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('education-back'));
+  it('goes back to the screen the reader came from in Lyra', () => {
+    Object.defineProperty(document, 'referrer', { configurable: true, value: `${window.location.origin}/tickers/NVDA` });
+    window.history.pushState({}, '', '/education/topics/rsi');
+    render(<TopicView module={rsi} example={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(back).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
   });
 
-  it('with no topic named, nothing scrolls and there is no Back button', () => {
-    render(<EducationHub signals={[]} />);
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('education-back')).toBeNull();
+  it('goes to All topics when the reader arrived from outside Lyra', () => {
+    Object.defineProperty(document, 'referrer', { configurable: true, value: 'https://mail.example.com/' });
+    render(<TopicView module={rsi} example={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(push).toHaveBeenCalledWith('/education/topics');
+    expect(back).not.toHaveBeenCalled();
   });
 });

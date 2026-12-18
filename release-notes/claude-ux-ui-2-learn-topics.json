@@ -1,0 +1,10 @@
+{
+  "title": "Every topic has its own page",
+  "highlights": [
+    "All topics is its own page under Guides, with the search, the category chips and one row per topic.",
+    "Each topic opens on its own page: its idea first, then Definition, Why it matters, How Lyra uses it and Where to see it as rows that open to the full text.",
+    "A topic that can show a scanned name shows one when the latest scan holds a fit, and says No live example right now when it does not.",
+    "Every Learn more link now opens the topic's page, and older topic links still land there."
+  ],
+  "bump": "minor"
+}
