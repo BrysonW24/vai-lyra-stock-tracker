@@ -9,7 +9,6 @@ import {
   CHART_PACK, CHART_PACK_DATA_NOTES, CHART_PACK_EDITION, CHART_PACK_HOME, CHART_PACK_PDF,
   type PackChart, type PackSection,
 } from '@/lib/economy/chart-pack-map';
-import { periodLabel } from '@/lib/economy/period';
 import type { EconomyIndicator, EconomyRead } from '@/lib/economy/types';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -32,14 +31,9 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-function Credit({ chart, indicator }: { chart: PackChart; indicator: EconomyIndicator }) {
-  return (
-    <p className="break-words text-xs text-ink-3">
-      Lyra&rsquo;s chart from {indicator.agency} data.<br />
-      Source: {indicator.agency}, {indicator.seriesKey}, {periodLabel(indicator.period)}.<br />
-      RBA Chart Pack: {chart.title}.
-    </p>
-  );
+function Credit({ chart }: { chart: PackChart }) {
+  // The chart's own caption already names the agency, the series and the period.
+  return <p className="break-words text-xs text-ink-3">RBA Chart Pack: {chart.title}<br />Lyra&rsquo;s own drawing, not the RBA&rsquo;s.</p>;
 }
 
 function DrawnChart({ chart, indicators }: { chart: PackChart; indicators: EconomyIndicator[] }) {
@@ -65,7 +59,7 @@ function DrawnChart({ chart, indicators }: { chart: PackChart; indicators: Econo
               <span className="font-semibold">{labelOf(indicator)}</span> · <span className="font-mono">{amount(indicator)}</span> · {when(indicator)}
             </p>
             <IndicatorChart indicator={indicator} />
-            <Credit chart={chart} indicator={indicator} />
+            <Credit chart={chart} />
           </div>
         );
       })}

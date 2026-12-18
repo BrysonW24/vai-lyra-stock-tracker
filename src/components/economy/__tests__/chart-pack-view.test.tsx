@@ -28,8 +28,8 @@ it('opens a section: drawn charts with their credit, and the ones not drawn with
   const text = container.textContent ?? '';
   expect(text).toContain('2 of 3 charts drawn by Lyra');
   expect(text).toContain('Consumer Price Inflation');
-  expect(text).toContain('Source: ABS');
-  expect(text).toContain('RBA Chart Pack: Consumer Price Inflation.');
+  expect(text).toContain('Lyra’s own drawing, not the RBA’s.');
+  expect(text).toContain('RBA Chart Pack: Consumer Price Inflation');
   expect(text).toContain('1 chart Lyra does not draw');
   expect(text).toContain('Tradable and Non-tradable Inflation');
   expect(text).toContain('Not drawn yet.');
