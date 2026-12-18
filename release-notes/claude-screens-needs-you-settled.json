@@ -1,7 +1,0 @@
-{
-  "title": "Needs you waits for your holdings before it answers",
-  "highlights": [
-    "While Lyra is still reading the split history for a holding, the Needs you card says it is still checking. It no longer says a size limit is reached or that nothing is.",
-    "If a holding is left out because its split history could not be read or its share count is unclear after a split, the card says the size limit and loss line left it out, instead of saying nothing was reached."
-  ]
-}

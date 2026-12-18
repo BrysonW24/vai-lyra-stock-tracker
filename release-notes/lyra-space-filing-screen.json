@@ -1,9 +1,0 @@
-{
-  "title": "Open a filing to read its checked AI summary",
-  "highlights": [
-    "A new filing with a stored summary now opens in Lyra: a few plain lines, each opening the exact passage of the filing it came from.",
-    "It is marked as an AI summary, says which open model wrote it and whether a second model checked it, and shows when the filing was read and the read time.",
-    "Every filing still opens on SEC EDGAR, and a filing without a summary says so plainly."
-  ],
-  "bump": "patch"
-}
