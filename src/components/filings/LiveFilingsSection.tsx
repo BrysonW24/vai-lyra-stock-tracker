@@ -1,6 +1,6 @@
 'use client';
 
-import { Action, GroupLabel, HeadlineFigure, Notice, SourceLine } from '@/components/ScreenKit';
+import { Action, GroupLabel, HeadlineFigure, Notice, SourceLine, Tag } from '@/components/ScreenKit';
 import { Chips } from '@/components/ScreenKitForms';
 import { useBookSymbols } from '@/components/briefing/useDeviceSymbols';
 import type { BriefingBook } from '@/lib/updates/book';
@@ -9,6 +9,7 @@ import { ChevronDown } from 'lucide-react';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { LiveFilingsBoard } from '@/lib/sec/filings-live';
+import { accessionFromUrl } from '@/lib/sec/filing-accession';
 
 /** A filing day is a calendar day with no time, so it is read at noon UTC and no zone can move it. */
 const filedDay = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -19,7 +20,12 @@ const STEP = 15;
  * What the scanned companies filed with SEC in the last 30 days (row 524): the form, the day and what
  * SEC's own index says it covers, each opening the filing itself. Nothing is summarised or invented.
  */
-export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; book?: BriefingBook }) {
+/**
+ * `summarised`: the accessions with a stored, checked summary (migration 117). Those rows also open the
+ * summary in the app; every row still opens the filing on SEC EDGAR, as before.
+ */
+export function LiveFilingsSection({ board, book, summarised = [] }: { board: LiveFilingsBoard; book?: BriefingBook; summarised?: string[] }) {
+  const hasSummary = new Set(summarised);
   const symbols = useBookSymbols(book);
   const [selected, setSelected] = useState('');
   const [form, setForm] = useState('');
@@ -99,9 +105,16 @@ export function LiveFilingsSection({ board, book }: { board: LiveFilingsBoard; b
                       <span className="block text-body font-semibold leading-snug text-ink">{filing.covers}</span>
                       <span className="block text-xs text-ink-3">{filing.symbol} · {filing.name}</span>
                     </span>
+                    {(() => { const a = accessionFromUrl(filing.url); return a && hasSummary.has(a) ? <Tag>Summary</Tag> : null; })()}
                     <span className="text-sub font-semibold text-ink-2">{filing.form}</span>
                     <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
                   </summary>
+                  {(() => {
+                    const accession = accessionFromUrl(filing.url);
+                    return accession && hasSummary.has(accession) ? (
+                      <div className="mb-2"><Action quiet wide href={`/filings/${accession}`}>Read the AI summary</Action></div>
+                    ) : null;
+                  })()}
                   <SourceLink name={`SEC EDGAR ${filing.form}`} href={filing.url} readAt={filing.readAt} className="mb-2 min-h-11 max-w-full flex-wrap !text-xs" />
                 </details>
               </li>
