@@ -8,7 +8,8 @@ export const metadata = { title: "Today's scan" };
 /** The calendar day of an instant in Sydney, for "Scanned today". */
 const sydneyDay = (at: Date) => at.toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
 
-export default async function RadarPage() {
+export default async function RadarPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const { show } = await searchParams;
   const data = await getDashboardData();
   const scanned = new Set(data.signals.map((signal) => signal.symbol));
   // The scan's own group names (the same as Updates); a name with no group shows its company alone.
@@ -30,6 +31,7 @@ export default async function RadarPage() {
         unavailable={data.unavailable === true}
         readAt={readAt}
         readToday={readToday}
+        initialShow={show === 'setups' ? 'setups' : undefined}
       />
     </AppShell>
   );

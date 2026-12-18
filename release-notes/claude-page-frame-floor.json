@@ -1,0 +1,7 @@
+{
+  "title": "The account menu's rows and snooze buttons are easier to tap on a tablet",
+  "highlights": [
+    "Every row in the account menu, the alert choices and the mute and unmute buttons are full-size targets on a phone, on a tablet and with touch, and stay compact with a mouse on a laptop.",
+    "The menu's small print, the left rail's labels, the header's scan status, the data-unavailable notice and the footers are set at the 12px floor in the code itself, not only by the app-wide minimum."
+  ]
+}

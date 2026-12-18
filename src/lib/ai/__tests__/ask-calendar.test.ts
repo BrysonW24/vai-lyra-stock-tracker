@@ -86,7 +86,7 @@ describe('the calendar block', () => {
       event({ ticker: 'AAPL', date: '2026-12-31', title: 'Apple results', source: undefined }),
     ])).split('\n');
     expect(lines).toEqual([
-      "CALENDAR (Lyra's stored calendar, last read 17 Dec 2026; the next 14 days, today through Thu 31 Dec, only; your held and watched names first, then scanned names, then market-wide dates; for dated events it comes before the hand-kept catalyst list, and when you use it say it is Lyra's calendar):",
+      "CALENDAR (Lyra's stored calendar, last read 8am today; the next 14 days, today through Thu 31 Dec, only; your held and watched names first, then scanned names, then market-wide dates; for dated events it comes before the hand-kept catalyst list, and when you use it say it is Lyra's calendar):",
       '- MSFT earnings: Microsoft results on Tue 22 Dec (in 4 days; your name; source: Nasdaq, read 17 Dec 2026)',
       "- AAPL earnings: Apple results on Thu 31 Dec (in 13 days; your name; source: Lyra's stored calendar)",
       '- NVDA investor day: Nvidia investor call on Fri 18 Dec (today; a scanned name; source: Nasdaq, read 17 Dec 2026)',

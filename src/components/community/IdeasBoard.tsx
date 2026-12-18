@@ -1,8 +1,11 @@
 'use client';
 
 import { LocalDay } from '@/components/LocalTime';
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronUp, Lightbulb, Loader2, Plus, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { Lightbulb, Loader2 } from 'lucide-react';
+import { Action, Notice, Tag } from '@/components/ScreenKit';
+import { compactFieldClass, TextField } from '@/components/ScreenKitForms';
+import { CommunityCard, StatusPicker, StatusTag, VoteButton } from '@/components/community/CommunityKit';
 import { communityApiBase, communityParticipantKey, communityStoredKey, forgetCommunityKey } from '@/lib/community';
 
 /**
@@ -34,17 +37,8 @@ interface IdeasResponse {
   error?: string;
 }
 
-/** Statuses the maintainer can set; anything else renders as "open" (no badge). */
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  planned: { label: 'Planned', cls: 'border-blue-focus/40 bg-blue-tint text-blue-info' },
-  in_progress: { label: 'In progress', cls: 'border-accent-border bg-accent-tint text-accent' },
-  shipped: { label: 'Shipped', cls: 'border-positive/40 bg-positive-tint text-positive' },
-  declined: { label: 'Not planned', cls: 'border-line-hair bg-panel text-ink-3' },
-};
-
-const ALL_STATUSES = ['open', 'planned', 'in_progress', 'shipped', 'declined'];
-
 export function IdeasBoard() {
+  const descriptionId = useId();
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [signedIn, setSignedIn] = useState(false);
   const [maintainer, setMaintainer] = useState(false);
@@ -184,136 +178,82 @@ export function IdeasBoard() {
     }
   }
 
-  return (
-    <section className="terminal-panel overflow-hidden rounded-lg">
-      {/*
-       * No panel header here on purpose: the tab is already labelled "Ideas" and the hero
-       * already frames it. This toolbar carries functional state (count + sort order) instead
-       * of repeating the same sentence a third time.
-       */}
-      <div className="flex items-center justify-between gap-2 border-b border-line/70 px-3 py-2">
-        <p className="flex min-w-0 items-center gap-1.5 truncate text-[11px] text-ink-3">
-          {sorted.length > 0 ? (
-            <>
-              <span className="font-mono text-ink-title">{sorted.length}</span> {sorted.length === 1 ? 'idea' : 'ideas'}
-              <span className="text-ink-dim"> · </span>most wanted first
-            </>
-          ) : (
-            'Suggest what to build next'
-          )}
-          {demo && (
-            <span className="shrink-0 rounded-full border border-line-hair bg-panel px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-3">
-              Demo preview
-            </span>
-          )}
-        </p>
-        <button
-          type="button"
-          onClick={() => { setShowForm((s) => !s); setFormNote(null); }}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-positive/50 bg-positive-tint/80 px-2.5 text-[11px] font-medium text-positive transition hover:border-positive/70 hover:bg-positive/15 sm:min-h-[36px]"
-        >
-          {showForm ? <X size={13} /> : <Plus size={13} />} {showForm ? 'Close' : 'Add your idea'}
-        </button>
-      </div>
+  // Nothing was read: say so, never "No ideas yet". With no ideas and a good read, the form is open.
+  const readFailed = !loading && error !== null && sorted.length === 0;
+  const empty = !loading && !readFailed && sorted.length === 0;
+  const formOpen = showForm || empty;
+  const sub = loading ? undefined : readFailed ? 'Could not be read' : sorted.length > 0 ? `${sorted.length} ${sorted.length === 1 ? 'idea' : 'ideas'} · most wanted first` : 'No ideas yet';
 
-      {showForm && (
-        <div className="space-y-2 border-b border-line/70 bg-well/50 p-3">
-          <input
+  return (
+    <CommunityCard
+      icon={Lightbulb}
+      group="learn"
+      title="Ideas"
+      sub={sub}
+      aside={demo ? <Tag kind="caution">Demo preview</Tag> : undefined}
+    >
+      {!empty && !readFailed && !loading && (
+        <Action quiet onClick={() => { setShowForm((s) => !s); setFormNote(null); }}>
+          {showForm ? 'Close' : 'Add an idea'}
+        </Action>
+      )}
+
+      {formOpen && !readFailed && (
+        <div className="space-y-2 py-2">
+          <TextField
+            label="Title"
+            hideLabel
+            compact
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={120}
+            onChange={setTitle}
             placeholder="A short title for your idea"
-            className="glass-well w-full rounded-md px-2.5 py-2 text-[13px] text-ink-title outline-none transition focus:border-accent-border/60 focus:ring-1 focus:ring-blue-focus/25"
+            input={{ maxLength: 120 }}
           />
+          <label htmlFor={descriptionId} className="sr-only">Description (optional)</label>
           <textarea
+            id={descriptionId}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={2000}
             rows={3}
             placeholder="What would it do, and why would it help? (optional)"
-            className="glass-well w-full resize-y rounded-md px-2.5 py-2 text-[13px] leading-relaxed text-ink-title outline-none transition focus:border-accent-border/60 focus:ring-1 focus:ring-blue-focus/25"
+            className={`${compactFieldClass} !h-auto min-h-[88px] resize-y py-3 !font-normal`}
           />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-ink-dim">{signedIn ? 'Posts to the public board.' : 'Posts to the public board - no account needed.'}</span>
-            <button
-              type="button"
-              onClick={submitIdea}
-              disabled={submitting}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-positive/50 bg-positive-tint/80 px-3 text-[11px] font-medium text-positive transition hover:bg-positive/15 disabled:opacity-40 sm:min-h-[36px]"
-            >
-              {submitting ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Post idea
-            </button>
-          </div>
-          {formNote && <p className="text-[11px] leading-snug text-accent">{formNote}</p>}
+          <Action onClick={submitIdea} disabled={submitting}>
+            {submitting ? <Loader2 size={16} aria-hidden className="animate-spin" /> : null} Post idea
+          </Action>
+          {formNote && <Notice kind="caution" headline={formNote} />}
         </div>
       )}
 
-      {voteNote && <p className="border-b border-line/70 bg-accent-tint/80 px-3 py-2 text-[11px] text-accent">{voteNote}</p>}
+      {voteNote && <Notice kind="caution" headline={voteNote} />}
 
       {loading ? (
-        <p className="flex items-center gap-2 px-3 py-6 text-[12px] text-ink-3"><Loader2 size={14} className="animate-spin" /> Loading ideas...</p>
-      ) : sorted.length === 0 ? (
-        <div className="px-3 py-10 text-center">
-          <span className="mx-auto grid h-9 w-9 place-items-center rounded-lg border border-accent-border/50 bg-accent-tint/60 text-accent">
-            <Lightbulb size={16} />
-          </span>
-          <p className="mt-2.5 text-[12px] text-ink-3">No ideas yet - be the first to add one.</p>
-        </div>
+        <p role="status" className="flex items-center gap-2 py-4 text-sub text-ink-3"><Loader2 size={16} aria-hidden className="animate-spin" /> Loading ideas...</p>
+      ) : readFailed ? (
+        <div className="pb-2"><Notice kind="trouble" headline={error ?? 'Could not load ideas.'} lines={['The ideas are not shown because they could not be read.']} /></div>
+      ) : empty ? (
+        <p className="py-2 text-sub text-ink-3">No ideas yet - be the first to add one.</p>
       ) : (
-        <ul className="divide-y divide-panel-deep/80">
-          {sorted.map((idea) => {
-            const status = STATUS_META[idea.status];
-            return (
-              <li key={idea.id} className="glass-row flex items-start gap-3 px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-dim"><LocalDay iso={idea.createdAt} /></span>
-                    {status && (
-                      <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] ${status.cls}`}>{status.label}</span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[13px] font-semibold leading-snug text-ink">{idea.title}</p>
-                  {idea.description && <p className="mt-0.5 text-[12px] leading-relaxed text-ink-2">{idea.description}</p>}
-                  {maintainer && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                      {ALL_STATUSES.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setStatus(idea, s)}
-                          disabled={idea.status === s}
-                          className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] transition ${
-                            idea.status === s
-                              ? 'border-positive bg-positive-tint text-positive'
-                              : 'border-line-strong bg-panel text-ink-dim hover:text-ink-title'
-                          }`}
-                        >
-                          {STATUS_META[s]?.label ?? 'Open'}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleVote(idea)}
-                  aria-pressed={idea.voted}
-                  aria-label={idea.voted ? `Remove your vote (${idea.voteCount})` : `Upvote (${idea.voteCount})`}
-                  className={`flex min-h-[44px] w-[46px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-md border transition active:scale-[0.96] motion-reduce:active:scale-100 ${
-                    idea.voted
-                      ? 'border-positive/50 bg-positive-tint/80 text-positive shadow-[0_6px_16px_-8px_rgba(67,209,139,0.55)]'
-                      : 'glass-well text-ink-2 hover:border-line-hair hover:text-ink'
-                  }`}
-                >
-                  <ChevronUp size={15} className={idea.voted ? '' : 'text-ink-dim'} />
-                  <span className="font-mono text-[12px] font-semibold tabular-nums leading-none">{idea.voteCount}</span>
-                </button>
-              </li>
-            );
-          })}
+        <ul className="divide-y divide-line">
+          {sorted.map((idea) => (
+            <li key={idea.id} className="flex items-start gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-ink-3"><LocalDay iso={idea.createdAt} /></p>
+                <p className="mt-0.5 text-[15px] font-[650] leading-snug text-ink">{idea.title}</p>
+                {idea.description && <p className="mt-0.5 text-sub leading-relaxed text-ink-2">{idea.description}</p>}
+                <div className="mt-1.5"><StatusTag status={idea.status} /></div>
+                {maintainer && <StatusPicker status={idea.status} onPick={(next) => setStatus(idea, next)} />}
+              </div>
+              <VoteButton voted={idea.voted} count={idea.voteCount} onClick={() => toggleVote(idea)} />
+            </li>
+          ))}
         </ul>
       )}
-      {error && <p className="border-t border-line/70 px-3 py-2 text-[11px] text-negative-soft">{error}</p>}
-    </section>
+      {error && !readFailed && !loading && <p role="alert" className="border-t border-line py-2 text-xs text-negative-soft">{error}</p>}
+      {!loading && !readFailed && (
+        <p className="border-t border-line py-2 text-xs text-ink-3">{signedIn ? 'Posts to the public board.' : 'Posts to the public board - no account needed.'}</p>
+      )}
+    </CommunityCard>
   );
 }

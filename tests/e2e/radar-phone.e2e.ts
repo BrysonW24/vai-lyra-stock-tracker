@@ -26,9 +26,9 @@ test('/radar phone chips and the filter sheet fit without making the page slide 
     }
   };
 
-  // Forming is the engine's setup status; Your list is the reader's saved names. They are separate chips, each once.
+  // Forming is the engine's setup status; Setups is the prime and closing-in names Home counts; Your list is the reader's saved names. Separate chips, each once.
   const chips = page.getByRole('group', { name: 'Which names' }).getByRole('button');
-  await expect(chips).toHaveText(['All', 'Strong', 'Forming', 'Your list', 'Portfolio']);
+  await expect(chips).toHaveText(['All', 'Strong', 'Forming', 'Setups', 'Your list', 'Portfolio']);
   fitsAndTaps(await measure(chips));
   await chips.filter({ hasText: 'Forming' }).click();
   await expect(chips.filter({ hasText: 'Forming' })).toHaveAttribute('aria-pressed', 'true');

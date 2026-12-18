@@ -1,0 +1,10 @@
+{
+  "title": "Ideas and Scout in the new look",
+  "highlights": [
+    "The Ideas and Scout tabs on What's New now use the same cards, tags and buttons as the rest of Lyra, in light and dark.",
+    "A read that fails now says so, instead of looking like an empty list.",
+    "When the scout has not run for days, the notice says how long ago it last ran.",
+    "Votes, posting ideas and the AI read work as before."
+  ],
+  "bump": "patch"
+}

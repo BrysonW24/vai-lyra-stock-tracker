@@ -1,8 +1,0 @@
-{
-  "title": "Setup: the market, holdings, capital, ticker search and finishing screens are easier to read and tap",
-  "highlights": [
-    "The rest of the setup screens no longer use small print: every label, note and figure is full size.",
-    "The holdings boxes and remove button and the ticker suggestions are full-size targets on a phone and with touch, and stay compact with a mouse on a laptop.",
-    "With a mouse on a laptop, the all-columns button and the economy source links are compact again; on touch they stay full size."
-  ]
-}

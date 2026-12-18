@@ -193,7 +193,10 @@ describe('the account menu', () => {
     const item = screen.getByRole('menuitem', { name: 'Change my setup' });
     expect(item.getAttribute('href')).toBe('/onboarding?replay=1');
     expect(item.className).toContain('min-h-11');
-    expect(screen.getByRole('menuitem', { name: /What's new/ }).className).toContain('max-sm:min-h-11');
+    // 44px on a phone and with touch at every width, 28px or more with a mouse.
+    expect(screen.getByRole('menuitem', { name: /What's new/ }).className.split(' ')).toEqual(
+      expect.arrayContaining(['min-h-11', 'md:min-h-7', 'md:[@media(pointer:coarse)]:min-h-11']),
+    );
   });
 });
 

@@ -9,7 +9,8 @@
  */
 import type { CalendarEvent, EventType } from '@/lib/calendar';
 import type { CalendarDataset } from '@/lib/calendar-live';
-import { dayLabel, localDayIso, writtenDay } from '@/lib/local-day';
+import { dayLabel, DEFAULT_DAY_ZONE, localDayIso, writtenDay } from '@/lib/local-day';
+import { clockIn } from '@/lib/timezone';
 
 /** How far ahead the chat reads the calendar: today and the next thirteen days. */
 export const ASK_CALENDAR_DAYS = 14;
@@ -46,6 +47,19 @@ function addDays(day: string, days: number): string {
 }
 
 const readDay = (iso: string | null | undefined): string | null => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? writtenDay(iso.slice(0, 10)) : null);
+/**
+ * When the calendar was read, as the reader's clock shows it: "9:10am today", "9:10am yesterday", "9:10am on Wed 16 Dec".
+ * Null when the read time is not recorded.
+ */
+export function calendarReadWords(updatedAt: string | null | undefined, now: Date, zone?: string | null): string | null {
+  const at = updatedAt ? new Date(updatedAt) : null;
+  if (!at || Number.isNaN(at.getTime()) || !/T\d{2}:\d{2}/.test(updatedAt ?? '')) return null;
+  const tz = zone || DEFAULT_DAY_ZONE;
+  const day = localDayIso(at, tz);
+  const days = daysBetween(day, localDayIso(now, tz));
+  return `${clockIn(at, tz)} ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `on ${dayLabel(day)}`}`;
+}
+
 const soon = (days: number): string => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`);
 
 function sourceWords(event: CalendarEvent): string {
@@ -94,7 +108,7 @@ export function calendarGrounding(
     ].join('\n');
   }
 
-  const read = readDay(data.updatedAt);
+  const read = calendarReadWords(data.updatedAt, now, zone) ?? readDay(data.updatedAt);
   const shown = placed.slice(0, ASK_CALENDAR_LINES);
   const more = placed.length - shown.length;
   return [
@@ -126,4 +140,47 @@ export function calendarNothingComing(sentence: string, context: string): string
     return `Lyra's calendar does show dated events in the next ${ASK_CALENDAR_DAYS} days.`;
   }
   return undefined;
+}
+
+/** The heading's read time and the titles of the dated events under it, as the block gave them to the model. */
+/**
+ * Does a sentence about the calendar being read give this clock time, whole? "9:10am", "9:10 am" or "9:10 a.m." for a
+ * read at 9:10am; for an 8am read, "8am" or "8:00am", never the "8am" inside "10:18am", and never an event held at 8am.
+ */
+function saysReadTime(text: string, clock: string): boolean {
+  const parts = /^(\d{1,2})(?::(\d{2}))?(am|pm)$/.exec(clock);
+  if (!parts) return false;
+  const [, hour, minutes, half] = parts;
+  const time = new RegExp(String.raw`(?<![\d:.])${hour}${minutes ? `:${minutes}` : '(?::00)?'}\s?${half![0]}\.?m\b\.?`, 'i');
+  return text
+    .split(/(?<=[.!?])\s+(?=[A-Z])|\n+/)
+    .some((sentence) => /\bcalendar\b/i.test(sentence) && /\b(?:read|updated|refreshed|checked)\b/i.test(sentence) && time.test(sentence));
+}
+
+function calendarShown(context: string): { read: string; titles: string[] } | null {
+  const start = context.indexOf(CALENDAR_HEAD);
+  if (start < 0) return null;
+  const read = /^[^\n]*?, last read ([^;]+);/.exec(context.slice(start))?.[1];
+  if (!read) return null;
+  const titles: string[] = [];
+  for (const line of context.slice(start).split('\n').slice(1)) {
+    if (!line.startsWith('- ')) break;
+    const title = /^- (?:[A-Z0-9.^]+ )?[a-z ]+: (.+?) on [A-Z][a-z]{2} \d/.exec(line)?.[1];
+    if (title) titles.push(title);
+  }
+  return { read, titles };
+}
+
+/**
+ * An answer from Lyra's calendar says when it was read: when it names a dated event from the block without that
+ * time, code adds one line ("Lyra's calendar was last read 9:10am today."). A sentence about the calendar with no
+ * event in it (nothing in the window for your names) is left as it is.
+ */
+export function calendarReadNote(text: string, context: string): { text: string; noted: boolean } {
+  const shown = calendarShown(context);
+  if (!shown) return { text, noted: false };
+  const lower = text.toLowerCase();
+  const uses = shown.titles.some((title) => lower.includes(title.toLowerCase()));
+  if (!uses || saysReadTime(text, shown.read.split(' ')[0]!)) return { text, noted: false };
+  return { text: `${text}\n\nLyra's calendar was last read ${shown.read}.`, noted: true };
 }

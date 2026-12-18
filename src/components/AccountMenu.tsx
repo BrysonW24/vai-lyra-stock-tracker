@@ -158,7 +158,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">{label}</p>
-              {status && <p className="text-[11px] text-ink-3">{status}</p>}
+              {status && <p className="text-xs text-ink-3">{status}</p>}
             </div>
           </div>
 
@@ -171,7 +171,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
           {/* The Alerts control - colour-coded, lives here so it is actually discovered */}
           {!soloMode && (
           <div className="border-b border-line px-3 py-2.5">
-            <p id="menu-alerts-label" className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Alerts</p>
+            <p id="menu-alerts-label" className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Alerts</p>
             {/* Sized to their words, so "Quiet hours" stays on one line in the 256px menu. */}
             <div role="group" aria-labelledby="menu-alerts-label" className="mt-1.5 flex gap-1">
               {ALERTS_CHOICES.map((c) => {
@@ -184,7 +184,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
                     type="button"
                     aria-pressed={active}
                     onClick={() => update(alertsChoicePatch(c.value, prefs))}
-                    className={`flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-1.5 text-xs transition max-sm:min-h-11 ${
+                    className={`flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-1.5 text-xs transition min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 ${
                       active ? c.tone : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair'
                     }`}
                   >
@@ -208,7 +208,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
                   key={lbl}
                   type="button"
                   onClick={() => muteFor(ms)}
-                  className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-ink-2 transition hover:text-ink"
+                  className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs text-ink-2 transition hover:text-ink"
                 >
                   Mute {lbl}
                 </button>
@@ -217,7 +217,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
                 <button
                   type="button"
                   onClick={() => update({ mutedUntil: null })}
-                  className="rounded border border-positive/50 bg-positive-tint px-1.5 py-0.5 font-mono text-[10px] text-positive"
+                  className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center rounded border border-positive/50 bg-positive-tint px-1.5 py-0.5 font-mono text-xs text-positive"
                 >
                   Unmute
                 </button>
@@ -233,7 +233,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             href="/account"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
+            className="flex items-center gap-2 px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
           >
             <Settings size={15} className="text-ink-3" /> {soloMode ? 'Settings' : 'Account'}
           </Link>
@@ -241,7 +241,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             href="/account/notifications"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
+            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
           >
             <BellRing size={15} className="text-ink-3" /> {soloMode ? 'Notification limits' : 'Notifications'}
           </Link>
@@ -250,7 +250,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             href="/wire"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11 ${daily ? 'md:max-xl:hidden' : 'md:hidden'}`}
+            className={`flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 ${daily ? 'md:max-xl:hidden' : 'md:hidden'}`}
           >
             <Rss size={15} className="text-ink-3" /> Latest news
           </Link>
@@ -258,7 +258,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             href="/account/ai"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
+            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
           >
             <BrainCircuit size={15} className="text-ink-3" /> AI Settings
           </Link>
@@ -292,7 +292,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
               type="button"
               role="menuitem"
               onClick={signOut}
-              className="flex w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-sm text-negative-soft transition hover:bg-negative/10 max-sm:min-h-11"
+              className="flex w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-sm text-negative-soft transition hover:bg-negative/10 min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11"
             >
               <LogOut size={15} /> Sign out
             </button>
@@ -301,7 +301,7 @@ export function AccountMenu({ unseenRelease = false, daily = false }: { unseenRe
             href="/whats-new"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center justify-between gap-2 border-t border-line px-3 py-2.5 text-[11px] text-ink-dim transition hover:bg-panel hover:text-ink-2 max-sm:min-h-11 max-sm:text-xs max-sm:text-ink-2"
+            className="flex items-center justify-between gap-2 border-t border-line px-3 py-2.5 text-xs text-ink-dim transition hover:bg-panel hover:text-ink-2 min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 max-sm:text-ink-2"
           >
             <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               What&apos;s new
