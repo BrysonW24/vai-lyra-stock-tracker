@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 41,
+    "sections": 42,
     "chains": 16,
     "gates": 11,
     "layers": 5
@@ -611,6 +611,21 @@
       ]
     },
     {
+      "section": "Filing summaries (new SEC filings summarised nightly on open models, each line checked against its passage; the opened filing on /filings)",
+      "paths": [
+        "workers/filing_summaries/",
+        ".github/workflows/filing-summaries.yml",
+        "supabase/migrations/117_filing_summaries.sql",
+        "src/lib/sec/filing-summaries.ts",
+        "src/lib/sec/filing-accession.ts",
+        "src/app/filings/[accession]/"
+      ],
+      "chains": [
+        "ai-quality",
+        "data-integrity"
+      ]
+    },
+    {
       "section": "Reference stock list (weekly Finnhub list for type-ahead, logos, company size)",
       "paths": [
         "workers/reference_stocks/",
@@ -805,6 +820,7 @@
         "src/lib/home-account.ts",
         "src/lib/home-words.ts",
         "src/lib/education.ts",
+        "src/lib/lessons.ts",
         "src/lib/flags.ts",
         "src/lib/focus-trap.ts",
         "src/lib/format.ts",

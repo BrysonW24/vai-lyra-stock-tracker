@@ -12,6 +12,7 @@ const MONTHS = [
 
 const QUARTER = /^(\d{4})-Q([1-4])$/;
 const MONTH = /^(\d{4})-(\d{2})$/;
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** The last month a period covers, as "yyyy-mm". Unknown shapes pass through unchanged. */
 export function periodEndMonth(period: string): string {
@@ -24,6 +25,11 @@ export function periodEndMonth(period: string): string {
 export function periodLabel(period: string): string {
   const q = QUARTER.exec(period);
   if (q) return `${MONTHS[Number(q[2]) * 3 - 1]} quarter ${q[1]}`;
+  const d = DAY.exec(period);
+  if (d) {
+    const month = MONTHS[Number(d[2]) - 1];
+    if (month) return `${Number(d[3])} ${month.slice(0, 3)} ${d[1]}`;
+  }
   const m = MONTH.exec(period);
   if (m) {
     const month = MONTHS[Number(m[2]) - 1];
