@@ -4,6 +4,6 @@
     "Changes Lyra made, under Your data in Account, lists every trade you confirmed in Ask, newest first.",
     "Each one you can still undo has Undo, asked once, saying what goes back. An undone change stays in the list, marked Undone.",
     "When a change can no longer be undone, for example because you removed the name yourself, the row says why.",
-    "On Solo the list is kept in this browser, like your watchlist and holdings."
+    "On Solo the list is kept in this browser, like your watchlist and holdings, and also lists the names Ask added to your watchlist or portfolio."
   ]
 }
