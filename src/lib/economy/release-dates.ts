@@ -1,9 +1,11 @@
+import { economySeriesById } from './series';
+
 /**
  * Dates of the next official figures, only where an official schedule is published and read.
  * The RBA's Monetary Policy Board schedule for 2027 (rba.gov.au/schedules-events/board-meeting-schedules.html,
  * read 18 Dec 2026): a meeting runs two days and the decision is announced on the second. The ABS publishes
- * its release calendar as a web page with no data feed, so no ABS date is held here: a tile with no real
- * date shows none (never an estimate).
+ * its release calendar as a web page with no data feed, so its dates are the hand-kept list below: a tile with
+ * no real date shows none (never an estimate).
  */
 export const RBA_SCHEDULE_URL = 'https://www.rba.gov.au/schedules-events/board-meeting-schedules.html';
 
@@ -27,16 +29,59 @@ export function nextRbaDecision(today: string): string | null {
   return RBA_DECISION_DAYS.find((day) => day >= today) ?? null;
 }
 
+/**
+ * ABS release dates, typed by hand from the ABS "future releases" calendar (abs.gov.au/release-calendar/future-releases,
+ * the monthly pages for December 2026 to May 2027), read on 18 Dec 2026. The ABS publishes the calendar only as web
+ * pages with no feed, so this list is hand-kept and reviewed each quarter (LOOPS.md, loop 6). The ABS says dates
+ * may change. Nothing shows before the day it was read or after the last month read.
+ */
+export const ABS_CALENDAR_URL = 'https://www.abs.gov.au/release-calendar/future-releases';
+export const ABS_HELD_FROM = '2026-12-18';
+export const ABS_HELD_TO = '2027-05-31';
+
+export type AbsRelease = 'cpi' | 'labourForce' | 'wpi' | 'nationalAccounts';
+
+export const ABS_RELEASE_DAYS: Record<AbsRelease, readonly string[]> = {
+  /** Consumer Price Index, Australia (monthly). */
+  cpi: ['2027-01-06', '2027-01-27', '2027-02-24', '2027-03-24', '2027-04-28', '2027-05-26'],
+  /** Labour Force, Australia. */
+  labourForce: ['2027-01-21', '2027-02-18', '2027-03-25', '2027-04-22', '2027-05-20'],
+  /** Wage Price Index, Australia (quarterly). */
+  wpi: ['2027-02-23', '2027-05-19'],
+  /** Australian National Accounts: National Income, Expenditure and Product (quarterly). */
+  nationalAccounts: ['2027-03-03'],
+};
+
+/** Which ABS release a tile's figure comes from, read off the series' own release page. */
+function absReleaseFor(indicatorId: string): AbsRelease | null {
+  const url = economySeriesById(indicatorId)?.sourceUrl ?? '';
+  if (url.includes('/national-accounts/')) return 'nationalAccounts';
+  if (url.includes('consumer-price-index')) return 'cpi';
+  if (url.includes('labour-force-australia')) return 'labourForce';
+  if (url.includes('wage-price-index')) return 'wpi';
+  return null;
+}
+
+export function nextAbsRelease(release: AbsRelease, today: string): string | null {
+  if (today < ABS_HELD_FROM || today > ABS_HELD_TO) return null;
+  return ABS_RELEASE_DAYS[release].find((day) => day >= today) ?? null;
+}
+
 export interface NextFigures {
-  agency: 'RBA';
+  agency: 'RBA' | 'ABS';
   /** "9 Feb 2027" */
   date: string;
   url: string;
 }
 
-/** The next release for a tile, or null when no official schedule is held for it. Only the cash rate has one. */
+/** The next release for a tile, or null when no official schedule is held for it. */
 export function nextFigures(indicatorId: string, today: string | undefined): NextFigures | null {
-  if (indicatorId !== 'cashRate' || !today) return null;
-  const next = nextRbaDecision(today);
-  return next ? { agency: 'RBA', date: dateWords(next), url: RBA_SCHEDULE_URL } : null;
+  if (!today) return null;
+  if (indicatorId === 'cashRate') {
+    const next = nextRbaDecision(today);
+    return next ? { agency: 'RBA', date: dateWords(next), url: RBA_SCHEDULE_URL } : null;
+  }
+  const release = absReleaseFor(indicatorId);
+  const next = release ? nextAbsRelease(release, today) : null;
+  return next ? { agency: 'ABS', date: dateWords(next), url: ABS_CALENDAR_URL } : null;
 }

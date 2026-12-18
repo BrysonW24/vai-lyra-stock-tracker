@@ -3,18 +3,18 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EducationHub } from '@/components/education/EducationHub';
+import { EducationHub, TopicView } from '@/components/education/EducationHub';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { LearningPath } from '@/components/education/LearningPath';
 import { LyraGlossary } from '@/components/education/LyraGlossary';
 import { demoDashboardData } from '@/lib/demo-data';
-import { EDUCATION_MODULES, getModule } from '@/lib/education';
+import { EDUCATION_MODULES, getModule, liveExampleFor } from '@/lib/education';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import type { SignalRow } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 let query = '';
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query), useRouter: () => ({ back: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query), useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
@@ -26,7 +26,6 @@ afterEach(() => {
 });
 
 const signal = (symbol: string, rsi: number): SignalRow => ({ ...demoDashboardData.signals[0], symbol, rsi });
-const title = () => screen.getByRole('heading', { level: 2 }).textContent;
 
 describe('LearningPath', () => {
   it('opens at the level chosen in setup and unfolds a topic on tap', () => {
@@ -44,56 +43,80 @@ describe('LearningPath', () => {
     render(<><EducationCarousel /><LyraGlossary /></>);
     const finalSlide = screen.getAllByRole('button', { name: /^Go to slide / }).at(-1)!;
     fireEvent.click(finalSlide);
-    expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('#glossary');
+    expect(screen.getByRole('link', { name: 'Open the glossary' }).getAttribute('href')).toBe('/education/glossary');
     const glossary = screen.getByRole('region', { name: 'Lyra glossary' });
-    expect(Array.from(glossary.querySelectorAll('dt'), (term) => term.textContent)).toEqual(['Score', 'Band', 'Level', 'Reading']);
-    expect(glossary.textContent).toContain('60 or more is worth watching, 75 or more is a strong setup.');
+    const rows = within(glossary).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('span span')?.textContent)).toEqual(['Score', 'Band', 'Level', 'Reading']);
+    expect(glossary.textContent).toContain('A named range of scores: 60 or more is worth watching, 75 or more is a strong setup.');
+  });
+
+  it('puts each meaning on one line under its term: one sentence each', () => {
+    render(<LyraGlossary />);
+    for (const row of within(screen.getByRole('region', { name: 'Lyra glossary' })).getAllByRole('listitem')) {
+      const meaning = row.querySelector('span.block')?.textContent ?? '';
+      expect(meaning.split(/[.!?](?=\s)/).length, meaning).toBe(1);
+    }
   });
 });
 
-describe('EducationHub', () => {
-  it('lists eight topics first, Show all brings the rest, and a row opens one topic as one screen', () => {
-    render(<EducationHub signals={[]} />);
-    const rows = () => within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('button');
+describe('All topics', () => {
+  it('lists eight topics first, Show all brings the rest, and each row opens its topic\'s page', () => {
+    render(<EducationHub />);
+    const rows = () => within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('link');
     expect(rows().length).toBe(8);
     fireEvent.click(screen.getByRole('button', { name: `Show all ${EDUCATION_MODULES.length}` }));
     expect(rows().length).toBe(EDUCATION_MODULES.length);
-    fireEvent.click(screen.getByRole('button', { name: /^RSI/ }));
-    const sheet = screen.getByRole('dialog');
-    expect(sheet.textContent).toContain('Relative Strength Index');
-    expect(sheet.textContent).toContain('Why it matters');
-    expect(sheet.textContent).toContain('How Lyra uses it');
+    expect(screen.getByRole('link', { name: /^RSI/ }).getAttribute('href')).toBe('/education/topics/rsi');
   });
 
-  it('opens the module named in the link', () => {
-    query = 'module=free-cash-flow';
-    render(<EducationHub signals={[]} />);
-    expect(title()).toBe(getModule('free-cash-flow')?.title.replace(/\s*\(.*\)$/, ''));
-    expect(screen.getByRole('dialog').textContent).toContain('Free Cash Flow');
+  it('filters by category, with the count on All', () => {
+    render(<EducationHub />);
+    fireEvent.click(screen.getByRole('button', { name: 'Risk' }));
+    const links = within(screen.getByRole('region', { name: 'Topics' })).getAllByRole('link');
+    expect(links.length).toBe(EDUCATION_MODULES.filter((m) => m.category === 'Risk').length);
+    expect(screen.getByRole('button', { name: `All ${EDUCATION_MODULES.length}` })).toBeTruthy();
   });
 
   it('says when a search matches nothing', () => {
-    render(<EducationHub signals={[]} />);
-    expect(screen.getByText(`${EDUCATION_MODULES.length} topics`)).toBeTruthy();
+    render(<EducationHub />);
     fireEvent.change(screen.getByPlaceholderText('Search topics...'), { target: { value: 'zzzz' } });
     expect(screen.getByText(/No topics found matching/)).toBeTruthy();
   });
+});
+
+describe('One topic', () => {
+  it('leads with the idea, then opens each block to its full text', () => {
+    const rsi = getModule('rsi')!;
+    render(<TopicView module={rsi} example={null} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'RSI' })).toBeTruthy();
+    expect(screen.getByText('Technical · Relative Strength Index')).toBeTruthy();
+    const about = screen.getByRole('region', { name: 'About this topic' });
+    for (const name of ['Definition', 'Why it matters', 'How Lyra uses it', 'Where to see it']) expect(within(about).getByText(name)).toBeTruthy();
+    expect(about.textContent).toContain(rsi.whyItMatters);
+    expect(screen.getByRole('link', { name: 'Open the Radar' }).getAttribute('href')).toBe('/radar');
+  });
 
   it('shows no live example for a topic with no rule of its own, however many names are scanned', () => {
-    query = 'module=free-cash-flow';
-    render(<EducationHub signals={[{ ...signal('ANY', 50), status: 'strong_setup' }]} />);
-    expect(screen.queryByText('Live example on the radar')).toBeNull();
+    const fcf = getModule('free-cash-flow')!;
+    render(<TopicView module={fcf} example={liveExampleFor(fcf.id, [{ ...signal('ANY', 50), status: 'strong_setup' }])} />);
+    expect(screen.queryByRole('region', { name: 'Live example' })).toBeNull();
     expect(screen.queryByText('ANY')).toBeNull();
   });
 
-  it('points to a scanned name only when it fits the lesson', () => {
-    query = 'module=rsi';
-    const { unmount } = render(<EducationHub signals={[signal('HOT', 70)]} />);
-    expect(screen.queryByText('Live example on the radar')).toBeNull();
+  it('points to a scanned name only when it fits the topic, and says so when none does', () => {
+    const rsi = getModule('rsi')!;
+    const { unmount } = render(<TopicView module={rsi} example={liveExampleFor('rsi', [signal('HOT', 70)])} />);
+    expect(within(screen.getByRole('region', { name: 'Live example' })).getByText('No live example right now')).toBeTruthy();
     unmount();
-
-    render(<EducationHub signals={[signal('HOT', 70), signal('LOW', 30)]} />);
-    expect(screen.getByText('LOW')).toBeTruthy();
+    render(<TopicView module={rsi} example={liveExampleFor('rsi', [signal('HOT', 70), signal('LOW', 30)])} />);
+    expect(screen.getByRole('link', { name: /LOW/ }).getAttribute('href')).toBe('/tickers/LOW');
     expect(screen.queryByText('HOT')).toBeNull();
+    expect(screen.queryByText('Sample')).toBeNull();
+  });
+
+  it('marks an example from the built-in sample scan as a sample', () => {
+    render(<TopicView module={getModule('rsi')!} example={liveExampleFor('rsi', [signal('LOW', 30)])} sample />);
+    expect(within(screen.getByRole('region', { name: 'Live example' })).getByText('Sample')).toBeTruthy();
   });
 });
+

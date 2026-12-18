@@ -28,7 +28,7 @@ interface MetricHelpProps {
 
 /**
  * Tap-to-reveal inline metric explainer. A tiny "?" glyph next to a jargon label that
- * pops a compact definition and a "Learn more" deep-link into /education?module=<id>.
+ * pops a compact definition and a "Learn more" deep-link into /education/topics/<id>.
  * Content comes from EDUCATION_MODULES (or an explicit override) so it can never drift
  * from the academy. Frontend explains - it never recomputes a trading number.
  */

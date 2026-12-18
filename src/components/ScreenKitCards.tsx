@@ -340,6 +340,46 @@ export function LessonDots({ count, current }: { count: number; current: number 
   );
 }
 
+/** One day in WeekDots: its English name ("Monday"), whether a lesson was finished that day, and whether it is today. */
+export type WeekDay = { day: string; learned: boolean; today?: boolean };
+
+/** Words for the week, read in place of the dots: "2 days this week: Monday, Wednesday. Today is Thursday." */
+export function weekDotsLabel(days: WeekDay[]): string {
+  const learned = days.filter((d) => d.learned).map((d) => d.day);
+  const today = days.find((d) => d.today)?.day;
+  const head = learned.length === 0
+    ? 'No lessons finished this week yet'
+    : `${learned.length} ${learned.length === 1 ? 'day' : 'days'} this week: ${learned.join(', ')}`;
+  return today ? `${head}. Today is ${today}.` : `${head}.`;
+}
+
+/**
+ * "This week" on Learn's progress page, as learn-progress.html draws it: seven day letters in 36px
+ * pills. A day with a finished lesson is green with a filled dot; any other day is grey with an empty
+ * ring, so the state is a shape as well as a colour. Today has an outline. Encouraging, never nagging:
+ * no streak, no warning, and nothing to tap. A screen reader hears the week in words.
+ */
+export function WeekDots({ days }: { days: WeekDay[] }) {
+  return (
+    <div role="img" aria-label={weekDotsLabel(days)} className="grid grid-cols-7 gap-[6px]">
+      {days.map((d, index) => (
+        <span
+          key={`${d.day}-${index}`}
+          aria-hidden="true"
+          data-learned={d.learned ? 'true' : 'false'}
+          data-today={d.today ? 'true' : undefined}
+          className={`flex h-[36px] flex-col items-center justify-center gap-[2px] rounded-full text-xs font-semibold leading-none ${
+            d.learned ? 'bg-positive-tint text-positive' : 'bg-well text-ink-3'
+          } ${d.today ? 'ring-2 ring-inset ring-ink-2' : ''}`}
+        >
+          {d.day.charAt(0).toUpperCase()}
+          <span className={`block h-[6px] w-[6px] rounded-full ${d.learned ? 'bg-current' : 'border border-current'}`} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The lesson card's head: a small label, then the one big line at 20px. */
 function LessonHead({ label, line }: { label: string; line: string }) {
   return (
