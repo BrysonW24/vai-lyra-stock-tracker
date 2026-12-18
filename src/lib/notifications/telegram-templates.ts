@@ -15,7 +15,7 @@
  */
 import { isReaderLevel } from './router';
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
-import { RESEARCH_SUFFIX } from './templates';
+import { RESEARCH_SUFFIX, withoutResearchLine } from './templates';
 import { renderVoiceFraming } from './voice';
 
 /** Telegram renders literal Unicode, not Slack-style :shortcodes:. */
@@ -240,7 +240,7 @@ export function buildTelegramTextForEvent(
   if (isReaderLevel(event)) {
     const url = safeUrl(event.url);
     const symbol = event.relatedEntityId ? ` · <code>$${escapeHtml(event.relatedEntityId.toUpperCase())}</code>` : '';
-    return [`📍 <b>Your level</b>${symbol}`, escapeHtml(event.body.trim()), url ? `🔗 <a href="${escapeHtml(url)}">Open in Lyra</a>` : '', `<i>${RESEARCH_SUFFIX}</i>`].filter(Boolean).join('\n');
+    return [`📍 <b>Your level</b>${symbol}`, escapeHtml(withoutResearchLine(event.body)), url ? `🔗 <a href="${escapeHtml(url)}">Open in Lyra</a>` : '', `<i>${RESEARCH_SUFFIX}</i>`].filter(Boolean).join('\n');
   }
   const style = TYPE_STYLE[event.type];
   const severity = event.severity ? SEVERITY_TAG[event.severity] : '';
@@ -292,7 +292,7 @@ export function buildTelegramTextForEvent(
   const fixed = [head, title, framingLine, meter, why, footer, action, suffix].filter(Boolean);
   const fixedLength = fixed.reduce((sum, block) => sum + block.length + 2, 0);
   const bodyBudget = TELEGRAM_MESSAGE_LIMIT - fixedLength;
-  const rawBody = event.body.trim();
+  const rawBody = suffix ? withoutResearchLine(event.body) : event.body.trim();
   const body = bodyBudget > 16 && rawBody ? escapeHtml(clamp(rawBody, bodyBudget)) : '';
 
   const blocks = [
