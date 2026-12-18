@@ -1,6 +1,7 @@
 import {
   ArrowUpDown,
   Bell,
+  BellRing,
   BookOpen,
   Briefcase,
   CalendarDays,
@@ -41,6 +42,7 @@ export const HOME_WIDGET_TILES: Record<string, [LucideIcon, TileGroup]> = {
   'evening-briefing': [Sunrise, 'research'],
   themes: [Layers, 'discover'],
   book: [Briefcase, 'desk'],
+  'needs-you': [BellRing, 'desk'],
   watching: [Eye, 'desk'],
   'coming-up': [CalendarDays, 'desk'],
   alerts: [Bell, 'desk'],

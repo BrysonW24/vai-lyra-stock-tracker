@@ -5,6 +5,7 @@ import { DailyBriefCard } from '@/components/DailyBriefCard';
 import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
+import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { HomeEveningBriefing } from '@/components/simple/SimpleEveningBriefing';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
@@ -171,6 +172,25 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const sections: CommandSectionNode[] = [
     { id: 'markets-tape', node: <MarketContextStrip data={marketContext} /> },
     calmWidget('book'),
+    {
+      id: 'needs-you',
+      node: (
+        <>
+          {constraints && baseCurrency === null && <CurrencyNotSet holdings={data.portfolio} />}
+          <SimpleNeedsYou
+            mode={data.mode}
+            unavailable={data.unavailable}
+            holdings={data.portfolio}
+            watchlist={data.watchlist}
+            watchedSymbols={data.watchlist.map((row) => row.symbol)}
+            signals={data.signals}
+            riskComfort={constraints?.riskComfort ?? null}
+            maxPositionPct={constraints?.maxPositionSizePct ?? null}
+            nowIso={new Date().toISOString()}
+          />
+        </>
+      ),
+    },
     calmWidget('watching'),
     // A public scan may be available even when the reader has no account.
     { id: 'telegram', node: user && !soloMode ? <TelegramOffer connected={account.telegramConnected} summary={account.telegramSummary} /> : null },

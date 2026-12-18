@@ -150,35 +150,44 @@ function levelsLine(input: TodayInput): TodayLine {
   };
 }
 
-/** Levels and limits that have been reached. */
-export function reachedFacts(input: TodayInput): string[] {
+/** One level or limit that has been reached, with the name it is about. */
+export interface ReachedItem {
+  symbol: string;
+  text: string;
+}
+
+/** Levels and limits that have been reached, one per name. */
+export function reachedItems(input: TodayInput): ReachedItem[] {
   const t = thresholdsForRisk(input.riskComfort, input.maxPositionPct);
   const levels = input.watchlist
     .filter((w) => !w.levelUnchecked && w.targetBuyZone != null && current(w.priceAsOf, input.now) && Number.isFinite(w.currentPrice) && w.currentPrice <= w.targetBuyZone)
     .map((w) => {
       const cur = tradeCurrency(w.symbol);
-      return `${w.symbol} is ${formatCurrency(w.currentPrice, cur)}, at or below the ${formatCurrency(w.targetBuyZone as number, cur)} level you set.`;
+      return { symbol: w.symbol, text: `${w.symbol} is ${formatCurrency(w.currentPrice, cur)}, at or below the ${formatCurrency(w.targetBuyZone as number, cur)} level you set.` };
     });
-  const holdings = input.holdings.flatMap((h) => {
-    if (h.riskState === 'invalidated') return [`${h.symbol}: the setup Lyra scored has broken.`];
+  const holdings = input.holdings.flatMap((h): ReachedItem[] => {
+    if (h.riskState === 'invalidated') return [{ symbol: h.symbol, text: `${h.symbol}: the setup Lyra scored has broken.` }];
     if (h.unrealisedPnlPercent <= t.cutLossPct) {
-      return [`${h.symbol} is ${formatSignedPercent(h.unrealisedPnlPercent)} against cost, past the ${t.cutLossPct}% loss line.`];
+      return [{ symbol: h.symbol, text: `${h.symbol} is ${formatSignedPercent(h.unrealisedPnlPercent)} against cost, past the ${t.cutLossPct}% loss line.` }];
     }
     // The same risk read the block underneath shows, so the two never disagree.
-    if (h.riskState === 'elevated_risk') return [`${h.symbol}: Lyra reads rising risk.`];
+    if (h.riskState === 'elevated_risk') return [{ symbol: h.symbol, text: `${h.symbol}: Lyra reads rising risk.` }];
     if (h.portfolioWeight > t.maxPositionPct) {
       const whose = input.maxPositionPct ? 'your' : 'the default';
-      return [`${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.`];
+      return [{ symbol: h.symbol, text: `${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.` }];
     }
     return [];
   });
   return [...levels, ...holdings];
 }
 
-function needsLine(input: TodayInput, at: Date | null): TodayLine {
-  const base = { id: 'needs' as const, label: 'Needs you', href: '/portfolio' };
-  if (input.holdings.length === 0 && input.watchedSymbols.length === 0) return { ...base, text: 'Nothing to check yet.', href: '/watchlist' };
+/** Levels and limits that have been reached. */
+export function reachedFacts(input: TodayInput): string[] {
+  return reachedItems(input).map((item) => item.text);
+}
 
+/** What the figures leave out, said once: the same sentence on /today and on Home's Needs you card. */
+function needsNote(input: TodayInput, at: Date | null): string | undefined {
   const unread = input.mode !== 'demo' && [...input.holdings, ...input.watchlist].some((row) => !current(row.priceAsOf, input.now));
   // Weights are unknown across two currencies, so the size limit was never checked.
   const mixed = new Set(input.holdings.filter(isPriced).map((h) => tradeCurrency(h.symbol, h.currency))).size > 1;
@@ -188,7 +197,26 @@ function needsLine(input: TodayInput, at: Date | null): TodayLine {
     unread ? (at ? `Some prices are missing or older than ${shortDate(sydneyDate(new Date(input.now.getTime() - STALE_DAYS * 86_400_000)))}` : 'No dated prices for your names') : null,
     input.watchlist.some((row) => row.levelUnchecked) ? 'Some saved levels could not be checked against share splits' : null,
   ].filter(Boolean);
-  const note = gaps.length ? gaps.join('. ') : undefined;
+  return gaps.length ? gaps.join('. ') : undefined;
+}
+
+/**
+ * Home's "Needs you" card: the facts /today lists first, from the same function, plus the closest saved level
+ * and what the figures leave out. `empty` is true when the reader has no names at all.
+ */
+export function buildNeedsYou(input: TodayInput): { items: ReachedItem[]; closestLevel: string | null; note?: string; empty: boolean } {
+  const empty = input.holdings.length === 0 && input.watchedSymbols.length === 0;
+  if (empty || input.unavailable) return { items: [], closestLevel: null, empty };
+  const closest = levelsLine(input);
+  const comparable = input.watchlist.length > 0 && closest.note !== undefined;
+  return { items: reachedItems(input), closestLevel: comparable ? closest.text : null, note: needsNote(input, figuresAt(input)), empty };
+}
+
+function needsLine(input: TodayInput, at: Date | null): TodayLine {
+  const base = { id: 'needs' as const, label: 'Needs you', href: '/portfolio' };
+  if (input.holdings.length === 0 && input.watchedSymbols.length === 0) return { ...base, text: 'Nothing to check yet.', href: '/watchlist' };
+
+  const note = needsNote(input, at);
   const facts = reachedFacts(input);
   if (facts.length === 0) {
     // "Nothing" is only claimed when every figure behind it is there and current.

@@ -13,6 +13,7 @@ import { SimpleGoal } from '@/components/simple/SimpleGoal';
 import { SimpleHoldings } from '@/components/simple/SimpleHoldings';
 import { SimpleScores } from '@/components/simple/SimpleScores';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
+import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
 import { SimpleNearLevels } from '@/components/simple/SimpleNearLevels';
 import {
   loadLocalHoldings,
@@ -154,7 +155,28 @@ export function SoloCommandLayout({
     return row ?? { symbol: item.symbol };
   });
 
+  // "Today" for the Needs you card: the clock when this layout mounted (the page is reloaded to move on a day), never read during render.
+  const [nowIso] = useState(() => new Date().toISOString());
+  const needsReading = !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired));
+
   const replacements = new Map<string, ReactNode>([
+    [
+      'needs-you',
+      <div key="solo-needs" className="space-y-3">
+        {bookRead && !baseCurrency && <CurrencyNotSet holdings={holdings} />}
+        <SimpleNeedsYou
+          mode="solo"
+          reading={needsReading}
+          holdings={holdings}
+          watchlist={watchRows}
+          watchedSymbols={localWatchlist.map((item) => item.symbol)}
+          signals={sourceData.signals}
+          riskComfort={summary?.riskComfort ?? null}
+          maxPositionPct={capital?.maxPositionSizePct ?? null}
+          nowIso={nowIso}
+        />
+      </div>,
+    ],
     [
       'goal-cockpit',
       !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired)) ? (
