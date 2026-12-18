@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
-import { Action, ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
+import { SourceLine } from '@/components/ScreenKit';
+import { TrackLessons } from '@/components/education/LearnProgressViews';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { getDashboardData } from '@/lib/data';
-import { getTrack, lessonHref } from '@/lib/lessons';
+import { getTrack } from '@/lib/lessons';
 
 type Props = { params: Promise<{ track: string }> };
 
@@ -12,7 +13,7 @@ export async function generateMetadata({ params }: Props) {
   return { title: track ? track.title : 'Track not found' };
 }
 
-/** One track open (learn-home.html): what it is for, its lessons in order, and the way into the first. */
+/** One track open (learn-home.html): what it is for, its lessons in order with Done and Next, and the way in. */
 export default async function TrackPage({ params }: Props) {
   const track = getTrack((await params).track);
   if (!track) notFound();
@@ -23,14 +24,7 @@ export default async function TrackPage({ params }: Props) {
       <div className="mx-auto max-w-xl space-y-3 pb-28 xl:pb-6">
         <PageHeader title={track.title} sub={`Track · ${count} ${count === 1 ? 'lesson' : 'lessons'}`} backHref="/education" />
         <p className="text-sub text-ink-2">{track.about}</p>
-        <ListCard label="Lessons">
-          {track.lessons.map((lesson, index) => (
-            <PlainRow key={lesson.title} name={`${index + 1}. ${lesson.title}`} second={`About ${lesson.minutes} minutes`} href={lessonHref(track.id, index + 1)} chevron />
-          ))}
-        </ListCard>
-        <Action block href={lessonHref(track.id, 1)}>
-          Start lesson 1
-        </Action>
+        <TrackLessons track={track} />
         <SourceLine words="Lessons teach how to think; Lyra never says buy or sell." />
       </div>
     </AppShell>

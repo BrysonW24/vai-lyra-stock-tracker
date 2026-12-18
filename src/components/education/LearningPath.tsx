@@ -5,10 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, GraduationCap } from 'lucide-react';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
-import { lessonHref } from '@/lib/lessons';
+import { getTrack, lessonHref } from '@/lib/lessons';
+import { nextLesson } from '@/lib/learn-progress';
+import { useLearnProgress } from '@/components/education/LearnProgressViews';
 
 /** The track the beginner path's steps became (learn-home.html: "Lyra itself"). */
-const BEGINNER_TRACK = 'lyra-itself';
+const BEGINNER_TITLE = getTrack('lyra-itself')?.title ?? 'Lyra itself';
 
 type Level = 'beginner' | 'intermediate' | 'advanced';
 
@@ -218,6 +220,9 @@ export function LearningPath() {
 
   const path = PATH[active];
   const first = path.topics[0];
+  const progress = useLearnProgress();
+  // Before this device's progress is read, today's lesson is lesson 1 of the first track.
+  const today = progress ? nextLesson(progress) : { track: getTrack('lyra-itself')!, n: 1 };
   const start = () => {
     setOpenTopic(first.t);
     lesson.current?.focus({ preventScroll: true });
@@ -226,17 +231,33 @@ export function LearningPath() {
 
   return (
     <section className="terminal-panel rounded-panel p-4">
-      {first && !showWalkthrough && !openTopic && (
+      {first && !showWalkthrough && !openTopic && active === 'beginner' && (
+        // The beginner path's six steps are the six lessons of Lyra itself: today's lesson is the next
+        // one not finished on this device (lesson 1 on a first visit).
+        <div className="mb-4 border-b border-line pb-4">
+          {today ? (
+            <>
+              <p className="text-xs font-semibold text-blue-info">Today · {today.track.title} · lesson {today.n} of {today.track.lessons.length}</p>
+              <p className="mt-1 text-xl font-semibold leading-tight text-ink">{today.track.lessons[today.n - 1]!.title}</p>
+              <p className="mb-3 mt-1 text-sub text-ink-2">About {today.track.lessons[today.n - 1]!.minutes} minutes</p>
+              <Action block href={lessonHref(today.track.id, today.n)}>{today.n === 1 ? 'Start the first lesson' : `Start lesson ${today.n}`}</Action>
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-semibold text-blue-info">{BEGINNER_TITLE}</p>
+              <p className="mt-1 text-xl font-semibold leading-tight text-ink">Every lesson so far is done.</p>
+              <p className="mb-3 mt-1 text-sub text-ink-2">New lessons join as they are written.</p>
+              <Action block href="/education/progress">See your progress</Action>
+            </>
+          )}
+        </div>
+      )}
+      {first && !showWalkthrough && !openTopic && active !== 'beginner' && (
         <div className="mb-4 border-b border-line pb-4">
           <p className="text-xs font-semibold text-blue-info">{LEVELS.find((l) => l.key === active)?.label} · Lesson 1 of {path.topics.length}</p>
           <p className="mt-1 text-xl font-semibold leading-tight text-ink">{first.t}</p>
           <p className="mb-3 mt-1 text-sub text-ink-2">{first.summary}</p>
-          {/* The beginner path's six steps are the six lessons of Lyra itself: Start opens the first. */}
-          {active === 'beginner' ? (
-            <Action block href={lessonHref(BEGINNER_TRACK, 1)}>Start the first lesson</Action>
-          ) : (
-            <Action block onClick={start}>Start the first lesson</Action>
-          )}
+          <Action block onClick={start}>Start the first lesson</Action>
         </div>
       )}
       <div className="flex items-center gap-2">

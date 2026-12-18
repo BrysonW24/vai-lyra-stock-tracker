@@ -7,7 +7,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -29,6 +29,7 @@ import { getModule } from '@/lib/education';
 import { LESSON_COUNT, TRACKS, getLesson } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
+beforeEach(installMemoryStorage);
 afterEach(cleanup);
 
 const track = TRACKS[0]!;
@@ -70,13 +71,14 @@ describe('a lesson', () => {
     expect(screen.getByRole('heading', { name: 'Lesson done' })).toBeTruthy();
   });
 
-  it('ends on the win, with where the reader is on the track and the next lesson', () => {
+  it('ends on the win, with how much of the track this device has done and the next lesson', () => {
     play(3);
     next();
     next();
     next();
     expect(screen.getByText('You can read RSI: where it is, and which way it is turning.')).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: 'Lyra itself' }).getAttribute('aria-valuetext')).toBe('3 of 6');
+    // A fresh device: this is the first lesson done in the track.
+    expect(screen.getByRole('progressbar', { name: 'Lyra itself' }).getAttribute('aria-valuetext')).toBe('1 of 6');
     expect(screen.getByRole('link', { name: 'Next: MACD in plain words' }).getAttribute('href')).toBe('/education/lesson/lyra-itself/4');
     expect(screen.getByRole('link', { name: 'More on RSI' }).getAttribute('href')).toBe('/education/topics/rsi');
     expect(screen.getByRole('link', { name: 'Back to Learn' }).getAttribute('href')).toBe('/education');
