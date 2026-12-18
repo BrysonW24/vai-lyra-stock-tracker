@@ -671,6 +671,14 @@ Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6
                            live/mixed/sample provenance) -> ingestion proof surfaces
 ```
 
+hand-kept release dates:  the "Next figures" line on /economy tiles (src/lib/economy/release-dates.ts)
+                           RBA board decision days + ABS CPI / labour force / WPI / national accounts
+                           days, typed from the published calendars (no feed); a tile shows nothing
+                           before the day the calendar was read or after the last month read.
+                           QUARTERLY RE-CHECK: re-read abs.gov.au/release-calendar/future-releases
+                           (six months ahead) and the RBA board schedule, extend ABS_RELEASE_DAYS and
+                           ABS_HELD_FROM/TO; release-dates.test.ts goes red 21 days before either runs out
+
 What closes it: the yearly review (loop 3) reads the January snapshot a year later - the
 longest-memory read in the system, and the reason `market_context_snapshots` keeps 372 days.
 
@@ -690,6 +698,8 @@ page via Telegram/Slack. `FINNHUB_API_KEY` unset = the three skip with a notice 
 passes (free key, so setting it is upside). With a key, a refused call is an error, never an
 empty result. No live run with a key has happened yet: check the first one by hand.
 Weekdays, `investor-filings.yml` reads each tracked manager's newest 13F-HR from SEC EDGAR into `investor_filings` (the Investor Radar page); with no new filing it reads only the submission lists. Tickers come from OpenFIGI by CUSIP; a name with none is shown by name.
+
+Nightly, `filing-summaries.yml` reads the newest SEC filings of the companies the scanner covers (the forms /filings lists) and writes a short summary of each new one into `filing_summaries`: at most 12 a night, none older than 7 days, no backfill. Open models only. Each line carries the verbatim passage it came from; a line is kept only when that passage is in the filing, its numbers are in the passage, it is not advice, and a second model (a different one whenever the chain has two; the row says when it was not) supports it. Fewer than two lines left means no row, and the filing keeps its EDGAR link.
 Weekly (Sunday evening UTC), `reference-stocks.yml` profiles a batch of Finnhub names into `reference_stocks` (the type-ahead list, with market cap and website domain); the type-ahead reads it through `/api/reference/stocks`. If Finnhub refuses an exchange's list the run names it, carries on with the others and takes the ASX from the ASX's own listed-companies file (name and code only); it fails only when no exchange answered.
 Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer and no reader.
 /fundamentals does not use them: the web server reads each scanned name's latest annual figures from
@@ -941,6 +951,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
 | `rba-decision-alert.yml` | 6 |  |
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
+| `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/notifications/briefings` | 3g | Opted-in Telegram briefs at 08, 12 and 18 Sydney, with one retry before a slot is claimed. |
@@ -1009,6 +1020,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet. Kinds: index and chip moves, a scanned name's one-day move (8%) or first close 15% under its 20-session high, and the day before a rate decision, earnings or ex-dividend (migration 097 widens the kind check; only the shared scanned universe, never a name a reader added) |
 | `gov_awards` | 7 | the daily 13:00 UTC cron `/api/ingestion/gov-awards` keeps the live USAspending awards it read, each with its award-record link; open half-loop: the Government page still reads the live fetch, not this table |
 | `investor_filings` | 7 | `investor-filings.yml` reads each tracked manager's newest SEC 13F-HR (share lines apart from options, real filing date); the Investor Radar page reads it, keeping the hand-typed list, labelled, for a manager with no stored filing |
+| `filing_summaries` | 7 | `filing-summaries.yml` writes a short summary of each new SEC filing from the scanned companies (open models; each line carries the verbatim passage it came from, kept only if the passage is in the filing and a judge supports it); the opened filing on /filings reads it, and a filing with no row links to EDGAR |
 | `reference_stocks` | 7 | weekly: `reference-stocks.yml` profiles a batch of Finnhub names (oldest first), rows are rewritten in place; read by `/api/reference/stocks` for the type-ahead (bundled seed until migration 089 is applied); logos and size sorting read it next |
 | `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
 | `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |

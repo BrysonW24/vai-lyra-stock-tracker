@@ -1,12 +1,13 @@
 'use client';
 
-import { BarChart3 } from 'lucide-react';
+import Link from 'next/link';
+import { BarChart3, ChevronRight } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import { Notice } from '@/components/ScreenKit';
 import { DataLabel } from '@/components/phone/DataLabel';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { derivePrimeSetups } from '@/lib/prime-setups';
-import { isKnown } from '@/lib/score-words';
+import { scoreBandEdge, scoreBandOf, type ScoreBand } from '@/lib/score-bands';
 import { scanFreshness } from '@/lib/scan-freshness';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { useRelativeTime } from '@/lib/use-relative-time';
@@ -14,30 +15,38 @@ import { useRelativeTime } from '@/lib/use-relative-time';
 /** How the names fall into bands. The edges are the engine's own thresholds, never typed here. */
 export function scoreBands(data: DashboardData) {
   const { alert, watchlist } = data.thresholds;
-  let strong = 0;
-  let watch = 0;
-  let below = 0;
+  const counts: Record<ScoreBand, number> = { strong: 0, watch: 0, below: 0 };
   let unscored = 0;
   for (const signal of data.signals) {
-    if (!isKnown(signal.score)) unscored += 1;
-    else if (signal.score >= alert) strong += 1;
-    else if (signal.score >= watchlist) watch += 1;
-    else below += 1;
+    // The same rule the radar's band filter uses (lib/score-bands.ts), so a count opens a list of that length.
+    const band = scoreBandOf(signal.score, { alert, watchlist });
+    if (band) counts[band] += 1;
+    else unscored += 1;
   }
+  const { strong, watch, below } = counts;
   const closingIn = derivePrimeSetups(data.signals).closingInTotal;
   const atRisk = data.signals.filter((signal) => signal.status === 'invalidated' || signal.status === 'weakening').length;
   return { strong, watch, below, unscored, closingIn, atRisk, edges: { alert, watchlist } };
 }
 
-function Band({ label, edge, value }: { label: string; edge: string; value: number }) {
+/** A band row opens the radar showing only that band's names (home-widgets-extras.html). */
+function Band({ band, label, edge, value }: { band: ScoreBand; label: string; edge: string; value: number }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
+    <Link
+      href={`/radar?band=${band}`}
+      prefetch={false}
+      aria-label={`${label}, ${edge}: ${value} ${value === 1 ? 'name' : 'names'}. Open them on the radar`}
+      className="flex min-h-11 items-center justify-between gap-3 border-b border-line py-1.5 transition last:border-b-0 hover:bg-panel"
+    >
       <div className="min-w-0">
         <p className="text-sm font-semibold text-ink">{label}</p>
         <p className="text-xs text-ink-3">{edge}</p>
       </div>
-      <p className="shrink-0 font-mono text-figure font-bold tabular-nums text-ink">{value}</p>
-    </div>
+      <span className="flex shrink-0 items-center gap-1">
+        <span className="font-mono text-figure font-bold tabular-nums text-ink">{value}</span>
+        <ChevronRight size={14} aria-hidden className="text-ink-3" />
+      </span>
+    </Link>
   );
 }
 
@@ -81,9 +90,9 @@ export function SimpleScores({ data }: { data: DashboardData }) {
   const sample = data.signals.some((signal) => signal.sample);
   return frame(
     <div>
-      <Band label="Strong" edge={`${bands.edges.alert} and over`} value={bands.strong} />
-      <Band label="Watch" edge={`${bands.edges.watchlist} to ${bands.edges.alert - 1}`} value={bands.watch} />
-      <Band label="Below" edge={`Under ${bands.edges.watchlist}`} value={bands.below} />
+      <Band band="strong" label="Strong" edge={scoreBandEdge('strong', bands.edges)} value={bands.strong} />
+      <Band band="watch" label="Watch" edge={scoreBandEdge('watch', bands.edges)} value={bands.watch} />
+      <Band band="below" label="Below" edge={scoreBandEdge('below', bands.edges)} value={bands.below} />
       {bands.unscored > 0 && (
         <p className="py-1.5 text-xs text-ink-3" data-unscored>
           {bands.unscored} {bands.unscored === 1 ? 'name has' : 'names have'} no score yet, so {bands.unscored === 1 ? 'it is' : 'they are'} not in a band.
