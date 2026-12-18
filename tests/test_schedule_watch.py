@@ -71,10 +71,16 @@ class _Query:
         return SimpleNamespace(data=self.rows)
 
 
-def _run(monkeypatch, rows):
+def _run(monkeypatch, rows, *, briefings=None, events=(), now=NOW):
+    """rows: stock_scanner_runs. briefings: a reader on briefings_only when truthy. events: sent edition keys."""
+    tables = {
+        "stock_scanner_runs": rows,
+        "user_alert_preferences": [{"user_id": "user-1"}] if briefings else [],
+        "notification_events": [{"dedupe_key": key} for key in events],
+    }
     monkeypatch.setattr(sw, "load_settings", lambda: SimpleNamespace())
-    monkeypatch.setattr(sw, "SupabaseRepository", lambda _s: SimpleNamespace(client=SimpleNamespace(table=lambda _n: _Query(rows))))
-    return sw.run(now=NOW)
+    monkeypatch.setattr(sw, "SupabaseRepository", lambda _s: SimpleNamespace(client=SimpleNamespace(table=lambda n: _Query(tables[n]))))
+    return sw.run(now=now)
 
 
 def test_run_fails_with_a_clear_line_when_the_scheduler_did_not_fire(monkeypatch, caplog):
@@ -97,3 +103,53 @@ def test_the_overdue_line_gives_the_founder_sydney_time_with_utc_in_brackets():
     from workers.stock_scanner.schedule_watch import _sydney
 
     assert _sydney(datetime(2026, 7, 29, 21, 41, tzinfo=timezone.utc)) == "Thu 30 Jul 07:41 Sydney"
+
+
+# Scheduled briefings (18 Dec): the guide's chat moved to three Sydney editions a day, sent by a Vercel cron
+# and recorded as notification_events rows. Saturday 19 Dec 09:10 Sydney is the nightly check's time.
+CHECK = datetime(2026, 12, 18, 22, 10, tzinfo=timezone.utc)
+ALL_THREE = {"sydney-read/2026-12-19/morning", "sydney-read/2026-12-18/evening", "sydney-read/2026-12-18/noon"}
+
+
+def test_the_watched_briefing_slots_are_the_last_three_past_their_grace():
+    assert [key for key, _ in sw.briefing_slots(CHECK)] == [
+        "sydney-read/2026-12-19/morning",
+        "sydney-read/2026-12-18/evening",
+        "sydney-read/2026-12-18/noon",
+    ]
+
+
+def test_all_three_briefing_slots_present_is_green():
+    assert sw.missing_briefings(ALL_THREE, CHECK) == []
+
+
+def test_one_briefing_slot_missing_past_its_grace_is_red():
+    lines = sw.missing_briefings(ALL_THREE - {"sydney-read/2026-12-18/noon"}, CHECK)
+    assert lines == ["scheduled briefing: no noon edition recorded for Fri 18 Dec 12:00 Sydney"]
+
+
+def test_a_briefing_slot_not_yet_due_is_not_watched():
+    # 08:30 Sydney: this morning's edition is inside its grace, so only yesterday's three are judged.
+    early = datetime(2026, 12, 18, 21, 30, tzinfo=timezone.utc)
+    assert "sydney-read/2026-12-19/morning" not in {key for key, _ in sw.briefing_slots(early)}
+    yesterday = {"sydney-read/2026-12-18/evening", "sydney-read/2026-12-18/noon", "sydney-read/2026-12-18/morning"}
+    assert sw.missing_briefings(yesterday, early) == []
+
+
+def test_a_briefing_that_really_stops_fails_the_run(monkeypatch, caplog):
+    rows = [
+        {"job_name": "hourly_stock_scanner", "started_at": (CHECK - timedelta(hours=1)).isoformat()},
+        {"job_name": "morning_guide", "started_at": (CHECK - timedelta(minutes=25)).isoformat()},  # its skipped row
+    ]
+    assert _run(monkeypatch, rows, briefings=True, events=ALL_THREE, now=CHECK) == 0
+    with caplog.at_level("ERROR"):
+        assert _run(monkeypatch, rows, briefings=True, events=(), now=CHECK) == 1
+    assert caplog.text.count("scheduled briefing: no ") == 3
+
+
+def test_briefings_are_not_watched_when_no_reader_is_on_them(monkeypatch):
+    rows = [
+        {"job_name": "hourly_stock_scanner", "started_at": (CHECK - timedelta(hours=1)).isoformat()},
+        {"job_name": "morning_guide", "started_at": (CHECK - timedelta(minutes=25)).isoformat()},
+    ]
+    assert _run(monkeypatch, rows, briefings=False, events=(), now=CHECK) == 0
