@@ -46,3 +46,19 @@ it('shows missing figures without substituting zero and retires expired edition 
   expect(screen.queryByText(/Released 9 Dec/)).toBeNull();
   expect(screen.getByRole('button', { name: /GDP growth/ }).textContent).toContain('+0.4% in the quarter');
 });
+
+it('names the next figures on the cash rate tile and in its opened detail, and on no tile without a held schedule', () => {
+  const read = readEconomy(JUNE_2026);
+  render(<EconomyReport read={read} today="2026-12-18" />);
+  const tile = (name: string) => [...document.querySelectorAll('button[aria-haspopup="dialog"]')].find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
+  expect(tile('Cash rate').textContent).toContain('Next decision 9 Feb 2027');
+  fireEvent.click(tile('Cash rate'));
+  const dialog = document.querySelector('[role=dialog]')!;
+  const next = [...dialog.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Next figures'));
+  expect(next?.textContent).toContain('RBA · 9 Feb 2027');
+  expect(next?.querySelector('a')?.getAttribute('href')).toBe('https://www.rba.gov.au/schedules-events/board-meeting-schedules.html');
+  cleanup();
+  render(<EconomyReport read={read} today="2026-12-18" />);
+  fireEvent.click(tile('Inflation'));
+  expect(document.querySelector('[role=dialog]')?.textContent).not.toContain('Next figures');
+});
