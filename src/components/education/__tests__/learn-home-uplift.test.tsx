@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 /**
- * Learn on the kit (UI uplift, 17 Dec; learn-home.html): today's lesson first, then the glossary and the
- * topics as rows that open in place. Nothing a reader could reach before is lost: a topic link still
- * lands on its topic, and the walkthrough's glossary link still opens the glossary.
+ * Learn on the kit (UI uplift, 17 Dec; learn-home.html): today's lesson first, then the Glossary and All
+ * topics as rows to their own pages (learn-glossary.html, learn-topic.html). Nothing a reader could reach
+ * before is lost: an older topic link goes to its topic's page, and an older #glossary link goes to the
+ * glossary.
  */
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let params = new URLSearchParams();
+const replace = vi.fn();
+const redirect = vi.fn((to: string) => {
+  throw new Error(`redirect ${to}`);
+});
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  redirect: (to: string) => redirect(to),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace, back: vi.fn() }),
   usePathname: () => '/education',
   useSearchParams: () => params,
 }));
@@ -18,12 +24,15 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined })
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
 import EducationPage from '@/app/education/page';
+import { OpenOnHash } from '@/components/education/OpenOnHash';
 import { EDUCATION_MODULES } from '@/lib/education';
 
 afterEach(() => {
   cleanup();
   params = new URLSearchParams();
   window.location.hash = '';
+  redirect.mockClear();
+  replace.mockClear();
 });
 
 async function open(search: Record<string, string> = {}) {
@@ -31,49 +40,45 @@ async function open(search: Record<string, string> = {}) {
   return render(<>{await EducationPage({ searchParams: Promise.resolve(search) })}</>);
 }
 
-const rowNamed = (name: string) => screen.getByText(name).closest('details') as HTMLDetailsElement;
-
 describe('/education', () => {
-  it('opens on the lesson, with the glossary and the topics as closed rows that say what they hold', async () => {
+  it('opens on the lesson, with the Glossary and All topics as rows to their own pages', async () => {
     await open();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
     const lookUp = screen.getByRole('region', { name: 'Look something up' });
-    expect(within(lookUp).getByText('4 terms')).toBeTruthy();
-    expect(within(lookUp).getByText(`${EDUCATION_MODULES.length} topics`, { selector: 'summary span span' })).toBeTruthy();
-    expect(rowNamed('Glossary').open).toBe(false);
-    expect(rowNamed('All topics').open).toBe(false);
-    // Closed is not gone: the glossary and every topic are still on the page.
-    expect(screen.getByRole('region', { name: 'Lyra glossary' })).toBeTruthy();
-    expect(screen.getByPlaceholderText('Search topics...')).toBeTruthy();
+    const glossary = within(lookUp).getByRole('link', { name: /Glossary/ });
+    expect(glossary.getAttribute('href')).toBe('/education/glossary');
+    expect(glossary.textContent).toContain('4 terms');
+    const topics = within(lookUp).getByRole('link', { name: /All topics/ });
+    expect(topics.getAttribute('href')).toBe('/education/topics');
+    expect(topics.textContent).toContain(`${EDUCATION_MODULES.length} topics`);
   });
 
-  it('opens the topics row on the topic a link names', async () => {
+  it('sends an older link that names a topic to that topic\'s page', async () => {
     const topic = EDUCATION_MODULES[3];
-    await open({ module: topic.id });
-    expect(rowNamed('All topics').open).toBe(true);
-    // The topic opens on its short name; the long form is the label under it.
-    expect(screen.getByRole('heading', { level: 2, name: topic.title.replace(/\s*\(.*\)$/, '') })).toBeTruthy();
-    expect(screen.getByRole('dialog').textContent).toContain(topic.category);
+    await expect(open({ module: topic.id })).rejects.toThrow(`redirect /education/topics/${topic.id}`);
   });
 
-  it('leaves the topics row closed for a name that is not a topic', async () => {
+  it('stays on Learn for a name that is not a topic', async () => {
     await open({ module: 'not-a-topic' });
-    expect(rowNamed('All topics').open).toBe(false);
+    expect(redirect).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
   });
 
-  it('opens the glossary row when the address points at the glossary', async () => {
-    window.location.hash = '#glossary';
+  it('sends an older link to #glossary to the glossary page when followed later, through the router', async () => {
     await open();
-    expect(rowNamed('Glossary').open).toBe(true);
-  });
-
-  it('opens the glossary row when the walkthrough link is followed later', async () => {
-    await open();
-    expect(rowNamed('Glossary').open).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
     act(() => {
       window.location.hash = '#glossary';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(rowNamed('Glossary').open).toBe(true);
+    expect(replace).toHaveBeenCalledWith('/education/glossary');
+  });
+
+  it('replaces the address outright when the page opens on #glossary', () => {
+    const replaceOnLoad = vi.fn();
+    window.location.hash = '#glossary';
+    render(<OpenOnHash id="glossary" href="/education/glossary" replaceOnLoad={replaceOnLoad} />);
+    expect(replaceOnLoad).toHaveBeenCalledWith('/education/glossary');
+    expect(replace).not.toHaveBeenCalled();
   });
 });

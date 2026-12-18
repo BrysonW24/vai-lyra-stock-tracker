@@ -65,13 +65,14 @@ FIELDS = (
 )
 
 # The jobs that call models, by the module `python -m` runs, and the component each one is. The
-# first three are the switch file's ids (src/lib/ai/ai-components.json).
+# first three, and filing_summary, are the switch file's ids (src/lib/ai/ai-components.json).
 COMPONENTS = {
     "free_daily_read": "daily_read",
     "free_evening_briefing": "evening_briefing",
     "open_content_judge": "content_review",
     "model_bakeoff": "bakeoff",
     "free_evals": "evals",
+    "filing_summary": "filing_summary",
 }
 
 _summary_started = False

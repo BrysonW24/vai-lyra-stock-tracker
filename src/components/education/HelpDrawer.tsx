@@ -37,7 +37,7 @@ const DEFAULT_FOOTNOTE = ['Lyra shows structure and evidence, never a buy or sel
 /**
  * Reusable "?" glossary for an analytical space (help-drawer-kit-look-v1.html): a small info button opens the kit
  * sheet, from the bottom on a phone and down the right edge from 768px up with the page still in view. It defines
- * the space's jargon, with a per-term "Learn more" link into /education?module=<id> wherever a lesson exists.
+ * the space's jargon, with a per-term "Learn more" link into /education/topics/<id> wherever a lesson exists.
  * Escape closes it and focus goes back to the "?" that opened it. The title is the only "what the terms mean" line.
  */
 export function HelpDrawer({ title, subtitle, intro, terms, footnote, ariaLabel }: HelpDrawerProps) {

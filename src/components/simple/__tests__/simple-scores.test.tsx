@@ -30,7 +30,7 @@ describe('the bands', () => {
     expect(scoreBands(d)).toMatchObject({ strong: 1, watch: 2, below: 1, unscored: 0, edges: { alert: 80, watchlist: 50 } });
     render(<SimpleScores data={d} />);
     expect(screen.getByText('80 and over')).toBeTruthy();
-    expect(screen.getByText('50 to 79')).toBeTruthy();
+    expect(screen.getByText('50 to under 80')).toBeTruthy();
     expect(screen.getByText('Under 50')).toBeTruthy();
   });
 
