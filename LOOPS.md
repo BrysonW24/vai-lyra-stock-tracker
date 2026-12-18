@@ -498,6 +498,29 @@ Telegram account whose message time is due, once per chat, slot and date. A chat
 circle. What closes it: each send is kept in the person's message history and counted in the messaging
 ledger (`market_read`); a failed send is given back to the next ring; the off button is on every read.
 
+**The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
+`src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,
+8, 21 and 22 UTC, which covers both halves of daylight saving. The app sends at 8:00am (morning), at 12:00pm
+on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15 minutes of each hour.
+
+```
+  world board + scan (latest bar and the previous session's last bar) + the reader's holdings
+  and watchlist + market_events + company_events + market_calendar_events + ipos + gov_awards
+  + 13F and 8-K filings + news_items + RBA and ABS dates kept in code
+        |
+        v
+  composeRead (code only, no model): worth a look -> markets -> movers, small caps, under US$5,
+  how Australia compares -> your names, setups, deals, government spending, IPOs, coming up, news
+        |   a section with nothing to say is left out; each message under 3,800 characters
+        v
+  one notification_events row (the claim, keys shown) -> 1 or 2 Telegram messages -> one delivery row
+```
+
+What closes it: the event's `editionKeys` are read back for seven days, so a later read does not repeat an
+article, filing, award, event or "worth a look" pick. The message history shows the read. A part that fails
+stops the rest and keeps the claim, so nothing is sent twice. Open: the cash rate and the other Australian
+economy figures, and the cross-market indicator layer, are not stored yet, so the reads leave them out.
+
 ### 3h. The free evening briefing - the open feeds, pages the job opened itself, no database
 
 The paid briefing (3c) needs a paid model and the database. This is the evening briefing without
@@ -954,7 +977,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
-| `vercel:/api/notifications/briefings` | 3g | Opted-in Telegram briefs at 08, 12 and 18 Sydney, with one retry before a slot is claimed. |
+| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am (up to two messages), midday 12:00pm Monday to Friday, evening 6:00pm Sydney, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
