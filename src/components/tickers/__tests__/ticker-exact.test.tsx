@@ -37,10 +37,10 @@ const read: SignalRow = {
   lastUpdated: '2026-12-14T10:41:00Z',
 };
 // Feeds that answered with nothing for this name: no card of theirs raises an alert of its own.
-const intel = { news: [], newsSource: 'live' as const, events: [], eventsSource: 'live' as const, pageMode: 'supabase' as const };
+const intel = { news: [], newsSource: 'live' as const, pageMode: 'supabase' as const };
 const page = (signal: SignalRow, extra: Partial<React.ComponentProps<typeof TickerDetail>> = {}) =>
   renderToStaticMarkup(
-    <TickerDetail signal={signal} intel={intel} now={NOW} chart={<div data-testid="chart-slot" />} book={<div data-testid="book-slot" />} more={<div data-testid="more-slot" />} {...extra} />,
+    <TickerDetail signal={signal} intel={intel} now={NOW} book={<div data-testid="book-slot" />} {...extra} />,
   );
 const section = (html: string, testId: string) => html.match(new RegExp(`data-testid="${testId}"[^>]*>([\\s\\S]*?)</section>`))?.[1] ?? '';
 
@@ -54,16 +54,17 @@ describe('the ticker page, as its render draws it', () => {
   it('runs who, price, the two buttons, score, your book, then the source line, with the extras below it', () => {
     const html = page(read);
     const at = (needle: string) => html.indexOf(needle);
-    // Save and Share, the chart, news and earnings, outcomes, filings and research stay below the source line
-    // until a "More about" screen is drawn and approved (Lyra-comms ruling, 15 Dec 2026).
-    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-source', 'ticker-save-share', 'chart-slot', 'News &amp; intelligence', 'ticker-more', 'more-slot'].map(at);
+    // Save and Share, the chart, earnings, outcomes, filings and research are on More about (the who row opens it);
+    // news and the setup read stay below the source line.
+    const order = ['ticker-who', 'ticker-price', 'ticker-actions', 'ticker-score', 'book-slot', 'ticker-source', 'News &amp; intelligence', 'ticker-more'].map(at);
     expect(order.every((position) => position > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toMatch(/<h1[^>]*>NVDA<\/h1>/);
     expect(html).toContain('NVIDIA Corporation');
-    // Who is the logo, the symbol and the company: Save sits below the source line.
+    // Who is the logo, the symbol and the company, and it opens More about this name.
     expect(html.slice(at('ticker-who'), at('ticker-price'))).not.toContain('research queue');
-    expect(at('Save to your research queue')).toBeGreaterThan(at('ticker-source'));
+    expect(html).toContain('href="/tickers/NVDA/more"');
+    expect(html).not.toContain('Save to your research queue');
   });
 
   it('prices the name with the day move in dollars and percent, and the session it is from', () => {

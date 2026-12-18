@@ -3,12 +3,9 @@ import { missingLine } from '@/lib/reading-words';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
-import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { ScanDeltaPanel } from '@/components/tickers/ScanDeltaPanel';
-import { SaveButton } from '@/components/research/SaveButton';
-import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { TickerActions } from '@/components/tickers/TickerActions';
@@ -25,7 +22,7 @@ import { MacdFigureSource } from '@/components/MacdFigureSource';
 import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 import { SCORE_TAG, STRONG_LINE, dayChangeLine, figuresShown, macdWord, priceNote, priceText, readNotice, scoreDrivers, scoreRead, scoreText } from '@/lib/ticker-screen';
-import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
+import { changeText, isKnown } from '@/lib/score-words';
 
 /**
  * The ticker page, drawn to its render (mockups/ticker.html, approved 13 Dec 2026): who, the price, the two
@@ -35,16 +32,12 @@ import { changeText, isKnown, NO_SCORE_YET } from '@/lib/score-words';
  */
 interface TickerDetailProps {
   signal: SignalRow;
-  /** The month price chart. It sits below the source line until the render's own chart is built. */
-  chart?: ReactNode;
   /** The reader's holding or watch rule, when there is one. */
   book?: ReactNode;
   /** Live-or-sample news + calendar context, resolved server-side by the page. */
   intel: Omit<TickerIntelProps, 'signal'>;
   /** Whether the name is on the account's watchlist (a list kept on the device is read in the browser). */
   watching?: boolean;
-  /** The page's own panels (company figures, filings, research), after More detail. */
-  more?: ReactNode;
   /** The clock the notes are read against; a test passes a fixed one. */
   now?: Date;
 }
@@ -100,7 +93,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, chart, book, watching = false, more, now }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, book, watching = false, now }: TickerDetailProps) {
   const mode = intel.pageMode;
   const solo = mode === 'solo';
   const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
@@ -169,18 +162,8 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
         </div>
       </div>
 
-      {/* Below the source line until the founder approves a drawn "More about" screen (Lyra-comms ruling,
-          15 Dec 2026): Save and Share, the chart, news and earnings, outcomes, filings and research. The setup
-          read, its lists and More detail stay with them until their own move is ruled. */}
-      <div className="flex flex-wrap items-center gap-2" data-testid="ticker-save-share">
-        <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score ?? undefined} price={signal.close} />
-        <ShareButton
-          title={`${signal.symbol} on Lyra`}
-          text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, ${isKnown(signal.score) ? `score ${signal.score}` : NO_SCORE_YET}`}
-          url={`/tickers/${encodeURIComponent(signal.symbol)}`}
-        />
-      </div>
-      {chart}
+      {/* Save and Share, the chart, the month of prices, earnings, past setups, company figures, insider trades and
+          the research summary are one tap away on More about (the who row above). News and the setup read stay here. */}
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
         <TickerInsightsPanel signal={signal} {...intel} />
@@ -194,8 +177,6 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
           <ExplanationList title="Risk notes" items={signal.explanation.riskNotes} tone="text-negative" />
         </div>
       </section>
-
-      <OutcomeHistoryPanel signalType={signal.signalType} signalStatus={signal.status} />
 
       <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-[28px] [&::-webkit-details-marker]:hidden">
@@ -276,7 +257,6 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
           </div>
         </div>
       </details>
-      {more}
     </section>
   );
 }
