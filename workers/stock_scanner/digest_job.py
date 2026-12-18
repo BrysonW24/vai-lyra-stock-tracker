@@ -25,6 +25,7 @@ from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
+from workers.stock_scanner.morning_guide import long_day
 from workers.stock_scanner.notification_dispatch import (
     dispatch_notification,
     log_dispatch_outcome,
@@ -46,6 +47,23 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository
 LOGGER = get_logger("stock_scanner.digest_job")
 
 TOP_SETUPS_IN_DIGEST = 3
+
+
+def _count(number: int, noun: str) -> str:
+    """"1 alert", "3 alerts": the noun agrees with its number."""
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
+def digest_title(strong_count: int, watch_count: int, window_label: str) -> str:
+    """The digest's title as a sentence, like the other messages' titles: "2 strong setups and 1 to watch today".
+    The message's own label already says it is the digest, so the title does not say it again."""
+    if strong_count and watch_count:
+        return f"{_count(strong_count, 'strong setup')} and {watch_count} to watch {window_label}"
+    if strong_count:
+        return f"{_count(strong_count, 'strong setup')} {window_label}"
+    if watch_count:
+        return f"{_count(watch_count, 'setup')} to watch {window_label}"
+    return f"No active setups {window_label}"
 
 
 def compose_digest(
@@ -72,9 +90,9 @@ def compose_digest(
 
     lines: list[str] = []
     lines.append(
-        f"Scanner {window_label}: {len(latest_signals)} symbols scored, "
-        f"{strong_count} strong setups, {watch_count} watchlist setups, "
-        f"{len(sent_alerts)} alerts sent."
+        f"Scanner {window_label}: {_count(len(latest_signals), 'symbol')} scored, "
+        f"{_count(strong_count, 'strong setup')}, {_count(watch_count, 'watchlist setup')}, "
+        f"{_count(len(sent_alerts), 'alert')} sent."
     )
     if top:
         top_bits = []
@@ -88,11 +106,7 @@ def compose_digest(
         lines.append("No active setups right now - the scan found nothing in the reset band.")
     lines.append("Research, not advice.")
 
-    title = (
-        f"{window_label.capitalize()} digest: {strong_count} strong / {watch_count} watch setups"
-        if setups
-        else f"{window_label.capitalize()} digest: no active setups"
-    )
+    title = digest_title(strong_count, watch_count, window_label)
     payload = {
         "symbols_scored": len(latest_signals),
         "strong_setups": strong_count,
@@ -287,7 +301,8 @@ def send_digests(
                 alert_type=notification_type,
                 title=title,
                 body=body,
-                reason=f"Scheduled {notification_type.replace('_', ' ')} for {day}",
+                # The day in words, as the other scheduled messages write it; the dedupe key keeps the ISO date.
+                reason=f"Scheduled {notification_type.replace('_', ' ')} for {long_day(today)}",
                 payload={**payload, "dedupe_key": f"{notification_type}:{user_id}:{day}"},
                 relevance_score=100,
                 notification_type=notification_type,

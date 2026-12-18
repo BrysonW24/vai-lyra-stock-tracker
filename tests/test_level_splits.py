@@ -64,7 +64,7 @@ def test_a_level_set_before_a_split_is_divided_and_sends_nothing_false() -> None
 def test_an_adjusted_level_says_what_was_typed() -> None:
     [adjusted] = adjust_watchlist_for_splits([item(reference_price=None)], History(), TODAY)
     crossed = reader_level_decisions(overlays(adjusted, 99.0), {"XYZ": 101.0})
-    assert crossed[0].reason == f"XYZ closed the hour at $99.00, below the $100.00 level you set{SPLIT}."
+    assert crossed[0].reason == f"XYZ closed the hour at US$99.00, below the US$100.00 level you set{SPLIT}."
 
 
 def test_a_level_set_after_the_split_is_left_alone() -> None:

@@ -12,6 +12,17 @@ import type { NotificationEvent, NotificationType } from './types';
 
 export const RESEARCH_SUFFIX = 'Research, not advice.';
 
+/**
+ * The body without a closing "Research, not advice." line of its own. A renderer that adds the line
+ * itself uses this, so a body that already ends with it (the daily digest, the periodic reviews, the
+ * follow-ups) says it once, at the foot. Only a whole line is removed; other words on it are kept.
+ */
+export function withoutResearchLine(body: string): string {
+  const lines = body.trim().split('\n');
+  while (lines.length > 0 && lines[lines.length - 1]!.trim() === RESEARCH_SUFFIX) lines.pop();
+  return lines.join('\n').trim();
+}
+
 /** Hard cap - the rendered message is always strictly under 400 characters. */
 export const MAX_MESSAGE_LENGTH = 399;
 
@@ -135,7 +146,8 @@ export function renderNotificationText(event: NotificationEvent): string {
   // +1 newline per fixed line covers the joins, including the body's own join.
   const fixedLength = fixedLines.reduce((sum, line) => sum + line.length, 0) + fixedLines.length;
   const bodyBudget = MAX_MESSAGE_LENGTH - fixedLength;
-  const body = bodyBudget > 8 ? clamp(event.body.trim(), bodyBudget) : '';
+  const rawBody = suffix ? withoutResearchLine(event.body) : event.body.trim();
+  const body = bodyBudget > 8 ? clamp(rawBody, bodyBudget) : '';
 
   const lines = [header, body, why, extra, suffix].filter((line) => line.length > 0);
   return clamp(lines.join('\n'), MAX_MESSAGE_LENGTH);
@@ -154,7 +166,8 @@ export function renderNotificationPushBody(event: NotificationEvent): string {
   const fixedLines = [why, extra, suffix].filter((line) => line.length > 0);
   const fixedLength = fixedLines.reduce((sum, line) => sum + line.length, 0) + fixedLines.length;
   const bodyBudget = MAX_MESSAGE_LENGTH - fixedLength;
-  const body = bodyBudget > 8 ? clamp(event.body.trim(), bodyBudget) : '';
+  const rawBody = suffix ? withoutResearchLine(event.body) : event.body.trim();
+  const body = bodyBudget > 8 ? clamp(rawBody, bodyBudget) : '';
   const lines = [body, why, extra, suffix].filter((line) => line.length > 0);
   return clamp(lines.join('\n'), MAX_MESSAGE_LENGTH);
 }

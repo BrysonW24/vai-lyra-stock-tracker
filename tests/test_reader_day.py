@@ -101,4 +101,4 @@ def test_the_digest_dedupe_key_and_reason_carry_the_readers_day(monkeypatch):
     calls = _capture(monkeypatch)
     digest_job.send_digests(FakeRepo(), dispatch_settings(), now=SYDNEY_MORNING)
     assert calls[0]["payload"]["dedupe_key"] == "daily_digest:u1:2026-07-30"
-    assert calls[0]["reason"].endswith("for 2026-07-30")
+    assert calls[0]["reason"].endswith("for Thursday 30 July")
