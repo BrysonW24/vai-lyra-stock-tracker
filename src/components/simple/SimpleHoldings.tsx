@@ -17,8 +17,8 @@ import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import { NO_COST, currencyOf, hasCost, rowWeightText, splitCaveat } from '@/lib/portfolio-totals';
 import { changeText, isKnown, NO_SCORE_YET, scoreText } from '@/lib/score-words';
 
-/** Rows on Home. The rest are a tap away on Portfolio. */
-export const HOLDINGS_ON_HOME = 5;
+/** Rows on Home: three at most (home-widgets-money.html). The rest are a tap away on Portfolio. */
+export const HOLDINGS_ON_HOME = 3;
 
 /** The chart studies the old board kept, under the same key, so a reader's choice carries over. */
 const INDICATORS_KEY = 'lyra.chartIndicators.v2';
