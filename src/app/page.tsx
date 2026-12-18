@@ -6,6 +6,7 @@ import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { SimpleCheckNext } from '@/components/simple/SimpleCheckNext';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
 import { SimpleNeedsYou } from '@/components/simple/SimpleNeedsYou';
+import { SimpleNotLoaded } from '@/components/simple/SimpleNotLoaded';
 import { CatalystCountdown } from '@/components/CatalystCountdown';
 import { HomeEveningBriefing } from '@/components/simple/SimpleEveningBriefing';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
@@ -232,8 +233,12 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
   // The default cards explain failed reads inline. Keep optional boards that would mistake a
   // failed read for an empty account out of the page until it recovers, preserving saved positions.
+  // A widget the reader switched on never goes blank: it says it did not load, and that this is not an empty account.
+  // The goal panel a link asked for keeps its own message (CommandLayout's `asked`).
   const availableSections = data.unavailable
-    ? sections.map((section) => NEEDS_DASHBOARD.has(section.id) ? { ...section, node: null } : section)
+    ? sections.map((section) => NEEDS_DASHBOARD.has(section.id) && section.id !== asked?.id
+      ? { ...section, node: <SimpleNotLoaded id={section.id} /> }
+      : section.id === asked?.id && NEEDS_DASHBOARD.has(section.id) ? { ...section, node: null } : section)
     : sections;
 
   const header = {
