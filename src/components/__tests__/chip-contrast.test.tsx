@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelsAnimation } from '@/components/activation/ModelsAnimation';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
-import { EducationHub } from '@/components/education/EducationHub';
+import { TopicView } from '@/components/education/EducationHub';
+import { getModule } from '@/lib/education';
 import { LearningPath } from '@/components/education/LearningPath';
 import { PanelCarousel, type CarouselSlide } from '@/components/PanelCarousel';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -226,13 +227,8 @@ const statusWordsOnLiteralFills = (root: Element) =>
 const SCREENS: Array<[string, () => ReactNode]> = [
   ['the Learn the basics walkthrough', () => <EducationCarousel />],
   ['the learning path', () => <LearningPath />],
-  [
-    'the Academy on the candle lesson',
-    () => {
-      query = 'module=candle-closes';
-      return <EducationHub signals={[]} />;
-    },
-  ],
+  // The candle topic's own page, where the candle visuals draw (learn-topic.html).
+  ['the Academy on the candle lesson', () => <TopicView module={getModule('candle-closes')!} example={null} />],
   ["the What's New header", () => <WhatsNewClient />],
 ];
 
