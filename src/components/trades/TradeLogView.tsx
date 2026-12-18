@@ -28,7 +28,7 @@ import {
  * sheet says so. An account's book (or a log Lyra cannot read back) is not checked here, so the sheet
  * says both cases.
  */
-function undoLines(log: { id: string; symbol: string; side: string; quantity_delta: number }): string[] {
+export function undoLines(log: { id: string; symbol: string; side: string; quantity_delta: number }): string[] {
   const local = log.id.startsWith(LOCAL_TRADE_ID_PREFIX) ? loadLocalTradeLogs().find(({ id }) => id === log.id) : undefined;
   // An undo this device would refuse says why here, before the reader confirms.
   const refused = local ? undoRefusal(local) : null;

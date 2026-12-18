@@ -14,6 +14,7 @@ import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
+import { markLocalChangeUndone, noteLocalChange } from '@/lib/local-changes';
 import { tradeCurrency } from '@/lib/symbols';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { panelClass } from '@/lib/ui';
@@ -539,9 +540,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const endpoint = type === 'add_watchlist' ? '/api/watchlist' : type === 'add_portfolio' ? '/api/portfolio' : '/api/trades';
       const payload =
         type === 'add_watchlist'
-          ? { symbol }
+          ? { symbol, source: 'chat' }
           : type === 'add_portfolio'
-            ? { symbol, quantity, averageBuyPrice }
+            ? { symbol, quantity, averageBuyPrice, source: 'chat' }
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: tradeShares, price: tradePrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string; code?: string };
@@ -558,10 +559,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           outcome = addLocalWatchItem({ symbol })
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
+          if (outcome.actionStatus === 'done') noteLocalChange({ kind: type, symbol });
         } else if (type === 'add_portfolio') {
           outcome = addLocalHolding({ symbol, quantity, averageBuyPrice })
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
+          if (outcome.actionStatus === 'done') noteLocalChange({ kind: type, symbol, quantity, price: averageBuyPrice });
         } else {
           let refused: string | undefined;
           let note: string | undefined;
@@ -604,6 +607,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         }
         return;
       }
+      markLocalChangeUndone(msg.action.type, msg.action.symbol);
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, actionStatus: 'undone' } : x)));
       return;
     }
@@ -612,7 +616,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     // Undone only when the reply says so: a refused undo keeps the action and says why, and an undo's
     // note (a lot changed since, say) is shown, never dropped.
     try {
-      const res = await fetch(endpoint, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: msg.undoId }) });
+      const res = await fetch(endpoint, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg.action.type === 'log_trade' ? { id: msg.undoId } : { id: msg.undoId, source: 'chat' }) });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { note?: unknown } } | null;
       const note = typeof data?.data?.note === 'string' ? data.data.note : undefined;
       // "Nothing was changed" only for a refusal the server sent. A reply that is missing or unreadable

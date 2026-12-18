@@ -4,6 +4,7 @@ import { ensureTickerExists } from '@/lib/supabase/ticker';
 import { stateAtAdd } from '@/lib/twin/state-at-add';
 import { resolveTargetSignalScore } from '@/lib/watchlist-rule';
 import { DEFAULT_WATCHLIST_ALERT_PCTS } from '@/lib/onboarding';
+import { markConfirmedAddUndone, recordConfirmedAdd } from '@/lib/changes/server';
 
 /**
  * Watchlist write API. Uses the cookie-aware (RLS-enforced) Supabase client and the
@@ -23,6 +24,8 @@ interface AddWatchlistRequest {
   referencePrice?: number | string;
   movementAlertPcts?: number[];
   notes?: string;
+  /** 'chat' when an Ask confirm card sent it, so Changes Lyra made can list it (and its undo). */
+  source?: string;
 }
 
 interface EditWatchlistRequest {
@@ -34,6 +37,8 @@ interface EditWatchlistRequest {
 
 interface DeleteWatchlistRequest {
   id: string;
+  /** 'chat' when an Ask confirm card sent it, so Changes Lyra made can list it (and its undo). */
+  source?: string;
 }
 
 const demoResponse = () =>
@@ -174,6 +179,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: friendlyError }, { status: 400 });
     }
 
+    if (body.source === 'chat' && data?.id) await recordConfirmedAdd(supabase, user.id, { kind: 'add_watchlist', symbol, targetId: data.id });
     return NextResponse.json({ ok: true, data });
   } catch (err) {
     return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });
@@ -251,6 +257,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ ok: false, error: plain('Could not remove that name, try again.', error) }, { status: 400 });
     }
 
+    if (body.source === 'chat') await markConfirmedAddUndone(supabase, user.id, 'add_watchlist', body.id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json({ ok: false, error: plain('Something went wrong, try again.', err) }, { status: 500 });

@@ -1087,6 +1087,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `user_strategies` | none | in the schema; no code reads or writes it |
 | `user_trade_logs` | none | reader state: the app writes and reads it |
 | `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
+| `confirmed_changes` | none | reader state: a watchlist or portfolio add the reader confirmed on an Ask card, written by /api/watchlist and /api/portfolio and read back by Changes Lyra made (/account/changes), which undoes it; trades confirmed in Ask are read from user_trade_logs instead (migration 118, hand-applied; kept with no time limit, and every row goes with the account) |
 <!-- loops-tables:end -->
 
 ---

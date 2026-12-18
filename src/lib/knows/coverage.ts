@@ -23,6 +23,7 @@ export interface KeptGroup {
 export const KEPT_GROUPS: readonly KeptGroup[] = [
   { label: 'Alert mutes and choices for single names', tables: ['alert_mutes', 'ticker_alert_preferences'] },
   { label: 'Findings made for you', tables: ['findings'], page: { href: '/findings', label: 'Findings' } },
+  { label: 'Changes you confirmed in Ask', tables: ['confirmed_changes'], page: { href: '/account/changes', label: 'Changes Lyra made' } },
   {
     label: 'Paper trading records',
     tables: ['paper_accounts', 'paper_equity_snapshots', 'paper_positions', 'paper_trades'],
