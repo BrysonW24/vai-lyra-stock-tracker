@@ -303,7 +303,7 @@ function TileDetail({ indicator: i, question, openPack, ask, today }: {
       <div>
         <h3 className="text-sub font-semibold text-ink">What this measures</h3>
         <p className="mt-1 text-sub text-ink-2">{i.measures}</p>
-        {next && <p className="mt-2 text-sub text-ink-2"><span className="font-semibold text-ink">Next figures</span> · {next.agency} · {next.date} <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>RBA schedule <ArrowUpRight size={14} /></a></p>}
+        {next && <p className="mt-2 text-sub text-ink-2"><span className="font-semibold text-ink">Next figures</span> · {next.agency} · {next.date} <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>{next.agency === 'RBA' ? 'RBA schedule' : 'ABS calendar'} <ArrowUpRight size={14} /></a></p>}
         {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
       </div>
       <div className="space-y-2">

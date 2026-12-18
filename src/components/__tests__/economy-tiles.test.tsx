@@ -47,7 +47,7 @@ it('shows missing figures without substituting zero and retires expired edition 
   expect(screen.getByRole('button', { name: /GDP growth/ }).textContent).toContain('+0.4% in the quarter');
 });
 
-it('names the next figures on the cash rate tile and in its opened detail, and on no tile without a held schedule', () => {
+it('names the next figures on the cash rate tile and in its opened detail, and and an ABS tile with its own date, none before the calendar was read', () => {
   const read = readEconomy(JUNE_2026);
   render(<EconomyReport read={read} today="2026-12-18" />);
   const tile = (name: string) => [...document.querySelectorAll('button[aria-haspopup="dialog"]')].find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
@@ -59,6 +59,13 @@ it('names the next figures on the cash rate tile and in its opened detail, and o
   expect(next?.querySelector('a')?.getAttribute('href')).toBe('https://www.rba.gov.au/schedules-events/board-meeting-schedules.html');
   cleanup();
   render(<EconomyReport read={read} today="2026-12-18" />);
+  fireEvent.click(tile('Inflation'));
+  const abs = [...document.querySelector('[role=dialog]')!.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Next figures'));
+  expect(abs?.textContent).toContain('ABS · 6 Jan 2027');
+  expect(abs?.querySelector('a')?.getAttribute('href')).toBe('https://www.abs.gov.au/release-calendar/future-releases');
+  expect(abs?.querySelector('a')?.textContent).toContain('ABS calendar');
+  cleanup();
+  render(<EconomyReport read={read} today="2026-12-17" />);
   fireEvent.click(tile('Inflation'));
   expect(document.querySelector('[role=dialog]')?.textContent).not.toContain('Next figures');
 });
