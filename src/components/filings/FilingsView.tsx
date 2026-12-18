@@ -105,11 +105,11 @@ function TranscriptSection() {
  * spine the grounded copilot reads from. Research only. With a live SEC read (row 524) the
  * filings are real and linked; earnings-call passages stay withheld until a verified feed exists.
  */
-export function FilingsView({ live, book }: { live?: LiveFilingsBoard; book?: BriefingBook } = {}) {
+export function FilingsView({ live, book, summarised }: { live?: LiveFilingsBoard; book?: BriefingBook; summarised?: string[] } = {}) {
   if (live) {
     return (
       <div className="space-y-3">
-        <LiveFilingsSection board={live} book={book} />
+        <LiveFilingsSection board={live} book={book} summarised={summarised} />
         {TRANSCRIPTS_SAMPLE ? (
           <p className="px-1 text-xs text-ink-3">Earnings-call passages are not read from a verified source yet, so none are shown.</p>
         ) : (

@@ -20,7 +20,7 @@ const CONCURRENCY = 4;
 const MAX_ROWS = 60;
 
 /** The forms a reader of company news cares about. 20-F and 6-K are what foreign issuers (ASML, ARM) file. */
-const FORM_WORDS: Record<string, string> = {
+export const FORM_WORDS: Record<string, string> = {
   '8-K': 'Current report',
   '10-Q': 'Quarterly report',
   '10-K': 'Annual report',
