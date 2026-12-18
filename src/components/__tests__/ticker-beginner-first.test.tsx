@@ -4,12 +4,11 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const signal = demoDashboardData.signals[0];
-const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'supabase' as const };
+const intel = { news: [], newsSource: 'sample' as const, pageMode: 'supabase' as const };
 const html = renderToStaticMarkup(
   <TickerDetail
     signal={signal}
     intel={intel}
-    chart={<div data-testid="chart-slot">CHART</div>}
     book={<div data-testid="book-slot">YOUR BOOK</div>}
   />,
 );
@@ -18,18 +17,14 @@ const at = (needle: string) => html.indexOf(needle);
 describe('ticker page is beginner-first', () => {
   it('shows the reading, chart and reader’s book before the longer research detail', () => {
     // The render (mockups/ticker.html) runs the price, the buttons, the score and your book to the source line.
-    // The month chart sits just below the source line until the render's own chart is built (Lyra-comms ruling,
-    // 15 Dec 2026), still before the longer research detail. The score in words moved into More detail.
+    // The chart and the month of prices moved to More about; the score in words is in More detail.
     expect(at('ticker-plain-read')).toBeGreaterThan(-1);
     expect(at('ticker-score')).toBeGreaterThan(-1);
-    expect(at('Price')).toBeLessThan(at('chart-slot'));
     expect(at('ticker-more')).toBeLessThan(at('ticker-plain-read'));
     expect(at('Price')).toBeLessThan(at('ticker-score'));
     expect(at('ticker-score')).toBeLessThan(at('book-slot'));
     expect(at('book-slot')).toBeLessThan(at('ticker-source'));
-    expect(at('ticker-source')).toBeLessThan(at('chart-slot'));
-    expect(at('chart-slot')).toBeLessThan(at('Setup read'));
-    expect(at('chart-slot')).toBeLessThan(at('ticker-more'));
+    expect(at('ticker-source')).toBeLessThan(at('Setup read'));
     expect(at('book-slot')).toBeLessThan(at('Setup read'));
     expect(at('book-slot')).toBeLessThan(at('ticker-more'));
   });

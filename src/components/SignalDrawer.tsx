@@ -186,7 +186,7 @@ export function SignalDrawer({ signal: snapshot, onClose, solo = !isSupabaseConf
   const actionLinks = (
     <div className="flex flex-wrap gap-2">
       <Link
-        href={`/tickers/${signal.symbol}?view=setup`}
+        href={`/tickers/${signal.symbol}/more?view=setup`}
         prefetch={false}
         className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1.5 rounded-cell border border-blue-deep bg-blue-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-pending transition hover:bg-blue-deep/30"
       >

@@ -29,7 +29,7 @@ function BriefRow({ line }: { line: BriefLine }) {
     <li className="border-b border-line last:border-b-0">
       {line.symbol ? (
         // These lines name the reader's own holdings and watchlist, so the link is never prefetched.
-        <Link prefetch={false} href={`/tickers/${line.symbol}?view=setup`} className={`${look} transition hover:bg-panel`}>
+        <Link prefetch={false} href={`/tickers/${line.symbol}/more?view=setup`} className={`${look} transition hover:bg-panel`}>
           {text}
           <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
         </Link>

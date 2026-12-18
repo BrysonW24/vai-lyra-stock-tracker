@@ -1,15 +1,40 @@
 import type { SignalRow } from '@/types/scanner';
+import { dayLabel, DEFAULT_DAY_ZONE, localDayIso } from '@/lib/local-day';
+import { clockIn } from '@/lib/timezone';
 
 /** How far ahead the live calendar reads, in days (calendar-live.ts). Screens that say "nothing in the window" name this. */
 export const CALENDAR_AHEAD_DAYS = 35;
 
 /**
- * What Solo says where the calendar would be. Solo has no calendar read at all (no database client), so its
- * calendar is the bundled sample set, which only the demo tour may show. This is not a failed read and not an
- * empty week: "could not be read just now" stays for a real failed read, "nothing on the calendar" for a real empty one.
+ * What a keyless copy says where the calendar would be. The public Solo site reads main's calendar
+ * (calendar-public.ts); any other copy with no database has no calendar read at all, so its calendar is the bundled
+ * sample set, which only the demo tour may show. This is not a failed read and not an empty week: "could not be read
+ * just now" stays for a real failed read, "nothing on the calendar" for a real empty one.
  */
 export const SOLO_NO_CALENDAR = 'Solo does not have the calendar yet.';
 export const SOLO_NO_CALENDAR_LINE = 'No sample dates are shown in its place.';
+
+/** A failed calendar read, said as one: never an empty week and never sample dates. */
+export const CALENDAR_NOT_READ = 'The calendar could not be read just now.';
+
+/**
+ * When the calendar was read, as the reader's clock shows it: "9:10am today", "9:10am yesterday", "9:10am on Wed 16 Dec".
+ * Null when the read time is not recorded.
+ */
+export function calendarReadWords(updatedAt: string | null | undefined, now: Date, zone?: string | null): string | null {
+  const at = updatedAt ? new Date(updatedAt) : null;
+  if (!at || Number.isNaN(at.getTime()) || !/T\d{2}:\d{2}/.test(updatedAt ?? '')) return null;
+  const tz = zone || DEFAULT_DAY_ZONE;
+  const day = localDayIso(at, tz);
+  const days = Math.round((Date.parse(`${localDayIso(now, tz)}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000);
+  return `${clockIn(at, tz)} ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `on ${dayLabel(day)}`}`;
+}
+
+/** The line under a failed read on Solo: when the calendar was last loaded, if it ever was. */
+export function calendarLastReadLine(lastReadAt: string | null | undefined, now: Date, zone?: string | null): string | null {
+  const words = calendarReadWords(lastReadAt, now, zone);
+  return words ? `It was last read ${words}.` : null;
+}
 
 export type EventType = 'earnings' | 'ipo' | 'product_launch' | 'investor_day' | 'conference' | 'macro' | 'options_expiry';
 export type EventImportance = 'high' | 'medium' | 'low';

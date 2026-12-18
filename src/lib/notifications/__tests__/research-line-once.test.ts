@@ -51,6 +51,41 @@ describe('the research line appears once', () => {
   });
 });
 
+// The 5-day follow-up said it twice as well: its body ended the figures line with the research words.
+// The worker now closes the body with the research line on a line of its own (build_followup_body),
+// so each renderer drops it whole and adds its own once.
+const followup = (body: string): NotificationEvent => ({
+  ...digest(),
+  id: 'evt-followup',
+  type: 'signal_followup',
+  title: 'NWCH follow-up: +7.0% in 5 days',
+  triggerReason: '5-day horizon resolved for the strong_setup signal from 2026-12-10T14:00:00+00:00',
+  relatedEntityType: 'symbol',
+  relatedEntityId: 'NWCH',
+  dedupeKey: 'signal_followup:NWCH:2026-12-10T14:00:00+00:00',
+  body,
+});
+const figures =
+  'NWCH strong setup from 2026-12-10 (score 82): +7.0% after 5 trading days (1d +1.2%, max upside +9.1%, max drawdown -2.4%).'
+  + ' Cohort baseline for strong setup (n=41): median 5d +3.2%, win rate 63%.';
+
+describe('the 5-day follow-up says the research line once', () => {
+  const renderers: Array<[string, (event: NotificationEvent) => string]> = [
+    ['Telegram', (event) => buildTelegramTextForEvent(event)],
+    ['Slack', (event) => buildSlackTextForEvent(event)],
+    ['push', renderNotificationPushBody],
+    ['plain text', renderNotificationText],
+  ];
+
+  it.each(renderers)('%s: once, at the foot, with every figure kept', (_name, render) => {
+    const text = render(followup(`${figures}\n${RESEARCH_SUFFIX}`));
+    expect(times(text)).toBe(1);
+    expect(text.trim().split('\n').at(-1)).toMatch(/^(<i>|_)?Research, not advice\.(<\/i>|_)?$/);
+    expect(text).toContain('+7.0% after 5 trading days');
+    expect(text).toContain('median 5d +3.2%, win rate 63%.');
+  });
+});
+
 describe('withoutResearchLine', () => {
   it('removes only a closing line that is the research line alone', () => {
     expect(withoutResearchLine(`One.\nTwo.\n${RESEARCH_SUFFIX}\n`)).toBe('One.\nTwo.');

@@ -161,6 +161,9 @@ test.describe('someone already set up', () => {
 
   test('saves a ticker to the research queue', async ({ page }) => {
     await page.goto('/tickers/AMD');
+    // Save lives on More about: the who row opens it, so Save is two taps from the name's page.
+    await page.getByTestId('ticker-who').click();
+    await expect(page).toHaveURL(/\/tickers\/AMD\/more$/);
     await page.getByTitle('Save to your research queue').first().click();
     await page.goto('/saved');
     await page.getByRole('button', { name: 'AMD details' }).click();

@@ -11,12 +11,11 @@ import { AuthForm } from '@/components/auth/AuthForm';
 import { BriefingBody, BriefingView } from '@/components/briefing/BriefingView';
 import { NextBestActions } from '@/components/NextBestActions';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
-import { TickerInsightsPanel } from '@/components/tickers/TickerInsightsPanel';
+import { NextCatalyst } from '@/components/tickers/TickerInsightsPanel';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import SupportPage from '@/app/support/page';
 import TermsPage from '@/app/terms/page';
 import { briefingFromRow, type Briefing } from '@/lib/briefing';
-import { demoDashboardData } from '@/lib/demo-data';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
@@ -68,8 +67,7 @@ describe('links that the global hit area skips get their own (row 614)', () => {
   });
 
   it('"Open the calendar" on a stock page', () => {
-    const signal = { ...demoDashboardData.signals[0], symbol: 'NVDA' };
-    render(<TickerInsightsPanel signal={signal} news={[]} newsSource="live" events={[]} eventsSource="live" pageMode="supabase" />);
+    render(<NextCatalyst symbol="NVDA" events={[]} eventsSource="live" pageMode="supabase" />);
     expect(reaches44OnTouch(screen.getByRole('link', { name: 'Open the calendar' }))).toBe(true);
   });
 

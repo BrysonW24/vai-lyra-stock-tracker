@@ -1,5 +1,4 @@
 {
-  "src/app/ai-ops/page.tsx": 1,
   "src/app/api/account/export/route.ts": 1,
   "src/app/api/account/goal/route.ts": 1,
   "src/app/api/account/route.ts": 2,
