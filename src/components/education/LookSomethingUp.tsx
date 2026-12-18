@@ -2,29 +2,23 @@
 
 import type { ReactNode } from 'react';
 import { BookOpen, Library } from 'lucide-react';
-import { ListCard } from '@/components/ScreenKit';
+import { ListCard, PlainRow } from '@/components/ScreenKit';
 import { OpeningRow } from '@/components/ScreenKitForms';
 import { OpenOnHash } from './OpenOnHash';
 
 /**
- * Learn's reference rows (learn-home.html): the glossary and the topics, each opening in place.
- * A client component because the rows' icons are components, and a server page cannot hand a
- * component to a client one; the page passes only the counts, whether a topic was named, and the
- * contents themselves.
+ * Learn's reference rows (learn-home.html): the glossary, opening in place, and All topics, which opens
+ * its own page. A client component because the rows' icons are components, and a server page cannot
+ * hand a component to a client one; the page passes only the counts and the glossary itself.
  */
 export function LookSomethingUp({
   glossary,
   glossaryCount,
-  topics,
   topicCount,
-  topicsOpen,
 }: {
   glossary: ReactNode;
   glossaryCount: number;
-  topics: ReactNode;
   topicCount: number;
-  /** A link named a topic: open on it. */
-  topicsOpen: boolean;
 }) {
   return (
     <>
@@ -32,9 +26,7 @@ export function LookSomethingUp({
         <OpeningRow name="Glossary" second={`${glossaryCount} terms`} icon={BookOpen} group="learn">
           {glossary}
         </OpeningRow>
-        <OpeningRow name="All topics" second={`${topicCount} topics`} icon={Library} group="learn" open={topicsOpen}>
-          {topics}
-        </OpeningRow>
+        <PlainRow name="All topics" second={`${topicCount} topics`} icon={Library} group="learn" href="/education/topics" chevron />
       </ListCard>
       <OpenOnHash id="glossary" />
     </>

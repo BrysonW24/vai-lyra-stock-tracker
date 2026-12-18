@@ -4,6 +4,7 @@ import { asReturningVisitor, expect, expectNoCrash, test } from './support';
 
 /** Real values for the dynamic segments. A new dynamic route must be added here or the suite fails. */
 const DYNAMIC: Record<string, string> = {
+  '/education/topics/[id]': '/education/topics/rsi',
   '/ipos/[symbol]': '/ipos/SPCX',
   '/small-caps/[symbol]': '/small-caps/POWL',
   '/themes/[slug]': '/themes/fusion-energy',

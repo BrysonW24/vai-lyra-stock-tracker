@@ -14,6 +14,7 @@ const KNOWN: Record<string, string> = {};
 
 const DYNAMIC: Record<string, string> = {
   '/tickers/[symbol]': '/tickers/NVDA',
+  '/education/topics/[id]': '/education/topics/rsi',
   '/ipos/[symbol]': '/ipos/FIGR',
   '/themes/[slug]': '/themes/agi-infrastructure',
 };
