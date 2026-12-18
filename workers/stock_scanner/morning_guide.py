@@ -613,6 +613,17 @@ def ai_last_night(runs: list[dict[str, Any]], since: datetime) -> dict[str, str]
     return out
 
 
+def record_skip(client: Any, now: datetime, reason: str, timeframe: str) -> None:
+    """Put a deliberate stop on the record, so schedule_watch reads it as on time rather than a missed run.
+    The payload has no date or session, so the guide's own sent-today check never mistakes it for a guide."""
+    try:
+        client.table("stock_scanner_runs").insert(
+            {"job_name": JOB_NAME, "timeframe": timeframe, "status": "skipped", "started_at": now.isoformat(), "finished_at": now.isoformat(), "payload": {"skipped": reason}}
+        ).execute()
+    except Exception as exc:  # the record is a courtesy to the watch; it never blocks or changes a send
+        LOGGER.warning("Could not record the skipped morning guide run: %s", exc)
+
+
 def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quote | None] = fetch_quote, earnings_fn: Callable[[str, date], date | None] = fetch_earnings, split_history: Any = None) -> int:
     now = now or datetime.now(timezone.utc)
     settings: Settings = load_settings()
@@ -635,6 +646,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
     client = repository.client
     if not rehearsal and scheduled_chat(client, settings.default_user_id, chat_id):
         LOGGER.info("This chat receives scheduled briefings only.")
+        record_skip(client, now, "scheduled_briefings", settings.default_timeframe)
         return 0
     force = rehearsal or _truthy("MORNING_FORCE")
     reader_zone = ZoneInfo(os.getenv("SUMMARY_TIMEZONE", "").strip() or DEFAULT_TIMEZONE)
