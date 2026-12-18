@@ -1,0 +1,8 @@
+{
+  "title": "Economy: the next RBA decision date on the cash rate",
+  "highlights": [
+    "Opening the cash rate tile now shows Next figures: the RBA's next decision day, with a link to the RBA's own schedule.",
+    "Tiles with no official schedule Lyra can read show no date rather than a guess."
+  ],
+  "bump": "patch"
+}

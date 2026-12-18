@@ -1,8 +1,0 @@
-{
-  "title": "Needs you is on Home, and Today now opens Home",
-  "highlights": [
-    "Home shows a Needs you card by default: a price level you set that was reached, a holding past your loss line or over your size limit, a setup that broke, or rising risk. One row per name, each opens the name.",
-    "With nothing reached the card takes no room. If some prices are old or a limit could not be checked, it says so in one quiet line, and shows your closest saved level.",
-    "The Today page now opens Home, where those facts live. The Telegram /today command is unchanged."
-  ]
-}

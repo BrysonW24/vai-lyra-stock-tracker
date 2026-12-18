@@ -1,9 +1,0 @@
-{
-  "title": "Clearer daily digest and level alerts",
-  "highlights": [
-    "Each message now says \"Research, not advice.\" once, at the end, instead of twice in the daily digest and the reviews.",
-    "The digest title reads as a sentence, such as \"2 strong setups and 1 to watch today\", and every count agrees with its number (\"1 alert sent\").",
-    "The digest's Why line names the day in words, such as Thursday 17 December, as the other scheduled messages do.",
-    "A level alert shows A$ for an ASX name and US$ for a US name, so the price says which dollar it is."
-  ]
-}
