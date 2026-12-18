@@ -1,0 +1,8 @@
+{
+  "title": "The glossary has its own page",
+  "highlights": [
+    "Glossary is its own page under Guides: Score, Band, Level and Reading, each with its meaning in one line under it.",
+    "The walkthrough's Open the glossary link and older links to the glossary land on that page."
+  ],
+  "bump": "patch"
+}

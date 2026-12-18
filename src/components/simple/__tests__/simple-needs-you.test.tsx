@@ -64,4 +64,51 @@ describe('Needs you on Home', () => {
     render(<SimpleNeedsYou {...props()} unavailable />);
     expect(screen.getByText('Your book did not load.')).toBeTruthy();
   });
+
+  describe('while the split read for a holding is late, failed or unclear', () => {
+    // One holding is 100% of the book, so once its figures settle it is over the default 20% limit.
+    const book = (quote: Record<string, unknown>) => {
+      const signals = [signal('NVDA', 100)];
+      const holdings = buildLocalPortfolioHoldings(
+        [{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }] as never,
+        signals,
+        { NVDA: { price: 100, currency: 'USD', ...quote } } as never,
+        { awaitSplits: true },
+      );
+      return { mode: 'solo' as const, holdings, watchlist: [], watchedSymbols: [], signals, maxPositionPct: null, nowIso: NOW };
+    };
+
+    it('says it is still checking, and states neither a limit nor "Nothing reached", before the split read arrives', () => {
+      const { container } = render(<SimpleNeedsYou {...book({})} />);
+      expect(screen.getByText('Still checking')).toBeTruthy();
+      expect(container.textContent).not.toMatch(/above (your|the default)/);
+      expect(container.textContent).not.toContain('Nothing reached');
+    });
+
+    it('states the limit once the split read has arrived and the figures settled', () => {
+      render(<SimpleNeedsYou {...book({ splitsRead: 'ok' })} />);
+      expect(screen.getByText(/NVDA is 100% of your holdings, above the default 20% limit/)).toBeTruthy();
+    });
+
+    it('says the limit check left the holding out when the split read failed, not "Nothing reached"', () => {
+      const { container } = render(<SimpleNeedsYou {...book({ splitsRead: 'failed' })} />);
+      expect(screen.getByText(/left out NVDA: its split history could not be read/)).toBeTruthy();
+      expect(container.textContent).not.toContain('Nothing reached');
+      expect(container.textContent).not.toMatch(/above (your|the default)/);
+    });
+
+    it('says the limit check left the holding out when its share count is unclear after a split', () => {
+      const { container } = render(
+        <SimpleNeedsYou {...book({ splitsRead: 'ok', split: { state: 'unknown', factor: 4, splits: [] } })} />,
+      );
+      expect(screen.getByText(/left out NVDA: share count unclear after a split/)).toBeTruthy();
+      expect(container.textContent).not.toContain('Nothing reached');
+    });
+
+    it('gives the same answer on a re-render with the same data once settled', () => {
+      const first = render(<SimpleNeedsYou {...book({ splitsRead: 'ok' })} />).container.textContent;
+      const again = render(<SimpleNeedsYou {...book({ splitsRead: 'ok' })} />).container.textContent;
+      expect(again).toBe(first);
+    });
+  });
 });

@@ -68,7 +68,8 @@ export function SimpleNeedsYou({
   const companies = new Map(signals.map((signal) => [signal.symbol, signal.companyName]));
   const shown = needs.items.slice(0, SHOWN);
   const more = needs.items.length - shown.length;
-  const sub = needs.items.length > 0 ? `${needs.items.length} reached` : 'Nothing reached';
+  // "Nothing reached" is claimed only when every figure behind it has loaded and none was left out.
+  const sub = needs.checking ? 'Still checking' : needs.items.length > 0 ? `${needs.items.length} reached` : needs.note ? undefined : 'Nothing reached';
   return card(
     sub,
     <>

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadarList } from '@/components/radar/RadarList';
 import { SimpleScores, scoreBands } from '@/components/simple/SimpleScores';
 import { demoDashboardData } from '@/lib/demo-data';
-import { parseScoreBand, SCORE_BAND_ORDER, scoreBandOf } from '@/lib/score-bands';
+import { parseScoreBand, SCORE_BAND_ORDER, scoreBandEdge, scoreBandOf } from '@/lib/score-bands';
 import type { DashboardData, SignalRow, SignalStatus } from '@/types/scanner';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
@@ -117,5 +117,29 @@ describe('Scores at a glance opens the radar on a band', () => {
     expect(parseScoreBand('all')).toBeNull();
     expect(parseScoreBand(undefined)).toBeNull();
     expect(parseScoreBand(['watch'])).toBeNull();
+  });
+});
+
+describe('the band words fit a score with decimals', () => {
+  it('a 79.5 is in the watch band, and the watch words reach up to the strong line', () => {
+    expect(scoreBandOf(79.5, EDGES)).toBe('watch');
+    expect(scoreBandEdge('watch', EDGES)).toBe('50 to under 80');
+    expect(scoreBandEdge('strong', EDGES)).toBe('80 and over');
+    expect(scoreBandEdge('below', EDGES)).toBe('Under 50');
+    // 49.5 is below: "Under 50" holds it.
+    expect(scoreBandOf(49.5, EDGES)).toBe('below');
+  });
+
+  it('Home and the radar say the same words for the band a fractional score is in', () => {
+    const signals = [row('AAA', 79.5), row('BBB', 60)];
+    const withHalf = { ...data, signals, latestRun: { ...data.latestRun, tickersScanned: signals.length } } as DashboardData;
+    render(<SimpleScores data={withHalf} />);
+    expect(screen.getByRole('link', { name: /^Watch, 50 to under 80: 2 names/ })).toBeTruthy();
+    cleanup();
+    const { container } = render(
+      <RadarList signals={signals} groups={{}} portfolioSymbols={[]} watchlistSymbols={[]} solo={false} readAt={null} readToday={false} initialBand="watch" bandEdges={EDGES} />,
+    );
+    expect(tickers(container)).toEqual(['AAA', 'BBB']);
+    expect(container.querySelector('[data-band-note]')?.textContent).toContain('Scores 50 to under 80, from Home: 2 names');
   });
 });

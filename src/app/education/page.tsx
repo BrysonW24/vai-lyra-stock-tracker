@@ -3,7 +3,7 @@ import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { LearningPath } from '@/components/education/LearningPath';
 import { LookSomethingUp } from '@/components/education/LookSomethingUp';
-import { GLOSSARY_TERM_COUNT, LyraGlossary } from '@/components/education/LyraGlossary';
+import { GLOSSARY_TERM_COUNT } from '@/components/education/LyraGlossary';
 import { getDashboardData } from '@/lib/data';
 import { EDUCATION_MODULES, getModuleHref } from '@/lib/education';
 
@@ -12,10 +12,10 @@ export const metadata = { title: 'Guides' };
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * Learn (learn-home.html): today's lesson first, then the reference pages as rows. All topics opens its
- * own page; a link to #glossary opens the glossary row. An older link that names a topic (`?module=`,
- * kept in messages and tips) goes to that topic's page. The course tracks drawn in the mockup wait on
- * approved lessons and are not built here.
+ * Learn (learn-home.html): today's lesson first, then the reference pages as rows: the Glossary and All
+ * topics each open their own page. Older links still land: #glossary goes to the glossary, and a topic
+ * named by `?module=` (kept in messages and tips) goes to that topic's page. The course tracks drawn in
+ * the mockup wait on approved lessons and are not built here.
  */
 export default async function EducationPage({ searchParams }: Props) {
   const params = await searchParams;
@@ -28,7 +28,7 @@ export default async function EducationPage({ searchParams }: Props) {
       <div className="mb-3"><PageHeader title="Guides" sub="Continue a lesson or look up a term." /></div>
       <div className="space-y-3 pb-28 xl:pb-6">
         <LearningPath />
-        <LookSomethingUp glossary={<LyraGlossary inRow />} glossaryCount={GLOSSARY_TERM_COUNT} topicCount={EDUCATION_MODULES.length} />
+        <LookSomethingUp glossaryCount={GLOSSARY_TERM_COUNT} topicCount={EDUCATION_MODULES.length} />
       </div>
     </AppShell>
   );
