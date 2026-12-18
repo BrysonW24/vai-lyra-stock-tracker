@@ -1,6 +1,4 @@
 {
-  "src/app/ai-ops/AiUsagePanel.tsx": 6,
-  "src/app/ai-ops/page.tsx": 6,
   "src/app/api/account/route.ts": 2,
   "src/app/api/ai/chat/route.ts": 12,
   "src/app/api/community/ideas/route.ts": 3,

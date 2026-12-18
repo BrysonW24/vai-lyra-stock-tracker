@@ -34,4 +34,14 @@ describe('the pilot gates page', () => {
     expect(screen.getByText('Sends counted')).toBeTruthy();
     expect(screen.getByText('not enough data yet')).toBeTruthy();
   });
+
+  it('shows a long value in full under its name, and links back to AI Ops', async () => {
+    vi.stubEnv('FOUNDER_EMAILS', 'owner@example.com');
+    hoisted.user = { email: 'owner@example.com' };
+    const types = 'daily digest, weekly report, morning guide, evening briefing';
+    hoisted.load.mockResolvedValueOnce([{ gate: 1, title: 'What is in flight has landed', lines: [{ label: 'Types with no send counted', value: types, note: 'Some are not due every day.' }] }] as never);
+    render(await PilotGatesPage());
+    expect(screen.getByText(`${types} · Some are not due every day.`)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/ai-ops');
+  });
 });
