@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Action, HeadlineFigure, ListCard, PlainRow } from '@/components/ScreenKit';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
-import { doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
+import { WeekDots } from '@/components/ScreenKitCards';
+import { doneInTrack, lessonKey, lessonsLearned, loadLearnProgress, localDay, nextLesson, thisWeek, type LearnProgress } from '@/lib/learn-progress';
 import { TRACKS, lessonHref, trackHref, type Track } from '@/lib/lessons';
 
 /**
@@ -97,19 +98,18 @@ export function ProgressScreen() {
   if (!progress) return <p className="text-sub text-ink-3">Reading your progress on this device...</p>;
   const learned = lessonsLearned(progress);
   const week = thisWeek(progress);
-  const days = week.filter((d) => d.learned);
+  const today = localDay(new Date());
   const next = nextLesson(progress);
   return (
     <div className="space-y-3">
       <div className="terminal-panel rounded-panel px-4 py-3">
         <HeadlineFigure label="Learned so far" value={String(learned)} unit={learned === 1 ? 'lesson' : 'lessons'} note={learned === 0 ? 'Three minutes is enough to start.' : 'Nicely done, and keep it easy.'} />
       </div>
-      <ListCard label="This week">
-        <PlainRow
-          name="This week"
-          value={days.length === 0 ? 'No lessons yet' : `${days.length} ${days.length === 1 ? 'day' : 'days'}`}
-          second={days.length === 0 ? 'Monday to Sunday, on this device' : days.map((d) => d.day).join(', ')}
-        />
+      <ListCard title="This week">
+        {/* The kit's week: a dot for each day with a finished lesson, today marked, read as words. */}
+        <li className="pb-[14px]">
+          <WeekDots days={week.map((d) => ({ day: d.day, learned: d.learned, today: d.date === today }))} />
+        </li>
       </ListCard>
       <ListCard title="Tracks">
         {TRACKS.map((track) => {

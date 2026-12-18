@@ -121,7 +121,7 @@ describe('what reads it', () => {
   it('Your progress starts gently, says where it is kept, and has no switches', async () => {
     render(<ProgressScreen />);
     expect(await screen.findByText('Three minutes is enough to start.')).toBeTruthy();
-    expect(screen.getByText('No lessons yet')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'This week' })).getByRole('img').getAttribute('aria-label')).toMatch(/^No lessons finished this week yet/);
     expect(screen.getByRole('link', { name: 'Start lesson 1' }).getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
     expect(screen.getByText('Your progress is kept on this device only.')).toBeTruthy();
     expect(screen.queryAllByRole('switch')).toEqual([]);
@@ -135,7 +135,9 @@ describe('what reads it', () => {
     render(<ProgressScreen />);
     expect(await screen.findByText('Nicely done, and keep it easy.')).toBeTruthy();
     expect(screen.getByText('2')).toBeTruthy();
-    expect(screen.getByText('1 day')).toBeTruthy();
+    const week = within(screen.getByRole('region', { name: 'This week' })).getByRole('img');
+    expect(week.getAttribute('aria-label')).toMatch(/^1 day this week/);
+    expect(week.getAttribute('aria-label')).toMatch(/Today is/);
     expect(within(screen.getByRole('region', { name: 'Tracks' })).getByText('2 of 6 lessons')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Next' })).getByRole('link', { name: /RSI in plain words/ }).getAttribute('href')).toBe('/education/lesson/lyra-itself/3');
   });
