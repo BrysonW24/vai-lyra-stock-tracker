@@ -7,6 +7,7 @@ import { ArrowRight, ChevronDown, ExternalLink, ShieldCheck } from 'lucide-react
 import { TelegramCommands } from './TelegramCommands';
 import { BrandLogo } from '@/components/BrandLogo';
 import { PROD_ORIGIN } from '@/lib/community-contract';
+import { TelegramSignInLine, TelegramStatusCard } from '@/components/notifications/TelegramStatusCard';
 
 type Mode = 'commands' | 'basic' | 'alerts' | 'invite' | 'expired';
 type Setup = { mode: Mode; ticket?: string };
@@ -39,7 +40,19 @@ function Step({ number, title, children }: { number: number; title: string; chil
   );
 }
 
-export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean }) {
+/**
+ * /telegram: one guide for everyone, with the reader's own connection on top. Signed in, the page sits in
+ * the app frame and shows the Telegram card from Notifications; signed out, a line to sign in; on Solo,
+ * why setup continues on Lyra. From 1024px the example of what reaches you sits beside the guide.
+ */
+export function TelegramSetup({ bot, solo, signedIn = false, framed = false, preview }: {
+  bot: string | null;
+  solo: boolean;
+  signedIn?: boolean;
+  /** Inside the app frame, which draws its own header and main landmark. */
+  framed?: boolean;
+  preview?: ReactNode;
+}) {
   const [setup, setSetup] = useState<Setup | null>(null);
   useEffect(() => {
     const sync = () => setSetup(currentSetup());
@@ -53,13 +66,17 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
   const expired = setup?.mode === 'expired';
   const url = bot ? `https://t.me/${bot}${invite ? `?start=c${setup?.ticket}` : ''}` : null;
   const destination = solo ? `${PROD_ORIGIN}/account/notifications` : '/account/notifications';
+  const beside = Boolean(preview && setup && !invite && !expired);
+  const Root = framed ? 'div' : 'main';
   return (
-    <main className="min-h-screen bg-ground px-[max(1rem,calc((100%_-_30rem)/2))] pb-12 pt-5 text-ink sm:pt-12">
-      <div className="mb-5 flex items-center gap-3">
+    <Root className={framed ? 'pb-28 pt-1 xl:pb-6' : 'min-h-screen bg-ground px-4 pb-12 pt-5 text-ink sm:pt-12'}>
+      <div className={`mx-auto max-w-[30rem] ${beside ? 'lg:grid lg:max-w-[58rem] lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:gap-x-10' : ''}`}>
+      <div className="min-w-0">
+      {!framed && <div className="mb-5 flex items-center gap-3">
         <Link href="/welcome" aria-label="Lyra home" className="inline-flex min-h-11 min-w-11 items-center"><BrandLogo size={44} /></Link>
         <span aria-hidden className="w-6 border-t-2 border-dotted border-line-strong" />
         <ChannelLogo channel="telegram" size={44} />
-      </div>
+      </div>}
       <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Lyra on Telegram</h1>
       {!setup ? <p role="status" className="mt-2 text-sm text-ink-2">Opening setup…</p> : expired ? (
         <div role="alert" className="mt-4 space-y-3">
@@ -74,6 +91,7 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
               : alerts ? 'Connect your own Lyra account to get personal alerts.'
                 : 'Get market updates in a private chat without a Lyra account.'}
           </p>
+          {!invite && !solo && (signedIn ? <TelegramStatusCard /> : <TelegramSignInLine />)}
           {!invite && <nav aria-label="Setup type" className="mt-4 flex rounded-control border border-line bg-well p-1">
             {([['basic', 'Start'], ['alerts', 'Alerts'], ['commands', 'Commands']] as const).map(([mode, name]) => (
               <a key={mode} href={`#${mode}`} aria-current={mode === setup.mode ? 'page' : undefined}
@@ -100,7 +118,12 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
                   <a className={`${primary} mt-3`} href={url} rel="noopener noreferrer" target="_blank">{invite ? 'Join in Telegram' : 'Open Telegram'} <ArrowRight size={17} aria-hidden /></a>
                 </>
               ) : solo && !invite ? (
-                <a href={`${PROD_ORIGIN}/telegram`} className={`${primary} mt-3`}>Continue on Lyra <ArrowRight size={17} aria-hidden /></a>
+                <>
+                  <p className="font-semibold text-ink">No notification delivery in Solo.</p>
+                  <p>Solo shows changes while Lyra is open.</p>
+                  <p>Telegram messages come from a Lyra account, so setup continues there.</p>
+                  <a href={`${PROD_ORIGIN}/telegram`} className={`${primary} mt-3`}>Continue on Lyra <ArrowRight size={17} aria-hidden /></a>
+                </>
               ) : <div role="alert"><p>Telegram setup is temporarily unavailable.</p><p>Reopen this link later.</p></div>}
             </Step>
             <Step number={3} title={alerts ? 'Confirm in Telegram' : invite ? 'Choose your reads' : 'Check the reply'}>
@@ -121,6 +144,9 @@ export function TelegramSetup({ bot, solo }: { bot: string | null; solo: boolean
           <p className="flex gap-2 text-xs leading-5 text-ink-2"><ShieldCheck size={16} aria-hidden className="mt-0.5 shrink-0" />Lyra never asks for login codes in chat.</p>
         </>
       )}
-    </main>
+      </div>
+      {beside && <aside className="hidden lg:block lg:pt-14">{preview}</aside>}
+      </div>
+    </Root>
   );
 }

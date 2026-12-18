@@ -20,7 +20,7 @@ import { deviceTimezone } from '@/lib/timezone';
 import { AlertModeChoice, ImportantAlerts } from './AlertModeChoice';
 import { alertStatus } from '@/lib/alert-status';
 import { SettingsLoading } from '@/components/account/SettingsLoading';
-import { focusButton, PhoneRow, savedChannel, TelegramConnect, usePhonePush, verifiedDestination, WaitingButton, type Channel, type NotificationApiState } from './DeliveryChannels';
+import { focusButton, PhoneRow, READ_SAVE_ERROR, saveMarketReads, savedChannel, TelegramConnect, TelegramConnectedControls, usePhonePush, verifiedDestination, WaitingButton, type Channel, type NotificationApiState } from './DeliveryChannels';
 
 /** The ways this page can reach a reader, in the order it sets them up. */
 const CHANNEL_NAMES = ['push', 'Telegram', 'WhatsApp', 'Slack'] as const;
@@ -254,20 +254,12 @@ export function PushNotificationSetup() {
     }
   }
 
-  async function saveMarketReads(on: boolean) {
+  async function changeMarketReads(on: boolean) {
     setBusy('reads');
     setError(null);
-    try {
-      const res = await fetch('/api/preferences', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marketReads: { on } }),
-      });
-      if (!res.ok || !(await res.json()).ok) throw new Error();
-      setAccount((current) => ({ ...current, marketReads: { on } }));
-    } catch {
-      setError('Could not change your read - please try again.');
-    } finally {
-      setBusy(null);
-    }
+    if (await saveMarketReads(on)) setAccount((current) => ({ ...current, marketReads: { on } }));
+    else setError(READ_SAVE_ERROR);
+    setBusy(null);
   }
 
   function paired(data: NotificationApiState) {
@@ -469,14 +461,7 @@ export function PushNotificationSetup() {
           {channel === 'telegram' && (
             <>
               <p className="text-sub text-ink-2">Telegram is connected.</p>
-              {!account.briefingsOnly && account.marketReads && (
-                <ul>
-                  <SwitchRow name="Morning and evening read" checked={account.marketReads.on} onChange={saveMarketReads} disabled={waiting} />
-                  <PlainRow name="Message times" href="/account/schedule" chevron />
-                </ul>
-              )}
-              <TelegramConnect account={account} onPaired={paired} reconnect disabled={waiting} />
-              <p className="text-xs text-ink-3">You can also reply STOP in Telegram to disconnect.</p>
+              <TelegramConnectedControls account={account} onReads={changeMarketReads} onPaired={paired} disabled={waiting} />
             </>
           )}
           {channel && channel !== 'telegram' && (

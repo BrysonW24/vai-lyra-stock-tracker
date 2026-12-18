@@ -3,7 +3,7 @@
 import { ChannelLogo } from '@/components/notifications/ChannelLogo';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Smartphone } from 'lucide-react';
-import { Action, IconTile } from '@/components/ScreenKit';
+import { Action, IconTile, PlainRow, Tag } from '@/components/ScreenKit';
 import { OfferCard } from '@/components/ScreenKitCards';
 import { SwitchRow } from '@/components/ScreenKitForms';
 import { saveNotificationPreferences } from '@/lib/notifications/preferences';
@@ -53,6 +53,47 @@ export function WaitingButton({ label, reason, name }: { label: string; reason: 
 export function telegramOfferLine(account: NotificationApiState) {
   if (account.marketReads?.on) return 'A morning and evening read, and alerts on your names';
   return account.preferences?.dailyDigest ? 'Alerts on your names, and a summary each morning' : 'Alerts on your names';
+}
+
+/** Turn the morning and evening read on or off. True only when the server saved it. */
+export async function saveMarketReads(on: boolean): Promise<boolean> {
+  try {
+    const res = await fetch('/api/preferences', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marketReads: { on } }),
+    });
+    return res.ok && (await res.json()).ok === true;
+  } catch {
+    return false;
+  }
+}
+
+export const READ_SAVE_ERROR = 'Could not change your read - please try again.';
+
+/**
+ * What a connected Telegram chat can change: the morning and evening read (when it can be sent), message
+ * times, reconnecting, and how to stop. One component for the Telegram sheet in Notifications and the
+ * card on /telegram, so the two never say it differently.
+ */
+export function TelegramConnectedControls({
+  account, onReads, onPaired, disabled = false,
+}: {
+  account: NotificationApiState;
+  onReads: (on: boolean) => void;
+  onPaired: (data: NotificationApiState) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <>
+      {!account.briefingsOnly && account.marketReads && (
+        <ul>
+          <SwitchRow name="Morning and evening read" checked={account.marketReads.on} onChange={onReads} disabled={disabled} />
+          <PlainRow name="Message times" href="/account/schedule" chevron />
+        </ul>
+      )}
+      <TelegramConnect account={account} onPaired={onPaired} reconnect disabled={disabled} />
+      <p className="text-xs text-ink-3">You can also reply STOP in Telegram to disconnect.</p>
+    </>
+  );
 }
 
 type PairLink = { url: string; until: number };
@@ -187,14 +228,16 @@ export function TelegramConnect({
     return (
       <OfferCard icon={<ChannelLogo channel="telegram" />} title="Get Lyra on Telegram" line={line}
         action={{ label, onClick: connect }}
-        under={error ? <span role="alert" className="text-negative-soft">{error}</span> : undefined} />
+        under={error ? <span role="alert" className="text-negative-soft">{error}</span> : 'The link lasts 10 minutes.'} />
     );
   }
   return (
     <section className="terminal-panel space-y-3 rounded-panel p-4">
       <div className="flex items-center gap-3">
         <ChannelLogo channel="telegram" />
-        <h2 className="text-body font-semibold text-ink">{link ? 'Finish in Telegram' : 'Get Lyra on Telegram'}</h2>
+        <h2 className="min-w-0 flex-1 text-body font-semibold text-ink">{link ? 'Finish in Telegram' : 'Get Lyra on Telegram'}</h2>
+        {/* The page is still checking for the confirm tap, every 3 seconds and on focus. */}
+        {link && <Tag kind="caution">Waiting</Tag>}
       </div>
       {content}
       {error && <p role="alert" className="text-sub text-negative-soft">{error}</p>}
