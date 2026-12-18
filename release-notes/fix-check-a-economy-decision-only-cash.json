@@ -1,0 +1,8 @@
+{
+  "title": "Economy: the next decision date shows on the cash rate tile only, and the dollar shows four places",
+  "highlights": [
+    "The RBA's next decision date had been repeating on every tile; it now shows only on the cash rate.",
+    "The dollar shows four decimal places so a small daily move no longer reads as no change."
+  ],
+  "bump": "patch"
+}

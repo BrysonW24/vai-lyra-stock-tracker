@@ -52,6 +52,7 @@ it('names the next figures on the cash rate tile and in its opened detail, and a
   render(<EconomyReport read={read} today="2026-12-18" />);
   const tile = (name: string) => [...document.querySelectorAll('button[aria-haspopup="dialog"]')].find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
   expect(tile('Cash rate').textContent).toContain('Next decision 9 Feb 2027');
+  expect([...document.querySelectorAll('button[aria-haspopup="dialog"]')].filter((b) => b.textContent?.includes('Next decision'))).toHaveLength(1);
   fireEvent.click(tile('Cash rate'));
   const dialog = document.querySelector('[role=dialog]')!;
   const next = [...dialog.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Next figures'));
