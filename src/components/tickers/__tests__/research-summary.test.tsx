@@ -5,6 +5,7 @@ import { ResearchSummary, readSummary, summaryFailureText } from '@/components/t
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
