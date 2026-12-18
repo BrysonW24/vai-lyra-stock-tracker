@@ -9,7 +9,7 @@
  * this module formats numbers, it never creates them. AI is not involved.
  */
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
-import { RESEARCH_SUFFIX } from './templates';
+import { RESEARCH_SUFFIX, withoutResearchLine } from './templates';
 import { renderVoiceFraming } from './voice';
 
 /** Slack renders shortcodes everywhere (including plain-text fallbacks), so we use them over literals. */
@@ -200,7 +200,7 @@ export function buildSlackTextForEvent(
     header,
     framing ? `_${framing}_` : '',
     `*${event.title.trim()}*`,
-    event.body.trim(),
+    SIGNAL_LIKE_TYPES.has(event.type) ? withoutResearchLine(event.body) : event.body.trim(),
     ...grains,
     actionLine(event),
     event.url ? `<${event.url}|Open in Lyra>` : '',

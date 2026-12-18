@@ -145,8 +145,8 @@ def test_compose_digest_summarises_engine_rows() -> None:
 
     title, body, payload = compose_digest(latest_signals, alerts, "today")
 
-    assert title == "Today digest: 1 strong / 1 watch setups"
-    assert "3 symbols scored, 1 strong setups, 1 watchlist setups, 1 alerts sent." in body
+    assert title == "1 strong setup and 1 to watch today"
+    assert "3 symbols scored, 1 strong setup, 1 watchlist setup, 1 alert sent." in body
     assert "Top setups: NVDA 82/100 (+6), AMD 61/100." in body
     assert "Research, not advice." in body
     assert payload["top_setups"][0]["symbol"] == "NVDA"
@@ -155,6 +155,6 @@ def test_compose_digest_summarises_engine_rows() -> None:
 def test_compose_digest_handles_a_quiet_day() -> None:
     title, body, payload = compose_digest([], [], "today")
 
-    assert title == "Today digest: no active setups"
+    assert title == "No active setups today"
     assert "nothing in the reset band" in body
     assert payload["strong_setups"] == 0

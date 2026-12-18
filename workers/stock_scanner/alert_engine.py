@@ -55,6 +55,17 @@ def _set_on(overlay: WatchlistOverlay) -> str:
     return f" on {day.day} {day:%B}{year}"
 
 
+_US_SYMBOL = re.compile(r"^[A-Z][A-Z0-9-]*$")
+
+
+def _price(value: float, symbol: str) -> str:
+    """A price with its currency where the symbol says it for certain: A$ on the ASX (.AX), US$ for a plain
+    US symbol. Any other listing keeps the bare $ it had, since its currency is not known here."""
+    upper = symbol.upper()
+    prefix = "A$" if upper.endswith(".AX") else "US$" if _US_SYMBOL.match(upper) else "$"
+    return f"{prefix}{value:,.2f}"
+
+
 def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dict[str, float | None]) -> list[AlertDecision]:
     """A level the reader set on a watched name, crossed between the last two hourly closes. The words report
     their own rule and what the price did: never what to do about it."""
@@ -73,7 +84,7 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
                 symbol=overlay.symbol,
                 alert_type=f"reader_level_{side}",
                 channel="multi_channel",
-                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set{_set_on(overlay)}{overlay.explanation.get('level_note', '')}.",
+                reason=f"{overlay.symbol} closed the hour at {_price(now, overlay.symbol)}, {side} the {_price(level, overlay.symbol)} level you set{_set_on(overlay)}{overlay.explanation.get('level_note', '')}.",
                 cooldown_hours=12,
                 payload={
                     "target_price": level,

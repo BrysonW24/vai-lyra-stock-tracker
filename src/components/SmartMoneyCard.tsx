@@ -144,14 +144,14 @@ export function SmartMoneyCard({ items: given = SMART_MONEY, live = false, book 
               {!live ? (
                 <span className="text-right text-ink-title">Example</span>
               ) : selected.url ? (
-                <a href={selected.url} target="_blank" rel="noopener noreferrer" className="text-right text-accent underline">{selected.source}</a>
+                <a href={selected.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center justify-end justify-self-end text-right text-accent underline">{selected.source}</a>
               ) : (
                 <span className="text-right text-ink-title">{selected.source}</span>
               )}
             </div>
             <Link
               href={`/tickers/${selected.ticker}`}
-              className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink"
+              className="inline-flex min-h-11 md:min-h-7 md:[@media(pointer:coarse)]:min-h-11 items-center gap-1 rounded border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink"
             >
               Open {selected.ticker} <ArrowUpRight size={12} />
             </Link>

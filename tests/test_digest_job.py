@@ -115,6 +115,22 @@ class TestSendDigests:
         assert calls[0]["payload"]["dedupe_key"] == "daily_digest:u1:2026-07-30"
         assert repo.saved_alerts[0]["sent_status"] == "sent"
 
+    def test_the_why_line_writes_the_readers_day_in_words(self, monkeypatch):
+        calls = _capture(monkeypatch)
+        digest_job.send_digests(FakeRepo(), dispatch_settings(), now=THURSDAY)
+
+        assert calls[0]["reason"] == "Scheduled daily digest for Thursday 30 July"
+        # The dedupe key still carries the ISO date, so one digest a day stays one.
+        assert calls[0]["payload"]["dedupe_key"] == "daily_digest:u1:2026-07-30"
+
+    def test_the_digest_says_research_once_at_its_close(self, monkeypatch):
+        calls = _capture(monkeypatch)
+        digest_job.send_digests(FakeRepo(), dispatch_settings(), now=FRIDAY)
+
+        for call in calls:
+            assert call["body"].count("Research, not advice.") == 1
+            assert call["body"].split("\n")[-1] == "Research, not advice."
+
     def test_friday_adds_weekly_report_on_top_of_daily(self, monkeypatch):
         calls = _capture(monkeypatch)
         repo = FakeRepo()
@@ -170,3 +186,24 @@ class TestSendDigests:
         sent = digest_job.send_digests(FakeRepo(), settings, now=THURSDAY)
         assert sent == 0
         assert calls == []
+
+
+class TestDigestWords:
+    """The digest's title and count line read as English (18 Dec message review)."""
+
+    def test_the_title_is_a_sentence_for_every_mix_of_setups(self):
+        assert digest_job.digest_title(2, 1, "today") == "2 strong setups and 1 to watch today"
+        assert digest_job.digest_title(1, 0, "today") == "1 strong setup today"
+        assert digest_job.digest_title(0, 3, "this week") == "3 setups to watch this week"
+        assert digest_job.digest_title(0, 1, "today") == "1 setup to watch today"
+        assert digest_job.digest_title(0, 0, "this week") == "No active setups this week"
+
+    def test_every_count_agrees_with_its_number(self):
+        one = [{"symbol": "NVDA", "signal_status": "strong_setup", "signal_score": 82, "signal_score_delta": 3}]
+        title, body, _ = digest_job.compose_digest(one, [{"sent_status": "sent"}], "today")
+        assert title == "1 strong setup today"
+        assert body.split("\n")[0] == "Scanner today: 1 symbol scored, 1 strong setup, 0 watchlist setups, 1 alert sent."
+
+        two = one + [{"symbol": "AMD", "signal_status": "strong_setup", "signal_score": 75, "signal_score_delta": None}]
+        _, body, _ = digest_job.compose_digest(two, [{"sent_status": "sent"}] * 2, "this week")
+        assert body.split("\n")[0] == "Scanner this week: 2 symbols scored, 2 strong setups, 0 watchlist setups, 2 alerts sent."
