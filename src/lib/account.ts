@@ -198,6 +198,7 @@ export const CLEAR_LOCAL_REMOVES = [
   'Your preferences, alert settings and screen layout',
   'Saved prompts, research notes and setup answers',
   'Your lesson progress',
+  'Your reflections on your trades',
 ] as const;
 
 /** What a copy leaves out, said in the sheet and in the file itself. */
@@ -219,6 +220,8 @@ const LOCAL_COPY_KEYS: Readonly<Record<string, 'all' | readonly string[]>> = {
   'lyra.recent.off': 'all',
   // Learn's lesson progress (src/lib/learn-progress.ts): lessons and the days they were finished.
   'lyra.learn.progress': 'all',
+  // Practice's reflections on logged trades (src/lib/trade-reflections.ts): the reader's own answers.
+  'lyra.trade.reflections': 'all',
   [KEYS.profile]: 'all',
   // Not apiKey.
   [KEYS.ai]: ['mode', 'provider', 'model'],

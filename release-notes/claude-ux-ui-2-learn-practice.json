@@ -1,0 +1,9 @@
+{
+  "title": "Practice in Learn",
+  "highlights": [
+    "Practice is a new page in Learn: Spot the pattern shows a real past chart from Lyra's scan history and asks what it is doing, with the engine's own reading as the answer.",
+    "What would you do? shows a past setup, lets you choose, then shows what happened 1, 5 and 20 days later, with no right answer.",
+    "Try it with fake money opens the Paper Bot, and Reflect asks two quick questions about your latest logged trade, kept on this device only."
+  ],
+  "bump": "minor"
+}
