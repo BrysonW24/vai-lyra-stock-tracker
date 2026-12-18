@@ -62,3 +62,29 @@ it('names the next figures on the cash rate tile and in its opened detail, and o
   fireEvent.click(tile('Inflation'));
   expect(document.querySelector('[role=dialog]')?.textContent).not.toContain('Next figures');
 });
+
+it('draws the context tiles by group, each with its period, and opens one without a verdict', () => {
+  const live = (id: string, over: object) => indicator(id, { provenance: 'live', agency: 'RBA', history: [], annual: Number.NaN, annualSpan: '', ...over });
+  const context = [
+    live('dollar', { value: 0.6403, previous: 0.6425, period: '2026-12-17', unit: 'usd' }),
+    live('commodityPrices', { value: 3.8, previous: 2.1, period: '2026-11', unit: 'yearChange' }),
+    live('bondYield10', { value: 4.993, previous: 5.265, period: '2026-11', unit: 'percent' }),
+    live('currentAccount', { value: -5, previous: -4.4, period: '2026-Q3', unit: 'percent' }),
+  ];
+  const read = { ...readEconomy(JUNE_2026), context };
+  render(<EconomyReport read={read} today="2026-12-18" />);
+  const tile = (name: string) => [...document.querySelectorAll('button[aria-haspopup="dialog"]')].find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
+  expect(document.querySelectorAll('button[aria-haspopup="dialog"]')).toHaveLength(22);
+  expect(tile('The dollar').getAttribute('aria-label')).toContain('US$0.64');
+  expect(tile('The dollar').textContent).toContain('17 Dec 2026');
+  expect(tile('Commodity prices').textContent).toContain('+3.8%');
+  expect(tile('Commodity prices').textContent).toContain('Year to Nov 2026');
+  expect(tile('10-year bond yield').textContent).toContain('4.99%');
+  expect(tile('Current account').textContent).toContain('Sep qtr 2026');
+  expect(document.body.textContent).toContain('Trade and the dollar');
+  fireEvent.click(tile('The dollar'));
+  const dialog = document.querySelector('[role=dialog]')!;
+  expect(dialog.textContent).toContain('What this measures');
+  expect(dialog.textContent).toContain('RBA release');
+  expect(dialog.textContent).not.toContain('Related figures');
+});
