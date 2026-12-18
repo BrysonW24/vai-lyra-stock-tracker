@@ -26,7 +26,7 @@ import LessonPage from '@/app/education/lesson/[track]/[n]/page';
 import TrackPage from '@/app/education/tracks/[track]/page';
 import EducationPage from '@/app/education/page';
 import { getModule } from '@/lib/education';
-import { LESSON_COUNT, TRACKS, getLesson } from '@/lib/lessons';
+import { LESSON_COUNT, TRACKS, getLesson, lessonLink, lessonNumber } from '@/lib/lessons';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 beforeEach(installMemoryStorage);
@@ -104,19 +104,35 @@ describe('the lessons as written', () => {
   const words = (lesson: (typeof lessons)[number]['lesson']) => [
     lesson.title,
     lesson.learned,
-    ...lesson.cards.flatMap((card) => (card.kind === 'idea' ? [card.line, ...card.lines] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])])),
+    ...lesson.cards.flatMap((card) =>
+      card.kind === 'idea' ? [card.line, ...card.lines] : card.kind === 'list' ? [card.line, ...card.rows.flatMap((r) => [r.name, r.line])] : [card.line, ...card.answers.flatMap((a) => [a.label, a.why])],
+    ),
   ];
 
-  it('lists only what is written: the first set is six lessons in one track', () => {
-    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6]]);
-    expect(LESSON_COUNT).toBe(6);
+  it('lists only what is written: Lyra itself (6) and How markets fit together (8)', () => {
+    expect(TRACKS.map((t) => [t.id, t.lessons.length])).toEqual([['lyra-itself', 6], ['how-markets-fit-together', 8]]);
+    expect(LESSON_COUNT).toBe(14);
+  });
+
+  it('gives every lesson a stable id, unique in its track, that its link opens', async () => {
+    for (const t of TRACKS) {
+      const ids = t.lessons.map((l) => l.id);
+      expect(new Set(ids).size, t.id).toBe(ids.length);
+      for (const [i, id] of ids.entries()) {
+        expect(id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+        expect(lessonNumber(t.id, id)).toBe(i + 1);
+      }
+    }
+    expect(lessonLink('how-markets-fit-together', 'liquidity')).toBe('/education/lesson/how-markets-fit-together/liquidity');
   });
 
   it.each(lessons)('$where has two or three idea cards of up to three lines, then one question with a right answer', ({ lesson }) => {
     const ideas = lesson.cards.filter((card) => card.kind === 'idea');
+    const lists = lesson.cards.filter((card) => card.kind === 'list');
     const questions = lesson.cards.filter((card) => card.kind === 'question');
-    expect(ideas.length).toBeGreaterThanOrEqual(2);
-    expect(ideas.length).toBeLessThanOrEqual(3);
+    expect(ideas.length + lists.length).toBeGreaterThanOrEqual(2);
+    expect(ideas.length + lists.length).toBeLessThanOrEqual(3);
+    for (const list of lists) expect(list.kind === 'list' && list.rows.length).toBeGreaterThan(0);
     for (const idea of ideas) expect(idea.lines.length).toBeLessThanOrEqual(3);
     expect(questions).toHaveLength(1);
     const [question] = questions;
@@ -158,6 +174,39 @@ describe('the lesson pages', () => {
     await expect(LessonPage({ params: Promise.resolve({ track: 'lyra-itself', n: '1.5' }) })).rejects.toThrow('not found');
   });
 
+  it('serve a lesson by its stable id, the way a link from outside opens it', async () => {
+    render(<>{await LessonPage({ params: Promise.resolve({ track: 'how-markets-fit-together', n: 'liquidity' }) })}</>);
+    expect(screen.getByRole('heading', { level: 1, name: 'Liquidity' })).toBeTruthy();
+    expect(screen.getByText('How markets fit together · lesson 6')).toBeTruthy();
+    await expect(LessonPage({ params: Promise.resolve({ track: 'how-markets-fit-together', n: 'no-such-lesson' }) })).rejects.toThrow('not found');
+  });
+
+  it('draw the map as a list of markets, each with its one line', () => {
+    const markets = TRACKS[1]!;
+    render(<LessonPlayer trackId={markets.id} trackTitle={markets.title} trackLength={8} n={1} lesson={markets.lessons[0]!} next={{ n: 2, title: markets.lessons[1]!.title }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('What each market tends to say.')).toBeTruthy();
+    for (const name of ['Shares, by group', 'Bonds and rates', 'The money market', 'Credit', 'Currencies', 'Commodities', 'Volatility', 'Positioning']) expect(screen.getByText(name)).toBeTruthy();
+  });
+
+  it('label a picture of several made-up lines as made up, each line named', () => {
+    const markets = TRACKS[1]!;
+    render(<LessonPlayer trackId={markets.id} trackTitle={markets.title} trackLength={8} n={5} lesson={markets.lessons[4]!} next={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('group', { name: /shares rising while copper and bond yields fall/i })).toBeTruthy();
+    for (const name of ['Shares', 'Copper', 'Bond yields']) expect(screen.getByRole('img', { name: `${name}, made up` })).toBeTruthy();
+    expect(screen.getByText('Made-up lines, not real markets')).toBeTruthy();
+  });
+
+  it('teach that higher rates tighten money without removing it (lesson 6)', () => {
+    const markets = TRACKS[1]!;
+    render(<LessonPlayer trackId={markets.id} trackTitle={markets.title} trackLength={8} n={6} lesson={markets.lessons[5]!} next={null} />);
+    next();
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'Tightening it' }));
+    expect(screen.getByText('Selling bonds pulls money out, and higher rates make the money left dearer to borrow.')).toBeTruthy();
+  });
+
   it('list a track\'s lessons in order, each opening its lesson', async () => {
     render(<>{await TrackPage({ params: Promise.resolve({ track: 'lyra-itself' }) })}</>);
     expect(screen.getByRole('heading', { level: 1, name: 'Lyra itself' })).toBeTruthy();
@@ -173,6 +222,9 @@ describe('the lesson pages', () => {
     const row = within(tracks).getByRole('link', { name: /Lyra itself/ });
     expect(row.getAttribute('href')).toBe('/education/tracks/lyra-itself');
     expect(row.textContent).toContain('6 lessons');
+    const markets = within(tracks).getByRole('link', { name: /How markets fit together/ });
+    expect(markets.getAttribute('href')).toBe('/education/tracks/how-markets-fit-together');
+    expect(markets.textContent).toContain('8 lessons');
     expect(await screen.findByRole('link', { name: 'Start the first lesson' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Start the first lesson' }).getAttribute('href')).toBe('/education/lesson/lyra-itself/1');
   });

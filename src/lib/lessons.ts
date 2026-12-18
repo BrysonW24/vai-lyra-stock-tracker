@@ -10,16 +10,28 @@ import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
  * and approved (the proposed list is in learn-home.html).
  */
 
-/** A made-up line for a card's picture: the values, what a screen reader hears, and an optional dashed level. */
-export type LessonPicture = { values: number[]; label: string; level?: number };
+/**
+ * A made-up picture for a card: one line (its values, an optional dashed level), or a few named lines
+ * drawn one under another to compare. `label` is what a screen reader hears.
+ */
+export type LessonPicture =
+  | { values: number[]; label: string; level?: number }
+  | { series: Array<{ name: string; values: number[] }>; label: string };
 
 export type LessonCardData =
   /** One idea: a small label, the big line, up to three short lines, and an optional made-up picture. */
   | { kind: 'idea'; label: string; line: string; lines: string[]; picture?: LessonPicture }
+  /** A short list under the big line: each row a name and one line, as the map of markets is drawn. */
+  | { kind: 'list'; label: string; line: string; rows: Array<{ name: string; line: string }> }
   /** One question with two or three answers, each with the one line that says why. */
   | { kind: 'question'; line: string; answers: Array<{ value: string; label: string; why: string }>; right: string };
 
 export interface Lesson {
+  /**
+   * A stable id, never reused or renamed: links from outside the app (the weekly note's "Worth exploring"
+   * buttons) open a lesson by it, as /education/lesson/<track>/<id>, whatever its place in the track.
+   */
+  id: string;
   title: string;
   /** About how long the lesson takes, in minutes. */
   minutes: number;
@@ -46,6 +58,7 @@ export const TRACKS: Track[] = [
     about: 'The few ideas that make the rest of Lyra make sense.',
     lessons: [
       {
+        id: 'what-a-share-is',
         title: 'What a share is',
         minutes: 2,
         cards: [
@@ -79,6 +92,7 @@ export const TRACKS: Track[] = [
         learned: 'You know what a share is: a slice of a real business.',
       },
       {
+        id: 'price-and-momentum',
         title: 'Price and momentum',
         minutes: 2,
         cards: [
@@ -109,6 +123,7 @@ export const TRACKS: Track[] = [
         learned: 'You can tell price from momentum.',
       },
       {
+        id: 'rsi-in-plain-words',
         title: 'RSI in plain words',
         minutes: 3,
         cards: [
@@ -140,6 +155,7 @@ export const TRACKS: Track[] = [
         topic: 'rsi',
       },
       {
+        id: 'macd-in-plain-words',
         title: 'MACD in plain words',
         minutes: 3,
         cards: [
@@ -170,6 +186,7 @@ export const TRACKS: Track[] = [
         topic: 'macd-histogram',
       },
       {
+        id: 'risk-comes-first',
         title: 'Risk comes first',
         minutes: 3,
         cards: [
@@ -200,6 +217,7 @@ export const TRACKS: Track[] = [
         topic: 'position-sizing',
       },
       {
+        id: 'how-lyra-helps',
         title: 'How Lyra helps',
         minutes: 2,
         cards: [
@@ -231,6 +249,275 @@ export const TRACKS: Track[] = [
       },
     ],
   },
+  {
+    id: 'how-markets-fit-together',
+    title: 'How markets fit together',
+    about: 'What Lyra is studying: the whole economy, read through all its markets.',
+    lessons: [
+      {
+        id: 'the-map',
+        title: 'The map',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'Every market is a different view of the same economy.',
+            lines: ['Shares, bonds, money, credit, currencies and commodities each price something different.', 'Read together, they tell a fuller story than any one alone.'],
+          },
+          {
+            kind: 'list',
+            label: 'The map',
+            line: 'What each market tends to say.',
+            rows: [
+              { name: 'Shares, by group', line: 'What investors expect from companies, group by group.' },
+              { name: 'Bonds and rates', line: 'What lenders want to be paid to lend for years.' },
+              { name: 'The money market', line: 'What it costs to borrow for days, weeks and months.' },
+              { name: 'Credit', line: 'How much extra riskier borrowers have to pay.' },
+              { name: 'Currencies', line: 'Where money wants to sit, country by country.' },
+              { name: 'Commodities', line: 'How busy factories, farms and roads are.' },
+              { name: 'Volatility', line: 'What people pay to protect against big swings.' },
+              { name: 'Positioning', line: 'How crowded one side of a bet has become.' },
+            ],
+          },
+          {
+            kind: 'question',
+            line: 'Which market shows what it costs to borrow for a few weeks?',
+            answers: [
+              { value: 'money', label: 'The money market', why: 'Short-term lending, from overnight to about a year, is the money market.' },
+              { value: 'bonds', label: 'Bonds', why: 'Bonds are lending for years; the money market is lending for days and weeks.' },
+              { value: 'volatility', label: 'Volatility', why: 'Volatility shows what protection against big swings costs.' },
+            ],
+            right: 'money',
+          },
+        ],
+        learned: 'You know the main markets and what each tends to say.',
+      },
+      {
+        id: 'what-this-study-is-called',
+        title: 'What this study is called',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'Reading the whole economy through all its markets is called global macro.',
+            lines: ['Macro means the big picture: growth, inflation, interest rates and money.', 'Global means every country and every market at once.'],
+          },
+          {
+            kind: 'idea',
+            label: 'And its close partner',
+            line: 'How markets move against each other is intermarket analysis.',
+            lines: ['It asks whether shares, bonds, currencies and commodities tell the same story.', 'The money market is one part of that picture: short-term lending.', 'Many professional investors read the economy this way.'],
+          },
+          {
+            kind: 'question',
+            line: 'Someone compares shares, bonds and currencies to see if they agree: what is that called?',
+            answers: [
+              { value: 'intermarket', label: 'Intermarket analysis', why: 'Comparing how markets move against each other is intermarket analysis.' },
+              { value: 'money', label: 'The money market', why: 'The money market is short-term lending, one of the markets being compared.' },
+              { value: 'one', label: 'Reading one chart', why: 'One chart is one market; this study reads several against each other.' },
+            ],
+            right: 'intermarket',
+          },
+        ],
+        learned: 'You can say what this study is: global macro, read through intermarket analysis.',
+      },
+      {
+        id: 'speed-and-change-of-speed',
+        title: 'Speed and change of speed',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'A market can still rise while its rise slows down.',
+            lines: ['How fast it rises is its speed.', 'How fast that speed changes is the change of speed.', 'A rise that keeps slowing is often an early sign a trend is tiring.'],
+          },
+          {
+            kind: 'idea',
+            label: 'What it looks like',
+            line: 'Still up, but each week adds less.',
+            lines: ['The level keeps climbing while the speed falls.', 'In a 2009 interview, investor Stanley Druckenmiller described watching the rate of change of the rate of change.'],
+            picture: { values: [100, 104, 107, 109, 110], label: 'A made-up line still rising, each week adding less: 4, 3, 2, then 1' },
+          },
+          {
+            kind: 'question',
+            line: 'A market rose 4%, then 3%, then 2% in three weeks: what is happening?',
+            answers: [
+              { value: 'slowing', label: 'Still rising, but slowing', why: 'Each week adds less: the speed is falling while the level still climbs.' },
+              { value: 'falling', label: 'Falling', why: 'It rose every week; only the size of each rise shrank.' },
+              { value: 'faster', label: 'Speeding up', why: 'Speeding up would mean each week adds more, not less.' },
+            ],
+            right: 'slowing',
+          },
+        ],
+        learned: 'You can tell a rise that is slowing from one that is speeding up.',
+      },
+      {
+        id: 'inside-the-share-market',
+        title: 'Inside the share market',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'Some groups of shares tend to do well when the economy grows.',
+            lines: ['Builders, factories, banks and shops selling nice-to-haves often move with growth.', 'These are often called cyclical groups.'],
+          },
+          {
+            kind: 'idea',
+            label: 'The other side',
+            line: 'Other groups are often held when people are worried.',
+            lines: ['Power and water, healthcare and everyday food often hold up better in a slowdown.', 'These are often called defensive groups.', 'Which side is leading says something about the mood.'],
+          },
+          {
+            kind: 'question',
+            line: 'Defensive groups have done better than cyclical ones for weeks: what might that suggest?',
+            answers: [
+              { value: 'worried', label: 'People are more worried about growth', why: 'A move toward defensive groups often reflects caution about the economy.' },
+              { value: 'faster', label: 'Growth is speeding up', why: 'Faster growth tends to lift cyclical groups more.' },
+              { value: 'nothing', label: 'Nothing about the economy', why: 'The mix of groups often reflects what people expect from the economy.' },
+            ],
+            right: 'worried',
+          },
+        ],
+        learned: 'You can read the mood from which groups are leading.',
+      },
+      {
+        id: 'when-markets-agree',
+        title: 'When markets agree, and when they do not',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'One story should show up in several markets.',
+            lines: ['If growth is picking up, shares, copper and longer-term rates often rise together.', 'When they agree, the story has more support.'],
+          },
+          {
+            kind: 'idea',
+            label: 'When they disagree',
+            line: 'A disagreement means something is unresolved.',
+            lines: ['Here shares say growth, while copper and bond yields say slowdown.', 'A disagreement is a reason to look closer, not a signal on its own.'],
+            picture: {
+              label: 'Made-up lines over one month: shares rising while copper and bond yields fall',
+              series: [
+                { name: 'Shares', values: [10, 11, 12, 13, 14] },
+                { name: 'Copper', values: [14, 13, 12.5, 11.5, 11] },
+                { name: 'Bond yields', values: [5, 4.8, 4.5, 4.3, 4.1] },
+              ],
+            },
+          },
+          {
+            kind: 'question',
+            line: 'Shares reach a new high while copper and bond yields fall: what is the honest read?',
+            answers: [
+              { value: 'unconfirmed', label: 'The markets disagree, so the story is unconfirmed', why: 'Copper and bonds are not backing the growth story that shares are telling.' },
+              { value: 'confirmed', label: 'Growth is confirmed', why: 'Confirmation would need copper and yields to rise too.' },
+              { value: 'fall', label: 'Shares are sure to fall soon', why: 'A disagreement can last a long time; it is a question, not a forecast.' },
+            ],
+            right: 'unconfirmed',
+          },
+        ],
+        learned: 'You can check one story across several markets.',
+      },
+      {
+        id: 'liquidity',
+        title: 'Liquidity',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'Liquidity is how much money is easily available to lend and spend.',
+            lines: ['Central banks can add money to the system or drain it out.', 'They do it by setting short-term rates and by buying or selling bonds.'],
+          },
+          {
+            kind: 'idea',
+            label: 'What it does',
+            line: 'More money in the system tends to lift prices; less tends to weigh on them.',
+            lines: ['When money is cheap and plentiful, people tend to take more risk.', 'When it is drained, the riskiest assets often feel it first.', 'It is a tide under the market, not a timer.'],
+          },
+          {
+            kind: 'question',
+            line: 'A central bank is selling bonds and raising short-term rates: what is it doing to liquidity?',
+            answers: [
+              { value: 'tightening', label: 'Tightening it', why: 'Selling bonds pulls money out, and higher rates make the money left dearer to borrow.' },
+              { value: 'adding', label: 'Adding to it', why: 'Adding would look like buying bonds or cutting rates.' },
+              { value: 'nothing', label: 'Nothing', why: 'Both moves change how much money there is or what it costs to borrow.' },
+            ],
+            right: 'tightening',
+          },
+        ],
+        learned: 'You know what central banks adding or draining money does.',
+      },
+      {
+        id: 'the-track-record',
+        title: 'The track record',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'A signal only matters if it beats chance.',
+            lines: ['Lyra checks each kind of signal against what happened afterwards.', 'When the results are no better than what usually happens, Lyra says so.'],
+          },
+          {
+            kind: 'idea',
+            label: 'Why it says so',
+            line: '"No better than usual" is an honest answer.',
+            lines: ['Many signals in markets do not beat chance for long.', 'Hiding that would make a tool look smarter than it is.', 'Knowing which signals have held up is part of the study.'],
+          },
+          {
+            kind: 'question',
+            line: "A signal's past results match what usually happens anyway: what does Lyra say?",
+            answers: [
+              { value: 'usual', label: 'No better than usual', why: 'Results that do not beat what usually happens show no edge yet.' },
+              { value: 'strong', label: 'A strong signal', why: 'A strong signal would have beaten what usually happens; this one did not.' },
+              { value: 'nothing', label: 'Nothing at all', why: 'Lyra says so plainly, because the honest answer is useful too.' },
+            ],
+            right: 'usual',
+          },
+        ],
+        learned: 'You know why Lyra says when a signal has not beaten chance.',
+      },
+      {
+        id: 'risk-first',
+        title: 'Risk first',
+        minutes: 3,
+        cards: [
+          {
+            kind: 'idea',
+            label: 'The idea',
+            line: 'A market check confirms or questions an idea; on its own, it is not a trigger.',
+            lines: ['Most ideas start with the business or the economy.', 'The charts across markets then check whether the story holds up.', 'When markets start to disagree, the check can warn early.'],
+          },
+          {
+            kind: 'idea',
+            label: 'A habit from one investor',
+            line: 'In a 2009 interview, Stanley Druckenmiller described the same habit.',
+            lines: [
+              'He described looking at 272 charts a night: stock groups, commodities, currencies and bond markets, daily, weekly and monthly.',
+              'He said most of his ideas started from fundamentals, with the charts as the check.',
+              'He said he would not invest on a chart alone.',
+            ],
+          },
+          {
+            kind: 'question',
+            line: 'Several markets start to disagree with an idea already held: on its own, what is that?',
+            answers: [
+              { value: 'warning', label: 'An early warning to look again', why: 'A market check can question an idea early; on its own it is not a trigger.' },
+              { value: 'act', label: 'A signal to act at once', why: 'A check confirms or questions an idea; it does not decide on its own.' },
+              { value: 'proof', label: 'Proof the idea was wrong', why: 'Markets can disagree for a while; it is a question to look into, not proof.' },
+            ],
+            right: 'warning',
+          },
+        ],
+        learned: 'You can use a market check as it is meant: to confirm, question or warn.',
+      },
+    ],
+  },
 ];
 
 export function getTrack(id: string): Track | undefined {
@@ -241,6 +528,17 @@ export function getTrack(id: string): Track | undefined {
 export function getLesson(trackId: string, n: number): Lesson | undefined {
   if (!Number.isInteger(n) || n < 1) return undefined;
   return getTrack(trackId)?.lessons[n - 1];
+}
+
+/** A lesson's number in its track (1 is the first) from its stable id, or undefined when there is none. */
+export function lessonNumber(trackId: string, id: string): number | undefined {
+  const index = getTrack(trackId)?.lessons.findIndex((lesson) => lesson.id === id) ?? -1;
+  return index >= 0 ? index + 1 : undefined;
+}
+
+/** A lesson's lasting address, by its stable id: what a link from outside the app uses. */
+export function lessonLink(trackId: string, id: string): string {
+  return `/education/lesson/${encodeURIComponent(trackId)}/${encodeURIComponent(id)}`;
 }
 
 /** A lesson's own address. */
