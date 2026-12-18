@@ -6,6 +6,77 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.544.4] - 2026-12-18
+
+Ask Lyra never shows its follow-up list as an answer.
+
+### Changed
+
+- When you ask Ask Lyra to add a stock to your watchlist and the model writes nothing but its suggested follow-up questions, you now get a plain offer to add it instead of that raw list.
+- The add-to-watchlist card shows the stock once, with its name and score, instead of a second row for the same stock above it.
+
+## [0.544.3] - 2026-12-18
+
+Audited retention for score history and news tags, on their own switch.
+
+### Changed
+
+- Two audited retention rules: score breakdowns kept 30 days (nothing reads them), news ticker tags kept 10 days (past the 7-day news fetch).
+- They run under their own switch, PRUNE_SCORES_NEWS, off until the founder sets it; the six held rules stay held.
+- Data-economics now lists the news tag table and the measured growth: about 6.2 MiB a scan day.
+
+## [0.544.2] - 2026-12-18
+
+Chart Pack: say where Lyra's line is not the one the RBA's chart title names.
+
+### Changed
+
+- Five Chart Pack charts now carry a one-line note, for example that the cash rate chart draws the monthly average rather than the target itself.
+
+## [0.544.1] - 2026-12-18
+
+Learn: one name per lesson, and a way to clear progress.
+
+### Changed
+
+- Each lesson has one name everywhere: the beginner path's steps now use the lessons' own titles, such as What a share is and Price and momentum.
+- Your progress has a Clear my progress button that asks first, forgets only the lessons marked done on this device, and leaves everything else alone.
+
+## [0.544.0] - 2026-12-18
+
+Needs you no longer repeats the split sentence.
+
+### Changed
+
+- When a holding's share count is unclear after a split, the sentence about it is said once, on Your book. Needs you now only says the size limit and loss line left that holding out.
+
+## [0.543.2] - 2026-12-18
+
+An opened filing says plainly when it has no summary.
+
+### Changed
+
+- A recent filing without a summary says none is ready yet, and that new filings are summarised overnight when every line checks out.
+- A filing older than a week says Lyra has not summarised it and points to SEC EDGAR.
+
+## [0.543.1] - 2026-12-18
+
+Groundwork for market indicator facts.
+
+### Changed
+
+- Lyra can now work out plain facts for 100 market charts (shares, commodities, currencies, bonds, volatility and Australia) and 60 funds: the trend by day, week and month, where each sits against its 50 and 200 day average, how far it is below its high, and what changed today.
+- How often a change has been followed by a move the same way is quoted only with 30 or more past cases and a gap from the usual rate bigger than chance allows; otherwise the fact is "no better than usual". Nothing changes on screen yet.
+
+## [0.543.0] - 2026-12-18
+
+RBA and Fed dates name their source.
+
+### Changed
+
+- Each RBA and Fed date on the calendar now shows its source: the RBA board meeting schedule or the Fed's FOMC calendar, linked.
+- It says the day that schedule was checked, never a made-up time of day.
+
 ## [0.542.1] - 2026-12-18
 
 Your week, as dots.
@@ -8034,7 +8105,15 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.542.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.4...HEAD
+[0.544.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.3...v0.544.4
+[0.544.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.2...v0.544.3
+[0.544.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.1...v0.544.2
+[0.544.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.544.0...v0.544.1
+[0.544.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.543.2...v0.544.0
+[0.543.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.543.1...v0.543.2
+[0.543.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.543.0...v0.543.1
+[0.543.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.542.1...v0.543.0
 [0.542.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.542.0...v0.542.1
 [0.542.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.541.1...v0.542.0
 [0.541.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.541.0...v0.541.1
