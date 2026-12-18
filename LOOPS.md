@@ -671,6 +671,14 @@ Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6
                            live/mixed/sample provenance) -> ingestion proof surfaces
 ```
 
+hand-kept release dates:  the "Next figures" line on /economy tiles (src/lib/economy/release-dates.ts)
+                           RBA board decision days + ABS CPI / labour force / WPI / national accounts
+                           days, typed from the published calendars (no feed); a tile shows nothing
+                           before the day the calendar was read or after the last month read.
+                           QUARTERLY RE-CHECK: re-read abs.gov.au/release-calendar/future-releases
+                           (six months ahead) and the RBA board schedule, extend ABS_RELEASE_DAYS and
+                           ABS_HELD_FROM/TO; release-dates.test.ts goes red 21 days before either runs out
+
 What closes it: the yearly review (loop 3) reads the January snapshot a year later - the
 longest-memory read in the system, and the reason `market_context_snapshots` keeps 372 days.
 
