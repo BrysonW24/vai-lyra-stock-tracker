@@ -9,7 +9,7 @@ import { ChevronDown } from 'lucide-react';
 import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { LiveFilingsBoard } from '@/lib/sec/filings-live';
-import { accessionFromUrl } from '@/lib/sec/filing-accession';
+import { accessionFromUrl, summaryState } from '@/lib/sec/filing-accession';
 
 /** A filing day is a calendar day with no time, so it is read at noon UTC and no zone can move it. */
 const filedDay = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -26,6 +26,7 @@ const STEP = 15;
  */
 export function LiveFilingsSection({ board, book, summarised = [] }: { board: LiveFilingsBoard; book?: BriefingBook; summarised?: string[] }) {
   const hasSummary = new Set(summarised);
+  const now = Date.now();
   const symbols = useBookSymbols(book);
   const [selected, setSelected] = useState('');
   const [form, setForm] = useState('');
@@ -111,9 +112,14 @@ export function LiveFilingsSection({ board, book, summarised = [] }: { board: Li
                   </summary>
                   {(() => {
                     const accession = accessionFromUrl(filing.url);
-                    return accession && hasSummary.has(accession) ? (
-                      <div className="mb-2"><Action quiet wide href={`/filings/${accession}`}>Read the AI summary</Action></div>
-                    ) : null;
+                    const state = summaryState(accession, filing.filed, hasSummary, now);
+                    if (state === 'ready') {
+                      return <div className="mb-2"><Action quiet wide href={`/filings/${accession}`}>Read the AI summary</Action></div>;
+                    }
+                    const words = state === 'pending'
+                      ? ['No AI summary yet.', 'New filings are summarised overnight, and only when every line checks out against the filing.']
+                      : ['Lyra has not summarised this filing.', 'Only filings from the last week are summarised; the filing itself is on SEC EDGAR below.'];
+                    return <p className="mb-1 text-xs text-ink-3" data-summary-state={state}>{words.map((w) => <span key={w} className="block">{w}</span>)}</p>;
                   })()}
                   <SourceLink name={`SEC EDGAR ${filing.form}`} href={filing.url} readAt={filing.readAt} className="mb-2 min-h-11 max-w-full flex-wrap !text-xs" />
                 </details>
