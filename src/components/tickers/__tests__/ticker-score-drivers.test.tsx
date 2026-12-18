@@ -30,9 +30,9 @@ const nvda: SignalRow = {
   sample: undefined,
   lastUpdated: '2026-12-14T10:41:00Z',
 };
-const intel = { news: [], newsSource: 'live' as const, events: [], eventsSource: 'live' as const, pageMode: 'supabase' as const };
+const intel = { news: [], newsSource: 'live' as const, pageMode: 'supabase' as const };
 const page = (signal: SignalRow) =>
-  renderToStaticMarkup(<TickerDetail signal={signal} intel={intel} now={NOW} chart={<div data-testid="chart-slot" />} book={<div data-testid="book-slot" />} />)
+  renderToStaticMarkup(<TickerDetail signal={signal} intel={intel} now={NOW} book={<div data-testid="book-slot" />} />)
     .replace(/<!-- -->/g, '')
     .replace(/ /g, ' ');
 
@@ -93,7 +93,7 @@ describe('What moves the score', () => {
   });
 
   it('is not drawn, nor the read, when the page shows no figures (a sample row on a signed-in page)', () => {
-    const html = renderToStaticMarkup(<TickerDetail signal={{ ...nvda, sample: true }} intel={intel} now={NOW} chart={null} book={null} />);
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...nvda, sample: true }} intel={intel} now={NOW} book={null} />);
     expect(html).not.toContain('What moves the score');
     expect(html).not.toContain('ticker-score-read');
   });
