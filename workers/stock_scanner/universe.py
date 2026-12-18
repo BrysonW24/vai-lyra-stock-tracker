@@ -51,7 +51,7 @@ NASDAQ_TECH_UNIVERSE: list[Ticker] = [
     Ticker("SNOW", "SNOW", "Snowflake", "Technology", "Data Cloud", "cloud_data", "NYSE"),
     Ticker("NOW", "NOW", "ServiceNow", "Technology", "Workflow Software", "enterprise_software", "NYSE"),
     Ticker("CRM", "CRM", "Salesforce", "Technology", "CRM Software", "enterprise_software", "NYSE"),
-    Ticker("SHOP", "SHOP", "Shopify", "Technology", "Commerce Platform", "software", "NYSE"),
+    Ticker("SHOP", "SHOP", "Shopify", "Technology", "Commerce Platform", "software", "NASDAQ"),
     Ticker("UBER", "UBER", "Uber", "Technology", "Mobility Platform", "consumer_internet", "NYSE"),
     # --- Small-cap emergence names (the flagship high-upside shortlist) ---------------------------
     # These are the small/micro caps the World-Radar / lifecycle engine surfaces as early + backed.
