@@ -1,0 +1,99 @@
+'use client';
+
+import { useState } from 'react';
+import { Action } from '@/components/ScreenKit';
+import { LessonCard, LessonDots, LineChart, WinCard } from '@/components/ScreenKitCards';
+import { LessonAnswers, PageHeader } from '@/components/ScreenKitForms';
+import { getModule, getModuleHref, topicNames } from '@/lib/education';
+import { lessonHref, trackHref, type Lesson } from '@/lib/lessons';
+
+/** A made-up picture on a card, labelled so nobody takes it for a real share. */
+function Picture({ values, label, level }: { values: number[]; label: string; level?: number }) {
+  return (
+    <figure>
+      <LineChart values={values} label={label} level={level ?? null} />
+      <figcaption className="mt-[4px] text-xs text-ink-3">Made-up shape, not a real share</figcaption>
+    </figure>
+  );
+}
+
+/**
+ * One lesson (learn-lesson.html): its cards one at a time, the dots for where the reader is, Next to
+ * move on, and the head's back arrow to the card before. A question shows each answer's why and never
+ * scores or blocks: the reader may tap another, and Next is always there. The last card is the win.
+ */
+export function LessonPlayer({
+  trackId,
+  trackTitle,
+  trackLength,
+  n,
+  lesson,
+  next,
+}: {
+  trackId: string;
+  trackTitle: string;
+  trackLength: number;
+  n: number;
+  lesson: Lesson;
+  /** The next lesson in the track, or null after the last. */
+  next: { n: number; title: string } | null;
+}) {
+  const [at, setAt] = useState(0);
+  const [picked, setPicked] = useState<Record<number, string>>({});
+  const total = lesson.cards.length + 1;
+  const card = lesson.cards[at];
+  const topic = lesson.topic ? getModule(lesson.topic) : undefined;
+  const toTop = () => document.documentElement.scrollTo?.({ top: 0, behavior: 'instant' });
+  const go = (to: number) => {
+    setAt(to);
+    toTop();
+  };
+
+  return (
+    <div className="space-y-3">
+      {at === 0 ? <PageHeader title={lesson.title} backHref={trackHref(trackId)} /> : <PageHeader title={lesson.title} onBack={() => go(at - 1)} />}
+      <LessonDots count={total} current={at + 1} />
+      {card ? (
+        card.kind === 'idea' ? (
+          <LessonCard
+            label={at === 0 ? `${trackTitle} · lesson ${n}` : card.label}
+            line={card.line}
+            lines={card.lines}
+            picture={card.picture ? <Picture {...card.picture} /> : undefined}
+          />
+        ) : (
+          <LessonCard label="Check yourself" line={card.line}>
+            <LessonAnswers label={card.line} answers={card.answers} right={card.right} picked={picked[at] ?? null} onPick={(value) => setPicked((now) => ({ ...now, [at]: value }))} />
+          </LessonCard>
+        )
+      ) : (
+        <WinCard line={lesson.learned} track={{ label: trackTitle, done: n, of: trackLength }} />
+      )}
+      {card ? (
+        <Action block onClick={() => go(at + 1)}>
+          Next
+        </Action>
+      ) : (
+        <div className="space-y-2">
+          {next ? (
+            <Action block href={lessonHref(trackId, next.n)}>
+              Next: {next.title}
+            </Action>
+          ) : (
+            <Action block href={trackHref(trackId)}>
+              Back to {trackTitle}
+            </Action>
+          )}
+          {topic ? (
+            <Action quiet wide href={getModuleHref(topic.id)}>
+              More on {topicNames(topic.title).short}
+            </Action>
+          ) : null}
+          <Action quiet wide href="/education">
+            Back to Learn
+          </Action>
+        </div>
+      )}
+    </div>
+  );
+}

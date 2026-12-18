@@ -5,6 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, GraduationCap } from 'lucide-react';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
+import { lessonHref } from '@/lib/lessons';
+
+/** The track the beginner path's steps became (learn-home.html: "Lyra itself"). */
+const BEGINNER_TRACK = 'lyra-itself';
 
 type Level = 'beginner' | 'intermediate' | 'advanced';
 
@@ -227,7 +231,12 @@ export function LearningPath() {
           <p className="text-xs font-semibold text-blue-info">{LEVELS.find((l) => l.key === active)?.label} · Lesson 1 of {path.topics.length}</p>
           <p className="mt-1 text-xl font-semibold leading-tight text-ink">{first.t}</p>
           <p className="mb-3 mt-1 text-sub text-ink-2">{first.summary}</p>
-          <Action block onClick={start}>Start the first lesson</Action>
+          {/* The beginner path's six steps are the six lessons of Lyra itself: Start opens the first. */}
+          {active === 'beginner' ? (
+            <Action block href={lessonHref(BEGINNER_TRACK, 1)}>Start the first lesson</Action>
+          ) : (
+            <Action block onClick={start}>Start the first lesson</Action>
+          )}
         </div>
       )}
       <div className="flex items-center gap-2">
