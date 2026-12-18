@@ -15,6 +15,7 @@ vi.mock('@/lib/prime-setups', () => ({
     prime: [],
     approaching: signals.map((signal) => ({ signal, tier: 'approaching', confirming: 3, reasons: [] })),
     closingInTotal: signals.length,
+    primeTotal: 0,
   }),
   risingNote: () => null,
 }));

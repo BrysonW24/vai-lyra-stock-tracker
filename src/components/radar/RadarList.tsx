@@ -10,6 +10,7 @@ import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import { DataMark } from '@/components/phone/DataLabel';
 import { isStoredRead } from '@/lib/bar-basis';
 import { formatNumber } from '@/lib/format';
+import { setupSymbols } from '@/lib/prime-setups';
 import { NEAR_LOW_PCT, RSI_BAND } from '@/lib/reading-words';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
@@ -29,7 +30,7 @@ import { byChangeDesc, byScoreDesc, isKnown, NO_SCORE_YET } from '@/lib/score-wo
  * every score and status; this list only filters and orders them.
  */
 
-type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
+type Show = 'all' | 'strong' | 'forming' | 'setups' | 'your_list' | 'portfolio';
 type Only = 'any' | 'eased' | 'turning' | 'near_low' | 'above_200' | 'score_up' | 'weakening';
 type Sort = 'score' | 'change' | 'ticker' | 'size' | 'low' | 'volume' | 'mine';
 
@@ -37,6 +38,7 @@ const SHOW: Array<{ value: Show; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'strong', label: 'Strong' },
   { value: 'forming', label: 'Forming' },
+  { value: 'setups', label: 'Setups' },
   { value: 'your_list', label: 'Your list' },
   { value: 'portfolio', label: 'Portfolio' },
 ];
@@ -119,6 +121,7 @@ function noMatchLine(show: Show, only: Only): string {
   if (show === 'portfolio') return "Nothing in your portfolio is in today's scan.";
   if (show === 'your_list') return "Nothing on your list is in today's scan.";
   if (show === 'strong') return "No name in today's scan is strong.";
+  if (show === 'setups') return "No name in today's scan is prime or closing in.";
   return "No name in today's scan is forming.";
 }
 
@@ -131,6 +134,7 @@ export function RadarList({
   unavailable = false,
   readAt,
   readToday,
+  initialShow,
 }: {
   signals: SignalRow[];
   /** Each scanned name's group from the scan list, by its group name. A name without one shows its company alone. */
@@ -145,12 +149,16 @@ export function RadarList({
   readAt: string | null;
   /** Whether that read is from today. */
   readToday: boolean;
+  /** Home's "See all" on Prime setups opens the list already on Setups. */
+  initialShow?: 'setups';
 }) {
   const router = useRouter();
-  const [show, setShow] = useState<Show>('all');
+  const [show, setShow] = useState<Show>(initialShow ?? 'all');
   const [only, setOnly] = useState<Only>('any');
   const [sort, setSort] = useState<Sort>('score');
-  const [all, setAll] = useState(false);
+  // Opened from Home's total, the whole list is out, so the count it opened with is the count in front of the reader.
+  const [all, setAll] = useState(initialShow === 'setups');
+  const inSetups = useMemo(() => setupSymbols(signals), [signals]);
   const [sheetOpen, setSheetOpen] = useState(false);
   // How names with the same status did before: read once, when the first name is opened, never on load.
   const [record, setRecord] = useState<StatusRecord | null>(null);
@@ -184,6 +192,7 @@ export function RadarList({
     const shown = signals.filter((signal) => {
       if (show === 'strong' && signal.status !== 'strong_setup') return false;
       if (show === 'forming' && signal.status !== 'watchlist_setup') return false;
+      if (show === 'setups' && !inSetups.has(signal.symbol)) return false;
       if (show === 'your_list' && !saved.has(signal.symbol)) return false;
       if (show === 'portfolio' && !held.has(signal.symbol)) return false;
       return KEEPS[only](signal);
@@ -198,7 +207,7 @@ export function RadarList({
       return byScoreDesc(a, b);
     });
     return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
-  }, [chosenSizes, held, only, saved, show, signals, sort, tiers, usdPer]);
+  }, [chosenSizes, held, inSetups, only, saved, show, signals, sort, tiers, usdPer]);
 
   const header = <PageHeader title="Today's scan" sub="Every scanned name, by score" backHref="/" />;
 

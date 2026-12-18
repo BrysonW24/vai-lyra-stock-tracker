@@ -110,7 +110,7 @@ describe("Today's scan, drawn to its render", () => {
   it('keeps the engine tags and the reader lists apart, and says so when nothing matches', () => {
     const { container } = draw();
     const chips = screen.getByRole('group', { name: 'Which names' });
-    expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Forming', 'Your list', 'Portfolio']);
+    expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['All', 'Strong', 'Forming', 'Setups', 'Your list', 'Portfolio']);
 
     fireEvent.click(within(chips).getByRole('button', { name: 'Forming' }));
     expect(tickers(container)).toEqual(['/tickers/FFF']);
