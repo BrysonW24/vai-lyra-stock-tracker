@@ -207,8 +207,9 @@ function needsNote(input: TodayInput, at: Date | null): string | undefined {
   const gaps = [
     checking.length ? `Still checking the split history for ${names(checking)}` : null,
     unread.length ? `The size limit and loss line left out ${names(unread)}: its split history could not be read` : null,
-    unclear.length ? `The size limit and loss line left out ${names(unclear)}: share count unclear after a split` : null,
-    unpricedNote(input.holdings),
+    // The reason (share count unclear after a split) is said once, on Your book; here only what it cost this card.
+    unclear.length ? `The size limit and loss line left out ${names(unclear)}` : null,
+    unpricedNote(input.holdings.filter((h) => !h.splitUnclear)),
     mixed ? 'The size limit is not checked across two currencies' : null,
     stale ? (at ? `Some prices are missing or older than ${shortDate(sydneyDate(new Date(input.now.getTime() - STALE_DAYS * 86_400_000)))}` : 'No dated prices for your names') : null,
     input.watchlist.some((row) => row.levelUnchecked) ? 'Some saved levels could not be checked against share splits' : null,
