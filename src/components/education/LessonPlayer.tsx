@@ -29,7 +29,7 @@ function Picture({ picture }: { picture: LessonPicture }) {
   return (
     <figure>
       <LineChart values={picture.values} label={picture.label} level={picture.level ?? null} />
-      <figcaption className="mt-[4px] text-xs text-ink-3">Made-up shape, not a real share</figcaption>
+      <figcaption className="mt-[4px] text-xs text-ink-3">Made-up shape, not a real {picture.of ?? 'share'}</figcaption>
     </figure>
   );
 }

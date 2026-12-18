@@ -198,6 +198,14 @@ describe('the lesson pages', () => {
     expect(screen.getByText('Made-up lines, not real markets')).toBeTruthy();
   });
 
+  it('caption a made-up market as a market, not a share (lesson 3)', () => {
+    const markets = TRACKS[1]!;
+    render(<LessonPlayer trackId={markets.id} trackTitle={markets.title} trackLength={8} n={3} lesson={markets.lessons[2]!} next={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Made-up shape, not a real market')).toBeTruthy();
+    expect(screen.queryByText('Made-up shape, not a real share')).toBeNull();
+  });
+
   it('teach that higher rates tighten money without removing it (lesson 6)', () => {
     const markets = TRACKS[1]!;
     render(<LessonPlayer trackId={markets.id} trackTitle={markets.title} trackLength={8} n={6} lesson={markets.lessons[5]!} next={null} />);

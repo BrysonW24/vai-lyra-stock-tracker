@@ -15,7 +15,8 @@ import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
  * drawn one under another to compare. `label` is what a screen reader hears.
  */
 export type LessonPicture =
-  | { values: number[]; label: string; level?: number }
+  /** `of` names what the made-up line stands for, in its caption: a share (the default) or a market. */
+  | { values: number[]; label: string; level?: number; of?: 'share' | 'market' }
   | { series: Array<{ name: string; values: number[] }>; label: string };
 
 export type LessonCardData =
@@ -339,7 +340,7 @@ export const TRACKS: Track[] = [
             label: 'What it looks like',
             line: 'Still up, but each week adds less.',
             lines: ['The level keeps climbing while the speed falls.', 'In a 2009 interview, investor Stanley Druckenmiller described watching the rate of change of the rate of change.'],
-            picture: { values: [100, 104, 107, 109, 110], label: 'A made-up line still rising, each week adding less: 4, 3, 2, then 1' },
+            picture: { values: [100, 104, 107, 109, 110], label: 'A made-up line still rising, each week adding less: 4, 3, 2, then 1', of: 'market' },
           },
           {
             kind: 'question',
