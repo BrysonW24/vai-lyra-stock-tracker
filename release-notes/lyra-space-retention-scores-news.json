@@ -1,0 +1,9 @@
+{
+  "title": "Audited retention for score history and news tags, on their own switch",
+  "highlights": [
+    "Two audited retention rules: score breakdowns kept 30 days (nothing reads them), news ticker tags kept 10 days (past the 7-day news fetch).",
+    "They run under their own switch, PRUNE_SCORES_NEWS, off until the founder sets it; the six held rules stay held.",
+    "Data-economics now lists the news tag table and the measured growth: about 6.2 MiB a scan day."
+  ],
+  "bump": "patch"
+}
