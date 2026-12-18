@@ -8,6 +8,7 @@ from postgrest.types import ReturnMethod
 from supabase import Client, create_client
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.provenance_columns import upsert_with_provenance
 from workers.stock_scanner.reader_day import remember_zone
 from workers.stock_scanner.models import (
     DEFAULT_MOVE_STEPS,
@@ -667,9 +668,8 @@ class SupabaseRepository:
         unique constraint - migration 044 doctrine: never target a partial index)."""
         if not self.client or not rows:
             return 0
-        self.client.table("market_calendar_events").upsert(
-            rows, on_conflict="event_id", returning=_NO_ECHO
-        ).execute()
+        # source_name/source_url/read_at (migration 119) are written only once the columns exist.
+        upsert_with_provenance(self.client, "market_calendar_events", rows, on_conflict="event_id")
         return len(rows)
 
     def load_snapshot_value_at_or_after(self, key: str, start: datetime) -> float | None:

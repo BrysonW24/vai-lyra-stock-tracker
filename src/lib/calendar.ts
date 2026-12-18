@@ -52,7 +52,8 @@ export interface CalendarEvent {
    * as four bare facts with no explanation. */
   description?: string | null;
   /** Where the stored row was read from and when (migration 095); absent on rows kept before it. */
-  source?: { name: string; url: string | null; readAt: string | null };
+  /** dayOnly: the source was checked on that day at no recorded time (the seeded RBA and Fed schedules), so only the day is shown. */
+  source?: { name: string; url: string | null; readAt: string | null; dayOnly?: boolean };
 }
 
 /**
