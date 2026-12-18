@@ -103,7 +103,7 @@ const MONITORED = [
   { table: 'notification_engagements', ageColumn: 'engaged_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'personalization - which alerts actually get acted on' },
   // Audited: no code reader today (worker computes hype from fresh provider fetches). Budget
   // guard only; ~25 tiny rows/night once migration 049 is applied.
-  { table: 'news_items', ageColumn: 'created_at', horizonDays: null, budgetMb: 20, prunedBy: 'none', feeds: 'no reader today (audited) - future ticker news surfaces' },
+  { table: 'news_items', ageColumn: 'created_at', horizonDays: null, budgetMb: 20, prunedBy: 'none', feeds: 'the Sydney briefings (send-edition.ts reads recent headlines) + future ticker news surfaces' },
   // Capped by migration 112's trigger. The newest 8 are kept whatever their age (a returning user must
   // not be a cold start), so no age horizon is counted here. Gap-miner needs only 30d.
   { table: 'chat_turns', ageColumn: 'created_at', horizonDays: null, budgetMb: 10, prunedBy: 'trigger (migration 112)', feeds: 'copilot cross-session memory + gap-miner 30d; 200 turns and 90 days per reader, newest 8 kept (consent-gated)' },
