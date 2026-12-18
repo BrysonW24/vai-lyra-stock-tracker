@@ -12,12 +12,12 @@ import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { SimpleSection } from '@/components/simple/SimpleSection';
 import { companyLine } from '@/lib/home-words';
 
-/** The home shows this many; the watchlist page has the rest. */
-const SHOWN = 5;
+/** Home shows three at most (home-widgets-money.html); the watchlist page has the rest. */
+const SHOWN = 3;
 
 /**
- * "Names you watch" on Home: each name with its company, its sector and Lyra's score. Prices and the
- * reader's own levels are on the Watchlist page. A name Lyra does not score says so.
+ * "Names you watch" on Home: each name with its company, its sector and Lyra's score, strongest first.
+ * Prices and the reader's own levels are on the Watchlist page. A name Lyra does not score says so.
  *
  * Solo keeps the watchlist in this browser, so this is a client component: nothing is stated before
  * this device's list has been read.
@@ -57,7 +57,20 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
   const symbols = soloMode ? (items ?? []).map((item) => item.symbol) : data.watchlist.map((row) => row.symbol);
   if (symbols.length === 0) return card('No names yet');
 
-  const shown = symbols.slice(0, SHOWN);
+  // Strongest first: highest score at the top. A name with no real score keeps its place in the list,
+  // after every scored one. sort is stable, so equal scores keep the reader's own order.
+  const scoreOf = (symbol: string) => {
+    const signal = signals.get(symbol);
+    return signal && !signal.sample && Number.isFinite(signal.score) ? signal.score : null;
+  };
+  const shown = [...symbols]
+    .sort((a, b) => {
+      const sa = scoreOf(a);
+      const sb = scoreOf(b);
+      if (sa === null || sb === null) return (sa === null ? 1 : 0) - (sb === null ? 1 : 0);
+      return sb - sa;
+    })
+    .slice(0, SHOWN);
   return card(undefined, (
     <>
       {data.mode === 'demo' && !soloMode && <DataLabel kind="sample" phrase="Example names, not yours" />}

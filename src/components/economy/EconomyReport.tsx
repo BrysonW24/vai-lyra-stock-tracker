@@ -12,6 +12,7 @@ import {
 } from './IndicatorCharts';
 import { ArrowUpRight } from 'lucide-react';
 import { periodLabel } from '@/lib/economy/period';
+import { nextFigures } from '@/lib/economy/release-dates';
 import { THRESHOLDS } from '@/lib/economy/read';
 import type { EconomyIndicator, EconomyQuestion, EconomyRead } from '@/lib/economy/types';
 import { VerdictChip } from '@/components/economy/VerdictChip';
@@ -223,7 +224,7 @@ function EconomyTile({ indicator: i, indicators, open, decision }: {
         {line && <span className={`mt-1 text-xs tabular-nums ${comparisonTone(i)}`}>{line}</span>}
         <span className="mt-auto w-full pt-[6px]"><IndicatorChart indicator={i} tiny /></span>
         <span className="mt-1 text-xs text-ink-3">{when(i)}</span>
-        {i.id === 'cashRate' && decision && <span className="mt-1 text-xs text-ink-2">Next decision {decision}</span>}
+        {decision && <span className="mt-1 text-xs text-ink-2">Next decision {decision}</span>}
       </> : <Unavailable indicator={i} />}
     </button>
   );
@@ -283,13 +284,15 @@ function PackCard({ indicators, open, dated }: { indicators: EconomyIndicator[];
   );
 }
 
-function TileDetail({ indicator: i, question, openPack, ask }: {
+function TileDetail({ indicator: i, question, openPack, ask, today }: {
   indicator: EconomyIndicator;
   question: EconomyQuestion;
   openPack: (section: string) => void;
   ask: () => void;
+  today?: string;
 }) {
   const match = matchingSection(i.id);
+  const next = nextFigures(i.id, today);
   return (
     <>
       {available(i) ? <>
@@ -300,6 +303,7 @@ function TileDetail({ indicator: i, question, openPack, ask }: {
       <div>
         <h3 className="text-sub font-semibold text-ink">What this measures</h3>
         <p className="mt-1 text-sub text-ink-2">{i.measures}</p>
+        {next && <p className="mt-2 text-sub text-ink-2"><span className="font-semibold text-ink">Next figures</span> · {next.agency} · {next.date} <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>RBA schedule <ArrowUpRight size={14} /></a></p>}
         {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
       </div>
       <div className="space-y-2">
@@ -332,7 +336,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
   // The dated edition and meeting are from the reviewed December 2026 RBA calendar.
   // Keep the evergreen PDF and source links after that edition expires.
   const dated = !!today && today >= '2026-12-09' && today < '2027-02-10';
-  const decision = dated && today < '2027-02-09' ? '9 Feb 2027' : null;
+  const decision = nextFigures('cashRate', today)?.date ?? null;
   useEffect(() => {
     function reveal() {
       const section = read.questions.find((q) => `#${q.id}` === window.location.hash);
@@ -397,7 +401,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
           {selected && <Action quiet onClick={() => setPack(null)}>Back to {labelOf(selected)}</Action>}
           <a href={PACK_HOME} className={externalClass} target="_blank" rel="noopener noreferrer">RBA Chart Pack site <ArrowUpRight size={14} /></a>
           <ChartPack indicators={indicators} initial={pack} />
-        </> : selected && question ? <TileDetail indicator={selected} question={question} openPack={setPack} ask={() => { close(); openLauncher('chat'); }} /> : null}
+        </> : selected && question ? <TileDetail indicator={selected} question={question} openPack={setPack} ask={() => { close(); openLauncher('chat'); }} today={today} /> : null}
       </DetailDrawer>
     </div>
   );

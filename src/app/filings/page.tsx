@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ScreenKitForms';
 import { FilingsView } from '@/components/filings/FilingsView';
 import { getDashboardData } from '@/lib/data';
 import { readSecFilings } from '@/lib/sec/filings-live';
+import { accessionFromUrl, readSummarisedAccessions } from '@/lib/sec/filing-summaries';
 
 export const metadata = { title: 'Company filings' };
 /** Room to finish reading SEC after the page has answered. */
@@ -20,11 +21,14 @@ export default async function FilingsPage() {
     }
   }
 
+  // Which listed filings have a stored summary. Any failure reads as none: every row then links to EDGAR as before.
+  const summarised = await readSummarisedAccessions(live.rows.map((row) => accessionFromUrl(row.url) ?? ''));
+
   return (
     <AppShell data={data}>
       <div className="mb-3"><PageHeader title="Company filings" sub="From the companies Lyra scans" /></div>
       <div className="mx-auto max-w-3xl space-y-3 pb-28 xl:pb-6">
-        <FilingsView live={live} book={bookFor(data)} />
+        <FilingsView live={live} book={bookFor(data)} summarised={[...summarised]} />
       </div>
     </AppShell>
   );

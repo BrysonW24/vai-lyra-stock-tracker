@@ -237,7 +237,9 @@ export function ScoutFeed() {
                     <ExternalLink size={ICON.small} strokeWidth={ICON.stroke} aria-hidden className="mt-0.5 shrink-0 text-ink-3" />
                     <span className="min-w-0">
                       {it.url ? (
-                        <a href={it.url} target="_blank" rel="noopener noreferrer" className="text-ink underline decoration-line underline-offset-2 hover:text-blue-info">
+                        // Padding on an inline box makes the tap about 44px tall without moving the line,
+                        // at every width, with a mouse or touch; clone keeps it on each line of a long title.
+                        <a href={it.url} target="_blank" rel="noopener noreferrer" className="inline py-[calc((44px-1lh)/2)] text-ink underline decoration-line underline-offset-2 [box-decoration-break:clone] hover:text-blue-info">
                           {it.title}
                         </a>
                       ) : (
