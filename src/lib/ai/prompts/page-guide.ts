@@ -19,6 +19,8 @@ export function pageGuide(path: string, solo: boolean): [label: string, facts: s
       return ['World Radar', 'Dated written research on themes and their companies. Highest score ranks confidence in the written case, Most capital ranks capital going in, and Least crowded puts lower crowding first. The scores run from 0 to 100. They are neither live scan scores nor probabilities. Open a theme for its companies.'];
     case '/economy':
       return ["Australia's economy", 'This shows Australian Bureau of Statistics (ABS) and Reserve Bank of Australia (RBA) releases. Tap an available figure for its period and details. What these figures mean uses fixed rules. Read each figure at its own date. A missing figure is unknown. Never substitute the market strip or a forecast.'];
+    case '/economy/chart-pack':
+      return ['RBA Chart Pack', "Lyra's own drawings of the RBA Chart Pack charts that official ABS and RBA figures support, section by section, each with its source. The RBA publishes charts only. A chart Lyra does not draw is listed with the reason. Never substitute a figure that did not load."];
     case '/awards':
       return ['Gov Awards', 'US government contracts from USAspending that match tracked companies. Use Largest or Newest and open an award for its details. A complete search with no matches differs from a failed or partial search. AusTender and GrantConnect are not connected. An award amount does not establish profit.'];
     case '/saved':
