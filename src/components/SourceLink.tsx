@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { LocalTime } from '@/components/LocalTime';
+import { writtenDay } from '@/lib/local-day';
 
 /** Only a real web address is ever linked: a stored value that is not http(s) is shown as text, never an anchor. */
 export function safeSourceUrl(href: string | null | undefined): string | null {
@@ -19,6 +20,8 @@ interface SourceLinkProps {
   href: string | null | undefined;
   /** When Lyra read it (ISO). Shown in the reader's own zone. */
   readAt?: string | null;
+  /** readAt is a day with no recorded time (a schedule checked that day): say "checked 7 Dec 2026", never a clock time. */
+  readDay?: boolean;
   className?: string;
 }
 
@@ -28,13 +31,13 @@ interface SourceLinkProps {
  * it actually is. Same shape and place on every card and row; a 44px target. With no stored address it says
  * so plainly instead of pointing nowhere.
  */
-export function SourceLink({ name, href, readAt, className = '' }: SourceLinkProps) {
+export function SourceLink({ name, href, readAt, readDay = false, className = '' }: SourceLinkProps) {
   const url = safeSourceUrl(href);
   const when = readAt ? (
     <>
       {/* A no-break space, so a wrapped line never opens on the dash (it stays with the name). */}
       {'\u00a0'}
-      <span className="text-ink-3">-&nbsp;read <LocalTime iso={readAt} /></span>
+      <span className="text-ink-3">-&nbsp;{readDay ? `checked ${writtenDay(readAt.slice(0, 10))}` : <>read <LocalTime iso={readAt} /></>}</span>
     </>
   ) : null;
   const base = `inline-flex min-h-[44px] items-center gap-1.5 rounded-cell px-2 text-xs leading-snug ${className}`;

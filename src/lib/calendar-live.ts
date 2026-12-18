@@ -61,7 +61,25 @@ function mapEventType(raw: string | undefined): EventType | null {
   return null;
 }
 
-/** Map a table row to the frontend shape; null when required fields are missing/invalid. */
+/** The event ids the nightly seed gives its RBA and Fed rows (workers/stock_scanner/macro_calendar.py). */
+const SEEDED_SCHEDULE_ID = /^(rba-decision|rba-minutes|rba-chart-pack|fomc-decision)-\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
+/**
+ * Is this row's read a schedule check day rather than a real read? Only a seeded RBA or Fed row, whose read_at
+ * is the day its list was checked, stored at midnight UTC (migration 119). Any other row, in any table, and a
+ * seeded row with a real timed read, is a read at that moment and counts for the calendar's freshness.
+ */
+export function isScheduleCheckDay(row: Pick<EventRow, 'event_id' | 'read_at'>): boolean {
+  if (!row.event_id || !SEEDED_SCHEDULE_ID.test(row.event_id)) return false;
+  const at = Date.parse(row.read_at ?? '');
+  return Number.isFinite(at) && at % DAY_MS === 0;
+}
+
+/**
+ * Map a table row to the frontend shape; null when required fields are missing/invalid. A seeded RBA or Fed
+ * row records the day its schedule was checked, not a time, so its source is day-only.
+ */
 export function mapEventRow(row: EventRow): CalendarEvent | null {
   const type = mapEventType(row.event_type);
   if (!row.event_id || !row.title || !type) return null;
@@ -74,7 +92,7 @@ export function mapEventRow(row: EventRow): CalendarEvent | null {
     title: row.title,
     importance: (IMPORTANCE.has(row.importance ?? '') ? row.importance : 'medium') as EventImportance,
     description: row.description ?? null,
-    ...(storedSource(row) ? { source: storedSource(row) } : {}),
+    ...(storedSource(row) ? { source: { ...storedSource(row)!, ...(isScheduleCheckDay(row) ? { dayOnly: true } : {}) } } : {}),
   };
 }
 
@@ -146,7 +164,7 @@ async function onSoloHost(): Promise<boolean> {
   }
 }
 
-async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, now: Date): Promise<CalendarDataset> {
+export async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, now: Date): Promise<CalendarDataset> {
   // With Supabase configured the sample never stands in: empty is empty, a failure says so.
   const unavailable: CalendarDataset = { events: [], source: 'live', updatedAt: null, unavailable: true };
 
@@ -169,8 +187,9 @@ async function readCalendarRows(supabase: Pick<SupabaseClient, 'from'>, now: Dat
       ? []
       : ((ipos.data ?? []) as IpoEventRow[]).filter((row) => !isDemoIpoRow(row)).map(mapIpoEventRow).filter((e): e is CalendarEvent => e !== null);
     const deduped = [...new Map([...mapped, ...ipoEvents].map((e) => [e.id, e])).values()];
+    // The newest real read. A day-only schedule check has no time of day, so it never stands as "read at".
     const latestRead = deduped.reduce((latest, event) => {
-      const readAt = Date.parse(event.source?.readAt ?? '');
+      const readAt = event.source?.dayOnly ? NaN : Date.parse(event.source?.readAt ?? '');
       return Number.isFinite(readAt) ? Math.max(latest, readAt) : latest;
     }, -Infinity);
     const updatedAt = Number.isFinite(latestRead) ? new Date(latestRead).toISOString() : null;

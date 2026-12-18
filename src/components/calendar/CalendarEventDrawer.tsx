@@ -66,7 +66,7 @@ export function CalendarEventDrawer({
         </Link>
       )}
       {source === 'live' && event.source && (
-        <SourceLink name={event.source.name} href={event.source.url} readAt={event.source.readAt} className="max-w-full flex-wrap !text-xs" />
+        <SourceLink name={event.source.name} href={event.source.url} readAt={event.source.readAt} readDay={event.source.dayOnly} className="max-w-full flex-wrap !text-xs" />
       )}
     </DetailDrawer>
   );

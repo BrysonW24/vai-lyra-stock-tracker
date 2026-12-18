@@ -32,6 +32,7 @@ const sourceSchema = z.object({
   name: z.string().min(1).max(200),
   url: z.string().max(2_000).nullable(),
   readAt: z.string().max(40).nullable(),
+  dayOnly: z.boolean().optional(),
 });
 const eventSchema = z.object({
   id: z.string().min(1).max(200),
@@ -60,7 +61,7 @@ export function toPublicEvent(event: CalendarEvent): CalendarEvent {
     title: event.title,
     importance: event.importance,
     description: event.description ?? null,
-    ...(event.source ? { source: { name: event.source.name, url: event.source.url, readAt: event.source.readAt } } : {}),
+    ...(event.source ? { source: { name: event.source.name, url: event.source.url, readAt: event.source.readAt, ...(event.source.dayOnly ? { dayOnly: true } : {}) } } : {}),
   };
 }
 
