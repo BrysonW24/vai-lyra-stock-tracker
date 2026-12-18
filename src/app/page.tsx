@@ -161,7 +161,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
           <SimpleEconomyLoader />
         </Suspense>
       ),
-      comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} />,
+      comingUpSlot: <SimpleComingUp data={data} events={calendar?.events ?? []} source={calendar?.source ?? 'sample'} unavailable={!calendar || Boolean(calendar.unavailable)} />,
     }).map((widget) => [widget.id, widget]),
   );
   const calmWidget = (id: string): CommandSectionNode => calm.get(id) ?? { id, node: null };
@@ -194,7 +194,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     { id: 'world', node: <HomeWorld /> },
     calmWidget('economy'),
     { id: 'next-best', node: <SimpleCheckNext signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
-    { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
+    { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} run={data.latestRun} demo={data.mode === 'demo'} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
     { id: 'evening-briefing', node: <HomeEveningBriefing /> },
     { id: 'holdings', node: <SimpleHoldings holdings={data.portfolio} bookCurrency={book.currency} signals={data.signals} tickers={data.tickers} intel={intel && (intelIsLive || data.mode === 'demo') ? { feed: intel.feed, hypeMap: intel.hypeMap, source: intel.source } : null} pageMode={data.mode} sample={data.mode === 'demo'} /> },

@@ -8,6 +8,7 @@ const DYNAMIC: Record<string, string> = {
   '/small-caps/[symbol]': '/small-caps/POWL',
   '/themes/[slug]': '/themes/fusion-energy',
   '/tickers/[symbol]': '/tickers/NVDA',
+  '/tickers/[symbol]/more': '/tickers/NVDA/more',
 };
 
 /**

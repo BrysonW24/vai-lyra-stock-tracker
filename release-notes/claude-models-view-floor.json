@@ -1,8 +1,0 @@
-{
-  "title": "Models: the model list, run charts and saved runs are easier to read and tap",
-  "highlights": [
-    "The model list, the run charts and the saved runs no longer use small print, and chart labels draw at full size on a phone.",
-    "The domain radar has room for its side labels, which were cut off before.",
-    "The heatmap rows and each model's page link are full-size targets on a phone and with touch, and stay compact with a mouse on a laptop."
-  ]
-}

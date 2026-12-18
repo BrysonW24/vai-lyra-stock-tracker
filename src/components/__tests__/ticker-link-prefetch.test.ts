@@ -16,12 +16,17 @@ import { ListRow } from '@/components/phone/ListRow';
  * from the reader's own book or watchlist are not prefetched; links everyone sees may be.
  */
 const OWN: Record<string, number> = {
+  // The who row opens More about the name on show, and Back on that screen returns to it: neither prefetches.
+  'app/tickers/[symbol]/more/page.tsx': 1,
+  'components/TickerDetail.tsx': 1,
   'components/DailyBriefCard.tsx': 1,
   // Lists the reader's own names first, under Your book.
   'components/briefing/BriefingView.tsx': 1,
   'components/GoalCockpit.tsx': 2,
   'components/HoldingsMomentumBoard.tsx': 1,
   'components/NextBestActions.tsx': 1,
+  // The scan list is the reader's to choose (Settings), so the names it ranks can be their own.
+  'components/PrimeSetupsBoard.tsx': 1,
   'components/SignalDrawer.tsx': 2,
   // Has Portfolio and Watchlist filters, so the same link also lists the reader's own names.
   'components/SignalTable.tsx': 1,

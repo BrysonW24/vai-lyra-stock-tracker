@@ -2,7 +2,9 @@
 
 import { SourceLink } from '@/components/SourceLink';
 import { useEffect, useMemo, useState } from 'react';
-import { Bot, ChevronDown, ChevronUp, ExternalLink, Loader2, Radar } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Loader2, Radar } from 'lucide-react';
+import { ICON, kitLabelClass, Notice, Tag } from '@/components/ScreenKit';
+import { agoWords, CommunityCard, LINK_BUTTON, PlainTag } from '@/components/community/CommunityKit';
 import themesJson from '@/lib/generated/themes.json';
 
 /**
@@ -75,15 +77,6 @@ function daysAgo(iso: string): number {
   return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : 0;
 }
 
-function timeAgo(iso: string): string {
-  const ms = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(ms) || ms < 0) return '';
-  const h = Math.floor(ms / 3_600_000);
-  if (h < 1) return `${Math.max(1, Math.floor(ms / 60_000))}m ago`;
-  if (h < 48) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
-}
-
 const VISIBLE_ITEMS = 6;
 
 export function ScoutFeed() {
@@ -133,55 +126,53 @@ export function ScoutFeed() {
       .map(([slug, count]) => ({ slug, count, meta: THEME_META[slug] }));
   }, [totalsMode, themeTotals, run]);
 
-  // Nothing useful to show and nothing pending: stay out of the way entirely.
-  if (failed) return null;
-
   const visible = showAll ? items : items.slice(0, VISIBLE_ITEMS);
+  const demoTag = demo ? <Tag kind="caution">Demo preview</Tag> : undefined;
+
+  // A read that failed says so: it is not an empty scout.
+  if (failed && !loading) {
+    return (
+      <CommunityCard icon={Radar} group="discover" title="What the scout saw" sub="Could not be read" aside={demoTag}>
+        <div className="pb-2"><Notice kind="trouble" headline="Could not read what the scout saw." lines={['Nothing is shown until it can be read.']} /></div>
+      </CommunityCard>
+    );
+  }
+
+  const stale = run && daysAgo(run.runAt) >= STALE_RUN_DAYS ? daysAgo(run.runAt) : null;
 
   return (
-    <section className="terminal-panel overflow-hidden rounded-lg">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line/70 px-3 py-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-info">
-          <Radar size={13} /> What the scout saw
-        </span>
-        {run && <span className="font-mono text-[10px] text-ink-dim">{timeAgo(run.runAt)}</span>}
-        {demo && <span className="rounded-full border border-line-hair bg-panel px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-3">Demo preview</span>}
-      </div>
-
+    <CommunityCard
+      icon={Radar}
+      group="discover"
+      title="What the scout saw"
+      sub={run ? `Last run ${agoWords(run.runAt)}`.trim() : undefined}
+      aside={demoTag}
+    >
       {loading ? (
-        <p className="flex items-center gap-2 px-3 py-4 text-[12px] text-ink-3"><Loader2 size={13} className="animate-spin" /> Reading the scout ledger...</p>
+        <p role="status" className="flex items-center gap-2 py-4 text-sub text-ink-3"><Loader2 size={16} aria-hidden className="animate-spin" /> Reading the scout ledger...</p>
       ) : !run && items.length === 0 ? (
-        <p className="px-3 py-4 text-[12px] text-ink-3">
-          The scout has not recorded a run yet.
-        </p>
+        <p className="py-2 text-sub text-ink-3">The scout has not recorded a run yet.</p>
       ) : (
-        <div className="space-y-2.5 px-3 py-2.5">
-          {run && daysAgo(run.runAt) >= STALE_RUN_DAYS && (
-            <p className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-2.5 py-1.5 text-[12px] text-accent">
-              The scout has not run for {daysAgo(run.runAt)} days. What is below is old.
-            </p>
+        <div className="space-y-3 pb-1">
+          {stale !== null && run && (
+            <Notice kind="caution" headline={`The scout has not run for ${stale} days.`} lines={['What is below is old.']} facts={[`Last run ${agoWords(run.runAt)}`]} />
           )}
 
           {run && (
             <>
-              <p className="text-[12px] leading-relaxed text-ink-2">
-                Last run read <span className="font-mono font-semibold text-ink-title">{run.itemsFetched}</span> items from{' '}
-                <span className="font-mono font-semibold text-ink-title">{run.sourcesActive}</span> live sources
-                {run.sourcesGated > 0 && <> ({run.sourcesGated} more registered, waiting on access keys)</>}
-                {' '}- <span className="font-mono font-semibold text-ink-title">{run.itemsUnmapped}</span> items matched no existing vertical and joined the drumbeat window.
-              </p>
+              <div className="text-sub leading-relaxed text-ink-2">
+                <p>
+                  Read <b className="text-ink">{run.itemsFetched}</b> items from <b className="text-ink">{run.sourcesActive}</b> live sources, and <b className="text-ink">{run.itemsUnmapped}</b> matched nothing Lyra already covers.
+                </p>
+                {run.sourcesGated > 0 && <p>{run.sourcesGated} more {run.sourcesGated === 1 ? 'source is' : 'sources are'} waiting on access keys.</p>}
+              </div>
 
               {themeChips.length > 0 && (
                 <div>
-                  {totalsMode && (
-                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-dim">Attach volume - trailing 14 nights</p>
-                  )}
-                  <div className="flex flex-wrap gap-1">
+                  {totalsMode && <p className={`mb-1 ${kitLabelClass}`}>Stories per theme, last 14 nights</p>}
+                  <div className="flex flex-wrap gap-1.5">
                     {themeChips.map(({ slug, count, meta }) => (
-                      <span key={slug} className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel px-1.5 py-0.5 text-[10px] text-ink-2">
-                        {meta ? `${meta.emoji} ${meta.name}` : slug}
-                        <span className="font-mono font-semibold text-ink-title">{count}</span>
-                      </span>
+                      <PlainTag key={slug}>{`${meta ? `${meta.emoji} ${meta.name}` : slug} ${count}`}</PlainTag>
                     ))}
                   </div>
                 </div>
@@ -189,17 +180,17 @@ export function ScoutFeed() {
 
               {run.drumbeats.length > 0 && (
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Building signals - not yet promoted</p>
-                  <ul className="mt-1 space-y-1">
+                  <p className={`${kitLabelClass} text-accent`}>Building up, not a proposal yet</p>
+                  <ul className="mt-1 space-y-1.5">
                     {run.drumbeats.slice(0, 5).map((d) => (
-                      <li key={d.entity} className="text-[11px] leading-snug text-ink-2">
-                        <span className="font-semibold text-ink-title">{d.entity}</span>
-                        <span className="font-mono text-ink-3"> {d.items}/3 items · {d.sources}/2 sources</span>
-                        <span className="text-ink-dim">
+                      <li key={d.entity} className="text-sub leading-snug text-ink-2">
+                        <span className="font-semibold text-ink">{d.entity}</span>
+                        <span className="text-ink-3"> {d.items}/3 items · {d.sources}/2 sources</span>
+                        <span className="text-ink-3">
                           {' '}- needs {d.needItems > 0 ? `${d.needItems} more item${d.needItems === 1 ? '' : 's'}` : ''}
                           {d.needItems > 0 && d.needSources > 0 ? ' and ' : ''}
                           {d.needSources > 0 ? `${d.needSources} more independent source${d.needSources === 1 ? '' : 's'}` : ''}
-                          {d.needItems === 0 && d.needSources === 0 ? 'promotion next run' : ' to become an idea card'}
+                          {d.needItems === 0 && d.needSources === 0 ? 'becomes a proposal on the next run' : ' to become a proposal'}
                         </span>
                       </li>
                     ))}
@@ -209,14 +200,14 @@ export function ScoutFeed() {
 
               {sourceScores.length > 0 && (
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-dim">Earned source scores - from your verdicts</p>
-                  <ul className="mt-1 space-y-0.5">
+                  <p className={kitLabelClass}>Sources, by proposals accepted and declined</p>
+                  <ul className="mt-1 divide-y divide-line">
                     {sourceScores.map((s) => (
-                      <li key={s.sourceName} className="flex items-center justify-between gap-2 text-[11px] leading-snug">
+                      <li key={s.sourceName} className="flex items-center justify-between gap-2 py-1 text-sub">
                         <span className="min-w-0 truncate text-ink-2">{s.sourceName}</span>
-                        <span className="shrink-0 font-mono text-[10px]">
+                        <span className="shrink-0 text-xs font-semibold">
                           <span className="text-positive">+{s.accepted}</span>
-                          <span className="text-ink-dim"> · </span>
+                          <span className="text-ink-3"> · </span>
                           <span className="text-negative-soft">-{s.declined}</span>
                         </span>
                       </li>
@@ -226,41 +217,39 @@ export function ScoutFeed() {
               )}
 
               {stoplistCount > 0 && (
-                <p className="text-[10px] text-ink-dim">
-                  {stoplistCount} entit{stoplistCount === 1 ? 'y' : 'ies'} stop-listed by your verdicts - declined signals never re-file.
+                <p className="text-xs text-ink-3">
+                  {stoplistCount === 1 ? '1 topic was' : `${stoplistCount} topics were`} declined and will not come back.
                 </p>
               )}
 
               {run.windowSaturated && (
-                <p className="rounded border border-accent-border/50 bg-accent-tint/60 px-2 py-1 text-[10px] text-accent">
-                  The drumbeat window is saturated - the oldest unmapped signal is being dropped. Clustering may be conservative until the window is widened.
-                </p>
+                <Notice kind="caution" headline="The scout is holding as many stories as it can." lines={['The oldest unmatched story is being dropped.']} />
               )}
             </>
           )}
 
           {visible.length > 0 && (
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-dim">Freshest items</p>
-              <ul className="mt-1 space-y-1">
+              <p className={kitLabelClass}>Freshest items</p>
+              <ul className="mt-1 divide-y divide-line">
                 {visible.map((it) => (
-                  <li key={it.id} className="flex items-start gap-1.5 text-[11px] leading-snug">
-                    <ExternalLink size={10} className="mt-0.5 shrink-0 text-ink-dim" />
+                  <li key={it.id} className="flex items-start gap-2 py-2 text-sub leading-snug">
+                    <ExternalLink size={ICON.small} strokeWidth={ICON.stroke} aria-hidden className="mt-0.5 shrink-0 text-ink-3" />
                     <span className="min-w-0">
                       {it.url ? (
-                        <a href={it.url} target="_blank" rel="noopener noreferrer" className="text-ink-title underline decoration-line-hair underline-offset-2 transition hover:text-ink">
+                        <a href={it.url} target="_blank" rel="noopener noreferrer" className="text-ink underline decoration-line underline-offset-2 hover:text-blue-info">
                           {it.title}
                         </a>
                       ) : (
-                        <span className="text-ink-title">{it.title}</span>
+                        <span className="text-ink">{it.title}</span>
                       )}
-                      <span className="text-ink-dim">
+                      <span className="text-ink-3">
                         {' '}- {it.sourceName}
-                        {it.publishedAt && <> · {timeAgo(it.publishedAt)}</>}
+                        {it.publishedAt && agoWords(it.publishedAt) && <> · {agoWords(it.publishedAt)}</>}
                         {it.themes.length > 0 ? (
                           <> · {it.themes.map((t) => THEME_META[t]?.name ?? t).join(', ')}</>
                         ) : it.unmapped ? (
-                          <> · <span className="text-blue-info">unmapped</span></>
+                          <> · <span className="text-blue-info">no theme yet</span></>
                         ) : null}
                       </span>
                       <span className="block"><SourceLink name={it.sourceName} href={it.url} /></span>
@@ -269,24 +258,20 @@ export function ScoutFeed() {
                 ))}
               </ul>
               {items.length > VISIBLE_ITEMS && (
-                <button
-                  type="button"
-                  onClick={() => setShowAll((s) => !s)}
-                  className="mt-1 inline-flex min-h-[44px] items-center gap-1 text-[10px] font-medium text-ink-3 transition hover:text-ink-title sm:min-h-[32px]"
-                >
-                  {showAll ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+                <button type="button" onClick={() => setShowAll((v) => !v)} className={`${LINK_BUTTON} gap-1`}>
+                  {showAll ? <ChevronUp size={ICON.small} aria-hidden /> : <ChevronDown size={ICON.small} aria-hidden />}
                   {showAll ? 'Show fewer' : `Show all ${items.length}`}
                 </button>
               )}
             </div>
           )}
 
-          <p className="flex items-center gap-1 border-t border-panel-deep/80 pt-1.5 text-[10px] leading-snug text-ink-dim">
-            <Bot size={10} className="shrink-0" />
-            Signal that recurs across 3+ items from 2+ independent sources is promoted to an idea card below. Nothing changes unless a human accepts it.
-          </p>
+          <div className="border-t border-line py-2 text-xs text-ink-3">
+            <p>A signal that recurs across 3 or more items from 2 or more independent sources becomes a proposal.</p>
+            <p>Nothing changes unless a person accepts it.</p>
+          </div>
         </div>
       )}
-    </section>
+    </CommunityCard>
   );
 }

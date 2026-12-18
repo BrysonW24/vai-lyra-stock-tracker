@@ -23,23 +23,33 @@ const CONDITIONS: Condition[] = [
  * drawer: the agreement meter, the four deterministic checks, and what Prime vs Watch
  * mean. Every check is read off the backend signal - structure + momentum, never advice.
  */
-export function PrimeSetupsHelp() {
+export function PrimeSetupsHelp({ asLink = false }: { asLink?: boolean } = {}) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="How the 4/4 confirmation works"
-        title="How the 4/4 confirmation works"
-        // A 44px button around the 19px ring (row 605); the margin, (44 - 18.75) / 2, gives the space back.
-        className="-m-[12.625px] group grid h-11 w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink"
-      >
-        <span className="grid h-5 w-5 place-items-center rounded-full border border-line-strong transition group-hover:border-line-hair">
-          <HelpCircle size={12} />
-        </span>
-      </button>
+      {asLink ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex min-h-11 items-center text-sub font-medium text-blue-info hover:underline"
+        >
+          How the 4 checks work
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="How the 4/4 confirmation works"
+          title="How the 4/4 confirmation works"
+          // A 44px button around the 19px ring (row 605); the margin, (44 - 18.75) / 2, gives the space back.
+          className="-m-[12.625px] group grid h-11 w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink"
+        >
+          <span className="grid h-5 w-5 place-items-center rounded-full border border-line-strong transition group-hover:border-line-hair">
+            <HelpCircle size={12} />
+          </span>
+        </button>
+      )}
 
       <DetailDrawer
         open={open}

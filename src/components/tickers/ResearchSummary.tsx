@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { loadAi } from '@/lib/account';
 import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 import { bumpAiUsage } from '@/lib/usage-store';
@@ -26,6 +26,8 @@ const WHY: Record<string, string> = {
   no_evidence: 'There is nothing in the evidence library about this name yet, so there is nothing to summarise.',
   refused: 'That could not be answered.',
 };
+/** Where a written summary is kept for the visit, per name. */
+const KEPT = 'lyra.researchSummary.v1.';
 const TRY_AGAIN = "Couldn't write a summary just now. Try again in a moment.";
 
 /**
@@ -48,6 +50,20 @@ export function ResearchSummary({ symbol }: { symbol: string }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [why, setWhy] = useState('');
 
+  // Opening or shutting another row on the More about screen redraws the page, and shutting this row removes
+  // it: a summary already written is kept for the visit, so it is neither lost nor paid for twice.
+  useEffect(() => {
+    try {
+      const kept = readSummary(JSON.parse(window.sessionStorage.getItem(KEPT + symbol) ?? 'null'));
+      if (kept) {
+        setSummary(kept);
+        setPhase('done');
+      }
+    } catch {
+      /* nothing kept, or storage is off */
+    }
+  }, [symbol]);
+
   const ask = () => {
     setPhase('loading');
     bumpAiUsage();
@@ -62,6 +78,11 @@ export function ResearchSummary({ symbol }: { symbol: string }) {
         if (read) {
           setSummary(read);
           setPhase('done');
+          try {
+            window.sessionStorage.setItem(KEPT + symbol, JSON.stringify(read));
+          } catch {
+            /* storage is off: the summary still shows */
+          }
         } else {
           setWhy(summaryFailureText(data?.reason ?? data?.error));
           setPhase('failed');

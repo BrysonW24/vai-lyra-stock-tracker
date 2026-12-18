@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { missingLine } from '@/lib/reading-words';
-import { ChevronDown } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
@@ -14,7 +15,7 @@ import { TickerActions } from '@/components/tickers/TickerActions';
 import { PriceSourceLine } from '@/components/tickers/PriceSourceLine';
 import { TickerLogo } from '@/components/TickerLogo';
 import { Sentences } from '@/components/Sentences';
-import { HeadlineFigure, ListCard, Notice, PlainRow, Tag, kitLabelClass } from '@/components/ScreenKit';
+import { HeadlineFigure, ICON, ListCard, Notice, PlainRow, Tag, kitLabelClass } from '@/components/ScreenKit';
 import { FigureSource } from '@/components/FigureSource';
 import { SourceLink } from '@/components/SourceLink';
 import { yahooQuoteUrl } from '@/lib/source-urls';
@@ -116,13 +117,15 @@ export function TickerDetail({ signal, intel, chart, book, watching = false, mor
           column holds who and the price, and the right one the buttons, score, your book and the source line. */}
       <div className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-[16px]">
         <div className="contents lg:col-start-1 lg:row-start-1 lg:grid lg:min-w-0 lg:gap-[12px]">
-          <div className="flex items-center gap-[12px]" data-testid="ticker-who">
+          {/* The who row opens More about this name, with the kit's chevron; Back there returns here. */}
+          <Link href={`/tickers/${encodeURIComponent(signal.symbol)}/more`} prefetch={false} className="flex min-h-11 items-center gap-[12px]" data-testid="ticker-who">
             <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={44} />
             <div className="min-w-0 flex-1">
               <h1 className="break-words text-[20px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">{signal.symbol}</h1>
               <p className="break-words text-[14px] text-ink-3">{signal.companyName}</p>
             </div>
-          </div>
+            <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+          </Link>
           {notice ? <Notice kind="trouble" headline={notice.headline} facts={notice.facts} /> : null}
           <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
             <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change.text} tone={change.tone} note={priceNote(signal, mode, now) ?? undefined} />

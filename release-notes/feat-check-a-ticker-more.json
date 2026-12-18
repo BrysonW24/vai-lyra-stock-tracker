@@ -1,0 +1,10 @@
+{
+  "title": "More about a stock, one tap from its page",
+  "highlights": [
+    "Tap the name at the top of a stock page to open More about it: next earnings, company figures, insider trades, the research summary, the chart with indicators, the month of prices and how similar setups turned out.",
+    "Each row opens its own panel only when you ask, so nothing loads until you open it.",
+    "A name Lyra lists but does not score shows what is stored about it and the names Lyra does score.",
+    "A panel that could not load says so and is never shown as empty."
+  ],
+  "bump": "minor"
+}
