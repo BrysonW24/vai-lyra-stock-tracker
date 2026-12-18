@@ -123,7 +123,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
               key={item.symbol}
               symbol={item.symbol}
               company={companyLine(company === item.symbol ? null : company, cur?.group)}
-              href={`/tickers/${item.symbol}?view=setup`}
+              href={`/tickers/${item.symbol}/more?view=setup`}
               prefetch={false}
               score={cur && isKnown(cur.score) ? cur.score : undefined}
               word="inside"
@@ -154,7 +154,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
                     />
                   </label>
                   <RowActions>
-                    <TextAction label={`Open ${item.symbol}`} href={`/tickers/${item.symbol}?view=setup`} />
+                    <TextAction label={`Open ${item.symbol}`} href={`/tickers/${item.symbol}/more?view=setup`} />
                     <TextAction label="Open Watchlist" href="/watchlist#watch-rule" />
                     <TextAction label="Remove" ariaLabel={`Remove ${item.symbol}`} danger onClick={() => removeSaved(item.symbol)} />
                   </RowActions>

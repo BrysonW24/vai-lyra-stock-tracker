@@ -50,7 +50,7 @@ describe('registered signal figure sources (row 521)', () => {
   });
 
   it('mounts all four controls beside the ticker figures and labels stored distance in bars', () => {
-    const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'supabase' as const };
+    const intel = { news: [], newsSource: 'sample' as const, pageMode: 'supabase' as const };
     const html = renderToStaticMarkup(<TickerDetail signal={stored} intel={intel} />);
     for (const label of ['volume ratio', '60-period low distance', 'moving averages', 'score change']) {
       expect(html).toContain(`Where ${label} comes from`);

@@ -14,7 +14,7 @@ import Loading from '@/app/loading';
 import { TickerDetail } from '@/components/TickerDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 
-const INTEL = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'solo' as const };
+const INTEL = { news: [], newsSource: 'sample' as const, pageMode: 'solo' as const };
 
 afterEach(cleanup);
 

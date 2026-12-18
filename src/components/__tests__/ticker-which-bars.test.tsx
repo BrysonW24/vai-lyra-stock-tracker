@@ -10,7 +10,7 @@ import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
  * row that is the last hourly scan.
  */
 const base = demoDashboardData.signals[0];
-const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'supabase' as const };
+const intel = { news: [], newsSource: 'sample' as const, pageMode: 'supabase' as const };
 const page = (signal: typeof base) => renderToStaticMarkup(<TickerDetail signal={signal} intel={intel} />);
 
 describe('which bars a row\'s averages count (row 534)', () => {

@@ -4,7 +4,7 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const base = demoDashboardData.signals[0];
-const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'supabase' as const };
+const intel = { news: [], newsSource: 'sample' as const, pageMode: 'supabase' as const };
 
 describe('ticker move matches its read cadence', () => {
   it('shows only a daily move for a daily recompute', () => {

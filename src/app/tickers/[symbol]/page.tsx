@@ -1,19 +1,12 @@
-import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
 import { ScanCoverageLine } from '@/components/ScanCoverageLine';
-import type { DailyPriceSeries } from '@/lib/live-signals';
+import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
-import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
-import { ResearchSummary } from '@/components/tickers/ResearchSummary';
-import { TickerFundamentals } from '@/components/tickers/TickerFundamentals';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
-import { getCalendarEventsLive } from '@/lib/calendar-live';
-import { getInsiderFilings } from '@/lib/emerging-winner/insider-filings';
-import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
 import { isRetired } from '@/lib/retired-symbols';
 import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
 import { lookupMarketQuote } from '@/lib/market/quote';
@@ -34,11 +27,11 @@ export async function generateMetadata({ params }: TickerPageProps) {
 export default async function TickerPage({ params, searchParams }: TickerPageProps) {
   const { symbol } = await params;
   const { view } = await searchParams;
-  const history: { series?: DailyPriceSeries } = {};
-  const [data, intel, calendar] = await Promise.all([
-    getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
+  // The full setup (chart with every study on) now lives on More about; an old link lands there, open.
+  if (view === 'setup') redirect(`/tickers/${encodeURIComponent(decodeURIComponent(symbol))}/more?view=setup`);
+  const [data, intel] = await Promise.all([
+    getDashboardData({ symbol: symbol.toUpperCase(), receive: () => {} }),
     getIntelligenceLive().catch(() => null),
-    getCalendarEventsLive().catch(() => null),
   ]);
   const signal = data.signals.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
 
@@ -73,8 +66,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
     );
   }
 
-  const insiderFilings = await getInsiderFilings(signal.symbol);
-  const ticker = data.tickers.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
   const watch = data.watchlist.find((row) => row.symbol.toUpperCase() === signal.symbol.toUpperCase());
 
   return (
@@ -92,40 +83,11 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
               watching={Boolean(watch)}
             />
           }
-          chart={
-            <>
-              <TickerMonthPrice
-                symbol={signal.symbol}
-                series={history.series}
-                solo={data.mode === 'solo'}
-                accountLevel={data.mode === 'supabase' && watch && !watch.levelUnchecked ? watch.targetBuyZone ?? undefined : undefined}
-                accountLevelNote={data.mode === 'supabase' ? watch?.levelNote : undefined}
-              />
-              <TickerChartView
-                symbol={signal.symbol}
-                exchange={ticker?.exchange ?? null}
-                active={ticker?.isActive}
-                companyName={signal.companyName}
-                fullSetup={view === 'setup'}
-              />
-            </>
-          }
           intel={{
             news: intel?.feed ?? [],
             newsSource: intel?.source ?? 'unavailable',
-            events: calendar?.events ?? [],
-            // Hidden, not drawn as "no events", when the calendar could not be read.
-            eventsSource: !calendar || calendar.unavailable ? 'unavailable' : calendar.source,
             pageMode: data.mode,
           }}
-          more={
-            <>
-              {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
-              <TickerFundamentals symbol={signal.symbol} />
-              <InsiderFilingsPanel read={insiderFilings} />
-              <ResearchSummary symbol={signal.symbol} />
-            </>
-          }
         />
         {/* How much the scan covered: a footnote under the page, never a line above the name. */}
         <ScanCoverageLine data={data} />

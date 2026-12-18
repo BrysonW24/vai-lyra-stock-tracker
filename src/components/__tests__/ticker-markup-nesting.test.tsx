@@ -29,7 +29,7 @@ describe('markup the browser parses back unchanged', () => {
     ['sample news on the demo tour', 'sample', 'demo'],
     ['news unavailable', 'unavailable', 'solo'],
   ] as const)('the ticker insights panel with %s', (_name, source, mode) => {
-    expectParsesBack(renderToString(<TickerInsightsPanel signal={signal} news={news} newsSource={source} events={[]} eventsSource={source} pageMode={mode} />));
+    expectParsesBack(renderToString(<TickerInsightsPanel signal={signal} news={news} newsSource={source} pageMode={mode} />));
   });
 
   it('the checker itself sees a div inside a p, and a row straight inside a table', () => {

@@ -56,20 +56,20 @@ function SampleChip() {
   return <DataMark kind="sample" />;
 }
 
+/** Where the earnings calendar came from; the More about screen draws it. */
+export type CatalystSource = 'live' | 'sample' | 'unavailable';
+
 export interface TickerIntelProps {
   signal: SignalRow;
   /** Ticker-relevant news from the live tables, or the bundled sample feed. */
   news: IntelligenceItem[];
   newsSource: 'live' | 'sample' | 'unavailable';
-  /** Earnings events from the live tables, or the re-anchored sample seeds. */
-  events: CalendarEvent[];
-  eventsSource: 'live' | 'sample' | 'unavailable';
   /** The page's own data mode - sample content may only render on the demo tour. */
   pageMode: 'demo' | 'solo' | 'supabase';
 }
 
 /** The next earnings date for a name, as the ticker page has always drawn it: live rows, chipped sample rows on the demo tour only, and a plain line for each state that is neither. */
-export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbol: string; events: CalendarEvent[]; eventsSource: TickerIntelProps['eventsSource']; pageMode: TickerIntelProps['pageMode'] }) {
+export function NextCatalyst({ symbol, events, eventsSource, pageMode }: { symbol: string; events: CalendarEvent[]; eventsSource: CatalystSource; pageMode: TickerIntelProps['pageMode'] }) {
   const showSample = pageMode === 'demo';
   const showEvents = eventsSource === 'live' || (showSample && eventsSource === 'sample');
   const { nextEarnings, lastEarnings } = earningsFor(symbol, events);
@@ -118,7 +118,7 @@ export function earningsFor(symbol: string, events: CalendarEvent[]): { nextEarn
 }
 
 /** The one line under "Next earnings" on the More about screen. */
-export function earningsLine(symbol: string, events: CalendarEvent[], eventsSource: TickerIntelProps['eventsSource'], pageMode: TickerIntelProps['pageMode']): string {
+export function earningsLine(symbol: string, events: CalendarEvent[], eventsSource: CatalystSource, pageMode: TickerIntelProps['pageMode']): string {
   if (eventsSource === 'unavailable') return 'Did not load';
   const showEvents = eventsSource === 'live' || (pageMode === 'demo' && eventsSource === 'sample');
   if (!showEvents) return 'Calendar not connected';
@@ -132,14 +132,14 @@ export function earningsLine(symbol: string, events: CalendarEvent[], eventsSour
 }
 
 /**
- * Ticker insights - the per-name catalyst + intelligence layer. The momentum read is always
+ * Ticker insights - the per-name intelligence layer (the next earnings date moved to More about). The momentum read is always
  * real (computed from the signal the scanner produced). News and earnings follow the honesty
  * rule fixed in the 2026-08-11 audit: LIVE rows render as intelligence; SAMPLE rows render
  * only when the whole page is the demo tour (clearly chipped); a live page whose feed is not
  * connected says exactly that instead of dressing sample headlines and a fabricated earnings
  * date as market intelligence. A fake "earnings in 2d" is a trade-around date - never shown.
  */
-export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSource, pageMode }: TickerIntelProps) {
+export function TickerInsightsPanel({ signal, news, newsSource, pageMode }: TickerIntelProps) {
   const showSample = pageMode === 'demo';
   const showNews = newsSource === 'live' || (showSample && newsSource === 'sample');
 
@@ -162,8 +162,6 @@ export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSo
         </p>
         <p className="mt-1 text-[11px] leading-snug text-ink-title">{momentumRead(signal)}</p>
       </div>
-
-      <NextCatalyst symbol={signal.symbol} events={events} eventsSource={eventsSource} pageMode={pageMode} />
 
       {/* News & intelligence - live rows or (demo tour only) chipped sample rows */}
       <div className="flex-1">

@@ -53,7 +53,7 @@ describe('the daily brief on Home', () => {
     const { container } = render(<DailyBriefCard data={demoDashboardData} market={market('live')} />);
     const named = buildDailyBrief(demoDashboardData, market('live')).lines.filter((line) => line.symbol);
     expect(named.length).toBeGreaterThan(0);
-    for (const line of named) expect(container.querySelector(`a[href="/tickers/${line.symbol}?view=setup"]`)).not.toBeNull();
+    for (const line of named) expect(container.querySelector(`a[href="/tickers/${line.symbol}/more?view=setup"]`)).not.toBeNull();
     expect(container.querySelector('a[href="/portfolio"]')?.textContent).toBe('Open your portfolio');
     for (const row of container.querySelectorAll('li > a, li > div')) expect(row.className).toContain('min-h-11');
   });
