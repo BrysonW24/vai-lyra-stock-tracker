@@ -3,7 +3,7 @@ import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { LearningPath } from '@/components/education/LearningPath';
 import { LookSomethingUp } from '@/components/education/LookSomethingUp';
-import { GLOSSARY_TERM_COUNT } from '@/components/education/LyraGlossary';
+import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { getDashboardData } from '@/lib/data';
 import { EDUCATION_MODULES, getModuleHref } from '@/lib/education';
 import { TracksCard } from '@/components/education/LearnProgressViews';

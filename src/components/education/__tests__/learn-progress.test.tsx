@@ -59,6 +59,9 @@ describe('the progress store', () => {
     seed({ 'lyra-itself/1': '2026-12-16', 'lyra-itself/2': '2026-12-17' });
     expect(nextLesson(loadLearnProgress())).toMatchObject({ n: 3 });
     seed(Object.fromEntries(track.lessons.map((_, i) => [`lyra-itself/${i + 1}`, '2026-12-17'])));
+    // Lyra itself done: the next track's first lesson is offered.
+    expect(nextLesson(loadLearnProgress())).toMatchObject({ track: { id: 'how-markets-fit-together' }, n: 1 });
+    seed(Object.fromEntries(TRACKS.flatMap((t) => t.lessons.map((_, i) => [`${t.id}/${i + 1}`, '2026-12-17']))));
     expect(nextLesson(loadLearnProgress())).toBeNull();
   });
 
