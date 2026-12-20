@@ -179,6 +179,8 @@ const ACTION_LABEL: Record<ProposedAction['type'], string> = {
 interface ChatWidgetProps {
   open: boolean;
   onClose: () => void;
+  /** A question to start from, put in the box for the reader to send or change: nothing is sent for them. */
+  question?: string;
 }
 
 type Status = 'idle' | 'sending' | 'error';
@@ -295,7 +297,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  * calm "connect a model" state rather than a dead box. Lyra phrases; it never invents a
  * number and never gives advice - that guardrail lives server-side.
  */
-export function ChatWidget({ open, onClose }: ChatWidgetProps) {
+export function ChatWidget({ open, onClose, question }: ChatWidgetProps) {
   const [ai, setAi] = useState<AiSettings | null>(null);
   const pathname = usePathname();
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
@@ -366,6 +368,11 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       cancelled = true;
     };
   }, [open]);
+
+  // A screen that opened the chat with a question ("Ask Lyra about inflation") starts the box with it.
+  useEffect(() => {
+    if (open && question) setInput(question);
+  }, [open, question]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });

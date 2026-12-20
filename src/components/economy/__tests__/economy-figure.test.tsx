@@ -4,12 +4,13 @@
  * figure with its change and companion, the chart, its parts and the next figures, its Chart Pack section,
  * Ask Lyra and what it measures. The verdict is one line; what it means is one tap deeper.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
 import { EconomyFigure } from '@/components/economy/EconomyReport';
+import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
 
@@ -27,21 +28,36 @@ it('heads the figure with the page it belongs to, then its label and period, the
 });
 
 it('draws the chart in a card from 3 years, then the parts and the next figures', () => {
-  render(<EconomyFigure read={readEconomy(JUNE_2026)} id="cpi" today="2026-12-18" />);
-  expect(screen.getByText("Lyra's chart from ABS data.")).toBeTruthy();
+  const history = Array.from({ length: 37 }, (_, n) => ({
+    period: new Date(Date.UTC(2023, 8 + n, 1)).toISOString().slice(0, 7),
+    value: n === 36 ? 4.3 : 4,
+  }));
+  const read = readEconomy(JUNE_2026.map((i) => i.id === 'cpi' ? { ...i, history: history.slice(-8), chartHistory: history } : i));
+  const { container } = render(<EconomyFigure read={read} id="cpi" today="2026-12-18" />);
+  expect(container.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
+  // The credit keeps its last two words together, with a no-break space.
+  expect(container.querySelector('figcaption')?.textContent).toMatch(/^Lyra's chart from ABS\sdata\./);
   const parts = screen.getByRole('region', { name: 'The parts' });
   expect(within(parts).getByText('Headline')).toBeTruthy();
   expect(within(parts).getByText('Trimmed mean')).toBeTruthy();
   expect(parts.textContent).toContain('ABS · 6 Jan 2027');
 });
 
-it('opens its Chart Pack section, asks Lyra, and says what it measures with its release and calendar', () => {
+it('opens its Chart Pack section and what it measures from one card of kit rows, and asks Lyra about it', () => {
   render(<EconomyFigure read={readEconomy(JUNE_2026)} id="cpi" today="2026-12-18" />);
-  const pack = within(screen.getByRole('region', { name: 'In the Chart Pack' })).getByRole('link');
-  expect(pack.getAttribute('href')).toBe('/economy/chart-pack?section=australian-inflation');
-  expect(screen.getByRole('button', { name: 'Ask Lyra' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'What this measures' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: /ABS calendar/ }).getAttribute('target')).toBe('_blank');
+  const card = screen.getByRole('region', { name: 'About this figure' });
+  expect(within(card).getByRole('link', { name: /In the Chart Pack/ }).getAttribute('href')).toBe('/economy/chart-pack?section=australian-inflation');
+  // What this measures opens in place, with the release and the calendar the next figures come from.
+  const measures = within(card).getByText('What this measures').closest('details')!;
+  expect(measures.open).toBe(false);
+  expect(measures.textContent).toContain('ABS release');
+  expect(measures.querySelector('a[href="https://www.abs.gov.au/release-calendar/future-releases"]')?.getAttribute('target')).toBe('_blank');
+  // Ask starts from a question about this figure, which the reader sends.
+  const heard = vi.fn();
+  window.addEventListener(OPEN_LAUNCHER_EVENT, heard);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Lyra about inflation' }));
+  window.removeEventListener(OPEN_LAUNCHER_EVENT, heard);
+  expect((heard.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ slot: 'chat', question: 'What is the latest on inflation in Australia, and what moved it?' });
 });
 
 it('keeps the verdict as one line, and its answer, related figures and sources one tap down, each related figure opening its own page', () => {
@@ -60,9 +76,10 @@ it('keeps the verdict as one line, and its answer, related figures and sources o
 it('names a figure that could not be fetched, and says so when nothing could be', () => {
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cashRate' ? indicator('cashRate', { provenance: 'unavailable' }) : i));
   const one = render(<EconomyFigure read={read} id="cashRate" today="2027-02-11" />);
-  expect(screen.getByText('Cash rate')).toBeTruthy();
-  expect(screen.getByText('Not available')).toBeTruthy();
-  expect(screen.getByText('RBA figure did not load. Tried 11 Feb.')).toBeTruthy();
+  // The figure's own block comes first; its related figures, one tap down, name it again.
+  const block = screen.getAllByText('Not available')[0].parentElement!;
+  expect(block.firstElementChild?.textContent).toBe('Cash rate');
+  expect(block.textContent).toContain('RBA figure did not load. Tried 11 Feb.');
   one.unmount();
   render(<EconomyFigure read={readEconomy([])} id="cpi" />);
   expect(screen.getByText('No official figures available')).toBeTruthy();

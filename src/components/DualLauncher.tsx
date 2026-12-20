@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sparkles, MessageSquarePlus, ChevronRight } from 'lucide-react';
 import { ChatWidget } from './chat/ChatWidget';
 import { FeedbackWidget } from './FeedbackWidget';
-import { OPEN_LAUNCHER_EVENT, type LauncherSlot } from '@/lib/launcher-events';
+import { OPEN_LAUNCHER_EVENT, type LauncherRequest } from '@/lib/launcher-events';
 
 type Slot = 'chat' | 'feedback';
 
@@ -22,6 +22,8 @@ const SLOTS: { id: Slot; label: string; icon: typeof Sparkles; accent: string; r
 export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
   const [active, setActive] = useState<Slot>('chat');
   const [chatOpen, setChatOpen] = useState(false);
+  /** The question a screen opened the chat with ("Ask Lyra about inflation"), until the chat closes. */
+  const [question, setQuestion] = useState<string | undefined>(undefined);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const touchX = useRef<number | null>(null);
 
@@ -33,8 +35,13 @@ export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
 
   useEffect(() => {
     const onOpen = (event: Event) => {
-      if ((event as CustomEvent<LauncherSlot>).detail === 'feedback') setFeedbackOpen(true);
-      else setChatOpen(true);
+      const { slot, question: asked } = (event as CustomEvent<LauncherRequest>).detail;
+      if (slot === 'feedback') {
+        setFeedbackOpen(true);
+        return;
+      }
+      setQuestion(asked);
+      setChatOpen(true);
     };
     // A replay can be requested from outside Home. Never leave a second sheet underneath it.
     const onTour = () => {
@@ -110,7 +117,7 @@ export function DualLauncher({ floating = true }: { floating?: boolean } = {}) {
         </>
       )}
 
-      <ChatWidget open={chatOpen} onClose={() => setChatOpen(false)} />
+      <ChatWidget open={chatOpen} question={question} onClose={() => { setChatOpen(false); setQuestion(undefined); }} />
       <FeedbackWidget open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </>
   );

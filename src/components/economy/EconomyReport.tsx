@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'reac
 import { ArrowUpRight, ChevronRight, PieChart } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { Action, GroupLabel, HeadlineFigure, IconTile, ListCard, Notice, PlainRow, SourceLine, kitLabelClass } from '@/components/ScreenKit';
-import { PageHeader } from '@/components/ScreenKitForms';
+import { OpeningRow, PageHeader } from '@/components/ScreenKitForms';
 import { Sentences } from '@/components/Sentences';
 import { economySeriesById } from '@/lib/economy/series';
 import { CHART_PACK_EDITION, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map';
@@ -148,10 +148,17 @@ function unavailableReason(i: EconomyIndicator, today?: string) {
 }
 
 /** Green when the move is good for households and red when it is not, by the series' own flag; the render's .flat grey when neither. */
-function toneOf(i: EconomyIndicator, line: SecondLine) {
+/** A move in the kit's tones: up when it is good for households, down when it is not, flat when neither. */
+function householdTone(i: EconomyIndicator, line: SecondLine): 'up' | 'down' | 'flat' {
   const favourable = economySeriesById(i.id)?.favourable;
-  if (!favourable || !line.move) return 'text-ink-2';
-  return (line.move > 0) === (favourable === 'up') ? 'text-positive' : 'text-negative';
+  if (!favourable || !line.move) return 'flat';
+  return (line.move > 0) === (favourable === 'up') ? 'up' : 'down';
+}
+
+const TILE_TONE = { up: 'text-positive', down: 'text-negative', flat: 'text-ink-2' } as const;
+
+function toneOf(i: EconomyIndicator, line: SecondLine) {
+  return TILE_TONE[householdTone(i, line)];
 }
 
 /** explore-economy.html's .et: label, figure, the line under it, a 22px trend line, the period. */
@@ -166,10 +173,12 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   today?: string;
 }) {
   const title = labelOf(i);
+  // Read before the check below, which leaves nothing of the indicator's type once it fails.
+  const href = figureHref(i.id);
   if (!available(i)) {
     const reason = unavailableReason(i, today);
     return (
-      <Link href={figureHref(i.id)} prefetch={false} aria-label={`${title} Not available. ${reason}`} onClick={open} className={TILE}>
+      <Link href={href} prefetch={false} aria-label={`${title} Not available. ${reason}`} onClick={open} className={TILE}>
         <span className={TILE_LABEL}>{title}</span>
         <span className="text-sub font-semibold text-ink-3">Not available</span>
         <span className="text-small text-ink-3">{reason}</span>
@@ -185,7 +194,7 @@ function EconomyTile({ indicator: i, indicators, open, decision, today }: {
   // The tile quotes the dollar to two places, as drawn ("US$0.68"); its detail keeps the RBA's four.
   const figure = i.unit === 'usd' ? `US$${i.value.toFixed(2)}` : amount(i);
   return (
-    <Link href={figureHref(i.id)} prefetch={false} aria-label={`${title} ${[figure, change, foot].filter(Boolean).join(', ')}`} onClick={open} className={TILE}>
+    <Link href={href} prefetch={false} aria-label={`${title} ${[figure, change, foot].filter(Boolean).join(', ')}`} onClick={open} className={TILE}>
       <span className={TILE_LABEL}>{title}</span>
       <span className="w-full break-words font-mono text-[22px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-ink">{figure}</span>
       {change ? <span className={`text-small font-semibold tabular-nums ${toneOf(i, line)}`}>{change}</span> : null}
@@ -284,12 +293,11 @@ function Digest({ indicators }: { indicators: EconomyIndicator[] }) {
 
 const CHART_CARD = 'terminal-panel min-w-0 rounded-panel p-[16px]';
 
-/** The figure's change in the kit's tones: up when the move is good for households, down when not, flat when neither. */
-function heroTone(i: EconomyIndicator, line: SecondLine): 'up' | 'down' | 'flat' {
-  const favourable = economySeriesById(i.id)?.favourable;
-  if (!favourable || !line.move) return 'flat';
-  return (line.move > 0) === (favourable === 'up') ? 'up' : 'down';
-}
+/** A figure's name inside a sentence: "inflation", "the dollar", but "GDP growth" keeps its capitals. */
+const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);
+
+/** The question Ask starts from, which the reader sends or changes. */
+const askAbout = (i: EconomyIndicator) => `What is the latest on ${inSentence(labelOf(i))} in Australia, and what moved it?`;
 
 /**
  * An opened figure, as explore-economy.html frame 3 draws it: its label and period, the figure with its change
@@ -303,7 +311,8 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
   indicators: EconomyIndicator[];
   /** Absent for a context tile: it feeds no verdict, so there is no answer or related list to show. */
   question?: EconomyQuestion;
-  ask: () => void;
+  /** Opens Ask with a question to start from. */
+  ask: (question: string) => void;
   today?: string;
   /** On its own page the label names the figure ("Inflation · year to Oct 2026"); the panel's title already does. */
   named?: boolean;
@@ -324,7 +333,7 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
           label={named ? `${labelOf(i)} · ${period.replace(/^Year /, 'year ')}` : period}
           value={amount(i)}
           change={change.text ? change.text.charAt(0).toLowerCase() + change.text.slice(1) : undefined}
-          tone={heroTone(i, change)}
+          tone={householdTone(i, change)}
           note={[words && `${words}.`, aim].filter(Boolean).join(' ') || undefined}
         />
         <div className={CHART_CARD}><IndicatorChart indicator={i} /></div>
@@ -341,8 +350,11 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
         </div>
       )}
       {question && <VerdictChip verdict={question.verdict} prefix={QUESTION_SHORT[question.id]} />}
-      {place && (
-        <ListCard label="In the Chart Pack">
+      {/* Frame 3's card: the figure's Chart Pack section and what it measures, each a kit row. What it
+          means, which the render does not draw, is one more row: the verdict's answer, its related
+          figures and its sources, one tap deeper. One row opens at a time. */}
+      <ListCard label="About this figure">
+        {place && (
           <PlainRow
             icon={PieChart}
             group="research"
@@ -351,32 +363,31 @@ function TileDetail({ indicator: i, indicators, question, ask, today, named = fa
             href={`/economy/chart-pack?section=${place.slug}`}
             chevron
           />
-        </ListCard>
-      )}
-      <Action quiet wide onClick={ask}>Ask Lyra</Action>
-      <div>
-        <h3 className="text-sub font-semibold text-ink">What this measures</h3>
-        <p className="mt-1 text-sub text-ink-2">{i.measures}</p>
-        <div className="flex flex-wrap gap-x-4">
-          {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
-          {next && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>{next.agency === 'RBA' ? 'RBA schedule' : 'ABS calendar'} <ArrowUpRight size={14} /></a>}
-        </div>
-      </div>
-      {question && (
-        <details className="border-y border-line">
-          <summary className="min-h-11 cursor-pointer py-3 text-sub font-semibold text-ink">What this means</summary>
-          <div className="space-y-2 pb-3">
-            <p className="text-sub leading-relaxed text-ink-2">{question.answer}</p>
-            {question.wouldChange && (
-              <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What would change this: </span>{question.wouldChange}</p>
-            )}
-            <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What this cannot tell you: </span>{question.cannotTell}</p>
-            <h3 className="pt-1 text-sub font-semibold text-ink">Related figures</h3>
-            <RelatedFigures question={question} current={i.id} open={open} />
-            <SourceList indicators={question.indicators} />
+        )}
+        <OpeningRow name="What this measures" openGroup={`economy-${i.id}`}>
+          <p className="text-sub text-ink-2">{i.measures}</p>
+          <div className="flex flex-wrap gap-x-4">
+            {i.sourceUrl && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={i.sourceUrl}>{i.agency} release <ArrowUpRight size={14} /></a>}
+            {next && <a className={externalClass} target="_blank" rel="noopener noreferrer" href={next.url}>{next.agency === 'RBA' ? 'RBA schedule' : 'ABS calendar'} <ArrowUpRight size={14} /></a>}
           </div>
-        </details>
-      )}
+        </OpeningRow>
+        {question && (
+          <OpeningRow name="What this means" openGroup={`economy-${i.id}`}>
+            <div className="space-y-2">
+              <p className="text-sub leading-relaxed text-ink-2">{question.answer}</p>
+              {question.wouldChange && (
+                <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What would change this: </span>{question.wouldChange}</p>
+              )}
+              <p className="text-sub leading-relaxed text-ink-2"><span className="font-semibold text-ink">What this cannot tell you: </span>{question.cannotTell}</p>
+              <h3 className="pt-1 text-sub font-semibold text-ink">Related figures</h3>
+              <RelatedFigures question={question} current={i.id} open={open} />
+              <SourceList indicators={question.indicators} />
+            </div>
+          </OpeningRow>
+        )}
+      </ListCard>
+      {/* The render draws Ask as a row in the card; the kit's row that runs an action is coming. */}
+      <Action quiet wide onClick={() => ask(askAbout(i))}>{`Ask Lyra about ${inSentence(labelOf(i))}`}</Action>
     </>
   );
 }
@@ -462,7 +473,7 @@ export function EconomyReport({ read, today }: { read: EconomyRead; today?: stri
       </div>
       <SourceLine words="Figures: ABS and RBA, fetched by Lyra." href="/economy/how-to-read" />
       <DetailDrawer open={!!selected} onClose={close} title={selected ? labelOf(selected) : ''}>
-        {selected ? <TileDetail indicator={selected} indicators={indicators} question={question} ask={() => { close(); openLauncher('chat'); }} today={today} open={open} /> : null}
+        {selected ? <TileDetail indicator={selected} indicators={indicators} question={question} ask={(asked) => { close(); openLauncher('chat', asked); }} today={today} open={open} /> : null}
       </DetailDrawer>
     </div>
   );
@@ -495,7 +506,7 @@ export function EconomyFigure({ read, id, today }: { read: EconomyRead; id: stri
       <PageHeader title="Australia's economy" backFallback="/economy" />
       {read.empty || !indicator
         ? <NoFigures />
-        : <TileDetail indicator={indicator} indicators={indicators} question={question} ask={() => openLauncher('chat')} today={today} named />}
+        : <TileDetail indicator={indicator} indicators={indicators} question={question} ask={(asked) => openLauncher('chat', asked)} today={today} named />}
     </div>
   );
 }

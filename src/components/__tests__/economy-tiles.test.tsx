@@ -81,7 +81,8 @@ it('draws the five groups of the render, and opens a dated detail with its verdi
   expect(dialog('Inflation').textContent).toContain('What this cannot tell you');
   const section = CHART_PACK.find((s) => s.slug === 'australian-inflation')!;
   const drawn = section.charts.filter((c) => c.drawn.length > 0).length;
-  const pack = within(detail.getByRole('region', { name: 'In the Chart Pack' })).getByRole('link');
+  // Read the panel directly: a role query walks its styles, which jsdom cannot read.
+  const pack = dialog('Inflation').querySelector<HTMLAnchorElement>('section[aria-label="About this figure"] a[href^="/economy/chart-pack"]')!;
   expect(pack.textContent).toContain(`${drawn} charts`);
   expect(pack.getAttribute('href')).toBe('/economy/chart-pack?section=australian-inflation');
 });
@@ -123,8 +124,10 @@ it('names the next figures on the cash rate tile and in its opened detail, and a
   expect(tiles().filter((b) => b.textContent?.includes('Next decision'))).toHaveLength(1);
   fireEvent.click(tile('Cash rate'));
   // Frame 3's parts card names the next figures; the calendar they come from sits under What this measures.
-  const parts = () => within(screen.getByRole('dialog')).getByRole('region', { name: 'The parts' });
-  const calendar = (words: string) => [...screen.getByRole('dialog').querySelectorAll('a')].find((a) => a.textContent?.includes(words));
+  // Read the panel directly: a role query walks its styles, which jsdom cannot read.
+  const opened = () => document.querySelector('[role=dialog]')!;
+  const parts = () => opened().querySelector('section[aria-label="The parts"]')!;
+  const calendar = (words: string) => [...opened().querySelectorAll('a')].find((a) => a.textContent?.includes(words));
   expect(parts().textContent).toContain('Next figures');
   expect(parts().textContent).toContain('RBA · 9 Feb 2027');
   expect(calendar('RBA schedule')?.getAttribute('href')).toBe('https://www.rba.gov.au/schedules-events/board-meeting-schedules.html');
