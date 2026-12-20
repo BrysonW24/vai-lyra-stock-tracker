@@ -125,11 +125,13 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           buttons, score, your book, what moves the score, news, the source line. That is the DOM order, so the
           keyboard and a screen reader meet it as a phone shows it. On a laptop each piece takes its place in the
           render's columns: who, the price, what moves the score and news on the left; the buttons, score, your book
-          and the source line on the right. What moves the score and news span the left column's last two rows (the
-          last one stretches), so the source line sits right under your book, or under the score when there is no
-          book to draw. */}
+          and the source line on the right. The right column sets the rows: the buttons, score, your book, then the
+          source line in a row that stretches. The price card spans score, book and that stretching row, so a tall
+          price card grows the last row, not the score's, and the right column's cards stay 12px apart; the source
+          line moves up under the score when there is no book to draw. What moves the score and news start in the row
+          after, under the price card. */}
       <div
-        className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-[16px] lg:[&:has(>[data-book]:empty)>[data-source]]:row-start-3"
+        className="grid gap-[12px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr_auto] lg:items-start lg:gap-x-[16px] lg:[&:has(>[data-book]:empty)>[data-source]]:row-start-3"
         data-testid="ticker-screen"
       >
         {/* The who row opens More about this name, with the kit's chevron; Back there returns here. */}
@@ -141,7 +143,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           </div>
           <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
         </Link>
-        <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-start-2">
+        <div className="grid min-w-0 gap-[12px] lg:col-start-1 lg:row-span-3 lg:row-start-2" data-testid="ticker-quote">
           {notice ? <Notice kind="trouble" headline={notice.headline} facts={notice.facts} /> : null}
           <section aria-label="Price" data-testid="ticker-price" className="terminal-panel rounded-panel p-[16px]">
             <HeadlineFigure label="Price" value={priceText(signal, mode)} change={change.text} tone={change.tone} note={priceNote(signal, mode, now) ?? undefined} />
@@ -171,7 +173,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
           ) : null}
         </section>
         <div data-book className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-3">{book}</div>
-        <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-span-2 lg:row-start-3" data-testid="ticker-moves-news">
+        <div className="grid min-w-0 gap-[12px] empty:hidden lg:col-start-1 lg:row-start-5" data-testid="ticker-moves-news">
           {drivers}
           <TickerNews signal={signal} {...intel} />
         </div>
@@ -188,7 +190,7 @@ export function TickerDetail({ signal, intel, book, watching = false, now, serie
 
       <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-[28px] [&::-webkit-details-marker]:hidden">
-          <span>More detail: the setup read, what is missing, risks, RSI, MACD and the change since yesterday</span>
+          <span>More detail: the setup read, what is missing, risks, RSI, MACD, moving averages and the change since yesterday</span>
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3 transition-transform group-open/more:rotate-180" />
         </summary>
         <div className="mt-3 space-y-3">

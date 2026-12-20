@@ -90,8 +90,12 @@ describe('the ticker page, as its render draws it', () => {
     expect(classOf('ticker-who')).toContain('lg:col-start-1 lg:row-start-1');
     expect(classOf('ticker-score')).toContain('lg:col-start-2 lg:row-start-2');
     expect(classOf('ticker-source')).toContain('lg:col-start-2 lg:row-start-4');
-    // What moves the score and news share one left-hand block spanning the last two rows.
-    expect(classOf('ticker-moves-news')).toContain('lg:col-start-1 lg:row-span-2 lg:row-start-3');
+    // The price card spans the score's row, your book's and the stretching row after, so a tall price card grows
+    // that last row and not the score's (measured at 1280 in tests/e2e/ticker-width.e2e.ts).
+    expect(classOf('ticker-screen')).toContain('lg:grid-rows-[auto_auto_auto_1fr_auto]');
+    expect(classOf('ticker-quote')).toContain('lg:col-start-1 lg:row-span-3 lg:row-start-2');
+    // What moves the score and news share one left-hand block in the row after the price card.
+    expect(classOf('ticker-moves-news')).toContain('lg:col-start-1 lg:row-start-5');
     expect(at(html, 'ticker-moves-news')).toBeLessThan(at(html, 'ticker-drivers'));
     expect(at(html, 'ticker-drivers')).toBeLessThan(at(html, 'ticker-news'));
     // With no book to draw, the source line moves up under the score.

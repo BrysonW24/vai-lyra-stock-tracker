@@ -50,11 +50,44 @@ describe('the price card chart', () => {
     expect(aud.querySelector('line')).toBeNull();
   });
 
-  it('draws nothing, no chart and no range, without two closes', () => {
-    const { container } = render(<TickerPriceChart symbol="NVDA" series={{ currency: 'USD', points: points.slice(0, 1) }} />);
+  it('says in one line, in the chart\'s place, when the read holds too few closes or no currency to draw', () => {
+    const { container, unmount } = render(<TickerPriceChart symbol="NVDA" series={{ currency: 'USD', points: points.slice(0, 1) }} />);
+    expect(screen.getByText('Too few closes to draw this range.')).toBeTruthy();
+    expect(container.querySelector('svg')).toBeNull();
+    // Another range cannot help a read this short, so none is offered.
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    unmount();
+    render(<TickerPriceChart symbol="NVDA" series={{ currency: '', points }} />);
+    expect(screen.getByText('Too few closes to draw this range.')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('says a range that holds under two closes cannot be drawn, and keeps the other ranges to pick', () => {
+    // Closes stop a fortnight before the newest one: the week holds just that one close.
+    const gap = { currency: 'USD', points: [...points.slice(0, 340), points.at(-1)!] };
+    render(<TickerPriceChart symbol="NVDA" series={gap} />);
+    const range = screen.getByRole('radiogroup', { name: 'Price range' });
+    fireEvent.click(within(range).getByRole('radio', { name: '1W' }));
+    expect(screen.getByText('Too few closes to draw this range.')).toBeTruthy();
+    fireEvent.click(within(range).getByRole('radio', { name: '3M' }));
+    expect(screen.getByRole('img')).toBeTruthy();
+  });
+
+  it('names the span when the closes start later than the range, so 3M and 1Y never pass for a year', () => {
+    const short = { currency: 'USD', points: points.filter((point) => point.date >= '2026-10-14') };
+    render(<TickerPriceChart symbol="NVDA" series={short} />);
+    const range = screen.getByRole('radiogroup', { name: 'Price range' });
+    expect(screen.queryByText(/^Since /)).toBeNull();
+    for (const name of ['3M', '1Y']) {
+      fireEvent.click(within(range).getByRole('radio', { name }));
+      expect(screen.getByText('Since 14 Oct')).toBeTruthy();
+      expect(screen.getByRole('img').getAttribute('aria-label')).toBe('NVDA daily closes since 14 Oct, from $407.00 to $465.00');
+    }
+  });
+
+  it('draws nothing when the read failed: the page\'s red notice says so', () => {
+    const { container } = render(<TickerPriceChart symbol="NVDA" />);
     expect(container.innerHTML).toBe('');
-    const { container: none } = render(<TickerPriceChart symbol="NVDA" />);
-    expect(none.innerHTML).toBe('');
   });
 });
 
