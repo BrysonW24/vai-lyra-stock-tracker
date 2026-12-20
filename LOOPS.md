@@ -39,6 +39,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 11 | Release | every push | `release-notes/`, then `version.ts` RELEASES, CHANGELOG | `/whats-new`, deploy smoke, announce | version-guard + monotonicity + CI + smoke |
 | 12 | Agent learning | every incident / verifier kill | `harness-incidents.jsonl`, `.claude/content-rules.jsonl` | next session, next draft workflow | `check:ledgers` |
 | 13 | Emerging Winner model lifecycle (shadow-live) | nightly 22:05 UTC (score + monitor); manual/periodic retrain | `emerging_winner_runs`, `emerging_winner_predictions`, `emerging_winner_outcomes`, frozen `emerging-winner-model.json` | `classify()` inference, `monitor.py` (drift-guard + live calibration), `assemble_training_rows` retrain, Emerging Winners surface | worker-failures reporter, append-only ledger trigger, drift guard (frozen == served), shadow gate, `check:data-economics` |
+| 14 | Indicators (deterministic facts for 100 market charts and 60 funds, and a checked daily read) | `indicators.yml` at 21:10 UTC Mon-Fri | `indicator_days` (one row per chart per new bar, kept 35 days), `indicator_summaries` (the day's compiled summary and its read, kept 400 days), `stock_scanner_runs` rows with `job_name = indicators` (current count, rows written, charts not current or not read) | the next run (each chart's last stored session, so a change is reported once); the read step (the summary, once a day); no screen or message reads `read_text` yet | `test_indicator_facts.py`, `test_indicator_registry.py`, `test_indicator_job.py`, `test_indicator_read.py`, `check:data-economics` (both budgets), the workflow's failure pager |
 
 Loops 1-2-3-4 are one circle (scan -> label -> coach -> deliver -> engage). Loop 5 is its own
 circle. Loops 10-11-12 are the meta-circle that keeps the first nine honest.
@@ -498,6 +499,29 @@ Telegram account whose message time is due, once per chat, slot and date. A chat
 circle. What closes it: each send is kept in the person's message history and counted in the messaging
 ledger (`market_read`); a failed send is given back to the next ring; the off button is on every read.
 
+**The three Sydney reads for a briefings-only account** (the Vercel cron `/api/notifications/briefings`,
+`src/lib/circle/send-edition.ts` -> `src/lib/circle/daily-read.ts`). The cron rings at 0 and 10 past 1, 2, 7,
+8, 21 and 22 UTC, which covers both halves of daylight saving. The app sends at 8:00am (morning), at 12:00pm
+on Monday to Friday (midday) and at 6:00pm (evening) Sydney, within the first 15 minutes of each hour.
+
+```
+  world board + scan (latest bar and the previous session's last bar) + the reader's holdings
+  and watchlist + market_events + company_events + market_calendar_events + ipos + gov_awards
+  + 13F and 8-K filings + news_items + RBA and ABS dates kept in code
+        |
+        v
+  composeRead (code only, no model): worth a look -> markets -> movers, small caps, under US$5,
+  how Australia compares -> your names, setups, deals, government spending, IPOs, coming up, news
+        |   a section with nothing to say is left out; each message under 3,800 characters
+        v
+  one notification_events row (the claim, keys shown) -> 1 or 2 Telegram messages -> one delivery row
+```
+
+What closes it: the event's `editionKeys` are read back for seven days, so a later read does not repeat an
+article, filing, award, event or "worth a look" pick. The message history shows the read. A part that fails
+stops the rest and keeps the claim, so nothing is sent twice. Open: the cash rate and the other Australian
+economy figures, and the cross-market indicator layer, are not stored yet, so the reads leave them out.
+
 ### 3h. The free evening briefing - the open feeds, pages the job opened itself, no database
 
 The paid briefing (3c) needs a paid model and the database. This is the evening briefing without
@@ -920,6 +944,51 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
   itself (bootstrap -> real ledger rows) the moment those pipelines and 12 months of outcomes exist. This
   is the same honesty as the recovery-model refit half-loop (loop 1).
 
+## 14. The indicator loop - what the charts show, in facts only
+
+```text
+21:10 UTC Mon-Fri:   indicators.yml -> workers/indicators/main.py
+                       lyra-harness/indicators.json (100 charts, 60 funds)   registry.py refuses a
+                                                                           registry that does not hold
+                       fetch, in memory only (no candle stored):          sources.py
+                         Yahoo chart endpoint, 10 years daily, 0.4 s apart (~226 calls: the charts,
+                           both sides of each ratio, the funds no chart covers, the 99-name US scan list)
+                         US Treasury par and real yield curve CSVs (11 years each)
+                         RBA tables F1, F2, F11.1
+                       compile (pure)                                       compile.py + facts.py
+                         per chart: trend by day/week/month, against the 50 and 200 day, from the high,
+                         new extremes, momentum turning, 20 session change, divergence from its pair,
+                         changes on its newest bar with their record (strict rule: 30+ cases and a
+                         two standard error gap, else "no better than usual")
+                         -> current or not (behind, not updating, not read, too short); an exchange
+                            none of whose charts traded the session (a two-day close) is held to the
+                            last session it did trade, up to 3 weekdays back, and named in the summary;
+                            past that its charts read "exchange_closed_or_feed_stopped"
+                         -> settle check: yesterday's stored closes against today's fetch, counted
+                         -> one summary: counts per class, highs and lows, this week's turns, biggest
+                            moves, diverging pairs, quotable changes, what is not current
+                       store: new bars only -> indicator_days; the summary -> indicator_summaries
+                       prune: indicator_days older than 35 days, indicator_summaries older than 400
+                       under 90 current charts: stored anyway, then the run fails -> failure pager
+                     -> workers/indicators/indicator_read.py (same job, next step, runs even then;
+                        OFF until ENABLE_INDICATOR_READ is 'true': the coverage standard comes first)
+                       the day's summary -> numbered facts, written by code    read_guard.py
+                       open models only (INDICATOR_READ_CHAIN / OPEN_MODEL_CHAIN), each sentence citing facts
+                       guard: a name, number or direction not in its cited facts, a forecast, advice, a
+                         target or a market label -> sentence dropped; under 2 left -> next model
+                       read = kept sentences + a last line written by code -> indicator_summaries.read_*
+                       under 90 current, or no model passes: "No read today", in code's words
+```
+
+- **Who reads it back:** the next run reads each chart's last stored session and its close, so a bar is
+  written once and its changes are reported once (a US holiday or a late Treasury file does not repeat
+  them). The count of stored closes that differ from today's fetch goes in the run's output and the
+  ledger payload, not in the summary the read is handed.
+- **Who reads the summary:** the read step, once a day, and only that day's summary (one left unread by a
+  failed run is not read a day late). It writes only the `read_*` columns.
+- **Known open half-loop:** no screen or message reads `read_text` or `indicator_days` yet. The screen
+  (mockup first, with Lyra-ux-ui) and a section of the morning read (Lyra-messaging) are the next steps.
+
 ---
 
 ## The register - every table and scheduled job
@@ -953,8 +1022,9 @@ means no code reads it back. A pull request opened before this check is covered 
 | `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `filing-summaries.yml` | 7 | nightly; summarises at most 12 new SEC filings from the scanned companies on open models, each line checked against its passage; does nothing until migration 117 is applied |
 | `reference-stocks.yml` | 7 | weekly; does nothing until migration 089 is applied |
+| `indicators.yml` | 14 | weekdays 21:10 UTC; compiles, then (only when the variable ENABLE_INDICATOR_READ is 'true', held off until every domain meets the coverage standard) writes the day's checked read with open models only; prints a notice and writes nothing until migration 120 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
-| `vercel:/api/notifications/briefings` | 3g | Opted-in Telegram briefs at 08, 12 and 18 Sydney, with one retry before a slot is claimed. |
+| `vercel:/api/notifications/briefings` | 3g | The briefings-only account's Telegram reads: morning 8:00am (up to two messages), midday 12:00pm Monday to Friday, evening 6:00pm Sydney, with one retry before a slot is claimed. |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
@@ -1088,6 +1158,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `user_trade_logs` | none | reader state: the app writes and reads it |
 | `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 | `confirmed_changes` | none | reader state: a watchlist or portfolio add the reader confirmed on an Ask card, written by /api/watchlist and /api/portfolio and read back by Changes Lyra made (/account/changes), which undoes it; trades confirmed in Ask are read from user_trade_logs instead (migration 118, hand-applied; kept with no time limit, and every row goes with the account) |
+| `indicator_days` | 14 | one row per chart per new bar (100 charts, 44 funds); the job keeps 35 days (migration 120, hand-applied) |
+| `indicator_summaries` | 14 | the day's compiled summary and its checked read; the job keeps 400 days (migration 120, hand-applied) |
 <!-- loops-tables:end -->
 
 ---

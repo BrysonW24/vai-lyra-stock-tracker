@@ -4,7 +4,7 @@ import { dayInWords } from '@/lib/local-day';
 import { priceAsOf } from '@/lib/price-as-of';
 import { STRONG_SCORE } from '@/lib/score-bands';
 import { tradeCurrency } from '@/lib/symbols';
-import type { SignalRow, SignalStatus } from '@/types/scanner';
+import type { SignalRow, SignalStatus, TrendState } from '@/types/scanner';
 import { isKnown } from '@/lib/score-words';
 
 /**
@@ -169,15 +169,23 @@ export function macdWord(state: string | null | undefined): string {
   return MACD_WORD[state] ?? state;
 }
 
-type ScoreInputs = Pick<SignalRow, 'status' | 'macdState' | 'distanceFromLow' | 'rsi' | 'priceVsSma200' | 'scoredOn' | 'sample'>;
+type ScoreInputs = Pick<SignalRow, 'status' | 'macdState' | 'distanceFromLow' | 'rsi' | 'priceVsSma200' | 'scoredOn' | 'sample' | 'trendState'> & {
+  explanation?: Pick<SignalRow['explanation'], 'plainRead'>;
+};
 
 /** "60-day" on daily bars; a stored hourly scan counts bars, so it says so (as More detail does). */
 function lowSpan(signal: ScoreInputs, solo: boolean): string {
   return isStoredRead(signal, solo) ? '60-bar' : '60-day';
 }
 
-/** Up to three sentences: the band, momentum, and where the price sits against its low. */
+/**
+ * Up to three sentences: the band, momentum, and where the price sits against its low. The engine's own read
+ * (plain_read.py, engine-read.ts) where the row carries one; a row written before the engines wrote it (or a demo
+ * row) gets the same sentences from the states it holds.
+ */
 export function scoreRead(signal: ScoreInputs, solo = false): string[] {
+  const engine = signal.explanation?.plainRead;
+  if (engine && engine.length > 0) return engine.slice(0, 3);
   const out = [BAND_SENTENCE[signal.status]];
   const momentum = signal.macdState ? MACD_SENTENCE[signal.macdState] : undefined;
   if (momentum) out.push(momentum);
@@ -187,6 +195,16 @@ export function scoreRead(signal: ScoreInputs, solo = false): string[] {
   }
   return out.filter(Boolean);
 }
+
+/** The engine's trend state (derived_features.trend_state) as one word, in the render's style
+ * (Lyra-comms ruling, 20 Dec 2026), with its tone. */
+const TREND_WORD: Record<TrendState, { word: string; tone: 'up' | 'down' | 'flat' }> = {
+  short_term_recovery: { word: 'Recovering', tone: 'up' },
+  above_long_trend: { word: 'Strong', tone: 'up' },
+  near_long_trend: { word: 'Near average', tone: 'flat' },
+  below_long_trend: { word: 'Weak', tone: 'down' },
+  broken_trend: { word: 'Very weak', tone: 'down' },
+};
 
 export interface ScoreDriver {
   name: string;
@@ -202,10 +220,18 @@ export function scoreDrivers(signal: ScoreInputs, solo = false): ScoreDriver[] {
     { name: 'RSI', value: Number.isFinite(signal.rsi) ? String(Math.round(signal.rsi)) : '-', tone: 'flat' },
     { name: 'MACD', value: macdWord(signal.macdState), tone: 'flat' },
     { name: `Against its ${lowSpan(signal, solo)} low`, value: formatSignedPercent(signal.distanceFromLow), tone: tone(signal.distanceFromLow) },
-    {
-      name: 'Trend',
-      value: Number.isFinite(signal.priceVsSma200) ? `${signal.priceVsSma200 >= 0 ? 'Above' : 'Below'} its ${average}` : '-',
-      tone: tone(signal.priceVsSma200),
-    },
+    trendDriver(signal, average, tone(signal.priceVsSma200)),
   ];
+}
+
+/**
+ * The Trend row: the engine's trend state where the row carries one. With no 200 average measured the row is "-"
+ * (the engine calls that "broken_trend", but nothing was measured). A row with no state says which side of its
+ * 200 average it sits, as before.
+ */
+function trendDriver(signal: ScoreInputs, average: string, sideTone: ScoreDriver['tone']): ScoreDriver {
+  if (!Number.isFinite(signal.priceVsSma200)) return { name: 'Trend', value: '-', tone: 'flat' };
+  const state = signal.trendState ? TREND_WORD[signal.trendState] : undefined;
+  if (state) return { name: 'Trend', value: state.word, tone: state.tone };
+  return { name: 'Trend', value: `${signal.priceVsSma200 >= 0 ? 'Above' : 'Below'} its ${average}`, tone: sideTone };
 }
