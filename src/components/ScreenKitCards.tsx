@@ -4,7 +4,7 @@
  */
 import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Sparkles, X, type LucideIcon } from 'lucide-react';
+import { ChevronRight, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { Action, ICON, kitLabelClass, ScoreChip, Tag, TextAction } from '@/components/ScreenKit';
 
@@ -174,14 +174,20 @@ export function MessagePreview({ children, label = 'Example message' }: { childr
   );
 }
 
-type StatusLink = { label: string } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
+type StatusLink = { label: string; row?: boolean } & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
 
 const STATUS_LINK = 'inline-flex min-h-11 items-center text-body font-semibold text-blue-info hover:underline';
+const STATUS_ROW = 'flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0';
+const STATUS_ROW_LINK = 'flex min-h-[52px] w-full items-center gap-[12px] px-[16px] text-left transition hover:bg-well';
 
 /**
- * What is on, as telegram-connect.html draws "Telegram is on" and "This phone is on": the brand's icon
- * with a 20px bold title and one line, then rows with their value ("On"), lines between them only, then
- * one link at the foot ("Manage").
+ * What is on: the brand's icon with a title and one line, then rows with their value ("On"), lines
+ * between rows only, then "Manage". Two drawings, as the offer card has:
+ * - By default, home.html's "Telegram, connected": the icon at the top, a 16px title at 650 and a 14px
+ *   line, a line under the head, and Manage as the last row (16px at 600 and an arrow).
+ * - `large` is telegram-connect.html's "Telegram is on" / "This phone is on": the icon centred, a 20px
+ *   bold title, the line 2px lower, no line under the head, and Manage as a blue link at the foot.
+ * `link.row` puts Manage in a row or at the foot whichever head is drawn.
  */
 export function StatusCard({
   icon,
@@ -189,6 +195,7 @@ export function StatusCard({
   line,
   rows = [],
   link,
+  large = false,
 }: {
   /** The brand's own mark, 36px, or an `IconTile row`. */
   icon: ReactNode;
@@ -196,22 +203,25 @@ export function StatusCard({
   line: string;
   rows?: { name: string; second?: string; value: string }[];
   link?: StatusLink;
+  large?: boolean;
 }) {
+  const linkRow = link ? (link.row ?? !large) : false;
+  const listed = rows.length > 0 || linkRow;
   return (
     <section aria-label={title} className="terminal-panel rounded-card">
-      <div className="flex items-center gap-[12px] p-[16px]">
+      <div className={`flex gap-[12px] p-[16px] ${large ? 'items-center' : 'items-start'}`}>
         <span aria-hidden className="inline-flex shrink-0">
           {icon}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-title font-bold leading-[1.15] text-ink">{title}</p>
-          <p className="mt-[2px] text-sub text-ink-2">{line}</p>
+          <p className={large ? 'text-title font-bold leading-[1.15] text-ink' : 'text-body font-[650] text-ink'}>{title}</p>
+          <p className={`text-sub text-ink-2 ${large ? 'mt-[2px]' : ''}`}>{line}</p>
         </div>
       </div>
-      {rows.length ? (
-        <ul>
+      {listed ? (
+        <ul className={large ? undefined : 'border-t border-line'}>
           {rows.map((row) => (
-            <li key={row.name} className="flex min-h-[52px] items-center gap-[12px] border-t border-line px-[16px] first:border-t-0">
+            <li key={row.name} className={STATUS_ROW}>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-semibold text-ink">{row.name}</span>
                 {row.second ? <span className="block truncate text-xs text-ink-3">{row.second}</span> : null}
@@ -219,9 +229,22 @@ export function StatusCard({
               <span className="shrink-0 text-right text-body font-semibold text-ink">{row.value}</span>
             </li>
           ))}
+          {link && linkRow ? (
+            <li className="border-t border-line first:border-t-0">
+              {link.href ? (
+                <Link href={link.href} className={STATUS_ROW_LINK}>
+                  <StatusRowLabel label={link.label} />
+                </Link>
+              ) : (
+                <button type="button" onClick={link.onClick} className={STATUS_ROW_LINK}>
+                  <StatusRowLabel label={link.label} />
+                </button>
+              )}
+            </li>
+          ) : null}
         </ul>
       ) : null}
-      {link ? (
+      {link && !linkRow ? (
         <div className="p-[16px]">
           {link.href ? (
             <Link href={link.href} className={STATUS_LINK}>
@@ -235,6 +258,15 @@ export function StatusCard({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function StatusRowLabel({ label }: { label: string }) {
+  return (
+    <>
+      <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">{label}</span>
+      <ChevronRight aria-hidden size={ICON.small} strokeWidth={ICON.stroke} className="shrink-0 text-ink-3" />
+    </>
   );
 }
 

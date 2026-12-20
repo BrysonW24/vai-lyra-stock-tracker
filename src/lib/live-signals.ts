@@ -22,6 +22,7 @@ import type {
 } from '@/types/scanner';
 import { computeLyraScore } from '@/lib/score-model';
 import { isRetired } from '@/lib/retired-symbols';
+import { macdStateOf, plainReadOf, trendStateOf } from '@/lib/engine-read';
 import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 // One source for the two lines: the wording on every screen is built from the same constants (board row 516, C5).
@@ -467,6 +468,10 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
 
   const prevClose = close[last - 1];
   const macdImproving = snap.histD1 >= 0;
+  // The worker's own rules on these daily bars (src/lib/engine-read.ts): the trend state, and the MACD state
+  // behind the plain read, so a live row and a stored row with the same facts say the same thing.
+  const finite = (n: number | undefined) => (n != null && Number.isFinite(n) ? n : null);
+  const engineMacd = macdStateOf(snap.macd, snap.macdSignal, finite(macdLine[i - 1]), finite(signal[i - 1]), snap.hist, snap.histD1);
 
   return {
     score: Math.round(score.final),
@@ -502,6 +507,7 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
     priceVsSma20: snap.priceVsSma20 ?? Number.NaN,
     priceVsSma50: snap.priceVsSma50 ?? Number.NaN,
     priceVsSma200: snap.priceVsSma200 ?? Number.NaN,
+    trendState: trendStateOf(snap.close, snap.sma20, snap.sma50, snap.sma200),
     // When the prices behind these values were read - without it the demo base's authored
     // '2026-06-02' stamp survived the merge and fresh reads claimed to be months stale
     // (2026-08-14 audit). Not "now": the price answer is cached for ten minutes.
@@ -515,7 +521,10 @@ export async function buildLiveSignal(symbol: string, receiveHistory?: Dashboard
     // The exchange's own day of the bar every engine field was read from, for every path to name (row 639).
     scoredDay: sessionDayOf(ohlcv, i),
     priceDay: sessionDayOf(ohlcv, last),
-    explanation: explanationFor(snap, action),
+    explanation: {
+      ...explanationFor(snap, action),
+      plainRead: plainReadOf({ status, macdState: engineMacd, distanceFromLow: snap.distFrom60Low, daily: true }),
+    },
     summary: summaryFor(snap),
   };
 }

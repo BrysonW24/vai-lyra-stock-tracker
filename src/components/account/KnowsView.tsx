@@ -79,7 +79,7 @@ export function KnowsView() {
   // in the Account hub's centred column.
   return (
     <div className="mx-auto max-w-xl space-y-3">
-      <PageHeader title="What Lyra knows about you" sub="Your saved answers, activity and preferences." />
+      <PageHeader backHref="/account" title="What Lyra knows about you" sub="Your saved answers, activity and preferences." />
 
       {loaded === null && <SettingsLoading rows={4} label="Loading what Lyra knows about you" />}
 

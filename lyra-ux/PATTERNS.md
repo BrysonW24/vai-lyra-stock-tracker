@@ -224,8 +224,11 @@ violet, Practice amber, Learn teal. A tile's colour is its group, never a status
   between the words and the button; for the drawn sample pass `MessagePreview` (the well, a white
   bubble, 14px words that keep the line breaks given, read as "Example message"). Leave out `action` for a card that
   only says something ("Telegram is unavailable here").
-- `StatusCard` is telegram-connect.html's "Telegram is on" / "This phone is on": icon, 20px title,
-  one line, rows with their value ("On"), lines between rows only, one link at the foot ("Manage").
+- `StatusCard` says what is on, in the two drawings the offer card has. By default it is home.html's
+  "Telegram, connected": the icon at the top, a 16px title at 650, a 14px line, a line under the
+  head, rows with their value ("On"), and Manage as the last row (16px at 600 and an arrow). `large`
+  is telegram-connect.html's "Telegram is on" / "This phone is on": the icon centred, a 20px title, no
+  line under the head, and Manage as a blue link at the foot. `link.row` moves Manage either way.
 - The source link is blue, as drawn, and keeps its underline: the blue and the grey line around it
   are the same lightness, so colour alone would not mark it as a link (WCAG 1.4.1).
 - A class passed to `Action` that fights the kit's own (`px-3` against its `px-[16px]`) has no
