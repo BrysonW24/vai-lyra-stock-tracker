@@ -46,6 +46,18 @@ export interface Theme {
   falsifier: string;
   risks: string[];
   etfs?: string[];
+  /** Outside places to research the theme (content/themes.jsonl). Links only: the app reads nothing from them. */
+  research?: ThemeResearchPlace[];
+}
+
+/** One outside place to research a theme: who publishes it, what it is, and how far it goes. */
+export interface ThemeResearchPlace {
+  name: string;
+  url: string;
+  /** One line on what it is. */
+  what: string;
+  /** One line on how to read it: what it does not show. */
+  limit: string;
 }
 
 export interface SupplyChainNode {
