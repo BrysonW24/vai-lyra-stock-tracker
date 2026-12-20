@@ -44,7 +44,7 @@ async function open(search: Record<string, string> = {}) {
 describe('/education', () => {
   it('opens on the lesson, with the Glossary and All topics as rows to their own pages', async () => {
     await open();
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Learn']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
     const lookUp = screen.getByRole('region', { name: 'Look something up' });
     const glossary = within(lookUp).getByRole('link', { name: /Glossary/ });
     expect(glossary.getAttribute('href')).toBe('/education/glossary');
@@ -60,10 +60,10 @@ describe('/education', () => {
     await expect(open({ module: topic.id })).rejects.toThrow(`redirect /education/topics/${topic.id}`);
   });
 
-  it('stays on Learn for a name that is not a topic', async () => {
+  it('stays on Guides for a name that is not a topic', async () => {
     await open({ module: 'not-a-topic' });
     expect(redirect).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Learn']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Guides']);
   });
 
   it('sends an older link to #glossary to the glossary page when followed later, through the router', async () => {

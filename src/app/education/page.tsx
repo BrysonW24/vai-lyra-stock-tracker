@@ -8,29 +8,31 @@ import { GLOSSARY_TERM_COUNT } from '@/lib/glossary';
 import { getDashboardData } from '@/lib/data';
 import { EDUCATION_MODULES, getModuleHref } from '@/lib/education';
 
-export const metadata = { title: 'Learn' };
+export const metadata = { title: 'Guides' };
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * Learn (learn-home.html): today's lesson with its track's journey and one button, the tracks with
- * their progress, then the reference pages as rows, and the line that lessons never say buy or sell.
+ * Guides (learn-home.html, titled with the menu's name: the name you tap is the name you land on,
+ * ruling 21 Dec): today's lesson with its track's journey and one button, the tracks with their
+ * progress, then the reference pages as rows, and the line that lessons never say buy or sell.
  * The levels, each level's topics and the beginner walkthrough are Your learning path
  * (/education/path), opened from the Level row on Your progress. Older links still land: #glossary
  * goes to the glossary, a topic named by `?module=` goes to that topic's page, and `?track=beginner`
- * (Home's "New to trading: start here") opens here on today's lesson, lesson 1 of Lyra itself on a
- * first visit.
+ * (Home's "New to trading: start here" and "Continue the basics") goes to Your learning path with the
+ * beginner walkthrough open, one tap from Home as it was when the walkthrough sat here.
  */
 export default async function EducationPage({ searchParams }: Props) {
   const params = await searchParams;
   const named = typeof params?.module === 'string' ? params.module : undefined;
   if (named && EDUCATION_MODULES.some((m) => m.id === named)) redirect(getModuleHref(named));
+  if (params?.track === 'beginner') redirect('/education/path?track=beginner');
   const data = await getDashboardData();
 
   return (
     <AppShell data={data}>
       <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)] gap-[12px] pb-28 xl:pb-6">
-        <PageHeader title="Learn" backFallback="/" />
+        <PageHeader title="Guides" backFallback="/" />
         <TodayCard />
         <TracksCard />
         <LookSomethingUp glossaryCount={GLOSSARY_TERM_COUNT} topicCount={EDUCATION_MODULES.length} />

@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
+import { redirect } from 'next/navigation';
 import EducationPage from '@/app/education/page';
 import LearningPathPage from '@/app/education/path/page';
 import { ProgressScreen } from '@/components/education/LearnProgressViews';
@@ -29,11 +30,11 @@ const icons = (root: Element) => Array.from(root.querySelectorAll('svg.lucide'))
 const open = async () => render(<>{await EducationPage({ searchParams: Promise.resolve({}) })}</>);
 
 describe('Learn, as learn-home.html draws it', () => {
-  it('opens on Back and "Learn", with no line under the title', async () => {
+  it('opens on Back and "Guides", the name the menu shows, with no line under the title', async () => {
     const { container } = await open();
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
     const title = screen.getByRole('heading', { level: 1 });
-    expect(title.textContent).toBe('Learn');
+    expect(title.textContent).toBe('Guides');
     expect(container.textContent).not.toContain('Continue a lesson or look up a term.');
     expect(container.textContent).not.toContain('Your learning path');
   });
@@ -82,6 +83,32 @@ describe('Learn, as learn-home.html draws it', () => {
     const { container } = await open();
     const last = container.querySelector('main > div')!.lastElementChild!;
     expect(Array.from(last.querySelectorAll('span')).map((line) => line.textContent?.replace(/\u00a0/g, ' '))).toEqual(['Lessons teach how to think.', 'Lyra never says buy or sell.']);
+  });
+});
+
+describe('the beginner walkthrough, one tap from Home (ruling, 21 Dec)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('sends Home\'s beginner link to Your learning path, and any other visit stays on Guides', async () => {
+    vi.mocked(redirect).mockClear();
+    await EducationPage({ searchParams: Promise.resolve({ track: 'beginner' }) });
+    expect(redirect).toHaveBeenCalledWith('/education/path?track=beginner');
+    vi.mocked(redirect).mockClear();
+    await EducationPage({ searchParams: Promise.resolve({}) });
+    await EducationPage({ searchParams: Promise.resolve({ track: 'advanced' }) });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('opens Your learning path there with the walkthrough open, and Back goes back the way the reader came', async () => {
+    window.history.replaceState(null, '', '/education/path?track=beginner');
+    render(<>{await LearningPathPage()}</>);
+    const walk = await screen.findByRole('button', { name: /Hide walkthrough/ });
+    expect(walk.getAttribute('aria-expanded')).toBe('true');
+    // The page's own Back, before its title, is a button that goes back (to Home, here), not a fixed
+    // link to Your progress. The walkthrough below has a Back of its own for its steps.
+    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+    const [back] = screen.getAllByRole('button', { name: 'Back' });
+    expect(back!.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
