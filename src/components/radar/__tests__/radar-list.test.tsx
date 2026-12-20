@@ -136,8 +136,10 @@ describe("Today's scan, drawn to its render", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
     const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
     expect(within(sheet).getAllByRole('button').filter((button) => button.closest('[role="group"]')?.getAttribute('aria-label') === 'Show only').map((chip) => chip.textContent)).toEqual([
-      'Any', 'Selling has eased', 'Momentum turning up', 'Near its 60-day low', 'Above its 200-day average', 'Score up 8 or more', 'Weakening', 'Prime setups',
+      'Any', 'Selling has eased', 'Momentum turning up', 'Near its 60-day low', 'Above its 200-day average', 'Score up 8 or more', 'Weakening',
     ]);
+    // Prime setups is its own on/off beside them, not a seventh choice.
+    expect(within(sheet).getByRole('switch', { name: 'Prime setups' })).toBeTruthy();
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Weakening' }));
     expect(gradients()).toBe(1);
@@ -160,7 +162,7 @@ describe("Today's scan, drawn to its render", () => {
     const { container } = draw();
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
     const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Prime setups' }));
+    fireEvent.click(within(sheet).getByRole('switch', { name: 'Prime setups' }));
     fireEvent.click(within(sheet).getByRole('button', { name: /^Show \d+ names?$/ }));
     expect(tickers(container)).toHaveLength(setups.length);
     expect(new Set(tickers(container))).toEqual(new Set(setups));
@@ -173,7 +175,7 @@ describe("Today's scan, drawn to its render", () => {
     expect(setupSymbols(quiet).size).toBe(0);
     const none = draw({ signals: quiet });
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter and sort' })).getByRole('button', { name: 'Prime setups' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter and sort' })).getByRole('switch', { name: 'Prime setups' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Filter and sort' })).getByRole('button', { name: 'Show 0 names' }));
     expect(tickers(none.container)).toEqual([]);
     expect(screen.getByText("No name in today's scan is prime or closing in.")).toBeTruthy();
@@ -187,6 +189,33 @@ describe("Today's scan, drawn to its render", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show every name' }));
     expect(container.querySelector('[data-setups-note]')).toBeNull();
     expect(tickers(container)).toHaveLength(8);
+  });
+
+  it('stacks Prime setups with every Show only choice and with Which names, and Show every name turns it off', () => {
+    const setups = setupSymbols(SIGNALS);
+    const turnOn = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+      const sheet = screen.getByRole('dialog', { name: 'Filter and sort' });
+      fireEvent.click(within(sheet).getByRole('switch', { name: 'Prime setups' }));
+      return sheet;
+    };
+    const { container } = draw();
+    const sheet = turnOn();
+    // With Selling has eased: only prime names that are also in the 35-50 band.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Selling has eased' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Show \d+ names?$/ }));
+    const eased = SIGNALS.filter((signal) => setups.has(signal.symbol) && signal.rsi >= 35 && signal.rsi <= 50).map((signal) => `/tickers/${signal.symbol}`);
+    expect(new Set(tickers(container))).toEqual(new Set(eased));
+    expect(tickers(container).length).toBeLessThan(setups.size);
+    // And with Strong: only prime names that are strong too.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Which names' })).getByRole('button', { name: 'Strong' }));
+    expect(tickers(container).every((href) => SIGNALS.find((signal) => `/tickers/${signal.symbol}` === href)?.status === 'strong_setup' && setups.has(href?.split('/').pop() ?? ''))).toBe(true);
+    // Turned off again in the sheet, the choices stand alone.
+    fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
+    const again = screen.getByRole('dialog', { name: 'Filter and sort' });
+    fireEvent.click(within(again).getByRole('switch', { name: 'Prime setups' }));
+    fireEvent.click(within(again).getByRole('button', { name: /^Show \d+ names?$/ }));
+    expect(tickers(container).length).toBeGreaterThanOrEqual(eased.length);
   });
 
   it("keeps Selling has eased to the engine's 35-50 reset band, both ends in", () => {

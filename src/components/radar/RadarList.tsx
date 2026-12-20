@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { CircleAlert, FlaskConical, RotateCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Action, GroupLabel, HeadlineFigure, ICON, ListCard, Notice, SourceLine, TickerRow } from '@/components/ScreenKit';
-import { ChoiceList, Chips, PageHeader, Sheet } from '@/components/ScreenKitForms';
+import { ChoiceList, Chips, PageHeader, Sheet, SwitchRow } from '@/components/ScreenKitForms';
 import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import { DataMark } from '@/components/phone/DataLabel';
 import { isStoredRead } from '@/lib/bar-basis';
@@ -33,8 +33,9 @@ import { scoreBandEdge, scoreBandOf, type BandEdges, type ScoreBand } from '@/li
  */
 
 type Show = 'all' | 'strong' | 'forming' | 'your_list' | 'portfolio';
-// Prime setups (Home's card) sits in the sheet with Weakening: the render's chip row has five chips.
-type Only = 'any' | 'eased' | 'turning' | 'near_low' | 'above_200' | 'score_up' | 'weakening' | 'setups';
+// Prime setups (Home's card) is its own on/off in the sheet, not one of these choices, so it stacks with any of them
+// and with Which names. The render's chip row has five chips.
+type Only = 'any' | 'eased' | 'turning' | 'near_low' | 'above_200' | 'score_up' | 'weakening';
 type Sort = 'score' | 'change' | 'ticker' | 'size' | 'low' | 'volume' | 'mine';
 
 const SHOW: Array<{ value: Show; label: string }> = [
@@ -53,7 +54,6 @@ const ONLY: Array<{ value: Only; label: string }> = [
   { value: 'above_200', label: 'Above its 200-day average' },
   { value: 'score_up', label: 'Score up 8 or more' },
   { value: 'weakening', label: 'Weakening' },
-  { value: 'setups', label: 'Prime setups' },
 ];
 
 const SORT: Array<{ value: Sort; label: string }> = [
@@ -73,7 +73,7 @@ const SORT_MINE: { value: Sort; label: string } = { value: 'mine', label: 'My si
  * scores it), the MACD histogram up since the last scan, within 10% of the 60-period low, and a
  * score up 8 or more (8 counts).
  */
-const KEEPS: Record<Exclude<Only, 'setups'>, (signal: SignalRow) => boolean> = {
+const KEEPS: Record<Only, (signal: SignalRow) => boolean> = {
   any: () => true,
   eased: (signal) => signal.rsi >= RSI_BAND.low && signal.rsi <= RSI_BAND.high,
   turning: (signal) => signal.histDelta > 0,
@@ -119,9 +119,9 @@ function useOwnNames(solo: boolean, portfolioSymbols: string[], watchlistSymbols
   return useMemo(() => ({ held: new Set(held), saved: new Set(saved) }), [held, saved]);
 }
 
-function noMatchLine(show: Show, only: Only, band: string | null): string {
-  if (only === 'setups' && show === 'all' && !band) return "No name in today's scan is prime or closing in.";
-  if (only !== 'any' || (band && show !== 'all')) return "Nothing in today's scan fits these choices.";
+function noMatchLine(show: Show, only: Only, band: string | null, prime: boolean): string {
+  if (prime && only === 'any' && show === 'all' && !band) return "No name in today's scan is prime or closing in.";
+  if (prime || only !== 'any' || (band && show !== 'all')) return "Nothing in today's scan fits these choices.";
   if (band) return `No name in today's scan scores ${band}.`;
   if (show === 'portfolio') return "Nothing in your portfolio is in today's scan.";
   if (show === 'your_list') return "Nothing on your list is in today's scan.";
@@ -181,11 +181,13 @@ export function RadarList({
   const router = useRouter();
   const [show, setShow] = useState<Show>('all');
   // Home's "See all" on Prime setups opens the list on Prime setups, with a line saying where it came from.
-  const [only, setOnly] = useState<Only>(initialShow === 'setups' ? 'setups' : 'any');
+  const [only, setOnly] = useState<Only>('any');
+  // Prime setups is its own switch, checked before the Show only choice, so it stacks with every one of them.
+  const [prime, setPrime] = useState(initialShow === 'setups');
   const [setupsFromHome, setSetupsFromHome] = useState(initialShow === 'setups');
-  const chooseOnly = (value: Only) => {
-    setOnly(value);
-    if (value !== 'setups') setSetupsFromHome(false);
+  const choosePrime = (on: boolean) => {
+    setPrime(on);
+    if (!on) setSetupsFromHome(false);
   };
   const sortId = useId();
   const [sort, setSort] = useState<Sort>('score');
@@ -230,7 +232,8 @@ export function RadarList({
       if (show === 'your_list' && !saved.has(signal.symbol)) return false;
       if (show === 'portfolio' && !held.has(signal.symbol)) return false;
       if (band && bandEdges && scoreBandOf(signal.score, bandEdges) !== band) return false;
-      return only === 'setups' ? inSetups.has(signal.symbol) : KEEPS[only](signal);
+      if (prime && !inSetups.has(signal.symbol)) return false;
+      return KEEPS[only](signal);
     });
     const sorted = shown.sort((a, b) => {
       // Biggest rise first; a first scan has no change, so it goes last.
@@ -242,7 +245,7 @@ export function RadarList({
       return byScoreDesc(a, b);
     });
     return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes, (row) => isPennyPrice(row.symbol, row.close, usdPer)) : sorted;
-  }, [band, bandEdges, chosenSizes, held, inSetups, only, saved, show, signals, sort, tiers, usdPer]);
+  }, [band, bandEdges, chosenSizes, held, inSetups, only, prime, saved, show, signals, sort, tiers, usdPer]);
 
   const header = <PageHeader title="Today's scan" sub="Every scanned name, by score" backHref="/" />;
 
@@ -266,7 +269,8 @@ export function RadarList({
   const total = formatNumber(signals.length, 0);
   const showEverything = () => {
     setShow('all');
-    chooseOnly('any');
+    setOnly('any');
+    choosePrime(false);
     setBand(null);
     setAll(true);
   };
@@ -297,17 +301,17 @@ export function RadarList({
               onClear={() => setBand(null)}
             />
           ) : null}
-          {setupsFromHome && only === 'setups' ? (
+          {setupsFromHome && prime ? (
             <FromHome
               mark="setups"
               words={`Prime setups, from Home: ${formatNumber(rows.length, 0)} ${rows.length === 1 ? 'name' : 'names'}`}
               clear="Show every name"
-              onClear={() => chooseOnly('any')}
+              onClear={() => choosePrime(false)}
             />
           ) : null}
           {rows.length === 0 ? (
             <>
-              <Notice icon={Search} headline="No names match" lines={[noMatchLine(show, only, bandWords?.toLowerCase() ?? null)]} />
+              <Notice icon={Search} headline="No names match" lines={[noMatchLine(show, only, bandWords?.toLowerCase() ?? null, prime)]} />
               <Action quiet wide onClick={showEverything}>
                 Show all {total}
               </Action>
@@ -361,7 +365,8 @@ export function RadarList({
       <Sheet open={sheetOpen} title="Filter and sort" onClose={() => setSheetOpen(false)}>
         <div className="space-y-3">
           <GroupLabel>Show only</GroupLabel>
-          <Chips label="Show only" value={only} onChange={chooseOnly} options={ONLY} />
+          <Chips label="Show only" value={only} onChange={setOnly} options={ONLY} />
+          <ul><SwitchRow name="Prime setups" second="Names that are prime or closing in. Stacks with the choices above." checked={prime} onChange={choosePrime} /></ul>
           <GroupLabel id={sortId}>Sort by</GroupLabel>
           {/* One choice, a check on the chosen line, as the render's Sort by draws it. */}
           <ChoiceList label="Sort by" labelledBy={sortId} mark="check" choices={chosenSizes.length ? [...SORT, SORT_MINE] : SORT} value={sort} onChange={setSort} />

@@ -99,10 +99,11 @@ describe('the radar list the card opens', () => {
     const names = [...container.querySelectorAll('a[href^="/tickers/"]')].filter((link) => !link.closest('[hidden]')).map((link) => link.getAttribute('href'));
     expect(names).toHaveLength(7);
     expect(new Set(names)).toEqual(new Set([...setupSymbols(signals)].map((symbol) => `/tickers/${symbol}`)));
-    // Prime setups sits in the sheet's Show only since the render's five chips; the list says where it came from.
+    // Prime setups is its own switch in the sheet since the render's five chips; the list says where it came from.
     expect(screen.getByText('Prime setups, from Home: 7 names')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Filter and sort' }));
-    const only = within(screen.getByRole('dialog', { name: 'Filter and sort' })).getByRole('group', { name: 'Show only' });
-    expect(within(only).getByRole('button', { name: 'Prime setups' }).getAttribute('aria-pressed')).toBe('true');
+    const sheet = within(screen.getByRole('dialog', { name: 'Filter and sort' }));
+    expect(sheet.getByRole('switch', { name: 'Prime setups' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(sheet.getByRole('group', { name: 'Show only' })).getByRole('button', { name: 'Any' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
