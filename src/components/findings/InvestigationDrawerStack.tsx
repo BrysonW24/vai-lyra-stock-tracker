@@ -99,7 +99,7 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
         {/* An opened finding heads as explore-findings.html draws it: back to the list, what was found and the
             name it is about. A layer deeper keeps the breadcrumb, with Back one layer and Close. */}
         {stack.length === 1 && top.type === 'finding' ? (
-          <div className="flex items-center gap-2 border-b border-line px-3 py-2" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
             <button ref={closeBtnRef} type="button" onClick={onClose} aria-label="Back" className="grid h-11 w-11 shrink-0 place-items-center text-ink-2 hover:text-ink">
               <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
             </button>
@@ -109,10 +109,7 @@ export function InvestigationDrawerStack({ finding, stack, onPush, onBack, onClo
             </div>
           </div>
         ) : (
-          <div
-            className="flex items-center gap-2 border-b border-line px-3 py-2"
-            style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
-          >
+          <div className="flex items-center gap-2 border-b border-line px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
             {stack.length > 1 && (
               <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-0.5 rounded-cell px-2 text-xs text-ink-2 hover:text-ink">
                 <ChevronLeft aria-hidden size={16} /> Back
