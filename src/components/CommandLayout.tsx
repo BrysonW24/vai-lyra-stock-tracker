@@ -201,8 +201,8 @@ export function CommandLayout({ sections, leading, afterHeader, asked }: Command
         </div>
       ) : null}
 
-      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. */}
-      <div data-home-widgets data-home-wide={useStacks || undefined} className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-4">
+      {/* One column on a phone. Two from 1100px, where a tape or a wide board takes both. 12px between cards, 16px between the columns. */}
+      <div data-home-widgets data-home-wide={useStacks || undefined} className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-x-4">
         {useStacks ? (
           <>
             {stacks.top.map(cell)}

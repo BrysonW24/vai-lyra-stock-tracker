@@ -5,9 +5,8 @@ import { companyLine } from '@/lib/home-words';
 import type { DashboardData } from '@/types/scanner';
 import type { HomeAccount } from '@/lib/home-account';
 
-/** The one line, as the worker would send alerts now. Home leaves the widget out for a reader with no names. */
+/** The one line, as the worker would send alerts now. */
 export function alertsLine(alerts: NonNullable<HomeAccount['alerts']>): string {
-  if (alerts.state === 'empty') return 'No names to alert on yet';
   if (alerts.state === 'off') return 'Off for every name';
   if (alerts.state === 'muted') return 'Muted for every name';
   return alerts.names === 0 ? 'No alerts on yet' : `On for ${alerts.names} ${alerts.names === 1 ? 'name' : 'names'}`;
@@ -21,12 +20,18 @@ function alertLabel(type: string) {
   return move ? `${move[1] === 'up' ? 'Up' : 'Down'} ${move[2]}%` : null;
 }
 
+/** True only when the reader's own book was read and holds nothing: no holdings and no watched names. */
+function nothingAdded(data?: DashboardData): boolean {
+  return Boolean(data && data.mode === 'supabase' && !data.unavailable && data.portfolio.length === 0 && data.watchlist.length === 0);
+}
+
 /**
  * Only confirmed sends for the reader's own names can unfold below the summary. Left out when it was
- * not read (signed out included), and for a reader who watches no names yet, as revision 3's First day draws it.
+ * not read (signed out included), and when the reader has added nothing at all, as revision 3's First
+ * day draws it. A reader with holdings only keeps it: "No alerts on yet" and any sends (Lyra-check-a, 21 Dec).
  */
 export function SimpleAlerts({ alerts, data }: { alerts: HomeAccount['alerts']; data?: DashboardData }) {
-  if (alerts === null || alerts.state === 'empty') return null;
+  if (alerts === null || nothingAdded(data)) return null;
   const delivered = !data || data.mode !== 'supabase' || data.unavailable ? [] : data.alerts.flatMap((alert) => {
     if (alert.sentStatus !== 'sent' || !alert.sentAt || !alert.symbol) return [];
     const label = alertLabel(alert.alertType);

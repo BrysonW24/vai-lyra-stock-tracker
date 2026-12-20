@@ -18,7 +18,8 @@ export interface TapeFigure {
   sample?: boolean;
 }
 
-const MOVE_TONE = { up: 'text-positive', down: 'text-negative-soft', flat: 'text-ink-2' } as const;
+// Falls in the render's full --negative, not the soft red (Lyra-check-a, 21 Dec).
+const MOVE_TONE = { up: 'text-positive', down: 'text-negative', flat: 'text-ink-2' } as const;
 
 function Figure({ figure }: { figure: TapeFigure }) {
   return (
@@ -60,12 +61,19 @@ function EntryBody({ entry }: { entry: TapeEntry }) {
   return entry.kind === 'figure' ? <Figure figure={entry.figure} /> : <b className="font-semibold text-ink">{entry.text}</b>;
 }
 
+// A moving tape fades at both edges, so a figure slides under the name instead of being cut through
+// (Lyra-walk, 17 Dec). A still row fades at its right edge only (Lyra-comms ruling, 21 Dec).
+const MOVING_FADE = '[-webkit-mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)] [mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)]';
+const STILL_FADE = '[-webkit-mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)] [mask-image:linear-gradient(90deg,#000_calc(100%-24px),transparent)]';
+const NO_FADE = 'motion-reduce:[-webkit-mask-image:none] motion-reduce:[mask-image:none]';
+
 /**
  * Home's tapes, as revision 3 draws them: the name in small blue capitals, the figures or headlines
- * moving behind it, and a 44px button at the right end that holds that tape only. Both edges fade, so
- * a figure slides under the name instead of being cut through (Lyra-walk, 17 Dec). Where figures left
- * the tape for the render, its name opens the page that has them. Under reduced motion nothing
- * moves and there is no button: figures stand still and wrap, each once; headlines scroll by hand.
+ * moving behind it, and a 44px button at the right end that holds that tape only. A held tape turns
+ * into a still row from its first figure: one line, scrolled by hand, every figure reachable with Tab
+ * (audit V5B-028). Where figures left the tape for the render, its name opens the page that has them.
+ * Under reduced motion nothing moves and there is no button: figures stand still and wrap, each once;
+ * headlines keep the one scrolling line.
  */
 export function HomeTape({
   name,
@@ -83,9 +91,11 @@ export function HomeTape({
   speed: 'context-track' | 'macro-track' | 'intel-track';
   /** The whole tape is sample figures. */
   sample?: boolean;
+  /** How the still row sits under reduced motion: figures wrap, headlines scroll. Held, it is always one line. */
   still?: 'wrap' | 'scroll';
 }) {
   const { paused, toggle } = useTapePause();
+  const wraps = still === 'wrap' ? `motion-reduce:flex-wrap motion-reduce:overflow-visible ${NO_FADE}` : '';
   return (
     <div data-paused={paused || undefined} data-tape={name} className="intel-marquee terminal-panel flex min-h-11 items-center overflow-hidden rounded-panel">
       <span className="flex shrink-0 items-center gap-1.5 pl-4 pr-3">
@@ -99,21 +109,20 @@ export function HomeTape({
         {sample ? <DataMark kind="sample" /> : null}
       </span>
 
-      {still === 'wrap' ? (
-        <ul aria-label={`${name} figures`} className="hidden min-w-0 flex-1 flex-wrap gap-x-4 py-2 pr-4 text-sm text-ink-2 motion-reduce:flex">
-          {entries.map((entry) => (
-            <li key={entryKey(entry)} className="shrink-0">
-              <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)}>
-                <EntryBody entry={entry} />
-              </Item>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <div
-        className={`no-scrollbar min-w-0 flex-1 overflow-hidden text-sm text-ink-2 [-webkit-mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)] [mask-image:linear-gradient(90deg,transparent,#000_24px,#000_88%,transparent)] ${still === 'wrap' ? 'motion-reduce:hidden' : 'motion-reduce:overflow-x-auto'}`}
+      <ul
+        aria-label={`${name} ${entries.some((entry) => entry.kind === 'headline') ? 'headlines' : 'figures'}`}
+        className={`no-scrollbar min-w-0 flex-1 items-center gap-x-4 overflow-x-auto py-2 pr-4 text-sub text-ink-2 ${STILL_FADE} ${paused ? 'flex' : 'hidden'} motion-reduce:flex ${wraps}`}
       >
+        {entries.map((entry) => (
+          <li key={entryKey(entry)} className="flex shrink-0">
+            <Item href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)}>
+              <EntryBody entry={entry} />
+            </Item>
+          </li>
+        ))}
+      </ul>
+
+      <div className={`no-scrollbar min-w-0 flex-1 overflow-hidden text-sub text-ink-2 ${MOVING_FADE} ${paused ? 'hidden' : ''} motion-reduce:hidden`}>
         <div className={`${speed} flex w-max items-center gap-x-4 pr-4`}>
           {[...entries, ...entries].map((entry, i) => (
             <Item key={`${entryKey(entry)}-${i}`} href={entry.kind === 'figure' ? entry.figure.href : entry.href} label={entryLabel(entry)} copy={i >= entries.length}>

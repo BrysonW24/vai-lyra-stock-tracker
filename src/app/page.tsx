@@ -45,7 +45,6 @@ import { HomeFootLink, homeWidgets } from '@/components/simple/SimpleHome';
 import { SimpleComingUp } from '@/components/simple/SimpleComingUp';
 import { SimpleAlerts } from '@/components/simple/SimpleAlerts';
 import { TelegramOffer } from '@/components/simple/TelegramOffer';
-import { SetupRowSlot } from '@/components/simple/SetupRowSlot';
 import { getHomeAccount } from '@/lib/home-account';
 import { SimpleEconomyLoader, SimpleEconomyPending } from '@/components/simple/SimpleEconomy';
 import { HomeWorld } from '@/components/simple/SimpleWorld';
@@ -242,10 +241,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     afterHeader: (
       <>
         <AlertsMutedNotice alerts={setupStatus.alerts} />
-        {/* The slot tells the Telegram card whether the setup row has a gradient button, so Home keeps exactly one. */}
-        <SetupRowSlot>
-          <GettingStartedBanner status={setupStatus} waitForTour />
-        </SetupRowSlot>
+        <GettingStartedBanner status={setupStatus} waitForTour />
       </>
     ),
   };

@@ -6,7 +6,6 @@ import type { HomeAccount } from '@/lib/home-account';
 import { useEffect, useState, type ReactNode } from 'react';
 import { OfferCard } from '@/components/ScreenKitCards';
 import { TelegramLogo } from '@/components/TelegramLogo';
-import { useSetupRowPrimary } from '@/components/simple/SetupRowSlot';
 
 /** Set on this device when the reader closes the card. Home and Updates both honour it. */
 export const TELEGRAM_OFFER_KEY = 'lyra.telegramOffer.dismissed';
@@ -22,9 +21,6 @@ export function TelegramOffer({ connected, preview, primary = true, summary }: {
   primary?: boolean;
   summary?: HomeAccount['telegramSummary'];
 }) {
-  // Connect is the screen's one gradient button, unless the setup row on screen has a gradient
-  // button of its own: then Connect turns quiet beside it (revision 3, First day).
-  const setupRowPrimary = useSetupRowPrimary();
   const [hidden, setHidden] = useState<boolean | null>(null);
   useEffect(() => {
     try {
@@ -80,7 +76,7 @@ export function TelegramOffer({ connected, preview, primary = true, summary }: {
       under={<Sentences plain headline="Free." lines={['Two taps in Telegram.']} />}
       preview={preview}
       onDismiss={dismiss}
-      quiet={!primary || setupRowPrimary}
+      quiet={!primary}
     />
   );
 }

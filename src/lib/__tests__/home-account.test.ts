@@ -6,6 +6,7 @@ vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: client }))
 
 const { alertsNow, getHomeAccount, getTelegramConnected } = await import('@/lib/home-account');
 const { alertsLine, SimpleAlerts } = await import('@/components/simple/SimpleAlerts');
+const { demoDashboardData } = await import('@/lib/demo-data');
 
 const row = (symbol: string, over: Partial<{ target_price: number | null; movement_alert_pcts: number[] | null; move_steps_already_past: number[] | null }> = {}) => ({
   symbol,
@@ -51,12 +52,17 @@ describe('Your alerts: the names an alert would go out for now', () => {
     expect(alertsLine(alertsNow(rows, { alert_mode: 'muted' }, [], now))).toBe('Muted for every name');
     expect(alertsLine(alertsNow(rows, null, [], now))).toBe('On for 1 name');
     expect(alertsLine(alertsNow([row('NONE')], null, [], now))).toBe('No alerts on yet');
+    expect(alertsLine(alertsNow([], null, [], now))).toBe('No alerts on yet');
   });
 
-  it('is left out for a reader who watches no names yet, as on the first day', () => {
-    expect(alertsNow([], null, [], now)).toEqual({ state: 'empty' });
-    expect(alertsNow([], { alerts_enabled: false }, [], now)).toEqual({ state: 'empty' });
-    expect(SimpleAlerts({ alerts: { state: 'empty' } })).toBeNull();
+  it('is left out only when nothing is added at all; holdings alone keep it, as on the first day', () => {
+    const book = { ...demoDashboardData, mode: 'supabase' as const, unavailable: false };
+    const nothing = { ...book, portfolio: [], watchlist: [] };
+    expect(SimpleAlerts({ alerts: alertsNow([], null, [], now), data: nothing })).toBeNull();
+    expect(SimpleAlerts({ alerts: alertsNow([], null, [], now), data: { ...nothing, portfolio: demoDashboardData.portfolio } })).not.toBeNull();
+    expect(SimpleAlerts({ alerts: alertsNow([], null, [], now), data: { ...nothing, watchlist: demoDashboardData.watchlist } })).not.toBeNull();
+    // A book that was not read says nothing about what was added, so the widget stays.
+    expect(SimpleAlerts({ alerts: alertsNow([], null, [], now), data: { ...nothing, unavailable: true } })).not.toBeNull();
     expect(SimpleAlerts({ alerts: null })).toBeNull();
   });
 

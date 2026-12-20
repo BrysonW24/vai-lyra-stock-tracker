@@ -48,3 +48,10 @@ it('still lists the strong setups the reader does not watch, with the count on t
   expect(screen.getByText('2 strong on Friday')).toBeTruthy();
   expect(screen.getByText('AAA')).toBeTruthy();
 });
+
+it('counts every strong setup in the scan, as Scores at a glance and the Daily brief do, while it lists three', () => {
+  const strong = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map((symbol, index) => sig(symbol, 95 - index, 'strong_setup'));
+  render(<SimpleSetups data={account([...strong, sig('FFF', 60, 'watchlist_setup')])} />);
+  expect(screen.getByText('5 strong on Friday')).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(3);
+});
