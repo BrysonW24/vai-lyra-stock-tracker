@@ -102,7 +102,7 @@ describe('/intelligence/<story> opened from one name\'s stories', () => {
 describe('/intelligence', () => {
   it('a failed read says Could not load under the name, with one red notice and Try again', async () => {
     mocks.news.mockResolvedValue({ feed: [], hypeMap: {}, source: 'unavailable', updatedAt: null });
-    const { container } = render(<>{await FeedPage()}</>);
+    const { container } = render(<>{await FeedPage({})}</>);
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['News that matters']);
     expect(container.textContent).toContain('Could not load');
     expect(screen.getByText('This page did not load.')).toBeTruthy();
@@ -120,7 +120,7 @@ describe('/intelligence', () => {
 
   it('a live read lists the names talked about with their company and group', async () => {
     mocks.news.mockResolvedValue({ ...live([story()]), hypeMap: { ZZZ: { ticker: 'ZZZ', recentCount: 12, computedAt: '2026-12-11T22:00:00Z' } } });
-    const { container } = render(<>{await FeedPage()}</>);
+    const { container } = render(<>{await FeedPage({})}</>);
     expect(container.textContent).toContain('News on the names Lyra scans');
     expect(screen.getByRole('link', { name: /ZZZ.*Zed Systems · Software.*12.*stories, 7 days/ }).getAttribute('href')).toBe('/intelligence?name=ZZZ');
   });

@@ -18,7 +18,7 @@ export const metadata = { title: 'News that matters' };
  * database. A failed read shows one red notice and nothing stale. `?name=` shows one name's stories; a
  * story opens on its own page, /intelligence/<story>.
  */
-export default async function IntelligencePage({ searchParams }: { searchParams?: Promise<{ name?: string | string[] }> } = {}) {
+export default async function IntelligencePage({ searchParams }: { searchParams?: Promise<{ name?: string | string[] }> }) {
   const [data, intel, zone, query] = await Promise.all([
     getDashboardData(),
     getIntelligenceLive(),
