@@ -23,8 +23,8 @@ describe('Message times layout', () => {
   it('names the page and draws a card for each time with its own days', async () => {
     render(<SchedulePicker />);
     expect(screen.getByRole('heading', { level: 1, name: 'Message times' })).toBeTruthy();
-    // The account layout draws the way back to Account, so the page adds no second back arrow.
-    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+    // The way back to Account is the one arrow on the title's row.
+    expect(screen.getAllByRole('link', { name: 'Back' })).toHaveLength(1);
     const morning = (await screen.findByRole('heading', { name: 'Morning' })).closest('section') as HTMLElement;
     const evening = screen.getByRole('heading', { name: 'Evening' }).closest('section') as HTMLElement;
     expect(within(morning).getByLabelText('Morning').tagName).toBe('SELECT');

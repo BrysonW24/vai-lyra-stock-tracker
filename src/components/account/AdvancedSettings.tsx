@@ -96,7 +96,7 @@ export function AdvancedSettings() {
 
   return (
     <div className="mx-auto max-w-xl space-y-2.5">
-      <PageHeader title="Advanced" sub="A lock for this browser, and the less used settings." />
+      <PageHeader backHref="/account" title="Advanced" sub="A lock for this browser, and the less used settings." />
 
       <ListCard label="Advanced settings">
         <ActRow

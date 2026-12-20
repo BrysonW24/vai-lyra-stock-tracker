@@ -2,60 +2,88 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { EconomyReport } from '@/components/economy/EconomyReport';
+import { CHART_PACK, CHART_PACK_PDF } from '@/lib/economy/chart-pack-map';
 import { JUNE_2026, indicator } from '@/lib/economy/__tests__/fixtures';
 import { readEconomy } from '@/lib/economy/read';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
-it('opens a dated detail with genuine history, the matching pack section, and a route back', () => {
+const tiles = () => [...document.querySelectorAll('button[aria-haspopup="dialog"]')];
+const tile = (name: string) => tiles().find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
+/** The opened detail. Read the named dialog directly: the drawer's safe-area padding breaks jsdom's style walker. */
+const dialog = (name: string) => screen.getByLabelText(name, { selector: '[role=dialog]' });
+
+it('draws the five groups of the render, and opens a dated detail with its verdict and its Chart Pack section', () => {
   const history = Array.from({ length: 37 }, (_, n) => ({
     period: new Date(Date.UTC(2023, 8 + n, 1)).toISOString().slice(0, 7),
     value: n === 36 ? 4.3 : 4,
   }));
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cpi' ? { ...i, history: history.slice(-8), chartHistory: history } : i));
   render(<EconomyReport read={read} today="2026-12-15" />);
-  const tiles = document.querySelectorAll('button[aria-haspopup="dialog"]');
-  expect(tiles).toHaveLength(18);
-  const cpi = screen.getByRole('button', { name: /^Inflation / });
+  expect([...document.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(expect.arrayContaining(['Rates and prices', 'Growth', 'Jobs and pay', 'Households']));
+  // Underemployment, participation and the contributions to growth are one tap deeper, in a detail.
+  expect(tiles()).toHaveLength(11);
+  expect(document.body.textContent).not.toContain('Contributions to GDP growth');
+  expect(tile('Underemployment')).toBeUndefined();
+  const cpi = tile('Inflation');
   expect(cpi.textContent).toContain('Trimmed mean 3.6%');
   expect(cpi.textContent).toContain('Year to Sep 2026');
-  expect(screen.getByText('Inflation moved from 4.0% to 4.3%.')).toBeTruthy();
   fireEvent.click(cpi);
-  // Read the named dialog directly. The drawer's safe-area padding breaks jsdom's style walker.
-  const dialog = screen.getByLabelText('Inflation', { selector: '[role=dialog]' });
-  const detail = within(dialog);
-  expect(dialog.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2025');
+  const detail = within(dialog('Inflation'));
+  expect(dialog('Inflation').querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2025');
   fireEvent.click(detail.getByText('3 years', { selector: 'button' }));
-  expect(dialog.querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
+  expect(dialog('Inflation').querySelector('[role=img]')?.getAttribute('aria-label')).toContain('September 2023');
   expect(detail.queryByText('10 years')).toBeNull();
-  fireEvent.click(detail.getByText(/In the Chart Pack/, { selector: 'button' }));
-  const pack = within(screen.getByLabelText('RBA Chart Pack', { selector: '[role=dialog]' }));
-  expect(pack.getByText(/Australian Inflation · 2 series/).closest('details')?.open).toBe(true);
-  expect(pack.getByText('Open the RBA PDF', { selector: 'a' }).getAttribute('href')).toBe('https://www.rba.gov.au/chart-pack/pdf/chart-pack.pdf');
-  fireEvent.click(pack.getByText('Back to Inflation', { selector: 'button' }));
-  expect(screen.getByLabelText('Inflation', { selector: '[role=dialog]' })).toBeTruthy();
+  // The verdict that sat in "What these figures mean" is in the detail of the figure it reads.
+  const prices = read.questions.find((q) => q.id === 'prices')!;
+  expect(dialog('Inflation').textContent).toContain(prices.answer);
+  expect(dialog('Inflation').textContent).toContain('What this cannot tell you');
+  const section = CHART_PACK.find((s) => s.slug === 'australian-inflation')!;
+  const drawn = section.charts.filter((c) => c.drawn.length > 0).length;
+  const pack = detail.getByText(`In the Chart Pack · ${drawn} charts`, { selector: 'a' });
+  expect(pack.getAttribute('href')).toBe('/economy/chart-pack?section=australian-inflation');
 });
 
-it('shows missing figures without substituting zero and retires expired edition metadata', () => {
+it('opens the growth detail with the contributions to growth, and the jobs detail with underemployment and participation', () => {
+  render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+  fireEvent.click(tile('GDP growth'));
+  expect(dialog('GDP growth').textContent).toMatch(/Where the .+'s growth came from/);
+  cleanup();
+  render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+  fireEvent.click(tile('Unemployment'));
+  const related = within(dialog('Unemployment')).getByText('Related figures').closest('details')!;
+  expect(related.textContent).toContain('Underemployment');
+  expect(related.textContent).toContain('Participation');
+});
+
+it('shows missing figures without substituting zero, says when they were tried, and retires expired edition metadata', () => {
   const read = readEconomy(JUNE_2026.map((i) => i.id === 'cashRate' ? indicator('cashRate', { provenance: 'unavailable' }) : i));
   render(<EconomyReport read={read} today="2027-02-11" />);
   const cash = screen.getByRole('button', { name: /Cash rate Not available/ });
-  expect(cash.textContent).toContain('RBA figure did not load.');
+  expect(cash.textContent).toContain('Not available');
+  expect(cash.textContent).toContain('RBA figure did not load. Tried 11 Feb.');
   expect(cash.textContent).not.toContain('%');
+  const n = read.missing.length;
+  expect(screen.getByText(`${['No', 'One', 'Two', 'Three', 'Four'][n]} ${n === 1 ? 'figure' : 'figures'} could not be fetched.`)).toBeTruthy();
+  expect(screen.getByText('Lyra shows nothing in their place.')).toBeTruthy();
   expect(screen.queryByText(/Next pack due/)).toBeNull();
-  expect(screen.queryByText(/Released 9 Dec/)).toBeNull();
-  expect(screen.getByRole('button', { name: /GDP growth/ }).textContent).toContain('+0.4% in the quarter');
+  expect(screen.queryByText(/released 9 Dec/)).toBeNull();
+  expect(screen.getByRole('heading', { name: 'RBA Chart Pack' })).toBeTruthy();
+  expect(tile('GDP growth').textContent).toContain('+0.4% in the quarter');
 });
 
-it('names the next figures on the cash rate tile and in its opened detail, and and an ABS tile with its own date, none before the calendar was read', () => {
+it('names the next figures on the cash rate tile and in its opened detail, and an ABS tile with its own date, none before the calendar was read', () => {
   const read = readEconomy(JUNE_2026);
   render(<EconomyReport read={read} today="2026-12-18" />);
-  const tile = (name: string) => [...document.querySelectorAll('button[aria-haspopup="dialog"]')].find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
-  expect(tile('Cash rate').textContent).toContain('Next decision 9 Feb 2027');
-  expect([...document.querySelectorAll('button[aria-haspopup="dialog"]')].filter((b) => b.textContent?.includes('Next decision'))).toHaveLength(1);
+  expect([...tile('Cash rate').querySelectorAll('span')].map((span) => span.textContent)).toContain('Next decision 9 Feb');
+  // The reading's month moves up beside its change, so the tile still dates its figure.
+  expect(tile('Cash rate').textContent).toContain('Up 0.24 pts, Oct 2026');
+  expect(tiles().filter((b) => b.textContent?.includes('Next decision'))).toHaveLength(1);
   fireEvent.click(tile('Cash rate'));
-  const dialog = document.querySelector('[role=dialog]')!;
-  const next = [...dialog.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Next figures'));
+  const next = [...document.querySelector('[role=dialog]')!.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Next figures'));
   expect(next?.textContent).toContain('RBA · 9 Feb 2027');
   expect(next?.querySelector('a')?.getAttribute('href')).toBe('https://www.rba.gov.au/schedules-events/board-meeting-schedules.html');
   cleanup();
@@ -71,7 +99,7 @@ it('names the next figures on the cash rate tile and in its opened detail, and a
   expect(document.querySelector('[role=dialog]')?.textContent).not.toContain('Next figures');
 });
 
-it('draws the context tiles by group, each with its period, and opens one without a verdict', () => {
+it('draws the context tiles by group, each with its period and what it is, and opens one without a verdict', () => {
   const live = (id: string, over: object) => indicator(id, { provenance: 'live', agency: 'RBA', history: [], annual: Number.NaN, annualSpan: '', ...over });
   const context = [
     live('dollar', { value: 0.6403, previous: 0.6425, period: '2026-12-17', unit: 'usd' }),
@@ -81,18 +109,79 @@ it('draws the context tiles by group, each with its period, and opens one withou
   ];
   const read = { ...readEconomy(JUNE_2026), context };
   render(<EconomyReport read={read} today="2026-12-18" />);
-  const tile = (name: string) => [...document.querySelectorAll('button[aria-haspopup="dialog"]')].find((b) => b.getAttribute('aria-label')?.startsWith(`${name} `))!;
-  expect(document.querySelectorAll('button[aria-haspopup="dialog"]')).toHaveLength(22);
-  expect(tile('The dollar').getAttribute('aria-label')).toContain('US$0.64');
+  expect(tiles()).toHaveLength(15);
+  expect(tile('The dollar').getAttribute('aria-label')).toContain('US$0.64,');
+  expect(tile('The dollar').textContent).not.toContain('US$0.6403');
   expect(tile('The dollar').textContent).toContain('17 Dec 2026');
   expect(tile('Commodity prices').textContent).toContain('+3.8%');
+  expect(tile('Commodity prices').textContent).toContain('RBA index');
   expect(tile('Commodity prices').textContent).toContain('Year to Nov 2026');
   expect(tile('10-year bond yield').textContent).toContain('4.99%');
+  expect(tile('10-year bond yield').textContent).toContain('Down 0.27 pts');
+  expect(tile('Current account').textContent).toContain('Share of GDP');
   expect(tile('Current account').textContent).toContain('Sep qtr 2026');
   expect(document.body.textContent).toContain('Trade and the dollar');
   fireEvent.click(tile('The dollar'));
-  const dialog = document.querySelector('[role=dialog]')!;
-  expect(dialog.textContent).toContain('What this measures');
-  expect(dialog.textContent).toContain('RBA release');
-  expect(dialog.textContent).not.toContain('Related figures');
+  const opened = document.querySelector('[role=dialog]')!;
+  // The tile quotes two places, as drawn; the detail keeps the RBA's four.
+  expect(opened.textContent).toContain('US$0.6403');
+  expect(opened.textContent).toContain('What this measures');
+  expect(opened.textContent).toContain('RBA release');
+  expect(opened.textContent).not.toContain('Related figures');
+});
+
+it('leads the finding with the living-standards verdict only when output grew, and dates it', () => {
+  const read = readEconomy(JUNE_2026);
+  const { container } = render(<EconomyReport read={{ ...read, livingStandards: 'under-pressure' }} today="2026-12-15" />);
+  // Sentences keeps the last two words of a line together with a no-break space.
+  const words = (el: Element | null) => el?.textContent?.replace(/\u00a0/g, ' ') ?? '';
+  const finding = words(screen.getByText('Bigger, not better off per person.').parentElement);
+  expect(finding).toContain('Output grew 2.1%.');
+  expect(finding).toContain('Per person it grew 0.7%.');
+  expect(finding).toContain('Year to Jun qtr 2026');
+  expect(container.querySelector('.bg-accent-tint')).toBeTruthy();
+  cleanup();
+  render(<EconomyReport read={{ ...read, livingStandards: 'improving' }} today="2026-12-15" />);
+  expect(screen.getByText('Bigger, and better off per person.')).toBeTruthy();
+  cleanup();
+  const shrank = readEconomy(JUNE_2026.map((i) => i.id === 'gdp' ? { ...i, annual: -0.3 } : i));
+  render(<EconomyReport read={{ ...shrank, livingStandards: 'under-pressure' }} today="2026-12-15" />);
+  expect(screen.queryByText(/^Bigger/)).toBeNull();
+  expect(screen.getByText('Output fell 0.3%.')).toBeTruthy();
+});
+
+it('closes with the Chart Pack, the digest of what moved, and a source line to how to read the figures', () => {
+  // The digest compares each figure with the reading before it, so it needs at least two readings.
+  const withHistory = JUNE_2026.map((i) => i.id === 'cpi'
+    ? { ...i, history: [{ period: '2026-08', value: 4.0 }, { period: '2026-09', value: 4.3 }] }
+    : i.id === 'wages' ? { ...i, history: [{ period: '2026-Q1', value: 3.2 }, { period: '2026-Q2', value: 3.2 }] } : i);
+  render(<EconomyReport read={readEconomy(withHistory)} today="2026-12-15" />);
+  expect(screen.getByRole('heading', { name: "This month's Chart Pack" })).toBeTruthy();
+  expect(screen.getByText('RBA · released 9 Dec 2026 · 110 charts')).toBeTruthy();
+  expect(screen.getByText('Next pack due 10 Feb 2027.')).toBeTruthy();
+  expect(screen.getByText('Read in Lyra', { selector: 'a' }).getAttribute('href')).toBe('/economy/chart-pack');
+  const pdf = screen.getByText('Open the RBA PDF', { selector: 'a' });
+  expect(pdf.getAttribute('href')).toBe(CHART_PACK_PDF);
+  expect(pdf.getAttribute('target')).toBe('_blank');
+  const digest = within(screen.getByRole('region', { name: 'What changed since the last figures' }));
+  expect(digest.getByText('Inflation rose to 4.3%, from 4.0%.')).toBeTruthy();
+  expect(digest.getByText('Consumer Price Inflation · Sep 2026')).toBeTruthy();
+  expect(digest.getByText('Wages held at 3.2%.')).toBeTruthy();
+  expect(digest.getByText("Lyra's comparison of each figure with the reading before it.")).toBeTruthy();
+  expect(digest.getByText("The RBA publishes charts only; these words are not the RBA's.")).toBeTruthy();
+  expect(screen.getByText('How it works', { selector: 'a' }).getAttribute('href')).toBe('/economy/how-to-read');
+  expect(document.body.textContent).not.toContain('What these figures mean');
+});
+
+it('opens the figure that carries a verdict from a Simple-mode link, and forgets the link on close', () => {
+  window.history.replaceState(null, '', '/economy#jobs');
+  render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+  expect(dialog('Unemployment')).toBeTruthy();
+  fireEvent.click(within(dialog('Unemployment')).getByLabelText('Close'));
+  expect(window.location.hash).toBe('');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  cleanup();
+  window.history.replaceState(null, '', '/economy#living');
+  render(<EconomyReport read={readEconomy(JUNE_2026)} today="2026-12-15" />);
+  expect(dialog('Income per person')).toBeTruthy();
 });

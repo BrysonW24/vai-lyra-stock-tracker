@@ -12,11 +12,19 @@ export type ActionState = 'buy_review' | 'watch' | 'hold' | 'do_not_add' | 'trim
 
 export type LifecycleState = 'new_signal' | 'continuing' | 'upgraded' | 'downgraded' | 'invalidated' | 'recovered' | 'unchanged';
 
+/** The worker's trend states (derived_features.trend_state), shared by both engines. */
+export type TrendState = 'short_term_recovery' | 'above_long_trend' | 'near_long_trend' | 'below_long_trend' | 'broken_trend';
+
 export interface SignalExplanation {
   triggeredBecause: string[];
   missingConfirmation: string[];
   riskNotes: string[];
   action: ActionState;
+  /**
+   * The engine's plain read, up to three sentences with the headline first (workers/stock_scanner/plain_read.py,
+   * src/lib/engine-read.ts). A fixed rule, no AI. Absent on rows written before the engine wrote it.
+   */
+  plainRead?: string[];
 }
 
 /** The five parts of a score. A part the engine did not store is null, never a 0 bar. */
@@ -60,6 +68,11 @@ export interface SignalRow {
   priceVsSma20: number;
   priceVsSma50: number;
   priceVsSma200: number;
+  /**
+   * The engine's trend state (derived_features.trend_state, src/lib/engine-read.ts): from the 20, 50 and 200
+   * averages of the bars the row was scored on. Null or absent when the engine did not store one.
+   */
+  trendState?: TrendState | null;
   lastAlert: string | null;
   lastUpdated: string;
   /**

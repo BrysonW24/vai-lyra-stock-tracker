@@ -3,7 +3,7 @@ import { ListCard, PlainRow, SourceLine } from '@/components/ScreenKit';
 import { PageHeader } from '@/components/ScreenKitForms';
 import { isFounder } from '@/lib/auth/founder';
 import { loadPilotGates } from '@/lib/pilot-gates/report';
-import { OwnerOnly } from '../OwnerOnly';
+import { ownerOnlyPage } from '../OwnerOnly';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Pilot gates' };
@@ -14,7 +14,7 @@ const LONG = 28;
 /** The pilot gates' current numbers (board row 316). Counts only. Founders only, and nothing is read for anyone else. */
 export default async function PilotGatesPage() {
   const user = await getSessionUser().catch(() => null);
-  if (!user || !isFounder(user.email)) return <OwnerOnly title="Pilot gates" signedIn={Boolean(user)} />;
+  if (!user || !isFounder(user.email)) return ownerOnlyPage('Pilot gates', Boolean(user));
 
   const gates = await loadPilotGates();
   return (
