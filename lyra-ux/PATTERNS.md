@@ -58,6 +58,8 @@ Fewer words first; then these pieces (`src/components/ScreenKit.tsx`), from an a
 Controls and page furniture (`src/components/ScreenKitForms.tsx`):
 
 - `PageHeader`: back, the page's name as its `h1`, one muted line.
+  `backPrefetch={false}` keeps a Back to a ticker page from loading ahead of a tap (More about's Back:
+  the ticker may be the reader's own, ticker-link-prefetch.test.ts).
 - `SwitchRow` (in a `ul`): a setting that is on or off.
 - `TextField`, `SelectField`: label above, one control, at most one hint.
 - `Segmented`: two or three choices, one always chosen. `Chips`: filters and days, one row.

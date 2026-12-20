@@ -78,6 +78,7 @@ export function PageHeader({
   title,
   sub,
   backHref,
+  backPrefetch,
   backFallback,
   onBack,
   mark,
@@ -86,6 +87,12 @@ export function PageHeader({
   title: string;
   sub?: string;
   backHref?: string;
+  /**
+   * `false` stops the back link loading its page ahead of a tap (next/link prefetches by default).
+   * For a Back to a ticker page the reader may hold or watch, such as More about's: a prefetch sends
+   * the ticker in a web address before anyone chooses it (ticker-link-prefetch.test.ts).
+   */
+  backPrefetch?: boolean;
   /**
    * Back to the previous page when there is one, else to this page (legal-page.html's builder note:
    * "back to where the reader came from when there is history").
@@ -102,7 +109,7 @@ export function PageHeader({
   ) : backFallback ? (
     <BackOr fallback={backFallback} />
   ) : backHref ? (
-    <Link href={backHref} aria-label="Back" className={BACK}>
+    <Link href={backHref} prefetch={backPrefetch} aria-label="Back" className={BACK}>
       <ChevronLeft aria-hidden size={ICON.body} strokeWidth={ICON.stroke} />
     </Link>
   ) : null;

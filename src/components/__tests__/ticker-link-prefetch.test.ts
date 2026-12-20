@@ -10,6 +10,7 @@ vi.mock('next/link', () => ({
     createElement('a', { href, 'data-prefetch': String(prefetch) }, children),
 }));
 import { ListRow } from '@/components/phone/ListRow';
+import { PageHeader } from '@/components/ScreenKitForms';
 
 /**
  * A prefetched link sends its ticker in a web address before anyone chooses it. Links in lists built
@@ -99,6 +100,22 @@ describe('a <ListRow> with an address', () => {
     expect(html).toContain('href="/tickers/NVDA"');
     expect(html).toContain('data-prefetch="false"');
     expect(html).not.toMatch(/data-prefetch="(true|undefined)"/);
+  });
+});
+
+describe("PageHeader's back link", () => {
+  // More about's Back returns to the ticker page (listed under OWN above), so it passes
+  // backPrefetch={false}. If PageHeader ever stops handing that to the link, this goes red.
+  it('draws with prefetch off when backPrefetch is false', () => {
+    const html = renderToStaticMarkup(createElement(PageHeader, { title: 'More about NVDA', backHref: '/tickers/NVDA', backPrefetch: false }));
+    expect(html).toContain('href="/tickers/NVDA"');
+    expect(html).toContain('data-prefetch="false"');
+    expect(html).not.toMatch(/data-prefetch="(true|undefined)"/);
+  });
+
+  it("keeps next/link's own default without it", () => {
+    const html = renderToStaticMarkup(createElement(PageHeader, { title: 'Settings', backHref: '/account' }));
+    expect(html).toContain('data-prefetch="undefined"');
   });
 });
 
